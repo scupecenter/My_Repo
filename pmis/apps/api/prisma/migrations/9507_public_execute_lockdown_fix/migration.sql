@@ -4,8 +4,13 @@
 --    postgres-owned tables that evaluate app_actor / app_actor_is_system_admin / app_can as the querying role) lost their
 --    helper access. Grant EXECUTE on the 15 context helpers and the 9 restricted business doors that have definer callers
 --    to sham_definer; on the 3 helpers the reset flow reaches (directly or through policies) to sham_reset_owner; and on
---    data_reset_deleting to sham_identity_owner (idm_data_reset_identity calls it). data_reset_deleting stays closed to
---    sham_app on purpose: the reset machinery is not handed to the app role.
+--    data_reset_deleting to sham_identity_owner (idm_data_reset_identity calls it), and to sham_reset_owner: six
+--    SECURITY INVOKER row guards (doc_files_guard, snag_photos_guard, dash_owner_rows_frozen, wf_backstop,
+--    people_staff_no_delete, approval_quorum_votes_immutable) evaluate public.data_reset_deleting() when the deleting
+--    session is the reset owner (the guards short-circuit on TG_OP='DELETE' AND current_user='sham_reset_owner'; only
+--    the reset path reaches the probe). 9498 revoked the PUBLIC grant 0146 relied on, so the reset owner needs the
+--    explicit grant on databases where it does not own the probe. The probe only answers true inside a running reset;
+--    the reset doors (data_reset_core and its helpers) stay closed to every other role.
 -- 2. The 26 functions re-owned from the migration superuser to sham_definer now read and write their tables as
 --    sham_definer, whose table rights are narrower than the superuser's. Grant exactly the table privileges their bodies
 --    use (verbs read from the function texts, privilege matrix checked against the live database).
@@ -43,6 +48,7 @@ GRANT EXECUTE ON FUNCTION public.app_actor() TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.app_actor_is_system_admin() TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.app_can(p_module text, p_action "PermissionAction") TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO sham_identity_owner;
+GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.idm_audit(p_action text, p_entity text, p_id text, p_before jsonb, p_after jsonb, p_reason text) TO sham_definer;
 GRANT EXECUTE ON FUNCTION public.register_is_locked(p_key text) TO sham_definer;
 GRANT EXECUTE ON FUNCTION public.register_of_entity(p_entity uuid) TO sham_definer;

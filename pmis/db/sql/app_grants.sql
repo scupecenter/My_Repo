@@ -317,6 +317,7 @@ GRANT EXECUTE ON FUNCTION public.app_actor() TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.app_actor_is_system_admin() TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.app_can(p_module text, p_action "PermissionAction") TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO sham_identity_owner;
+GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO sham_reset_owner;
 GRANT INSERT, SELECT, UPDATE ON public.dashboard_share_links TO sham_definer;
 GRANT INSERT ON public.document_grid_views TO sham_definer;
 GRANT DELETE, INSERT, UPDATE ON public.document_site_overrides TO sham_definer;
