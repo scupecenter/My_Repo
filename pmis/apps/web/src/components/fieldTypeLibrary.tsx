@@ -7,7 +7,7 @@ import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
 export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
@@ -64,10 +64,9 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
       </>
     );
     if (field.options?.length) return (
-      <Select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
-        <option value="">{t('registers.choose')}</option>
-        {field.options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}
-      </Select>
+      <ChooserSelect testid={id} label={(i18n.language === 'ar' && field.label_ar) || field.label_en} value={(value as string) ?? ''} onChange={(v) => onChange(v)} placeholder={t('registers.choose')} noneLabel={t('registers.choose')} width="w-full"
+        inputId={common.id} disabled={common.disabled} invalid={common['aria-invalid'] === true} describedBy={common['aria-describedby']}
+        options={field.options.map((o) => ({ id: o.value, label: (i18n.language === 'ar' && o.label_ar) || o.label_en }))} />
     );
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   },

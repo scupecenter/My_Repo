@@ -34,9 +34,9 @@ describe('Register Activity tab and bulk actions', () => {
     await u.click(screen.getByTestId('register-bulk-set'));
     const dlg = await screen.findByTestId('bulk-set-dialog');
     expect(screen.getByTestId('bulk-set-apply')).toBeDisabled();
-    const sel = within(dlg).getByTestId('bulk-set-field');
-    const opt = within(sel).getAllByRole('option').find((o) => (o as HTMLOptionElement).value !== '') as HTMLOptionElement;
-    await u.selectOptions(sel, opt.value);
+    await u.click(within(dlg).getByTestId('bulk-set-field'));
+    const opt = (await screen.findAllByTestId(/^bulk-set-field-opt-/)).find((o) => !o.dataset.testid?.endsWith('opt-')) as HTMLElement;
+    await u.click(opt);
     expect(screen.getByTestId('bulk-set-value')).toBeInTheDocument();
     await u.click(screen.getByTestId('bulk-set-apply'));
     expect(await screen.findByText(/Done:/)).toBeInTheDocument();

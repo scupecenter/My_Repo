@@ -1,5 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -18,7 +25,12 @@ import { RegisterPage } from './Register';
 const Routed = () => <Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>;
 const at = (key: string, q = '') => ({ route: `/registers/${key}${q}` });
 const def = (key: string): RegisterDefinition => REGISTER_DEFS.find((d) => d.register_key === key)!;
-const scopeValues = () => within(screen.getByTestId('reg-field-scope')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value).filter(Boolean);
+const scopeValues = async () => {
+  await userEvent.click(screen.getByTestId('reg-field-scope'));
+  const ids = (await screen.findAllByTestId(new RegExp(`^reg-field-scope-opt-`))).map((o) => o.dataset.testid!.slice(`reg-field-scope-opt-`.length)).filter(Boolean);
+  await userEvent.keyboard('{Escape}');
+  return ids;
+};
 
 describe('form rules of the HLC redesign', () => {
   it('shows the HLC approval date only on scope HLC, and hides the pointer of an HLC record (shown as a link)', () => {
@@ -66,7 +78,7 @@ describe('the Procurement screen for the HLC Fiber Team', () => {
     await u.click(screen.getByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
-    expect(scopeValues()).toEqual(['HLC']);
+    expect(await scopeValues()).toEqual(['HLC']);
     expect(screen.getByTestId('reg-field-scope')).toHaveValue('HLC');
     expect(screen.getByTestId('reg-field-hlc_approval_date')).toBeInTheDocument();
     await u.click(screen.getByTestId('reg-submit'));
@@ -87,9 +99,9 @@ describe('the Procurement screen for the HLC Fiber Team', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await screen.findByTestId('reg-field-scope');
-    expect(scopeValues()).toEqual(expect.arrayContaining(['CW', 'HLC']));
+    expect(await scopeValues()).toEqual(expect.arrayContaining(['CW', 'HLC']));
     expect(screen.queryByTestId('reg-field-hlc_approval_date')).not.toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('reg-field-scope'), 'HLC');
+    await pickChooser(u, 'reg-field-scope', 'HLC');
     expect(screen.getByTestId('reg-field-hlc_approval_date')).toBeInTheDocument();
   });
 

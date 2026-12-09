@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { MAX_RULES, needsValue, OPS_OF, RULE_TONES, TONE_CLASS, type FormatRule, type RuleKind, type RuleOp, type RuleTone } from '@/lib/condFormat';
 import { Tip } from './Tip';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 export type FormatCol = { id: string; label: string; kind: RuleKind; options?: { value: string; label: string }[] };
 
@@ -56,14 +57,14 @@ export function FormatRulesEditor({ testid, rules, cols, onChange }: { testid: s
       {rules.length < MAX_RULES ? (
         <div className="space-y-1.5 rounded-md border border-line p-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.column')} data-testid={`${testid}-col`} value={c?.id} onChange={(e) => { setCol(e.target.value); setValue(''); }}>
-              {cols.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-            </Select>
+            <ChooserSelect testid={`${testid}-col`} label={t('fmt.column')} value={c?.id ?? ''} onChange={(v) => { setCol(v); setValue(''); }} placeholder={t('fmt.column')} width="w-auto"
+              options={cols.map((x) => ({ id: x.id, label: x.label }))} />
             <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.condition')} data-testid={`${testid}-op`} value={opNow} onChange={(e) => setOp(e.target.value as RuleOp)}>
               {ops.map((o) => <option key={o} value={o}>{t(`fmt.op_${o}`, { value: '…' })}</option>)}
             </Select>
             {needsValue(opNow) && (c?.options && (opNow === 'eq' || opNow === 'ne')
-              ? <Select className="input w-auto py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} value={value} onChange={(e) => setValue(e.target.value)}><option value="" />{c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
+              ? <ChooserSelect testid={`${testid}-value`} label={t('fmt.value')} value={value} onChange={(v) => setValue(v)} placeholder={t('fmt.value')} noneLabel="" width="w-auto"
+                  options={c.options.map((o) => ({ id: o.value, label: o.label }))} />
               : <input className="input w-24 py-1 text-sm" aria-label={t('fmt.value')} data-testid={`${testid}-value`} inputMode={numeric ? 'decimal' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} />)}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

@@ -5,7 +5,6 @@ import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBi
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Select } from '@/components/Select';
 import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /**
