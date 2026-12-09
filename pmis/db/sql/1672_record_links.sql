@@ -51,6 +51,13 @@ CREATE POLICY rls_select ON record_links FOR SELECT USING (
   OR (EXISTS (SELECT 1 FROM entity_ref(from_kind, from_id)) AND EXISTS (SELECT 1 FROM entity_ref(to_kind, to_id))));
 CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
+ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE link_types FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_select ON link_types;
+CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
+DROP POLICY IF EXISTS rls_seed_write ON link_types;
+CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
 -- 3. The sync: rebuild the register_field links of one entity, of one register, or of all (NULL, NULL).
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -121,12 +128,16 @@ $$;
 
 -- Settings read and write (name, Arabic name, active flag, order only).
 CREATE OR REPLACE FUNCTION link_types_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'link types: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
     'source', t.source, 'is_active', t.is_active, 'sort_order', t.sort_order, 'version', t.version,
     'link_count', (SELECT count(*) FROM public.record_links l WHERE l.link_type = t.code)) ORDER BY t.sort_order, t.code), '[]'::jsonb)
-  FROM public.link_types t
-$$;
+  INTO r FROM public.link_types t;
+  RETURN r;
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_link_type(p_code text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$

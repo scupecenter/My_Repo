@@ -75,11 +75,15 @@ END $$;
 
 -- Settings write: name, Arabic name, active flag and order of a kind. The table, expressions and module are code, never edited here.
 CREATE OR REPLACE FUNCTION entity_kinds_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'entity kinds: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('kind', e.kind, 'name_en', e.name_en, 'name_ar', e.name_ar, 'module_key', e.module_key, 'has_related', e.has_related,
     'is_active', e.is_active, 'sort_order', e.sort_order, 'version', e.version, 'href_template', e.href_template) ORDER BY e.sort_order, e.kind), '[]'::jsonb)
-  FROM public.entity_kinds e
-$$;
+  INTO r FROM public.entity_kinds e;
+  RETURN r;
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_entity_kind(p_kind text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$

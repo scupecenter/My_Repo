@@ -398,6 +398,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| link_types | KEEP | The record link types catalogue (Settings > Records). |
+| record_links | KEEP | Links between records of the entity kinds (1672); kept like the entity locks. |
+| file_sources | KEEP | The file sources catalogue: which tables hold the files of an entity kind (Settings > Records). |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |

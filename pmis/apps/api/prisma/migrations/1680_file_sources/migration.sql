@@ -36,6 +36,13 @@ CREATE TABLE file_sources (
 );
 COMMENT ON TABLE file_sources IS '1680 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
 
+ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE file_sources FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_select ON file_sources;
+CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
+DROP POLICY IF EXISTS rls_seed_write ON file_sources;
+CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
   ('document_file',    'Document file',    'ملف مستند',   'document_files',    'id', 'document', 'slot_id',  'storage_key', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_at', 't.withdrawn_at IS NULL AND t.is_current',        'sites',       10),
   ('snag_photo',       'Snag photo',       'صورة ملاحظة', 'snag_photos',       'id', 'snag',     'snag_id',  'storage_key', 'coalesce(t.shot_type, ''photo'') || ''.'' || coalesce(t.ext, '''')', 'mime_type', 'size_bytes', 'sha256', 'uploaded_at', 't.withdrawn_at IS NULL AND t.rejected_at IS NULL', 'quality',     20),
@@ -64,11 +71,15 @@ END $$;
 
 -- 3. Settings read and write (name, Arabic name, active flag, order only).
 CREATE OR REPLACE FUNCTION file_sources_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'file sources: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'owner_kind', s.owner_kind, 'module_key', s.module_key,
     'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.source), '[]'::jsonb)
-  FROM public.file_sources s
-$$;
+  INTO r FROM public.file_sources s;
+  RETURN r;
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_file_source(p_source text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
