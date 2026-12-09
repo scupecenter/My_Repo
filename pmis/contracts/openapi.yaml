@@ -4,7 +4,8 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
+=======
+    - 0.15.941 (2026-11-29): affected-preview before saving a risky setting (migration 0941, mirror `db/sql/941_setting_impact_preview.sql`). Additive, read-only. New `POST /settings/impact-preview` ({key, body}) returns what a proposed value of `tasks.idle_alert` or `kanban.wip_limits` would change; it needs the right of the save of that setting. No table, no setting, no write path.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -1765,6 +1766,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/impact-preview:
+    post:
+      tags: [settings]
+      operationId: previewSettingImpact
+      summary: What a proposed value of a setting would change, before it is saved (0.15.941)
+      description: A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`), `kanban.wip_limits` (body `{limits}`) or `contractors.performance` (body `{thresholds}`, the same object the save takes). 422 for a value out of range or an unknown key.
+      x-db-path: preview_idle_alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingImpactRequest'}
+      responses:
+        '200':
+          description: The counts the proposed value would change.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/IdleImpactPreview'}
+                  - {$ref: '#/components/schemas/WipImpactPreview'}
+                  - {$ref: '#/components/schemas/ContractorImpactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -28679,6 +28705,54 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    ContractorImpactPreview:
+      type: object
+      required: [key, contractors, now, after, changed, samples]
+      properties:
+        key: {type: string, enum: [contractors.performance]}
+        contractors: {type: integer}
+        now: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        after: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        changed: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [party_id, name, from, to]
+            properties:
+              party_id: {type: string}
+              name: {type: string}
+              from: {type: string, enum: [ok, amber, red, insufficient]}
+              to: {type: string, enum: [ok, amber, red, insufficient]}
+    ContractorLevelCounts:
+      type: object
+      required: [red, amber, ok, insufficient]
+      properties:
+        red: {type: integer}
+        amber: {type: integer}
+        ok: {type: integer}
+        insufficient: {type: integer}
+    IdleImpactPreview:
+      type: object
+      required: [key, open_tasks, idle_now, idle_after, newly_idle, no_longer_idle, samples]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert]}
+        current: {type: object, additionalProperties: true}
+        proposed: {type: object, additionalProperties: true}
+        open_tasks: {type: integer}
+        idle_now: {type: integer}
+        idle_after: {type: integer}
+        newly_idle: {type: integer}
+        no_longer_idle: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [task_id, label, working_days]
+            properties:
+              task_id: {type: string, format: uuid}
+              label: {type: string}
+              working_days: {type: integer}
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
@@ -28897,6 +28971,12 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    SettingImpactRequest:
+      type: object
+      required: [key, body]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits, contractors.performance]}
+        body: {type: object, additionalProperties: true}
     StartChecklist:
       type: object
       required: [items, done, total]
@@ -31952,6 +32032,28 @@ components:
       type: [string, 'null']
       enum: [system_admin, assignee, null]
       description: '`system_admin`: a delegate acting for the System Admin. `assignee`: a lead acting for the assignee of a level (B12b). Null when `on_behalf_of` is absent.'
+    WipImpactPreview:
+      type: object
+      required: [key, columns, newly_over, no_longer_over, over_after]
+      properties:
+        key: {type: string, enum: [kanban.wip_limits]}
+        newly_over: {type: integer}
+        no_longer_over: {type: integer}
+        over_after: {type: integer}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [key, name_en, name_ar, count, limit_now, limit_after, over_now, over_after]
+            properties:
+              key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              count: {type: integer}
+              limit_now: {type: [integer, 'null']}
+              limit_after: {type: [integer, 'null']}
+              over_now: {type: boolean}
+              over_after: {type: boolean}
     WorkflowStep:
       type: object
       required: [id, level, action, created_at]

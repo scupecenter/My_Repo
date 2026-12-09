@@ -126,6 +126,25 @@ export class KanbanService {
     return this.wipDto(r[0]!.j);
   }
 
+  /** POST /settings/impact-preview for kanban.wip_limits (0941, SL-7): the board's own column counts against the proposed limits. Read-only; the right of the save. */
+  async previewWip(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(wipSchema.omit({ reason: true }), raw);
+    const board = (await this.sitesBoard(auth, {})) as { columns: { key: string; kind: string; name_en: string; name_ar: string | null; count: number; wip_limit: number | null }[] };
+    const cur = (await this.wipJson()).limits ?? {};
+    const columns = board.columns.filter((c) => c.kind === 'milestone').map((c) => {
+      const before = typeof cur[c.key] === 'number' ? cur[c.key]! : null;
+      const after = Object.prototype.hasOwnProperty.call(b.limits, c.key) ? b.limits[c.key]! : before;
+      return { key: c.key, name_en: c.name_en, name_ar: c.name_ar, count: c.count, limit_now: before, limit_after: after, over_now: before !== null && c.count > before, over_after: after !== null && c.count > after };
+    });
+    return {
+      key: 'kanban.wip_limits', columns,
+      newly_over: columns.filter((c) => c.over_after && !c.over_now).length,
+      no_longer_over: columns.filter((c) => c.over_now && !c.over_after).length,
+      over_after: columns.filter((c) => c.over_after).length,
+    };
+  }
+
   /** The milestone columns: the active stages of the workflow versions in use (by stable code; the newest version names it), in order. */
   private async columns(): Promise<{ code: string; name_en: string; name_ar: string | null; seq: number }[]> {
     const rows = await this.db.tx.$queryRaw<{ code: string; name_en: string; name_ar: string | null; seq: number }[]>(Prisma.sql`
