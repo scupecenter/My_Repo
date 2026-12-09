@@ -60,6 +60,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.2778 (2026-12-03): S26, how long a job may go without a good run (migration 2778, mirror `db/sql/2778_job_late_after.sql`). Additive. New paths: `GET`/`PUT /settings/schedules/late-after` (the setting `jobs.late_after`: one limit in hours, 1 to 168, for each of the jobs daily, notification_policy, storage_purge, malware_rescan and integrity; defaults 26, 3, 26, 26, 26; `GET` also returns one status row per job, late, never, switched_off or ok; reads need `admin.settings` view, the save is System Admin or an `admin.settings` edit delegation for all regions, with reason and If-Match, audited as `job_late_after_update`). New schemas JobLateAfter, JobLateAfterInput. No new table and no grant.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -15542,6 +15543,56 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/schedules/late-after:
+    get:
+      tags: [settings]
+      operationId: getJobLateAfter
+      summary: How long a job may go without a good run, and which jobs are late (0.15.2778)
+      description: |
+        0.15.2778. The setting `jobs.late_after`: `daily`, `notification_policy`, `storage_purge`, `malware_rescan` and `integrity`, each a whole number of hours 1 to 168 (defaults 26, 3, 26, 26, 26, repeated in `defaults`).
+        `status` has one row per job: `state` is `late` when the last run with outcome ok finished more than the limit ago, `never` when there is no good run yet, `switched_off` when the job is off in the job registry,
+        otherwise `ok`. The check only reports. `version` is 0 until the first save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The limits and the state of each job.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobLateAfter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setJobLateAfter
+      summary: Save the lateness limits (reason, If-Match, audited)
+      description: |
+        0.15.2778. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five limits are sent. Field errors (422 `validation_failed`, code `invalid` or `unknown_key`)
+        name the path. One audit row `job_late_after_update` with before and after values and the reason.
+      x-db-path: admin_save_job_late_after
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/JobLateAfterInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobLateAfter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -38670,6 +38721,39 @@ components:
         carried: {type: integer, minimum: 0}
         skipped: {type: integer, minimum: 0}
         previous_entity_id: {type: [string, 'null'], format: uuid}
+    JobLateAfterInput:
+      type: object
+      required: [daily, notification_policy, storage_purge, malware_rescan, integrity]
+      additionalProperties: false
+      properties:
+        daily: {type: integer, minimum: 1, maximum: 168}
+        notification_policy: {type: integer, minimum: 1, maximum: 168}
+        storage_purge: {type: integer, minimum: 1, maximum: 168}
+        malware_rescan: {type: integer, minimum: 1, maximum: 168}
+        integrity: {type: integer, minimum: 1, maximum: 168}
+    JobLateAfter:
+      allOf:
+      - {$ref: '#/components/schemas/JobLateAfterInput'}
+      - type: object
+        required: [version, updated_at, updated_by, defaults, status]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          defaults: {$ref: '#/components/schemas/JobLateAfterInput'}
+          status:
+            type: array
+            items:
+              type: object
+              required: [code, state, late_after_hours, hours_since_ok, last_ok_at, last_run_at, last_outcome]
+              properties:
+                code: {type: string, enum: [daily, notification_policy, storage_purge, malware_rescan, integrity]}
+                state: {type: string, enum: [ok, late, never, switched_off]}
+                late_after_hours: {type: integer}
+                hours_since_ok: {type: [number, 'null']}
+                last_ok_at: {type: [string, 'null'], format: date-time}
+                last_run_at: {type: [string, 'null'], format: date-time}
+                last_outcome: {type: [string, 'null']}
     FileLimitsInput:
       type: object
       required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
