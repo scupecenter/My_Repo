@@ -703,19 +703,13 @@ paths:
         required: false
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                freeze_id: {type: string, format: uuid, nullable: true}
-                region_id: {type: integer, minimum: 1, nullable: true}
-                adjustments: {type: array, maxItems: 20, items: {type: object, additionalProperties: true}}
-              additionalProperties: false
+            schema: {$ref: '#/components/schemas/WhatIfRunRequest'}
       responses:
         '200':
           description: The simulation.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/WhatIfResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -735,7 +729,7 @@ paths:
           description: The scenarios.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/WhatIfScenarioList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -751,23 +745,13 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [name, adjustments]
-              properties:
-                name: {type: string}
-                note: {type: string, nullable: true}
-                freeze_id: {type: string, format: uuid, nullable: true}
-                region_id: {type: integer, minimum: 1, nullable: true}
-                adjustments: {type: array, maxItems: 20, items: {type: object, additionalProperties: true}}
-                version: {type: integer, minimum: 1}
-              additionalProperties: false
+            schema: {$ref: '#/components/schemas/WhatIfScenarioWrite'}
       responses:
         '201':
           description: Saved.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/WhatIfScenarioSaved'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -789,7 +773,7 @@ paths:
           description: The scenario.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/WhatIfScenario'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -808,23 +792,13 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [name, adjustments, version]
-              properties:
-                name: {type: string}
-                note: {type: string, nullable: true}
-                freeze_id: {type: string, format: uuid, nullable: true}
-                region_id: {type: integer, minimum: 1, nullable: true}
-                adjustments: {type: array, maxItems: 20, items: {type: object, additionalProperties: true}}
-                version: {type: integer, minimum: 1}
-              additionalProperties: false
+            schema: {$ref: '#/components/schemas/WhatIfScenarioWrite'}
       responses:
         '200':
           description: Saved.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/WhatIfScenarioSaved'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -30579,6 +30553,166 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiWhatIf:
+      type: object
+      description: '0.15.2680 (N-134): the What-if schedule simulation switch (Settings > Screens > Interface); while off every /what-if/* route answers 404.'
+      properties:
+        enabled: { type: boolean }
+    WhatIfAdjustment:
+      type: object
+      description: '0.15.2680 (N-134): one adjustment of a what-if run. supply_delay: days 1 to 365, optionally region_id or site_id and from_milestone (only that milestone and the ones after it). shift: site_id and milestone_code required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally region_id or site_id. note at most 200 characters.'
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [supply_delay, shift, extra_crew] }
+        days: { type: integer, minimum: -365, maximum: 365 }
+        crews_pct: { type: integer, minimum: 1, maximum: 100 }
+        region_id: { type: integer, minimum: 1 }
+        site_id: { type: string, format: uuid }
+        from_milestone: { type: string }
+        milestone_code: { type: string, minLength: 1, maxLength: 60 }
+        note: { type: string, maxLength: 200 }
+      additionalProperties: false
+    WhatIfRunRequest:
+      type: object
+      description: '0.15.2680 (N-134): the simulation input: a frozen plan (or the approved baseline in force), an optional region limit and the adjustments (at most 20).'
+      required: [adjustments]
+      properties:
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'], minimum: 1 }
+        adjustments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/WhatIfAdjustment' } }
+      additionalProperties: false
+    WhatIfResult:
+      type: object
+      description: '0.15.2680 (N-134): the simulation. cur is the current projection (the actual date where a milestone is done), sim the adjusted one; the plan itself is never written.'
+      required: [as_of, source, adjustments, totals, regions, sites]
+      properties:
+        as_of: { type: string, format: date }
+        source:
+          type: object
+          required: [kind, freeze_id, label, frozen_at]
+          properties:
+            kind: { type: string, enum: [freeze, baseline] }
+            freeze_id: { type: [string, 'null'], format: uuid }
+            label: { type: [string, 'null'] }
+            frozen_at: { type: [string, 'null'], format: date-time }
+        adjustments: { type: integer, minimum: 0 }
+        totals:
+          type: object
+          properties:
+            sites: { type: integer }
+            affected: { type: integer }
+            later: { type: integer }
+            earlier: { type: integer }
+            unchanged: { type: integer }
+            base_end: { type: [string, 'null'], format: date }
+            cur_end: { type: [string, 'null'], format: date }
+            sim_end: { type: [string, 'null'], format: date }
+            delta_days: { type: [integer, 'null'] }
+            vs_base_days: { type: [integer, 'null'] }
+            avg_delta: { type: [number, 'null'] }
+            max_delta: { type: [integer, 'null'] }
+            min_delta: { type: [integer, 'null'] }
+        regions:
+          type: array
+          items:
+            type: object
+            properties:
+              region_id: { type: integer }
+              sites: { type: integer }
+              affected: { type: integer }
+              cur_end: { type: [string, 'null'], format: date }
+              sim_end: { type: [string, 'null'], format: date }
+              delta_days: { type: [integer, 'null'] }
+              avg_delta: { type: [number, 'null'] }
+        sites:
+          type: array
+          items:
+            type: object
+            properties:
+              site_id: { type: string, format: uuid }
+              site_code: { type: string }
+              region_id: { type: integer }
+              base_end: { type: [string, 'null'], format: date }
+              cur_end: { type: [string, 'null'], format: date }
+              sim_end: { type: [string, 'null'], format: date }
+              delta: { type: integer }
+              vs_base: { type: integer }
+    WhatIfScenarioSummary:
+      type: object
+      description: '0.15.2680 (N-134): one row of the saved-scenario list; here adjustments is the count, not the list.'
+      required: [id, name, note, freeze_id, freeze_label, region_id, version, adjustments, summary, created_by_name, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        note: { type: [string, 'null'] }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        freeze_label: { type: [string, 'null'] }
+        region_id: { type: [integer, 'null'] }
+        version: { type: integer }
+        adjustments: { type: integer, description: The count of the adjustments of the scenario. }
+        summary:
+          oneOf:
+            - $ref: '#/components/schemas/WhatIfSummary'
+            - type: 'null'
+        created_by_name: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WhatIfScenarioList:
+      type: object
+      required: [items, can_write]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WhatIfScenarioSummary' } }
+        can_write: { type: boolean, description: False while the caller lacks the grant that saves scenarios. }
+    WhatIfSummary:
+      type: object
+      description: '0.15.2680 (N-134): the headline numbers of the run saved with the scenario.'
+      properties:
+        as_of: { type: string, format: date }
+        sites: { type: [integer, 'null'] }
+        affected: { type: [integer, 'null'] }
+        cur_end: { type: [string, 'null'], format: date }
+        sim_end: { type: [string, 'null'], format: date }
+        delta_days: { type: [integer, 'null'] }
+    WhatIfScenario:
+      type: object
+      description: '0.15.2680 (N-134): one saved scenario with its adjustment list.'
+      required: [id, name, note, freeze_id, region_id, version, summary, created_at, updated_at, adjustment_list]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        note: { type: [string, 'null'] }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'] }
+        version: { type: integer }
+        summary:
+          oneOf:
+            - $ref: '#/components/schemas/WhatIfSummary'
+            - type: 'null'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        adjustment_list: { type: array, items: { $ref: '#/components/schemas/WhatIfAdjustment' } }
+    WhatIfScenarioWrite:
+      type: object
+      description: '0.15.2680 (N-134): the save body; version is required on update (the version read, 409 on a stale one).'
+      required: [name, adjustments]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'], minimum: 1 }
+        adjustments: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/WhatIfAdjustment' } }
+        version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    WhatIfScenarioSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        summary:
+          oneOf:
+            - $ref: '#/components/schemas/WhatIfSummary'
+            - type: 'null'
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
@@ -35641,7 +35775,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch, what_if]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -35671,6 +35805,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        what_if: { $ref: '#/components/schemas/UiWhatIf' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -35703,6 +35838,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        what_if: { $ref: '#/components/schemas/UiWhatIf' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

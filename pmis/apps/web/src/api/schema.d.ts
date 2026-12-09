@@ -20525,6 +20525,158 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.2680 (N-134): the What-if schedule simulation switch (Settings > Screens > Interface); while off every /what-if/* route answers 404. */
+        UiWhatIf: {
+            enabled?: boolean;
+        };
+        /** @description 0.15.2680 (N-134): one adjustment of a what-if run. supply_delay: days 1 to 365, optionally region_id or site_id and from_milestone (only that milestone and the ones after it). shift: site_id and milestone_code required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally region_id or site_id. note at most 200 characters. */
+        WhatIfAdjustment: {
+            /** @enum {string} */
+            kind: "supply_delay" | "shift" | "extra_crew";
+            days?: number;
+            crews_pct?: number;
+            region_id?: number;
+            /** Format: uuid */
+            site_id?: string;
+            from_milestone?: string;
+            milestone_code?: string;
+            note?: string;
+        };
+        /** @description 0.15.2680 (N-134): the simulation input: a frozen plan (or the approved baseline in force), an optional region limit and the adjustments (at most 20). */
+        WhatIfRunRequest: {
+            /** Format: uuid */
+            freeze_id?: string | null;
+            region_id?: number | null;
+            adjustments: components["schemas"]["WhatIfAdjustment"][];
+        };
+        /** @description 0.15.2680 (N-134): the simulation. cur is the current projection (the actual date where a milestone is done), sim the adjusted one; the plan itself is never written. */
+        WhatIfResult: {
+            /** Format: date */
+            as_of: string;
+            source: {
+                /** @enum {string} */
+                kind: "freeze" | "baseline";
+                /** Format: uuid */
+                freeze_id: string | null;
+                label: string | null;
+                /** Format: date-time */
+                frozen_at: string | null;
+            };
+            adjustments: number;
+            totals: {
+                sites?: number;
+                affected?: number;
+                later?: number;
+                earlier?: number;
+                unchanged?: number;
+                /** Format: date */
+                base_end?: string | null;
+                /** Format: date */
+                cur_end?: string | null;
+                /** Format: date */
+                sim_end?: string | null;
+                delta_days?: number | null;
+                vs_base_days?: number | null;
+                avg_delta?: number | null;
+                max_delta?: number | null;
+                min_delta?: number | null;
+            };
+            regions: {
+                region_id?: number;
+                sites?: number;
+                affected?: number;
+                /** Format: date */
+                cur_end?: string | null;
+                /** Format: date */
+                sim_end?: string | null;
+                delta_days?: number | null;
+                avg_delta?: number | null;
+            }[];
+            sites: {
+                /** Format: uuid */
+                site_id?: string;
+                site_code?: string;
+                region_id?: number;
+                /** Format: date */
+                base_end?: string | null;
+                /** Format: date */
+                cur_end?: string | null;
+                /** Format: date */
+                sim_end?: string | null;
+                delta?: number;
+                vs_base?: number;
+            }[];
+        };
+        /** @description 0.15.2680 (N-134): one row of the saved-scenario list; here adjustments is the count, not the list. */
+        WhatIfScenarioSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            note: string | null;
+            /** Format: uuid */
+            freeze_id: string | null;
+            freeze_label: string | null;
+            region_id: number | null;
+            version: number;
+            /** @description The count of the adjustments of the scenario. */
+            adjustments: number;
+            summary: components["schemas"]["WhatIfSummary"] | null;
+            created_by_name: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WhatIfScenarioList: {
+            items: components["schemas"]["WhatIfScenarioSummary"][];
+            /** @description False while the caller lacks the grant that saves scenarios. */
+            can_write: boolean;
+        };
+        /** @description 0.15.2680 (N-134): the headline numbers of the run saved with the scenario. */
+        WhatIfSummary: {
+            /** Format: date */
+            as_of?: string;
+            sites?: number | null;
+            affected?: number | null;
+            /** Format: date */
+            cur_end?: string | null;
+            /** Format: date */
+            sim_end?: string | null;
+            delta_days?: number | null;
+        };
+        /** @description 0.15.2680 (N-134): one saved scenario with its adjustment list. */
+        WhatIfScenario: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            note: string | null;
+            /** Format: uuid */
+            freeze_id: string | null;
+            region_id: number | null;
+            version: number;
+            summary: components["schemas"]["WhatIfSummary"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            adjustment_list: components["schemas"]["WhatIfAdjustment"][];
+        };
+        /** @description 0.15.2680 (N-134): the save body; version is required on update (the version read, 409 on a stale one). */
+        WhatIfScenarioWrite: {
+            name: string;
+            note?: string | null;
+            /** Format: uuid */
+            freeze_id?: string | null;
+            region_id?: number | null;
+            adjustments: components["schemas"]["WhatIfAdjustment"][];
+            version?: number;
+        };
+        WhatIfScenarioSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            summary?: components["schemas"]["WhatIfSummary"] | null;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -25787,6 +25939,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            what_if: components["schemas"]["UiWhatIf"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -25817,6 +25970,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            what_if?: components["schemas"]["UiWhatIf"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -34914,14 +35068,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": {
-                    /** Format: uuid */
-                    freeze_id?: string | null;
-                    region_id?: number | null;
-                    adjustments?: {
-                        [key: string]: unknown;
-                    }[];
-                };
+                "application/json": components["schemas"]["WhatIfRunRequest"];
             };
         };
         responses: {
@@ -34931,9 +35078,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WhatIfResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -34964,9 +35109,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WhatIfScenarioList"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -34983,17 +35126,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    name: string;
-                    note?: string | null;
-                    /** Format: uuid */
-                    freeze_id?: string | null;
-                    region_id?: number | null;
-                    adjustments: {
-                        [key: string]: unknown;
-                    }[];
-                    version?: number;
-                };
+                "application/json": components["schemas"]["WhatIfScenarioWrite"];
             };
         };
         responses: {
@@ -35003,9 +35136,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WhatIfScenarioSaved"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -35038,9 +35169,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WhatIfScenario"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -35059,17 +35188,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    name: string;
-                    note?: string | null;
-                    /** Format: uuid */
-                    freeze_id?: string | null;
-                    region_id?: number | null;
-                    adjustments: {
-                        [key: string]: unknown;
-                    }[];
-                    version: number;
-                };
+                "application/json": components["schemas"]["WhatIfScenarioWrite"];
             };
         };
         responses: {
@@ -35079,9 +35198,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WhatIfScenarioSaved"];
                 };
             };
             401: components["responses"]["Unauthorized"];
