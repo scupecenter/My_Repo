@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2600 (2026-12-09): Q-02 per-photo QC review (migration 2600, mirror `db/sql/2600_photo_qc.sql`). Additive. New `POST /tasks/{task_id}/slots/{slot_id}/photo-review` (`decideSlotPhotos`): accept or reject each photo of a slot in review, only for placements whose photo rules switch `review_required` on (default off); a rejection needs a reason, returns the task to entry with only that slot reopened for upload, keeps the rejected photo as a version with its reason, reviewer and time, and notifies its uploader (`photo_rejected`); accepted photos are locked; the reviewer needs the rights of the current level. New `GET /photo-qc/queue` (`listPhotoQcQueue`): the photo slots waiting for a decision, with their current photos; task visibility follows the database region filter.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -5551,6 +5552,92 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /tasks/{task_id}/slots/{slot_id}/photo-review:
+    post:
+      tags: [tasks]
+      operationId: decideSlotPhotos
+      summary: Accept or reject the photos of a slot in review
+      description: 'Q-02 (migration 2600). Only for a placement whose photo rules switch `review_required` on (default off). Each decision is accept or reject; a rejection needs a reason. Any rejection returns the task to entry with this slot rejected (only it reopens for upload, into the same slot), keeps the rejected photo as a version with its reason, reviewer and time, and notifies its uploader (`photo_rejected`). Accepted photos are locked. The reviewer needs the rights of the current level.'
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - name: slot_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decisions]
+              properties:
+                version: { type: integer, description: The task version the reviewer saw. }
+                decisions:
+                  type: array
+                  items:
+                    type: object
+                    required: [file_id, decision]
+                    properties:
+                      file_id: { type: string, format: uuid }
+                      decision: { type: string, enum: [accept, reject] }
+                      reason: { type: string }
+      responses:
+        '200':
+          description: The decisions were recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: integer }
+                  rejected: { type: integer }
+                  returned: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /photo-qc/queue:
+    get:
+      tags: [tasks]
+      operationId: listPhotoQcQueue
+      summary: Photo slots waiting for a per-photo decision
+      description: 'Q-02. Slots in review of placements with `review_required`, with their current photos. Task visibility follows the database region filter.'
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slot_id: { type: string, format: uuid }
+                        task_id: { type: string, format: uuid }
+                        task_code: { type: string }
+                        site_code: { type: string }
+                        name_en: { type: string }
+                        name_ar: { type: [string, 'null'] }
+                        candidate_label: { type: [string, 'null'] }
+                        version: { type: integer }
+                        files:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string, format: uuid }
+                              original_name: { type: string }
+                              mime_type: { type: string }
+                              qc_status: { type: string, enum: [pending, accepted, rejected] }
+                              uploaded_at: { type: string }
+                              uploaded_by: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /tasks/{task_id}/slots/{slot_id}/files/{file_id}:
     delete:
       tags: [tasks]
@@ -31789,6 +31876,10 @@ components:
       properties:
         capture_date: { type: [string, 'null'], format: date-time, description: 'Photos: the EXIF capture date; null when the file has none.' }
         unknown_capture_date: { type: boolean, description: 'A photo without an EXIF date: accepted and flagged for the reviewer.' }
+        qc_status: { type: string, enum: [pending, accepted, rejected], description: 'Q-02: the decision on this photo.' }
+        qc_reason: { type: [string, 'null'] }
+        qc_by: { $ref: '#/components/schemas/UserRef' }
+        qc_at: { type: [string, 'null'], format: date-time }
         superseded_by: { type: [string, 'null'], format: uuid, description: 'The file that replaced this version; null for the current version (and for a withdrawn file).' }
         id: { type: string, format: uuid }
         file_group_id: { type: string, format: uuid }
@@ -31844,6 +31935,8 @@ components:
         needs_signature: { type: boolean, description: '0.15.377: the document type needs a signed copy (setting documents.marks).' }
         needs_stamp: { type: boolean, description: '0.15.377: the document type needs a stamped copy.' }
         awaiting_signed_copy: { type: boolean, description: '0.15.377: the type needs a copy and no current version carries the markers yet. Informs only; nothing is blocked.' }
+        review_required: { type: boolean, description: 'Q-02: the placement asks for a per-photo decision (photo_rules.review_required).' }
+        photo_review: { type: string, enum: [none, pending, accepted, rejected], description: 'Q-02: derived from the current photos.' }
         photo_min_count: { type: [integer, 'null'], description: '0.15.564: the minimum photos the document type asks for (photo_rules.min_count); null when it asks for none.' }
         photos_missing: { type: [integer, 'null'], description: '0.15.564: how many photos are still missing (current, not superseded image files); 0 when the minimum is met, null without a minimum. Informs only; nothing is blocked.' }
         kind: { type: string, enum: [scanned_document, photo, email, report, excel_template, generated_form] }
@@ -40469,6 +40562,7 @@ components:
         max_size_mb: { type: integer }
         camera_only: { type: boolean }
         blocks_send: { type: boolean, description: '0.15.875: with min_count, a task cannot be sent (submit) while a photo slot of the type has fewer current photos than the minimum (422 `mandatory_slots_missing`). Absent or false = off (default). Slots built before it was turned on and historical-load tasks are exempt.' }
+        review_required: { type: boolean, description: 'Q-02 (migration 2600): every photo of a slot of this type is accepted or rejected by the reviewer (default off). A rejected photo reopens only its slot.' }
     DocumentPlacement:
       type: object
       required: [target, ref]
@@ -41570,7 +41664,7 @@ components:
     # ---------------------------------------------------------- 0.2.5: notification policy, security log, sessions, retention
     NotificationTypeCode:
       type: string
-      enum: [task_submitted_review, task_submitted_approval, task_rejected, approval_overdue_reminder, approval_overdue_escalation, task_idle, assignee_absent, holder_deactivated, sla_near_max, sla_exceeded, no_holder, batch_upload_pending, batch_upload_result, snag_opened, snag_closed, pac_blocked_by_snags, holiday_tentative_reminder, structural_freeze_lifted, mfa_exemption_granted, mfa_exemption_revoked, admin_override_used, repeated_failed_sign_in, callback_account_mismatch, audit_integrity_failure, retention_reduced]
+      enum: [task_submitted_review, task_submitted_approval, task_rejected, photo_rejected, approval_overdue_reminder, approval_overdue_escalation, task_idle, assignee_absent, holder_deactivated, sla_near_max, sla_exceeded, no_holder, batch_upload_pending, batch_upload_result, snag_opened, snag_closed, pac_blocked_by_snags, holiday_tentative_reminder, structural_freeze_lifted, mfa_exemption_granted, mfa_exemption_revoked, admin_override_used, repeated_failed_sign_in, callback_account_mismatch, audit_integrity_failure, retention_reduced]
     NotificationCategory:
       type: string
       enum: [approvals, tasks, sla, registers, security, system]

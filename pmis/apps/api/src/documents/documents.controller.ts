@@ -44,6 +44,17 @@ export class DocumentsController {
     return this.docs.upload(auth, id, slotId, file, body);
   }
 
+  @Post('tasks/:id/slots/:slotId/photo-review')
+  @HttpCode(200)
+  decidePhotos(@Auth() auth: AuthContext, @Param('id') id: string, @Param('slotId') slotId: string, @Body() body: unknown) {
+    return this.docs.decidePhotos(auth, id, slotId, body);
+  }
+
+  @Get('photo-qc/queue')
+  photoQueue() {
+    return this.docs.photoQueue();
+  }
+
   @Delete('tasks/:id/slots/:slotId/files/:fileId')
   withdraw(@Auth() auth: AuthContext, @Param('id') id: string, @Param('slotId') slotId: string, @Param('fileId') fileId: string) {
     return this.docs.withdraw(auth, id, slotId, fileId);
