@@ -439,7 +439,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (problem) return { ok: false, http: null, error: problem };
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
-    const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
+    const title = String((d.payload as { title?: unknown } | null)?.title || (d.payload as { kind?: unknown } | null)?.kind || "").slice(0, 300);
     const status = await requestPinnedHttps(resolved.target, {
       method: "POST",
       headers: { "content-type": "application/json" },
