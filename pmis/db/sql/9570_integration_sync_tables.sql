@@ -129,6 +129,7 @@ CREATE OR REPLACE FUNCTION public.integration_conflict_add(p_link uuid, p_regist
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cid uuid;
 BEGIN
+  -- grant-gate: internal. Queues one conflict row; only the ingest doors (9573) and the reconciliation door (9577) call it.
   INSERT INTO public.integration_conflicts (link_id, register_key, record_id, field_code, incoming, current, source, request_id)
   VALUES (p_link, p_register, p_record, p_field, p_incoming, p_current, coalesce(p_source, 'inbound'), p_request)
   RETURNING id INTO cid;
@@ -197,6 +198,7 @@ CREATE OR REPLACE FUNCTION public.integration_run_begin(p_link uuid, p_kind text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rid uuid; bid uuid;
 BEGIN
+  -- grant-gate: internal run-lifecycle helper behind the gated run doors; writes only the run row it opens.
   INSERT INTO public.integration_runs (link_id, kind, status, started_at) VALUES (p_link, p_kind, 'running', now())
   RETURNING id, batch_id INTO rid, bid;
   RETURN jsonb_build_object('id', rid, 'batch_id', bid);
@@ -204,6 +206,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.integration_run_finish(p_id uuid, p_status text, p_counts jsonb, p_error text) RETURNS void
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: internal run-lifecycle helper; the service calls it under the signed integration_run job context only.
   UPDATE public.integration_runs SET status = p_status, counts = coalesce(p_counts, '{}'), error = left(p_error, 500),
     finished_at = now() WHERE id = p_id AND status IN ('queued', 'running')
 $$;

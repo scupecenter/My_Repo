@@ -324,6 +324,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.integration_identity_used(p_hash text) RETURNS void
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: internal. Writes only the identity row's own last-used stamp for the machine-token guard; no screen door calls it.
   UPDATE public.integration_identities SET last_used_at = now() WHERE token_hash = p_hash
 $$;
 
