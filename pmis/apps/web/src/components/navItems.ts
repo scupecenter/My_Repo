@@ -2,6 +2,8 @@ import type { Concept } from '@/lib/icons';
 
 export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'work' | 'site_register' | 'registers' | 'data' | 'library' | 'admin' | 'logs' }[] = [
   { key: 'my_work', to: '/my-work', icon: 'home', group: 'work' },
+  // 9406 (FT-26): My records, the personal queue across the registers
+  { key: 'my_records', to: '/my-records', icon: 'home', group: 'work' },
   // 0149 (W7): My Work > Daily Plan
   { key: 'daily_plan', to: '/my-work/daily-plan', icon: 'dailyPlan', group: 'work' },
   { key: 'inbox', to: '/inbox', icon: 'inbox', group: 'work' },
