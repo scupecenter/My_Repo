@@ -22,7 +22,8 @@ describe('Settings, Imports: the upload policy', () => {
     expect(await screen.findByTestId('page-upload-policy')).toHaveTextContent('Upload policy');
     expect(screen.getByTestId('upload-policy-enforce')).toBeChecked();
     expect(screen.getByTestId('upload-policy-accept_incomplete')).not.toBeChecked();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getByTestId('upload-policy-valid_rows_only')).not.toBeChecked();
     expect(screen.getByTestId('upload-policy-current')).toHaveTextContent('Enforce the sequence');
     expect(screen.getByTestId('upload-policy-save')).toBeDisabled();
     await u.click(screen.getByTestId('upload-policy-accept_incomplete'));
