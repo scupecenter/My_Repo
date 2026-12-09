@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { applyContext, jobContext } from '../logs/context';
 import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
@@ -115,7 +116,8 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
         await this.db.client.$transaction(async (tx) => {
-          await this.runs.context(tx, 'web_push');
+          // 9470 + 9110: the signed web_push job context is required; push_mark_claimed is job-only
+          await applyContext(tx, jobContext('web_push'));
           await tx.$executeRaw(Prisma.sql`SELECT push_mark_claimed(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text, ${r.claim_token}::uuid)`);
         });
         if (outcome === 'ok') sent++; else failed++;
