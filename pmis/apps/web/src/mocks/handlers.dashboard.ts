@@ -3,7 +3,7 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
-import { customWidgetItems } from './handlers.settings';
+import { flowConfig, customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
@@ -104,7 +104,7 @@ function manualList() {
     without_value: items.filter((i) => i.weight > 0 && !i.current).length, without_plan: items.filter((i) => i.weight > 0 && !i.plan).length };
 }
 
-const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'];
+const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'sham'];
 const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_name: v?.name ?? 'User', employee_id: v?.employee_id ?? null }; };
 
 // Mock of GET /dashboard (contract 0.7.2, 0.11.0). An account without `dashboard` in its navigation gets the module_forbidden answer.
@@ -173,7 +173,7 @@ export const dashboardHandlers = [
     const q = new URL(request.url).searchParams;
     return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
   }),
-  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over Libya. The mock accounts see every region.
+  // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {
     const g = guard(); if (g) return g;
@@ -215,6 +215,19 @@ export const dashboardHandlers = [
         available: true,
         items: top.slice(0, 4).map((r) => ({ tag: r.band === 'high' ? 'act_now' : 'watch', risk_code: r.risk_code, statement: r.statement, score: r.score, band: r.band, risk_owner: r.risk_owner, region_id: r.region_id })),
       },
+    });
+  }),
+  // 0.15.896: the On-Air board of the regions, a fixed demo board for the current month
+  http.get(`${B}/dashboard/on-air-board`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const today = tripoliToday();
+    const row = (rank: number, id: number, code: string, en: string, ar: string, sites: number, total: number, tm: number, lm: number, st: number, best: number) => ({
+      rank, region_id: id, code, name_en: en, name_ar: ar, sites, on_air_total: total, on_air_pct: Math.round((total / sites) * 1000) / 10, this_month: tm, last_month: lm, streak_months: st, best_streak_months: best,
+    });
+    return HttpResponse.json({
+      available: true, as_of: today, month: today.slice(0, 7),
+      items: [row(1, 1, 'Tripoli', 'Tripoli', 'طرابلس', 40, 18, 4, 3, 5, 5), row(2, 4, 'Benghazi', 'Benghazi', 'بنغازي', 30, 11, 2, 2, 3, 4), row(2, 2, 'Middle', 'Middle', 'الوسط', 25, 7, 2, 2, 3, 3), row(4, 7, 'Sebha', 'Sebha', 'سبها', 12, 1, 0, 1, 0, 1)],
     });
   }),
   // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
@@ -441,6 +454,14 @@ export const dashboardHandlers = [
       streams: SITE_STREAMS, milestones: MAP_MILESTONES, items,
     });
   }),
+  // DB-M: no invented dated history in the demo. Integration tests supply explicit date fixtures.
+  http.get(`${B}/dashboard/flow`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const q = new URL(request.url).searchParams;
+    const invalid = bad(q); if (invalid) return invalid;
+    return HttpResponse.json({ enabled: flowConfig().enabled, config: flowConfig(), ref_date: q.get('ref_date') || tripoliToday(), source: 'dated_facts', week_start: 'monday', throughput: [], cycle: [], lead: { n: 0, excluded: 0, mean_wd: null, median_wd: null } });
+  }),
   // Q116: the pipeline style; in the mock the System Admin is the `pm` account
   http.put(`${B}/dashboard/pipeline-variant`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -460,11 +481,11 @@ export const dashboardHandlers = [
     const d = buildDashboard(q);
     if (fmt === 'csv') {
       const csv = `${String.fromCharCode(0xfeff)}section,item,metric,value\r\nheadline,sites,active,${d.headline.sites_total}\r\n`;
-      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.csv"` } });
+      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.csv"` } });
     }
     // the mock does not build a workbook: a placeholder body with the real content type and name
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
-      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.xlsx"` },
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.xlsx"` },
     });
   }),
 
