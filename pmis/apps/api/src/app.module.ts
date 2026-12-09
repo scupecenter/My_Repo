@@ -153,6 +153,8 @@ import { ProgressCurveService } from './dashboard/progress-curve.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
+import { LinkDeriveController } from './registers/link-derive.controller';
+import { LinkDeriveService } from './registers/link-derive.service';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
@@ -430,6 +432,7 @@ GuestAccessController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      LinkDeriveController, // 0.15.1775 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
@@ -514,6 +517,7 @@ GuestAccessService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      LinkDeriveService, // 0.15.1775 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)

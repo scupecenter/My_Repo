@@ -1,5 +1,6 @@
 # L7: early conflict warning before save
 
+Read only. Migration 1776 (mirror `db/sql/1776_save_warnings.sql`), contract 0.15.1776.
 Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
 
 Read only. Migration 1626 (mirror `db/sql/1626_save_warnings.sql`), contract 0.15.1626.
