@@ -30791,7 +30791,7 @@ components:
       properties:
         secret: { type: string, description: 'Base32 manual key. Shown only in this answer.' }
         otpauth_uri: { type: string, description: 'otpauth://totp/PMIS:<account>?secret=...&issuer=PMIS&algorithm=SHA1&digits=6&period=30, for the QR code.' }
-        issuer: { type: string, const: GSDN Workspace }
+        issuer: { type: string, const: PMIS }
         account: { type: string, description: The user's email. }
         algorithm: { type: string, const: SHA1 }
         digits: { type: integer, const: 6 }

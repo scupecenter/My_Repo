@@ -20842,7 +20842,7 @@ export interface components {
             /** @description otpauth://totp/PMIS:<account>?secret=...&issuer=PMIS&algorithm=SHA1&digits=6&period=30, for the QR code. */
             otpauth_uri: string;
             /** @constant */
-            issuer: "GSDN Workspace";
+            issuer: "PMIS";
             /** @description The user's email. */
             account: string;
             /** @constant */
