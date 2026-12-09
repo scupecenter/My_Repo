@@ -1,4 +1,4 @@
--- 9506_definer_doors_e (tighten only): the door rule on issues_weekly_trend and wh_stock_summary (module view, and the caller-supplied region list is cut to the actor's regions), job_enabled (JobsService now asks inside a signed job context), qc_geofence_calc (snags view), site_master_party_name and site_master_team_name (sites view); intake_quota_wait stays public by design, with a grant-gate reason comment.
+-- 9506_definer_doors_e (tighten only): the door rule on issues_weekly_trend and wh_stock_summary (module view, and the caller-supplied region list is cut to the actor's regions), job_enabled (JobsService now asks inside a signed job context), qc_geofence_calc (signed-in only); intake_quota_wait stays public by design, with a grant-gate reason comment.
 -- Same signatures, owners and results; the three bodies that were LANGUAGE sql move to plpgsql so they can raise. Door: a signed-in person, the signed job or a migration (module view where the caller is a screen).
 -- EXECUTE is explicit in app_grants.sql (REVOKE FROM PUBLIC, GRANT to sham_app).
 -- Mirror: db/sql/9506_definer_doors_e.sql (byte-identical to prisma/migrations/9506_definer_doors_e/migration.sql).
@@ -112,14 +112,11 @@ CREATE OR REPLACE FUNCTION qc_geofence_calc(p_snag uuid, p_lat numeric, p_lon nu
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $$
-DECLARE regs int[]; r integer := public.qc_geofence_radius(); slat numeric; slon numeric; d numeric;
+DECLARE r integer := public.qc_geofence_radius(); slat numeric; slon numeric; d numeric;
 BEGIN
-  -- door rule (9506, tighten only): the signed job, a migration, or a signed-in person with snags view in at least one region.
-  IF NOT (public.app_ctx_get('via') IS NOT DISTINCT FROM 'job' AND public.app_ctx_get('job_name') IS NOT NULL) AND NOT public.app_is_seeding() THEN
-    regs := public.wf_actor_regions('snags', 'view');
-    IF public.app_actor() IS NULL OR (regs IS NOT NULL AND cardinality(regs) = 0) THEN
-      RAISE EXCEPTION 'qc_geofence_calc: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-    END IF;
+  -- door rule (9506, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
+    RAISE EXCEPTION 'qc_geofence_calc: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT st.latitude, st.longitude INTO slat, slon FROM public.snags sg JOIN public.sites st ON st.id = sg.site_id WHERE sg.id = p_snag;
   IF p_lat IS NULL OR p_lon IS NULL OR slat IS NULL OR slon IS NULL THEN
@@ -128,48 +125,6 @@ BEGIN
   d := 2 * 6371000 * asin(least(1, sqrt(power(sin(radians(slat - p_lat) / 2), 2) + cos(radians(p_lat)) * cos(radians(slat)) * power(sin(radians(slon - p_lon) / 2), 2))));
   RETURN jsonb_build_object('distance', round(d, 1), 'result', CASE WHEN d > r THEN 'outside' ELSE 'inside' END, 'radius', r);
 END 
-$$;
-
-CREATE OR REPLACE FUNCTION site_master_party_name(p_party uuid)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
-AS $$
-DECLARE regs int[];
-BEGIN
-  -- door rule (9506, tighten only): the signed job, a migration, or a signed-in person with sites view in at least one region.
-  IF NOT (public.app_ctx_get('via') IS NOT DISTINCT FROM 'job' AND public.app_ctx_get('job_name') IS NOT NULL) AND NOT public.app_is_seeding() THEN
-    regs := public.wf_actor_regions('sites', 'view');
-    IF public.app_actor() IS NULL OR (regs IS NOT NULL AND cardinality(regs) = 0) THEN
-      RAISE EXCEPTION 'site_master_party_name: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-    END IF;
-  END IF;
-  RETURN (
-SELECT ep.name FROM public.external_parties ep WHERE ep.id = p_party
-  );
-END
-$$;
-
-CREATE OR REPLACE FUNCTION site_master_team_name(p_team uuid)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
-AS $$
-DECLARE regs int[];
-BEGIN
-  -- door rule (9506, tighten only): the signed job, a migration, or a signed-in person with sites view in at least one region.
-  IF NOT (public.app_ctx_get('via') IS NOT DISTINCT FROM 'job' AND public.app_ctx_get('job_name') IS NOT NULL) AND NOT public.app_is_seeding() THEN
-    regs := public.wf_actor_regions('sites', 'view');
-    IF public.app_actor() IS NULL OR (regs IS NOT NULL AND cardinality(regs) = 0) THEN
-      RAISE EXCEPTION 'site_master_team_name: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-    END IF;
-  END IF;
-  RETURN (
-SELECT et.name FROM public.external_teams et WHERE et.id = p_team
-  );
-END
 $$;
 
 CREATE OR REPLACE FUNCTION intake_quota_wait(p_form uuid, p_sender text)
