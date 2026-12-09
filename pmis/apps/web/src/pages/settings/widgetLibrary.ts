@@ -17,6 +17,9 @@ export const WIDGET_KINDS: readonly WidgetKind[] = [
   { id: "avg_days", measure: "avg_days", chart: "none" },
   { id: "by_state_bar", measure: "count", chart: "bar" },
   { id: "by_state_donut", measure: "count", chart: "donut" },
+  { id: "latest_list", measure: "count", chart: "list" },
+  { id: "sla_overdue", measure: "overdue_share", chart: "none" },
+  { id: "sites_map", measure: "count", chart: "map" },
 ];
 
 export const kindOf = (measure: CustomWidget["measure"], chart: CustomWidget["chart"]): WidgetKind | undefined =>
