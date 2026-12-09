@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
+import { fmtHours, useTimeLoad, useTimeTrackingSettings } from '@/api/timeTracking';
 import { useMe } from '@/api/hooks';
 import { useFixedListCodes } from '@/api/lists';
 import { useActOnBehalf } from '@/api/settings';
@@ -93,6 +94,12 @@ export function Absence() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true), list = useAbsences(), create = useCreateAbsence(), del = useDeleteAbsence();
+  // 0.15.1520 (item 2): the hours logged inside the absence period beside each record, only while time tracking is on; row security decides the rows
+  const tt = useTimeTrackingSettings();
+  const periods = (list.data ?? []).map((a: AbsenceT) => [a.from_date, a.to_date] as const);
+  const pFrom = periods.map((p) => p[0]).sort()[0] ?? '', pTo = periods.map((p) => p[1]).sort().at(-1) ?? '';
+  const logged = useTimeLoad(pFrom, pTo, '', tt.enabled && periods.length > 0);
+  const loggedOf = (id: string) => logged.data?.items.find((x) => x.person_id === id)?.minutes ?? 0;
   // the reassign right is stored as overrides.reassign + administer (the server checks it per region on every write)
   const lead = canReassign(me.data);
   const KINDS = useFixedListCodes('AbsenceKind', KINDS_FALLBACK);
@@ -129,6 +136,7 @@ export function Absence() {
                 <PersonTag name={a.user.display_name} employeeId={a.user.employee_id} />
                 <span className="chip bg-lateBg text-lateInk" data-testid={`absent-badge-${a.user.employee_id}`}>{t('cover.absent')} · {t(`absence.kind_${a.kind}`)}</span>
                 <span className="mono text-xs">{a.from_date} → {a.to_date}</span>
+                {tt.enabled && <span className="mono text-xs" title={t('absence.logged_hint')} data-testid={`absence-logged-${a.user.employee_id}`}>{t('absence.logged', { hours: fmtHours(loggedOf(a.user.id)) })}</span>}
                 {!!a.open_task_count && <span className="text-mute">{t('absence.open_tasks', { count: a.open_task_count })}</span>}
                 <span className="flex-1" />
                 <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></button>
