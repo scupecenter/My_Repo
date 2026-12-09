@@ -1,3 +1,4 @@
+import { ScoreReading } from "@/components/ScoreReading";
 import { IndexReading } from "./dashboardIndexReading";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
