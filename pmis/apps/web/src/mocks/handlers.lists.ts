@@ -123,6 +123,7 @@ export const listHandlers = [
     if (c.code === 'Severity') return invalid('/', 'mirrored_list');   // 0.13.2 (Q260): the list follows the snag severities
     if (c.critical && v.is_active && b.is_active === false && !c.values.some((x) => x !== v && x.is_active)) return invalid('/is_active', 'last_active_value');
     const next = { ...v, ...Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'reason')), version: v.version + 1 } as ListValue;
+    if (b.is_active === true) next.redirect_code = null;   // 0.15.9582 (C9): re-activation clears the redirect pointer
     if (tokens(next).some((t) => c.values.some((x) => x !== v && tokens(x).includes(t)))) return invalid(b.aliases ? '/aliases' : '/label_en', 'duplicate');
     Object.assign(v, next); c.version += 1; save();
     return HttpResponse.json(c);
@@ -142,6 +143,36 @@ export const listHandlers = [
     if (c.used_by.length) return problem(422, 'in_use', 'The value is in use and cannot be deleted.');
     c.values = c.values.filter((x) => x !== v); c.version += 1; save();
     return HttpResponse.json(c, { headers: { ETag: `"${c.version}"` } });
+  }),
+
+  // 0.15.9582 (C9): usage preview and deactivate-with-redirect, as admin_list_value_usage and admin_disable_list_value of migration 9582 decide them
+  http.get(`${B}/list-catalogues/:code/values/:id/usage`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const c = L().find((x) => x.code === params.code);
+    const v = c?.values.find((x) => x.id === params.id);
+    if (!c || !v) return problem(404, 'not_found', 'The value does not exist in this list.');
+    const records = c.used_by.length;
+    return HttpResponse.json({ records, dependent_values: 0, grid_columns: 0, template_fields: 0, uses: records });
+  }),
+  http.post(`${B}/list-catalogues/:code/values/:id/disable`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const c = L().find((x) => x.code === params.code);
+    const v = c?.values.find((x) => x.id === params.id);
+    if (!c || !v) return problem(404, 'not_found', 'The value does not exist in this list.');
+    if (version(request) !== v.version) return problem(412, 'precondition_failed', 'The value changed since you read it.');
+    const b = (await request.json()) as { redirect_value_id?: string | null; reason?: string };
+    if (!reasonOk(b)) return invalid('/reason', 'required');
+    if (!v.is_active) return problem(409, 'invalid_transition', 'The value is already deactivated.');
+    if (c.critical && !c.values.some((x) => x !== v && x.is_active)) return invalid('/is_active', 'last_active_value');
+    let redirect: ListValue | null = null;
+    if (b.redirect_value_id) {
+      redirect = c.values.find((x) => x.id === b.redirect_value_id) ?? null;
+      if (!redirect || redirect.id === v.id || !redirect.is_active) return invalid('/redirect_value_id', 'invalid');
+    }
+    Object.assign(v, { is_active: false, deactivate_reason: b.reason!.trim(), redirect_code: redirect ? redirect.code : null, version: v.version + 1 });
+    c.version += 1; save();
+    return HttpResponse.json(c);
   }),
 
   // Q111: the proposal from the old text and the reviewed conversion (once per meeting)

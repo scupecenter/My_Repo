@@ -258,6 +258,8 @@ export type RegisterRecordPatch = S['RegisterRecordPatch'];
 // ---- 0.12.5 (P5): the list catalogue (Q104), the new field types, the Meetings conversion (Q111)
 export type ListRef = S['ListRef'];
 export type ListValue = S['ListValue'];
+/** 0.15.9582 (C9): the usage preview of a list value before it is deactivated (inline schema of getListValueUsage). */
+export type ListValueUsage = { records: number; dependent_values: number; grid_columns: number; template_fields: number; uses: number };
 export type IssueTaskMapItem = S['IssueTaskMapItem'];
 export type IssueTaskMapList = S['IssueTaskMapList'];
 export type IssueStoppedRowList = S['IssueStoppedRowList'];
