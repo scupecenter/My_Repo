@@ -327,6 +327,7 @@ describe('hybrid mode list', () => {
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
       'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns', 'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id',
       'GET /warehouse/pac-settings',
+      'GET /settings/assignment-rules', 'POST /settings/assignment-rules', 'PATCH /settings/assignment-rules/:id',
       'PUT /warehouse/pac-settings',
       'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id',
       'GET /warehouse/items/:id/suppliers',
