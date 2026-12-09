@@ -9,7 +9,7 @@ No separate spec document covers this slice; this note is its spec.
 - Title: feat(dashboard): default card width and section headings in Settings (DB-R) (BRN-06)
 - Base branch: `main`
 - Migration: none
-- Contract (`contracts/openapi.yaml`): changed
+- Contract (`contracts/openapi.yaml`): unchanged (0.15.1365 is already on main)
 - Strings: no change
 
 ## Files
