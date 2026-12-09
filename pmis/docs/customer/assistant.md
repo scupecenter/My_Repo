@@ -15,6 +15,8 @@ The Assistant is an optional helper. It is closed by default: nobody sees it, an
    - Data quality: one press makes the server check the sites you can see with a fixed check (possible duplicate names, missing coordinates, missing sub-region). The assistant then writes the suggestions in plain language, each naming the sites it concerns with links. The server finds the results and the assistant only words them.
 6. Log retention. The use log is kept for a limited time. Settings > Assistant has the retention in days (7 to 3650, default 365). A daily sweep from the scheduler deletes older log rows, and it can be switched off from the scheduler task list like any task.
 
+7. Read scopes. The assistant reads a kind of data for a person only when the mode is not Closed, the person holds the assistant right, and the person holds the read scope for that data: sites, tasks, registers, documents, companies, warehouse, reports or dashboards. An admin grants the scopes in the permission grid (module AI read scope). No role has any scope by default. Row access and masked fields still apply on top.
+
 ## الشرح بالعربية
 
 المساعد أداة مساعدة اختيارية. هو مغلق افتراضيًا: لا أحد يراه ولا يقرأ ولا يكتب شيئًا حتى يشغّله مدير النظام ويمنح حق استخدامه. لا شيء علني ولا شيء يُحذف.
@@ -30,4 +32,4 @@ The Assistant is an optional helper. It is closed by default: nobody sees it, an
    - جودة البيانات: بضغطة واحدة يفحص الخادم المواقع التي تراها فحصًا ثابتًا (أسماء مكررة محتملة، إحداثيات ناقصة، منطقة فرعية ناقصة). ثم يكتب المساعد الاقتراحات بلغة واضحة، وكل اقتراح يذكر المواقع المعنية بروابطها. الخادم يجد النتائج والمساعد يصوغها فقط.
 6. مدة الاحتفاظ بالسجل. يُحفظ سجل الاستخدام مدة محدودة. في الإعدادات > المساعد مدة الاحتفاظ بالأيام (من 7 إلى 3650، والافتراضي 365). ومسح يومي من المجدول يحذف صفوف السجل الأقدم، ويمكن إطفاؤه من قائمة مهام المجدول كأي مهمة.
 
-7. Read scopes. The assistant reads a kind of data for a person only when the mode is not Closed, the person holds the assistant right, and the person holds the read scope for that data: sites, tasks, registers, documents, companies, warehouse, reports or dashboards. An admin grants the scopes in the permission grid (module AI read scope). No role has any scope by default. Row access and masked fields still apply on top.
+7. نطاقات القراءة. يقرأ المساعد نوعاً من البيانات لشخص فقط عندما لا يكون الوضع مغلقاً، ويملك الشخص حق المساعد، ويملك نطاق القراءة لتلك البيانات: المواقع أو المهام أو السجلات أو المستندات أو الشركات أو المستودع أو التقارير أو لوحات المعلومات. يمنح المدير النطاقات من شبكة الصلاحيات (وحدة نطاق قراءة الذكاء الاصطناعي). لا يملك أي دور أي نطاق افتراضياً. تبقى صلاحية الصفوف والحقول المخفية سارية.
