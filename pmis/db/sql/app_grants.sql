@@ -2,6 +2,12 @@
 -- after every `migrate deploy`. Blanket grants first, then the narrowing that 001, 008 and 009 require.
 -- Every narrowing names BOTH sham_app and pmis_app (P-M1): rights granted to the NOLOGIN alias pmis_app flow to
 -- sham_app through the 8853 membership, so a REVOKE of sham_app alone would leave an inherited grant in place.
+-- 9403: a migration numbered after 8856 that still names an alias (OWNER TO pmis_definer, GRANT ... TO pmis_reset_owner) is repaired here,
+-- before the grants, on every deployment (installer, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
+-- rewrites quoted pmis_* role names in function bodies and re-points policies. Idempotent; a no-op without the sham_* roles.
+DO $$ BEGIN
+  IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
+END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
@@ -71,7 +77,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON hlc_pr_links, hlc_legacy_migrations F
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON saved_views, saved_view_targets, saved_view_versions, user_drafts, saved_view_region_targets FROM sham_app, pmis_app;  -- 0115 (F3): the regions of a shared view only through sv_save
 
 -- 0069 (P1-DB-03): the session context keys are readable by sham_definer only; sham_app only calls app_begin (the signed session context)
-REVOKE ALL ON pmis_context_keys FROM sham_app, pmis_app;
+REVOKE ALL ON sham_context_keys FROM sham_app, pmis_app;
 
 -- 0070 (G1, Q460): a site is created only by site_create_apply when L2 approves (owner sham_definer). sham_app can no longer insert, delete or truncate sites, or write the
 -- drafts that hold the proposals (site_draft_*, imp_*_site_batch), or the accepted Master header aliases (G2).
@@ -131,6 +137,16 @@ REVOKE ALL ON task_sla_choices FROM sham_app, pmis_app;  -- 0170: the explicit n
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON issue_task_map FROM sham_app, pmis_app;  -- 0171: the task -> issue category map only through admin_issue_task_map_save
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM sham_app, pmis_app;  -- 0255: the file text only through document_text_put (owner sham_definer)
 
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app;  -- 0256: browsers are written only through the push_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
+REVOKE ALL ON rate_limit_events FROM sham_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM sham_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM sham_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM sham_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM sham_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM sham_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner sham_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when sham_app writes the rules
+REVOKE ALL ON settings_scoped FROM sham_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner sham_definer; each checks the System Admin right)
+REVOKE ALL ON api_tokens FROM sham_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner sham_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
 REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
@@ -144,6 +160,7 @@ REVOKE ALL ON api_tokens FROM sham_app, pmis_app;  -- 0890: personal API tokens 
 REVOKE ALL ON inbound_sources, inbound_keys, inbound_requests FROM sham_app, pmis_app;  -- 4084: inbound sources, their keys and the request log only through admin_save_inbound_source / admin_inbound_add_key / admin_inbound_revoke_key / admin_inbound_archive and inbound_ingest / inbound_map_body / inbound_reject (owner sham_definer); the tables have no RLS, so the absence of any grant is the protection (RL-INV-08)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wiki_pages, wiki_page_versions, wiki_page_sites FROM sham_app, pmis_app;  -- 4250 / 8066: wiki pages, their versions and site links only through wiki_page_save / wiki_page_hide / wiki_page_verify and admin_set_wiki_pages (owner sham_definer, audited); RLS already denies pmis_app, so this is defence in depth. SELECT stays (the blanket grant): the page list reads wiki_pages directly
 REVOKE ALL ON mail_account_secrets, mail_accounts, mail_messages, mail_message_attachments, mail_sync_log, mail_shared_inboxes, mail_shared_members, mail_shared_items FROM sham_app, pmis_app;  -- 2200: the Mail section only through the mail_* definer functions (mail_account_save, mail_secret_put/take, mail_messages_json, mail_message_one/mark, mail_attachment_bind, mail_sync_write, mail_shared_* - owner pmis_definer); 0 direct reads in apps/api
+REVOKE ALL ON email_in_drafts FROM sham_app, pmis_app;  -- 0901: inbound mail drafts only through the email_in_* definer doors (email_in_receive, email_in_drafts, email_in_draft_review, admin_set_email_in; owner sham_definer); RLS has no policy, so the table reads as empty to the app role
 REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules, vendor_sla_deductions, vendor_scorecards, document_version_reviews, document_review_stamps, incident_investigations, incident_capa_actions FROM sham_app, pmis_app;  -- 9120: GAP2-06..09 doors only through the advanced-ops definer functions (approval_quorum_vote, vendor_sla_rule_save, vendor_sla_assess, vendor_scorecard_generate, vendor_scorecards_json, document_review_compare, document_review_stamp, document_review_stamps_json, incident_investigation_save, incident_capa_save, incident_investigation_close, incident_safety_indicators_json; owner pmis_definer)
 
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
@@ -163,7 +180,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON access_requests, calendar_feed_tokens
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON company_contacts, company_document_types, company_documents, company_onboarding, company_onboarding_items FROM sham_app, pmis_app;  -- 744 / 745: company master data and onboarding only through company_contact_save, company_document_save, admin_save_company_doc_types, admin_save_company_onboarding_items and company_onboarding_apply (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_user_layouts, dash_user_templates, home_view_pins, user_default_views, user_labels, user_label_links, user_record_templates FROM sham_app, pmis_app;  -- 716 / 343 / 654 / 739 / 740: personal settings only through dash_my_layout_save / dash_my_layout_reset / dash_my_template_save / dash_my_template_delete / dash_my_template_apply, home_pin_view / home_unpin_view, default_view_set / default_view_clear, label_save / label_archive / label_assign and record_tpl_save / record_tpl_archive (all SECURITY DEFINER, checked)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON data_reset_archives, entity_aliases, intake_staged, register_header_aliases, site_weather FROM sham_app, pmis_app;  -- 370 / 930 / 1629 / 1621 / 2770: only through admin_data_reset_archive_*, imp_entity_alias_save, intake_stage / intake_decide, imp_header_alias_save and weather_store / weather_due_json (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON field_form_submissions, intake_forms, intake_submissions FROM sham_app, pmis_app;  -- 0730 / field forms: written only through intake_form_save / intake_form_delete / intake_submission_log / field_form_submit (owner sham_definer); RL-INV-05
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_rows, record_edit_presence FROM sham_app, pmis_app;  -- 476 / 620 / 344: only through media_geo_put, plan_freeze_create / plan_freeze_hide and edit_presence_ping / edit_presence_stop (all SECURITY DEFINER, checked)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM sham_app, pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
+REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
+REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON collaboration_settings, canvas_documents, canvas_members, gallery_templates, chat_channels, chat_channel_members, chat_channel_messages, call_sessions, video_comments, agent_definitions, agent_proposals FROM sham_app, pmis_app;  -- 9408: the collaboration tables are written only through the collaboration_* doors (SECURITY DEFINER, owner sham_definer); 0 direct writes in apps/api/src; SELECT stays
