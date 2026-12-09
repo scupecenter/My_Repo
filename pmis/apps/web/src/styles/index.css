@@ -203,6 +203,19 @@
   .print-sheet th, .print-sheet td { border: .5pt solid #999; padding: 1mm 2mm; }
   .print-sheet .btn, .print-sheet button { display: none !important; }
 }
+/* E15: print or save as PDF of a record (a copy in a print-only sheet) or of the live list view (head and foot added while the dialog is open) */
+[data-print-head], [data-print-foot], [data-print-sheet] { display: none; }
+@media print {
+  html[data-printing-view] [data-print-head], html[data-printing-record] [data-print-sheet] > [data-print-head] { display: block; border-bottom: 1.5pt solid #000; margin-bottom: 6mm; padding-bottom: 3mm; }
+  html[data-printing-view] [data-print-foot], html[data-printing-record] [data-print-sheet] > [data-print-foot] { display: block; margin-top: 6mm; border-top: .5pt solid #888; padding-top: 2mm; font-size: 8pt; color: #555; }
+  html[data-printing-record] [data-print-sheet] { display: block; color: #111; background: #fff; }
+  html[data-printing-record] body > *:not([data-print-sheet]) { display: none !important; }
+  [data-print-brand] { font-size: 9pt; color: #444; }
+  [data-print-title] { font-size: 16pt; font-weight: 700; }
+  [data-print-meta] { font-size: 9pt; color: #333; }
+  html[data-printing-view] [role='toolbar'], html[data-printing-record] [data-print-sheet] [role='toolbar'], html[data-printing-record] [data-print-sheet] .print\:hidden { display: none !important; }
+  html[data-printing-view] body, html[data-printing-record] body { background: #fff !important; }
+}
 /* QR sheet of a site: when its dialog is open, printing shows only the sheet */
 @media print {
   body:has([data-qr-sheet]) #root, body:has([data-qr-sheet]) [data-qr-overlay] { display: none !important; }
