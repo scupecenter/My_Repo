@@ -10,6 +10,7 @@ import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
+import { QueryFallback } from '@/components/States';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -93,7 +94,7 @@ function ReminderDays() {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState(14);
   const can = !!useCalendarConfirmation().data?.can_edit;
-  if (!q.data) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="calrem-loading" />;
   return (
     <section className="card space-y-2 p-4" data-testid="cal-reminder-days">
       <h2 className="font-bold">{t('cal.reminder_title')}</h2>
