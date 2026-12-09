@@ -1864,6 +1864,7 @@
     "section_workflow_advanced-ops": "العمليات المتقدمة",
     "section_alerts_expiry": "رادار انتهاء الصلاحية",
     "section_alerts_automation": "مركز الأتمتة",
+    "section_alerts_sla": "تنبيهات اتفاقية الخدمة",
     "section_alerts_rules": "قواعد التنبيه",
     "section_alerts_triggers": "مشغلات الروابط",
     "section_documents_media": "الوسائط",

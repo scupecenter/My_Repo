@@ -1,5 +1,5 @@
--- 1561_sla_missing_attachment: S3 of the SLA block (design = Instinct as tech lead). The switch `missing_attachment` and the share `missing_after_pct`
--- are keys of the ui.features section sla_alerts defined in 1560. Off by default.
+-- 2797_sla_missing_attachment: S3 of the SLA block (design = Instinct as tech lead). The switch `missing_attachment` and the share `missing_after_pct`
+-- are keys of the ui.features section sla_alerts defined in 2796. Off by default.
 --   A started step (state 'entry') that still lacks a mandatory attachment, after `missing_after_pct` percent of its SLA duration, alerts the person holding it, once per opening.
 --   The missing attachments come from sla_missing_slots(task), the same rule as wf_missing_slots(task) that blocks the submit (same two parts, same filters), so the alert and the block
 --   never disagree. wf_missing_slots answers an empty list unless the session region set covers the step. Since the verified session context (0069) that set comes from the signed context
@@ -8,7 +8,7 @@
 --   Recipients: the person holding the step (ball_in_court_user_id, else the people eligible at the entry level), active and in scope of the step's region. No Team Lead copy: this
 --   one is for the owner of the step.
 --   sla_missing_attachment_alerts(timestamptz) is called by the hourly notif_policy_tick (patched in place). The kind joins notif_catalogue(). Definer only: no grant, no table, no trigger.
--- Mirror: apps/api/prisma/migrations/1561_sla_missing_attachment/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/2797_sla_missing_attachment/migration.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -94,7 +94,7 @@ DECLARE def text; anchor text := 'PERFORM public.sla_start_alerts(p_now);';
 BEGIN
   def := pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure);
   IF position('sla_missing_attachment_alerts' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the sla_start_alerts call (1560) was not found'; END IF;
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the sla_start_alerts call (2796) was not found'; END IF;
     EXECUTE replace(def, anchor, anchor || ' PERFORM public.sla_missing_attachment_alerts(p_now);');
   END IF;
 END $$;
@@ -112,4 +112,4 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('sla_missing_attachment_applied', 'workflow', NULL, jsonb_build_object('function', 'sla_missing_attachment_alerts(timestamptz), definer only', 'kind', 'sla_missing_attachment'),
-        'S3 of the SLA block (migration 1561): alert the holder of a started step that still lacks a mandatory attachment, off by default.');
+        'S3 of the SLA block (migration 2797): alert the holder of a started step that still lacks a mandatory attachment, off by default.');
