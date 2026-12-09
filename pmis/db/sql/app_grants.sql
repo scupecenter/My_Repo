@@ -12,6 +12,11 @@
 DO $$ BEGIN
   IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
 END $$;
+-- Rule-5 exemption (check-db-grants.mjs): the three preamble REVOKEs below are single-role BY DESIGN. They clear
+-- sham_app's direct copies so the alias-fed model holds; naming pmis_app here as well would strip the EXECUTE
+-- rights migrations grant pmis_app on individual functions (the blanket below re-grants only tables and sequences,
+-- never functions). The rule exempts exactly these ALL TABLES / ALL SEQUENCES / ALL FUNCTIONS forms; every
+-- table-narrowing REVOKE in this file and in migrations stays dual (FROM sham_app, pmis_app).
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
