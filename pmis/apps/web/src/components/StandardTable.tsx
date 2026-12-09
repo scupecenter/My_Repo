@@ -31,7 +31,7 @@ export type StdCol<T> = {
   multi?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, rowActions, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -39,6 +39,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   rowId: (r: T) => string;
   rowTestId?: (r: T) => string;
   rowAttrs?: (r: T) => Record<string, string | undefined>;
+  /** LI-7: quick actions of a row for the hover bar and the context menu (edit, assign, status, duplicate). Each is an existing handler of the screen, undefined where the row has none or the person may not; default off, nothing renders without it */
+  rowActions?: (r: T) => Partial<Record<'edit' | 'assign' | 'status' | 'duplicate', (() => void) | undefined>>;
   noun?: TableNoun;
   loading?: boolean;
   error?: boolean;
@@ -117,6 +119,9 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                   const p = pin(c, false);
                   return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
+                {rowActions && (Object.entries(rowActions(r)) as [string, (() => void) | undefined][]).filter(([, fn]) => !!fn).map(([name, fn]) => (
+                  <button key={name} type="button" tabIndex={-1} aria-hidden="true" className="sr-only" data-ctx-action={name} data-testid={`${testid}-qa-${name}-${id}`} onClick={(e) => { e.stopPropagation(); fn?.(); }} />
+                ))}
               </div>
               {rowExpand?.(r)}
               </Fragment>
