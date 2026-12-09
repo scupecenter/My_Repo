@@ -723,7 +723,7 @@ grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_
 grep -q '^PDF_CHROMIUM_NO_SANDBOX=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }PDF_CHROMIUM_NO_SANDBOX=0"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
-# they are on every update (GOOGLE_MAPS_API_KEY, the optional Google Maps key, is kept the same way); a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
+# they are on every update (GOOGLE_MAPS_API_KEY, the optional Google Maps key, is kept the same way); a first install writes them empty (mail off: Sham PMIS records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL|GOOGLE_MAPS_API_KEY)=' "$CONF_DIR/sham.env" || true )
 grep -q '^SMTP_HOST=' <<<"$MAIL_LINES" || MAIL_LINES="${MAIL_LINES:+$MAIL_LINES
 }SMTP_HOST=
