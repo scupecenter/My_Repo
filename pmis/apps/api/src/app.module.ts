@@ -202,6 +202,8 @@ import { DeriveRulesService } from './settings/derive-rules.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
+import { WidgetRegistryController } from './dashboard/widget-registry.controller';
+import { WidgetRegistryService } from './dashboard/widget-registry.service';
 import { PartialCreditService } from './settings/partial-credit.service';
 import { MailKindsController } from './settings/mail-kinds.controller';
 import { StartChecklistController } from './settings/start-checklist.controller';
@@ -402,6 +404,7 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      WidgetRegistryController, // ENG-26
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
@@ -489,6 +492,7 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
+      WidgetRegistryService, // ENG-26
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)

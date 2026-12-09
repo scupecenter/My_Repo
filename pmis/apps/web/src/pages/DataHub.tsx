@@ -119,7 +119,7 @@ export function DataHubPage() {
           )}
         </section>
       )}
-      <HubGrid defs={hubDefs} />
+      <HubGrid surface='data_hub' defs={hubDefs} />
     </div>
   );
 }

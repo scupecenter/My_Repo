@@ -1,11 +1,12 @@
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { screen } from "@testing-library/react";
+import { renderApp } from "@/test/utils";
 import { describe, expect, it, vi } from "vitest";
 import type { DashboardOps } from "@/api/dashboard";
 import { KpiDisciplinesCard, kpiTiles, streamSites } from "./dashboardKpis";
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (k: string, o?: Record<string, unknown>) => (o ? `${k} ${JSON.stringify(o)}` : k) }),
+  initReactI18next: { type: "3rdParty", init: () => undefined },
+  useTranslation: () => ({ t: (k: string, o?: Record<string, unknown>) => (o ? `${k} ${JSON.stringify(o)}` : k), i18n: { language: "en" } }),
 }));
 
 const streams = [
@@ -36,10 +37,8 @@ describe("discipline KPI tiles (DB-K, DB-X)", () => {
     expect(t[6].unavailable).toBe(true);
   });
   it("shows percentages, links the tiles and says not available where the reader has no right", () => {
-    render(
-      <MemoryRouter>
-        <KpiDisciplinesCard streams={streams} ops={ops} siteLink={(s) => `/sites?stream=${s}`} />
-      </MemoryRouter>,
+    renderApp(
+      <KpiDisciplinesCard streams={streams} ops={ops} siteLink={(s) => `/sites?stream=${s}`} />,
     );
     expect(screen.getByTestId("dash-kpi-civil-value").textContent).toBe("60%");
     expect(screen.getByTestId("dash-kpi-design-value").textContent).toBe("60%");
@@ -48,10 +47,8 @@ describe("discipline KPI tiles (DB-K, DB-X)", () => {
     expect(screen.getByTestId("dash-kpi-power").querySelector("a")?.getAttribute("href")).toBe("/registers/gecol");
   });
   it("shows a dash, not zero, when the stream is missing", () => {
-    render(
-      <MemoryRouter>
-        <KpiDisciplinesCard streams={[]} ops={undefined} siteLink={() => "/x"} />
-      </MemoryRouter>,
+    renderApp(
+      <KpiDisciplinesCard streams={[]} ops={undefined} siteLink={() => "/x"} />,
     );
     expect(screen.getByTestId("dash-kpi-design-na")).toBeTruthy();
   });

@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3090 (2026-12-09): ENG-26, the shared widget and KPI registry (migration 3090, mirror `db/sql/3090_widget_registry.sql`). Additive and off by default. `GET /widget-registry` reads the one list of dashboard cards, KPI thresholds, discipline tiles and custom widgets; `PUT /settings/widget-registry` (`admin_save_widget_registry`) switches it, System Admin only with a reason and If-Match, audited.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -9894,6 +9895,57 @@ paths:
       summary: Set partial credit for in-progress tasks
       description: '0.15.269 (migration 0543, `admin_save_progress_partial_credit`): System Admin only, a reason and If-Match (the setting version). Audited.'
       x-db-path: admin_save_progress_partial_credit
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /widget-registry:
+    get:
+      tags: [dashboard]
+      operationId: getWidgetRegistry
+      summary: The shared widget and KPI registry (ENG-26)
+      description: 'Migration 3090: one list of the dashboard cards, KPI thresholds, discipline tiles, custom widgets and the Data hub and Finance hub widgets, with the switch state. Needs the dashboard module view, the same right the dashboard catalogue needs. Lists codes and labels only; it opens no data and widens no access.'
+      x-db-path: widget_registry_json
+      responses:
+        '200':
+          description: The registry.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WidgetRegistry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/widget-registry:
+    put:
+      tags: [settings]
+      operationId: putWidgetRegistry
+      summary: Switch the shared widget registry on or off (ENG-26)
+      description: 'Migration 3090 (`admin_save_widget_registry`): System Admin only, a reason and If-Match (the setting version). Audited. Off by default; off leaves every screen as it was.'
+      x-db-path: admin_save_widget_registry
       parameters:
         - { $ref: '#/components/parameters/IfMatch' }
       requestBody:
@@ -43278,6 +43330,28 @@ components:
         version: { type: integer }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WidgetRegistry:
+      type: object
+      required: [enabled, version, updated_at, updated_by, entries]
+      properties:
+        enabled: { type: boolean, description: 'Off by default.' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [code, kind, surface, label_en, defined_in]
+            properties:
+              code: { type: string }
+              kind: { type: string, enum: [card, kpi, tile, custom, hub_widget] }
+              surface: { type: string, enum: [dashboard, data_hub, finance_hub] }
+              label_en: { type: string }
+              label_ar: { type: [string, 'null'] }
+              register_key: { type: [string, 'null'] }
+              unit: { type: [string, 'null'] }
+              defined_in: { type: string }
     PartialPlanIndex:
       description: '0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover.'
       type: object
