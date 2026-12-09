@@ -218,6 +218,8 @@ import { MeetingCarryController } from './meeting-carry/meeting-carry.controller
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { SiteHealthController } from './dashboard/site-health.controller';
+import { SiteHealthService } from './dashboard/site-health.service';
 import { EmailInController } from './security/email-in.controller';
 import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
@@ -464,6 +466,7 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
+      SiteHealthController, // 0.15.591 (own line)
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -555,6 +558,7 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
+      SiteHealthService, // 0.15.591 (own line)
     ],
   })
   class AppModule {}

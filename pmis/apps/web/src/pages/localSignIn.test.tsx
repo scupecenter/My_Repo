@@ -449,7 +449,7 @@ describe('hybrid mode list', () => {
       'GET /settings/integrations/inbound/sources/:id/requests', 'POST /settings/integrations/inbound/requests/:id/retry', 'POST /settings/integrations/inbound/keys/:keyId/revoke',
       'POST /inbound/:code', 'GET /settings/dashboard/forecast-window', 'PUT /settings/dashboard/forecast-window',
       'GET /settings/warranty-default-months', 'PUT /settings/warranty-default-months', 'GET /settings/weather', 'PUT /settings/weather', 'GET /weather/forecast', 'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source', 'PUT /settings/dashboard/curve-source',
-      'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method', 'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands',
+      'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method', 'GET /settings/dashboard/site-health-weights', 'PUT /settings/dashboard/site-health-weights', 'GET /dashboard/site-health', 'GET /dashboard/site-health/:site_id', 'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands',
       'GET /dashboard/flow', 'GET /settings/dashboard/flow', 'PUT /settings/dashboard/flow', 'GET /settings/change-log', 'GET /settings/goals',
       'PUT /settings/goals', 'GET /goals/progress', 'GET /settings/pm-schedules', 'PUT /settings/pm-schedules', 'POST /pm-schedules/:id/generate',
       'GET /dashboard/extras', 'GET /dashboard/issues-trend', 'GET /dashboard/on-air-board', 'GET /dashboard/ops', 'GET /settings/dashboard/custom-widgets',

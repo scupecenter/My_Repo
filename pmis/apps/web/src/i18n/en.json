@@ -4574,6 +4574,32 @@
       "no_regions": "No site issues or returns in this period.",
       "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today."
     },
+    "siteHealth": {
+      "title": "Site health",
+      "hint": "One score from 0 to 100 and a colour per site, worst first. It combines tasks on time, documents, open snags and delay periods. Click a site for the numbers behind its score.",
+      "filter_hint": "Show only {{band}} sites. Click again to clear.",
+      "unscored": "{{n}} not scored",
+      "unscored_hint": "Sites with no task, document, snag or delay data yet.",
+      "search": "Search site",
+      "empty": "No site matches.",
+      "col_site": "Site",
+      "col_score": "Score",
+      "shown": "Showing {{n}} of {{total}}",
+      "excluded": "no data, weight shared",
+      "weight_count": "weight {{w}}, {{n}} items",
+      "factor": {
+        "tasks": "Tasks",
+        "docs": "Documents",
+        "snags": "Snags",
+        "delay": "Delay"
+      },
+      "factor_hint": {
+        "tasks": "Share of task SLA clocks inside the limit: finished on time plus open tasks not past their due date.",
+        "docs": "Share of mandatory document slots of approved tasks that are approved.",
+        "snags": "100 minus 30 per open critical snag, 15 per open major and 5 per other open snag.",
+        "delay": "100 minus 10 per delay-period day in the last 30 days."
+      }
+    },
     "pst": {
       "title": "Project Status detail",
       "hint": "{{a}} activities, {{n}} items. Open a row to see its items.",
@@ -7333,6 +7359,11 @@
     "title": "Site-complexity weighting",
     "note": "The cross-site progress figures weigh each site by a coefficient derived from the work that applies to it (a heavier site counts more, a lighter one less). On by default. Off pins every coefficient to 1, exactly the previous behaviour. Own save, reason and audit row; a change applies from the next read of the dashboard and stored snapshots are not rewritten.",
     "enabled": "Weigh the cross-site figures by site complexity"
+  },
+  "siteHealthWeights": {
+    "title": "Site health weights",
+    "note": "How much the four factors count in a site's health score. A factor with no data for a site is left out and its weight is shared by the others. The colours use the health index bands above. Own save, reason and audit row; the score is live, so a change applies at once.",
+    "invalid": "Each weight is a whole number from 0 to 100 and at least one must be above 0."
   },
   "healthBands": {
     "title": "Health index bands",
@@ -11174,6 +11205,8 @@
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
+    "extra_health_chip": "Health score chip",
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors.",
     "extra_peek_keys": "Row keys and row peek",
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
@@ -12649,5 +12682,10 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "health_chip": {
+    "title": "Health",
+    "hint": "Health score {{score}} ({{band}})",
+    "label": "Site health score {{score}}, {{band}}"
   }
 }
