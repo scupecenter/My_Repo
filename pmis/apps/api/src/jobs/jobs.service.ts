@@ -29,6 +29,8 @@ export interface DailyJobResult {
   digests?: number;
   /** 0714: daily digest notifications (in-app only) written by this run */
   dailyDigests?: number;
+  /** 4088: task trigger rules that fired in this run (notify or open_draft), 0 when none were due */
+  taskTriggerRules?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
@@ -154,6 +156,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const taskRules = await this.taskTriggerRules();
+        if (taskRules > 0) result.taskTriggerRules = taskRules;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -358,6 +362,19 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4088 (TRG-PROP-3): the task trigger rules sweep the overdue tasks of the day (a completed task fires from the calc trigger). One fire per rule and task,
+   * a daily cap per rule, every rule off by default; a failure is logged and leaves the other steps alone. */
+  private async taskTriggerRules(): Promise<number> {
+    if (!(await this.jobEnabled('task_trigger_rules'))) return 0;
+    const n = await this.runs.run('task_trigger_rules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT task_trigger_rules_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('task trigger rules failed');
+      await this.syslog.write('error', 'task trigger rules failed', {});
       return 0;
     }
     return n;

@@ -451,6 +451,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| task_trigger_rules | KEEP | Task trigger rules, migration 4088: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -540,6 +541,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
+| task_trigger_events | Fire journal of the task trigger rules (migration 4088); it goes with its task (cascade). |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |

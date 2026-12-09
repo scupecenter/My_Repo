@@ -17969,6 +17969,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/task-trigger-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The task trigger rules, the task definitions and the registers with their fields (0.15.4088)
+         * @description 0.15.4088 (migration 4088). System Admin. A task completed or overdue opens work - a notice or a register draft.
+         */
+        get: operations["getTaskTriggerRules"];
+        put?: never;
+        /**
+         * Declare a task trigger rule (0.15.4088)
+         * @description 0.15.4088 (migration 4088). System Admin, with a reason. Off unless `enabled` is true.
+         */
+        post: operations["createTaskTriggerRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/task-trigger-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or switch a task trigger rule (0.15.4088)
+         * @description 0.15.4088 (migration 4088). System Admin, with a reason. The event and action of a rule never change.
+         */
+        put: operations["updateTaskTriggerRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/task-trigger-rules/{rule_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run of a task trigger rule (0.15.4088)
+         * @description 0.15.4088 (migration 4088). System Admin. The tasks that would fire now (at most 200 shown, the total counted). Writes nothing.
+         */
+        post: operations["previewTaskTriggerRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/link-proposals": {
         parameters: {
             query?: never;
@@ -32642,6 +32706,75 @@ export interface components {
                 before?: string | null;
                 after?: string | null;
             }[];
+        };
+        TaskTriggerRulesResponse: {
+            task_defs: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+            }[];
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: components["schemas"]["LinkTriggerField"][];
+            }[];
+            from_fields: string[];
+            rules: {
+                /** Format: uuid */
+                id: string;
+                event_kind: string;
+                action_kind: string;
+                /** Format: uuid */
+                task_def_id?: string | null;
+                task_def?: string | null;
+                target_register?: string | null;
+                record_type: string;
+                map: components["schemas"]["TaskTriggerRuleMapEntry"][];
+                audience: string;
+                message: string;
+                daily_cap: number;
+                enabled: boolean;
+                rev: number;
+                fired: number;
+            }[];
+        };
+        TaskTriggerRuleMapEntry: {
+            from: string;
+            to: string;
+        };
+        TaskTriggerRuleInput: {
+            event_kind: string;
+            action_kind: string;
+            /** Format: uuid */
+            task_def_id?: string | null;
+            target_register?: string | null;
+            record_type?: string;
+            map?: components["schemas"]["TaskTriggerRuleMapEntry"][];
+            audience?: string;
+            message?: string;
+            daily_cap?: number;
+            enabled?: boolean;
+            reason: string;
+        };
+        TaskTriggerRulePreview: {
+            /** @enum {boolean} */
+            dry_run: true;
+            total: number;
+            items: {
+                /** Format: uuid */
+                task_id?: string;
+                task_def?: string | null;
+                /** Format: uuid */
+                site_id?: string;
+                due_date?: string | null;
+                approved_date?: string | null;
+                state?: string;
+                already_fired?: boolean;
+            }[];
+            note: string;
         };
         LinkProposal: {
             /** Format: uuid */
@@ -67147,6 +67280,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkTriggerPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTaskTriggerRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the pick lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTriggerRulesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createTaskTriggerRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskTriggerRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateTaskTriggerRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskTriggerRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewTaskTriggerRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks a run would fire for. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTriggerRulePreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];
