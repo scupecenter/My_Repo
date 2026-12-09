@@ -60,6 +60,9 @@ export class RegisterColumnsController {
     return this.tag(res, await this.cols.setPrefill(key, code, ifMatch, body));
   }
 
+  @Put(':key/fields/:code/list-width')
+  async setWidth(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.setWidth(key, code, ifMatch, body));
   @Put(':key/fields/:code/warn-duplicates')
   async setWarnDuplicates(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     return this.tag(res, await this.cols.setWarnDuplicates(key, code, ifMatch, body));
