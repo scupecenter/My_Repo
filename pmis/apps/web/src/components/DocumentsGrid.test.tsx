@@ -47,4 +47,17 @@ describe('documents grid', () => {
     fireEvent.click(screen.getByTestId('docs-grid-mark'));
     await waitFor(() => expect(screen.queryByTestId('docs-grid-panel')).toBeNull());
   });
+
+  it('counts the approved cells of every column in the totals row (display extra totals_row)', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    await screen.findByTestId('docs-grid-table');
+    const foot = await screen.findByTestId('docs-grid-totals');
+    expect(foot).toBeTruthy();
+    // the mock grid: 40 sites, every column approved on every tenth site
+    expect(screen.getByTestId('wide-totals-value-A2').textContent).toBe('4');
+    expect(screen.getByTestId('wide-totals-value-B1').textContent).toBe('4');
+    fireEvent.change(screen.getByTestId('wide-totals-fn-A2'), { target: { value: 'count' } });
+    expect(screen.getByTestId('wide-totals-value-A2').textContent).toBe('40');
+  });
 });

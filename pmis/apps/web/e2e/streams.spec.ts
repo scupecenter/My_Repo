@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
 // These specs drive the list grid; the site page opens on the Excel-like row by default (2026-11-08).
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('pmis.site.layout')) localStorage.setItem('pmis.site.layout', '"list"'); }); });
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('sham.site.layout')) localStorage.setItem('sham.site.layout', '"list"'); }); });
 
 // Site Register streams (owner decision 2026-11-15: the sidebar shows only the six Site Master sub-menus under Site Master; the stream filter is reached by its old URL, ?stream=).
 // EN/light and AR/dark (RTL, dark tokens), against the mock layer.
@@ -15,7 +15,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`stream filter on the Site Register (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-sites').click();
     await expect(page.getByTestId('page-sites')).toBeVisible();
@@ -74,7 +74,7 @@ const VIEW_CASES = [
 
 for (const c of VIEW_CASES) {
   test(`work views on the Site Register and the site grid (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-sites').click();
     await expect(page.getByTestId('view-tabs')).toHaveCount(0);
