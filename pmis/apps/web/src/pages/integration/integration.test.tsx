@@ -1,0 +1,90 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { renderApp, signIn } from '@/test/utils';
+import { IntegrationRoutes } from './IntegrationLayout';
+
+/** Integration ops screens (spec erp-linkage, PR-B): the mock holds one test-mode ERP link with two runs, a failed journal
+ *  row, one parked item, one open conflict and one mismatching reconciliation. */
+const page = (path: string) => renderApp(<Routes><Route path="/integration/*" element={<IntegrationRoutes />} /></Routes>, { route: path });
+
+describe('Integration ops screens', () => {
+  it('links: the catalogue lists the ERP link with its mode and state', async () => {
+    await signIn('pm');
+    page('/integration/links');
+    const table = await screen.findByTestId('integration-links-table');
+    expect(table.textContent).toContain('erp-finance');
+    expect(table.textContent).toContain('Finance ERP');
+  });
+
+  it('runs: the run list filters by status and rolls a run back with a reason', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page('/integration/runs');
+    await screen.findByTestId('integration-runs-table');
+    await screen.findByTestId('integration-run-run-2');
+    await u.selectOptions(screen.getByTestId('integration-filter-status'), 'failed');
+    await waitFor(() => expect(screen.queryByTestId('integration-run-run-1')).toBeNull());
+    await u.click(screen.getByTestId('rollback-run-2'));
+    await u.type(await screen.findByTestId('reason-input'), 'Bad payload week');
+    await u.click(screen.getByTestId('reason-confirm'));
+    await screen.findByTestId('toast');
+    await u.selectOptions(screen.getByTestId('integration-filter-status'), '');
+    await waitFor(() => expect(screen.getByTestId('integration-run-run-2').textContent).toContain('Rolled back'));
+  });
+
+  it('journal: the failed row shows its error', async () => {
+    await signIn('pm');
+    page('/integration/journal');
+    const table = await screen.findByTestId('integration-journal-table');
+    expect(table.textContent).toContain('PO-118');
+    expect(table.textContent).toContain('HTTP 503');
+  });
+
+  it('dead letter: re-queue with a reason parks the item back and the row leaves the list', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page('/integration/dead-letter');
+    await screen.findByTestId('dead-d-1');
+    await u.click(screen.getByTestId('requeue-d-1'));
+    await u.type(await screen.findByTestId('reason-input'), 'ERP is back up');
+    await u.click(screen.getByTestId('reason-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('dead-d-1')).toBeNull());
+  });
+
+  it('conflicts: picking the incoming value resolves the conflict with a reason', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page('/integration/conflicts');
+    await screen.findByTestId('conflict-c-1');
+    await u.click(screen.getByTestId('pick-incoming-c-1'));
+    await u.type(await screen.findByTestId('reason-input'), 'ERP leads on totals');
+    await u.click(screen.getByTestId('reason-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('pick-incoming-c-1')).toBeNull());
+  });
+
+  it('reconciliation: run now adds a fresh row', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page('/integration/reconciliation');
+    await screen.findByTestId('integration-recon-table');
+    await screen.findByTestId('recon-mismatch-rc-1');
+    await u.selectOptions(screen.getByTestId('integration-filter-link'), 'lnk-1');
+    await u.click(screen.getByTestId('recon-run-now'));
+    await u.type(await screen.findByTestId('reason-input'), 'After the PO-118 fix');
+    await u.click(screen.getByTestId('reason-confirm'));
+    await screen.findByTestId('recon-rc-2');
+  });
+
+  it('health: the grid shows the link state and the graph renders the flow', async () => {
+    await signIn('pm');
+    page('/integration/health');
+    const grid = await screen.findByTestId('integration-health-grid');
+    expect(grid.textContent).toContain('Finance ERP');
+    await screen.findByTestId('health-status-erp-finance');
+    page('/integration/graph');
+    const graph = await screen.findByTestId('integration-graph-table');
+    expect(graph.textContent).toContain('procurement');
+  });
+});
