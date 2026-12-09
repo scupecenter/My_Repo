@@ -1,20 +1,21 @@
 # ERP linkage (the Integration section)
 
-Status: approved for build, in phases (see "Phases"). Every capability is SWITCHED OFF by default. When a System Admin activates a link, it works end to end with nothing missing except the activation itself, against any ERP.
+Status: approved for build, in 2 PRs (see "The 2-PR plan"). Every capability is SWITCHED OFF by default. When a System Admin activates a link, it works end to end with nothing missing except the activation itself, against any ERP.
 
 ## What it is
 One standalone tab in Administration > Settings named **Integration**: the complete place to connect the system to any ERP, in both directions, with master-data ownership, stable external identifiers, two-way field and value mapping, conflict rules, retries, a sync journal, scheduling, reconciliation, health and rollback. It reuses the machinery that already works: the inbound receiver (migration 4084), the outbound webhook service (0612), personal API tokens (0890) and the BI feed (1701), master import and export, register links (0409/0410/0713), link fills (0772), link triggers (0629), the entity-related reader, alert rules, the settings hub (search, change log, bundle) and region RLS.
 
 Non-goals: no ERP-specific code in core (per-ERP shape lives in connector templates, which are data); no SOAP adapter in core (middleware); no change to any behavior while every switch is off.
 
-## The tab and its screens
-New tab `integration` in `Settings.tsx`, routes `/settings/integration/<section>`, labels and screen text under the i18n namespace `integration.*` (English and Arabic from the first screen); all sections adminOnly. The tab's display name is Integration (singular). Internal names (tables, doors, migration names, the permission key) keep their existing forms; the singular is the UI naming only. Sections: **Links** (the list of ERP links, each with a status), **Link editor** (one link: channel, mapping, ownership, policies, schedule), **Identities**, **Ownership**, **Conflicts**, **Journal**, **Dead letter**, **Runs**, **Reconciliation**, **Health**, **Templates**. Existing screens stay where they are and are linked (alerts > outbound, security > tokens, data > imports/export/schedules/bi, identity); nothing moves in this build.
-
-A **link** is the unit of activation: one row joining a channel (REST receiver, webhook, file, email), one or more registers, mappings, policies and a schedule. A new link is created in test mode with every switch off.
+## Placement and screens (owner decision 2026-12-09)
+Two homes, one internal key `integration`, i18n namespace `integration.*` (English and Arabic from the first screen):
+- A STANDALONE MAIN MENU entry, label **ERP Integration**, routes `/integration/<screen>`, holding the operations and monitoring screens: **Links** (the list of ERP links, each with a status, opening the Link editor), **Runs**, **Journal**, **Dead letter**, **Conflicts**, **Reconciliation**, **Health**, **Graph** (the relation graph). Visible to who may see the Integration settings (admin gate below); read-only screens stay readable under the view right.
+- The SETTINGS TAB `integration` in `Settings.tsx`, routes `/settings/integration/<section>`, label **Integration**, holding the configuration: the **global settings** (the Settings matrix below), **Link policies** (the Link editor's channel, mapping, ownership, conflict, retry, dead-letter, schedule and masking settings of each link), **Templates**, **Identities**, **Ownership**. All sections adminOnly.
+Existing screens stay where they are and are linked (alerts > outbound, security > tokens, data > imports/export/schedules/bi, identity); nothing moves in this build. Internal names (tables, doors, migration names, the permission key) keep their existing forms; labels are UI naming only. A link is the unit of activation: one row joining a channel, the registers it serves, mappings, policies and a schedule; a new link is created in test mode with every switch off. The Link editor opens from the Links screen and edits through the Settings tab's doors.
 
 ## Permissions
 - Gate today: `admin.settings` (System Admin), as for the existing integration admin doors.
-- Proposed (Phase 3, reported separately before build): one new key `integrations.admin` so ERP operation can be delegated without full settings admin; delegation uses the existing delegate-of mechanism. Until that gate clears, every door keeps `admin.settings`.
+- One new permission key ships in PR-A (owner decision: new keys need no separate ask): `admin.integrations` (a screen of the admin module, the convention of admin.settings), so ERP operation can be delegated without full settings admin; delegation uses the existing delegate-of mechanism. Every door accepts System Admin or a delegate of `admin.integrations`; the door text also accepts `admin.settings` view/edit during the transition.
 - Integration identities (service accounts) are scoped, expiring, IP-restricted machine identities; they never widen the permission catalogue and hold no module rights of their own beyond the write prefixes named on them.
 
 ## Data model (all additive, migrations through the registry)
@@ -92,7 +93,7 @@ Each item lists: design - default - reuse.
 38. Health dashboard: the Health screen (per-link status, last success, lag, failure counts). Read-only, visible with the tab. Reuse the journal tables.
 39. Rate limits: per-source per-minute and daily caps exist; the same fields come to identities and destinations. Reuse the limiter service.
 40. Correlation IDs: inbound posts may carry a correlation id; it is stamped on outbound payloads and journal rows. Reuse the request-id middleware.
-41. Connector templates: the Templates screen: per known ERP shape a preset of field maps, value maps, event selections and channel settings, applied when creating a link; templates are data rows, not code. Default: none.
+41. Connector templates: the Templates screen: per known ERP shape a preset of field maps, value maps, event selections and channel settings, applied when creating a link. Templates are DATA rows, not code, created and edited by the System Admin (later a delegate of admin.integrations); shipped ones seed by migration and are copied on apply, never edited in place. The template types: connector templates (the umbrella preset), format templates (EDI/IDoc/flat-file parse-and-generate definitions of the file channels), value-map kinds (currency with precision, unit of measure, plain value), payload templates (outbound full-payload field selections per register) and mapping templates (field-map presets of a register pair). In the box: the engine, the Templates screen and one neutral generic REST/JSON template; certified per-ERP packs arrive later as data. Default: none applied.
 42. Pagination: exists (page/page_size caps, has_more, OData $top/$skip).
 
 ### G. Links and relationships
@@ -127,7 +128,7 @@ H9. Self-service subscription API: an authenticated, scope-limited endpoint for 
 - Contract-visible changes carry Versions entries; internal doors do not.
 
 ## Features matrix
-All 61 items with their complete feature set. Screen names are sections of the Integration tab unless marked (existing). Permission: SA = System Admin today, IA = `integrations.admin` delegate after Phase 3. Audit: every change is reason + If-Match + audit row + settings change log; sync events add journal rows.
+All 61 items with their complete feature set. Screen names live in the ERP Integration menu or the Settings tab per the placement section unless marked (existing). Permission: SA = System Admin today, IA = `admin.integrations` delegate once granted. Audit: every change is reason + If-Match + audit row + settings change log; sync events add journal rows.
 
 | # | Status | User-visible capability | Screen | API / door | Automation | Permission | Audit trail |
 |---|---|---|---|---|---|---|---|
@@ -194,7 +195,7 @@ All 61 items with their complete feature set. Screen names are sections of the I
 | H9 | missing | Middleware manages its own subscription | none (API) | subscription doors | none | identity scope | subscription rows |
 
 ## Settings matrix
-Every configurable value of the section, in four scopes. Nothing is hardcoded: every value below is a stored setting. Who can change: SA = System Admin (`admin.settings`, reason, If-Match, audit row, settings change log); after Phase 3, also a delegate of `integrations.admin`. Per-link settings override the global default for that link. Type legend: bool, int, enum, str, list, table (rows edited in a grid), cron.
+Every configurable value of the section, in four scopes. Nothing is hardcoded: every value below is a stored setting. Who can change: SA = System Admin (reason, If-Match, audit row, settings change log); also a delegate of `admin.integrations` once granted. Per-link settings override the global default for that link. Type legend: bool, int, enum, str, list, table (rows edited in a grid), cron.
 
 ### Global (tab-level defaults)
 | Setting | Type | Default | Range | Used by |
@@ -307,10 +308,11 @@ Every configurable value of the section, in four scopes. Nothing is hardcoded: e
 - Concurrency: If-Match on every editor; two links touching one register; sequential-mode ordering.
 - Security: identities cannot exceed their prefixes; IP allowlists; secrets never re-shown; masking verified in payload tests; RLS checks for identities.
 
-## Phases (each phase is complete, separate branches and PRs)
-1. External IDs + ownership + inbound sources UI + mapping editor + link-aware resolution (items 16, 21, 22, 25, G5-G7).
-2. Outbound full payload, conflicts + queue, value maps, transformations, test mode, retry policy (18-20, 23, 36, 9).
-3. Identities + permission key (design reported first), journal, dead letter, runs/scheduling, delta/tombstones/batch, reconciliation, health + alerting, masking, connector templates, rollback (28, 26, 10, 27, 13-15, 34, 37, 38, 32, 41, 35).
+## The 2-PR plan (owner decision 2026-12-09; replaces the earlier 3-phase plan)
+Two PRs, separate from all other work; everything off by default, activation is the only step. Migration block reserved: 9569 through 9580, used in order.
+- **PR-A, backend + this spec**: migrations (tables, doors, jobs, outbox, settings seeds, the admin.integrations key), the engine side of all 61 items (receiver upgrades, outbound full payload and masking, automation jobs, delta/tombstones/batch, conflict engine, reconciliation, rollback, EDI template engine, attachment channel, identities auth, subscription API), contract and Versions entries, schema regen, API and unit tests. One commit per area.
+- **PR-B, the UI** (stacked on A, merges after): the ERP Integration menu with its 8 screens, the Settings tab with its sections, the mapping editor, the graph view, every settings grid of the Settings matrix, EN/AR, per-screen tests.
+Scope lines (cannot fit in 2, unchanged): certified per-ERP template packs ship later as data; inbound mTLS termination is edge configuration (A ships storage, association, expiry alerts); SOAP stays middleware-only; EDI ships engine plus data-defined templates; exactly-once beyond the idempotency window is not promised (at-least-once plus idempotent apply).
 
 ## Isolation
 The build is one removable stack per phase: a module folder under `apps/api/src/integrations`, its migrations, and the tab's screens under `apps/web/src/pages/settings/integration`. Existing services (inbound, outbound, tokens, BI feed, links) gain additive columns and doors only; when every switch is off their behavior is byte-identical to today.
