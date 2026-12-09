@@ -19092,6 +19092,16 @@ export interface components {
             };
         };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
+        /** @description 0.15.1940 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
+        UiLoading: {
+            /** @description Count-up and skeleton loading on (default) or off. */
+            enabled?: boolean;
+            /**
+             * @description full (default): shimmer sweep and a 600 ms count-up; subtle: static blocks and a 300 ms count-up.
+             * @enum {string}
+             */
+            level?: "full" | "subtle";
+        };
         WikiBlock: {
             /** @enum {string} */
             type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
@@ -25654,6 +25664,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            loading: components["schemas"]["UiLoading"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -25684,6 +25695,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            loading?: components["schemas"]["UiLoading"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
