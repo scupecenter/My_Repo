@@ -404,19 +404,20 @@ export const xHandlers = [
   }),
   http.post(`${B}/status-updates`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { scope?: string; region_id?: number; team?: string; health?: string; summary?: string };
+    const b = (await request.json()) as { scope?: string; region_id?: number; team?: string; health?: string; summary?: string; answers?: { code: string; answer: string }[] };
     if (!['region', 'team'].includes(b.scope ?? '')) return invalid('/scope');
     if (b.scope === 'region' && !b.region_id) return invalid('/region_id', 'required');
     if (b.scope === 'region' && b.team) return invalid('/team');
     if (b.scope === 'team' && !b.team) return invalid('/team', 'required');
     if (!['on_track', 'at_risk', 'off_track'].includes(b.health ?? '')) return invalid('/health');
     if (!b.summary?.trim() || b.summary.length > 4000) return invalid('/summary');
+    if (b.answers !== undefined && (!Array.isArray(b.answers) || b.answers.length > 20 || b.answers.some((a) => !a?.code?.trim() || !a?.answer?.trim() || a.answer.length > 2000))) return invalid('/answers');
     if (!isLead() || (viewer()?.key === 'reviewer' && !b.region_id)) return problem(403, 'action_forbidden', 'Only a lead of this region, or a System Admin, writes its status update.');
     const today = tripoliToday();
     const week = weekStartOf(today);
     const end = new Date(`${week}T00:00:00Z`); end.setUTCDate(end.getUTCDate() + 6);
     const at = new Date().toISOString();
-    const u: StatusUpdate = { id: crypto.randomUUID(), scope: b.scope as 'region', region_id: b.region_id ?? null, team: (b.team as 'cw') ?? null, week_start: week, week_end: end.toISOString().slice(0, 10), health: b.health as 'on_track', summary: b.summary.trim(), author: me(), version: 1, created_at: at, updated_at: at, editable: true };
+    const u: StatusUpdate = { id: crypto.randomUUID(), scope: b.scope as 'region', region_id: b.region_id ?? null, team: (b.team as 'cw') ?? null, week_start: week, week_end: end.toISOString().slice(0, 10), health: b.health as 'on_track', summary: b.summary.trim(), answers: b.answers ?? [], author: me(), version: 1, created_at: at, updated_at: at, editable: true };
     db().x.statuses.push(u); save();
     return HttpResponse.json(u, { status: 201, headers: { ETag: '"1"' } });
   }),
@@ -427,12 +428,13 @@ export const xHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== u.version) return problem(412, 'precondition_failed', 'The update changed; reload and retry');
-    const b = (await request.json()) as { health?: string; summary?: string };
-    if (!Object.keys(b).length || Object.keys(b).some((k) => !['health', 'summary'].includes(k))) return invalid('/');
+    const b = (await request.json()) as { health?: string; summary?: string; answers?: { code: string; answer: string }[] };
+    if (!Object.keys(b).length || Object.keys(b).some((k) => !['health', 'summary', 'answers'].includes(k))) return invalid('/');
     if (u.author.id !== me().id || !isLead()) return problem(403, 'action_forbidden', 'Only the author edits a status update.');
     if (tripoliToday() > u.week_end) return problem(409, 'invalid_transition', 'The week of this update has ended.');
     if (b.health) { if (!['on_track', 'at_risk', 'off_track'].includes(b.health)) return invalid('/health'); u.health = b.health as 'on_track'; }
     if (b.summary !== undefined) { if (!b.summary.trim() || b.summary.length > 4000) return invalid('/summary'); u.summary = b.summary.trim(); }
+    if (b.answers !== undefined) { if (!Array.isArray(b.answers) || b.answers.length > 20 || b.answers.some((a) => !a?.code?.trim() || !a?.answer?.trim() || a.answer.length > 2000)) return invalid('/answers'); u.answers = b.answers; }
     u.version += 1; u.updated_at = new Date().toISOString(); save();
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });
   }),

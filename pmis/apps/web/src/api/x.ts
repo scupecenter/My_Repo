@@ -103,8 +103,8 @@ export function useStatusOps() {
   const settle = () => void qc.invalidateQueries({ queryKey: ['status-updates'] });
   return {
     post: useMutation<StatusUpdate, ApiError, StatusUpdateInput>({ mutationFn: (body) => api.post<StatusUpdate>('/status-updates', { body }), onSuccess: settle }),
-    edit: useMutation<StatusUpdate, ApiError, { u: StatusUpdate; health?: StatusHealth; summary?: string }>({
-      mutationFn: ({ u, health, summary }) => api.patch<StatusUpdate>(`/status-updates/${u.id}`, { version: u.version, body: { ...(health ? { health } : {}), ...(summary !== undefined ? { summary } : {}) } }), onSuccess: settle }),
+    edit: useMutation<StatusUpdate, ApiError, { u: StatusUpdate; health?: StatusHealth; summary?: string; answers?: StatusUpdate['answers'] }>({
+      mutationFn: ({ u, health, summary, answers }) => api.patch<StatusUpdate>(`/status-updates/${u.id}`, { version: u.version, body: { ...(health ? { health } : {}), ...(summary !== undefined ? { summary } : {}), ...(answers !== undefined ? { answers } : {}) } }), onSuccess: settle }),
   };
 }
 

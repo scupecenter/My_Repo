@@ -12,9 +12,9 @@ export function seedStatuses(): StatusUpdate[] {
   const week = weekStartOf(tripoliToday());
   const last = addDays(week, -7);
   const at = new Date().toISOString();
-  const base = { created_at: at, updated_at: at, version: 1, editable: false };
+  const base = { created_at: at, updated_at: at, version: 1, editable: false, answers: [] as { code: string; answer: string }[] };
   return [
-    { ...base, id: '40000000-0000-4000-8000-000000000001', scope: 'region', region_id: 1, team: null, week_start: week, week_end: addDays(week, 6), health: 'on_track', summary: 'Civil works on plan in Tripoli. Three sites reach CW PAC this week.', author: person('1001') },
+    { ...base, id: '40000000-0000-4000-8000-000000000001', scope: 'region', region_id: 1, team: null, week_start: week, week_end: addDays(week, 6), health: 'on_track', summary: 'Civil works on plan in Tripoli. Three sites reach CW PAC this week.', answers: [{ code: 'next_priority', answer: 'CW PAC of the three Tripoli sites' }, { code: 'blockers', answer: 'None this week' }], author: person('1001') },
     { ...base, id: '40000000-0000-4000-8000-000000000002', scope: 'region', region_id: 5, team: null, week_start: week, week_end: addDays(week, 6), health: 'at_risk', summary: 'Benghazi: two sites wait for the access permit; TE installation may slip a week.', author: person('1102') },
     { ...base, id: '40000000-0000-4000-8000-000000000003', scope: 'team', region_id: null, team: 'cw', week_start: last, week_end: addDays(last, 6), health: 'off_track', summary: 'CW team: contractor capacity is short in the west; mitigation agreed with the contractor.', author: person('1001') },
   ];

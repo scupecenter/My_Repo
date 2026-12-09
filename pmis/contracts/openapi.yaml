@@ -1,9 +1,11 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9581
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9581 (2026-12-09, features review C7): a personal reminder on a task (migration 9581, mirror `db/sql/9581_task_personal_reminders.sql`; X8 of the interface plan phase 8). Additive. `GET`/`PUT`/`DELETE /tasks/{task_id}/reminder`: one reminder per person per task (a time and an optional note of 1 to 500 characters), the caller's own only — it changes nothing on the task, never blocks an approval and is not audited (a personal preference, like a saved view). The hourly notification-policy tick turns a due reminder into one in-app notice: `NotificationKind` gains `task_reminder`; a new time after firing re-arms it. The checklist half of C7 is the task checklist of 0.15.887, which already meets the rule (no approval condition, no change to the task definition). Same release, features review C3: `RegisterRecord.triage.suggested_assignees` — while a record waits in the intake queue, the holders of its matrix cell as the suggestion of who would pick it up on accept; a suggestion only, accepting never assigns.
+    - 0.15.9567 (2026-12-09, features review C5): recurring leader questions on the weekly status update (migration 9567, mirror `db/sql/9567_status_leader_questions.sql`). Additive. The questions are the critical list `StatusUpdateQuestion` (Settings > Registers > Lists, seeded: next priority, expected blockers, support needed; a new question needs no deploy, a deactivated question keeps its saved answers). `StatusUpdateAnswer` {code, answer}; `StatusUpdateInput.answers` and `StatusUpdatePatch.answers` (omit to keep) take up to 20, each question once, active codes only (422 `not_in_list`); `StatusUpdate.answers` carries the saved set (empty when none). No new table, no permission change.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -25955,6 +25957,66 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /tasks/{task_id}/reminder:
+    parameters:
+    - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [tasks]
+      operationId: getTaskReminder
+      summary: The caller's personal reminder on a task (0.15.9581, features review C7)
+      description: "Personal: only the caller's own reminder exists for them. It changes nothing on the task and never blocks an approval."
+      x-db-path: task_reminder_get
+      responses:
+        '200':
+          description: The reminder, or null when the caller has none on this task.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reminder]
+                properties:
+                  reminder: {oneOf: [{$ref: '#/components/schemas/TaskReminder'}, {type: 'null'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [tasks]
+      operationId: setTaskReminder
+      summary: Set or move the caller's personal reminder on a task (0.15.9581, features review C7)
+      description: "`remind_at` must be in the future (422 `validation_failed`); 404 `not_found` for an unknown task. A new time after the notice was sent re-arms the reminder. Not audited (a personal preference, like a saved view)."
+      x-db-path: task_reminder_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [remind_at]
+              properties:
+                remind_at: {type: string, format: date-time}
+                note: {type: [string, 'null'], minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: The saved reminder.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reminder]
+                properties:
+                  reminder: {$ref: '#/components/schemas/TaskReminder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: clearTaskReminder
+      summary: Remove the caller's personal reminder on a task (0.15.9581, features review C7)
+      description: 404 `not_found` when the caller has no reminder on this task.
+      x-db-path: task_reminder_clear
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /tasks/{task_id}/checklist/{item_id}:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -32002,6 +32064,15 @@ components:
               id: {type: string, format: uuid}
               display_name: {type: string}
         done_at: {type: [string, 'null'], format: date-time}
+    TaskReminder:
+      type: object
+      required: [task_id, remind_at, note, sent_at, updated_at]
+      properties:
+        task_id: {type: string, format: uuid}
+        remind_at: {type: string, format: date-time}
+        note: {type: [string, 'null']}
+        sent_at: {type: [string, 'null'], format: date-time, description: 'Set when the due reminder became its in-app notice (kind task_reminder); null while it is still waiting.'}
+        updated_at: {type: string, format: date-time}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]
@@ -36812,6 +36883,7 @@ components:
             by: { $ref: '#/components/schemas/UserRef' }
             at: { type: [string, 'null'], format: date-time }
             duplicate_of: { type: [string, 'null'], format: uuid, description: 'For a record merged as a duplicate: the surviving record.' }
+            suggested_assignees: { type: array, items: { $ref: '#/components/schemas/MatrixAssignee' }, description: "0.15.9581 (features review C3): present while the record waits in the intake queue (pending or deferred). The holders of the record's matrix cell, as the suggestion of who would pick the record up on accept. A suggestion only - accepting never assigns." }
         entity_id: { type: string, format: uuid, description: 'The logical record; every version of it shares this id. The approved values are projected into the register table with the same id.' }
         version_no: { type: integer, minimum: 1, description: 'Business version of the logical record (1, 2, 3 ...). Not the ETag.' }
         supersedes_id: { type: [string, 'null'], format: uuid }
@@ -42076,7 +42148,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, task_reminder]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]
@@ -42890,6 +42962,13 @@ components:
     StatusHealth:
       type: string
       enum: [on_track, at_risk, off_track]
+    StatusUpdateAnswer:
+      type: object
+      additionalProperties: false
+      required: [code, answer]
+      properties:
+        code: {type: string, maxLength: 50, description: 'A code of the StatusUpdateQuestion list (Settings > Registers > Lists); only an active question may be written (422 not_in_list).'}
+        answer: {type: string, minLength: 1, maxLength: 2000}
     StatusUpdateInput:
       type: object
       required: [scope, health, summary]
@@ -42900,6 +42979,7 @@ components:
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
+        answers: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/StatusUpdateAnswer'}, description: '0.15.9567 (C5): the optional leader questions answered with the update; each question once.'}
     StatusUpdatePatch:
       type: object
       additionalProperties: false
@@ -42907,9 +42987,10 @@ components:
       properties:
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
+        answers: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/StatusUpdateAnswer'}, description: '0.15.9567 (C5): replaces the saved answers; omit to keep them.'}
     StatusUpdate:
       type: object
-      required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable]
+      required: [id, scope, region_id, team, week_start, week_end, health, summary, answers, author, version, created_at, updated_at, editable]
       properties:
         id: {type: string, format: uuid}
         scope: {type: string, enum: [region, team]}
@@ -42919,6 +43000,7 @@ components:
         week_end: {type: string, format: date}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string}
+        answers: {type: array, items: {$ref: '#/components/schemas/StatusUpdateAnswer'}, description: '0.15.9567 (C5): the leader questions answered with this update (empty when none).'}
         author: {$ref: '#/components/schemas/UserRef'}
         version: {type: integer}
         created_at: {type: string, format: date-time}

@@ -707,6 +707,8 @@ export class RegistersService {
           at: r.triage_at,
           duplicate_of: r.triage_duplicate_of,
           ...(r.triage_by && refs.get(r.triage_by) ? { by: refs.get(r.triage_by) } : {}),
+          // C3 (0.15.9581): a suggestion only, never an assignment: the holders of the record's matrix cell, for the accept decision.
+          ...(r.triage_state === 'pending' || r.triage_state === 'deferred' ? { suggested_assignees: r.cell_id ? (byCell.get(r.cell_id) ?? []) : [] } : {}),
         };
       }
       const dc = docsOf.get(r.entity_id);

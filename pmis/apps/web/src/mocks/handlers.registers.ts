@@ -156,7 +156,10 @@ export function toRecord(r: MockRecord): RegisterRecord {
     id: r.id, register_key: r.register_key, record_type: r.record_type, site_id: m?.id ?? null, site_code: m?.code ?? null, region_id: (m?.region_id ?? null) as never, state: r.state, locked: r.locked === true,
     current_level: r.state === 'entry' ? 1 : r.current_level, levels_required: r.levels_required ?? levelsOf(r.register_key), ball_in_court: ball(r), data: r.data, return_count: r.return_count, last_return_note: r.last_return_note,
     allowed_actions: actions(r), created_by: { id: uid(r.created_by), display_name: r.created_by }, created_at: r.created_at, updated_at: r.updated_at, version: r.version,
-    ...(r.triage ? { triage: r.triage } : {}),
+    ...(r.triage ? { triage: { ...r.triage, // C3 (0.15.9581): the entry-level holders of the record's matrix row, as the accept suggestion (suggestion only)
+      ...(r.triage.state === 'pending' || r.triage.state === 'deferred'
+        ? { suggested_assignees: holdersOf(db().matrix, rk(r), 1, r.levels_required ?? levelsOf(r.register_key)).map((h) => (h.employee_id ? { ...h, account_status: accountStatus(h.employee_id) } : h)) }
+        : {}) } } : {}),
     entity_id: r.entity_id, version_no: r.version_no, supersedes_id: r.supersedes_id ?? null, is_current: isCurrent(r), source: r.source ?? 'manual', ...(r.task ? { task: r.task } : {}),
     warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gecolCfg())],
     // 0063 (Q150, Q114): the HLC purchase requests of an HLC record; the contractor of a record (derived from the order for an outsourced Dismantle part)

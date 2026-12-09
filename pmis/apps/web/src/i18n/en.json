@@ -2917,6 +2917,7 @@
     "transfer_note": "The person holding this draft no longer holds Data Entry (L1) of the permit's stream. Transfer it so a qualified holder can finish it; nothing in it is lost.",
     "triage_title": "Intake review",
     "triage_hint": "New records and new versions wait here for one decision of the reviewer (L2) before they move on.",
+    "triage_suggest": "Suggested on accept (a suggestion only, never an assignment):",
     "triage_accept": "Accept",
     "triage_defer": "Defer",
     "triage_reject": "Reject",
@@ -4237,6 +4238,7 @@
     "posted": "Update published.",
     "by": "by",
     "only_leads": "Only a lead of this region (the reassign right), or a System Admin, writes its update. An author edits only until the week ends.",
+    "questions": "Leader questions (optional)",
     "empty": "No status updates yet",
     "empty_lead": "Write the first update of the week.",
     "empty_hint": "Leads publish one update per region or team each week.",
@@ -5807,6 +5809,21 @@
     "avg_age": "avg {{days}} d",
     "slow_sites": "Slowest site stages",
     "tab": "Stage times"
+  },
+  "trem": {
+    "tab": "Reminder",
+    "title": "My reminder",
+    "hint": "Personal: only you see it. It changes nothing on the task and never blocks an approval.",
+    "none": "No reminder set.",
+    "at": "Remind me at",
+    "move": "Move the reminder to",
+    "note": "Note (optional)",
+    "note_ph": "What should you remember?",
+    "save": "Set reminder",
+    "save_move": "Save",
+    "clear": "Remove",
+    "waiting": "Waiting",
+    "sent": "Notified"
   },
   "tchk": {
     "tab": "Checklist",

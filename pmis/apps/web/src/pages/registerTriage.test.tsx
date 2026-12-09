@@ -28,6 +28,18 @@ describe('Register intake triage (0.15.240)', () => {
     expect(screen.getByTestId('reg-triage-by')).toBeInTheDocument();
   });
 
+  it('C3 (0.15.9581): a waiting record shows the accept suggestion (the matrix holders of its row), and accepting never assigns', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, { route: `/registers/issues?record=${recId(18)}` });
+    const u = userEvent.setup();
+    const hint = await screen.findByTestId('reg-triage-suggest');
+    expect(hint).toHaveTextContent('Suggested on accept');
+    expect(hint.textContent ?? '').not.toHaveLength(0);
+    await u.click(screen.getByTestId('triage-accept'));
+    await waitFor(() => expect(screen.getByTestId('reg-triage-state')).toHaveTextContent('Accepted at intake'));
+    expect(screen.queryByTestId('reg-triage-suggest')).toBeNull(); // decided records carry no suggestion
+  });
+
   it('defer asks for an optional note and keeps the record in the queue', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: `/registers/issues?record=${recId(18)}` });
