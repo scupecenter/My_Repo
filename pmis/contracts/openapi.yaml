@@ -9922,6 +9922,48 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/alert-rules/action-settings:
+    put:
+      tags: [settings]
+      operationId: setAlertRuleActionSettings
+      summary: The master and per-type switches of the alert rule actions (0.15.8201)
+      description: 'GAP2-01 (0.15.8201, migration 8201). System Admin. Every action type of the alert rules is OFF until enabled here: `enabled` is the master switch, `assign`, `transition`, `create`, `fill`, `email` and `webhook` the per-type switches. A reason (at least 3 characters) is required; the change is audited in the database door. Answers the saved setting with its version.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, assign, transition, create, fill, email, webhook, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                assign: {type: boolean}
+                transition: {type: boolean}
+                create: {type: boolean}
+                fill: {type: boolean}
+                email: {type: boolean}
+                webhook: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: The saved action settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: {type: boolean}
+                  assign: {type: boolean}
+                  transition: {type: boolean}
+                  create: {type: boolean}
+                  fill: {type: boolean}
+                  email: {type: boolean}
+                  webhook: {type: boolean}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]
