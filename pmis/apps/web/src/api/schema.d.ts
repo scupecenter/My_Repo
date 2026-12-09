@@ -15483,7 +15483,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sites/{id}/plans": {
+    "/sites/{site_id}/plans": {
         parameters: {
             query?: never;
             header?: never;
