@@ -17,6 +17,27 @@ END $$;
 -- rights migrations grant pmis_app on individual functions (the blanket below re-grants only tables and sequences,
 -- never functions). The rule exempts exactly these ALL TABLES / ALL SEQUENCES / ALL FUNCTIONS forms; every
 -- table-narrowing REVOKE in this file and in migrations stays dual (FROM sham_app, pmis_app).
+-- Feed the alias first (fix after the first red CI on this branch): pre-8856 migrations grant many functions to
+-- sham_app directly (app_begin, rl_*, data_reset_maintenance, ...), and the 9403 sweep only copies alias->sham,
+-- so pmis_app never held those. Revoking ALL FUNCTIONS from sham_app without this feed removed them entirely
+-- (42501 on every door). Tables and sequences need no feed: the blanket below re-grants them to pmis_app in full.
+-- The copy gives pmis_app nothing sham_app does not already hold (pmis_app is NOLOGIN; sham_app inherits it back
+-- through the 8853 membership), and a right sham_app has only through PUBLIC or the membership is already covered.
+DO $$
+DECLARE r record;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    FOR r IN
+      SELECT p.oid::regprocedure::text AS sig
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public' AND p.prokind IN ('f', 'p', 'w')
+        AND has_function_privilege('sham_app', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('pmis_app', p.oid, 'EXECUTE')
+    LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', r.sig);
+    END LOOP;
+  END IF;
+END $$;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
