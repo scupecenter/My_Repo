@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
+import { limit } from '../ops/ops-limits';
 import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../logs/context';
@@ -290,7 +291,7 @@ export class DashboardService {
           out = { v: await this.db.runIn(tx, fn, rc) };
           throw rollback;
         },
-        { maxWait: 10_000, timeout: 30_000 },
+        { maxWait: 10_000, timeout: limit('tx.query_seconds') * 1000 },
       );
     } catch (e) {
       if (e !== rollback) throw e;

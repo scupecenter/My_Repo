@@ -3,6 +3,7 @@ import { Observable, from, lastValueFrom } from 'rxjs';
 import { DbService } from './db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
+import { limit } from '../ops/ops-limits';
 import { StepUpService } from '../auth/step-up.service';
 import { applyContext, contextFromRequest } from '../logs/context';
 import type { Request } from 'express';
@@ -41,7 +42,7 @@ export class TxInterceptor implements NestInterceptor {
           }
         }, ctx);
       },
-      { maxWait: 10_000, timeout: 30_000 },
+      { maxWait: 10_000, timeout: limit('tx.query_seconds') * 1000 },
     );
     if (!outcome.ok) throw outcome.error;
     return outcome.value;

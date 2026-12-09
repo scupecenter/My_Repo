@@ -456,7 +456,7 @@ export class MasterExportService {
   }
 
   /** A transaction that carries the requester's verified context, exactly like a request (via = job). */
-  private inContext<T>(auth: AuthContext, fn: () => Promise<T>, timeout = 30_000): Promise<T> {
+  private inContext<T>(auth: AuthContext, fn: () => Promise<T>, timeout = limit('tx.query_seconds') * 1000): Promise<T> {
     return this.db.client.$transaction(async (tx) => {
       await applyContext(tx, { ...jobContext('master_export'), userId: auth.user.id, sessionId: auth.session?.id });
       return this.db.runIn(tx, fn);

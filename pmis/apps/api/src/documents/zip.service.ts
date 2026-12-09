@@ -9,6 +9,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { IdempotencyService } from '../common/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
+import { limit } from '../ops/ops-limits';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../logs/context';
@@ -166,7 +167,7 @@ export class ZipService implements OnApplicationBootstrap {
         await applyContext(tx, { ip: null, userAgent: null, requestId: null, userId });
         return this.db.runIn(tx, fn);
       },
-      { maxWait: 10_000, timeout: 600_000 },
+      { maxWait: 10_000, timeout: limit('exports.tx_seconds') * 1000 },
     );
   }
 

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { limit } from '../ops/ops-limits';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
@@ -140,7 +141,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         // 0849 (B-025): the days come from the setting calendar.tentative_reminder_days (default 14).
         const reminded = await tx.$queryRaw<{ n: number }[]>`SELECT cal_tentative_reminders(coalesce((calc_setting('calendar.tentative_reminder_days', '14'::jsonb) #>> '{}')::integer, 14)) AS n`;
         return { slaApplied: Number(applied[0]?.n ?? 0), reminders: Number(reminded[0]?.n ?? 0) };
-      }, { maxWait: 10_000, timeout: 60_000 });
+      }, { maxWait: 10_000, timeout: limit('tx.jobs_seconds') * 1000 });
       if (result) {
         const snapshots = await this.snapshot();
         if (snapshots > 0) result.snapshots = snapshots;
@@ -256,7 +257,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         await this.runs.context(tx, 'dashboard_snapshot');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT dash_snapshot_weekly() AS n`;
         return Number(r[0]?.n ?? 0);
-      }, { maxWait: 10_000, timeout: 120_000 });
+      }, { maxWait: 10_000, timeout: limit('tx.snapshot_seconds') * 1000 });
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       this.log.warn(`dashboard snapshot failed: ${message}`);
@@ -277,7 +278,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         // 0745: the same alert for the documents and certificates of a company (company_documents_daily_alerts)
         const d = await tx.$queryRaw<{ n: number }[]>`SELECT company_documents_daily_alerts() AS n`;
         return Number(r[0]?.n ?? 0) + Number(d[0]?.n ?? 0);
-      }, { maxWait: 10_000, timeout: 60_000 });
+      }, { maxWait: 10_000, timeout: limit('tx.jobs_seconds') * 1000 });
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       this.log.warn(`contractor alerts failed: ${message}`);
@@ -296,7 +297,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         await this.runs.context(tx, 'sla_escalation');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;
         return Number(r[0]?.n ?? 0);
-      }, { maxWait: 10_000, timeout: 60_000 });
+      }, { maxWait: 10_000, timeout: limit('tx.jobs_seconds') * 1000 });
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       this.log.warn(`sla escalation failed: ${message}`);
