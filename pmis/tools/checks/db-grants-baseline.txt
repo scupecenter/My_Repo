@@ -60,10 +60,6 @@ function:hgd_unmark
 function:hlc_c3_close
 function:hw_flag_task
 function:hw_waiver_expire
-function:idem_begin
-function:idem_finish
-function:idem_release
-function:idem_sweep
 function:idm_bootstrap_admin
 function:idm_data_reset_identity
 function:idm_register_self
