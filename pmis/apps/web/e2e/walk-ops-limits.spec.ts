@@ -37,7 +37,7 @@ test('admin: /settings index, limits page, change, Arabic, reset; staff: read-on
   await shot(page, 'en-index');
   await page.getByTestId('settings-index-security-limits').click();
   await expect(page.getByTestId('page-ops-limits')).toBeVisible();
-  await expect(page.getByTestId('oplimits-session_idle_hours')).toHaveValue('8');
+  await expect(page.getByTestId('oplimits-session_idle_hours')).toHaveValue('1');
   await expect(page.getByTestId('oplimits-stepup_seconds')).toHaveValue('300');
   await page.getByText('Idle sign-out').first().hover();
   await expect(page.getByTestId('tip')).toBeVisible();

@@ -21,6 +21,8 @@ export const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
 export const RESET_WINDOW_MS = 60 * 60_000;
 export const RESET_CONFIRM_LIMIT_PER_IP = 20;
 export const RESET_MINUTES = 30;
+/** Minimum answer time of a reset request, matched or not, so timing does not reveal whether the account exists. */
+export const RESET_MIN_RESPONSE_MS = 200;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();
 /** The token is 32 random bytes as base64url (43 characters). Anything else is refused before it reaches the database. */
@@ -53,6 +55,7 @@ export class PasswordResetService {
    * whether the per-account limit was hit). Only a limit per address answers 429, which is the same for every identifier.
    */
   async request(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<void> {
+    const started = Date.now();
     const { identifier: typed } = parse(requestSchema, rawBody);
     const identifier = normalise(typed);
     const masked = this.hmac.mask(identifier);
@@ -95,6 +98,11 @@ export class PasswordResetService {
     }
     // The log never holds the token or the email: only the keyed hash of what was typed and whether the request was dropped.
     await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: quiet, queued }, undefined, requestId);
+    // The mail itself is queued in the outbox, but a matched account still does more database work
+    // (token row, audit, outbox) than an unmatched or quietly dropped one. Hold every answer to the
+    // same floor so that difference is not measurable from outside.
+    const left = RESET_MIN_RESPONSE_MS - (Date.now() - started);
+    if (left > 0) await new Promise((r) => setTimeout(r, left));
   }
 
   /**

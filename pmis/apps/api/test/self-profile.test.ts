@@ -280,6 +280,7 @@ describe('password change from the profile', () => {
     const other = await loggedIn(app, u);
     const r = await api.call('post', '/me/password', { current_password: u.password, new_password: NEW_PASSWORD });
     expect(r.status).toBe(200);
+    api.adopt(r, r.body); // the session rotated: take the new cookie, as a browser does
     expect((await api.call('get', '/me/profile')).status).toBe(200);
     expect((await other.call('get', '/me/profile')).status).toBe(401);
     expect(await audits('password_changed', u.id)).toHaveLength(1);

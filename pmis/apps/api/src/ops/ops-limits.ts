@@ -6,8 +6,8 @@
 import { readEnvWithFallback } from '../config/env-fallback';
 
 export const OPS_LIMIT_DEFAULTS = {
-  'session.idle_hours': 8,
-  'session.absolute_hours': 12,
+  'session.idle_hours': 1,
+  'session.absolute_hours': 8,
   'stepup.seconds': 300,
   'assignments.max_rows': 2000,
   'import.max_rows': 2000,

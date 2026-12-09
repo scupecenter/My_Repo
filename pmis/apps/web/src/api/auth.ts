@@ -154,7 +154,11 @@ export function useResetPassword(userId: string) {
 }
 
 /** Step-up for a local session; resolves when the password (and, when two-factor is on, the code) was right. */
-export const localStepUp = (password: string, extra: { code?: string; recovery_code?: string } = {}) => api.post<Session>('/auth/local/step-up', { body: { password, ...extra } });
+export const localStepUp = async (password: string, extra: { code?: string; recovery_code?: string } = {}): Promise<Session> => {
+  const s = await api.post<Session>('/auth/local/step-up', { body: { password, ...extra } });
+  if (s.csrf_token) setCsrfToken(s.csrf_token); // the session token and CSRF token rotate at step-up
+  return s;
+};
 
 /** Field messages from a 422/409 `errors[]`: path `/email` becomes `email`. */
 export function fieldErrors(e: unknown): Record<string, string[]> {

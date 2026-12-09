@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { RateLimiter } from '../auth/rate-limiter';
+import { SessionBody } from '../auth/auth.service';
+import { SessionService } from '../auth/session.service';
 import { AllowIncomplete, Auth, Public } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -24,6 +26,7 @@ export class MeController {
     private readonly notify: NotifyAdminsService,
     private readonly mySessions: MySessionsService,
     private readonly limiter: RateLimiter,
+    private readonly sessions: SessionService,
   ) {}
 
   @AllowIncomplete()
@@ -124,8 +127,10 @@ export class MeController {
 
   @Post('password')
   @HttpCode(200)
-  password(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.profile.changePassword(auth, body);
+  async password(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
+    const r = await this.profile.changePassword(auth, body);
+    this.sessions.setCookie(res, r.token); // rotated token (the old cookie is dead)
+    return r.body;
   }
 
   @Post('email-change')
