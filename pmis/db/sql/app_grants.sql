@@ -187,3 +187,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmi
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 8056: only through msg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 8057: only through msg_set_thread_pref
+REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
