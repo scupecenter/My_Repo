@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DocumentsGrid } from './DocumentsGrid';
 import { renderApp, signIn } from '@/test/utils';
 
@@ -24,6 +24,17 @@ describe('documents grid', () => {
     expect(await screen.findByTestId('docs-grid-table')).toBeTruthy();
     expect(screen.getByTestId('docs-grid-cell-GRD-001-A2').getAttribute('data-status')).toBe('approved');
     expect(screen.getByTestId('docs-grid-cell-GRD-001-B1').getAttribute('data-status')).toBe('pending');
+  });
+
+  it('exports the grid to Excel with the filters and the chosen columns', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    await screen.findByTestId('docs-grid-table');
+    const spy = vi.spyOn(globalThis, 'fetch');
+    fireEvent.change(screen.getByTestId('docs-grid-status'), { target: { value: 'approved' } });
+    fireEvent.click(screen.getByTestId('docs-grid-export'));
+    await waitFor(() => expect(spy.mock.calls.some((c) => String(c[0]).includes('/documents/grid/export?') && String(c[0]).includes('status=approved'))).toBe(true));
+    spy.mockRestore();
   });
 
   it('narrows the rows to the Site IDs pasted in', async () => {

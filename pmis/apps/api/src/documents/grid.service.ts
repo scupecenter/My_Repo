@@ -9,6 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 
@@ -161,6 +162,44 @@ export class DocsGridService {
       rows: out,
       page: { limit, next_cursor: nextCursor },
     };
+  }
+
+  /**
+   * GET /documents/grid/export (plan 1e): the grid as one workbook, the same filters and the same cells as the screen (sites in rows, the chosen document types in
+   * columns, one status per cell, the reason of a not-required cell in a note column). It reads the grid page by page, so region scope, register scope and the
+   * export lock apply as they do to the screen; at most 4000 sites.
+   */
+  async exportXlsx(auth: AuthContext, q: Query): Promise<{ body: Buffer; name: string; sites: number }> {
+    const rows: Awaited<ReturnType<DocsGridService['grid']>>['rows'] = [];
+    let columns: Awaited<ReturnType<DocsGridService['grid']>>['columns'] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i++) {
+      const page = await this.grid(auth, { ...q, limit: '200', ...(cursor ? { cursor } : { cursor: undefined }) });
+      columns = page.columns;
+      rows.push(...page.rows);
+      cursor = page.page.next_cursor ?? undefined;
+      if (!cursor) break;
+    }
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Documents');
+    ws.addRow(['Site ID', 'Site name', 'Region', ...columns.map((c) => `${c.doc_code} ${c.name_en}`)]).font = { bold: true };
+    const notes: string[] = [];
+    for (const r of rows) {
+      ws.addRow([r.site_code, r.site_name ?? '', r.region_id, ...columns.map((c) => (r.cells[c.doc_code] as { status: string } | undefined)?.status ?? '')]);
+      for (const c of columns) {
+        const cell = r.cells[c.doc_code] as { status: string; reason: string | null } | undefined;
+        if (cell?.reason) notes.push(`${r.site_code} ${c.doc_code}: ${cell.reason}`);
+      }
+    }
+    ws.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }];
+    ws.columns = [{ width: 16 }, { width: 28 }, { width: 8 }, ...columns.map(() => ({ width: 16 }))];
+    if (notes.length) {
+      const ns = wb.addWorksheet('Reasons');
+      ns.addRow(['Site ID and document', 'Reason']).font = { bold: true };
+      for (const n of notes) { const k = n.indexOf(': '); ns.addRow([n.slice(0, k), n.slice(k + 2)]); }
+      ns.columns = [{ width: 24 }, { width: 80 }];
+    }
+    return { body: Buffer.from(await wb.xlsx.writeBuffer()), name: `Documents_Grid_${new Date().toISOString().slice(0, 10)}.xlsx`, sites: rows.length };
   }
 
   private async buildRows(

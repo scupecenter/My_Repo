@@ -8471,6 +8471,8 @@
     "badge_title": "This site has an active direct admin edit."
   },
   "docsGrid": {
+    "export": "Export to Excel",
+    "export_hint": "All the sites that match these filters, with the document columns you have chosen, in one workbook. A second sheet gives the reasons of the not-required cells.",
     "title": "Documents grid",
     "toggle_list": "List",
     "toggle_grid": "Grid",

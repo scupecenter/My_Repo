@@ -3991,6 +3991,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/grid/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The documents grid as one Excel workbook (the same filters and cells as the screen)
+         * @description Plan 1e. Takes the filters of `GET /documents/grid` (not `limit` and `cursor`); `doc_code` limits the columns to the document types you choose. One sheet with the sites in rows, the document types in columns and the status of each cell, and a second sheet with the reason of each not-required cell. Region scope, register scope and the export lock apply as on the screen. At most 4000 sites.
+         */
+        get: operations["exportDocumentsGrid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/grid/view": {
         parameters: {
             query?: never;
@@ -41927,6 +41947,39 @@ export interface operations {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["DocumentListItem"][];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportDocumentsGrid: {
+        parameters: {
+            query?: {
+                /** @description Site IDs, separated by commas, spaces or new lines. */
+                site_code?: string;
+                region_id?: components["schemas"]["RegionId"][];
+                stage_code?: string;
+                doc_code?: string[];
+                status?: "missing" | "pending" | "approved" | "expired" | "rejected" | "not_required" | "generatable" | "blocked" | "not_applicable";
+                uploaded_from?: string;
+                uploaded_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workbook. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             401: components["responses"]["Unauthorized"];
