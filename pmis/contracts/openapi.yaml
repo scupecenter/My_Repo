@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9582
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9582 (2026-12-09, features review C9): deactivate a list value with a preview and an optional redirect (migration 9582, mirror `db/sql/9582_list_value_disable_redirect.sql`). Additive. `GET /list-catalogues/{catalogue_code}/values/{value_id}/usage` previews how the value is used (records, dependent values, grid columns, template fields); `POST .../disable` deactivates it with a reason and an audit row and may name an active value of the same list as the redirect (`ListValue.redirect_code`; informational - stored data keeps its code, nothing is rewritten; re-activating clears it). Hard delete of an unused value is unchanged. No permission change.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -22899,6 +22900,65 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /list-catalogues/{catalogue_code}/values/{value_id}/usage:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    - {$ref: '#/components/parameters/ListValueId'}
+    get:
+      tags: [lists]
+      operationId: getListValueUsage
+      summary: The usage preview of a list value (0.15.9582, features review C9)
+      description: "Before a value is deactivated: how many register records, dependent values, child-list columns and template task fields use it (the same sources as the in-use rule). `fields` view (or edit) for all regions."
+      x-db-path: admin_list_value_usage
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records, dependent_values, grid_columns, template_fields, uses]
+                properties:
+                  records: { type: integer }
+                  dependent_values: { type: integer }
+                  grid_columns: { type: integer }
+                  template_fields: { type: integer }
+                  uses: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /list-catalogues/{catalogue_code}/values/{value_id}/disable:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    - {$ref: '#/components/parameters/ListValueId'}
+    post:
+      tags: [lists]
+      operationId: disableListValue
+      summary: Deactivate a list value with an optional redirect (0.15.9582, features review C9)
+      description: "The reviewed way to retire a value data points at (hard delete stays for the unused): the value is deactivated with a `reason` and an audit row, and an optional redirect names another active value of the same list (422 `validation_failed` `/redirect_value_id` for itself, an inactive value or a value of another list; 409 `invalid_transition` when the value is already deactivated). Stored data keeps its code; the redirect is a pointer the screens show, nothing is rewritten. If-Match is the value's version. Re-activating the value (PATCH) clears the pointer."
+      x-db-path: admin_disable_list_value
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                redirect_value_id: { type: [string, 'null'], format: uuid }
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200':
+          description: The catalogue after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/legacy-conversion:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -36579,6 +36639,7 @@ components:
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
         deactivate_reason: { type: [string, 'null'] }
+        redirect_code: { type: [string, 'null'], description: "0.15.9582 (C9): the active value of the same list a deactivated value points at (the admin's redirect choice). Informational: stored data keeps its code, no record is rewritten. Cleared when the value is activated again." }
         version: { type: integer }
     ListCatalogue:
       type: object

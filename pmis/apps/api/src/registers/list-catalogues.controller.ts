@@ -93,6 +93,28 @@ export class ListCataloguesController {
     return this.lists.importValues(auth, code, file, body?.reason, req.id);
   }
 
+  /** C9 (0.15.9582): the preview before a value is deactivated — how the value is used. */
+  @Get(":code/values/:id/usage")
+  valueUsage(
+    @Auth() _auth: AuthContext,
+    @Param("code") code: string,
+    @Param("id") id: string,
+  ) {
+    return this.lists.valueUsage(code, id);
+  }
+
+  /** C9 (0.15.9582): deactivate a value with an optional redirect to another active value of the same list (reason, audited). */
+  @Post(":code/values/:id/disable")
+  disableValue(
+    @Auth() _auth: AuthContext,
+    @Param("code") code: string,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.lists.disableValue(code, id, ifMatch, body);
+  }
+
   @Delete(":code/values/:id")
   deleteValue(
     @Auth() _auth: AuthContext,

@@ -79,6 +79,9 @@ const valueFields = {
 const valueCreate = z
   .object({ code: z.string().min(1).max(80), ...valueFields })
   .strict();
+const valueDisable = z
+  .object({ redirect_value_id: uuidSchema.nullish(), reason })
+  .strict();
 const valuePatch = z
   .object(valueFields)
   .strict()
@@ -265,6 +268,37 @@ export class ListCataloguesService {
     const why = parse(reason, rawReason);
     await this.call(
       Prisma.sql`SELECT admin_delete_list_value(${code}::text, ${rawId}::uuid, ${why}::text, ${version}::int)`,
+    );
+    return this.get(code);
+  }
+
+  /** C9 (0.15.9582): the preview before a value is deactivated — the usage counts of admin_list_value_usage. */
+  async valueUsage(code: string, rawId: string): Promise<Record<string, unknown>> {
+    await this.access.requireAdmin("fields", "view");
+    await this.get(code);
+    if (!uuidSchema.safeParse(rawId).success)
+      throw problems.notFound("The value does not exist in this list.");
+    const r = await this.call<Record<string, unknown>>(
+      Prisma.sql`SELECT admin_list_value_usage(${code}::text, ${rawId}::uuid) AS r`,
+    );
+    return r;
+  }
+
+  /** C9 (0.15.9582): deactivate with an optional redirect (another active value of the same list). Reason + audit in the door. */
+  async disableValue(
+    code: string,
+    rawId: string,
+    ifMatch: string | undefined,
+    raw: unknown,
+  ): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    await this.access.requireAdmin("fields", "edit");
+    await this.get(code);
+    if (!uuidSchema.safeParse(rawId).success)
+      throw problems.notFound("The value does not exist in this list.");
+    const { reason: why, redirect_value_id: redirect } = parse(valueDisable, raw ?? {});
+    await this.call(
+      Prisma.sql`SELECT admin_disable_list_value(${code}::text, ${rawId}::uuid, ${redirect ?? null}::uuid, ${why}::text, ${version}::int)`,
     );
     return this.get(code);
   }
