@@ -593,7 +593,7 @@ export const adminHandlers = [
     if (no.length) return problem(403, 'action_forbidden', 'You may not export these parts', { errors: no.map((p) => ({ path: `/parts/${p}`, code: 'export_denied' })) });
     const id = crypto.randomUUID();
     A().exports.unshift({
-      id, kind: b.site_pack ? 'site_pack' : b.view ? 'view' : b.parts?.length ? 'partial' : 'full', ...(b.site_pack ? { site_id: b.site_pack.site_id } : {}), parts: b.view ? [] : (b.parts ?? []), view: b.view, job_id: id, created_at: now(), status: 'queued', regions: b.regions ?? [1, 2, 3, 4, 5, 6, 7],
+      id, kind: b.site_pack ? 'site_pack' : b.view ? 'view' : b.parts?.length ? 'partial' : 'full', ...(b.site_pack ? { site_id: b.site_pack.site_id, ...(b.site_pack.format ? { pack_format: b.site_pack.format } : {}) } : {}), parts: b.view ? [] : (b.parts ?? []), view: b.view, job_id: id, created_at: now(), status: 'queued', regions: b.regions ?? [1, 2, 3, 4, 5, 6, 7],
       as_of: b.as_of ?? TODAY, row_count: null, expires_at: null, progress: 0, polls: 0, size: 2048,
     } as never);
     save();

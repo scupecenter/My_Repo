@@ -30621,6 +30621,7 @@ components:
           properties:
             site_id: { type: string, format: uuid }
             parts: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/ExportPartKey' }, description: 'Default: every part the caller may export that is site scoped.' }
+            format: { type: string, enum: [zip, pdf], description: 'Optional. `zip` (default) is one workbook per part and a README. `pdf` is one landscape PDF with a section per part (the same parts and columns; at most 1500 rows of a part, the zip has them all). `pdf` is 422 `pdf_unavailable` when the PDF engine is not installed.' }
         as_of: { type: string, format: date, description: 'Data as of this date (end of day). Default is now; a future date is 422 `validation_failed`. 0.15.34: only today is accepted, a past date is 422 with item code `as_of_unsupported`.' }
     ExportPartKey:
       type: string

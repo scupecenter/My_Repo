@@ -1695,6 +1695,8 @@
     "pack": "Site pack",
     "pack_hint": "Download this site as a zip: one workbook for each part you may export, with only the columns you may read.",
     "pack_started": "Site pack started. Find it under Export.",
+    "pack_pdf": "Site pack (PDF)",
+    "pack_pdf_hint": "Download this site as one PDF: a section for each part you may export, with only the columns you may read. A part shows at most 1500 rows; the zip has them all. Needs the PDF engine on the server.",
     "kind_site_pack": "Site pack",
     "mine": "My exports",
     "none": "No exports yet.",
