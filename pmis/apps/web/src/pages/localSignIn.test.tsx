@@ -372,7 +372,7 @@ describe('hybrid mode list', () => {
       'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive',
       'POST /labels/:id/assign', 'POST /labels/:id/unassign',
       // contract 0.15.621 (0741): personal record templates
-      'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive', 'GET /me/drafts', 'GET /me/drafts/:key',
+      'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive', 'POST /record-templates/:id/share', 'POST /record-templates/:id/set-default', 'GET /me/drafts', 'GET /me/drafts/:key',
       'PUT /me/drafts/:key', 'DELETE /me/drafts/:key',
       // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
       'POST /registers/quality/records/:id/cancel-snag', 'GET /registers/meetings/records/:id/carry-state', 'POST /registers/meetings/records/:id/carry-actions',

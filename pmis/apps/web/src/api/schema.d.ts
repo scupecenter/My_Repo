@@ -17568,7 +17568,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own templates of one register (0.15.621) */
+        /** The caller's own templates plus the shared ones of one register (0.15.4260) */
         get: operations["listRecordTemplates"];
         put?: never;
         /** Save field values as a template (0.15.621) */
@@ -17593,6 +17593,46 @@ export interface paths {
          * @description Stays stored, drops out of the list. Never deleted.
          */
         post: operations["archiveRecordTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share a template with the team, or unshare it (0.15.4260)
+         * @description The owner only. Unsharing clears the default when this template is the default.
+         */
+        post: operations["shareRecordTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/{id}/set-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Name the default template of a register (0.15.4260)
+         * @description A System Admin only. Only a shared template can be the default; the previous default of the register and record type is cleared.
+         */
+        post: operations["setDefaultRecordTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19082,11 +19122,17 @@ export interface components {
             };
             /** Format: date-time */
             created_at: string;
+            shared: boolean;
+            is_default: boolean;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string | null;
         };
         RecordTemplateInput: {
             register_key: string;
             name: string;
             record_type?: string | null;
+            shared?: boolean;
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
@@ -66462,6 +66508,64 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    shareRecordTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    shared: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setDefaultRecordTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listWikiPages: {
