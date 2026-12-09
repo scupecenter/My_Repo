@@ -81,7 +81,7 @@ export function ForecastWindow() {
       />
       <button
         className="btn btn-accent"
-        data-testid="forecast-window-save"
+        data-testid="forecast-window-save" data-sui-save=""
         disabled={draft === null || !changed}
         onClick={() => setOpen(true)}
       >
