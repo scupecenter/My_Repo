@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -35,28 +36,18 @@ export function RecycleBinScreen() {
         <label className="flex items-center gap-1">{t('recycleBin.register')}
           <select className="input" value={reg} onChange={(e) => setReg(e.target.value)} data-testid="rb-register"><option value="">{t('recycleBin.all')}</option>{regs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
         </label>
-        <input className="input" placeholder={t('recycleBin.search')} value={text} onChange={(e) => setText(e.target.value)} data-testid="rb-search" />
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
       </div>
-      {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
-        <table className="w-full text-sm" data-testid="rb-table">
-          <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.record')}</th><th className="text-start">{t('recycleBin.voided')}</th><th className="text-start">{t('recycleBin.reason')}</th><th className="text-start">{t('recycleBin.until')}</th><th /></tr></thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id} data-testid={`rb-row-${i.id}`}>
-                <td>{i.label}</td>
-                <td>{new Date(i.voided_at).toLocaleDateString()}{i.voided_by_name ? ` · ${i.voided_by_name}` : ''}</td>
-                <td>{i.void_reason}</td>
-                <td>{new Date(i.restorable_until).toLocaleDateString()}</td>
-                <td className="text-end">
-                  {i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
-                    : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <StandardTable<RecycleBinItem> screen="settings-recycle-bin" testid="rb-table" cols={([
+        { id: 'record', label: t('recycleBin.record'), w: 220, cell: (i) => <>{i.label}</>, text: (i) => `${i.label} ${i.site_code ?? ''}` },
+        { id: 'voided', label: t('recycleBin.voided'), w: 180, cell: (i) => <>{new Date(i.voided_at).toLocaleDateString()}{i.voided_by_name ? ` · ${i.voided_by_name}` : ''}</>, text: (i) => new Date(i.voided_at).toLocaleDateString() },
+        { id: 'reason', label: t('recycleBin.reason'), w: 200, cell: (i) => <>{i.void_reason}</>, text: (i) => i.void_reason ?? '' },
+        { id: 'until', label: t('recycleBin.until'), w: 120, cell: (i) => <>{new Date(i.restorable_until).toLocaleDateString()}</>, text: (i) => new Date(i.restorable_until).toLocaleDateString() },
+        { id: 'actions', label: '', w: 140, action: true, cell: (i) => <span className="text-end">
+          {i.blocked ? <span className="text-warn" data-testid={`rb-blocked-${i.id}`}>{t(`recycleBin.blocked_${i.blocked}`)}</span>
+            : <button type="button" className="btn" onClick={() => setTarget(i)} data-testid={`rb-restore-${i.id}`}>{t('recycleBin.restore')}</button>}</span>, text: () => '' },
+      ] as StdCol<RecycleBinItem>[])} rows={items} rowId={(i) => i.id} rowTestId={(i) => `rb-row-${i.id}`}
+        query={text} onQuery={setText} searchTestId="rb-search" empty={t('recycleBin.none')} exportName="recycle-bin" noun="records" />
       <p className="text-xs text-mute"><Link className="link" to="/audit">{t('recycleBin.audit_link')}</Link></p>
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.restore_title', { label: target?.label ?? '' })} testid="rb-restore-dialog"
         busy={restore.isPending} error={restore.error ? errText(restore.error, t) : null} submitLabel={t('recycleBin.restore')}
