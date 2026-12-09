@@ -30,15 +30,15 @@ SELECT site_status_refresh('00000000-0000-4000-8000-000000000001'::uuid);
 -- @end
 
 -- @case SM-04
--- @title Control: the shape of the four functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked) and no right for pmis_app
+-- @title Control: the shape of the four functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked) and no right for sham_app
 -- @category site-milestones
 -- @actor ALICE
 -- @region 1
 -- @expect output 4|0
 SELECT concat_ws('|',
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('site_milestone_derive', 'site_milestones_refresh', 'site_status_refresh', 'site_ms_after_task_rows')
-     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer' AND p.proconfig::text LIKE '%pg_temp%'
+     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer' AND p.proconfig::text LIKE '%pg_temp%'
      AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('site_milestone_derive', 'site_milestones_refresh', 'site_status_refresh', 'site_ms_after_task_rows')
-     AND has_function_privilege('pmis_app', p.oid, 'EXECUTE')));
+     AND has_function_privilege('sham_app', p.oid, 'EXECUTE')));
 -- @end

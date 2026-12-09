@@ -6,7 +6,7 @@
 -- generate right and not the L1 holder of A1. DEL_ALL: a delegate for users, assignments and groups. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case LIB-01
--- @title pmis_app reads the file and the data of the generated documents directly, with no context
+-- @title sham_app reads the file and the data of the generated documents directly, with no context
 -- @category library
 -- @expect error 42501 permission denied
 SELECT html, data FROM library_generated_docs;
@@ -177,19 +177,19 @@ SELECT (lib_generate((SELECT id FROM library_form_templates WHERE code = 'SEC-F1
 -- @end
 
 -- @case LIB-18
--- @title The shape of the new functions: SECURITY DEFINER, owner pmis_definer, fixed search_path, PUBLIC revoked; pmis_app only on the doors and readers
+-- @title The shape of the new functions: SECURITY DEFINER, owner sham_definer, fixed search_path, PUBLIC revoked; sham_app only on the doors and readers
 -- @category library
 -- @actor ALICE
 -- @region 1
 -- @expect output 18
 SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public' AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer'
+WHERE n.nspname = 'public' AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer'
   AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
   AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
   AND p.proname IN ('lib_require_config', 'lib_form_template_json', 'lib_generated_json', 'lib_site_task', 'lib_can_generate', 'lib_form_context', 'lib_form_template_save',
                     'lib_form_template_approve', 'lib_form_template_retire', 'lib_form_template_html', 'lib_check_generate', 'lib_preview', 'lib_generate', 'lib_generated_attach',
                     'lib_generated_read', 'lib_generated_void', 'library_archive_json', 'admin_set_library_archive')
-  AND has_function_privilege('pmis_app', p.oid, 'EXECUTE') = (p.proname NOT IN ('lib_require_config', 'lib_site_task', 'lib_form_context', 'lib_check_generate'));
+  AND has_function_privilege('sham_app', p.oid, 'EXECUTE') = (p.proname NOT IN ('lib_require_config', 'lib_site_task', 'lib_form_context', 'lib_check_generate'));
 -- @end
 
 -- @case LIB-19
