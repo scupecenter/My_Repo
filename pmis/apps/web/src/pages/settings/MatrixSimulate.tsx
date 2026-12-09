@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { useMatrix, useMatrixSimulation, useSites } from '@/api/sites';
 import type { TaskDefinition } from '@/api/types';
-import { QueryFallback } from '@/components/States';
+import { QueryError, QueryFallback } from '@/components/States';
 
 /**
  * Settings > Workflow > Who approves? (contract 0.15.100). Read only: pick a site and a stage task or a register and see who would hold
@@ -56,6 +56,8 @@ export function MatrixSimulateScreen() {
         </label>
         <Link className="link ms-auto" to="/admin/settings/workflow/coverage" data-testid="ms-open-coverage">{t('matrixSimulate.open_coverage')}</Link>
       </div>
+      {matrix.isError && <QueryError error={matrix.error} onRetry={() => void matrix.refetch()} testid="ms-matrix-error" />}
+      {sites.isError && <QueryError error={sites.error} onRetry={() => void sites.refetch()} testid="ms-sites-error" />}
       {siteId && code && !d ? <QueryFallback queries={[sim]} testid="ms-loading" /> : null}
       {d ? (
         <div className="space-y-3" data-testid="ms-result">

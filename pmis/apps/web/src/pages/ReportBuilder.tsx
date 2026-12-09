@@ -11,7 +11,7 @@ import { exportError } from '@/components/ExportDialog';
 import { FilterTreeEditor } from '@/components/FilterBuilder';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
-import { EmptyState, QueryFallback } from '@/components/States';
+import { EmptyState, QueryError, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /** Parts that are not registers: they have their own screens and no register filter fields. */
@@ -92,7 +92,7 @@ export function ReportBuilderPage() {
           </label>
           <div className="flex items-center gap-2"><h2 className="text-sm font-bold">{t('reports.saved_title')}</h2>
             <button type="button" className="btn ms-auto px-2" onClick={() => reset(all.slice(0, 8).map((c) => c.code))} data-testid="reports-new"><Plus size={14} aria-hidden /> {t('reports.new')}</button></div>
-          {saved.data?.items.length ? (
+          {saved.isError ? <QueryError error={saved.error} onRetry={() => void saved.refetch()} testid="reports-saved-error" /> : saved.data?.items.length ? (
             <ul className="space-y-1" data-testid="reports-list">
               {saved.data.items.map((v) => (
                 <li key={v.id}><button type="button" className={`w-full rounded px-2 py-1 text-start text-sm hover:bg-surface-2 ${open?.id === v.id ? 'bg-surface-2 font-semibold' : ''}`} onClick={() => load(v)} data-testid={`reports-open-${v.id}`}>{v.name}</button></li>
