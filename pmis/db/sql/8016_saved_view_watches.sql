@@ -9,7 +9,7 @@
 --   3. saved_view_watches(): the caller's watches with the view's name and screen.
 --   4. saved_view_watch_report(view, count): for the caller's own watch only. When count >= min_rows and no notification was written today, writes one in-app notification
 --      (kind alert_rule, to the caller only) and returns {notified: true}; otherwise {notified: false}. The count is the caller's own figure and only ever notifies the caller.
--- No grant, role or permission change. saved_view_watches is a personal preference (KEEP with saved_views, reset grants added).
+-- No new role or permission. The table is definer-only (no app-role privilege; reads and writes go through the three functions). saved_view_watches is a personal preference (KEEP with saved_views, reset grants added).
 
 CREATE TABLE saved_view_watches (
   user_id       uuid NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE,
@@ -93,11 +93,11 @@ BEGIN
   REVOKE ALL ON FUNCTION saved_view_watch_set(uuid, integer), saved_view_watches(), saved_view_watch_report(uuid, integer) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION saved_view_watch_set(uuid, integer), saved_view_watches(), saved_view_watch_report(uuid, integer) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON saved_view_watches TO pmis_app;
+    REVOKE ALL ON saved_view_watches FROM pmis_app;
     GRANT EXECUTE ON FUNCTION saved_view_watch_set(uuid, integer), saved_view_watches(), saved_view_watch_report(uuid, integer) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON saved_view_watches FROM sham_app;
+    REVOKE ALL ON saved_view_watches FROM sham_app;
   END IF;
 END $$;
 

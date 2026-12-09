@@ -71,4 +71,9 @@ describe('saved view watches (8016)', () => {
     expect((await ann.api.call('get', '/me/view-watches')).body.items).toEqual([]);
     expect((await ann.api.call('post', `/saved-views/${id}/watch-report`, { count: 9 })).body.notified).toBe(false);
   });
+
+  it('the table is definer-only: the app roles hold no privilege on it', async () => {
+    const p = await db.query(`SELECT has_table_privilege('sham_app', 'saved_view_watches', 'SELECT') AS r, has_table_privilege('sham_app', 'saved_view_watches', 'INSERT') AS w`);
+    expect(p.rows[0]).toEqual({ r: false, w: false });
+  });
 });
