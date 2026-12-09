@@ -82,6 +82,9 @@ BEGIN
       EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
       EXECUTE format('REVOKE ALL ON %I FROM pmis_app', t);
     END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON %I FROM sham_app', t);
+    END IF;
   END LOOP;
 END $$;
 GRANT SELECT ON users, roles, user_role_assignments, document_files, document_slots, settings TO pmis_definer;
