@@ -348,10 +348,10 @@ function Result({ r, when }: { r: DataResetRequest; when: (s: string | null | un
       <p className="text-sm text-mute">{t('dr.restore_note')}</p>
       <pre className="overflow-x-auto rounded-md bg-card2 p-3 text-xs" dir="ltr" data-testid="dr-restore">{[
         `# 1. ${t('dr.restore_db')}`,
-        `sudo -u postgres /usr/local/lib/gsdn-pmis/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 --target-time '${r.run_started_at ?? '<before the reset>'}' --keep-running`,
+        `sudo -u postgres /usr/local/lib/sham/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 --target-time '${r.run_started_at ?? '<before the reset>'}' --keep-running`,
         `# 2. ${t('dr.restore_swap')}`,
         `# 3. ${t('dr.restore_files')}`,
-        `sudo -u gsdn-pmis cp -a -n ${qd}/. <STORAGE_DIR>/`,
+        `sudo -u sham cp -a -n ${qd}/. <STORAGE_DIR>/`,
       ].join('\n')}</pre>
     </section>
   );
