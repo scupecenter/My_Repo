@@ -870,7 +870,7 @@ export const useSetReminderDays = () => {
   });
 }; 
 
-// Automation rules, FR-10 (0.15.1291).
+// Automation rules, FR-10 (0.15.9595).
 export type AutomationRule = import('./schema').components['schemas']['AutomationRule'];
 export type AutomationRuleInput = import('./schema').components['schemas']['AutomationRuleInput'];
 export type AutomationRulesData = import('./schema').components['schemas']['AutomationRulesResponse'];

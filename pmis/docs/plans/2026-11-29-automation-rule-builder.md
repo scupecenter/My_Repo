@@ -78,7 +78,7 @@ All three need a signed-in caller who sees the region of the record. `create_tas
 Order of merge: #652, #654 and #766 first. The branch of this change contains them (merged, two conflicts in HANDOVER and jobs.service resolved by keeping both sides, and the contract schemas of #766 repaired), so its own diff shows them until they merge.
 
 
-## Delivery checks (1170 / 0.15.1291)
+## Delivery checks (1170 / 0.15.9595)
 
 - The editor offers notify, set_field and propose_version with a field catalogue, register/event, AND conditions, action rows, reason, enable/disable, a test and per-rule log with record filtering. Every label has EN and AR wording.
 - The effects and the complete run have savepoints. A failed effect does not poison the transaction; a failed log rolls back the run, not the user's save. Preparation failures also roll back to their savepoint.

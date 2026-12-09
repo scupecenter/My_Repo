@@ -18105,14 +18105,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The automation rules, their runs and the enabled registers (0.15.1291)
-         * @description 0.15.1291 (FR-10, migration 1170). System Admin.
+         * The automation rules, their runs and the enabled registers (0.15.9595)
+         * @description 0.15.9595 (FR-10, migration 1170). System Admin.
          */
         get: operations["getAutomationRules"];
         put?: never;
         /**
-         * Add an automation rule (0.15.1291)
-         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Off unless `enabled` is true. At most 200 rules (422 `limit`).
+         * Add an automation rule (0.15.9595)
+         * @description 0.15.9595 (FR-10, migration 1170). System Admin, with a reason. Off unless `enabled` is true. At most 200 rules (422 `limit`).
          */
         post: operations["createAutomationRule"];
         delete?: never;
@@ -18131,8 +18131,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Dry run of an automation rule over the current records (0.15.1291)
-         * @description 0.15.1291 (FR-10, migration 1170). System Admin. "Would fire for N records" over at most 200 current records of the register; the first 20 matches get the full dry run (the same sentences a live run would apply; nothing is applied). The dry run of a saved rule (an `id` is given) is logged, marked as a dry run.
+         * Dry run of an automation rule over the current records (0.15.9595)
+         * @description 0.15.9595 (FR-10, migration 1170). System Admin. "Would fire for N records" over at most 200 current records of the register; the first 20 matches get the full dry run (the same sentences a live run would apply; nothing is applied). The dry run of a saved rule (an `id` is given) is logged, marked as a dry run.
          */
         post: operations["previewAutomationRule"];
         delete?: never;
@@ -18150,14 +18150,14 @@ export interface paths {
         };
         get?: never;
         /**
-         * Change an automation rule (0.15.1291)
-         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. A stale `version` fails with 409 `version_conflict`.
+         * Change an automation rule (0.15.9595)
+         * @description 0.15.9595 (FR-10, migration 1170). System Admin, with a reason. A stale `version` fails with 409 `version_conflict`.
          */
         put: operations["updateAutomationRule"];
         post?: never;
         /**
-         * Delete an automation rule (0.15.1291)
-         * @description 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Rules with history are disabled and retained with their log; rules without history are deleted. Audited.
+         * Delete an automation rule (0.15.9595)
+         * @description 0.15.9595 (FR-10, migration 1170). System Admin, with a reason. Rules with history are disabled and retained with their log; rules without history are deleted. Audited.
          */
         delete: operations["deleteAutomationRule"];
         options?: never;
@@ -18173,8 +18173,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The log of one automation rule (0.15.1291)
-         * @description 0.15.1291 (FR-10, migration 1170). System Admin. The last 50 runs, dry runs marked.
+         * The log of one automation rule (0.15.9595)
+         * @description 0.15.9595 (FR-10, migration 1170). System Admin. The last 50 runs, dry runs marked.
          */
         get: operations["getAutomationRuleLog"];
         put?: never;
