@@ -1,5 +1,7 @@
 # Media notices
 
+Status (checked against main 2026-12-04): partly verified: `followed_change` and `min_files` exist in code. Read the code for the rest.
+
 Built in this PR. Design and rules: `docs/spec/media-gallery.md`, section "Notices".
 
 Assumptions (to confirm):
