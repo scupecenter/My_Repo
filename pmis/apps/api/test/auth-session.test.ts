@@ -300,13 +300,13 @@ describe('step-up (password)', () => {
     expect((await api.call('get', '/auth/session')).body.stepup_valid_until).toBeNull();
   });
 
-  it('wrong passwords at step-up count toward the lockout; a locked account answers 429', async () => {
+  it('wrong passwords at step-up are throttled per account instead of locking it (9316)', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
     for (let i = 0; i < 5; i++) expect((await api.stepUp(`Wrong-Password-${i}-xyz`)).status).toBe(401);
     const row = await db.query('SELECT locked_until FROM local_credentials WHERE user_id = $1', [u.id]);
-    expect(row.rows[0].locked_until).not.toBeNull();
-    // a minute later the limiter is quiet, so the answer comes from the lock itself
+    expect(row.rows[0].locked_until).toBeNull();
+    // a minute later the short-window limiters are quiet, so the 429 comes from the progressive per-account throttle
     app.get(RateLimiter).setClock({ now: () => Date.now() + 120_000 });
     try {
       const res = await api.stepUp(u.password);

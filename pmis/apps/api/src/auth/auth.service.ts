@@ -186,7 +186,25 @@ export class AuthService {
     const row = rows[0];
     const locked = !!row?.locked_until && row.locked_until.getTime() > Date.now();
     const statusOk = row?.status === 'active' || row?.status === 'pending_assignment';
-    const eligible = !!row && !locked && statusOk;
+    // 9316 (M-3): wrong passwords throttle progressively per (account, address); the database no longer locks the
+    // account (009's hard 15-minute lock let a distributed attacker keep the owner locked out by rotating addresses).
+    // A throttled pair answers the same 401 as any other failure, so it reveals nothing, and the owner signing in
+    // from a calm address is unaffected. An unknown identifier gets a deterministic dummy key (the identifier HMAC),
+    // so probing accounts that do not exist costs the same wait as wrong passwords on accounts that do.
+    const acctKey = `login:user-ip:${row ? row.user_id : `unknown:${masked}`}:${ip ?? 'unknown'}`;
+    const acctWait = await this.limiter.progressiveWait(acctKey, loginLimits().perIdentifier, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds);
+    // A distributed attack rotates addresses, so every (account, address) pair stays calm while the account takes thousands of
+    // guesses. A second progressive key per account across ALL addresses (Settings > Security > Limits: login.account_attempts free
+    // failures per login.account_window_seconds) slows that down. Same wait as the other throttles, capped at the longest sign-in
+    // wait: the owner is delayed, never locked out, and the answer is the same 401 as any other failure.
+    const globalKey = `login:acct:${row ? row.user_id : `unknown:${masked}`}`;
+    const globalWindowMs = limit('login.account_window_seconds') * 1000;
+    const globalWait = await this.limiter.progressiveWait(globalKey, limit('login.account_attempts'), globalWindowMs, loginLimits().baseSeconds, loginLimits().maxSeconds);
+    if (globalWait && row && (await this.limiter.hit(`login:acct-alert:${row.user_id}`, 1, globalWindowMs)) === 0) {
+      // once per window per account
+      await this.securityLog.write({ event: 'sign_in_rate_limited', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { by: 'account_all_addresses', window_seconds: limit('login.account_window_seconds') } });
+    }
+    const eligible = !!row && !locked && !acctWait && !globalWait && statusOk;
 
     let ok = false;
     if (eligible && row) ok = await this.passwords.verify(row.password_hash, password);
@@ -194,14 +212,18 @@ export class AuthService {
 
     if (!row) {
       await failed();
+      await this.limiter.progressiveFail(acctKey, loginLimits().windowMs);
+      await this.limiter.progressiveFail(globalKey, globalWindowMs);
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'no_match', ip }, undefined, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', identifier, ctx, detail: { reason: 'no_match' } });
       throw problems.invalidCredentials();
     }
     if (!eligible) {
       await failed();
-      await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: locked ? 'locked' : 'status', ip }, row.user_id, requestId);
-      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: locked ? 'locked' : 'status' } });
+      await this.limiter.progressiveFail(globalKey, globalWindowMs);
+      const reason = locked ? 'locked' : globalWait ? 'account_throttled_all_addresses' : acctWait ? 'account_ip_throttled' : 'status';
+      await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason, ip }, row.user_id, requestId);
+      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason } });
       throw problems.invalidCredentials();
     }
 
@@ -274,6 +296,8 @@ export class AuthService {
     }
     if (!created) {
       await failed();
+      await this.limiter.progressiveFail(acctKey, loginLimits().windowMs);
+      await this.limiter.progressiveFail(globalKey, globalWindowMs);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'bad_password' } });
       throw problems.invalidCredentials();
     }
@@ -588,8 +612,11 @@ export class AuthService {
   }
 
   /**
-   * Checks the signed-in user's own password against auth_local_own_hash and records the result (lockout counter).
-   * A wrong password commits the failure first and then answers 401; a locked account answers 429.
+   * Checks the signed-in user's own password against auth_local_own_hash and records the result (failure counter).
+   * A wrong password commits the failure first and then answers 401; a throttled or locked account answers 429.
+   * 9316 (M-3): wrong passwords no longer lock the account in the database, so this path throttles progressively
+   * per account (the caller is signed in, so per (account, address) as in login would be bypassed by any new
+   * address). locked_until still answers for the two-factor lock (032).
    */
   async checkOwnPassword(auth: AuthContext, password: string, purpose: string): Promise<string> {
     const rows = await this.db.tx.$queryRaw<{ password_hash: string; locked_until: Date | null }[]>`SELECT password_hash, locked_until FROM auth_local_own_hash(${auth.user.id}::uuid)`;
@@ -598,21 +625,32 @@ export class AuthService {
       await this.passwords.dummyVerify(password);
       throw problems.invalidCredentials();
     }
-    if (row.locked_until && row.locked_until.getTime() > Date.now()) {
-      await this.passwords.dummyVerify(password);
-      throw new ProblemException(429, 'account_locked', {
-        detail: 'Too many wrong passwords. The account is locked for a while.',
-        headers: { 'Retry-After': String(Math.max(1, Math.ceil((row.locked_until.getTime() - Date.now()) / 1000))) },
-      });
+    const ownKey = `login:own:${auth.user.id}`;
+    // Reserved before the first await, like login's address key: parallel attempts from one session count as failures
+    // until they end, so they cannot all pass the check below.
+    const release = this.limiter.progressiveBegin(ownKey);
+    try {
+      const ownWait = await this.limiter.progressiveWait(ownKey, loginLimits().perIdentifier, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds, 1);
+      const lockedFor = row.locked_until && row.locked_until.getTime() > Date.now() ? Math.max(1, Math.ceil((row.locked_until.getTime() - Date.now()) / 1000)) : 0;
+      if (ownWait || lockedFor) {
+        await this.passwords.dummyVerify(password);
+        throw new ProblemException(429, 'account_locked', {
+          detail: 'Too many wrong passwords. The account is locked for a while.',
+          headers: { 'Retry-After': String(ownWait || lockedFor) },
+        });
+      }
+      const ok = await this.passwords.verify(row.password_hash, password);
+      await this.db.tx.$executeRaw`SELECT auth_local_result(${auth.user.id}::uuid, ${ok}::boolean)`;
+      if (!ok) {
+        await this.limiter.progressiveFail(ownKey, loginLimits().windowMs);
+        await this.syslog.write('warn', `local_${purpose}_failed`, {}, auth.user.id, undefined);
+        await this.securityLog.write({ event: purpose === 'step_up' ? 'step_up_failed' : 'password_changed', outcome: 'failure', userId: auth.user.id,
+          detail: { reason: 'bad_password', purpose }, ctx: { ip: auth.ip, userAgent: null, requestId: null, sessionId: auth.session.id, authMethod: 'local' } });
+        throw problems.invalidCredentials(true);
+      }
+      return row.password_hash;
+    } finally {
+      release();
     }
-    const ok = await this.passwords.verify(row.password_hash, password);
-    await this.db.tx.$executeRaw`SELECT auth_local_result(${auth.user.id}::uuid, ${ok}::boolean)`;
-    if (!ok) {
-      await this.syslog.write('warn', `local_${purpose}_failed`, {}, auth.user.id, undefined);
-      await this.securityLog.write({ event: purpose === 'step_up' ? 'step_up_failed' : 'password_changed', outcome: 'failure', userId: auth.user.id,
-        detail: { reason: 'bad_password', purpose }, ctx: { ip: auth.ip, userAgent: null, requestId: null, sessionId: auth.session.id, authMethod: 'local' } });
-      throw problems.invalidCredentials(true);
-    }
-    return row.password_hash;
   }
 }
