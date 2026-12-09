@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.calendar_sync_apps (
 );
 ALTER TABLE public.calendar_sync_apps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.calendar_sync_apps FORCE ROW LEVEL SECURITY;
+CREATE POLICY calendar_sync_apps_definer ON public.calendar_sync_apps TO pmis_definer USING (true) WITH CHECK (true);
 ALTER TABLE public.calendar_sync_apps OWNER TO pmis_definer;
 REVOKE ALL ON public.calendar_sync_apps FROM PUBLIC;
 DROP POLICY IF EXISTS calendar_sync_apps_pmis_definer ON public.calendar_sync_apps;

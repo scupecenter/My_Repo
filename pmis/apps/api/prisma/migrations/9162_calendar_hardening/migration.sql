@@ -29,6 +29,9 @@ CREATE INDEX IF NOT EXISTS calendar_oauth_states_user_idx ON public.calendar_oau
 
 REVOKE ALL ON public.calendar_oauth_states FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_oauth_states TO pmis_definer;
+ALTER TABLE public.calendar_oauth_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_oauth_states FORCE ROW LEVEL SECURITY;
+CREATE POLICY calendar_oauth_states_definer ON public.calendar_oauth_states TO pmis_definer USING (true) WITH CHECK (true);
 
 -- Start of a connect flow: needs a signed-in actor. Keeps at most 5 open states per person.
 CREATE OR REPLACE FUNCTION calendar_oauth_state_start(p_state_hash text, p_binding_hash text, p_provider text) RETURNS void
