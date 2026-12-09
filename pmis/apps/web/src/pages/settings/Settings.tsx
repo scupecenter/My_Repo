@@ -46,6 +46,7 @@ import { AdvancedOpsScreen } from './AdvancedOps';
 import { GecolHlcCounts } from './GecolHlcCounts';
 import { Lists } from './Lists';
 import { RegisterColumns } from './RegisterColumns';
+import { AssetLabelsCard } from './AssetLabelsCard';
 import { CustomRegisters } from './CustomRegisters';
 import { IntakeForms } from './IntakeForms';
 import { HistoricalWaiver } from './HistoricalWaiver';
@@ -393,7 +394,7 @@ export function SettingsRoutes() {
         </Route>
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
-          <Route path="columns" element={<RegisterColumns />} />
+          <Route path="columns" element={<><RegisterColumns /><AssetLabelsCard /></>} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />

@@ -8260,6 +8260,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/asset-labels-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Asset QR labels module switch (asset_labels.module)
+         * @description 0.15.2451 (N-128). Every signed-in user may read it. `enabled` (default false): the printable QR labels, scan-to-open and count-by-scanning for warehouse items, serials and equipment records. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getAssetLabelsModule"];
+        /**
+         * Switch the Asset QR labels module (reason, If-Match, audited)
+         * @description 0.15.2451. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `asset_labels_module_update` with the value before and after.
+         */
+        put: operations["setAssetLabelsModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/template-change-notice": {
         parameters: {
             query?: never;
@@ -15189,7 +15213,7 @@ export interface paths {
         patch: operations["updateWarehouseItem"];
         trace?: never;
     };
-    "/settings/warehouse-lots": {
+    "/warehouse/asset-lookup": {
         parameters: {
             query?: never;
             header?: never;
@@ -15197,63 +15221,38 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * What one scanned code is (N-128)
+         * @description 0.15.2451 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; a serial outside the caller's warehouse regions is not found. `code` is an active item code or a serial number (case-insensitive item match); a pasted label address resolves too (its `?code=` or `/warehouse/scan/{code}` part is taken).
+         */
+        get: operations["getWarehouseAssetLookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/serials": {
+         * Serial units (N-128)
+         * @description 0.15.2451 (N-128). Exists only while the module `asset_labels.module` is ON (404 `not_found` while OFF). `warehouse` view; dispatched serials respect the caller's warehouse regions. Filters: item_id, status, q (serial text). At most 1000 rows, ordered by serial number.
+        get: operations["listWarehouseSerials"];
+    "/settings/warehouse-lots": {
          * The warehouse lots option (0.15.3822)
          * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. `enabled` is `false` until a System Admin turns it on.
-         */
         get: operations["getWarehouseLots"];
-        /**
          * Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.3822)
          * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
          *     Saving the value already in force is 409 `invalid_transition`. Audited `wh_lots_update`. Turning it off keeps the lots already recorded; they are hidden until it is on again.
-         */
         put: operations["setWarehouseLots"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/warehouse/stock/lots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Stock per lot, oldest expiry first (0.15.3822)
          * @description Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.
-         */
         get: operations["listStockLots"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/warehouse/lots/suggest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * First-expiry-first suggestion for a quantity (0.15.3822)
          * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
-         */
         get: operations["suggestStockLots"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/warehouse/pac-settings": {
         parameters: {
             query?: never;
@@ -27733,6 +27732,21 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description 0.15.2451 (N-128). The setting `asset_labels.module`. */
+        AssetLabelsModule: {
+            /** @description Default false. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        AssetLabelsModuleInput: {
+            enabled: boolean;
+            reason: string;
+        };
         ImportsUploadPolicyInput: {
             /** @enum {string} */
             policy: "enforce" | "accept_incomplete";
@@ -30817,6 +30831,35 @@ export interface components {
         };
         WarehouseItemColumnCreate: components["schemas"]["WarehouseItemColumnPatch"] & {
             code: string;
+        };
+        /** @description 0.15.2451 (N-128). One serial unit with its item and where it is now. */
+        WarehouseSerial: {
+            serial_no: string;
+            /** @enum {string} */
+            status: "In Stock" | "Dispatched" | "Returned";
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            name_en: string;
+            name_ar?: string | null;
+            uom?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            pl_invoice_no?: string | null;
+            dn_no?: string | null;
+            rn_no?: string | null;
+            /** @enum {string|null} */
+            return_condition?: "Good" | "Faulty" | "Damaged" | null;
+        };
+        WarehouseAssetLookup: {
+            /** @enum {string} */
+            kind: "item";
+            item: components["schemas"]["WarehouseItem"];
+        } | {
+            /** @enum {string} */
+            kind: "serial";
+            serial: components["schemas"]["WarehouseSerial"];
         };
         WarehouseItem: components["schemas"]["WarehouseItemFields"] & {
             /** Format: uuid */
@@ -49796,6 +49839,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getAssetLabelsModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLabelsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setAssetLabelsModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLabelsModuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLabelsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getTemplateChangeNotice: {
         parameters: {
             query?: never;
@@ -62256,121 +62355,66 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getWarehouseLots: {
+    getWarehouseAssetLookup: {
         parameters: {
-            query?: never;
+            query: {
+                code: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The option. */
+            /** @description What the code is. */
             200: {
                 headers: {
-                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WarehouseLots"];
-                };
-            };
+                    "application/json": components["schemas"]["WarehouseAssetLookup"];
             401: components["responses"]["Unauthorized"];
-        };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
     };
-    setWarehouseLots: {
-        parameters: {
+    listWarehouseSerials: {
+            query?: {
+                item_id?: string;
+                status?: "In Stock" | "Dispatched" | "Returned";
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+            /** @description The serial units. */
+                    "application/json": {
+                        items: components["schemas"]["WarehouseSerial"][];
+                    };
+    getWarehouseLots: {
             query?: never;
+            /** @description The option. */
+                    ETag: components["headers"]["ETag"];
+                    "application/json": components["schemas"]["WarehouseLots"];
+    setWarehouseLots: {
             header: {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WarehouseLotsInput"];
-            };
-        };
-        responses: {
             /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WarehouseLots"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
-        };
-    };
     listStockLots: {
-        parameters: {
-            query?: {
-                item_id?: string;
                 include_empty?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description Lots. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
                         enabled: boolean;
                         items: components["schemas"]["LotLevel"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     suggestStockLots: {
-        parameters: {
-            query: {
                 item_id: string;
                 qty: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The suggestion. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        enabled: boolean;
                         allocations: components["schemas"]["StockMovementLot"][];
                         short: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getWarehousePacSettings: {
         parameters: {
             query?: never;
