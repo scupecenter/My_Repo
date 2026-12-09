@@ -1,0 +1,1 @@
+Snapshots of files from branch feat/visit-checklists-n075 (tip daf0ab7ebc) that could not be merged onto main without a conflict or without a merge-base version. Each .txt is the full source-branch version of the file named in its path (/ replaced by __). Kept so no lines are lost; apply by hand when the owning area is next edited.
