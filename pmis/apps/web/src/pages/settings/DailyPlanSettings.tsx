@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
@@ -34,7 +35,7 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
       <ol className="space-y-1">
         {shown.map((c, i) => (
           <li key={c} className="flex items-center gap-2 text-sm" data-testid={`dps-col-${tab}-${c}`}>
-            <input type="checkbox" checked disabled={c === 'site_code'} aria-label={t(`dailyPlan.col.${c}`)} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set(shown.filter((x) => x !== c))} />
+            <PlainInput type="yes_no" code={`dps-toggle-${tab}-${c}`} value="true" disabled={c === 'site_code'} onChange={() => set(shown.filter((x) => x !== c))} extra={{ 'aria-label': t(`dailyPlan.col.${c}`), testid: `dps-toggle-${tab}-${c}` }} />
             <span className="flex-1">{t(`dailyPlan.col.${c}`)}</span>
             <button type="button" className="btn px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_up', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-up-${tab}-${c}`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} aria-hidden /></button>
             <button type="button" className="btn px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_down', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-down-${tab}-${c}`} disabled={i === shown.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} aria-hidden /></button>
@@ -45,7 +46,7 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
         <ul className="space-y-1 border-t border-line pt-2">
           {rest.map((c) => (
             <li key={c} className="flex items-center gap-2 text-sm text-mute">
-              <input type="checkbox" checked={false} aria-label={t(`dailyPlan.col.${c}`)} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set([...shown, c])} />{t(`dailyPlan.col.${c}`)}
+              <PlainInput type="yes_no" code="field" value={''} onChange={() => set([...shown, c])} extra={{ 'aria-label': t(`dailyPlan.col.${c}`), testid: `dps-toggle-${tab}-${c}` }} />{t(`dailyPlan.col.${c}`)}
             </li>
           ))}
         </ul>
@@ -85,7 +86,7 @@ export function DailyPlanSettings() {
           <FieldErr errs={errs} path="/default_region_scope" />
         </label>
         <label className="text-sm font-semibold">{t('dailyPlanSettings.lock_time')}
-          <input type="time" className="input mt-1 font-normal" data-testid="dps-lock" value={f.lock} onChange={(e) => setForm({ ...f, lock: e.target.value })} />
+          <PlainInput type="time" code="dps-lock" value={f.lock} onChange={(nv) => setForm({ ...f, lock: nv })} extra={{ className: "input mt-1 font-normal", testid: "dps-lock" }} />
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.lock_time_hint')}</span>
           <FieldErr errs={errs} path="/auto_lock_time" />
         </label>
@@ -98,7 +99,7 @@ export function DailyPlanSettings() {
           <FieldErr errs={errs} path="/reminder_hour" />
         </label>
         <label className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline">
-          <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} />
+          <PlainInput type="yes_no" code="field" value={(f.discipline) ? 'true' : ''} onChange={(nv) => setForm({ ...f, discipline: (nv === 'true') })} />
           {t('dailyPlanSettings.discipline_view')}
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span>
         </label>
@@ -106,11 +107,11 @@ export function DailyPlanSettings() {
           <legend className="text-sm font-semibold">{t('dailyPlanSettings.request_gate')}</legend>
           <span className="block text-xs text-mute">{t('dailyPlanSettings.request_gate_hint')}</span>
           <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement">
-            <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} />
+            <PlainInput type="yes_no" code="field" value={(f.gateProc) ? 'true' : ''} onChange={(nv) => setForm({ ...f, gateProc: (nv === 'true') })} />
             {t('dailyPlanSettings.gate_procurement')}
           </label>
           <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
-            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
+            <PlainInput type="yes_no" code="field" value={(f.gateAccess) ? 'true' : ''} onChange={(nv) => setForm({ ...f, gateAccess: (nv === 'true') })} />
             {t('dailyPlanSettings.gate_access')}
           </label>
           <FieldErr errs={errs} path="/request_gate" />

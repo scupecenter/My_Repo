@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P14, migration 1075): keyboard navigation between cards and a still dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_keyboard). Display only.
@@ -29,11 +30,11 @@ export function DashKeyboardSettings() {
     <section className="card space-y-3 p-4" data-testid="page-dkb">
       <div><h2 className="font-bold">{t('dkb.title')}</h2><p className="text-sm text-mute">{t('dkb.note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dkb-card-keys" checked={v.card_keys} onChange={(e) => setF({ ...v, card_keys: e.target.checked })} />
+        <PlainInput type="yes_no" code="dkb-card-keys" value={(v.card_keys) ? 'true' : ''} onChange={(nv) => setF({ ...v, card_keys: (nv === 'true') })} disabled={!can} extra={{ testid: "dkb-card-keys" }} />
         {t('dkb.card_keys')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dkb-still" checked={v.still} onChange={(e) => setF({ ...v, still: e.target.checked })} />
+        <PlainInput type="yes_no" code="dkb-still" value={(v.still) ? 'true' : ''} onChange={(nv) => setF({ ...v, still: (nv === 'true') })} disabled={!can} extra={{ testid: "dkb-still" }} />
         {t('dkb.still')}
       </label>
       <FieldErr errs={errs} path="/sections/dash_keyboard/card_keys" />

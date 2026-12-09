@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Draft = { enabled: boolean; notify_parent_author: boolean };
 
@@ -34,11 +35,11 @@ export function CommentThreadsSettings() {
         <p className="text-sm text-mute">{t('threads.note')}</p>
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="threads-enabled" disabled={ro} checked={v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
+        <PlainInput type="yes_no" code="threads-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => patch({ enabled: (nv === 'true') })} disabled={ro} extra={{ className: "mt-1", testid: "threads-enabled" }} />
         <span><span className="font-semibold">{t('threads.enabled')}</span><span className="block text-xs text-mute">{t('threads.enabled_note')}</span></span>
       </label>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="threads-notify" disabled={ro || !v.enabled} checked={v.notify_parent_author} onChange={(e) => patch({ notify_parent_author: e.target.checked })} />
+        <PlainInput type="yes_no" code="threads-notify" value={(v.notify_parent_author) ? 'true' : ''} onChange={(nv) => patch({ notify_parent_author: (nv === 'true') })} disabled={ro || !v.enabled} extra={{ className: "mt-1", testid: "threads-notify" }} />
         <span><span className="font-semibold">{t('threads.notify')}</span><span className="block text-xs text-mute">{t('threads.notify_note')}</span></span>
       </label>
       <p className="text-xs text-mute" data-testid="threads-updated">

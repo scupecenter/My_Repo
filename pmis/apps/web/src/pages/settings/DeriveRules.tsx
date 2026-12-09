@@ -6,6 +6,7 @@ import { useDeriveRules, useSetDeriveRules, type DeriveRule } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings, Registers, derived values between registers (contract 0.15.260). Each rule shows a value of a source register in a target register (only that value,
@@ -34,7 +35,7 @@ export function DeriveRulesScreen() {
       {cur.map((r, i) => (
         <fieldset key={i} className="grid gap-2 rounded-md border border-line p-2 md:grid-cols-3" data-testid={`derive-rule-${i}`}>
           <label className="flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" data-testid={`derive-enabled-${i}`} checked={r.enabled} onChange={(e) => edit(i, { enabled: e.target.checked })} />{t('deriveRules.enabled')}
+            <PlainInput type="yes_no" code="field" value={(r.enabled) ? 'true' : ''} onChange={(nv) => edit(i, { enabled: (nv === 'true') })} extra={{ testid: `derive-enabled-${i}` }} />{t('deriveRules.enabled')}
             <span className="mono text-xs font-normal text-mute">{r.key}</span>
           </label>
           <label className="text-sm">{t('deriveRules.target')}
@@ -43,7 +44,7 @@ export function DeriveRulesScreen() {
             </select>
           </label>
           <label className="text-sm">{t('deriveRules.output')}
-            <input className="input mt-1" data-testid={`derive-output-${i}`} value={r.output} onChange={(e) => edit(i, { output: e.target.value })} />
+            <PlainInput type="text" code="field" value={r.output} onChange={(nv) => edit(i, { output: nv })} extra={{ className: "input mt-1", testid: `derive-output-${i}` }} />
           </label>
           <label className="text-sm">{t('deriveRules.source_register')}
             <select className="input mt-1" data-testid={`derive-source-register-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, source: 'external_party' })}>
@@ -64,7 +65,7 @@ export function DeriveRulesScreen() {
           </label>
           {r.link_field && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />{t('deriveRules.site_fallback')}
+              <PlainInput type="yes_no" code="field" value={(r.site_fallback === true) ? 'true' : ''} onChange={(nv) => edit(i, { site_fallback: (nv === 'true') })} extra={{ testid: `derive-fallback-${i}` }} />{t('deriveRules.site_fallback')}
             </label>
           )}
           <button type="button" className="btn btn-ghost text-sm" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</button>

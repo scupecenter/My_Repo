@@ -5,6 +5,7 @@ import { useSettingChanges } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
 import { diffConfig } from '@/lib/configDiff';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const SIGN = { added: '+', removed: '-', changed: '~' } as const;
 const TONE = { added: 'text-okText', removed: 'text-dangerText', changed: 'text-warnText' } as const;
@@ -26,7 +27,7 @@ export function ConfigChanges() {
       </div>
       <div>
         <label className="block text-sm font-semibold" htmlFor="cc-key">{t('configChanges.filter')}</label>
-        <input id="cc-key" dir="ltr" className="input mt-1 w-full max-w-sm" data-testid="cc-key" placeholder="ops.limits" value={key} onChange={(e) => setKey(e.target.value)} />
+        <PlainInput type="text" code="cc-key" value={key} onChange={(nv) => setKey(nv)} extra={{ id: "cc-key", dir: "ltr", className: "input mt-1 w-full max-w-sm", testid: "cc-key", placeholder: "ops.limits" }} />
       </div>
       {q.isLoading || q.isError ? <QueryFallback queries={[q]} testid="configchanges-loading" /> : q.items.length === 0 ? <p className="text-sm text-mute" data-testid="cc-empty">{t('configChanges.empty')}</p> : (
         <ul className="space-y-3" data-testid="cc-list">
