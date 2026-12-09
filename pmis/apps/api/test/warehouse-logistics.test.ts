@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startApp, superDb } from "./helpers";
+import { beginAs, startApp, superDb } from "./helpers";
 import { G } from "./reg-helpers";
 import { Actor, actor, makeSite, plainAdmin, taskDef } from "./wf-helpers";
 
@@ -158,6 +158,31 @@ describe("WH-10 field note links, last line and RMA order/region prefill (migrat
     expect(pre.body.order_supplier).toBe(sup.name);
     expect(pre.body.order_supplier_party_id).toBe(sup.id);
     expect(pre.body.region_vendor).toBe("Cambium");
+  });
+
+  it("wh_order_supplier (1593) refuses a call with no actor and a caller without the warehouse view right, and hides the order of a region the caller cannot read", async () => {
+    const orderSite = await makeSite(db, 2, { prefix: "FQ" });
+    const sup = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Door Supplier ' || gen_random_uuid()::text, 'supplier') RETURNING id::text AS id, name`)).rows[0];
+    const order = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, external_party_id, state, is_current)
+       VALUES (gen_random_uuid(), 'procurement', 'po', $1, 2, 1, '{}'::jsonb, '{}'::jsonb, $2, now(), $3, 'approved', true) RETURNING entity_id::text AS entity_id`,
+      [orderSite.id, admin.user.id, sup.id])).rows[0];
+    await expect(db.query(`SELECT * FROM wh_order_supplier($1::uuid)`, [order.entity_id])).rejects.toThrow(/no signed-in actor/);
+    const noRight = await actor(app, db, { level: "view", grants: G("quality", "view"), regions: [2], modules: null });
+    await db.query("BEGIN");
+    try {
+      await beginAs(db, noRight.user.id);
+      await expect(db.query(`SELECT * FROM wh_order_supplier($1::uuid)`, [order.entity_id])).rejects.toThrow(/action_forbidden|You need view/);
+    } finally {
+      await db.query("ROLLBACK");
+    }
+    await db.query("BEGIN");
+    try {
+      await beginAs(db, viewer.user.id);
+      expect((await db.query(`SELECT * FROM wh_order_supplier($1::uuid)`, [order.entity_id])).rowCount).toBe(0);
+    } finally {
+      await db.query("ROLLBACK");
+    }
   });
 
   it("refuses an unknown or other-site task or snag on a new document (unknown_task, task_other_site, unknown_snag, snag_other_site)", async () => {
