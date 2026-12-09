@@ -18001,7 +18001,7 @@ export interface components {
             /** @description The opt-in totals row (with its batch). */
             totals: boolean;
         };
-        /** @description 0.15.1413 (migration 1411): row grouping on the register grid (Settings > Screens > Tables); default off. Display only. */
+        /** @description 0.15.9525 (migration 9525): row grouping on the register grid (Settings > Screens > Tables); default off. Display only. */
         UiGridGroups: {
             /** @description The Group by and Then by controls of the register grid Layout panel, and the group headers with their counts and subtotals. */
             enabled: boolean;
