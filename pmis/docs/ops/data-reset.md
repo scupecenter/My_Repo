@@ -387,6 +387,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| register_record_merges | KEEP | Register-record merge history (9557): who merged which duplicate into which record, with the moved-link list for the undo. Append-only like the audit log. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |

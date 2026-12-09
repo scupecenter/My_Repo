@@ -106,6 +106,31 @@ export function useRecordTriage(key: string) {
   });
 }
 
+/** Contract 0.15.9557 (E6): merge a duplicate record into the record that stays, with the links moved; preview, run and undo. */
+export type MergePreview = { keep: string; duplicate: string; keep_version: number; links: { register_key: string; field_code: string; rows: number }[]; comments: number; triage_refs: number; conflicts: string[] };
+export function useRecordMergePreview(key: string, id: string | undefined, duplicate: string | undefined) {
+  return useQuery<MergePreview, ApiError>({
+    queryKey: ['register-record-merge-preview', key, id, duplicate],
+    queryFn: () => api.get(`/registers/${key}/records/${id}/merge-preview?duplicate=${duplicate}`),
+    enabled: Boolean(id && duplicate),
+    staleTime: 0,
+  });
+}
+export function useRecordMerge(key: string) {
+  const qc = useQueryClient();
+  return useMutation<{ merge_id: string }, ApiError, { record: RegisterRecord; duplicate: string; reason: string }>({
+    mutationFn: ({ record, duplicate, reason }) => api.post(`/registers/${key}/records/${record.id}/merge`, { version: record.version, body: { duplicate, reason } }),
+    onSettled: (_d, _e, v) => settle(qc, key, v.record.id),
+  });
+}
+export function useRecordMergeUndo(key: string) {
+  const qc = useQueryClient();
+  return useMutation<{ restored: number }, ApiError, { record: RegisterRecord; mergeId: string; reason: string }>({
+    mutationFn: ({ mergeId, reason }) => api.post(`/registers/${key}/merges/${mergeId}/undo`, { body: { reason } }),
+    onSettled: (_d, _e, v) => settle(qc, key, v.record.id),
+  });
+}
+
 /** Contract 0.13.2 (Q267): a System Admin cancels an approved Quality snag record entered by mistake (reason and step-up; its QC snag is cancelled with it). */
 export function useCancelSnagRecord() {
   const qc = useQueryClient();

@@ -13211,6 +13211,557 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+"/registers/{register_key}/records/{record_id}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What merging a duplicate record into this one would move (0.15.9557)
+         * @description 0.15.9557 (E6). Read only. `duplicate` (query, uuid) is the other row. The answer counts what a merge would move (the inbound declared
+         *     links of `register_links` per register and field, the comments, the `triage_duplicate_of` pointers) and lists the conflicts that make the
+         *     merge refuse (`same_record`, `different_register`, `voided`, `keep_already_merged`, `duplicate_already_merged`,
+         *     `duplicate_not_in_region`). Needs the register's view right and the region read of both records (404 otherwise).
+         */
+        get: operations["previewRegisterRecordMerge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate record into this one, with the links moved (0.15.9557)
+         * @description 0.15.9557 (E6). Who may is exactly the triage rule of 0.15.240: the register's Matrix L2 holders of the record's region (a System Admin
+         *     only when the row has no holder; 403 `action_forbidden` / `not_eligible_holder` otherwise). `If-Match` is this record's version
+         *     (412 `precondition_failed` on drift); a reason and step-up are required (401 `step_up_required`). Only two live, unmerged records of the
+         *     same register merge (422 `validation_failed` `/duplicate`, 409 `invalid_transition`); both need the caller's region read. In one
+         *     transaction the inbound declared links of `register_links`, the comments and the `triage_duplicate_of` pointers move to this record,
+         *     and the duplicate is `voided` (never deleted) and points at this record (`RegisterRecord.merge.merged_into`). Audited as
+         *     `register_record_merge` with before and after on both records; the answer carries `merge_id` for the undo.
+         */
+        post: operations["mergeRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Who merged which duplicate into which record, and when (0.15.9557)
+         * @description 0.15.9557 (E6). The newest 50 merges of the register; needs the register view right.
+         */
+        get: operations["listRegisterRecordMerges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/merges/{merge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a record merge while it stands (0.15.9557)
+         * @description 0.15.9557 (E6). The same holders as the merge (403 `not_eligible_holder` otherwise), a reason and step-up (401 `step_up_required`).
+         *     The moved links, comments and triage pointers go back (only where they still point at the record that stayed), the duplicate is
+         *     un-voided back to its kept state, and the merge is marked undone (409 `invalid_transition` when already undone, or when the
+         *     duplicate no longer points at this merge). Audited as `register_record_merge_undo`.
+         */
+        post: operations["undoRegisterRecordMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/columns/{field_code}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description The column code (register_fields.code). */
+                field_code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lock a column for every record of the register (0.15.22)
+         * @description 0.15.22. The administer grant in every region locks one column. Locked columns refuse a changed value for everyone except a System Admin
+         *     (403 `register_locked`). A reason and step-up are required. Audited as `register_column_lock` with before and after.
+         */
+        post: operations["lockRegisterColumn"];
+        /**
+         * Unlock a column (0.15.22)
+         * @description 0.15.22. The administer grant in every region unlocks one column. A reason and step-up are required. Audited as `register_column_unlock`.
+         */
+        delete: operations["unlockRegisterColumn"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/cancel-snag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an approved Quality snag record that was entered by mistake (System Admin, 0.13.2, Q267)
+         * @description 0.13.2 (Q267). A System Admin cancels the approved version in force of a Quality register record of type `snag` that was entered by mistake. A `reason`
+         *     (at least 3 characters) and step-up are required; `If-Match` is the record's version. The record becomes `voided` (never deleted) and its linked QC snag
+         *     is cancelled with it (`Snag.state` `cancelled`, `cancel_reason` = the reason); the QC snag then no longer blocks the PAC or FAC of its stream.
+         *     Audited with before and after (`register_record_cancel_snag`, with the id and status of the QC snag). Not allowed (409 `invalid_transition`):
+         *     a record that is not the approved version in force, one with a newer version still open (void it first), one whose QC snag is already closed (that
+         *     history stays), or one that is not a Quality record of type snag. A caller who is not a System Admin (a delegate included) is 403 `action_forbidden`;
+         *     a record outside the caller's regions is 404. `RegisterRecord.allowed_actions` lists `cancel_snag` for a System Admin when it applies.
+         */
+        post: operations["cancelQualitySnagRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim a group-held level (any one member)
+         * @description The first member who acts claims the level; the others get 409 `already_claimed` (B10, as for tasks).
+         */
+        post: operations["claimRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release my claim back to the group */
+        post: operations["releaseRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /** Steps of one version (timeline), including auto-skips */
+        get: operations["getRegisterRecordHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /** All versions of the logical record, newest first */
+        get: operations["listRegisterRecordVersions"];
+        put?: never;
+        /**
+         * New version of an approved record (state `entry`)
+         * @description Copies the approved version that is in force (the values filled by the approval are not copied). The approved version stays in
+         *     force until the new one is approved (R9, RE-03). GECOL and HLC: a new request is a new version of the site's record (Q55).
+         *     Needs the register row's entry holder; 409 when the record is not approved or an open version exists.
+         */
+        post: operations["createRegisterRecordVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document Library definitions
+         * @description Data, never code (owner-answers-2026-11-04.md "Document Library").
+         */
+        get: operations["listDocumentTypes"];
+        put?: never;
+        /** Define a document (saved as a draft until published) */
+        post: operations["createDocumentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-library/{doc_type_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document Library definition. */
+                doc_type_id: components["parameters"]["DocTypeId"];
+            };
+            cookie?: never;
+        };
+        /** One definition */
+        get: operations["getDocumentType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or deactivate (never deleted)
+         * @description Saves to the draft. `is_active=false` deactivates. Nothing reaches tasks until `publish`.
+         */
+        patch: operations["updateDocumentType"];
+        trace?: never;
+    };
+    "/document-library/{doc_type_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document Library definition. */
+                doc_type_id: components["parameters"]["DocTypeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish: new tasks only, or open tasks too (ADR 0007 §4)
+         * @description Approved tasks never change. Tasks in review or approval keep their slots until returned or approved.
+         */
+        post: operations["publishDocumentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-library/{doc_type_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document Library definition. */
+                doc_type_id: components["parameters"]["DocTypeId"];
+            };
+            cookie?: never;
+        };
+        /** Published versions of a definition (newest first), with the reason and the publish scope */
+        get: operations["listDocumentTypeVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-library/{doc_type_id}/blank-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document Library definition. */
+                doc_type_id: components["parameters"]["DocTypeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download the blank form of a document (audited)
+         * @description Same rules as `GET /files/{file_id}/download`. 404 when the document has no blank form.
+         */
+        get: operations["downloadBlankForm"];
+        put?: never;
+        /** Upload the optional blank form to download */
+        post: operations["uploadBlankForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approved templates the caller may download or use */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/templates/{template_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Template ID such as TPL-SITE. */
+                template_id: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What changed between two versions of a template (columns added, removed, renamed)
+         * @description P3 (0.15.203). Compares `template_versions.columns` by column code. `to` defaults to the current version, `from` to the version before it. Read only; a caller who may not see the template gets 404 as for `GET /templates`.
+         *     A version that was never issued (for example from > current) answers 404. The first version has nothing to compare: `from` is null and the lists are empty.
+         */
+        get: operations["getTemplateChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/templates/{template_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Template ID such as TPL-SITE. */
+                template_id: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download the current version (hidden `_tpl` sheet holds template_id and version)
+         * @description Audited. Needs `download_documents` on `templates` and `view` on the register's module. Only the current version can be downloaded, and only the current version is accepted on upload.
+         *     The data sheet `Data` has the locked header row (Master order, then the custom fields that appear in templates, then `Record ID`), drop-downs for the list fields, and grey locked columns for calculated values (never read on upload).
+         *     The very-hidden `_tpl` sheet holds `template_id`, `version`, `kind`, `register_key`, `stream`, `header_checksum`, `field_set_hash`, `issued_by` and `issued_at`.
+         *     For a pre-filled copy pass `prefill=true`, `task_id` (the task's site; the task must use this template, else 422 `template_rejected` with `wrong_template`) or `site_ids`: the records in force inside the caller's regions, with their `Record ID`.
+         *     **Site Register stream templates and TPL-MASTER (0.11.5).** They need `view` on the Site Register (`sites`) and `download_documents` on `templates`. A stream template has the sheet `Data` (Site ID, Site Name, Region and Delivery Scenario in grey, then the task columns of the stream in Master order); TPL-MASTER has the sheet `Master` (the 187 Master columns) and one sheet per register the caller may view, under the Master sheet names. A visible `Columns` sheet lists every header with its Master column, task, field and whether it is typed or never read (grey). A pre-filled copy holds one row per site of the caller's regions that has a task of the stream (cancelled sites only when named in `site_ids`), sorted by Site ID, with the current values of the tasks, and, grey, the dates the workflow sets, the milestone dates and the register-owned fields. The `task_id` of a task of another stream is 422 `wrong_template`.
+         */
+        get: operations["downloadTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upload batches visible to the caller */
+        get: operations["listImportBatches"];
+        put?: never;
+        /**
+         * Upload a filled template: validate and create a batch
+         * @description Needs `import` on `templates` (403 otherwise, before the file is read). Then, in order: the form (one file, size limit 5 MB, 2000 data rows; larger answers 413 or 422 `size_or_rows_exceeded`), a plain `.xlsx` package without macros, embedded objects or external links (`not_xlsx`, `macros_not_allowed`), the hidden `_tpl` sheet (`tpl_missing`, `tpl_invalid`), a known and active template (`template_unknown_or_inactive`), the current version (`outdated_version`; the message names both versions), the template the user selected (`wrong_template`), the header checksum (`checksum_mismatch`), and the caller's right to create or edit in the register (`import_not_allowed`).
+         *     The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
+         *     A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
+         *     **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
+         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham PMIS does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+         */
+        post: operations["uploadImportBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+"/registers/{register_key}/records/{record_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate record into this one, with the links moved (0.15.9557)
+         * @description 0.15.9557 (E6). Who may is exactly the triage rule of 0.15.240: the register's Matrix L2 holders of the record's region (a System Admin
+         *     only when the row has no holder; 403 `action_forbidden` / `not_eligible_holder` otherwise). `If-Match` is this record's version
+         *     (412 `precondition_failed` on drift); a reason and step-up are required (401 `step_up_required`). Only two live, unmerged records of the
+         *     same register merge (422 `validation_failed` `/duplicate`, 409 `invalid_transition`); both need the caller's region read. In one
+         *     transaction the inbound declared links of `register_links`, the comments and the `triage_duplicate_of` pointers move to this record,
+         *     and the duplicate is `voided` (never deleted) and points at this record (`RegisterRecord.merge.merged_into`). Audited as
+         *     `register_record_merge` with before and after on both records; the answer carries `merge_id` for the undo.
+         */
+        post: operations["mergeRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+"/registers/{register_key}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Who merged which duplicate into which record, and when (0.15.9557)
+         * @description 0.15.9557 (E6). The newest 50 merges of the register; needs the register view right.
+         */
+        get: operations["listRegisterRecordMerges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+"/registers/{register_key}/merges/{merge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a record merge while it stands (0.15.9557)
+         * @description 0.15.9557 (E6). The same holders as the merge (403 `not_eligible_holder` otherwise), a reason and step-up (401 `step_up_required`).
+         *     The moved links, comments and triage pointers go back (only where they still point at the record that stayed), the duplicate is
+         *     un-voided back to its kept state, and the merge is marked undone (409 `invalid_transition` when already undone, or when the
+         *     duplicate no longer points at this merge). Audited as `register_record_merge_undo`.
+         */
+        post: operations["undoRegisterRecordMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/columns/{field_code}/lock": {
         parameters: {
             query?: never;
@@ -27000,7 +27551,14 @@ export interface components {
             external_party?: components["schemas"]["ExternalPartyRef"];
             return_count?: number;
             last_return_note?: string | null;
-            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage")[];
+            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage" | "merge" | "merge_undo")[];
+            /** @description 0.15.9557 (E6): the merge state of the record (absent when it never merged and was never merged into). */
+            merge?: {
+                /** @description On a merged duplicate: the entity id of the record that stays. */
+                merged_into?: string;
+                /** @description On the record that stays: the standing merge, for the undo. */
+                merge_id?: string;
+            };
             /** @description 0.15.240. The intake triage of a record of a triage-enabled register (absent while the record was never queued). */
             triage?: {
                 state: components["schemas"]["TriageState"];
@@ -30363,7 +30921,7 @@ export interface components {
             id: string;
             level: number;
             /** @enum {string} */
-            action: "create" | "edit" | "submit" | "review" | "approve" | "reject" | "auto_skip" | "claim" | "release" | "new_version" | "void" | "transfer" | "triage_accept" | "triage_reject" | "triage_merge" | "triage_defer";
+            action: "create" | "edit" | "submit" | "review" | "approve" | "reject" | "auto_skip" | "claim" | "release" | "new_version" | "void" | "transfer" | "triage_accept" | "triage_reject" | "triage_merge" | "triage_defer" | "merged_duplicate";
             acted_by?: components["schemas"]["UserRef"];
             note?: string | null;
             before_state?: components["schemas"]["RegisterRecordState"];
@@ -30405,6 +30963,53 @@ export interface components {
              */
             duplicate_of?: string;
             via?: components["schemas"]["WorkflowVia"];
+        };
+RecordMergeRequest: {
+            /**
+             * Format: uuid
+             * @description The row id of the duplicate record of the same register.
+             */
+            duplicate: string;
+            reason: string;
+        };
+RecordMergeUndoRequest: {
+            reason: string;
+        };
+RegisterRecordMerge: {
+            /** Format: uuid */
+            id?: string;
+            /**
+             * Format: uuid
+             * @description The entity id of the record that stays.
+             */
+            keep?: string;
+            /**
+             * Format: uuid
+             * @description The entity id of the merged duplicate.
+             */
+            duplicate?: string;
+            /** Format: uuid */
+            actor?: string;
+            reason?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: date-time */
+            undone_at?: string | null;
+            /** Format: uuid */
+            undone_by?: string | null;
+        };
+RegisterRecordMergePreview: {
+            keep?: string;
+            duplicate?: string;
+            keep_version?: number;
+            links?: {
+                register_key?: string;
+                field_code?: string;
+                rows?: number;
+            }[];
+            comments?: number;
+            triage_refs?: number;
+            conflicts?: string[];
         };
         RegisterRecordInput: {
             /**
@@ -32338,7 +32943,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "register_record_merged" | "register_record_merge_undone";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -58460,6 +59065,147 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+previewRegisterRecordMerge: {
+        parameters: {
+            query: {
+                duplicate: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecordMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+mergeRegisterRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description The merge id and the counts of what moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        merge_id?: string;
+                        /** Format: uuid */
+                        keep?: string;
+                        /** Format: uuid */
+                        duplicate?: string;
+                        moved?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+listRegisterRecordMerges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecordMerge"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+undoRegisterRecordMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordMergeUndoRequest"];
+            };
+        };
+        responses: {
+            /** @description The merge id and how many moved rows went back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        merge_id?: string;
+                        restored?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     lockRegisterColumn: {

@@ -398,6 +398,8 @@ export type MockRecord = {
   task?: { id: string; task_code: string } | null;
   /** Q221 (0054): the draft was handed over to the entry holders of its stream row. */
   transferred?: boolean;
+  /** 0.15.9557 (E6): the merge state (merged_into on a merged duplicate, merge_id on the record that stays while the merge stands). */
+  merge?: { merged_into?: string; merge_id?: string };
   /** Entered through a template batch (contract 0.7.0): the import row the version came from. */
   source?: 'manual' | 'template'; batch_row_id?: string;
   /** The contractor of the record (RegisterRecord.external_party); 0063 (Q114): derived from the Procurement order for an outsourced Dismantle part. */

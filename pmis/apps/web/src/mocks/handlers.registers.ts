@@ -139,10 +139,16 @@ function actions(r: MockRecord): RegisterRecord['allowed_actions'] {
   if (r.register_key === 'permits_hse' && r.state === 'entry' && !r.transferred && !canAt(row, 1, L) && r.created_by === viewer()?.employee_id) out.push('transfer');
   // 0.15.240: the reviewer (L2 holder) decides a record waiting in the intake queue
   if ((r.triage?.state === 'pending' || r.triage?.state === 'deferred') && canAt(row, L, L)) out.push('triage');
+  // 0.15.9557 (E6): the L2 holder merges a duplicate record into this one, and undoes a standing merge
+  if (r.state !== 'voided' && !r.merge?.merged_into && canAt(row, L, L)) out.push('merge');
+  if (r.merge?.merge_id && canAt(row, L, L)) out.push('merge_undo');
   // 0103 (0.15.22): a locked record is read-only for everyone but a System Admin (the `pm` account in the mock)
   if (r.locked && viewer()?.key !== 'pm') return out.filter((a) => a !== 'edit' && a !== 'submit' && a !== 'void' && a !== 'new_version');
   return out;
 }
+
+/** 0.15.9557 (E6): the standing record merges of the mock, by merge id. */
+const recordMerges = new Map<string, { id: string; register_key: string; keep: string; duplicate: string; dup_row: string; keep_row: string; dup_state: string; reason: string; at: string; undone_at: string | null; moved: number }>();
 
 const versionsOf = (r: MockRecord) => R().records.filter((x) => x.entity_id === r.entity_id).sort((a, b) => b.version_no - a.version_no);
 const isLatest = (r: MockRecord) => versionsOf(r)[0]!.id === r.id;
@@ -157,6 +163,7 @@ export function toRecord(r: MockRecord): RegisterRecord {
     current_level: r.state === 'entry' ? 1 : r.current_level, levels_required: r.levels_required ?? levelsOf(r.register_key), ball_in_court: ball(r), data: r.data, return_count: r.return_count, last_return_note: r.last_return_note,
     allowed_actions: actions(r), created_by: { id: uid(r.created_by), display_name: r.created_by }, created_at: r.created_at, updated_at: r.updated_at, version: r.version,
     ...(r.triage ? { triage: r.triage } : {}),
+    ...(r.merge ? { merge: r.merge } : {}),
     entity_id: r.entity_id, version_no: r.version_no, supersedes_id: r.supersedes_id ?? null, is_current: isCurrent(r), source: r.source ?? 'manual', ...(r.task ? { task: r.task } : {}),
     warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gecolCfg())],
     // 0063 (Q150, Q114): the HLC purchase requests of an HLC record; the contractor of a record (derived from the order for an outsourced Dismantle part)
@@ -385,6 +392,67 @@ export const registerHandlers = [
     }
     touch(r); save();
     return tag(r);
+  }),
+
+  // 0.15.9557 (E6): merge a duplicate record into the record that stays, with the links moved; preview, run, log and undo
+  http.get(`${B}/registers/:key/records/:id/merge-preview`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const dupId = new URL(request.url).searchParams.get('duplicate') ?? '';
+    const d = R().records.find((x) => x.id === dupId && x.register_key === params.key);
+    if (!d) return problem(404, 'not_found', 'Record not found');
+    const conflicts: string[] = [];
+    if (r.entity_id === d.entity_id) conflicts.push('same_record');
+    if (r.register_key !== d.register_key) conflicts.push('different_register');
+    if (r.state === 'voided' || d.state === 'voided') conflicts.push('voided');
+    if (r.merge?.merged_into) conflicts.push('keep_already_merged');
+    if (d.merge?.merged_into) conflicts.push('duplicate_already_merged');
+    const links = R().records.filter((x) => x.state !== 'voided' && Object.values(x.data).includes(d.entity_id))
+      .map((x) => ({ register_key: x.register_key, field_code: Object.keys(x.data).find((k) => x.data[k] === d.entity_id) ?? '', rows: 1 }));
+    const triage_refs = R().records.filter((x) => x.triage?.duplicate_of === d.id).length;
+    return HttpResponse.json({ keep: r.id, duplicate: d.id, keep_version: r.version, links, comments: 0, triage_refs, conflicts });
+  }),
+  http.post(`${B}/registers/:key/records/:id/merge`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const bad = noMatch(request, r); if (bad) return bad;
+    if (!actions(r)!.includes('merge')) return problem(403, 'not_eligible_holder', 'Only the reviewer (L2) merges records.');
+    const b = (await request.json().catch(() => ({}))) as { duplicate?: string; reason?: string };
+    const reason = (b.reason ?? '').trim();
+    if (reason.length < 3) return invalid([{ path: '/reason', code: 'required' }]);
+    const d = R().records.find((x) => x.id === b.duplicate && x.register_key === r.register_key);
+    if (!d || d.entity_id === r.entity_id || d.state === 'voided' || d.merge?.merged_into || r.merge?.merged_into) return invalid([{ path: '/duplicate', code: 'invalid' }]);
+    if (!stepUpValid()) return stepUp();
+    let moved = 0;
+    for (const x of R().records) for (const k of Object.keys(x.data)) if (x.data[k] === d.entity_id) { x.data[k] = r.entity_id; touch(x); moved++; }
+    for (const x of R().records) if (x.triage?.duplicate_of === d.id) { x.triage.duplicate_of = r.id; touch(x); moved++; }
+    const mid = crypto.randomUUID();
+    recordMerges.set(mid, { id: mid, register_key: r.register_key, keep: r.entity_id, duplicate: d.entity_id, dup_row: d.id, keep_row: r.id, dup_state: d.state, reason, at: new Date().toISOString(), undone_at: null as string | null, moved });
+    d.state = 'voided'; d.merge = { merged_into: r.entity_id }; step(d, 'merged_duplicate', d.current_level, reason); touch(d);
+    r.merge = { merge_id: mid }; touch(r); save();
+    return HttpResponse.json({ merge_id: mid, keep: r.id, duplicate: d.id, moved });
+  }),
+  http.get(`${B}/registers/:key/merges`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json([...recordMerges.values()].filter((m) => m.register_key === params.key));
+  }),
+  http.post(`${B}/registers/:key/merges/:merge/undo`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const m = recordMerges.get(params.merge as string);
+    if (!m || m.register_key !== params.key) return problem(404, 'not_found', 'The merge does not exist');
+    if (m.undone_at) return problem(409, 'invalid_transition', 'This merge is already undone.');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return invalid([{ path: '/reason', code: 'required' }]);
+    if (!stepUpValid()) return stepUp();
+    const d = R().records.find((x) => x.id === m.dup_row), r = R().records.find((x) => x.id === m.keep_row);
+    if (r && !actions(r)!.includes('merge_undo')) return problem(403, 'not_eligible_holder', 'Only the reviewer (L2) undoes a merge.');
+    for (const x of R().records) for (const k of Object.keys(x.data)) if (x.data[k] === m.keep) { x.data[k] = m.duplicate; touch(x); }
+    if (d) { d.state = m.dup_state as typeof d.state; delete d.merge; touch(d); }
+    if (r) { delete r.merge; touch(r); }
+    m.undone_at = new Date().toISOString(); save();
+    return HttpResponse.json({ merge_id: m.id, restored: m.moved });
   }),
 
   // 0103 (contract 0.15.22): lock and unlock a record and a column

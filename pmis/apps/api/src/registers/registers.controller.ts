@@ -93,6 +93,31 @@ export class RegistersController {
     return this.registers.triage(auth, key, id, ifMatch, body).then((r) => this.tag(res, r));
   }
 
+  /** 9557 (E6): merge a duplicate record into this one, with the links moved; preview, run, log and undo. */
+  @Get(':key/records/:id/merge-preview')
+  mergePreview(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('duplicate') duplicate: string) {
+    return this.registers.mergePreview(auth, key, id, duplicate);
+  }
+
+  @Post(':key/records/:id/merge')
+  @HttpCode(200)
+  mergeRecords(
+    @Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
+  ) {
+    return this.registers.mergeRecords(auth, key, id, ifMatch, body);
+  }
+
+  @Get(':key/merges')
+  mergeLog(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.registers.mergeLog(auth, key);
+  }
+
+  @Post(':key/merges/:merge/undo')
+  @HttpCode(200)
+  mergeUndo(@Auth() auth: AuthContext, @Param('key') key: string, @Param('merge') merge: string, @Body() body: unknown) {
+    return this.registers.mergeUndo(auth, key, merge, body);
+  }
+
   @Post(':key/records/:id/claim')
   @HttpCode(200)
   async claim(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response) {

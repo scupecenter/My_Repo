@@ -44,6 +44,7 @@ const triageSchema = z
     duplicate_of: uuidSchema.optional(),
   })
   .strict();
+const mergeSchema = z.object({ duplicate: uuidSchema, reason: z.string().trim().min(3).max(1000) }).strict();
 const OPEN_STATES = ['entry', 'in_review', 'in_approval'];
 
 const createSchema = z
@@ -138,6 +139,10 @@ interface RecordRow {
   triage_at: Date | null;
   triage_duplicate_of: string | null;
   triage_holder: boolean | null;
+  merged_into: string | null;
+  merge_id: string | null;
+  merge_holder: boolean | null;
+  merge_has_holder: boolean | null;
   triage_has_holder: boolean | null;
   pin_holds: boolean | null;
   ball_since: Date | null;
@@ -413,6 +418,11 @@ export class RegistersService {
         r.triage_state, r.triage_note, r.triage_by::text AS triage_by, r.triage_at, r.triage_duplicate_of::text AS triage_duplicate_of,
         CASE WHEN r.triage_state IN ('pending', 'deferred') THEN reg_is_eligible(r.id, 'approve', ${actor}::uuid) END AS triage_holder,
         CASE WHEN r.triage_state IN ('pending', 'deferred') THEN reg_has_holder(r.id, 'approve') END AS triage_has_holder,
+        -- 9557 (E6): the merge state of the row; the holder hints gate the merge action on the screens, the database decides again
+        r.merged_into_entity_id::text AS merged_into,
+        (SELECT m.id::text FROM register_record_merges m WHERE m.keep_entity = r.entity_id AND m.undone_at IS NULL ORDER BY m.created_at DESC LIMIT 1) AS merge_id,
+        CASE WHEN r.state <> 'voided' AND r.merged_into_entity_id IS NULL THEN reg_is_eligible(r.id, 'approve', ${actor}::uuid) END AS merge_holder,
+        CASE WHEN r.state <> 'voided' AND r.merged_into_entity_id IS NULL THEN reg_has_holder(r.id, 'approve') END AS merge_has_holder,
         CASE WHEN r.ball_in_court_user_id IS NOT NULL AND r.state = 'entry' THEN reg_is_eligible(r.id, 'entry', r.ball_in_court_user_id) END AS pin_holds,
         -- F2 (0.15.30): the ball at the current level since the level opened, in working days (the default calendar; registers have no SLA rule)
         CASE WHEN r.state IN ('entry', 'in_review', 'in_approval') THEN coalesce(r.level_opened_at, r.submitted_at, r.updated_at) END AS ball_since,
@@ -762,6 +772,12 @@ export class RegistersService {
       }
       // 0340: intake triage (issues and change control while enabled): the L2 holders of the register's matrix row decide; the database decides again
       if (active && (r.triage_state === 'pending' || r.triage_state === 'deferred') && (r.triage_holder === true || (auth.state.isAdmin && r.triage_has_holder === false))) actions.push('triage');
+      // 9557 (E6): merge a duplicate record into this one (the L2 holders of the register's matrix row decide; the database decides again)
+      if (r.merged_into) dto.merge = { merged_into: r.merged_into };
+      if (r.merge_id) dto.merge = { ...((dto.merge as Record<string, unknown> | undefined) ?? {}), merge_id: r.merge_id };
+      const mergeHolds = r.merge_holder === true || (auth.state.isAdmin && r.merge_has_holder === false);
+      if (r.state !== 'voided' && !r.merged_into && mergeHolds) actions.push('merge');
+      if (r.merge_id && mergeHolds) actions.push('merge_undo');
       if (active && (await can(module, 'delete', r.region_id))) actions.push('void');
       if (r.state === 'approved' && r.is_current && !r.has_open && r.entry_holder && (await can(module, 'edit', r.region_id))) actions.push('new_version');
       // Q267: a System Admin cancels an approved Quality snag record entered by mistake (its QC snag is cancelled with it; a closed QC snag is history)
@@ -1079,6 +1095,42 @@ export class RegistersService {
       Prisma.sql`SELECT reg_triage_act(${id}::uuid, ${version}::int, ${body.action}::text, ${body.note ?? null}::text, ${body.duplicate_of ?? null}::uuid, ${stepOk}::boolean) AS r`,
     );
     return this.get(auth, key, id);
+  }
+
+  /**
+   * 9557 (E6): merge a duplicate record into this record, with the links moved (the inbound declared links, the comments and the triage pointers).
+   * Who may, the version check, the region read and the audit are in the database (reg_record_merge); step-up like a void. The duplicate is voided,
+   * never deleted, and the merge can be undone while it stands.
+   */
+  async mergePreview(auth: AuthContext, key: string, id: string, duplicate: string): Promise<Record<string, unknown>> {
+    await this.rowFor(auth, key, id);
+    if (!uuidSchema.safeParse(duplicate).success) throw problems.validation([{ path: '/duplicate', code: 'invalid', message: 'duplicate is a uuid.' }]);
+    return this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT reg_record_merge_preview(${id}::uuid, ${duplicate}::uuid) AS r`);
+  }
+
+  async mergeRecords(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    const body = parse(mergeSchema, rawBody ?? {});
+    await this.rowFor(auth, key, id);
+    const stepOk = Boolean(await this.stepUp.validUntil(auth));
+    return this.call<Record<string, unknown>>(
+      auth,
+      Prisma.sql`SELECT reg_record_merge(${id}::uuid, ${version}::int, ${body.duplicate}::uuid, ${body.reason}::text, ${stepOk}::boolean) AS r`,
+    );
+  }
+
+  async mergeUndo(auth: AuthContext, key: string, mergeId: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    await this.definition(key);
+    if (!uuidSchema.safeParse(mergeId).success) throw problems.notFound();
+    const body = parse(reasonSchema, rawBody ?? {});
+    const stepOk = Boolean(await this.stepUp.validUntil(auth));
+    return this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT reg_record_merge_undo(${mergeId}::uuid, ${body.reason}::text, ${stepOk}::boolean) AS r`);
+  }
+
+  async mergeLog(auth: AuthContext, key: string): Promise<unknown> {
+    const def = await this.definition(key);
+    await this.access.requireRegions(def.module_key, 'view');
+    return this.call<unknown>(auth, Prisma.sql`SELECT reg_record_merge_log(${key}::text, 50) AS r`);
   }
 
   /** 0054 (Q221): move a permit draft to a qualified entry holder (the database decides who may and to whom). */
