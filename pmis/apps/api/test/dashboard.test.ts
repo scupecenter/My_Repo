@@ -273,6 +273,10 @@ describe('delay attribution (draft)', () => {
     expect(dl.periods_count).toBe(0);
     expect(dl.total_late_working_days).toBeGreaterThan(0);
     expect(dl.items.reduce((a: number, i: J) => a + i.late_working_days, 0)).toBe(dl.total_late_working_days);
+    // breakdown (migration 7201): per step and per region, each adds up to the total; per contractor is a part of it
+    expect(dl.by_step.reduce((a: number, i: J) => a + i.late_working_days, 0)).toBe(dl.total_late_working_days);
+    expect(dl.by_region.reduce((a: number, i: J) => a + i.late_working_days, 0)).toBe(dl.total_late_working_days);
+    expect(dl.by_contractor.reduce((a: number, i: J) => a + i.late_working_days, 0)).toBeLessThanOrEqual(dl.total_late_working_days);
     expect(dl.items.reduce((a: number, i: J) => a + i.share_pct, 0)).toBeGreaterThan(99.9);
     // the late B8 tasks have the contractor type as their default party: since 0059 (Q7) only a suggestion on unattributed days
     expect(dl.items.map((i: J) => i.suggested_party?.name)).toContain('cw_contractor');
