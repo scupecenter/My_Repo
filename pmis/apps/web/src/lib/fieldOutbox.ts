@@ -57,6 +57,8 @@ export interface FieldAction {
   recordId?: string;
   baseVersion?: number;
   recordData?: Record<string, unknown>;
+  /** Visit checklist photos (0.15.1507): check item key to a small JPEG data URL, taken on the device. */
+  photos?: Record<string, string>;
 }
 
 /** The group an action is ordered and blocked by. */

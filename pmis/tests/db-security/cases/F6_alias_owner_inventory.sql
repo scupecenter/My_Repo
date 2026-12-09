@@ -50,7 +50,7 @@ SELECT CASE WHEN has_function_privilege('sham_app', 'public.ren_sham_sweep()', '
 -- @category grants-rls
 -- @expect output none
 SELECT coalesce(string_agg(t || ':' || r || ':' || p, ', ' ORDER BY t, r, p), 'none')
-FROM (VALUES ('field_form_submissions'), ('intake_forms'), ('intake_submissions')) x(t)
+FROM (VALUES ('field_form_submissions'), ('field_form_photos'), ('intake_forms'), ('intake_submissions')) x(t)
 CROSS JOIN (VALUES ('sham_app'), ('pmis_app')) y(r)
 CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) z(p)
 WHERE has_table_privilege(r, 'public.' || t, p);
