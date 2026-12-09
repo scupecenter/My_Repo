@@ -18,7 +18,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const root = process.env.DB_GRANTS_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..', '..'); // DB_GRANTS_ROOT: the self-test points it at a fixture tree
 const migDir = join(root, 'apps/api/prisma/migrations');
 const strip = (s) => s.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ');
 const read = (p) => readFileSync(join(root, p), 'utf8');
