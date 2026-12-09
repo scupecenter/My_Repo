@@ -4,6 +4,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  EmailInSettings, EmailInDrafts,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
@@ -539,12 +540,12 @@ export async function exportSecurityLog(f: SecFilter, onStart?: () => void) {
   throw new Error('export timeout');
 }
 
-/** Polls every 15 s with X-PMIS-Live so the poll never counts as activity (cannot extend the session). */
+/** Polls every 15 s with X-Sham-Live so the poll never counts as activity (cannot extend the session). */
 export const LIVE_POLL_MS = 15_000;
 export const useActiveSessions = (f: { q: string; status: string }) =>
   useQuery({
     queryKey: ['sessions', f], refetchInterval: LIVE_POLL_MS, refetchIntervalInBackground: false,
-    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-PMIS-Live': '1' } }).then((r) => r.items),
+    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-Sham-Live': '1' } }).then((r) => r.items),
   });
 export function useRevokeSessions() {
   const qc = useQueryClient();
@@ -812,6 +813,24 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+/** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
+export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
+export const useSetEmailInSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
+  });
+};
+export const useEmailInDrafts = (status: string | null) => useQuery({
+  queryKey: ['email-in-drafts', status],
+  queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
+});
+export const useReviewEmailInDraft = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
+  });
+};
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
 export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
@@ -830,6 +849,17 @@ export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
 
+/** 0.15.935 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
+export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
+export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
+export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });
+export const useSetImportsMerge = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsMerge, ApiError, { version: number; templates_owner: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
+  });
+};
+export const useSiteMergeLog = (enabled: boolean) => useQuery({ queryKey: ['site-merge-log'], retry: false, enabled, queryFn: () => api.get<SiteMergeLog>('/settings/site-merge/log') });
 /** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
 export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
 export const useSetReminderDays = () => {
