@@ -29385,6 +29385,81 @@ components:
         version: {type: integer}
         updated_at: {type: [string, 'null']}
         updated_by: {type: [string, 'null']}
+    WarehouseCount:
+      type: object
+      description: '0.15.3520. One cycle count sheet with its lines (migration 3520; doc CC-nnnnn).'
+      required: [id, doc_no, site_id, site_code, location_id, location_path, status, freeze, note, adjustment_movement_id, adjustment_record_id, close_reason, created_at, closed_at, version, lines]
+      properties:
+        id: {type: string, format: uuid}
+        doc_no: {type: string}
+        site_id: {type: [string, 'null'], format: uuid}
+        site_code: {type: [string, 'null']}
+        location_id: {type: [string, 'null'], format: uuid}
+        location_path: {type: [string, 'null']}
+        status: {type: string, enum: [open, closed, cancelled]}
+        freeze: {type: boolean}
+        note: {type: [string, 'null']}
+        adjustment_movement_id: {type: [string, 'null'], format: uuid}
+        adjustment_record_id: {type: [string, 'null'], format: uuid}
+        close_reason: {type: [string, 'null']}
+        created_at: {type: string, format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        version: {type: integer}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [item_id, item_code, item_name, unit, location_id, location_path, snapshot_qty, counted_qty, book_qty, variance, reason_code, note, counted_at]
+            properties:
+              item_id: {type: string, format: uuid}
+              item_code: {type: string}
+              item_name: {type: string}
+              unit: {type: [string, 'null']}
+              location_id: {type: [string, 'null'], format: uuid}
+              location_path: {type: [string, 'null']}
+              snapshot_qty: {type: number}
+              counted_qty: {type: [number, 'null'], minimum: 0}
+              book_qty: {type: [number, 'null']}
+              variance: {type: [number, 'null']}
+              reason_code: {type: [string, 'null'], enum: [damaged, lost, found, miscount, other, null]}
+              note: {type: [string, 'null']}
+              counted_at: {type: [string, 'null'], format: date-time}
+    WarehouseCountList:
+      type: object
+      required: [settings, items]
+      properties:
+        settings: {$ref: '#/components/schemas/WarehouseCountsSetting'}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, doc_no, site_id, site_code, location_path, status, freeze, note, lines, counted, adjustment_record_id, created_at, closed_at, version]
+            properties:
+              id: {type: string, format: uuid}
+              doc_no: {type: string}
+              site_id: {type: [string, 'null'], format: uuid}
+              site_code: {type: [string, 'null']}
+              location_path: {type: [string, 'null']}
+              status: {type: string, enum: [open, closed, cancelled]}
+              freeze: {type: boolean}
+              note: {type: [string, 'null']}
+              lines: {type: integer}
+              counted: {type: integer}
+              adjustment_record_id: {type: [string, 'null'], format: uuid}
+              created_at: {type: string, format: date-time}
+              closed_at: {type: [string, 'null'], format: date-time}
+              version: {type: integer}
+    WarehouseCountsSetting:
+      type: object
+      description: '0.15.3520. The cycle counting switch `warehouse.counts.enabled` with its options (migration 3520).'
+      required: [enabled, freeze, require_reason, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        freeze: {type: boolean}
+        require_reason: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
     WarehouseLocation:
       type: object
       description: '0.15.3490. One aisle, rack or bin of a store.'
