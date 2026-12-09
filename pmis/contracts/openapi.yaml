@@ -34062,6 +34062,9 @@ components:
         last_author: { $ref: '#/components/schemas/UserRef' }
         reply_count: { type: integer }
         unread: { type: boolean }
+        kind: { type: string, enum: [direct, channel], description: 'A direct thread or a channel (0.15.2110).' }
+        archived: { type: boolean, description: 'An archived channel is read only (0.15.2110).' }
+        member_count: { type: integer, description: 'The members of the thread (0.15.2110).' }
         last_deleted: { type: boolean, description: '0.15.8056: the newest message was deleted (tombstone); the preview is empty.' }
     MessageAttachment:
       type: object
@@ -34304,6 +34307,9 @@ components:
         original: { $ref: '#/components/schemas/MessageItem' }
         replies: { type: array, description: 'Newest first.', items: { $ref: '#/components/schemas/MessageItem' } }
         last_read_at: { type: [string, 'null'], format: date-time, description: 'My last read time; replies after it are new.' }
+        kind: { type: string, enum: [direct, channel], description: 'A direct thread or a channel (0.15.2110).' }
+        archived: { type: boolean, description: 'An archived channel is read only (0.15.2110).' }
+        muted: { type: boolean, description: 'I muted this thread (0.15.2110).' }
     AnnouncementAudience:
       type: object
       additionalProperties: false

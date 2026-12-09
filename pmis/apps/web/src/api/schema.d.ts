@@ -23979,6 +23979,15 @@ export interface components {
             last_author?: components["schemas"]["UserRef"];
             reply_count?: number;
             unread: boolean;
+            /**
+             * @description A direct thread or a channel (0.15.2110).
+             * @enum {string}
+             */
+            kind?: "direct" | "channel";
+            /** @description An archived channel is read only (0.15.2110). */
+            archived?: boolean;
+            /** @description The members of the thread (0.15.2110). */
+            member_count?: number;
             /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
             last_deleted?: boolean;
         };
@@ -24276,6 +24285,15 @@ export interface components {
              * @description My last read time; replies after it are new.
              */
             last_read_at?: string | null;
+            /**
+             * @description A direct thread or a channel (0.15.2110).
+             * @enum {string}
+             */
+            kind?: "direct" | "channel";
+            /** @description An archived channel is read only (0.15.2110). */
+            archived?: boolean;
+            /** @description I muted this thread (0.15.2110). */
+            muted?: boolean;
         };
         AnnouncementAudience: {
             /** @default false */

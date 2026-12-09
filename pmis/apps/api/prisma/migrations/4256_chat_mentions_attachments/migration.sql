@@ -25,6 +25,7 @@ $$;
 -- Notify the mentioned participants of a message in a thread (kind 'mention', link to the thread).
 CREATE OR REPLACE FUNCTION public.msg_notify_mentions(p_thread uuid, p_body text, p_mentions uuid[]) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+-- grant-gate: internal helper, called only by msg_start/msg_reply (actor-checked)
 DECLARE m uuid;
 BEGIN
   FOR m IN SELECT unnest(public.msg_mentions(p_thread, p_mentions)) LOOP

@@ -323,7 +323,7 @@ DO $$
 DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position(''message_thread_prefs'' IN def) = 0 THEN
+  IF position('message_thread_prefs' IN def) = 0 THEN
     n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
     IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
     def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'message_thread_prefs',$q$);
