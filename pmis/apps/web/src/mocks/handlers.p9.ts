@@ -79,4 +79,29 @@ export const p9Handlers = [
     return HttpResponse.json(run, { status: 202 });
   }),
   http.get(`${B}/health`, () => HttpResponse.json({ status: 'ok', checks: { database: 'ok', mail: status.enabled ? 'ok' : 'disabled', integrity: 'ok', jobs: 'ok' } })),
+  // Settings deep review item 13 (contract 0.15.3271): the environment settings, set or not set, never a value. Synthetic state only.
+  http.get(`${B}/settings/env`, () => needAdmin() ?? HttpResponse.json({
+    items: [
+      { name: 'NODE_ENV', group: 'core', required: false, secret: false, set: true },
+      { name: 'PORT', group: 'core', required: false, secret: false, set: false },
+      { name: 'DATABASE_URL', group: 'database', required: true, secret: true, set: true },
+      { name: 'DB_POOL_SIZE', group: 'database', required: false, secret: false, set: false },
+      { name: 'LOG_HMAC_KEY', group: 'security', required: true, secret: true, set: true },
+      { name: 'TOTP_ENC_KEY', group: 'security', required: true, secret: true, set: true },
+      { name: 'PMIS_CONTEXT_KEY', group: 'security', required: true, secret: true, set: true },
+      { name: 'FILE_ENC_KEY', group: 'security', required: true, secret: true, set: true },
+      { name: 'S3_ENDPOINT', group: 'storage', required: false, secret: false, set: false },
+      { name: 'STORAGE_DIR', group: 'storage', required: false, secret: false, set: true },
+      { name: 'MALWARE_SCAN', group: 'scan', required: false, secret: false, set: false },
+      { name: 'VAPID_PUBLIC_KEY', group: 'push', required: false, secret: false, set: false },
+      { name: 'SMTP_HOST', group: 'mail', required: false, secret: false, set: true },
+      { name: 'SMTP_PASS', group: 'mail', required: false, secret: true, set: true },
+      { name: 'APP_BASE_URL', group: 'links', required: false, secret: false, set: true },
+      { name: 'LOG_ANCHOR_DIR', group: 'logs', required: false, secret: false, set: false },
+      { name: 'PMIS_IMPORT_MAX_ROWS', group: 'imports', required: false, secret: false, set: false },
+      { name: 'PDF_CHROMIUM_PATH', group: 'pdf', required: false, secret: false, set: false },
+      { name: 'DASHBOARD_CACHE_TTL_MS', group: 'dashboard', required: false, secret: false, set: false },
+      { name: 'PMIS_EMAIL', group: 'setup', required: false, secret: false, set: false },
+    ],
+  })),
 ];
