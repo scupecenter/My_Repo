@@ -80,6 +80,12 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** R-3 1a: the same companies for the Procurement register (`supplier_party_id` of an order); needs the Procurement view. */
+  @Get('procurement/supplier-options')
+  procurementSupplierOptions(@Auth() auth: AuthContext) {
+    return this.p4c.procurementSupplierOptions(auth);
+  }
+
   /** L8: the relations map of a site (read only). */
   @Get('site-relations/:site_id')
   siteRelations(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {

@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3670 (2026-12-02): R-3 group A, register completeness (migration 3670, mirror `db/sql/3670_r3a_register_completeness.sql`). Additive; no table, no grant, no permission change. New fields: `procurement.supplier_party_id` (a company of the Contractors list; errors `invalid`, `unknown_company`, `supplier_required`), `gecol.account_no`, `contractors.insurance_expiry` (with an expiry radar entry, off), `incidents.contractor_record_id` (declared link to contractors, company), `incidents.reportable`, `incidents.authority_notified_date` (errors `not_reportable`, `before_incident`, `reportable_required`), `change_control.cost_impact` and `time_impact_days` (errors `impact_required`, `whole_days`). Three new register rules in Settings > Register rules, all default off: `procurement.supplier_required`, `incidents.reportable_required`, `change_control.impact_required`. An invoice that names its order and no supplier reads `supplier_party_id` from the order (a typed supplier wins). New `GET /registers/procurement/supplier-options` (`listProcurementSupplierOptions`, Procurement view).
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -16283,6 +16284,26 @@ paths:
       summary: The companies an invoice may name as its supplier (0.15.330)
       description: |
         0.15.330. The active companies of the Contractors list (`id`, `name`, `type`). Needs the Invoices module view; no Procurement right is required, and nothing else about the companies is returned.
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, additionalProperties: true } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/procurement/supplier-options:
+    get:
+      tags: [registers]
+      operationId: listProcurementSupplierOptions
+      summary: The companies an order may name as its supplier (0.15.3670)
+      description: |
+        0.15.3670 (R-3 1a). The active companies of the Contractors list (`id`, `name`, `type`), for the `supplier_party_id` of a Procurement order. Needs the Procurement module view; nothing else about the companies is returned.
       responses:
         '200':
           description: The options.
