@@ -140,7 +140,7 @@ export class CompanyOnboardingService {
       return (cell.text ?? '').toString().trim();
     };
     const tpl = wb.getWorksheet(TPL_SHEET);
-    if (!tpl) return reject('tpl_missing', 'This file is not a GSDN Workspace template: the hidden _tpl sheet is missing. Download the template from the Data hub.');
+    if (!tpl) return reject('tpl_missing', 'This file is not a Sham PMIS template: the hidden _tpl sheet is missing. Download the template from the Data hub.');
     const kv = new Map<string, string>();
     tpl.eachRow((row) => {
       const k = cellText(row.getCell(1));
