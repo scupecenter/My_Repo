@@ -11,6 +11,7 @@ import {
 } from '@/api/dataReset';
 import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { CategoryPicker, ConfirmDialog, ResultDialog, categoryRows, resultSeen } from './DataResetCategories';
 
@@ -319,12 +320,13 @@ function CooloffView({ r, when }: { r: DataResetRequest; when: (iso: string | nu
 function PlanTable({ rows, title, col, testid }: { rows: DataResetPlanTable[]; title: string; col: (r: DataResetPlanTable) => string; testid: string }) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-x-auto">
+    <div>
       {title && <h4 className="mb-1 text-sm font-semibold">{title}</h4>}
-      <table className="w-full text-sm" data-testid={testid}>
-        <thead className="text-mute"><tr><th className="p-1 text-start">{t('dr.col_table')}</th><th className="p-1 text-end">{t('dr.col_rows')}</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.table} className="border-t border-line" data-testid={`dr-row-${r.table}`}><td className="mono p-1 text-xs" dir="ltr">{r.table}</td><td className="p-1 text-end">{col(r)}</td></tr>)}</tbody>
-      </table>
+      <StandardTable<DataResetPlanTable> screen={`settings-datareset-${testid}`} testid={testid} cols={([
+        { id: 'table', label: t('dr.col_table'), w: 280, cell: (r) => <span className="mono text-xs" dir="ltr">{r.table}</span>, text: (r) => r.table },
+        { id: 'rows', label: t('dr.col_rows'), w: 110, cell: (r) => <span className="block text-end">{col(r)}</span>, text: (r) => col(r) },
+      ] as StdCol<DataResetPlanTable>[])} rows={rows} rowId={(r) => r.table} rowTestId={(r) => `dr-row-${r.table}`}
+        exportName={`datareset-${testid}`} noun="records" />
     </div>
   );
 }

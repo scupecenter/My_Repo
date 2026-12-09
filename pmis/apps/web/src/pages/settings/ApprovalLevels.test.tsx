@@ -15,7 +15,7 @@ describe('Approval levels', () => {
     expect(screen.getByTestId('levels-approve-task')).toHaveTextContent('All members: 1');
     expect(screen.getByTestId('levels-row-reg-procurement')).toHaveTextContent('Procurement');
     expect(screen.getByTestId('levels-approve-reg-procurement')).toHaveTextContent('All members: 1');
-    expect(screen.getByTestId('page-approval-levels').querySelectorAll('input, select, textarea, button')).toHaveLength(0);
+    expect(screen.getByTestId('levels-body').querySelectorAll('input, select, textarea, button')).toHaveLength(0);
     expect(screen.getByTestId('levels-matrix-link')).toHaveAttribute('href', '/admin/matrix');
   });
 });
