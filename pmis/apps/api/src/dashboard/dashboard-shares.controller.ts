@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { DashboardSharesService } from './dashboard-shares.service';
@@ -31,7 +32,7 @@ export class DashboardSharesController {
   /** The envelope of a shared view (label + dashboard query); counts and audits the open. */
   @Get('dashboard/shared/:token')
   @Header('Cache-Control', 'no-store')
-  resolve(@Auth() auth: AuthContext, @Param('token') token: string) {
-    return this.shares.resolve(auth, token);
+  resolve(@Auth() auth: AuthContext, @Param('token') token: string, @Req() req: Request) {
+    return this.shares.resolve(auth, token, req.ip ?? null);
   }
 }

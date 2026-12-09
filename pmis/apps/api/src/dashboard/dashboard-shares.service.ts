@@ -1,12 +1,15 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
+import { RateLimiter } from '../auth/rate-limiter';
+import { SyslogService } from '../auth/syslog.service';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 import { SecurityLocksService } from '../security/security-locks.service';
 
 type Json = Record<string, unknown>;
@@ -31,7 +34,7 @@ const revokeBody = z.object({ reason }).strict();
  */
 @Injectable()
 export class DashboardSharesService {
-  constructor(private readonly db: DbService, private readonly locks: SecurityLocksService) {}
+  constructor(private readonly db: DbService, private readonly locks: SecurityLocksService, private readonly limiter: RateLimiter, private readonly syslog: SyslogService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT dash_share`;
@@ -78,8 +81,26 @@ export class DashboardSharesService {
   }
 
   /** Opening a link: the envelope (label + query) for the shared view; the data itself is the opener's GET /dashboard. */
-  async resolve(auth: AuthContext, token: string): Promise<Json> {
+  async resolve(auth: AuthContext, token: string, ip: string | null = null): Promise<Json> {
     if (token.length < 20 || token.length > 64 || !/^[\w-]+$/.test(token)) throw problems.notFound();
+    await this.limitOpens(auth, token, ip);
     return this.door(Prisma.sql`SELECT dashboard_share_resolve(${token}::text) AS r`);
+  }
+
+  /**
+   * Migration 9509 (SEC-SHARE-RESOLVE-RATE-LIMIT): opening a link is limited per client address and per link, before the door runs, so an over-limit open answers 429
+   * and writes no audit row. The numbers are in Settings > Security > Limits (dashboard_share.resolve_per_ip_per_min, dashboard_share.resolve_per_token_per_min; 0 = no limit).
+   * The link bucket is keyed by a hash of the token, so the token itself is never stored in the limiter table.
+   */
+  private async limitOpens(auth: AuthContext, token: string, ip: string | null): Promise<void> {
+    const perIp = opsLimit('dashboard_share.resolve_per_ip_per_min');
+    const perToken = opsLimit('dashboard_share.resolve_per_token_per_min');
+    let wait = 0;
+    if (perIp > 0 && ip) wait = await this.limiter.hit(`dash_share_ip:${ip}`, perIp);
+    if (wait === 0 && perToken > 0) wait = await this.limiter.hit(`dash_share_tok:${createHash('sha256').update(token).digest('hex').slice(0, 32)}`, perToken);
+    if (wait > 0) {
+      await this.syslog.write('warn', 'dashboard_share_rate_limited', { per_ip: perIp, per_token: perToken }, auth.user.id);
+      throw new ProblemException(429, 'rate_limited', { detail: 'Too many share links were opened in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+    }
   }
 }

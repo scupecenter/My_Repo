@@ -25516,6 +25516,7 @@ paths:
               schema: { $ref: '#/components/schemas/DashboardShareResolve' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired or was revoked.' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /dashboard:
     get:
       tags: [dashboard]
