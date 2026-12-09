@@ -36,7 +36,7 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
         </div>
       )}
       {bad.length > 0 && (
-        <ul className="list-disc ps-5 text-sm text-lateInk" data-testid="batch-problems">
+        <ul className="list-disc ps-5 text-sm text-lateInk" data-testid="batch-problems" role="alert">
           {bad.map((r) => <li key={r.id}><b>{r.label}</b>: {r.status === 'conflict' ? t('batchedit.conflict') : r.message}</li>)}
         </ul>
       )}
