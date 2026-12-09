@@ -8,7 +8,9 @@ useDefault = true
 [allowlist]
 description = "Synthetic test values and non-secret identifiers"
 paths = [
-  '''pmis/apps/api/test/.*\.ts''',
+  '''sham/apps/api/test/.*\.ts''',
+  '''pmis/apps/api/test/.*\.ts''',   # the same files under their old path, in the git history scan
+  '''sham/apps/api/src/auth/common-passwords\.ts''',
   '''pmis/apps/api/src/auth/common-passwords\.ts''',
 ]
 regexes = [
