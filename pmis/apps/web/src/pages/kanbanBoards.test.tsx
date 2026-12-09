@@ -55,6 +55,21 @@ describe('sites board (Site Master)', () => {
     await waitFor(() => expect(seen.some((s) => s.includes('swimlane=region'))).toBe(true));
   }, T);
 
+  it('the sites board offers New site (the existing creation page) only to a caller who may create sites, and no add-card', async () => {
+    await signIn('pm');
+    renderApp(<Sites />, { route: '/sites?layout=board' });
+    const btn = await screen.findByTestId('sites-board-new');
+    expect(btn).toHaveAttribute('href', '/sites/new');
+    expect(screen.queryAllByTestId(/^board-add-/)).toEqual([]);
+  }, T);
+
+  it('a caller without the create right sees no New site on the sites board', async () => {
+    await signIn('auditor');
+    renderApp(<Sites />, { route: '/sites?layout=board' });
+    await screen.findByTestId('sites-board');
+    expect(screen.queryByTestId('sites-board-new')).toBeNull();
+  }, T);
+
   it('Open action on a site card opens only the task action of its milestone (next column only) and writes nothing', async () => {
     await signIn('pm');
     const sent = writes();
