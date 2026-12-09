@@ -29,6 +29,7 @@ export interface DailyJobResult {
   digests?: number;
   /** 0714: daily digest notifications (in-app only) written by this run */
   dailyDigests?: number;
+  viewDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
@@ -232,6 +233,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (digests > 0) result.digests = digests;
       const daily = await this.dailyDigest();
       if (daily > 0) result.dailyDigests = daily;
+      const viewDigests = await this.viewDigest();
+      if (viewDigests > 0) result.viewDigests = viewDigests;
     }
     return result;
   }
@@ -242,6 +245,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('daily digest failed');
       await this.syslog.write('error', 'daily digest failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9523 (F10): the digest of the saved views a person subscribed to in digest mode, one in-app notice per person. Its own transaction, so a failure leaves the other steps alone. */
+  private async viewDigest(): Promise<number> {
+    if (!(await this.jobEnabled('view_digest'))) return 0;
+    const n = await this.runs.run('view_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT view_digest_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('saved view digest failed');
+      await this.syslog.write('error', 'saved view digest failed', {});
       return 0;
     }
     return n;

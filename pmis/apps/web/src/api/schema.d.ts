@@ -17905,6 +17905,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/view-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's saved view subscriptions (0.15.9523)
+         * @description 0.15.9523 (migration 9523). The caller's subscriptions to views they can still read, newest first. `changed` is true while the view has a newer version than the caller last opened (`POST /saved-views/{view_id}/subscription/seen`).
+         */
+        get: operations["listViewSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-views/{view_id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subscribe to a saved view, or change the mode (0.15.9523)
+         * @description 0.15.9523 (migration 9523). Personal and in-app only. A view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`. Subscribing again with the same mode is a no-op. `changes`: a notice when someone else changes the view. `digest`: one notice a day that lists the changed views.
+         */
+        put: operations["subscribeSavedView"];
+        post?: never;
+        /**
+         * Stop a saved view subscription (0.15.9523)
+         * @description 0.15.9523 (migration 9523). Removes the caller's own subscription; a missing one is a no-op. Needs no read right on the view.
+         */
+        delete: operations["unsubscribeSavedView"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-views/{view_id}/subscription/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a subscribed view as seen (0.15.9523)
+         * @description 0.15.9523 (migration 9523). Clears the `changed` marker of the caller's subscription. 404 when the caller has no subscription to a view they can read.
+         */
+        post: operations["markSavedViewSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/link-triggers": {
         parameters: {
             query?: never;
@@ -32596,6 +32660,24 @@ export interface components {
                 [key: string]: unknown;
             };
             position: number;
+        };
+        /** @description 0.15.9523: the caller's subscription to one saved view (migration 9523). */
+        ViewSubscription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            view_id: string;
+            screen_key: components["schemas"]["SavedViewScreenKey"];
+            name: string;
+            /** @enum {string} */
+            mode: "changes" | "digest";
+            /** @description The view's current version. */
+            version: number;
+            last_seen_version: number;
+            /** @description True while `version` is newer than `last_seen_version`. */
+            changed: boolean;
+            /** Format: date-time */
+            created_at: string;
         };
         LinkTriggerInput: {
             register_key: string;
@@ -67042,6 +67124,109 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listViewSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ViewSubscription"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    subscribeSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default changes
+                     * @enum {string}
+                     */
+                    mode?: "changes" | "digest";
+                };
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewSubscription"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unsubscribeSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (or there was none). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    markSavedViewSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscription, now seen. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewSubscription"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getLinkTriggers: {

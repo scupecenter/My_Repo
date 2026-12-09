@@ -1,4 +1,4 @@
-import { Bookmark, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
+import { Bookmark, Link2, Bell, BellOff, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
-import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
+import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, useViewSubscriptionOps, useViewSubscriptions, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
 import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
@@ -55,6 +55,8 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const ops = useSavedViewOps(screen);
   const pinsQ = useHomePins();
   const pinOps = useHomePinOps();
+  const subsQ = useViewSubscriptions();
+  const subOps = useViewSubscriptionOps();
   const defQ = useDefaultViews();
   const defOps = useDefaultViewOps();
   const defApplied = useRef(false);
@@ -74,6 +76,12 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const items = q.data?.items ?? [];
   const mine = items.filter((v) => v.is_owner), shared = items.filter((v) => !v.is_owner);
   const view = items.find((v) => v.id === cur);
+  /** 9523: a dot after the name of a subscribed view that changed since the caller last opened it. */
+  const mark = (id: string) => ((subsQ.data ?? []).some((x) => x.view_id === id && x.changed) ? ` ● ${t('savedViews.changed_marker')}` : '');
+  // 9523: opening a view the caller subscribed to clears its "changed" marker (once per version).
+  const openSub = (subsQ.data ?? []).find((x) => x.view_id === cur);
+  const seenKey = openSub?.changed ? `${openSub.view_id}:${openSub.version}` : '';
+  useEffect(() => { if (seenKey) subOps.seen.mutate(seenKey.split(':')[0] as string); }, [seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const fail = (e: unknown) => toast(errText(e, t), 'err');
 
   // First use: the views this browser kept locally move to the server once (the server skips what it already imported).
@@ -147,8 +155,8 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       <select className="input w-auto md:hidden" aria-label={t('savedViews.label')} data-testid="views-select" value={cur}
         onChange={(e) => { setCur(e.target.value); apply(items.find((x) => x.id === e.target.value)); }}>
         <option value="">{t('savedViews.default')}</option>
-        {!!mine.length && <optgroup label={t('savedViews.mine')}>{mine.map((v) => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}</option>)}</optgroup>}
-        {!!shared.length && <optgroup label={t('savedViews.shared_with_me')}>{shared.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.owner.display_name}</option>)}</optgroup>}
+        {!!mine.length && <optgroup label={t('savedViews.mine')}>{mine.map((v) => <option key={v.id} value={v.id}>{v.name}{mark(v.id)}{v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}</option>)}</optgroup>}
+        {!!shared.length && <optgroup label={t('savedViews.shared_with_me')}>{shared.map((v) => <option key={v.id} value={v.id}>{v.name}{mark(v.id)} · {v.owner.display_name}</option>)}</optgroup>}
       </select>
       {foldersOn && recent.length > 0 && (
         <select className="input w-auto" aria-label={t('savedViews.recent')} title={t('savedViews.recent_hint')} data-testid="views-recent" value="" onChange={(e) => { const r = recent[Number(e.target.value)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }}>
@@ -159,6 +167,24 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}
       {view?.owner_left && <span className="chip bg-lateBg text-lateInk" data-testid="views-owner-left">{t('savedViews.owner_left')}</span>}
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-update" aria-label={t('savedViews.update')} title={t('savedViews.update')} disabled={ops.update.isPending} onClick={() => update(view)}><Save size={14} aria-hidden /></button>}
+      {view && (() => {
+        const sub = (subsQ.data ?? []).find((x) => x.view_id === view.id);
+        return (
+          <>
+            {sub?.changed && <span className="chip bg-waitBg text-waitInk" data-testid="views-sub-changed" title={t('savedViews.changed_marker')}>{t('savedViews.changed_marker')}</span>}
+            {sub && (
+              <select className="input w-auto" aria-label={t('savedViews.sub_mode')} data-testid="views-sub-mode" value={sub.mode} disabled={subOps.subscribe.isPending}
+                onChange={(e) => subOps.subscribe.mutate({ id: view.id, mode: e.target.value as 'changes' | 'digest' }, { onError: fail })}>
+                <option value="changes">{t('savedViews.mode_changes')}</option>
+                <option value="digest">{t('savedViews.mode_digest')}</option>
+              </select>
+            )}
+            <button type="button" className="btn px-2" data-testid="views-subscribe" aria-label={sub ? t('savedViews.unsubscribe') : t('savedViews.subscribe')} title={sub ? t('savedViews.unsubscribe') : t('savedViews.subscribe')} aria-pressed={!!sub} disabled={subOps.subscribe.isPending || subOps.unsubscribe.isPending}
+              onClick={() => { const done = { onSuccess: () => toast(t(sub ? 'savedViews.unsubscribed' : 'savedViews.subscribed'), 'ok'), onError: fail }; if (sub) subOps.unsubscribe.mutate(view.id, done); else subOps.subscribe.mutate({ id: view.id, mode: 'changes' }, done); }}>
+              {sub ? <BellOff size={14} aria-hidden /> : <Bell size={14} aria-hidden />}</button>
+          </>
+        );
+      })()}
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home'), 'ok', { ms: UNDO_MS, action: { label: t('common.undo'), onClick: () => (pinned ? pinOps.pin : pinOps.unpin).mutate(view.id, { onError: fail }) } }), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}

@@ -11,13 +11,13 @@ import { uid } from './ids';
 
 const B = API_BASE;
 type Row = SavedView & { owner_key: string; audience_in: SavedViewAudience };
-type State = { views: Row[]; pins: string[]; defaults: Record<string, string>; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
+type State = { views: Row[]; pins: string[]; subs: Map<string, { mode: 'changes' | 'digest'; seen: number }>; defaults: Record<string, string>; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
 const states = new WeakMap<Db, State>();
 const omit = <T extends object>(o: T, ...keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { views: [], pins: [], defaults: {}, drafts: new Map() }; states.set(d, s); }
+  if (!s) { s = { views: [], pins: [], subs: new Map(), defaults: {}, drafts: new Map() }; states.set(d, s); }
   return s;
 };
 const me = () => viewer()!;
@@ -28,6 +28,7 @@ const REGION_NAMES = ['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Seb
 const myId = () => uid(me().employee_id ?? '9999');
 const now = () => new Date().toISOString();
 const invalid = (path: string, code = 'invalid') => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code, message: code }] });
+const subDto = (v: Row, x: { mode: 'changes' | 'digest'; seen: number }) => ({ id: `sub-${v.id}`, view_id: v.id, screen_key: v.screen_key, name: v.name, mode: x.mode, version: v.version, last_seen_version: x.seen, changed: v.version > x.seen, created_at: v.updated_at });
 
 /** Shared views reach everyone in the mock when `everyone` is set, the accounts named by id, or (0.15.31) any account when a region is named (mock viewers see every region). */
 const addressed = (v: Row) => v.audience_in.everyone || (v.audience_in.user_ids ?? []).includes(myId()) || !!v.audience_in.region_ids?.length;
@@ -315,6 +316,39 @@ export const viewsHandlers = [
     const id = String(params.id);
     S().pins = S().pins.filter((x) => x !== id);
     return HttpResponse.json({ view_id: id, pinned_home: false });
+  }),
+  // 9523 (F10): subscriptions to a readable view. Personal; `changed` while the view's version is newer than the one last opened.
+  http.get(`${B}/me/view-subscriptions`, () => {
+    const g = guard(); if (g) return g;
+    const items = [...S().subs.entries()].map(([id, x]) => ({ v: S().views.find((w) => w.id === id), x })).filter((r): r is { v: Row; x: { mode: 'changes' | 'digest'; seen: number } } => !!r.v && r.v.is_active && canRead(r.v)).map((r) => subDto(r.v, r.x));
+    return HttpResponse.json({ items });
+  }),
+  http.put(`${B}/saved-views/:id/subscription`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const id = String(params.id);
+    const v = S().views.find((x) => x.id === id);
+    if (!v || !v.is_active || !canRead(v)) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json().catch(() => ({}))) as { mode?: string };
+    if (b.mode !== undefined && b.mode !== 'changes' && b.mode !== 'digest') return invalid('/mode', 'invalid');
+    const cur = S().subs.get(id);
+    const x = { mode: (b.mode ?? cur?.mode ?? 'changes') as 'changes' | 'digest', seen: cur?.seen ?? v.version };
+    S().subs.set(id, x);
+    return HttpResponse.json(subDto(v, x));
+  }),
+  http.delete(`${B}/saved-views/:id/subscription`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    S().subs.delete(String(params.id));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/saved-views/:id/subscription/seen`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = String(params.id);
+    const v = S().views.find((x) => x.id === id);
+    const cur = S().subs.get(id);
+    if (!v || !cur || !canRead(v)) return problem(404, 'not_found', 'Not found');
+    const x = { ...cur, seen: Math.max(cur.seen, v.version) };
+    S().subs.set(id, x);
+    return HttpResponse.json(subDto(v, x));
   }),
   http.get(`${B}/me/drafts`, () => {
     const g = guard(); if (g) return g;

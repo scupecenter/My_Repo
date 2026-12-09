@@ -75,6 +75,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON hlc_pr_links, hlc_legacy_migrations F
 -- 0065 (P10): saved views and drafts only through sv_save, sv_set_active, sv_transfer, sv_import, dr_save and dr_discard (audited); sham_app reads
 -- its own rows only (row security), the shared views of others only through sv_list / sv_get, with hidden columns stripped
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON saved_views, saved_view_targets, saved_view_versions, user_drafts, saved_view_region_targets FROM sham_app, pmis_app;  -- 0115 (F3): the regions of a shared view only through sv_save
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON view_subscriptions FROM sham_app, pmis_app;  -- 9523 (F10): subscriptions to a saved view only through vs_subscribe, vs_unsubscribe and vs_seen
 
 -- 0069 (P1-DB-03): the session context keys are readable by sham_definer only; sham_app only calls app_begin (the signed session context)
 REVOKE ALL ON sham_context_keys FROM sham_app, pmis_app;

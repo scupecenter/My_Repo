@@ -75,6 +75,24 @@ export function useHomePinOps() {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------- subscriptions (9523, F10)
+export type ViewSubscription = S['ViewSubscription'];
+export type ViewSubscriptionMode = ViewSubscription['mode'];
+const SUB_KEY = ['view-subscriptions'] as const;
+/** The caller's subscriptions to views they can still read, each with a `changed` flag. */
+export const useViewSubscriptions = () =>
+  useQuery({ queryKey: SUB_KEY, staleTime: 30_000, queryFn: async () => (await api.get<{ items: ViewSubscription[] }>('/me/view-subscriptions')).items });
+
+export function useViewSubscriptionOps() {
+  const qc = useQueryClient();
+  const settle = () => void qc.invalidateQueries({ queryKey: SUB_KEY });
+  return {
+    subscribe: useMutation<ViewSubscription, ApiError, { id: string; mode: ViewSubscriptionMode }>({ mutationFn: ({ id, mode }) => api.put(`/saved-views/${id}/subscription`, { body: { mode } }), onSuccess: settle }),
+    unsubscribe: useMutation<void, ApiError, string>({ mutationFn: (id) => api.del<void>(`/saved-views/${id}/subscription`), onSuccess: settle }),
+    seen: useMutation<ViewSubscription, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/subscription/seen`, { body: {} }), onSuccess: settle }),
+  };
+}
+
 export type LocalView = { id: string; name: string; filter: unknown };
 /** First use of a screen: the views the browser kept locally move to the server (idempotent per local id). */
 export const importLocalViews = (screen: string, items: LocalView[]) =>

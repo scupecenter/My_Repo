@@ -3607,3 +3607,5 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+
+| F10 / B13 | Done | Saved view subscriptions (migration 9523): changes or daily digest, in-app only; PR pending review |
