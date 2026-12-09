@@ -4,6 +4,7 @@ import { chartFileName, chartToPng, saveBlob } from '@/lib/chartPng';
 import { motionReduced } from '@/lib/motion';
 import { useExtra } from '@/lib/uiExtras';
 import { Tip } from './Tip';
+import { ChartSkeleton, type ChartShape } from './ChartSkeleton';
 import { useEffect, useRef, useState } from 'react';
 import type { ChartHandle } from '@/lib/echarts';
 
@@ -45,8 +46,17 @@ function canPaintCanvas(): boolean {
  * An ECharts chart (loaded on demand). `build` makes the option from the palette; it should be memoised on the data. The chart is decorative for
  * assistive technology: `label` is its text alternative, and every number it shows is also on the page as text.
  */
-export function EChart({ build, height = 220, label, testid, renderer = 'svg', onClick }: {
+/** What the chart is drawn as, so the placeholder before the first draw has the same shape. */
+function shapeOf(option: unknown): string {
+  const s = (option as { series?: unknown })?.series;
+  const list = Array.isArray(s) ? s : s ? [s] : [];
+  return list.map((x) => (x as { type?: string })?.type ?? '').join(',');
+}
+
+export function EChart({ build, height = 220, label, testid, renderer = 'svg', onClick, kind = 'bar' }: {
   build: (p: Palette, rtl: boolean) => unknown; height?: number | string; label: string; testid?: string;
+  /** bar, line or pie (a ring or gauge): the shape of the placeholder shown until the first draw. Default bar. */
+  kind?: ChartShape;
   /** canvas for the site map (many animated marks); svg elsewhere */
   renderer?: 'svg' | 'canvas';
   /** a click on a mark: ECharts' event parameters (the site map opens the site card from `data`) */
@@ -54,6 +64,9 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
 }) {
   const { t } = useTranslation();
   const showPng = useExtra('chart_png');
+  const polish = useExtra('chart_polish');
+  const [ready, setReady] = useState(false);
+  const drawn = useRef<{ env: string; shape: string } | null>(null);
   const [pngFailed, setPngFailed] = useState(false);
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartHandle | null>(null);
@@ -61,6 +74,8 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   const click = useRef(onClick);
   useEffect(() => { click.current = onClick; });
   const env = useEnvKey();
+  const envRef = useRef(env);
+  useEffect(() => { envRef.current = env; });
   useEffect(() => { latest.current = build; });
 
   useEffect(() => {
@@ -74,7 +89,10 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
       const c = init(el.current, renderer);
       c.on('click', (p) => click.current?.(p as { data?: unknown; seriesId?: string }));
       chart.current = c;
-      c.setOption(Object.assign({}, latest.current(readPalette(), document.documentElement.dir === 'rtl'), motionReduced() ? { animation: false } : {}), true);
+      const first = latest.current(readPalette(), document.documentElement.dir === 'rtl');
+      c.setOption(Object.assign({}, first, motionReduced() ? { animation: false } : {}), true);
+      drawn.current = { env: envRef.current, shape: shapeOf(first) };
+      setReady(true);
       if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver(() => c.resize());
         ro.observe(el.current);
@@ -85,8 +103,15 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(Object.assign({}, build(readPalette(), document.documentElement.dir === 'rtl'), motionReduced() ? { animation: false } : {}), true);
-  }, [build, env]);
+    if (!chart.current) return;
+    const opt = build(readPalette(), document.documentElement.dir === 'rtl');
+    const shape = shapeOf(opt);
+    const same = !!drawn.current && drawn.current.env === env && drawn.current.shape === shape;
+    // Smooth updates (a device choice, off by default): a refresh of the same chart merges, so the values slide and nothing replays. A change of theme,
+    // direction, language or chart shape still rebuilds. Reduced motion turns every animation off.
+    chart.current.setOption(Object.assign({}, opt, motionReduced() ? { animation: false } : {}), !(polish && same));
+    drawn.current = { env, shape };
+  }, [build, env, polish]);
 
   const download = async () => {
     if (!el.current) return;
@@ -97,6 +122,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   return (
     <div className="group relative" style={{ height, width: '100%' }}>
       {chartDiv}
+      {!ready && <ChartSkeleton kind={kind} testid={testid ? `${testid}-skeleton` : 'chart-skeleton'} />}
       {showPng && (
         <Tip text={pngFailed ? t('chart.png_failed') : t('chart.png')}>
           <button type="button" className="btn absolute end-1 top-1 px-1.5 py-1 opacity-60 hover:opacity-100 focus-visible:opacity-100" aria-label={t('chart.png')} data-testid={testid ? `${testid}-png` : 'chart-png'} onClick={() => void download()}>

@@ -1872,6 +1872,7 @@ export function Dashboard() {
                         <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
+                            kind="pie"
                             height={128}
                             label={t("dash.kpi.status_chart", {
                               list: STATUSES.filter((s) => s !== "cancelled")
@@ -2163,6 +2164,7 @@ export function Dashboard() {
                         <div className="text-center">
                           <EChart
                             build={gauge}
+                            kind="pie"
                             height={150}
                             label={t("dash.health.chart", {
                               score: d.health.score ?? na(),
