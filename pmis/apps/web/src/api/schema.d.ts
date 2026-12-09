@@ -13254,8 +13254,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Re-inspect a failed Quality inspection (0.15.9531)
-         * @description 0.15.9531. Creates a new Quality record for a QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
+         * Re-inspect a failed Quality inspection (0.15.9544)
+         * @description 0.15.9544. Creates a new Quality record for a QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
          *     description, severity and team copied; result Pending; `linked_record` = the failed record's Record ID; Record ID `<old>-R<n>`. The create runs through the
          *     normal create (every right, region and field rule, then the L1/L2 route of a new record). The failed record is not changed. 409 `conflict` while an
          *     earlier re-inspection of it is still Pending. 422: not a QC or ITP record, result not Fail or Rejected, or not the approved version in force. 404: not visible to the caller.

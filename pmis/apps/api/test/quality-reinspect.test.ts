@@ -7,7 +7,7 @@ import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
 /**
- * B14 (F12, contract 0.15.9531): re-inspection of a failed Quality inspection. A new record of the same type and site, result Pending, linked to the failed one,
+ * B14 (F12, contract 0.15.9544): re-inspection of a failed Quality inspection. A new record of the same type and site, result Pending, linked to the failed one,
  * created through the normal create (rights, region and the L1/L2 route of a new record); the failed record is not changed; one open re-inspection at a time.
  */
 const REGION = 4;

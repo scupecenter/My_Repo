@@ -9,7 +9,7 @@ import { siteIdOf } from '@/mocks/sites';
 import { renderApp, signIn } from '@/test/utils';
 import { RegisterPage } from './Register';
 
-/** B14 (F12, contract 0.15.9531): re-inspection of a failed Quality inspection, and bulk submit / approve / return in the register bar. */
+/** B14 (F12, contract 0.15.9544): re-inspection of a failed Quality inspection, and bulk submit / approve / return in the register bar. */
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 const Routed = () => <Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>;
 const create = (type: string, data: Record<string, unknown>) => api.post<RegisterRecord>('/registers/quality/records', { body: { site_id: siteIdOf(3), record_type: type, data: { title: 'Inspection', ...data } } });
