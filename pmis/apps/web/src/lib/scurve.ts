@@ -83,3 +83,25 @@ function linearVelocity(s: { date: string; actual: number }[], window: number): 
   const sxy = x.reduce((a, b, i) => a + (b - mx) * (y[i] - my), 0);
   return (sxy / sxx) * 7;
 }
+/**
+ * The burndown view of the same snapshots (remaining work against time): remaining % = 100 - actual, the ideal line =
+ * 100 - planned, and the projection from the last actual point to zero at the forecast date. Nothing new is read;
+ * the figures are the S-curve ones turned upside down.
+ */
+export function burndownSeries(points: ScurvePoint[], forecast: string | null): {
+  date: string;
+  remaining: number | null;
+  ideal: number | null;
+  projected: number | null;
+}[] {
+  const s = scurveSeries(points);
+  const rows: { date: string; remaining: number | null; ideal: number | null; projected: number | null }[] = s.map((p, i) => ({
+    date: p.date,
+    remaining: Math.max(0, Math.min(100, 100 - p.actual)),
+    ideal: p.planned === null ? null : Math.max(0, Math.min(100, 100 - p.planned)),
+    projected: i === s.length - 1 ? Math.max(0, Math.min(100, 100 - p.actual)) : null,
+  }));
+  const last = s[s.length - 1];
+  if (last && forecast && forecast > last.date && last.actual < 100) rows.push({ date: forecast, remaining: null, ideal: null, projected: 0 });
+  return rows;
+}
