@@ -374,13 +374,13 @@ const whLots: { enabled: boolean; version: number; updated_at: string | null; up
 export const whLotsEnabled = () => whLots.enabled;
 const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
-const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
 /** 0.15.894 (N-108): the maintenance window, in memory, unset by default. */
 const maint: { starts_at: string | null; ends_at: string | null; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { starts_at: null, ends_at: null, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const maintView = () => ({ starts_at: maint.starts_at, ends_at: maint.ends_at, text_en: maint.text_en, text_ar: maint.text_ar,
   show: !!maint.starts_at && !!maint.ends_at && new Date(maint.ends_at).getTime() > Date.now(),
   updated_at: maint.updated_at, updated_by: maint.updated_by, version: maint.version, can_edit: isAdmin() });
+const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
@@ -1732,6 +1732,8 @@ export const settingsHandlers = [
     Object.assign(sblock, { enabled: b.enabled as boolean, text_en: (b.text_en as string).trim(), text_ar: (b.text_ar as string).trim(), version: sblock.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = sblockView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/maintenance-window`, () => { const g = guard(); if (g) return g; const j = maintView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/maintenance-window`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
