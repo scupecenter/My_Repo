@@ -131,7 +131,7 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
   // The admin default language of the signed-out pages (0197) applies only until the visitor picks one.
   useEffect(() => {
     const d = cfg.data?.default_locale;
-    if (!preview && d && !localStorage.getItem('pmis.locale')) applyLocale(d);
+    if (!preview && d && !localStorage.getItem('sham.locale')) applyLocale(d);
   }, [cfg.data?.default_locale, preview]);
   return (
     <div className={`auth-shell relative grid min-h-screen ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
