@@ -23,6 +23,7 @@ import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
 import { SiteFields } from '@/components/SiteFields';
+import { SiteHandoverEngineer } from '@/components/SiteHandoverEngineer';
 import { SiteIdentity } from '@/components/SiteIdentity';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteWeeklyDraft } from '@/components/SiteWeeklyDraft';
@@ -159,6 +160,7 @@ export function Site() {
             <SiteIdentity site={s} />
             <SiteAdminEdit site={s} />
             <SiteFields site={s} />
+            <SiteHandoverEngineer site={s} />
           </div>
           <EntityRelated kind="site" id={s.id} />
           <SiteWeeklyDraft siteId={s.id} />

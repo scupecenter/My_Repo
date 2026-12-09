@@ -21,6 +21,7 @@ const isPm = () => viewer()?.key === 'pm';
 
 // ---------------------------------------------------------------- Q130: the site's custom fields
 const siteCustom = new Map<string, { custom: Record<string, unknown>; version: number }>();
+const handoverEngineers = new Map<string, string | null>();
 /** Contract 0.15.6: direct admin edits of a site (mock store; the real API audits them). */
 type MockEdit = { id: string; entity: 'site'; site_id: string; task_id: null; kind: 'site_edit' | 'gate_moved_past_open'; reason: string; before: Record<string, unknown>; after: Record<string, unknown>; created_at: string; reverted_at: string | null; revertible: boolean; acted_by?: { id: string; display_name: string } };   // 0.15.43: no acted_by for a rule override
 export const siteAdminEdits: MockEdit[] = [];
@@ -41,6 +42,7 @@ export function qcSiteDetail(d: SiteDetail): SiteDetail {
     can_admin_edit: isPm(),
     admin_edits: { active_count: siteAdminEdits.filter((e) => e.site_id === d.id && !e.reverted_at).length, items: siteAdminEdits.filter((e) => e.site_id === d.id) },
     admin_override_active: siteAdminEdits.some((e) => e.site_id === d.id && !e.reverted_at),
+    handover_engineer_id: handoverEngineers.has(d.id) ? handoverEngineers.get(d.id)! : (d.handover_engineer_id ?? null),
     custom_fields: SITE_FIELDS.map((f) => ({ ...f, can_edit: !!viewer() && viewer()!.key !== 'viewer' })),
     counts: snags ? { ...d.counts, open_snags: snags.filter((s) => s.state !== 'closed' && s.state !== 'cancelled').length } : d.counts,
   } as SiteDetail;
@@ -153,6 +155,19 @@ export const qcHandlers = [
     const next = { custom, version: cur.version + 1 };
     siteCustom.set(id, next);
     return HttpResponse.json(qcSiteDetail(detail(siteIndex(id))), { headers: { ETag: `"${next.version}"` } });
+  }),
+
+  // ---- Contract 0.15.9613: the handover engineer of a site (the TE lead or a System Admin; a reason; audited).
+  http.post(`${B}/sites/:id/handover-engineer`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string;
+    if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
+    const b = (await request.json().catch(() => ({}))) as { user_id?: string | null; reason?: string };
+    if (!b.reason || !b.reason.trim()) return fields({ path: '/reason', code: 'required' });
+    if (b.user_id !== null && b.user_id !== undefined && !/^[0-9a-f-]{36}$/.test(b.user_id)) return fields({ path: '/user_id', code: 'unknown_user' });
+    const uid2 = b.user_id ?? null;
+    handoverEngineers.set(id, uid2);
+    return HttpResponse.json({ site_id: id, handover_engineer_id: uid2, changed: true });
   }),
 
   // ---- Contract 0.15.6: the direct admin edit of a site and its revert (a System Admin only; reason and step-up).

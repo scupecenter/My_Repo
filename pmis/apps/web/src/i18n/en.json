@@ -10907,6 +10907,17 @@
     "confirm_on": "TE FAC (D18) moves from the TE view to the O&M view for every site.",
     "confirm_off": "TE FAC (D18) moves back from the O&M view to the TE view for every site."
   },
+  "hotoEng": {
+    "title": "Handover engineer",
+    "note": "HOTO is owned by the TE Team Lead. The TE lead can delegate a handover engineer for this site.",
+    "current": "Delegated to {{name}}.",
+    "none": "No handover engineer: the TE Team Lead keeps HOTO.",
+    "search": "Search a user to delegate",
+    "clear": "Clear the delegation",
+    "empty": "No user matches.",
+    "confirm_set": "HOTO of this site is delegated to {{name}}.",
+    "confirm_clear": "The delegation is cleared; the TE Team Lead keeps HOTO."
+  },
   "capset": {
     "title": "Capacity planning",
     "note": "The crews of each region, their skills and the person-days a task needs. The Capacity screen compares them with the open tasks, week by week. Nothing here changes a task.",
