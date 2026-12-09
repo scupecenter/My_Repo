@@ -44,6 +44,11 @@ function icsName(n: string): string {
   return c === '' ? 'Sham PMIS' : c;
 }
 
+/** The calendar display name uses the short name by default ('Sham My Work', 'Sham My dates'); a custom product name is used as it is. The PRODID keeps the full product name either way. */
+function icsCalPrefix(productName: string): string {
+  return productName === 'Sham PMIS' ? 'Sham' : productName;
+}
+
 /** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
 export const TASK_UID_SUFFIX = '@gsdn-workspace';
 export const FEED_UID_SUFFIX = '@gsdn-feed';
@@ -51,7 +56,7 @@ export const FEED_UID_SUFFIX = '@gsdn-feed';
 export function buildIcs(tasks: IcsTask[], stamp: Date, rawName = 'Sham PMIS'): string {
   const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//My Work//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My Work`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//My Work//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsCalPrefix(productName)} My Work`];
   for (const t of tasks) {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
@@ -85,7 +90,7 @@ export interface FeedEvent {
 export function buildFeedIcs(events: FeedEvent[], stamp: Date, rawName = 'Sham PMIS'): string {
   const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//Personal feed//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My dates`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//Personal feed//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsCalPrefix(productName)} My dates`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
   for (const e of events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(
