@@ -10698,8 +10698,8 @@ export interface paths {
         get: operations["listRecordLinks"];
         put?: never;
         /**
-         * Write a manual link between two records (0.15.1091)
-         * @description 0.15.1091 (FR-3). One manual link of an active manual type (blocks, is_blocked_by, duplicates, relates); the kinds must be the ones of the type. The caller needs the edit right of the module of each end for the end's region (403 otherwise), and both ends must be in the caller's region read scope. Reason and audit, like every settings write. Idempotent: the same link again answers the existing id.
+         * Write a manual link between two records (0.15.5090)
+         * @description 0.15.5090 (FR-3). One manual link of an active manual type (blocks, is_blocked_by, duplicates, relates); the kinds must be the ones of the type. The caller needs the edit right of the module of each end for the end's region (403 otherwise), and both ends must be in the caller's region read scope. Reason and audit, like every settings write. Idempotent: the same link again answers the existing id.
          */
         post: operations["addRecordLink"];
         delete?: never;
@@ -10719,8 +10719,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove a manual link (0.15.1091)
-         * @description 0.15.1091 (FR-3). Removes a manual link; a declared link follows its field and is never removed here (422). The caller needs the edit right of the module of each end and the region read scope. Reason and audit. 404 when the link is unknown.
+         * Remove a manual link (0.15.5090)
+         * @description 0.15.5090 (FR-3). Removes a manual link; a declared link follows its field and is never removed here (422). The caller needs the edit right of the module of each end and the region read scope. Reason and audit. 404 when the link is unknown.
          */
         delete: operations["removeRecordLink"];
         options?: never;
