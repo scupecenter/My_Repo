@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -64,7 +65,7 @@ export function SiteMasterColumns() {
                     {fixed ? (
                       <span className="chip" data-testid={`siteMasterCols-fixed-${c.letter}`}>{t('siteMasterCols.status_fixed')}</span>
                     ) : c.sections.length === 0 ? (
-                      <span className="text-mute">{t('siteMasterCols.none')}</span>
+                      <EmptyState compact testid="state-empty-compact" title={t('siteMasterCols.none')} />
                     ) : (
                       c.sections.map((s) => <span key={s} className="chip me-1">{name(s)}</span>)
                     )}

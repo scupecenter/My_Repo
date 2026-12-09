@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import {
   closestCenter, DndContext, MouseSensor, pointerWithin, TouchSensor, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent,
@@ -298,7 +299,7 @@ function Sub({ h }: { h: NavSub }) {
       <SortableContext items={h.children.map(itemRef)} strategy={verticalListSortingStrategy}>
         <ul className="ms-3" aria-label={headingName(h, lang)}>
           {h.children.map((k) => <Item key={k} k={k} />)}
-          {!h.children.length && <li className="px-2 py-1 text-xs text-faint">{t('navEdit.empty')}</li>}
+          {!h.children.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('navEdit.empty')} /></li>}
           <End id={h.id} />
         </ul>
       </SortableContext>
@@ -316,7 +317,7 @@ function Main({ h }: { h: NavHead }) {
       <SortableContext items={h.children.map((c) => (isSub(c) ? headRef(c.id) : itemRef(c)))} strategy={verticalListSortingStrategy}>
         <ul aria-label={headingName(h, lang)}>
           {h.children.map((c) => (isSub(c) ? <Sub key={`h:${c.id}`} h={c} /> : <Item key={c} k={c} />))}
-          {!h.children.length && <li className="px-2 py-1 text-xs text-faint">{t('navEdit.empty')}</li>}
+          {!h.children.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('navEdit.empty')} /></li>}
           <End id={h.id} />
         </ul>
       </SortableContext>

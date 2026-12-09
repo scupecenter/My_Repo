@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -19,7 +20,7 @@ export function SiteRelationsMap({ siteId }: { siteId: string }) {
     <section className="card space-y-2 p-3" data-testid="site-relations">
       <h3 className="font-semibold">{t('site.relations_title')}</h3>
       <p className="text-sm text-mute">{t('site.relations_hint')}</p>
-      {edges.length === 0 ? <p className="text-mute" data-testid="site-relations-none">{t('site.relations_none')}</p> : (
+      {edges.length === 0 ? <EmptyState testid="site-relations-none" title={t('site.relations_none')} /> : (
         <ul className="space-y-1 text-sm">
           {edges.map((e) => (
             <li key={`${e.from}-${e.field}`} className="flex flex-wrap items-center gap-2" data-testid={`site-relations-edge-${e.from}-${e.field}`}>

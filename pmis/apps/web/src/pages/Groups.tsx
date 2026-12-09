@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Plus, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,7 +48,7 @@ export function Groups() {
                   <button className="btn" data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</button>
                 </li>
               ))}
-              {!(g.data.members ?? []).length && <li className="py-3 text-mute">{t('groups.empty')}</li>}
+              {!(g.data.members ?? []).length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('groups.empty')} /></li>}
             </ul>
           </>)}
         </section>

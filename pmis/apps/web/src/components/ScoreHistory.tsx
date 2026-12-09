@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -12,7 +13,7 @@ export function ScoreTrend({ partyId }: { partyId: string }) {
   const { t } = useTranslation();
   const q = useCompanyScoreHistory(partyId);
   const rows = [...(q.data?.items ?? [])].reverse(); // oldest first for the line
-  if (!rows.length) return q.data ? <p className="text-xs text-mute" data-testid="score-trend-empty">{t('companyScore.trend_none')}</p> : null;
+  if (!rows.length) return q.data ? <EmptyState testid="score-trend-empty" title={t('companyScore.trend_none')} /> : null;
   const pts = rows.filter((r) => r.total !== null);
   const w = 160, h = 36;
   const xy = (i: number, v: number) => `${pts.length < 2 ? w / 2 : (i * w) / (pts.length - 1)},${h - (v * h) / 100}`;
@@ -44,7 +45,7 @@ export function MonthRanking() {
     <div className="space-y-2" data-testid="score-month">
       <label className="block text-sm font-semibold">{t('companyScore.month_pick')}
         <input type="month" className="input mt-1 font-normal" data-testid="score-month-input" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
-      {ok && q.data && !q.data.items.length && <p className="text-sm" data-testid="score-month-empty">{t('companyScore.month_none')}</p>}
+      {ok && q.data && !q.data.items.length && <EmptyState testid="score-month-empty" title={t('companyScore.month_none')} />}
       {!!q.data?.items.length && (
         <ol className="space-y-1 text-sm" data-testid="score-month-list">
           {q.data.items.map((r) => <li key={r.party_id}>#{r.rank ?? '–'} {r.name}: {r.total ?? t('companyScore.no_data')}</li>)}

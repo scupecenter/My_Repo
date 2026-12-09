@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
 import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
 import { errText } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
@@ -55,7 +55,7 @@ export function ExportSchedulesScreen() {
           </div>
         )}
       </div>
-      {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
+      {q.data.length === 0 ? <EmptyState testid="es-none" title={t('exportSchedules.none')} /> : (
         <table className="w-full text-sm" data-testid="es-table">
           <thead><tr className="text-mute"><th className="text-start">{t('exportSchedules.name')}</th><th className="text-start">{t('exportSchedules.when')}</th><th className="text-start">{t('exportSchedules.content')}</th><th className="text-start">{t('exportSchedules.next')}</th><th className="text-start">{t('exportSchedules.last')}</th><th /></tr></thead>
           <tbody>

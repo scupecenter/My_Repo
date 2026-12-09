@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -89,7 +90,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
       )}
       {view === 'agenda' && (
         <ul className="space-y-1 text-sm" data-testid={`${testid}-agenda`}>
-          {!agenda.length && <li className="text-mute">{t('calview.agenda_empty')}</li>}
+          {!agenda.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('calview.agenda_empty')} /></li>}
           {agenda.map((i) => (
             <li key={i.id} className="flex items-center gap-2"><span className="tnum w-24 text-mute" dir="ltr">{i.date}</span>{chip(i, true)}</li>
           ))}

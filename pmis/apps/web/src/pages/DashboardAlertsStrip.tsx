@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAlertsStrip } from "@/api/dashboard";
@@ -34,7 +35,7 @@ export function DashboardAlertsStrip() {
     <section className="card flex flex-wrap items-center gap-2 p-3" data-testid="dash-alerts-strip" aria-label={t("dash.alerts_strip.title")} title={t("dash.alerts_strip.hint")}>
       <h2 className="text-sm font-semibold">{t("dash.alerts_strip.title")}</h2>
       {items.length === 0 ? (
-        <span className="text-sm text-mute" data-testid="dash-alerts-none">{t("dash.alerts_strip.none")}</span>
+        <EmptyState compact testid="dash-alerts-none" title={t("dash.alerts_strip.none")} />
       ) : (
         items.map((i) => (
           <Link key={i.key} to={i.to} title={i.hint} className={`chip ${i.tone}`} data-testid={`dash-alert-${i.key}`}>{i.text}</Link>

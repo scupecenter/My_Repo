@@ -484,7 +484,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
             </label>
           );
         })}
-        {!dates.length && <span className="text-sm text-mute">{t('timeline.no_columns')}</span>}
+        {!dates.length && <EmptyState compact testid="state-empty-compact" title={t('timeline.no_columns')} />}
       </fieldset>
       {!model ? <EmptyState testid="register-timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (
         <div dir="ltr" className="overflow-x-auto">
@@ -631,7 +631,7 @@ export function RegisterPivot({ def, records, rowAxis, colAxis, measure, regionN
     if (conds.length) onDrill(conds);
   };
   const folded = (k: string) => k === '_other';
-  if (!records.length) return <div className="card p-3 text-sm text-mute" data-testid="register-pivot-empty">{t('analytics.empty')}</div>;
+  if (!records.length) return <EmptyState compact testid="register-pivot-empty" title={t('analytics.empty')} />;
   return (
     <section className="card overflow-x-auto p-3" data-testid="register-pivot-card" aria-label={t('regviews.pivot_title')}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-mute">

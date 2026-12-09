@@ -16,7 +16,8 @@ export function LoadingSkeleton({ rows = 5, testid = 'state-loading' }: { rows?:
   );
 }
 
-export function EmptyState({ title, hint, action, testid = 'state-empty' }: { title: string; hint?: string; action?: ReactNode; testid?: string }) {
+export function EmptyState({ title, hint, action, testid = 'state-empty', compact = false }: { title: string; hint?: string; action?: ReactNode; testid?: string; compact?: boolean }) {
+  if (compact) return <div data-testid={testid} className="flex items-center justify-center gap-2 p-2 text-sm text-mute"><Inbox size={14} strokeWidth={1.75} aria-hidden /><span>{title}</span>{action}</div>;
   return <div data-testid={testid} className={box}><Inbox size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{title}</p>{hint && <p className="text-sm">{hint}</p>}{action}</div>;
 }
 

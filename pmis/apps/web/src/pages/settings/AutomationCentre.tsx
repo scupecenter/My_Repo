@@ -5,7 +5,7 @@ import { getAlertRuleDryRun, getAlertRuleLog, useAlertRuleRuns, useAlertRules, u
 import type { AlertRuleDryRun, AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleTemplate } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { fmtDateTime } from '@/lib/time';
@@ -32,7 +32,7 @@ function RuleProbe({ rule }: { rule: AlertRule }) {
       {dry && <p className="text-xs" data-testid={`au-dry-out-${code}`}>{t('automation.dry_result', { count: dry.would_fire, n: dry.notifications })}{dry.targets.length > 0 ? ` ${dry.targets.map((x) => x.target).join(', ')}` : ''}</p>}
       {log && (
         <div className="text-xs" data-testid={`au-log-out-${code}`}>
-          {log.fires.length === 0 ? <p className="text-mute">{t('automation.log_empty')}</p> : (
+          {log.fires.length === 0 ? <EmptyState title={t('automation.log_empty')} /> : (
             <ul className="list-disc ps-4">{log.fires.slice(0, 8).map((f) => {
               const href = alertRuleTargetHref(rule, f.target);
               return <li key={`${f.period_key}-${f.target}`}>{fmtDateTime(f.fired_at, i18n.language)} · {href ? <Link className="underline" to={href}>{f.target}</Link> : f.target}</li>;
@@ -92,7 +92,7 @@ export function AutomationCentre() {
           <h3 className="font-semibold">{t('automation.active')}</h3>
           <Link className="btn" to="/admin/settings/alerts/rules" data-testid="au-manage">{t('automation.manage')}</Link>
         </div>
-        {list.length === 0 && <p className="text-sm text-mute" data-testid="au-empty">{t('automation.empty')}</p>}
+        {list.length === 0 && <EmptyState testid="au-empty" title={t('automation.empty')} />}
         <ul className="grid gap-3 md:grid-cols-2">
           {list.map((r) => {
             const run = lastRun(r.id);
@@ -148,7 +148,7 @@ export function AutomationCentre() {
                 <td className="p-1">{t('automation.system')}</td>
               </tr>
             ))}
-            {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4} className="p-2 text-center text-mute" data-testid="au-no-runs">{t('automation.no_runs')}</td></tr>}
+            {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4}><EmptyState testid="au-no-runs" title={t('automation.no_runs')} /></td></tr>}
           </tbody>
         </table>
         <Link className="text-xs underline" to="/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>

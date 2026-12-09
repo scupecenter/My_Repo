@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkFills, useSaveLinkFills, type LinkFill } from '@/api/linkFills';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -54,7 +54,7 @@ export function LinkFills() {
             ))}
           </tbody>
         </table>
-        {list.length === 0 && <p className="p-2 text-sm text-mute" data-testid="lf-empty">{t('linkFills.empty')}</p>}
+        {list.length === 0 && <EmptyState testid="lf-empty" title={t('linkFills.empty')} />}
       </div>
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('linkFills.add_title')}>

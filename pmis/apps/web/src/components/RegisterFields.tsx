@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +61,7 @@ export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, 
               {(res.data?.items ?? []).filter((s) => s.site_code !== selfCode && !codes.includes(s.site_code)).map((s) => (
                 <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { set(multi ? [...codes, s.site_code] : [s.site_code]); setQ(''); }}><b className="mono">{s.site_code}</b> <span className="text-mute">{s.name}</span></button></li>
               ))}
-              {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+              {res.isSuccess && !res.data.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('picker.none')} /></li>}
             </ul>
           )}
         </>
@@ -85,7 +86,7 @@ export function SitePicker({ value, onChange, disabled, invalid }: { value: { id
       {q.trim().length >= 2 && (
         <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm" data-testid="reg-site-results">
           {(res.data?.items ?? []).map((s) => <li key={s.id}><button type="button" data-testid={`reg-site-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: s.id, code: s.site_code, region_id: s.region_id }); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>)}
-          {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+          {res.isSuccess && !res.data.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('picker.none')} /></li>}
         </ul>
       )}
     </div>

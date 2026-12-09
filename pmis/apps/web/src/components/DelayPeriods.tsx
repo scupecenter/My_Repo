@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAddDelayPeriod, useDecideDelayPeriod, useDelayPeriods, useVoidDelayPeriod, type DelayParty, type DelayPeriod } from '@/api/dashboard';
 import { errText } from './FormDialog';
-import { ErrorState, LoadingSkeleton } from './States';
+import { ErrorState, LoadingSkeleton, EmptyState } from './States';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 
@@ -80,7 +80,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
       <h3 id="dr-delayp" className="mb-1 flex items-center gap-1 font-semibold"><CalendarRange size={14} aria-hidden />{t('delayp.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('delayp.hint')}</p>
       <p className="mb-2 text-sm" data-testid="delayp-due">{d.due_date ? t('delayp.due', { date: d.due_date }) : t('delayp.no_due')}</p>
-      {d.items.length === 0 ? <p className="text-sm text-mute" data-testid="delayp-none">{t('delayp.none')}</p> : (
+      {d.items.length === 0 ? <EmptyState testid="delayp-none" title={t('delayp.none')} /> : (
         <ul className="space-y-2 text-sm" data-testid="delayp-list">
           {d.items.map((p) => {
             const status = p.status ?? 'approved';

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSites } from '@/api/sites';
 import type { SiteCompare as Compare } from '@/api/types';
 import { useSiteCompare } from '@/api/x';
-import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { ErrorState, LoadingSkeleton, EmptyState } from '@/components/States';
 
 /**
  * Compare two sites side by side (contract 0.15.1494, migration 1494). Read only. The first site is the page's, the second is picked from the sites the
@@ -30,7 +30,7 @@ export function SiteCompare({ siteId }: { siteId: string }) {
           <p className="mt-1 text-xs text-mute">{t('siteCompare.pick')}</p>
           <ul className="mt-1 max-h-48 overflow-y-auto text-sm">
             {options.map((s) => <li key={s.id}><button className="w-full px-2 py-1 text-start hover:bg-card2" data-testid={`sc-pick-${s.id}`} onClick={() => setOther(s.id)}>{s.site_code} · {s.name}</button></li>)}
-            {q.trim().length >= 2 && list.data && options.length === 0 && <li className="px-2 py-1 text-mute" data-testid="sc-none">{t('siteCompare.none')}</li>}
+            {q.trim().length >= 2 && list.data && options.length === 0 && <li className="list-none" data-testid="sc-none"><EmptyState compact testid="sc-none-state" title={t('siteCompare.none')} /></li>}
           </ul>
         </div>
       ) : cmp.isLoading ? <LoadingSkeleton rows={4} testid="sc-loading" />

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListCatalogues } from '@/api/lists';
@@ -117,7 +118,7 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
                 <option value="__custom">{t('studio.columns.key_custom')}</option></select></label>
             {key === '__custom' && <label className={lbl}>{t('studio.columns.custom_key')}<input className={field} dir="ltr" data-testid="studio-add-col-custom" value={custom} aria-invalid={!keyOk} onChange={(e) => setCustom(e.target.value.toLowerCase())} /></label>}
           </div>
-        ) : fields.length === 0 ? <p className="text-sm text-mute" data-testid="studio-add-col-nofields">{t('studio.columns.no_fields')}</p> : (
+        ) : fields.length === 0 ? <EmptyState testid="studio-add-col-nofields" title={t('studio.columns.no_fields')} /> : (
           <label className={lbl}>{t('studio.columns.site_field')}
             <select className={field} data-testid="studio-add-col-field" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
               <option value="">{t('studio.columns.pick_field')}</option>{fields.map((f) => <option key={f.id} value={f.id}>{nm({ name_en: f.label_en, name_ar: f.label_ar })} ({f.code})</option>)}</select></label>

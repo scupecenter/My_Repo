@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Plus, Trash2 } from "lucide-react";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from "react";
@@ -57,7 +58,7 @@ export function PmSchedulesSettings() {
         {t("scopeMatch.version", { version: s.version })}
         {draft && <span className="chip ms-2">{t("scopeMatch.unsaved")}</span>}
       </p>
-      {rows.length === 0 && <p className="text-mute" data-testid="pm-empty">{t("pm.none")}</p>}
+      {rows.length === 0 && <EmptyState compact testid="pm-empty" title={t("pm.none")} />}
       <ul className="space-y-3">
         {rows.map((g, i) => {
           const def = defs.data?.find((d) => d.register_key === g.register_key);

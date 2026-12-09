@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAddChecklistItem, useRemoveChecklistItem, useSetChecklistItem, useTaskChecklist } from '@/api/taskChecklist';
 import { fmtDateTime } from '@/lib/time';
 import { errText } from './FormDialog';
-import { ErrorState, LoadingSkeleton } from './States';
+import { ErrorState, LoadingSkeleton, EmptyState } from './States';
 
 /**
  * N-067 part 2: the checklist of a task, in the task drawer. Anyone who can read the task sees the items and who ticked each; the server decides who may
@@ -30,7 +30,7 @@ export function TaskChecklistPanel({ taskId }: { taskId: string }) {
     <section aria-labelledby="dr-tchk" data-testid="task-checklist">
       <h3 id="dr-tchk" className="mb-1 flex items-center gap-1 font-semibold"><ListChecks size={14} aria-hidden />{t('tchk.title')}</h3>
       <p className="mb-2 text-sm text-mute" data-testid="tchk-count">{t('tchk.count', { done: d.done, total: d.total })}</p>
-      {d.items.length === 0 && <p className="text-sm text-mute" data-testid="tchk-none">{t('tchk.none')}</p>}
+      {d.items.length === 0 && <EmptyState testid="tchk-none" title={t('tchk.none')} />}
       <ul className="space-y-1">
         {d.items.map((i) => (
           <li key={i.id} className="flex items-start gap-2 border-t border-line py-1" data-testid={`tchk-item-${i.id}`}>

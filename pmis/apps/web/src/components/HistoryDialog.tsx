@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import type { HistoryEntry } from '@/api/history';
 import { FormDialog } from '@/components/FormDialog';
@@ -13,7 +14,7 @@ export function HistoryDialog({ title, testid, entries, loading, onClose, onRest
   return (
     <FormDialog open wide withReason={false} title={title} testid={testid} onClose={onClose} onSubmit={onClose} submitLabel={t('common.close')}>
       {loading && <p className="text-mute">{t('common.loading')}</p>}
-      {entries && !entries.length && <p className="text-mute" data-testid={`${testid}-empty`}>{t('history.empty')}</p>}
+      {entries && !entries.length && <EmptyState testid={`${testid}-empty`} title={t('history.empty')} />}
       <ul className="max-h-[60vh] space-y-2 overflow-auto">
         {(entries ?? []).map((e) => (
           <li key={e.id} className="card p-2 text-sm" data-testid={`${testid}-entry`}>

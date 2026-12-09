@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQuery } from '@tanstack/react-query';
 import { RequiredMark } from './RequiredMark';
 import { Plus, Trash2, X } from 'lucide-react';
@@ -51,7 +52,7 @@ export function MultiUserInput({ id, value, onChange, ctx, disabled }: { id: str
                 <li key={u.id}><button type="button" data-testid={`${id}-opt-${u.employee_id ?? u.id}`} className="w-full p-2 text-start hover:bg-hover"
                   onClick={() => { setNames((n) => ({ ...n, [u.id]: u.display_name })); onChange([...ids, u.id]); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>
               ))}
-              {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+              {res.isSuccess && !res.data.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('picker.none')} /></li>}
             </ul>
           )}
         </div>
@@ -80,7 +81,7 @@ export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: str
                 <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover"
                   onClick={() => { setCodes((c) => ({ ...c, [s.id]: s.site_code })); onChange([...ids, s.id]); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>
               ))}
-              {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+              {res.isSuccess && !res.data.items.length && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('picker.none')} /></li>}
             </ul>
           )}
         </div>
@@ -94,7 +95,7 @@ export function FileFieldInput({ id, value, onChange, ctx, disabled }: { id: str
   const { t } = useTranslation();
   const files = ctx?.files ?? [];
   const cur = typeof value === 'string' ? value : '';
-  if (!files.length && !cur) return <p className="text-sm text-mute" data-testid={`${id}-none`}>{t('fieldTypes.file_none')}</p>;
+  if (!files.length && !cur) return <EmptyState testid={`${id}-none`} title={t('fieldTypes.file_none')} />;
   return (
     <select id={id} data-testid={id} className="input" disabled={disabled} value={cur} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('registers.choose')}</option>
@@ -176,7 +177,7 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
               <td className="p-1">{!disabled && <button type="button" className="btn btn-ghost p-1" data-testid={`${id}-remove-${i}`} aria-label={t('fieldTypes.remove_row')} onClick={() => onChange(rows.filter((_, j) => j !== i))}><Trash2 size={14} /></button>}</td>
             </tr>
           ))}
-          {!rows.length && <tr><td colSpan={cols.length + 1} className="p-2 text-mute">{t('fieldTypes.no_rows')}</td></tr>}
+          {!rows.length && <tr><td colSpan={cols.length + 1}><EmptyState title={t('fieldTypes.no_rows')} /></td></tr>}
         </tbody>
       </table>
       {!disabled && <button type="button" className="btn mt-1" data-testid={`${id}-add`} onClick={() => onChange([...rows, {}])}><Plus size={14} />{t('fieldTypes.add_row')}</button>}

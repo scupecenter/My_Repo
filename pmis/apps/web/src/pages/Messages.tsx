@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
@@ -91,7 +92,7 @@ function ThreadView({ id }: { id: string }) {
       </div>
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
-        {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
+        {replies.length === 0 && <EmptyState testid="replies-empty" title={t('messages.no_replies')} />}
         {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} />)}
       </section>
     </div>

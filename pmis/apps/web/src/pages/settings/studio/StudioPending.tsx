@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,7 +48,7 @@ export function StudioPending({ c, parent, parentSw, draftSw, changes, onClose }
       </header>
       <p className="px-4 pt-3 text-xs text-mute">{t('studioPanel.sub', { parent: c.v.parent_version ?? '-' })}</p>
       <ul className="flex-1 divide-y divide-line overflow-y-auto p-4" data-testid="studio-pending-list">
-        {shown.length === 0 && <li className="text-sm text-mute" data-testid="studio-pending-empty">{t('studioPanel.empty')}</li>}
+        {shown.length === 0 && <li className="list-none" data-testid="studio-pending-empty"><EmptyState compact testid="studio-pending-empty-state" title={t('studioPanel.empty')} /></li>}
         {shown.map((x) => {
           const plan = parents && drafts ? undoPlan(x, parents, drafts, parentSw, draftSw) : null;
           const noRight = plan?.ok ? (plan.needsStruct ? !c.can.struct : !c.can.edit) : false;

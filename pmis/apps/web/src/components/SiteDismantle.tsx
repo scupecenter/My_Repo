@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { NoAccess } from './NoAccess';
 import { Link } from 'react-router-dom';
@@ -35,7 +36,7 @@ export function SiteDismantle({ siteId }: { siteId: string }) {
       {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
         : denied ? <div className="card p-6"><NoAccess testid="site-dismantle-denied" /></div>
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="site-dismantle-error">{t('site.dismantle_failed')}</p>
-        : rows.length === 0 ? <p className="card p-6 text-mute" data-testid="site-dismantle-empty">{t('site.dismantle_empty')}</p>
+        : rows.length === 0 ? <EmptyState testid="site-dismantle-empty" title={t('site.dismantle_empty')} />
         : <StandardTable screen="site-dismantle" testid="site-dismantle-table" cols={cols} rows={rows} rowId={(r) => r.id} rowTestId={() => 'site-dismantle-row'} exportName="site-dismantle" noun="records" />}
     </div>
   );

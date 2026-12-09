@@ -64,7 +64,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
       </span>
       <Popover.Portal>
         <Popover.Content sideOffset={6} align="start" className="card z-[70] max-h-80 w-64 overflow-auto p-2 text-sm" data-testid={`map-filter-${id}-menu`}>
-          {shown.length === 0 && <p className="p-2 text-mute">{t('siteMap.no_options')}</p>}
+          {shown.length === 0 && <EmptyState title={t('siteMap.no_options')} />}
           {shown.map((o) => (
             <label key={o.v} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-hover">
               <input type="checkbox" data-testid={`map-opt-${id}-${o.v || 'none'}`} checked={value.includes(o.v)}
@@ -279,7 +279,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
             </tbody>
           </table>
           {visible.length > LIST_LIMIT && <p className="p-2 text-xs text-mute">{t('siteMap.list_limit', { n: LIST_LIMIT, total: visible.length })}</p>}
-          {visible.length === 0 && <p className="p-3 text-sm text-mute" data-testid="map-list-empty">{t('siteMap.empty')}</p>}
+          {visible.length === 0 && <EmptyState testid="map-list-empty" title={t('siteMap.empty')} />}
         </div>
       )}
 

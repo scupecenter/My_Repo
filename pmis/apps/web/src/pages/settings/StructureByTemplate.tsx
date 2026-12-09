@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useTemplates, downloadTemplate } from '@/api/registers';
 import { downloadStructureDifferences, useDecideStructure, useRevertStructure, useStructureProposals, useUploadStructure, type StructureItem, type StructureProposal } from '@/api/structureProposals';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { StructurePolicyCard } from './StructurePolicyCard';
 import { useToast } from '@/components/Toast';
@@ -66,7 +66,7 @@ export function StructureByTemplate() {
                   <td><bdi>{nameOf(x)}</bdi> <span className="text-mute"><bdi>{x.template_id}</bdi></span></td>
                   <td><bdi>{x.register_key}</bdi></td>
                   <td>v{x.current_version}</td>
-                  <td>{mine > 0 ? <span className="text-warn">{t('struct.pending_n', { n: mine })}</span> : <span className="text-mute">{t('struct.none_pending')}</span>}</td>
+                  <td>{mine > 0 ? <span className="text-warn">{t('struct.pending_n', { n: mine })}</span> : <EmptyState compact testid="state-empty-compact" title={t('struct.none_pending')} />}</td>
                   <td className="text-end">
                     <span className="inline-flex gap-1">
                       <Tip text={t('struct.download')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.download')} data-testid={`struct-dl-${x.template_id}`} onClick={() => { void downloadTemplate(x.template_id).catch((e) => toast(errText(e, t))); }}><Dl {...ICON_PROPS} /></button></Tip>
@@ -103,7 +103,7 @@ export function StructureReviewPanel({ items, openId, setOpenId }: { items: Stru
     <>
       <div className="card space-y-2 p-4" data-testid="struct-proposals">
         <h3 className="font-bold">{t('struct.proposals')}</h3>
-        {items.length === 0 ? <p className="text-sm text-mute" data-testid="struct-none">{t('struct.no_proposals')}</p> : (
+        {items.length === 0 ? <EmptyState testid="struct-none" title={t('struct.no_proposals')} /> : (
           <table className="w-full text-sm">
             <thead><tr className="text-mute"><th className="text-start">{t('struct.col_register')}</th><th className="text-start">{t('struct.col_status')}</th><th className="text-start">{t('struct.col_by')}</th><th className="text-start">{t('struct.col_at')}</th><th className="text-start">{t('struct.col_items')}</th><th /></tr></thead>
             <tbody>

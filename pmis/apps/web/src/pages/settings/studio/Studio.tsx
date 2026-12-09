@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import * as Popover from '@radix-ui/react-popover';
 import { ArrowLeft, Eye, ListChecks, Lock, Plus, Trash2, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -148,7 +149,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
           {view === 'add' && <StudioAdd c={c} tab={tab} {...(addMs ? { milestone: addMs } : {})} {...(addTask ? { task: addTask } : {})} onTab={setTab} onClose={() => setView('form')} onAdded={(s) => { select(s); }} />}
           {view === 'review' && <StudioReview c={c} parent={parent} parentSw={baseSw ?? []} draftSw={sw} frozen={frozen} onBack={() => setView('form')} onPublished={() => { setView('form'); setSel(null); setStep('tree'); }} />}
           {view === 'form' && (!sel
-            ? <div className="card rounded-xl p-6 text-center text-sm text-mute" data-testid="studio-empty">{t('studio.empty')}</div>
+            ? <EmptyState testid="studio-empty" title={t('studio.empty')} />
             : sel.kind === 'task' ? <TaskForm key={`${sel.code}-${v.version_etag}`} c={c} code={sel.code} />
               : sel.kind === 'gate' ? <GateForm key={`${sel.code}-${v.version_etag}`} c={c} code={sel.code} /> : <MilestoneForm key={`${sel.code}-${v.version_etag}`} c={c} code={sel.code} />)}
         </main>

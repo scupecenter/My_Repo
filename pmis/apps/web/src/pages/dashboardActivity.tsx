@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EChart, type Palette } from "@/components/EChart";
@@ -29,7 +30,7 @@ export function ActivityCalendarCard() {
   return (
     <Card title={t("dash.activity.title")} testid="dash-activity" aside={<span className="text-xs text-mute" title={t("dash.activity.hint")}>ⓘ</span>}>
       {!data || shown.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="dash-activity-empty">{t("dash.activity.empty")}</p>
+        <EmptyState compact testid="dash-activity-empty" title={t("dash.activity.empty")} />
       ) : (
         <>
           <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={t("dash.activity.title")}>

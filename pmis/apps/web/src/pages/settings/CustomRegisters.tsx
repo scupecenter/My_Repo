@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Eye, EyeOff, Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -52,7 +53,7 @@ export function CustomRegisters() {
         </button>
       </div>
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
-        <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
+        <EmptyState testid="custreg-empty" title={t('custreg.empty')} />
       ) : (
         <table className="w-full text-sm" data-testid="custreg-table">
           <thead>

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -193,7 +194,7 @@ export function NewSite() {
               })}
             </tbody>
           </table>
-          {drafts.isSuccess && !items.length && <p className="p-4 text-center text-mute" data-testid="ns-empty">{t('newSite.empty')}</p>}
+          {drafts.isSuccess && !items.length && <EmptyState testid="ns-empty" title={t('newSite.empty')} />}
         </div>
       </section>
       <RejectDialog open={!!returning} title={t('newSite.return_title')} onClose={() => setReturning(null)}

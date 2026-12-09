@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -49,7 +50,7 @@ function EntityRelatedBody({ kind, id }: { kind: EntityKind; id: string }) {
   const q = useEntityRelated(kind, id);
   if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
   if (q.isError) return <p className="text-mute" data-testid="entity-related-error">{t('related.error')}</p>;
-  if (!q.data?.length) return <p className="text-mute" data-testid="entity-related-empty">{t('related.empty')}</p>;
+  if (!q.data?.length) return <EmptyState testid="entity-related-empty" title={t('related.empty')} />;
   return <div className="text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /></div>;
 }
 

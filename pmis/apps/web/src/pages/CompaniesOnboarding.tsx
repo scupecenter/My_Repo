@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { useAllCompanyCompliance, useAllCompanyOnboarding, useBulkCompanyOnboarding, useCompanyOnboardingItems, type OnboardingState } from '@/api/companies';
 import { CompanyTemplatesBar, ONBOARDING_STATES, stateChip } from '@/components/CompanyOnboarding';
-import { QueryFallback } from '@/components/States';
+import { QueryFallback, EmptyState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
@@ -69,7 +69,7 @@ export function CompaniesOnboarding() {
             })}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="p-3 text-mute" data-testid="companies-none">{t('companyOnb.no_companies')}</p>}
+        {rows.length === 0 && <EmptyState testid="companies-none" title={t('companyOnb.no_companies')} />}
       </div>
       <div className="card p-3"><CompanyTemplatesBar parties={picked} canEdit /></div>
     </section>

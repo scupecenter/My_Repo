@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/States';
 import { useQuery } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -86,7 +87,7 @@ export function Portal({ me }: { me: Me }) {
               {typeof r.record_count === 'number' && <span className="text-mute">{t('portal.records', { count: r.record_count })}</span>}
             </li>
           ))}
-          {registers.data && registers.data.items.length === 0 && <li className="text-sm text-mute">{t('portal.empty_registers')}</li>}
+          {registers.data && registers.data.items.length === 0 && <li className="list-none"><EmptyState compact testid="state-empty-compact" title={t('portal.empty_registers')} /></li>}
         </ul>
       </section>
     </div>
