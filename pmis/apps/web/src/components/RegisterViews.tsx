@@ -18,6 +18,7 @@ import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { StateChip, StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
+import { usePasteMaxCells } from '@/api/pasteLimit';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
 import { isHidden, sectionIdOf, typeHides, validateRecord } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
@@ -155,9 +156,10 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
       // FR-16: a pasted or filled value meets the same register rules as the form (required, date range, not in the future, list, order of dates); the server repeats them
       check: (nv) => { const iss = validateRecord(def, { ...r.data, [f.code]: nv }, r.site_id ?? null, tripoliToday())[f.code]; return iss ? issueText(t, fieldLabel(f, lang), iss) : null; } } };
   };
+  const pasteMax = usePasteMaxCells();
   const rows: WRow[] = records.map((r, i) => ({ id: r.id, key: r.id, code: r.site_code ?? '-', rowNo: i + 1, rec: r }));
   return (
-    <WideTable<WRow> testid="register-wide" tableTestid="register-wide-table" scrollTestid="register-wide-scroll" label={t('regviews.wide_label', { name: (lang === 'ar' && def.name_ar) || def.name_en })}
+    <WideTable<WRow> maxPasteCells={pasteMax} testid="register-wide" tableTestid="register-wide-table" scrollTestid="register-wide-scroll" label={t('regviews.wide_label', { name: (lang === 'ar' && def.name_ar) || def.name_en })}
       dataMenu={key} depth={2} idHeader={def.site_scoped ? t('sites.code') : t('regviews.record')} columns={cols} rows={rows} cell={cell} display={display} height={height}
       sel={current ?? undefined} errorText={errorText}
       idCell={(row) => (

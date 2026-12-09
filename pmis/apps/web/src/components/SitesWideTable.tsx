@@ -9,6 +9,7 @@ import type { Display } from '@/lib/tablePrefs';
 import { optionsOf } from '@/lib/siteBulkEdit';
 import { fmtDate } from '@/lib/time';
 import { useFixedListCodes } from '@/api/lists';
+import { usePasteMaxCells } from '@/api/pasteLimit';
 
 export type { WideInput } from '@/components/WideTable';
 export interface WideRow { site_id: string; site_code: string; row_no?: number | null; values: Record<string, string | null>; cells?: Record<string, SiteMasterCellTarget> }
@@ -45,6 +46,7 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
   /** the selected sites (Site IDs) for the bulk bar: a checkbox in the frozen # cell of each row and a select-all in its header */
   picked: Set<string>; onPick: (code: string) => void; onPickAll: () => void;
 }) {
+  const pasteMax = usePasteMaxCells();
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   // # (ord 1) and Site ID (ord 2) are the two frozen columns; every other column of the menu follows in Master order
@@ -85,7 +87,7 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
   const wide: Row[] = rows.map((r) => ({ ...r, id: r.site_id, code: r.site_code, rowNo: r.row_no }));
   const idCol = menu.columns.find((x) => x.ord === 2);
   return (
-    <WideTable<Row> testid="sites-wide" tableTestid="sites-wide-table" scrollTestid="sites-wide-scroll" label={t('sites.wide_label')} dataMenu={menu.key} depth={3}
+    <WideTable<Row> maxPasteCells={pasteMax} testid="sites-wide" tableTestid="sites-wide-table" scrollTestid="sites-wide-scroll" label={t('sites.wide_label')} dataMenu={menu.key} depth={3}
       idHeader={idCol ? bareHeader(idCol) : t('sites.code')}
       idCell={(r) => <Link to={`/sites/${r.site_id}`} className="rounded p-0.5 text-link hover:bg-hover" aria-label={t('sites.wide_open', { code: r.site_code })} title={t('sites.wide_open', { code: r.site_code })} data-testid={`site-row-${r.site_code}`}><ExternalLink size={14} /></Link>}
       columns={cols} rows={wide} cell={cell} display={display} busy={busy} height={height} sel={sel}
