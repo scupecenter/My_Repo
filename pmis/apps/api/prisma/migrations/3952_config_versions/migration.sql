@@ -42,11 +42,15 @@ END $$;
 DROP TRIGGER IF EXISTS config_versions_guard ON public.config_versions;
 CREATE TRIGGER config_versions_guard BEFORE UPDATE ON public.config_versions FOR EACH ROW EXECUTE FUNCTION public.config_versions_guard();
 
-ALTER TABLE public.config_versions ENABLE ROW LEVEL SECURITY;   -- no policy: closed to every non-owner role; only the definer functions below read or write it
+ALTER TABLE public.config_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.config_versions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS config_versions_definer ON public.config_versions;
+CREATE POLICY config_versions_definer ON public.config_versions TO pmis_definer USING (true) WITH CHECK (true);  -- only the definer functions below read or write it
 GRANT SELECT, INSERT, UPDATE ON public.config_versions TO pmis_definer;
 GRANT SELECT ON public.users TO pmis_definer;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON public.config_versions FROM pmis_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.config_versions FROM sham_app; END IF;
 END $$;
 
 -- The shared validation: kind, key, the lock that serialises one (kind, key), and the If-Match on the head (highest) version. p_if_match null means any.
