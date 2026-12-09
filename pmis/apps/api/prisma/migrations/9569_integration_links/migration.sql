@@ -86,19 +86,21 @@ BEGIN
   RETURN v;
 END $$;
 
--- One validated write of the whole global row (the ranges of the Settings matrix). If-Match on the stored version.
+-- Range check of one numeric path of the global row (the ranges of the Settings matrix).
+CREATE OR REPLACE FUNCTION public.integration_global_check(p_value jsonb, p_path text, p_min integer, p_max integer) RETURNS void
+LANGUAGE plpgsql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE x int;
+BEGIN
+  x := (p_value #>> string_to_array(p_path, '/'))::int;
+  IF x IS NULL OR x < p_min OR x > p_max THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/' || p_path, 'code', 'out_of_range', 'message', format('%s to %s.', p_min, p_max)))));
+  END IF;
+END $$;
+
+-- One validated write of the whole global row. If-Match on the stored version.
 CREATE OR REPLACE FUNCTION public.admin_save_integrations_global(p_value jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); cur jsonb; v int; before jsonb; nv jsonb;
-  bad CONSTANT text := 'integrations.global: ';
-  PROC int_range(p_path text, p_min int, p_max int) LANGUAGE plpgsql AS $p$
-  DECLARE x int;
-  BEGIN
-    x := (nv #>> string_to_array(p_path, '/'))::int;
-    IF x IS NULL OR x < p_min OR x > p_max THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/' || p_path, 'code', 'out_of_range', 'message', format('%s to %s.', p_min, p_max)))));
-    END IF;
-  END $p$;
 BEGIN
   IF a IS NULL OR NOT (public.app_actor_is_system_admin() OR public.app_actor_is_admin('admin.integrations', 'edit')) THEN
     RAISE EXCEPTION 'integrations.global: System Admin or a delegate of admin.integrations' USING ERRCODE = 'insufficient_privilege';
@@ -108,26 +110,26 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'An object of settings.'))));
   END IF;
   nv := p_value;
-  PERFORM int_range('skew_seconds', 30, 900);
-  PERFORM int_range('idempotency_window_hours', 1, 720);
-  PERFORM int_range('dlq_retention_days', 7, 730);
-  PERFORM int_range('mapping_max_entries', 1, 200);
-  PERFORM int_range('value_maps_max_entries', 1, 100000);
-  PERFORM int_range('journal_retention_days', 30, 1095);
-  PERFORM int_range('journal_page_size', 10, 500);
-  PERFORM int_range('conflicts_retention_days', 30, 1095);
-  PERFORM int_range('rollback_window_days', 1, 365);
-  PERFORM int_range('identities_max_per_link', 1, 50);
-  PERFORM int_range('identities_expiry_days', 1, 1095);
-  PERFORM int_range('identities_rate_per_min', 1, 600);
-  PERFORM int_range('keys_max_active', 1, 5);
-  PERFORM int_range('credential_expiry_days', 1, 180);
-  PERFORM int_range('health/dead_threshold', 0, 1000);
-  PERFORM int_range('health/failure_rate_pct', 1, 100);
-  PERFORM int_range('health/no_success_hours', 1, 720);
-  PERFORM int_range('outbox/retention_days', 7, 365);
-  PERFORM int_range('feed_page_cap', 100, 5000);
-  PERFORM int_range('currency_precision', 0, 6);
+  PERFORM public.integration_global_check(nv, 'skew_seconds', 30, 900);
+  PERFORM public.integration_global_check(nv, 'idempotency_window_hours', 1, 720);
+  PERFORM public.integration_global_check(nv, 'dlq_retention_days', 7, 730);
+  PERFORM public.integration_global_check(nv, 'mapping_max_entries', 1, 200);
+  PERFORM public.integration_global_check(nv, 'value_maps_max_entries', 1, 100000);
+  PERFORM public.integration_global_check(nv, 'journal_retention_days', 30, 1095);
+  PERFORM public.integration_global_check(nv, 'journal_page_size', 10, 500);
+  PERFORM public.integration_global_check(nv, 'conflicts_retention_days', 30, 1095);
+  PERFORM public.integration_global_check(nv, 'rollback_window_days', 1, 365);
+  PERFORM public.integration_global_check(nv, 'identities_max_per_link', 1, 50);
+  PERFORM public.integration_global_check(nv, 'identities_expiry_days', 1, 1095);
+  PERFORM public.integration_global_check(nv, 'identities_rate_per_min', 1, 600);
+  PERFORM public.integration_global_check(nv, 'keys_max_active', 1, 5);
+  PERFORM public.integration_global_check(nv, 'credential_expiry_days', 1, 180);
+  PERFORM public.integration_global_check(nv, 'health/dead_threshold', 0, 1000);
+  PERFORM public.integration_global_check(nv, 'health/failure_rate_pct', 1, 100);
+  PERFORM public.integration_global_check(nv, 'health/no_success_hours', 1, 720);
+  PERFORM public.integration_global_check(nv, 'outbox/retention_days', 7, 365);
+  PERFORM public.integration_global_check(nv, 'feed_page_cap', 100, 5000);
+  PERFORM public.integration_global_check(nv, 'currency_precision', 0, 6);
   IF coalesce(char_length(nv ->> 'correlation_header'), 0) NOT BETWEEN 3 AND 64 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/correlation_header', 'code', 'out_of_range', 'message', '3 to 64 characters.'))));
   END IF;
@@ -329,7 +331,7 @@ $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['integrations_global_json()', 'admin_save_integrations_global(jsonb,text,integer)',
+  FOREACH f IN ARRAY ARRAY['integrations_global_json()', 'integration_global_check(jsonb,text,integer,integer)', 'admin_save_integrations_global(jsonb,text,integer)',
     'integration_links_json()', 'admin_save_integration_link(uuid,jsonb,text,integer)', 'admin_archive_integration_link(uuid,boolean,text)',
     'admin_save_integration_identity(uuid,uuid,text,text[],timestamptz,text[],text,text)', 'admin_revoke_integration_identity(uuid,text)',
     'integration_identity_lookup(text)', 'integration_identity_used(text)'] LOOP
@@ -338,7 +340,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['integrations_global_json()', 'admin_save_integrations_global(jsonb,text,integer)',
+    FOREACH f IN ARRAY ARRAY['integrations_global_json()', 'integration_global_check(jsonb,text,integer,integer)', 'admin_save_integrations_global(jsonb,text,integer)',
       'integration_links_json()', 'admin_save_integration_link(uuid,jsonb,text,integer)', 'admin_archive_integration_link(uuid,boolean,text)',
       'admin_save_integration_identity(uuid,uuid,text,text[],timestamptz,text[],text,text)', 'admin_revoke_integration_identity(uuid,text)',
       'integration_identity_lookup(text)', 'integration_identity_used(text)'] LOOP
