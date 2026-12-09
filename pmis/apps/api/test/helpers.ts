@@ -25,7 +25,7 @@ export const NEW_PASSWORD = 'Another-Strong-Phrase-42';
 export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
   return {
     nodeEnv: 'test',
-    databaseUrl: process.env.TEST_DATABASE_URL as string, // connects as pmis_app
+    databaseUrl: process.env.TEST_DATABASE_URL as string, // connects as sham_app
     port: 0,
     host: '127.0.0.1',
     cookieSecure: false,
@@ -49,7 +49,7 @@ export async function startApp(over: Partial<AppConfig> = {}): Promise<NestExpre
   return app;
 }
 
-/** Superuser connection to the test database, for fixtures and for reading what pmis_app cannot read. */
+/** Superuser connection to the test database, for fixtures and for reading what sham_app cannot read. */
 export async function superDb(solo = false): Promise<PgClient> {
   const c = new PgClient({ connectionString: solo ? process.env.TEST_SUPER_URL_SOLO : process.env.TEST_SUPER_URL });
   await c.connect();
@@ -513,7 +513,7 @@ export async function loggedIn(app: NestExpressApplication, u: TestUser, by: 'em
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Starts the verified session context (app_begin, migration 0069) on a raw pmis_app connection that is inside a transaction (BEGIN ... COMMIT). The tests that
+ * Starts the verified session context (app_begin, migration 0069) on a raw sham_app connection that is inside a transaction (BEGIN ... COMMIT). The tests that
  * used to set_config('app.user_id', ...) and set_config('app.region_ids', ...) use this: the user is signed with the test key and the database derives the
  * regions and the admin status from its data.
  */
