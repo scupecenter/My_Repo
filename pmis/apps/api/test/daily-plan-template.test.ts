@@ -7,6 +7,10 @@ import { startApp, superDb } from './helpers';
 import { downloadTemplate, load } from './tpl-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
+/** A counter, not a random draw: two calls in one file can never get the same suffix. */
+let seqNo = 0;
+const nextSeq = (): string => String(++seqNo).padStart(4, '0');
+
 /**
  * Hardening layer 3b (migration 0564): the template TPL-DAILY-PLAN and POST /daily-plans/import. Region 4, one fixed past working day (Sunday 2025-06-22),
  * synthetic sites only. The import goes through the doors of the screen, so the rights, the lock and the audit are the ones of the screen.
@@ -26,7 +30,7 @@ let s2: { id: string; code: string };
 let s3: { id: string; code: string };
 
 async function site(region: number): Promise<{ id: string; code: string }> {
-  const code = `${PREFIX}-${randomBytes(2).toString('hex').toUpperCase()}`;
+  const code = `${PREFIX}-${nextSeq()}`;
   const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
   const r = await db.query(
     `INSERT INTO sites (site_code, owner_site_id, name, region_id, workflow_version_id, delivery_scenario, overall_status, tower_owner, latitude, longitude, site_type,

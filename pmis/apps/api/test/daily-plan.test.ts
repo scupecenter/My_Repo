@@ -6,6 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { Actor, actor, addAssignment, plainAdmin, taskDef } from './wf-helpers';
 
+/** A counter, not a random draw: two calls in one file can never get the same suffix. */
+let seqNo = 0;
+const nextSeq = (): string => String(++seqNo).padStart(4, '0');
+
 /**
  * My Work > Daily Plan (plan W7, migration 0149, contract 0.15.67). Region 6 (GM), synthetic sites, people and orders only.
  *   L1: the entry holder of the Daily Plan row in region 6 (a region cell names the person). L2: the approve holder there. VIEWER: region 6, no level.
@@ -35,7 +39,7 @@ let partyName: string;
 let seName: string;
 
 async function site(region: number, extra: Record<string, unknown> = {}): Promise<{ id: string; code: string }> {
-  const code = `${PREFIX}-${randomBytes(2).toString('hex').toUpperCase()}`;
+  const code = `${PREFIX}-${nextSeq()}`;
   const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
   const r = await db.query(
     `INSERT INTO sites (site_code, owner_site_id, name, region_id, workflow_version_id, delivery_scenario, overall_status, tower_owner, latitude, longitude, site_type,
