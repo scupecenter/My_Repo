@@ -230,9 +230,9 @@ function RunDetail({ id }: { id: string }) {
 <>
 {d.master_value ?? '—'}
 </>) },
-    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.pmis_value ?? '—'), cell: (d) => (
+    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.sham_value ?? '—'), cell: (d) => (
 <>
-{d.pmis_value ?? '—'}
+{d.sham_value ?? '—'}
 </>) },
     { id: 'kind', label: t('mi.col_kind'), w: 130, card: 'status', text: (d) => t(`mi.kind_${d.kind}`), cell: (d) => (
 <>
@@ -298,7 +298,6 @@ function RunDetail({ id }: { id: string }) {
       </div>
       <div className="card overflow-x-auto">
         <StandardTable<NonNullable<typeof diffs.data>['items'][number]> screen="master-import-diffs" testid="mi-diffs-table" cols={diffCols} rows={diffs.data?.items ?? []} rowId={(d) => String(d.id)} rowTestId={(d) => `mi-diff-${d.id}`} rowAttrs={(d) => ({ 'data-kind': d.kind, 'data-reason': d.reason })} noun="items" exportName="master-import-diffs" empty={t('mi.no_diffs')} />
-
         {diffs.isLoading && <LoadingSkeleton />}
       </div>
       {/* 0.15.4 (migration 0085): every site of the file with its status and its missing data; the sites opened by a historical load are locked again here */}
