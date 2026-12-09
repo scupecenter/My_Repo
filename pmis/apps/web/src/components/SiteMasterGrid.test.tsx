@@ -185,7 +185,7 @@ describe("Site Master grid", () => {
 
   it("draws the Master values, the status pill and the filtered count of the footer", () => {
     const valued = [
-      { id: "c", site_code: "S-003", row_no: 7, values: { "1": "7", "2": "S-003", "4": "Synthetic site three", "5": "Zawia", "182": "on_hold" } },
+      { id: "c", site_code: "S-003", row_no: 7, values: { "1": "7", "2": "S-003", "4": "Synthetic site three", "5": "Region 4", "182": "on_hold" } },
     ];
     const withStatus: SiteMasterMenuItem = {
       ...cw,

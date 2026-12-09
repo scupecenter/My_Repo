@@ -99,15 +99,15 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
   });
 
   it('answers the counts: total is every visible site, filtered the sites that match', async () => {
-    const tripoli = await site(1, { scenario: 'expansion' });
+    const region1 = await site(1, { scenario: 'expansion' });
     const other = await site(1, { scenario: 'new_build' });
     const a = await actor(app, db, { regions: [1] });
     const all = await a.api.call('get', `/site-master/master/rows?limit=5`);
     expect(all.body.total).toBeGreaterThanOrEqual(2);
     expect(all.body.filtered).toBe(all.body.total);
-    const filtered = await a.api.call('get', `/site-master/master/rows?site_code=${tripoli.code},${other.code}&scenario=expansion`);
+    const filtered = await a.api.call('get', `/site-master/master/rows?site_code=${region1.code},${other.code}&scenario=expansion`);
     expect(filtered.body.filtered).toBe(1);
-    expect(filtered.body.rows.map((r: { site_code: string }) => r.site_code)).toEqual([tripoli.code]);
+    expect(filtered.body.rows.map((r: { site_code: string }) => r.site_code)).toEqual([region1.code]);
     // Other test files share this database and create sites concurrently, so the total can grow between the two calls.
     expect(filtered.body.total).toBeGreaterThanOrEqual(all.body.total);
   });
@@ -135,12 +135,12 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
     expect(set).toEqual([...set].sort());
   });
 
-  it('is limited to the regions of the caller (B3): a Benghazi site is not in the rows of a Tripoli user', async () => {
-    const benghazi = await site(5);
+  it('is limited to the regions of the caller (B3): a Region 5 site is not in the rows of a Region 1 user', async () => {
+    const region5 = await site(5);
     const user = await makeUser(db, { status: 'active' });
     await addAssignment(db, user.id, { level: 'entry', regions: [1], modules: null, grants: [['sites', 'view']] });
     const api = await loggedIn(app, user);
-    const res = await api.call('get', `/site-master/master/rows?site_code=${benghazi.code}`);
+    const res = await api.call('get', `/site-master/master/rows?site_code=${region5.code}`);
     expect(res.status).toBe(200);
     expect(res.body.filtered).toBe(0);
     expect(res.body.rows).toEqual([]);

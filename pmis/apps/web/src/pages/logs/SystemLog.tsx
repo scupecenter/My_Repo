@@ -30,8 +30,8 @@ const DEFS: ColDef[] = [
 const TONE: Record<string, string> = { error: 'bg-lateBg text-lateInk', warn: 'bg-waitBg text-waitInk', info: 'bg-openBg text-openInk' };
 
 const TRIPOLI = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-/** `YYYY-MM-DD HH:mm:ss` on the Tripoli clock (digits always Latin, so the column lines up in both languages). */
-export function tripoliStamp(iso?: string | null): string {
+/** `YYYY-MM-DD HH:mm:ss` on the Region 1 clock (digits always Latin, so the column lines up in both languages). */
+export function region1Stamp(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
@@ -91,7 +91,7 @@ function Detail({ r, onClose }: { r: SystemLogEntry; onClose: () => void }) {
       <header className="flex items-start gap-2 border-b border-line p-4">
         <div className="min-w-0 flex-1">
           <Dialog.Title className="flex flex-wrap items-center gap-2 font-bold"><LevelChip level={r.level} /><span className="mono" dir="ltr">{r.source}</span> <span className="text-mute">#{r.id}</span></Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-mute"><span dir="ltr">{tripoliStamp(r.at)}</span></Dialog.Description>
+          <Dialog.Description className="mt-1 text-sm text-mute"><span dir="ltr">{region1Stamp(r.at)}</span></Dialog.Description>
         </div>
         <button className="btn" data-testid="syslog-copy" onClick={copy}><Copy size={14} aria-hidden />{t('syslog.copy')}</button>
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="syslog-drawer-close" onClick={onClose}><X size={16} /></button></Dialog.Close>
@@ -119,7 +119,7 @@ function Detail({ r, onClose }: { r: SystemLogEntry; onClose: () => void }) {
 /** CSV of the rows on screen (the current filters), built in the browser; a leading = + - @ is neutralised. */
 export function systemLogCsv(rows: SystemLogEntry[]): string {
   const head = ['id', 'at_tripoli', 'level', 'source', 'message', 'user', 'employee_id', 'request_id', 'route', 'context'];
-  const body = rows.map((r) => [r.id, tripoliStamp(r.at), r.level, r.source, r.message, r.user?.display_name ?? '', r.user?.employee_id ?? '', r.request_id ?? '', r.route ?? '', r.details ? JSON.stringify(r.details) : '']);
+  const body = rows.map((r) => [r.id, region1Stamp(r.at), r.level, r.source, r.message, r.user?.display_name ?? '', r.user?.employee_id ?? '', r.request_id ?? '', r.route ?? '', r.details ? JSON.stringify(r.details) : '']);
   return '﻿' + [head, ...body].map((l) => l.map(csvCell).join(',')).join('\n');
 }
 
@@ -165,7 +165,7 @@ export function SystemLog() {
   const canExport = isAdmin(me.data) || hasGrant(me.data, 'export');
   const cell = (r: SystemLogEntry, c: string) => {
     switch (c) {
-      case 'at': return <span className="mono text-xs" dir="ltr">{tripoliStamp(r.at)}</span>;
+      case 'at': return <span className="mono text-xs" dir="ltr">{region1Stamp(r.at)}</span>;
       case 'level': return <LevelChip level={r.level} testid={`syslog-level-${r.id}`} />;
       case 'source': return <span className="mono text-xs" dir="ltr">{r.source}</span>;
       case 'message': return <span dir="auto" title={r.message}>{r.message}</span>;
@@ -178,7 +178,7 @@ export function SystemLog() {
   const doExport = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([systemLogCsv(q.items)], { type: 'text/csv;charset=utf-8' }));
-    a.download = `system-log-${tripoliStamp(new Date().toISOString()).slice(0, 10)}.csv`;
+    a.download = `system-log-${region1Stamp(new Date().toISOString()).slice(0, 10)}.csv`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     toast(t('syslog.exported'));

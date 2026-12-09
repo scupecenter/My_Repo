@@ -33,7 +33,7 @@ describe('attachParentOrds', () => {
 
 describe('cellInput with dependent options', () => {
   it('keeps the parent code of each option', () => {
-    const opts = [{ value: 'TIP', label_en: 'Tripoli', label_ar: null, parent: 'WEST' }, { value: 'BNG', label_en: 'Benghazi', label_ar: null, parent: 'EAST' }];
+    const opts = [{ value: 'TIP', label_en: 'Region 1', label_ar: null, parent: 'WEST' }, { value: 'BNG', label_en: 'Region 5', label_ar: null, parent: 'EAST' }];
     expect(cellInput('v:city', 'list', null, opts)).toEqual({ input_type: 'list', options: opts });
   });
 });

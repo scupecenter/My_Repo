@@ -13,7 +13,7 @@ function renderPalette() {
 describe('siteIdTokens', () => {
   it('reads a list of Site IDs and leaves ordinary text alone', () => {
     expect(siteIdTokens('TR-101\nBN-205, tr-101 ZW-9')).toEqual(['TR-101', 'BN-205', 'ZW-9']);
-    expect(siteIdTokens('Tripoli site')).toBeNull();
+    expect(siteIdTokens('Region 1 site')).toBeNull();
     expect(siteIdTokens('TR-101')).toBeNull();
   });
 });

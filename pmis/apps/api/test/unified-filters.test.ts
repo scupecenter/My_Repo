@@ -168,10 +168,10 @@ describe("enum value lists on GET /saved-views/filter-fields", () => {
     expect([...cat.values()].every((f) => f.group?.key)).toBe(true);
   });
 
-  it("limits the values to the regions of the caller: a Tripoli reader never sees a Benghazi value", async () => {
-    const tripoli = await actor(app, db, { regions: [1], grants: SITES_VIEW });
+  it("limits the values to the regions of the caller: a Region 1 reader never sees a Region 5 value", async () => {
+    const region1 = await actor(app, db, { regions: [1], grants: SITES_VIEW });
     for (const screen of ["sites", "site-master-master", "site-master-cw"]) {
-      const cat = await catalogue(tripoli, screen);
+      const cat = await catalogue(region1, screen);
       const values = cat
         .get("sub_region")!
         .options!.map((o) => o.value)
@@ -181,10 +181,10 @@ describe("enum value lists on GET /saved-views/filter-fields", () => {
         .get("delivery_batch")!
         .options!.map((o) => o.value)
         .filter((v) => v.includes(TAG));
-      expect(batches, screen).toEqual([`Batch-${TAG}`]); // tri1 holds it; zaw (Zawia) is not visible
+      expect(batches, screen).toEqual([`Batch-${TAG}`]); // tri1 holds it; zaw (Region 4) is not visible
     }
-    const zawia = await actor(app, db, { regions: [4], grants: SITES_VIEW });
-    const cat = await catalogue(zawia, "sites");
+    const region4 = await actor(app, db, { regions: [4], grants: SITES_VIEW });
+    const cat = await catalogue(region4, "sites");
     expect(
       cat
         .get("sub_region")!
@@ -532,7 +532,7 @@ describe("GET /site-master/{menu}/rows with a filter on Master columns", () => {
     expect(
       await rowCodes(a, "master", only(cond(key, "is", `Nothing-${TAG}`))),
     ).toEqual([]);
-    // (the enum column is v1) OR (the site is in Zawia)
+    // (the enum column is v1) OR (the site is in Region 4)
     const group: Tree = {
       op: "or",
       items: [cond(key, "is", v1), cond("region_id", "is", "4")],
@@ -544,7 +544,7 @@ describe("GET /site-master/{menu}/rows with a filter on Master columns", () => {
 
   it("keeps every earlier tree working on the menu rows (the sites fields), and the region scope of the caller", async () => {
     const all = await actor(app, db, { regions: null, grants: SITES_VIEW });
-    const tripoli = await actor(app, db, { regions: [1], grants: SITES_VIEW });
+    const region1 = await actor(app, db, { regions: [1], grants: SITES_VIEW });
     const tree = mine({
       op: "or",
       items: [
@@ -553,7 +553,7 @@ describe("GET /site-master/{menu}/rows with a filter on Master columns", () => {
       ],
     });
     expect(await rowCodes(all, "master", tree)).toEqual(sorted(tri2, zaw, ben));
-    expect(await rowCodes(tripoli, "master", tree)).toEqual(sorted(tri2));
+    expect(await rowCodes(region1, "master", tree)).toEqual(sorted(tri2));
     expect(
       await rowCodes(all, "cw", mine(cond("sub_region", "is", `SRB-${TAG}`))),
     ).toEqual(sorted(ben));
@@ -588,7 +588,7 @@ describe("GET /dashboard and the dashboard endpoints narrowed by filter", () => 
 
   it("keeps only the matching sites in the headline, says it is not project wide, and only narrows the caller's regions", async () => {
     const all = await actor(app, db, { regions: null, grants: DASH_VIEW });
-    const tripoli = await actor(app, db, { regions: [1], grants: DASH_VIEW });
+    const region1 = await actor(app, db, { regions: [1], grants: DASH_VIEW });
     const plain = await get(all, "/dashboard");
     expect(plain.meta.project_wide).toBe(true);
     const everything = await get(all, "/dashboard", mine());
@@ -611,7 +611,7 @@ describe("GET /dashboard and the dashboard endpoints narrowed by filter", () => 
         ],
       }),
     );
-    expect(group.headline.sites_total).toBe(3); // tri1, tri2 (SRA) and ben (Benghazi)
+    expect(group.headline.sites_total).toBe(3); // tri1, tri2 (SRA) and ben (Region 5)
     const narrow = await get(
       all,
       "/dashboard",
@@ -630,12 +630,12 @@ describe("GET /dashboard and the dashboard endpoints narrowed by filter", () => 
       mine(cond("site_code", "is", `NO-SUCH-${TAG}`)),
     );
     expect(nobody.headline.sites_total).toBe(0);
-    // a Tripoli caller never gets more than Tripoli, whatever the tree asks for
+    // a Region 1 caller never gets more than Region 1, whatever the tree asks for
     expect(
-      (await get(tripoli, "/dashboard", mine())).headline.sites_total,
+      (await get(region1, "/dashboard", mine())).headline.sites_total,
     ).toBe(2);
     expect(
-      (await get(tripoli, "/dashboard", mine(cond("region_id", "is", "5"))))
+      (await get(region1, "/dashboard", mine(cond("region_id", "is", "5"))))
         .headline.sites_total,
     ).toBe(0);
   });

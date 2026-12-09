@@ -10,7 +10,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },
   'sla/rules': { en: 'Task due dates and late flags on My Work, the site task list, the dashboard SLA card and the SLA reports.', ar: 'مواعيد استحقاق المهام وعلامات التأخر في عملي وقائمة مهام الموقع وبطاقة SLA في لوحة المعلومات وتقارير SLA.', to: '/dashboard' },
-  'sla/calendar': { en: 'Working days and holidays used when SLA clocks count time, and the delay periods on the dashboard.', ar: 'أيام العمل والعطل التي تحسبها ساعات SLA وفترات التأخير في لوحة المعلومات.' },
+  'sla/calendar': { en: 'Working days and holidays used when SLA clocks count time, and the delay periods on the dashboard.', ar: 'أيام العمل والعطل التي تحمنطقة 7 ساعات SLA وفترات التأخير في لوحة المعلومات.' },
   'sla/weights': { en: 'Progress percentages of sites and the dashboard progress, S-curve and Project Status figures.', ar: 'نسب تقدم المواقع وأرقام التقدم ومنحنى S وحالة المشروع في لوحة المعلومات.', to: '/dashboard' },
   'sla/scope-flags': { en: 'The scope flags a scenario rule reads on a site, the site Scope columns and the scenario resolver.', ar: 'أعلام النطاق التي تقرأها قاعدة السيناريو على الموقع وأعمدة النطاق في الموقع ومحلل السيناريو.' },
   'workflow/editor': { en: 'The stages and tasks every site follows, the site task list, the task board and the approval steps.', ar: 'مراحل ومهام كل موقع وقائمة مهام الموقع ولوحة المهام وخطوات الاعتماد.' },

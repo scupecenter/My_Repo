@@ -68,8 +68,8 @@ describe('Finance hub landing', () => {
     await signIn('pm');
     useSummary(full);
     useOutstanding({ currency: 'LYD', rows: [
-      { custodian_user_id: 'u1', custodian_name: 'Mona Ali', site_id: 's1', site_code: 'TRP-001', site_name: 'Tripoli Tower', site_name_ar: 'برج طرابلس', open_count: 2, open_amount: 3400 },
-      { custodian_user_id: 'u2', custodian_name: 'Omar Saed', site_id: 's2', site_code: 'BEN-004', site_name: 'Benghazi Hub', site_name_ar: null, open_count: 1, open_amount: null },
+      { custodian_user_id: 'u1', custodian_name: 'Mona Ali', site_id: 's1', site_code: 'TRP-001', site_name: 'Region 1 Tower', site_name_ar: 'برج منطقة 1', open_count: 2, open_amount: 3400 },
+      { custodian_user_id: 'u2', custodian_name: 'Omar Saed', site_id: 's2', site_code: 'BEN-004', site_name: 'Region 5 Hub', site_name_ar: null, open_count: 1, open_amount: null },
     ] });
     renderApp(<Routed />, { route: '/finance-hub' });
     expect(await screen.findByTestId('fh-card-outstanding')).toBeInTheDocument();

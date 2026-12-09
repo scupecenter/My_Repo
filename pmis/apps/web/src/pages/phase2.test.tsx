@@ -210,7 +210,7 @@ describe('Responsibility Matrix', () => {
     expect(item).toHaveTextContent('L1');
     const cellId = item.getAttribute('data-testid')!.replace('matrix-override-', '');
     await u.click(within(item).getByTestId(`matrix-override-delete-${cellId}`));
-    await u.type(await screen.findByTestId('matrix-override-reason'), 'Zawia follows the default');
+    await u.type(await screen.findByTestId('matrix-override-reason'), 'Region 4 follows the default');
     await u.click(screen.getByTestId('matrix-override-confirm'));
     await waitFor(() => expect(screen.getByTestId('matrix-overrides-empty')).toBeInTheDocument());
     const cw = (await api.get<{ stages: { code: string; cells: { level: number; region_id?: number | null }[] }[] }>('/matrix', { query: { region_id: 4 } })).stages.find((x) => x.code === 'cw')!;

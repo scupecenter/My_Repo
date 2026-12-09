@@ -30,7 +30,7 @@ const assignBody = (s: Setup, users: TestUser[], extra: Record<string, unknown> 
   user_ids: users.map((u) => u.id),
   role_ids: [s.role],
   defaults: { permission_level: 'entry', region_ids: [1], module_keys: ['sites'], profile_ids: [s.profile], ...extra },
-  reason: 'Tripoli site engineers',
+  reason: 'Region 1 site engineers',
 });
 
 describe('POST /assignments/bulk-assign', () => {
@@ -240,7 +240,7 @@ describe('a pending person becomes usable with the first assignment (ADR 0002 se
     expect(regions.body.items.filter((r: { visible: boolean }) => r.visible).map((r: { id: number }) => r.id)).toEqual([1, 3]);
   });
 
-  it('scopes never cross: sites in Tripoli plus warehouse in Benghazi gives exactly those two', async () => {
+  it('scopes never cross: sites in Region 1 plus warehouse in Region 5 gives exactly those two', async () => {
     const s = await setup();
     const person = await pending();
     const personApi = await loggedIn(app, person);

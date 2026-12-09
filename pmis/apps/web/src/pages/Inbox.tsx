@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { useBulkConfirm } from '@/components/BulkConfirm';
 import { byPriority, INBOX_TABS, inTab, isPriority, type InboxTab } from '@/lib/inboxPriority';
@@ -28,7 +28,7 @@ function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | n
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState('');
-  const today = tripoliToday();
+  const today = region1Today();
   const pick = (until: string | null) => { setOpen(false); onPick(until); };
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -89,7 +89,7 @@ export function Inbox() {
   const taskId = sp.get('task');
   const fail = (e: unknown) => toast(errText(e, t), 'err');
 
-  const today = tripoliToday();
+  const today = region1Today();
   const later = (n: Notification) => ops.snooze.mutate({ id: n.id, until: snoozeDate(tri.later, today) }, { onSuccess: () => toast(t('inbox.later_ok')), onError: fail });
   const done = (n: Notification) => { if (!n.read_at) ops.mark.mutate({ id: n.id, read: true }, { onError: fail }); };
   const flip = (id: string) => setPicked((c) => { const x = new Set(c); if (x.has(id)) x.delete(id); else x.add(id); return x; });

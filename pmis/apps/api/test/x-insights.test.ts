@@ -10,7 +10,7 @@ import { Actor, actor, addAssignment, makeSite, makeTask, newRole, plainAdmin, s
 /**
  * X4 time in state, X5 workload and X6 blocked-by: region and module leaks, permission-denied cases, and figures from fixtures with fixed dates
  * (the audit rows are written with explicit timestamps in February 2026, so no figure depends on today's date, the weekday or the collation).
- * Region 7 (Sebha) and region 6 (GM) for sites; the task code B9 (it has an SLA rule, and no other test of this file makes one) for the workload cells in region 7.
+ * Region 7 (Region 7) and region 6 (GM) for sites; the task code B9 (it has an SLA rule, and no other test of this file makes one) for the workload cells in region 7.
  */
 const R7 = 7;
 const R6 = 6;

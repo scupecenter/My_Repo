@@ -7,7 +7,7 @@ import { useAddManualValue, useManualItems, useSetManualPlan, type ManualItem, t
 import { errText } from '@/components/FormDialog';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
 
 /**
@@ -18,7 +18,7 @@ function AddValue({ item, onDone, openFrom, canCorrect }: { item: ManualItem; on
   const { t } = useTranslation();
   const toast = useToast();
   const add = useAddManualValue();
-  const today = tripoliToday();
+  const today = region1Today();
   const [value, setValue] = useState('');
   const [date, setDate] = useState(today);
   const [reason, setReason] = useState('');

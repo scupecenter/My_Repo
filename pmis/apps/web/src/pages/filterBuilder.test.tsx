@@ -93,7 +93,7 @@ describe('unified filter', () => {
     const u = userEvent.setup();
     const t: FilterTree = { op: 'and', items: [{ field: 'delivery_batch', operator: 'in', value: ['B3'] }, { field: 'region_id', operator: 'in', value: ['1'] }] };
     renderApp(<Sites />, { route: `/sites?layout=list&${tree(t)}` });
-    expect(await screen.findByTestId('filter-chip-1')).toHaveTextContent('Region: Tripoli');
+    expect(await screen.findByTestId('filter-chip-1')).toHaveTextContent('Region: Region 1');
     await u.click(screen.getByTestId('filter-chip-remove-1'));
     await waitFor(() => expect(last(seen)).toEqual({ op: 'and', items: [{ field: 'delivery_batch', operator: 'in', value: ['B3'] }] }));
     expect(screen.queryByTestId('filter-chip-1')).toBeNull();

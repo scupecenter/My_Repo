@@ -240,11 +240,11 @@ describe('POST /me/notify-admins', () => {
     const pending = await makeUser(db, { status: 'pending_assignment' });
     const api = await loggedIn(app, pending);
     expect((await api.call('get', '/users')).body.code).toBe('pending_assignment');
-    const res = await api.call('post', '/me/notify-admins', { message: 'Please assign me to CW Tripoli.\nThanks' });
+    const res = await api.call('post', '/me/notify-admins', { message: 'Please assign me to CW Region 1.\nThanks' });
     expect(res.status).toBe(202);
     const notes = await db.query("SELECT body, link FROM notifications WHERE user_id = $1 AND kind = 'assignment_request' AND link = $2", [admin.id, `/admin/users/${pending.id}`]);
     expect(notes.rowCount).toBe(1);
-    expect(notes.rows[0].body).toContain('Please assign me to CW Tripoli.');
+    expect(notes.rows[0].body).toContain('Please assign me to CW Region 1.');
     const mail = await db.query("SELECT 1 FROM mail_outbox WHERE kind = 'identity.assignment_request' AND to_address = $1", [admin.email]);
     expect(mail.rowCount).toBe(1);
     const audit = await db.query("SELECT actor_id, after FROM audit_log WHERE action = 'admins_notified' AND entity_id = $1", [pending.id]);

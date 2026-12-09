@@ -24,7 +24,7 @@ const me = () => viewer()!;
 const shareScope = (): 'none' | 'limited' | 'all' => (['pm', 'reviewer'].includes(me().key) ? 'all' : 'none');
 const isManager = () => me().key === 'pm';
 const nonEmpty = (a?: SavedViewAudience) => !!a && (!!a.everyone || !!a.role_ids?.length || !!a.group_ids?.length || !!a.user_ids?.length || !!a.region_ids?.length);
-const REGION_NAMES = ['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha'];
+const REGION_NAMES = ['Region 1', 'Middle', 'WM', 'Region 4', 'Region 5', 'GM', 'Region 7'];
 const myId = () => uid(me().employee_id ?? '9999');
 const now = () => new Date().toISOString();
 const invalid = (path: string, code = 'invalid') => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code, message: code }] });

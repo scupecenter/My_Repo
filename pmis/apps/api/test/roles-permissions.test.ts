@@ -36,7 +36,7 @@ describe('GET /regions', () => {
     const res = await api.call('get', '/regions');
     expect(res.status).toBe(200);
     expect(res.body.items.map((r: { id: number; code: string }) => [r.id, r.code])).toEqual([
-      [1, 'Tripoli'], [2, 'Middle'], [3, 'WM'], [4, 'Zawia'], [5, 'Benghazi'], [6, 'GM'], [7, 'Sebha'],
+      [1, 'Region 1'], [2, 'Middle'], [3, 'WM'], [4, 'Region 4'], [5, 'Region 5'], [6, 'GM'], [7, 'Region 7'],
     ]);
     expect(res.body.items.every((r: { visible: boolean; name_en: string }) => r.visible && r.name_en.length > 0)).toBe(true);
 
@@ -46,7 +46,7 @@ describe('GET /regions', () => {
       INSERT INTO user_role_assignment_regions SELECT a.id, r FROM a, unnest(ARRAY[5, 7]) r`, [person.id, role]);
     await db.query("UPDATE users SET status = 'active' WHERE id = $1", [person.id]);
     const limited = await (await loggedIn(app, person)).call('get', '/regions');
-    expect(limited.body.items.filter((r: { visible: boolean }) => r.visible).map((r: { code: string }) => r.code)).toEqual(['Benghazi', 'Sebha']);
+    expect(limited.body.items.filter((r: { visible: boolean }) => r.visible).map((r: { code: string }) => r.code)).toEqual(['Region 5', 'Region 7']);
     expect(limited.body.items).toHaveLength(7);
   });
 

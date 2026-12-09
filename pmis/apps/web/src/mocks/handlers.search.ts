@@ -7,9 +7,9 @@ const B = API_BASE;
 interface MockRecord { type: 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors'; id: string; title: string; subtitle: string | null; region_id: number | null; href: string }
 
 const RECORDS: MockRecord[] = [
-  { type: 'sites', id: '60000000-0000-4000-8000-000000000001', title: 'TR-101 - Tripoli test site one - موقع طرابلس التجريبي الأول', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-000000000001' },
-  { type: 'sites', id: '60000000-0000-4000-8000-0000000000f1', title: 'TR-102 - Tripoli test site duplicate', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-0000000000f1' },
-  { type: 'sites', id: '60000000-0000-4000-8000-000000000002', title: 'BN-205 - Benghazi test site', subtitle: null, region_id: 5, href: '/sites/60000000-0000-4000-8000-000000000002' },
+  { type: 'sites', id: '60000000-0000-4000-8000-000000000001', title: 'TR-101 - Region 1 test site one - موقع منطقة 1 التجريبي الأول', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-000000000001' },
+  { type: 'sites', id: '60000000-0000-4000-8000-0000000000f1', title: 'TR-102 - Region 1 test site duplicate', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-0000000000f1' },
+  { type: 'sites', id: '60000000-0000-4000-8000-000000000002', title: 'BN-205 - Region 5 test site', subtitle: null, region_id: 5, href: '/sites/60000000-0000-4000-8000-000000000002' },
   { type: 'registers', id: '60000000-0000-4000-8000-000000000003', title: 'PR-TEST-1 synthetic procurement line', subtitle: 'Procurement (PR/PO/WO)', region_id: 1, href: '/registers/procurement' },
   { type: 'documents', id: '60000000-0000-4000-8000-000000000004', title: 'A2_TSSR_TR-101.pdf', subtitle: 'TR-101', region_id: 1, href: '/sites/60000000-0000-4000-8000-000000000001' },
   { type: 'meetings', id: '60000000-0000-4000-8000-000000000005', title: 'Weekly coordination meeting', subtitle: '2026-11-10', region_id: null, href: '/registers/meetings' },

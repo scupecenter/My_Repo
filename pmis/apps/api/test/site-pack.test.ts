@@ -12,13 +12,13 @@ import { MasterExportService } from '../src/exports/master-export.service';
 const TAG = randomBytes(3).toString('hex').toUpperCase();
 let app: NestExpressApplication;
 let db: PgClient;
-let sebha: Site, other: Site, gm: Site;
+let region7: Site, other: Site, gm: Site;
 const EXPORTER: [string, string][] = [['sites', 'view'], ['sites', 'export']];
 
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  sebha = await makeSite(db, 7, { prefix: `SP${TAG}S` });
+  region7 = await makeSite(db, 7, { prefix: `SP${TAG}S` });
   other = await makeSite(db, 7, { prefix: `SP${TAG}T` });
   gm = await makeSite(db, 6, { prefix: `SP${TAG}G` });
 });
@@ -41,12 +41,12 @@ async function finished(api: Api, id: string): Promise<Record<string, any>> {
 describe('POST /exports/master with site_pack', () => {
   it('writes a zip of the site: the parts the caller may export, a README, only that site', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
-    const start = await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id } });
+    const start = await a.api.call('post', '/exports/master', { site_pack: { site_id: region7.id } });
     expect(start.status).toBe(202);
     const done = await finished(a.api, start.body.id);
     expect(done.status).toBe('done');
     expect(done.kind).toBe('site_pack');
-    expect(done.site_id).toBe(sebha.id);
+    expect(done.site_id).toBe(region7.id);
     const res = await a.api.call('get', `/exports/master/${start.body.id}/download`).buffer(true).parse((r, cb) => {
       const chunks: Buffer[] = [];
       r.on('data', (c: Buffer) => chunks.push(c));
@@ -57,12 +57,12 @@ describe('POST /exports/master with site_pack', () => {
     expect(res.headers['content-disposition']).toContain('.zip');
     const files = unzipSync(new Uint8Array(res.body as Buffer));
     expect(Object.keys(files).sort()).toEqual(['README.txt', 'milestones.xlsx', 'sites.xlsx', 'tasks.xlsx']);
-    expect(strFromU8(files['README.txt']!)).toContain(sebha.code);
+    expect(strFromU8(files['README.txt']!)).toContain(region7.code);
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(Buffer.from(files['sites.xlsx']!) as unknown as ExcelJS.Buffer);
     const codes: string[] = [];
     book.worksheets[0]!.eachRow((row) => row.eachCell((cell) => { const v = cell.value; if (typeof v === 'string' && v.startsWith(`SP${TAG}`) && !codes.includes(v)) codes.push(v); })); // the column of the site code depends on the columns the caller may export
-    expect(codes).toEqual([sebha.code]);
+    expect(codes).toEqual([region7.code]);
   });
 
   it('is refused for a site outside the export region, for a caller without the export grant, and for an unknown site', async () => {
@@ -75,8 +75,8 @@ describe('POST /exports/master with site_pack', () => {
 
   it('refuses the site pack together with parts, a view or regions, and a part the caller may not export', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
-    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id }, parts: ['sites'] })).status).toBe(422);
-    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id, parts: ['gecol'] } })).status).toBe(403);
+    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: region7.id }, parts: ['sites'] })).status).toBe(422);
+    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: region7.id, parts: ['gecol'] } })).status).toBe(403);
   });
 
   it('audits the start with the site id', async () => {

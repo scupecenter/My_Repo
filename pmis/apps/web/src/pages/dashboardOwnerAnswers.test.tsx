@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { DelayPeriodsPanel } from '@/components/DelayPeriods';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { Dashboard } from './Dashboard';
 import { ManualItems } from './ManualItems';
 
@@ -83,7 +83,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     await u.type(within(form).getByTestId('manual-reason'), 'half of the courses given');
     expect(within(form).getByTestId('manual-save')).toBeDisabled(); // Q176: the source is required
     await u.type(within(form).getByTestId('manual-source'), 'training log');
-    expect(within(form).getByTestId('manual-date')).toHaveValue(tripoliToday());
+    expect(within(form).getByTestId('manual-date')).toHaveValue(region1Today());
     await u.click(within(form).getByTestId('manual-save'));
     expect(await screen.findByText('The value was saved.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('manual-current-8.1')).toHaveTextContent('50%'));

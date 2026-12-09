@@ -20,9 +20,9 @@ let db: PgClient;
 let fx: Fix;
 let admin: Actor;
 let pm: Actor;        // the seeded role PM on an all-regions assignment, without the historical-correction right
-let tripoli: Actor;   // views the dashboard in Tripoli
-let l1: Actor;        // L1 (entry) of B8 in Tripoli
-let reviewer: Actor;  // L2 of B8 in Tripoli
+let region1: Actor;   // views the dashboard in Region 1
+let l1: Actor;        // L1 (entry) of B8 in Region 1
+let reviewer: Actor;  // L2 of B8 in Region 1
 let exporter: Actor;
 let t1b8: string;
 let b1b8: string;
@@ -52,7 +52,7 @@ beforeAll(async () => {
   pm = await actor(app, db, { regions: null, grants: view });
   const pmRole = (await q<{ id: string }>(db, `SELECT id FROM roles WHERE code = 'PM'`))[0]!.id;
   await addAssignment(db, pm.user.id, { roleId: pmRole, level: 'view', regions: null, grants: view });
-  tripoli = await actor(app, db, { regions: [1], grants: view });
+  region1 = await actor(app, db, { regions: [1], grants: view });
   l1 = await actor(app, db, { regions: [1], level: 'entry', grants: view });
   reviewer = await actor(app, db, { regions: [1], level: 'approve', grants: [...view, ['sites', 'approve']] });
   exporter = await actor(app, db, { regions: null, grants: [...view, ['dashboard', 'export'], ['issues', 'view']] });
@@ -81,14 +81,14 @@ describe('D16: the draft label sits on the health factors not yet approved', () 
 // ---------------------------------------------------------------------------------------------------------------------------- Q116
 describe('Q116: the pipeline style is a setting, A by default', () => {
   it('is A; only an admin (or dashboard administer) changes it, with a reason, audited', async () => {
-    expect((await get(tripoli)).meta.pipeline_variant).toBe('A');
-    expect((await tripoli.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'B', reason: 'I like it' })).status).toBe(403);
+    expect((await get(region1)).meta.pipeline_variant).toBe('A');
+    expect((await region1.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'B', reason: 'I like it' })).status).toBe(403);
     expect((await admin.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'C', reason: 'no such' })).status).toBe(422);
     expect((await admin.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'B' })).status).toBe(422);
     const r = await admin.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'B', reason: 'the owner picked the flat track' });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body).toEqual({ variant: 'B' });
-    expect((await get(tripoli)).meta.pipeline_variant).toBe('B');
+    expect((await get(region1)).meta.pipeline_variant).toBe('B');
     const audit = await q<{ before: J; after: J; reason: string }>(db, `SELECT before, after, reason FROM audit_log WHERE action = 'settings.updated' AND entity_id = 'dashboard.pipeline_variant'`);
     expect(audit).toEqual([{ before: { value: 'A' }, after: { value: 'B' }, reason: 'the owner picked the flat track' }]);
     expect((await admin.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'A', reason: 'back to the default' })).status).toBe(200);
@@ -103,17 +103,17 @@ describe('Q349: the site page follows the same pipeline setting as the dashboard
       expect(r.status, JSON.stringify(r.body)).toBe(200);
       return r.body;
     };
-    expect((await site(tripoli)).pipeline_variant).toBe('A');
+    expect((await site(region1)).pipeline_variant).toBe('A');
     expect((await admin.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'B', reason: 'the owner picked the flat track' })).status).toBe(200);
-    expect((await site(tripoli)).pipeline_variant).toBe('B');
+    expect((await site(region1)).pipeline_variant).toBe('B');
     expect((await site(admin)).pipeline_variant).toBe('B');
-    expect((await get(tripoli)).meta.pipeline_variant).toBe('B');
+    expect((await get(region1)).meta.pipeline_variant).toBe('B');
     // nobody but the admin path changes it; a site of another region stays invisible (404) whatever the setting
-    expect((await tripoli.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'A', reason: 'I do not like it' })).status).toBe(403);
-    expect((await site(tripoli)).pipeline_variant).toBe('B');
-    expect((await tripoli.api.call('get', `/sites/${fx.site.B1!.id}`)).status).toBe(404);
+    expect((await region1.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'A', reason: 'I do not like it' })).status).toBe(403);
+    expect((await site(region1)).pipeline_variant).toBe('B');
+    expect((await region1.api.call('get', `/sites/${fx.site.B1!.id}`)).status).toBe(404);
     expect((await admin.api.call('put', `${DASH}/pipeline-variant`).send({ variant: 'A', reason: 'back to the default' })).status).toBe(200);
-    expect((await site(tripoli)).pipeline_variant).toBe('A');
+    expect((await site(region1)).pipeline_variant).toBe('A');
   });
 });
 
@@ -170,8 +170,8 @@ describe('Q175: a manual central value counts in the project-wide figure only', 
   });
 
   it('leaves it out of a region, a site and the region rows, and shows it on a separate central line', async () => {
-    const d = await get(tripoli);
-    // the 0039 Tripoli figure: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695
+    const d = await get(region1);
+    // the 0039 Region 1 figure: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.meta.central_items_hidden).toBe(14);
     expect(item(d, '8.1')).toMatchObject({ measured: false, reason: 'central_hidden', manual: null });
@@ -220,7 +220,7 @@ describe('Q177: plans of the manual items and the progress vs plan index', () =>
     await bad({ points: [{ date: '2026-01-01', planned_pct: 10 }], target_date: target, reason: 'both', source: 'plan' });
     await bad({ target_date: target, reason: 'no source' });
     await bad({ points: [{ date: '2026-01-01', planned_pct: 101 }], reason: 'too much', source: 'plan' });
-    expect((await tripoli.api.call('post', `${MANUAL}/8.1/plan`).send({ target_date: target, reason: 'not mine', source: 'plan' })).status).toBe(403);
+    expect((await region1.api.call('post', `${MANUAL}/8.1/plan`).send({ target_date: target, reason: 'not mine', source: 'plan' })).status).toBe(403);
     expect((await pm.api.call('post', `${MANUAL}/4.1/plan`).send({ target_date: target, reason: 'task item', source: 'plan' })).status).toBe(422);
     const r = await pm.api.call('post', `${MANUAL}/8.1/plan`).send({ start_date: start, target_date: target, reason: 'approved training plan', source: 'vendor contract annex' });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
@@ -232,7 +232,7 @@ describe('Q177: plans of the manual items and the progress vs plan index', () =>
     // index 13 / 33.25 = 0.391; covered weight 12 + 20 + 2.5 = 34.5: coverage 34.5 / 87 = 39.655%, actual 13 / 34.5 = 37.681%, planned 33.25 / 34.5 = 96.377%
     expect(d.headline.project_status.partial_index).toMatchObject({ value: 0.391, coverage_pct: 39.655, actual_pct: 37.681, planned_pct: 96.377 });
     expect(d.headline.project_status.manual_items_planned).toBe(1);
-    const list = (await tripoli.api.call('get', MANUAL)).body;
+    const list = (await region1.api.call('get', MANUAL)).body;
     expect(list.items.find((i: J) => i.item_code === '8.1').plan).toMatchObject({ version: 1, planned_pct_today: 50, source: 'vendor contract annex' });
     expect(list.without_plan).toBe(13);
     const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'project_status.manual_plan_set' AND entity_id = '8.1'`);
@@ -336,8 +336,8 @@ describe('Q182, Q184: a period is proposed, then decided by somebody else', () =
   it('L1 proposes (no effect yet) but does not decide; the approval of a contractor period needs its named party', async () => {
     expect((await periods(l1, t1b8)).body).toMatchObject({ can_propose: true, can_decide: false, can_edit: false });
     expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_propose: true, can_decide: true });
-    expect((await periods(tripoli, t1b8)).body).toMatchObject({ can_propose: false, can_decide: false });
-    expect((await propose(tripoli, t1b8, { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'not my task' })).status).toBe(403);
+    expect((await periods(region1, t1b8)).body).toMatchObject({ can_propose: false, can_decide: false });
+    expect((await propose(region1, t1b8, { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'not my task' })).status).toBe(403);
     // 20 to 11 days ago: the days 20 to 16 are under the T1 suspension, so the period can cover the days 15 to 11 only
     const r = await propose(l1, t1b8, { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'contractor', reason: 'crew not on site', evidence: 'site diary p. 12' });
     expect(r.status, JSON.stringify(r.body)).toBe(201);

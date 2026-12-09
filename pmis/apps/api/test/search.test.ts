@@ -47,7 +47,7 @@ describe('matchRanges (the highlight rule)', () => {
 
   it('returns nothing for a term that is only tashkeel or an unmatched text', () => {
     expect(matchRanges('مدينة', 'ً')).toEqual([]);
-    expect(matchRanges('Tripoli', 'benghazi')).toEqual([]);
+    expect(matchRanges('Region 1', 'region5')).toEqual([]);
   });
 });
 

@@ -8,7 +8,7 @@ import { cellOf, downloadTemplate, fillTemplate, load, uploadFile } from './tpl-
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0070 (G1, Q460): site creation, manual and bulk, both ending at L2; the load fixes G8 and G9. Region 7 (Sebha) is the working region and region 6
+ * Migration 0070 (G1, Q460): site creation, manual and bulk, both ending at L2; the load fixes G8 and G9. Region 7 (Region 7) is the working region and region 6
  * (GM) the "other" region: no other suite sets cells of the Matrix row `site_creation` there. Every Site ID of a test is new (a random prefix), and a Site ID
  * is never reused, so the tests never collide with each other or with a second run.
  */
@@ -240,10 +240,10 @@ describe('validation (field errors in the usual problem format)', () => {
   });
 
   it('resolves a region alias, and refuses an unknown region', async () => {
-    const alias = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'Sebha Area' }));
+    const alias = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'Region 7 Area' }));
     expect(alias.status).toBe(201);
     expect(alias.body.region_id).toBe(R);
-    const arabic = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'سبها' }));
+    const arabic = await l1.api.call('post', '/sites', input({ region_id: undefined, region: 'منطقة 7' }));
     expect(arabic.status).toBe(201);
     // the generic names of migration 0948 resolve through the aliases too
     for (const nm of ['Region 7', 'منطقة 7']) {
@@ -256,7 +256,7 @@ describe('validation (field errors in the usual problem format)', () => {
     expect(unknown.body.errors).toEqual([expect.objectContaining({ path: '/region', code: 'unknown_region' })]);
     const none = await l1.api.call('post', '/sites', input({ region_id: undefined }));
     expect(none.body.errors).toEqual([expect.objectContaining({ path: '/region', code: 'required' })]);
-    const clash = await l1.api.call('post', '/sites', input({ region_id: OTHER, region: 'Sebha' }));
+    const clash = await l1.api.call('post', '/sites', input({ region_id: OTHER, region: 'Region 7' }));
     expect(clash.body.errors).toEqual([expect.objectContaining({ path: '/region', code: 'region_mismatch' })]);
   });
 
@@ -421,12 +421,12 @@ describe('the bulk way: the approved template "New sites"', () => {
   it('stages a file: valid rows, a duplicate Site ID, an unknown region, a Cancelled row; the preview shows each row; nothing is a site yet', async () => {
     const a = code(), b = code(), c = code(), dupIn = code(), existing = (await createSite()).code;
     const file = await fillTemplate((await downloadTemplate(l1.api, 'TPL-NEW-SITES')).buffer, [
-      { 'Site ID': a, Region: 'Sebha Area', 'Site Name (EN)': 'Bulk A', 'Site Name (AR)': 'موقع أ', 'Delivery Scenario': 'New Build', Cluster: `CLB-${TAG}`, 'Tower Erection': 'Yes', Latitude: 27.04, Longitude: 14.43 },
-      { 'Site ID': b, Region: 'Sebha', 'Site Name (EN)': 'Bulk B', 'Delivery Scenario': 'Expansion', 'RF Survey Date': new Date('2026-03-02T00:00:00.000Z'), Latitude: 27.04, Longitude: 14.43 },
-      { 'Site ID': c, Region: 'Sebha', 'Site Name (EN)': 'Bulk C (cancelled)', 'Delivery Scenario': 'New Build', 'Overall Status': 'Cancelled', Latitude: 27.04, Longitude: 14.43 },
-      { 'Site ID': existing, Region: 'Sebha', 'Site Name (EN)': 'Dup of a site', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': a, Region: 'Region 7 Area', 'Site Name (EN)': 'Bulk A', 'Site Name (AR)': 'موقع أ', 'Delivery Scenario': 'New Build', Cluster: `CLB-${TAG}`, 'Tower Erection': 'Yes', Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': b, Region: 'Region 7', 'Site Name (EN)': 'Bulk B', 'Delivery Scenario': 'Expansion', 'RF Survey Date': new Date('2026-03-02T00:00:00.000Z'), Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': c, Region: 'Region 7', 'Site Name (EN)': 'Bulk C (cancelled)', 'Delivery Scenario': 'New Build', 'Overall Status': 'Cancelled', Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': existing, Region: 'Region 7', 'Site Name (EN)': 'Dup of a site', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 },
       { 'Site ID': dupIn, Region: 'Atlantis', 'Site Name (EN)': 'Bad region', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 },
-      { 'Site ID': a, Region: 'Sebha', 'Site Name (EN)': 'Same as row 1', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': a, Region: 'Region 7', 'Site Name (EN)': 'Same as row 1', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 },
     ]);
     const up = await uploadFile(l1.api, file);
     expect(up.status).toBe(202);
@@ -444,10 +444,10 @@ describe('the bulk way: the approved template "New sites"', () => {
   it('sends a batch, L2 approves one row, then the rest at once; a return needs a note; the cancelled row is cancelled; step-up and rights are checked', async () => {
     const [a, b, c, d] = [code(), code(), code(), code()];
     const file = await fillTemplate((await downloadTemplate(l1.api, 'TPL-NEW-SITES')).buffer, [
-      { 'Site ID': a, Region: 'Sebha', 'Site Name (EN)': 'Bulk A', 'Site Name (AR)': 'موقع أ', 'Delivery Scenario': 'New Build', Cluster: `CLB2-${TAG}`, Latitude: 27.04, Longitude: 14.43 },
-      { 'Site ID': b, Region: 'Sebha', 'Site Name (EN)': 'Bulk B', 'Delivery Scenario': 'Hot Swap', Latitude: 27.04, Longitude: 14.43 },
-      { 'Site ID': c, Region: 'Sebha', 'Site Name (EN)': 'Bulk C', 'Delivery Scenario': 'New Build', 'Overall Status': 'Cancelled', Latitude: 27.04, Longitude: 14.43 },
-      { 'Site ID': d, Region: 'Sebha', 'Site Name (EN)': 'Bulk D', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': a, Region: 'Region 7', 'Site Name (EN)': 'Bulk A', 'Site Name (AR)': 'موقع أ', 'Delivery Scenario': 'New Build', Cluster: `CLB2-${TAG}`, Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': b, Region: 'Region 7', 'Site Name (EN)': 'Bulk B', 'Delivery Scenario': 'Hot Swap', Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': c, Region: 'Region 7', 'Site Name (EN)': 'Bulk C', 'Delivery Scenario': 'New Build', 'Overall Status': 'Cancelled', Latitude: 27.04, Longitude: 14.43 },
+      { 'Site ID': d, Region: 'Region 7', 'Site Name (EN)': 'Bulk D', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 },
     ]);
     const up = await uploadFile(l1.api, file);
     expect(up.status).toBe(202);
@@ -529,7 +529,7 @@ describe('the bulk way: the approved template "New sites"', () => {
     await siteCell(R, 'approve', [l2.user.id, both.user.id]);
     try {
       const x = code();
-      const file = await fillTemplate((await downloadTemplate(both.api, 'TPL-NEW-SITES')).buffer, [{ 'Site ID': x, Region: 'Sebha', 'Site Name (EN)': 'Self', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }]);
+      const file = await fillTemplate((await downloadTemplate(both.api, 'TPL-NEW-SITES')).buffer, [{ 'Site ID': x, Region: 'Region 7', 'Site Name (EN)': 'Self', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }]);
       const up = await uploadFile(both.api, file);
       const sent = await both.api.call('post', `/import-batches/${up.body.id}/submit`, undefined, { 'If-Match': etag(up) });
       expect(sent.status).toBe(200);
@@ -541,7 +541,7 @@ describe('the bulk way: the approved template "New sites"', () => {
       await siteCell(R, 'approve', [l2.user.id]);
     }
     const y = code();
-    const file2 = await fillTemplate((await downloadTemplate(l1.api, 'TPL-NEW-SITES')).buffer, [{ 'Site ID': y, Region: 'Sebha', 'Site Name (EN)': 'Dropped', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }]);
+    const file2 = await fillTemplate((await downloadTemplate(l1.api, 'TPL-NEW-SITES')).buffer, [{ 'Site ID': y, Region: 'Region 7', 'Site Name (EN)': 'Dropped', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }]);
     const up2 = await uploadFile(l1.api, file2);
     const gone = await l1.api.call('post', `/import-batches/${up2.body.id}/decisions`, { action: 'discard', scope: 'all' }, { 'If-Match': etag(up2) });
     expect(gone.status).toBe(200);
@@ -551,7 +551,7 @@ describe('the bulk way: the approved template "New sites"', () => {
 
   it('refuses a file of an old or foreign template and writes the reason to the System Log', async () => {
     const fresh = (await downloadTemplate(l1.api, 'TPL-NEW-SITES')).buffer;
-    const row = { 'Site ID': code(), Region: 'Sebha', 'Site Name (EN)': 'X', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 };
+    const row = { 'Site ID': code(), Region: 'Region 7', 'Site Name (EN)': 'X', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 };
     const reasons = async (reason: string): Promise<number> => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM system_log WHERE source = 'template-check' AND context ->> 'reason' = $1 AND user_id = $2`, [reason, l1.user.id]))[0]!.n;
 
     // a version that was never issued
@@ -586,7 +586,7 @@ describe('the bulk way: the approved template "New sites"', () => {
     try {
       const now = (await q<{ version: number }>(db, `SELECT current_version AS version FROM template_definitions WHERE template_id = 'TPL-NEW-SITES'`))[0]!.version;
       expect(now).toBeGreaterThan(cur);
-      const file = await fillTemplate(old, [{ 'Site ID': code(), Region: 'Sebha', 'Site Name (EN)': 'Old file', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }]);
+      const file = await fillTemplate(old, [{ 'Site ID': code(), Region: 'Region 7', 'Site Name (EN)': 'Old file', 'Delivery Scenario': 'New Build', Latitude: 27.04, Longitude: 14.43 }]);
       const res = await uploadFile(l1.api, file, 'refused-old.xlsx');
       // a changed list of a typed column is a change of an input column: the old file is refused and the reason names the version
       expect(res.status).toBe(422);

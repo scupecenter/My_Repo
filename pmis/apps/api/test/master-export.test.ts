@@ -12,12 +12,12 @@ import { masterHeaderRows } from '../src/exports/master-layout';
 /**
  * Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts by export grant and region (B3), a background job that writes the Site Master layout
  * (Master sheet header rows and the values of site_master_values), region limits, the current view with its filters, audit and ownership.
- * Sites of this file live in GM (6) and Sebha (7) and every export is limited to those regions.
+ * Sites of this file live in GM (6) and Region 7 (7) and every export is limited to those regions.
  */
 const TAG = randomBytes(3).toString('hex').toUpperCase();
 let app: NestExpressApplication;
 let db: PgClient;
-let gm: Site, sebha: Site, sebha2: Site;
+let gm: Site, region7: Site, region72: Site;
 let dateMap: { task_code: string; ord: number };
 
 beforeAll(async () => {
@@ -29,10 +29,10 @@ beforeAll(async () => {
     ORDER BY mc.ord LIMIT 1`);
   dateMap = r.rows[0] as { task_code: string; ord: number };
   gm = await makeSite(db, 6, { prefix: `MX${TAG}G` });
-  sebha = await makeSite(db, 7, { prefix: `MX${TAG}S`, status: 'on_hold' });
-  sebha2 = await makeSite(db, 7, { prefix: `MX${TAG}T` });
-  await makeTask(db, sebha, dateMap.task_code, 'open', { actualDate: '2026-03-10' });
-  await db.query(`UPDATE sites SET sub_region = 'South', project_phase = 'Phase 1' WHERE id = $1`, [sebha.id]);
+  region7 = await makeSite(db, 7, { prefix: `MX${TAG}S`, status: 'on_hold' });
+  region72 = await makeSite(db, 7, { prefix: `MX${TAG}T` });
+  await makeTask(db, region7, dateMap.task_code, 'open', { actualDate: '2026-03-10' });
+  await db.query(`UPDATE sites SET sub_region = 'South', project_phase = 'Phase 1' WHERE id = $1`, [region7.id]);
 });
 afterAll(async () => {
   await app.get(MasterExportService).idle();
@@ -176,14 +176,14 @@ describe('the background job and the workbook', () => {
     expect(rowValues(ws, 1, 2)).toEqual(['#', 'RF & DESIGN']);
 
     const rows = siteRows(ws, 5);
-    expect(rows.has(sebha.code)).toBe(true);
-    expect(rows.has(sebha2.code)).toBe(true);
+    expect(rows.has(region7.code)).toBe(true);
+    expect(rows.has(region72.code)).toBe(true);
     expect(rows.has(gm.code)).toBe(false); // GM is outside the caller's regions
-    const values = (await db.query(`SELECT ord, value FROM site_master_values WHERE site_id = $1 AND register_key IS NULL`, [sebha.id])).rows as { ord: number; value: string | null }[];
-    const got = rowValues(ws, rows.get(sebha.code)!, 187);
+    const values = (await db.query(`SELECT ord, value FROM site_master_values WHERE site_id = $1 AND register_key IS NULL`, [region7.id])).rows as { ord: number; value: string | null }[];
+    const got = rowValues(ws, rows.get(region7.code)!, 187);
     for (const v of values) if (v.value !== null) expect([v.ord, got[v.ord - 1]]).toEqual([v.ord, v.value]);
     expect(got[dateMap.ord - 1]).toBe('2026-03-10');
-    expect(ws.getRow(rows.get(sebha.code)!).getCell(dateMap.ord).value).toBeInstanceOf(Date);
+    expect(ws.getRow(rows.get(region7.code)!).getCell(dateMap.ord).value).toBeInstanceOf(Date);
     expect(f.book!.getWorksheet('Export Info')).toBeDefined();
 
     // audit rows: start (parts), done (row counts) and download
@@ -212,10 +212,10 @@ describe('the background job and the workbook', () => {
     const ws = f.book!.getWorksheet('Master')!;
     const rows = siteRows(ws, 5);
     expect(rows.has(gm.code)).toBe(true);
-    expect(rows.has(sebha.code)).toBe(true);
+    expect(rows.has(region7.code)).toBe(true);
     // a part not chosen keeps its columns (layout) but stays empty: the task date column is the tasks part
-    expect(text(ws.getRow(rows.get(sebha.code)!).getCell(dateMap.ord).value)).toBeNull();
-    expect(text(ws.getRow(rows.get(sebha.code)!).getCell(6).value)).toBe('South');
+    expect(text(ws.getRow(rows.get(region7.code)!).getCell(dateMap.ord).value)).toBeNull();
+    expect(text(ws.getRow(rows.get(region7.code)!).getCell(6).value)).toBe('South');
   });
 
   it('"export current view" of the Sites list applies the list filters (F3 filter tree included) and the chosen columns', async () => {
@@ -230,7 +230,7 @@ describe('the background job and the workbook', () => {
     expect(e.view.columns).toEqual(['site_code', 'region', 'overall_status', 'current_stage']);
     const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('Master')!;
     expect(rowValues(ws, 3, 4)).toEqual(['Site ID', 'Region', 'Overall Status', 'Current Stage']);
-    expect(rowValues(ws, 5, 3)).toEqual([sebha.code, 'Region 7', 'on_hold']);
+    expect(rowValues(ws, 5, 3)).toEqual([region7.code, 'Region 7', 'on_hold']);
     expect(text(ws.getRow(6).getCell(1).value)).toBeNull();
     const audit = (await db.query(`SELECT after FROM audit_log WHERE action = 'master_export.start' AND entity_id = $1`, [start.body.id])).rows[0].after;
     expect(audit.view.filters).toMatchObject({ overall_status: 'on_hold' });
@@ -248,7 +248,7 @@ describe('the background job and the workbook', () => {
     const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('GECOL')!;
     expect(rowValues(ws, 1, 4)).toEqual(['Site ID', 'GECOL PR No.', 'GECOL Contractor', 'State']);
     expect(rowValues(ws, 3, 3)).toEqual([t.site.code, 'GP-1', `Synthetic Power ${TAG}`]);
-    // a Tripoli-only exporter of GECOL sees nothing of Sebha
+    // a Region 1-only exporter of GECOL sees nothing of Region 7
     const tri = await actor(app, db, { regions: [1], grants: [...G('gecol', 'view', 'export')] });
     const s2 = await tri.api.call('post', '/exports/master', { parts: ['gecol'] });
     expect(s2.status).toBe(202);
