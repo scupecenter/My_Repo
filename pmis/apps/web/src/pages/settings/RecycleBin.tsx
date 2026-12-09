@@ -22,7 +22,7 @@ export function RecycleBinScreen() {
   const [target, setTarget] = useState<RecycleBinItem | null>(null);
   const [editDays, setEditDays] = useState<string | null>(null);
   const d = q.data;
-  if (!d) return <section className="card p-4" data-testid="page-recycle-bin"><QueryFallback queries={[q]} testid="rb-loading" /></section>;
+  if (!d) return <section className="card p-4" data-testid="page-recycle-bin"><QueryFallback queries={[q]} testid="rb-loading" variant="table" /></section>;
   const ar = i18n.language.startsWith('ar');
   const regs = [...new Map(d.items.map((i) => [i.register_key, ar && i.register_name_ar ? i.register_name_ar : i.register_name_en])).entries()];
   const needle = text.trim().toLowerCase();

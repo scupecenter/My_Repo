@@ -14,6 +14,8 @@
   "meeting-carry/meeting-carry.service.ts#previous",
   "meeting-carry/meeting-carry.service.ts#state",
   "qc/snags.service.ts#(top level)",
+  "registers/registers.service.ts#acceptanceFollowUps",
+  "registers/registers.service.ts#acceptanceRefresh",
   "registers/registers.service.ts#baseSelect",
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",

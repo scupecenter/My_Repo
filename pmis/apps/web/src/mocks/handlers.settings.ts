@@ -2902,6 +2902,11 @@ export const settingsHandlers = [
         if (o.deadline !== undefined && !['baseline', 'none'].includes(o.deadline as string)) errs.push({ path: `${path}/deadline`, code: 'invalid' });
         const rng: Record<string, [number, number]> = { near_days: [0, 90], min_duration_days: [0, 30], deadline_offset_days: [-365, 365] };
         for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
+      } else if (name === 'loading') {
+        for (const k of Object.keys(o)) if (!['enabled', 'level', 'count_up', 'skeleton', 'charts', 'count_up_ms'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const b of ['enabled', 'count_up', 'skeleton', 'charts']) if (o[b] !== undefined && typeof o[b] !== 'boolean') errs.push({ path: `${path}/${b}`, code: 'invalid' });
+        if (o.count_up_ms !== undefined && (!Number.isInteger(o.count_up_ms) || (o.count_up_ms as number) < 100 || (o.count_up_ms as number) > 2000)) errs.push({ path: `${path}/count_up_ms`, code: 'invalid' });
+        if (o.level !== undefined && !['full', 'subtle'].includes(o.level as string)) errs.push({ path: `${path}/level`, code: 'invalid' });
       } else if (name === 'field_first') {
         for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
