@@ -1,6 +1,7 @@
 import { useUiFeatures } from '@/api/uiFeatures';
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
+import { SiteWarranty } from '@/components/SiteWarranty';
 import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
@@ -152,6 +153,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
+          <SiteWarranty siteId={s.id} />
           <SiteGantt site={s} cpm={uiCpm} />
           <SitePendingChanges siteId={s.id} />
           {/* DS-10: identity, edit and details sit in one header row instead of three wide stacked cards (each hides itself when it has nothing to show) */}
