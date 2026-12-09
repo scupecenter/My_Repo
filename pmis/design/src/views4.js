@@ -4,9 +4,9 @@ function tplRows(tpl,site,i){if(site)return[[site.id,STEPS[i].code,site.tasks[i]
 function dlTemplate(tpl,site,i){const rows=tplRows(tpl,site,i);const name=`${tpl.id}_${tpl.ver}${site?'_'+site.id+'_'+STEPS[i].code:''}.xlsx`;dl(name,mkXlsx(tpl,rows));audit('Downloaded template',tpl.id+' '+tpl.ver,name);toast(t('Template downloaded: {n}',{n:name}))}
 async function parseUpload(file,expect){const rej=r=>{syslog('ERROR','Import',`Upload '${file.name}' rejected: ${r}`);audit('Upload rejected','Upload',file.name+' · '+r);return{ok:false,reason:r}};
  let x;try{x=await readXlsx(await file.arrayBuffer())}catch(e){return rej(t('Not an Excel workbook: the file cannot be read as .xlsx.'))}
- if(!x.tpl||!x.tpl.length||!x.tpl[1])return rej(t('No embedded template ID: the hidden sheet _tpl is missing. Only files issued by PMIS are accepted.'));
+ if(!x.tpl||!x.tpl.length||!x.tpl[1])return rej(t('No embedded template ID: the hidden sheet _tpl is missing. Only files issued by Sham are accepted.'));
  const id=(x.tpl[1][0]||'').trim(),ver=(x.tpl[1][1]||'').trim();if(!id||!ver)return rej(t('The _tpl sheet has no template_id or version.'));
- const tpl=TEMPLATES.find(q=>q.id===id);if(!tpl)return rej(t('Template ID {id} is not an approved PMIS template.',{id}));
+ const tpl=TEMPLATES.find(q=>q.id===id);if(!tpl)return rej(t('Template ID {id} is not an approved Sham PMIS template.',{id}));
  if(tpl.ver!==ver)return rej(t('Template {id} is version {v}, but the current approved version is {c}. Download the template again.',{id,v:ver,c:tpl.ver}));
  if(expect&&expect!==id)return rej(t('This file was issued as {a} but {b} was selected.',{a:id,b:expect}));
  return{ok:true,tpl,rows:(x.data||[]).slice(1).filter(r=>r.some(c=>c))}}
@@ -65,7 +65,7 @@ function vDashboard(){const ss=mySites();const n=ss.length;const closed=ss.filte
  ms.forEach(m=>{pipe+=`<button class="st" data-act="gotostage" data-a="${m.k}" aria-label="${esc(stg(m.k))}: ${m.done}"><div class="node">${ring(m.p,cols[m.k])}<b class="num">${m.done}</b><small>${t('done')}</small></div><div class="nm">${esc(stg(m.k))}</div><div class="stats">${Math.round(m.p*100)}% ${t('of')} ${m.app}</div></button>`});
  pipe+=`</div>`;ms.forEach((m,k)=>{if(m.inwork)pipe+=`<span class="flowgap" style="inset-inline-start:${(k+1.5)/11*100+50/11}%">${m.inwork} ${t('in work')}</span>`});pipe+=`</div><div class="legend"><span>${t('Ring = share of applicable sites done')}</span><span>${t('"in work" = sites currently in that stage')}</span></div>`;
  const byReg=REGIONS.map(r=>{const q=ss.filter(s=>s.region===r);return{r,n:q.length,c:q.filter(s=>s.stage>=10).length,avg:q.length?q.reduce((a,s)=>a+Math.min(s.stage,10),0)/q.length/10:0}}).filter(x=>x.n);
- const lateT=[];ss.forEach(s=>{if(s.cur>=0&&isLate(s,s.cur)&&!s.tasks[s.cur].ovr)lateT.push(ext(s,s.cur)||'Aljeel')});const attr={};lateT.forEach(p=>{const k=p.split(' · ')[0];attr[k]=(attr[k]||0)+1});const attrL=Object.entries(attr).sort((a,b)=>b[1]-a[1]);const amax=Math.max(1,...attrL.map(a=>a[1]));
+ const lateT=[];ss.forEach(s=>{if(s.cur>=0&&isLate(s,s.cur)&&!s.tasks[s.cur].ovr)lateT.push(ext(s,s.cur)||'Sham')});const attr={};lateT.forEach(p=>{const k=p.split(' · ')[0];attr[k]=(attr[k]||0)+1});const attrL=Object.entries(attr).sort((a,b)=>b[1]-a[1]);const amax=Math.max(1,...attrL.map(a=>a[1]));
  const fi=STEPS.findIndex(q=>q.code==='B15'),ft=STEPS.findIndex(q=>q.code==='D18'),hm=sIdx('MS9');const pendCW=ss.filter(s=>s.tasks[hm].state==='done'&&s.tasks[fi].state!=='done'&&s.tasks[fi].state!=='na'),pendTE=ss.filter(s=>s.tasks[hm].state==='done'&&s.tasks[ft].state!=='done'&&s.tasks[ft].state!=='na');
  const age=a=>a.length?Math.round(a.reduce((x,s)=>x+Math.max(0,wd(s.tasks[hm].act,TODAY)||0),0)/a.length):0;
  const ov=ss.reduce((a,s)=>a+s.tasks.filter(x=>x.ovr).length,0);
