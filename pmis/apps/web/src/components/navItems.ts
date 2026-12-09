@@ -7,6 +7,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'inbox', to: '/inbox', icon: 'inbox', group: 'work' },
   { key: 'mail', to: '/mail', icon: 'mail', group: 'work' }, // 2200 (M5): the Mail section
   { key: 'approvals', to: '/approvals', icon: 'approval', group: 'work' },
+  // Lane B: proposed updates from link triggers were reachable only from a notification; the page is a Work entry for every active user (own proposals only, the API decides).
+  { key: 'link_proposals', to: '/link-proposals', icon: 'link', group: 'work' },
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },

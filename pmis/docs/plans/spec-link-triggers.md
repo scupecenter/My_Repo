@@ -10,4 +10,4 @@ Reason: approved register records are immutable versions. A new version must go 
 - Job result key: `linkProposals`.
 - Reset: data_reset_plan patch and pmis_reset_owner grants for both tables.
 - Contract 0.15.488, migration 0629.
-- Web: Settings, Alerts, Link triggers (admin) and the page /link-proposals.
+- Web: Settings, Alerts, Link triggers (admin) and the page /link-proposals, in the side menu under Work as Proposed updates (migration 8037; every active user, own proposals only).
