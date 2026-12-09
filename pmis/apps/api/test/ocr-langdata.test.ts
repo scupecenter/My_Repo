@@ -14,14 +14,14 @@ describe('OCR language data is vendored', () => {
     }
   });
   it('points the worker at the local folder with no cache and no download', () => {
-    const saved = process.env.PMIS_OCR_LANG_PATH;
-    delete process.env.PMIS_OCR_LANG_PATH;
+    const saved = process.env.SHAM_OCR_LANG_PATH;
+    delete process.env.SHAM_OCR_LANG_PATH;
     try {
       expect(ocrWorkerOptions()).toEqual({ langPath: ocrLangPathDefault(), cacheMethod: 'none', gzip: true });
-      process.env.PMIS_OCR_LANG_PATH = ' /opt/ocr ';
+      process.env.SHAM_OCR_LANG_PATH = ' /opt/ocr ';
       expect(ocrWorkerOptions().langPath).toBe('/opt/ocr');
     } finally {
-      if (saved === undefined) delete process.env.PMIS_OCR_LANG_PATH; else process.env.PMIS_OCR_LANG_PATH = saved;
+      if (saved === undefined) delete process.env.SHAM_OCR_LANG_PATH; else process.env.SHAM_OCR_LANG_PATH = saved;
     }
   });
 });
