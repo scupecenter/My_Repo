@@ -60,6 +60,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.7230 (2026-12-09): FT-42, the external issue tracker sync (migration 7230, mirror `db/sql/7230_jira_sync.sql`). Additive. New paths: `GET /integrations/jira/status`, `GET /integrations/jira/issues`, `POST /integrations/jira/run` (reason, 3 to 1000 characters). The sync is off by default (system values group `jira`: `jira.enabled`, `jira.sync_interval_minutes`, `jira.max_items_per_run`); the connection comes from the environment, never the database. New schemas JiraSyncStatus, JiraIssueRow, JiraIssueList, JiraRunInput, JiraRunResult. New table `jira_issues` (definer-only, RLS forced). Reads need `admin.settings` view, the run needs `admin.settings` edit.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -28069,6 +28070,60 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/jira/status:
+    get:
+      tags: [settings]
+      operationId: getJiraSyncStatus
+      summary: The state of the external issue tracker sync (0.15.7230)
+      description: |
+        0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
+      x-db-path: jira_sync_info_json
+      responses:
+        '200':
+          description: The sync state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraSyncStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/jira/issues:
+    get:
+      tags: [settings]
+      operationId: getJiraIssues
+      summary: The mirrored tracker issues, newest first (0.15.7230)
+      description: |
+        0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
+      x-db-path: jira_issues_json
+      responses:
+        '200':
+          description: The mirrored issues.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraIssueList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/jira/run:
+    post:
+      tags: [settings]
+      operationId: runJiraSync
+      summary: Run the external issue tracker sync now (reason required)
+      description: |
+        0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
+      x-db-path: jira_mirror_upsert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JiraRunInput'}
+      responses:
+        '200':
+          description: The run outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraRunResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /mailbox/messages:
     get:
       tags: [mailbox]
@@ -28767,6 +28822,51 @@ components:
       properties:
         stored: {type: integer}
         status: {type: string, enum: [ok, error]}
+    JiraSyncStatus:
+      type: object
+      required: [enabled, sync_interval_minutes, max_items_per_run, connected, base_url, project_key, mirror]
+      properties:
+        enabled: {type: boolean}
+        sync_interval_minutes: {type: integer, minimum: 5, maximum: 1440}
+        max_items_per_run: {type: integer, minimum: 1, maximum: 200}
+        connected: {type: boolean}
+        base_url: {type: string, nullable: true}
+        project_key: {type: string, nullable: true}
+        mirror:
+          type: object
+          required: [count, last_synced_at]
+          properties:
+            count: {type: integer}
+            last_synced_at: {type: string, format: date-time, nullable: true}
+    JiraIssueRow:
+      type: object
+      required: [issue_key, project_key, summary, status, assignee, jira_updated_at, synced_at]
+      properties:
+        issue_key: {type: string}
+        project_key: {type: string}
+        summary: {type: string}
+        status: {type: string}
+        assignee: {type: string, nullable: true}
+        jira_updated_at: {type: string, format: date-time}
+        synced_at: {type: string, format: date-time}
+    JiraIssueList:
+      type: object
+      required: [items, count]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/JiraIssueRow'}}
+        count: {type: integer}
+    JiraRunInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    JiraRunResult:
+      type: object
+      required: [fetched, stored]
+      properties:
+        fetched: {type: integer}
+        stored: {type: integer}
     MailSyncLogRow:
       type: object
       required: [id, kind, status, detail, created_at]

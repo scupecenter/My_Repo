@@ -18575,6 +18575,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/jira/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state of the external issue tracker sync (0.15.7230)
+         * @description 0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
+         */
+        get: operations["getJiraSyncStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mirrored tracker issues, newest first (0.15.7230)
+         * @description 0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
+         */
+        get: operations["getJiraIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the external issue tracker sync now (reason required)
+         * @description 0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
+         */
+        post: operations["runJiraSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/messages": {
         parameters: {
             query?: never;
@@ -18850,6 +18910,41 @@ export interface components {
             stored: number;
             /** @enum {string} */
             status: "ok" | "error";
+        };
+        JiraSyncStatus: {
+            enabled: boolean;
+            sync_interval_minutes: number;
+            max_items_per_run: number;
+            connected: boolean;
+            base_url: string | null;
+            project_key: string | null;
+            mirror: {
+                count: number;
+                /** Format: date-time */
+                last_synced_at: string | null;
+            };
+        };
+        JiraIssueRow: {
+            issue_key: string;
+            project_key: string;
+            summary: string;
+            status: string;
+            assignee: string | null;
+            /** Format: date-time */
+            jira_updated_at: string;
+            /** Format: date-time */
+            synced_at: string;
+        };
+        JiraIssueList: {
+            items: components["schemas"]["JiraIssueRow"][];
+            count: number;
+        };
+        JiraRunInput: {
+            reason: string;
+        };
+        JiraRunResult: {
+            fetched: number;
+            stored: number;
         };
         MailSyncLogRow: {
             /** Format: uuid */
@@ -34923,6 +35018,77 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getJiraSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraSyncStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJiraIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mirrored issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraIssueList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runJiraSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JiraRunInput"];
+            };
+        };
+        responses: {
+            /** @description The run outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraRunResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMailMessages: {
