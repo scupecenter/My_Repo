@@ -1409,7 +1409,7 @@ export const settingsHandlers = [
     return HttpResponse.json(dupRowsView(), tag(DR.version));
   }),
 
-  // ------------------------------------------------------------------ 0.15.7290 (7290): recalculate derived values after an import
+  // ------------------------------------------------------------------ 0.15.9555 (9555): recalculate derived values after an import
   http.get(`${B}/settings/imports/recalculate-derivatives`, () => { const g = guard(); if (g) return g; return HttpResponse.json(recalcView(), tag(RD.version)); }),
   http.put(`${B}/settings/imports/recalculate-derivatives`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

@@ -155,7 +155,7 @@ export class ImportsSettingsService {
     return { default: j.default, external: j.external, registers: j.registers, updated_at: j.updated_at, updated_by: await this.who(j.updated_by), version: j.version, can_edit: j.can_edit };
   }
 
-  /** GET /settings/imports/recalculate-derivatives (migration 7290): recalculate derived values after an import is applied. */
+  /** GET /settings/imports/recalculate-derivatives (migration 9555): recalculate derived values after an import is applied. */
   async getRecalculate() {
     const r = await this.db.tx.$queryRaw<{ j: RecalcJson }[]>(Prisma.sql`SELECT imp_recalculate_derivatives_json() AS j`);
     return this.recalcDto(r[0]!.j);

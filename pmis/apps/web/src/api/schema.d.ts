@@ -8269,12 +8269,12 @@ export interface paths {
         };
         /**
          * Recalculate derived values after an import is applied (imports.recalculate_derivatives)
-         * @description 0.15.7290 (migration 7290). Every signed-in user may read it. `default` (on): after an internal import (a template or Master import) is applied, the derived (computed) values of its records are recalculated from the imported inputs. `external` (off by default): the same for an external import. `registers` overrides the default per register key. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         * @description 0.15.9555 (migration 9555). Every signed-in user may read it. `default` (on): after an internal import (a template or Master import) is applied, the derived (computed) values of its records are recalculated from the imported inputs. `external` (off by default): the same for an external import. `registers` overrides the default per register key. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
          */
         get: operations["getImportsRecalculateDerivatives"];
         /**
          * Change the recalculation of derived values after an import (reason, If-Match, audited)
-         * @description 0.15.7290. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_recalculate_derivatives_update` with the values before and after.
+         * @description 0.15.9555. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_recalculate_derivatives_update` with the values before and after.
          */
         put: operations["setImportsRecalculateDerivatives"];
         post?: never;
@@ -27551,7 +27551,7 @@ export interface components {
             };
             reason: string;
         };
-        /** @description 0.15.7290. The setting `imports.recalculate_derivatives`. */
+        /** @description 0.15.9555. The setting `imports.recalculate_derivatives`. */
         ImportsRecalculateDerivatives: {
             /** @description Recalculate after an internal import (on by default). */
             default: boolean;

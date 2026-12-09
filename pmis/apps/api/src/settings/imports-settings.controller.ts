@@ -54,7 +54,7 @@ export class ImportsSettingsController {
     return r;
   }
 
-  /** Migration 7290: recalculate derived values after an import is applied (internal on, external off by default, per register). */
+  /** Migration 9555: recalculate derived values after an import is applied (internal on, external off by default, per register). */
   @Get('imports/recalculate-derivatives')
   async getRecalculate(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getRecalculate();
