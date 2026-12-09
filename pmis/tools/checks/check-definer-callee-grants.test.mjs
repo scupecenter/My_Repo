@@ -55,3 +55,50 @@ test('a later re-owning away from sham_definer takes the function out of scope',
   const r = run({ '0001_a': create, '0002_b': 'ALTER FUNCTION public.share_door() OWNER TO sham_identity_owner;\n' });
   assert.equal(r.code, 0, r.out);
 });
+
+// ---- Rule 5 core (invoker-trigger walk), exercised without a database. ----
+import { invokerTriggerGaps } from './invoker-trigger-walk.mjs';
+
+const fn = (oid, name, src, definer = false) => ({ oid, name, owner: 'sham_owner', definer, src });
+const trig = (fnOid, roles) => [{ table: 'items', trigger: 'items_t', fnOid, roles }];
+
+test('invoker trigger calling a helper the firing role cannot execute is a gap (the 3687 shape)', () => {
+  const cat = [fn('1', 'items_trg', 'BEGIN PERFORM public.settings_get(); RETURN NEW; END'), fn('2', 'settings_get', 'BEGIN RETURN 1; END')];
+  const can = new Map([['sham_app', new Set(['1'])]]);
+  assert.deepEqual(invokerTriggerGaps(cat, trig('1', ['sham_app']), can), ['items.items_t (items_trg, fired as sham_app) -> settings_get']);
+});
+
+test('the same trigger passes when the firing role holds EXECUTE on the helper', () => {
+  const cat = [fn('1', 'items_trg', 'BEGIN PERFORM public.settings_get(); RETURN NEW; END'), fn('2', 'settings_get', 'BEGIN RETURN 1; END')];
+  const can = new Map([['sham_app', new Set(['1', '2'])]]);
+  assert.deepEqual(invokerTriggerGaps(cat, trig('1', ['sham_app']), can), []);
+});
+
+test('each firing role is checked on its own; a role without the grant is named', () => {
+  const cat = [fn('1', 'items_trg', 'BEGIN PERFORM public.h(); RETURN NEW; END'), fn('2', 'h', 'BEGIN RETURN 1; END')];
+  const can = new Map([['sham_app', new Set(['2'])], ['pmis_reset_owner', new Set()]]);
+  assert.deepEqual(invokerTriggerGaps(cat, trig('1', ['sham_app', 'pmis_reset_owner']), can), ['items.items_t (items_trg, fired as pmis_reset_owner) -> h']);
+});
+
+test('an INVOKER callee reachable by the role is walked as the same role', () => {
+  const cat = [fn('1', 'items_trg', 'BEGIN PERFORM public.mid(); RETURN NEW; END'), fn('2', 'mid', 'BEGIN PERFORM public.leaf(); END'), fn('3', 'leaf', 'BEGIN END')];
+  const can = new Map([['sham_app', new Set(['1', '2'])]]);
+  assert.deepEqual(invokerTriggerGaps(cat, trig('1', ['sham_app']), can), ['items.items_t (items_trg, fired as sham_app) -> leaf']);
+});
+
+test('a DEFINER callee ends the walk (rule 1 owns its body)', () => {
+  const cat = [fn('1', 'items_trg', 'BEGIN PERFORM public.door(); RETURN NEW; END'), fn('2', 'door', 'BEGIN PERFORM public.hidden(); END', true), fn('3', 'hidden', 'BEGIN END')];
+  const can = new Map([['sham_app', new Set(['1', '2'])]]);
+  assert.deepEqual(invokerTriggerGaps(cat, trig('1', ['sham_app']), can), []);
+});
+
+test('a SECURITY DEFINER trigger function is out of scope for this rule', () => {
+  const cat = [fn('1', 'items_trg', 'BEGIN PERFORM public.h(); RETURN NEW; END', true), fn('2', 'h', 'BEGIN END')];
+  assert.deepEqual(invokerTriggerGaps(cat, trig('1', ['sham_app']), new Map()), []);
+});
+
+test('an overload the role can execute makes the name reachable (documented name-based blind spot)', () => {
+  const cat = [fn('1', 'items_trg', 'BEGIN PERFORM public.h(1); RETURN NEW; END'), fn('2', 'h', 'BEGIN END'), fn('3', 'h', 'BEGIN END')];
+  const can = new Map([['sham_app', new Set(['3'])]]);
+  assert.deepEqual(invokerTriggerGaps(cat, trig('1', ['sham_app']), can), []);
+});

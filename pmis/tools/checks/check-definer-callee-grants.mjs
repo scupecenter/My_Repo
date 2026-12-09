@@ -24,10 +24,17 @@
 // Rules 1, 2 and 4 need a database (DATABASE_URL, or PGHOST+PGDATABASE). Without one they report as skipped and
 // only rule 3 runs. Run: node tools/checks/check-definer-callee-grants.mjs
 //      DATABASE_URL=postgres://... node tools/checks/check-definer-callee-grants.mjs
+//  5. (live) Invoker-trigger walk: a SECURITY INVOKER trigger function runs as the role that fires the trigger (the
+//     DML role; the reset role for TRUNCATE). For every non-internal trigger on a public table whose function is
+//     INVOKER, each non-superuser role holding the table privilege for the trigger event (INSERT/UPDATE/DELETE/
+//     TRUNCATE) must hold EXECUTE on every callee reachable by name (INVOKER callees walked as that same role; a
+//     DEFINER callee ends the walk, rule 1 covers it). Fails with table.trigger, function, firing role, callee.
+//     Logic lives in tools/checks/invoker-trigger-walk.mjs (self-tested without a database).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { invokerTriggerGaps } from './invoker-trigger-walk.mjs';
 
 const root = process.env.EXEC_CHECK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..', '..'); // EXEC_CHECK_ROOT: the self-test points it at a fixture tree
 const migDir = join(root, 'apps/api/prisma/migrations');
@@ -196,6 +203,38 @@ if (gaps.length) {
   process.exit(1);
 }
 console.log(`definer callee grants (live): ${catalog.filter((x) => x.definer).length} SECURITY DEFINER functions walked; every owner reaches every callee.`);
+
+// Rule 5: invoker-trigger walk (see invoker-trigger-walk.mjs).
+const trig = query(`SELECT coalesce(json_agg(row_to_json(t)), '[]') FROM (
+  SELECT c.relname AS "table", g.tgname AS trigger, g.tgfoid::text AS "fnOid",
+    coalesce((SELECT json_agg(ro.rolname ORDER BY ro.rolname) FROM pg_roles ro
+      WHERE NOT ro.rolsuper AND ro.rolname NOT LIKE 'pg\\_%'
+        AND ((g.tgtype & 4 <> 0 AND has_table_privilege(ro.oid, c.oid, 'INSERT'))
+          OR (g.tgtype & 8 <> 0 AND has_table_privilege(ro.oid, c.oid, 'DELETE'))
+          OR (g.tgtype & 16 <> 0 AND has_table_privilege(ro.oid, c.oid, 'UPDATE'))
+          OR (g.tgtype & 32 <> 0 AND has_table_privilege(ro.oid, c.oid, 'TRUNCATE')))), '[]'::json) AS roles
+  FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE NOT g.tgisinternal AND n.nspname = 'public') t;`);
+const firing = [...new Set(trig.flatMap((t) => t.roles))];
+const firePriv = firing.length
+  ? query(`SELECT coalesce(json_agg(row_to_json(t)), '[]') FROM (
+  SELECT ro.rolname AS role, p.oid::text AS oid
+  FROM pg_roles ro CROSS JOIN pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND has_function_privilege(ro.oid, p.oid, 'EXECUTE')
+    AND ro.rolname = ANY (ARRAY[${firing.map((o) => `'${o.replace(/'/g, "''")}'`).join(',')}]::text[])) t;`)
+  : [];
+const fireCan = new Map();
+for (const row of firePriv) {
+  if (!fireCan.has(row.role)) fireCan.set(row.role, new Set());
+  fireCan.get(row.role).add(row.oid);
+}
+const trigGaps = invokerTriggerGaps(catalog, trig, fireCan);
+if (trigGaps.length) {
+  console.error(`definer callee grants (invoker triggers): ${trigGaps.length} firing-role/callee EXECUTE gap(s):`);
+  for (const g of trigGaps) console.error(`  - ${g}: the trigger function is SECURITY INVOKER, so the firing role needs EXECUTE on the callee. Grant it to that role, or make the callee reachable through a DEFINER door.`);
+  process.exit(1);
+}
+console.log(`definer callee grants (invoker triggers): ${trig.length} triggers checked; every firing role reaches every callee of an INVOKER trigger function.`);
 
 // Rule 2: migrator DO-block rule.
 const migrator = (process.env.MIGRATOR_ROLE || query(`SELECT coalesce(json_agg(row_to_json(t)), '[]') FROM (SELECT current_user AS u) t;`)[0].u);
