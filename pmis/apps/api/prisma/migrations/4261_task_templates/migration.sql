@@ -39,6 +39,8 @@ CREATE OR REPLACE FUNCTION task_tpl_list(p_task_code text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  -- grant-gate: only the signed-in caller's own templates; app_actor() is checked here and sv_actor() raises without an actor.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'task templates: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN coalesce((SELECT jsonb_agg(public.task_tpl_json(t) ORDER BY lower(t.name)) FROM public.task_templates t WHERE t.user_id = a AND t.is_active AND t.task_code = p_task_code), '[]'::jsonb);
 END $$;
 
@@ -46,6 +48,8 @@ CREATE OR REPLACE FUNCTION task_tpl_save(p_task_code text, p_name text, p_descri
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); n text := btrim(coalesce(p_name, '')); t public.task_templates%ROWTYPE;
 BEGIN
+  -- grant-gate: only the signed-in caller's own templates; app_actor() is checked here and sv_actor() raises without an actor.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'task templates: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_task_code IS NULL OR p_task_code !~ '^[A-Z0-9][A-Z0-9_-]{0,40}$' THEN PERFORM public.sv_fail('validation_failed', 'Give the task code.'); END IF;
   IF n = '' OR char_length(n) > 60 THEN PERFORM public.sv_fail('validation_failed', 'A template name has 1 to 60 characters.'); END IF;
   IF p_description IS NULL OR jsonb_typeof(p_description) <> 'object' OR pg_column_size(p_description) > 20480 THEN PERFORM public.sv_fail('validation_failed', 'The description must be an object of at most 20 KB.'); END IF;
@@ -60,6 +64,8 @@ CREATE OR REPLACE FUNCTION task_tpl_archive(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.task_templates%ROWTYPE;
 BEGIN
+  -- grant-gate: only the signed-in caller's own templates; app_actor() is checked here and sv_actor() raises without an actor.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'task templates: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.task_templates x SET is_active = false WHERE x.id = p_id AND x.user_id = a AND x.is_active RETURNING * INTO t;
   IF t.id IS NULL THEN PERFORM public.sv_fail('not_found', 'The template does not exist.'); END IF;
   RETURN public.task_tpl_json(t);
@@ -69,6 +75,8 @@ CREATE OR REPLACE FUNCTION task_tpl_get(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.task_templates%ROWTYPE;
 BEGIN
+  -- grant-gate: only the signed-in caller's own templates; app_actor() is checked here and sv_actor() raises without an actor.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'task templates: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.task_templates WHERE id = p_id AND user_id = a AND is_active;
   IF t.id IS NULL THEN PERFORM public.sv_fail('not_found', 'The template does not exist.'); END IF;
   RETURN public.task_tpl_json(t);
