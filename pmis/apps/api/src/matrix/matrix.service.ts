@@ -382,6 +382,31 @@ export class MatrixService {
   }
 
   /**
+   * GET /matrix/levels/resolve (FR-7 phases 2 and 3, migration 9520): who may act at level L1 or L2 of one workflow task, register record or snag. The function only
+   * calls the answers the three paths already give (`wf_*`, `reg_*`, `qc_snag_*`) and checks the admin gate itself. Read only, writes nothing.
+   */
+  async resolveLevel(q: Query): Promise<Record<string, unknown>> {
+    const kind = oneParam(q, 'kind'), ref = oneParam(q, 'ref'), level = oneParam(q, 'level');
+    const errs: { path: string; code: string; message: string }[] = [];
+    if (kind !== 'task' && kind !== 'register' && kind !== 'snag') errs.push({ path: '/kind', code: 'invalid', message: 'kind is task, register or snag.' });
+    if (!ref || !/^[0-9a-fA-F-]{36}$/.test(ref)) errs.push({ path: '/ref', code: 'invalid', message: 'A task, register record or snag id is required.' });
+    if (level !== 'L1' && level !== 'L2') errs.push({ path: '/level', code: 'invalid', message: 'level is L1 or L2.' });
+    if (errs.length) throw problems.validation(errs);
+    await this.db.tx.$executeRaw`SAVEPOINT matrix_levels_resolve`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT level_engine_resolve(${kind}::text, ${ref}::uuid, ${level}::text) AS r`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT matrix_levels_resolve`;
+      return (rows[0] as { r: Record<string, unknown> }).r;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT matrix_levels_resolve`;
+      throw p;
+    }
+  }
+
+  /**
    * GET /matrix/simulate (0.15.100): "who approves?" for a site and a stage task or a register. Read only and admin only (`matrix_simulate`, migration 0252):
    * for L1 and L2 the cell that decides, its rule, the active people who would hold the level and how they reach it, and, when nobody holds it, the people
    * who could act through the admin path (System Admins and delegates that cover the module and the region). Changes nothing and writes nothing.

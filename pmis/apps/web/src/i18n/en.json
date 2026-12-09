@@ -9478,6 +9478,16 @@
     "disabled": "(disabled)",
     "edit_in_matrix": "Open the Responsibility Matrix to change who approves"
   },
+  "whoCanAct": {
+    "title": "Who can act on this",
+    "nobody": "Nobody can act at this level now.",
+    "failed": "The answer could not be loaded.",
+    "task_specific": "set for this task",
+    "source_default": "default cell",
+    "source_region": "region cell",
+    "source_none": "no cell",
+    "excluded": "{{n}} people may not approve it (raised, found or fixed it)."
+  },
   "threads": {
     "title": "Comment threads",
     "note": "Replies under a comment, and comments about one field of a record. It does not change who can see or write comments.",

@@ -28,4 +28,4 @@ No engine rewrite, no new level types, no per-amount limits (that is FINAL-S5, #
 1. Confirm phases 4 to 6 are to be built after he sees the parity results of phase 2.
 2. Should the "who can act" panel be visible to every user on their own records, or admins only?
 
-Phase 2 build waits for #1225 to merge (or is stacked on it).
+Update: phase 1 is on main. Phases 2 and 3 are built (migration 9520, `GET /matrix/levels/resolve`, the "Who can act on this" panel on the task and record drawers and the snag card, test `apps/api/test/level-resolve.test.ts`); the panel is shown to System Admins only. Phases 4 to 6 are not built and wait for the owner's decision.
