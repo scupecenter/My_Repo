@@ -10,7 +10,7 @@ import { PlansService } from './plans.service';
 const planUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 + 1024, files: 1, fields: 10, parts: 12 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
 
-/** PM-1 (contract 0.15.2400): plan sheets with snag pins and simple markups (tag plans; default off, the ui.features plan_markup switch). */
+/** PM-1 (contract 0.15.9596): plan sheets with snag pins and simple markups (tag plans; default off, the ui.features plan_markup switch). */
 @Controller()
 export class PlansController {
   constructor(private readonly plans: PlansService) {}

@@ -11,7 +11,7 @@ import { FieldErr } from './Calendar';
 type PlanMarkupSection = { enabled: boolean };
 
 /**
- * Settings > Screens > Interface, card (PM-1, migration 2400, contract 0.15.2400): the plan markup switch. Default off;
+ * Settings > Screens > Interface, card (PM-1, migration 9596, contract 0.15.9596): the plan markup switch. Default off;
  * while off, every /plans endpoint answers 422 feature_disabled. Saved with a reason, If-Match and an audit row like the
  * other interface features (ui.features, section plan_markup).
  */

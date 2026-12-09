@@ -15493,7 +15493,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Plan sheets of the site (0.15.2400)
+         * Plan sheets of the site (0.15.9596)
          * @description Newest first, each with its live pin and markup counts. Needs the site view right; 422 `feature_disabled` while the ui.features section `plan_markup` is off (seeded off).
          */
         get: operations["listPlanSheets"];
@@ -25772,7 +25772,7 @@ export interface components {
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         /**
-         * @description 0.15.2400 (PM-1). Pins and markups on site plan sheets; `enabled` is the switch (seeded off, Settings > Screens > Interface).
+         * @description 0.15.9596 (PM-1). Pins and markups on site plan sheets; `enabled` is the switch (seeded off, Settings > Screens > Interface).
          */
         UiPlanMarkup: {
             enabled: boolean;

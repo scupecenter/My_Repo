@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, API_BASE } from './client';
 
-/** PM-1 (contract 0.15.2400): plan sheets, snag pins and simple markups. All endpoints answer 422 `feature_disabled` while the ui.features plan_markup section is off. */
+/** PM-1 (contract 0.15.9596): plan sheets, snag pins and simple markups. All endpoints answer 422 `feature_disabled` while the ui.features plan_markup section is off. */
 export interface PlanSheetListItem { id: string; title: string; page_count: number; mime_type: string; ext: string; size_bytes: number; created_at: string; pin_count: number; markup_count: number }
 export interface PlanSheet { id: string; site_id: string; title: string; page_count: number; mime_type: string; ext: string; size_bytes: number; created_at: string }
 export interface PlanPin { id: string; snag_id: string; snag_title: string; snag_status: string; snag_severity: string; page_no: number; x: number; y: number; note: string | null; created_at: string }

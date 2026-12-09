@@ -7,7 +7,7 @@ import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { renderApp, signIn } from '@/test/utils';
 import { SitePlans } from './plans/SitePlans';
 
-/** PM-1 (contract 0.15.2400): the plan sheets of a site, behind the plan_markup switch (default off). */
+/** PM-1 (contract 0.15.9596): the plan sheets of a site, behind the plan_markup switch (default off). */
 const setSwitch = (enabled: boolean) => {
   const d = db().cfg as unknown as { uiFeatures?: UiFeaturesSetting };
   d.uiFeatures = { sections: { ...structuredClone(UI_FEATURES_SEED), plan_markup: { enabled } } as UiFeaturesSetting['sections'], version: 1 } as UiFeaturesSetting;

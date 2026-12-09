@@ -1,4 +1,4 @@
-// MSW handlers for /sites/:id/plans, /plans/*, /pins/:id, /markups/:id (PM-1, contract 0.15.2400). Gated on the ui.features plan_markup switch like the database.
+// MSW handlers for /sites/:id/plans, /plans/*, /pins/:id, /markups/:id (PM-1, contract 0.15.9596). Gated on the ui.features plan_markup switch like the database.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import { guard, problem } from './handlers';

@@ -1,4 +1,4 @@
-# PM-1: Plan markup / snag pinning (0.15.2400)
+# PM-1: Plan markup / snag pinning (0.15.9596)
 
 Spec note for PR #1923, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
@@ -6,11 +6,11 @@ Spec note for PR #1923, extracted from the diff against its base branch (`main`)
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: PM-1: Plan markup / snag pinning (0.15.2400)
+- Title: PM-1: Plan markup / snag pinning (0.15.9596)
 - Base branch: `main`
 - Size: 30 files changed, 2895 insertions(+), 11 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 2400_plan_markup.sql
+- Migration: 9596_plan_markup.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -67,7 +67,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/2400_plan_markup/migration.sql`
+- `apps/api/prisma/migrations/9596_plan_markup/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/plans/plans.controller.ts`
 - `apps/api/src/plans/plans.service.ts`
@@ -90,7 +90,7 @@ Code:
 - `apps/web/src/pages/settings/PlanMarkupSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/2400_plan_markup.sql`
+- `db/sql/9596_plan_markup.sql`
 Tests:
 - `apps/api/test/global-setup.ts`
 - `apps/api/test/plan-markup.test.ts`

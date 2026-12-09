@@ -6,7 +6,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
-/** PM-1 (contract 0.15.2400): the plan sheets of a site. Upload a PDF or image, open the viewer, archive with a reason. */
+/** PM-1 (contract 0.15.9596): the plan sheets of a site. Upload a PDF or image, open the viewer, archive with a reason. */
 export function SitePlans() {
   const { siteId = '' } = useParams();
   const { t } = useTranslation();

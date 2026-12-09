@@ -155,7 +155,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   const p1Db = await buildDatabase(adminUrl, p1, appPassword);
   process.env.TEST_DATABASE_URL_P1 = p1Db.appUrl;
   process.env.TEST_SUPER_URL_P1 = p1Db.superUrl;
-  // The plan-markup database (migration 2400, PM-1): the suite switches the ui.features plan_markup section on and off, which the ui.features suites read.
+  // The plan-markup database (migration 9596, PM-1): the suite switches the ui.features plan_markup section on and off, which the ui.features suites read.
   const plm = `${dbName}_plm`;
   const plmDb = await buildDatabase(adminUrl, plm, appPassword);
   process.env.TEST_DATABASE_URL_PLM = plmDb.appUrl;

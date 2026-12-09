@@ -1,10 +1,10 @@
--- 2400 (plan markup PM-1, contract 0.15.2400): pins and simple drawing on site plans. A plan sheet is a PDF or image file of a site
+-- 9596 (plan markup PM-1, contract 0.15.9596): pins and simple drawing on site plans. A plan sheet is a PDF or image file of a site
 -- (bytes in the object store like snag photos, one current file per sheet); a pin sits on a spot of the sheet and links an existing QC
 -- snag (snags are not duplicated: the pin only references the snag record); a markup is a simple drawing (freehand, arrow, rectangle,
 -- ellipse) with no link. Default OFF: the guarded ui.features setting gains the section "plan_markup" {enabled} seeded false, patched
 -- in place and idempotently like 1076, so every section added by other migrations stays. Hide, never delete: sheets, pins and markups
 -- are archived, not removed. Rows follow the region rules of the site (view for reads, edit for writes). No permission is added or
--- widened. Mirror: apps/api/prisma/migrations/2400_plan_markup/migration.sql (kept byte-identical).
+-- widened. Mirror: apps/api/prisma/migrations/9596_plan_markup/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -356,7 +356,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON plan_sheets, plan_pins, plan_markups 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('plan_markup_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('plan_sheets', 'plan_pins', 'plan_markups'), 'ui_features', 'section plan_markup added to ui.features'),
-        'PM-1 (migration 2400, contract 0.15.2400): pins and simple drawing on site plans, default off.');
+        'PM-1 (migration 9596, contract 0.15.9596): pins and simple drawing on site plans, default off.');
 
 -- Data reset coverage (0152): plan sheets, pins and markups are site documents that a reset keeps (KEEP, next to me_admin_requests; the files stay in the object store and
 -- the pins reference snags, which are kept). data_reset_plan() is patched in place (0361 pattern), never redefined, once, and raises when the anchor is gone.

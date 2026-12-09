@@ -8,7 +8,7 @@ import { putUiFeatures } from './ui-features-write';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * PM-1 (migration 2400, contract 0.15.2400): plan sheets of a site, pins linked to snags of the same site, simple markups. Default OFF behind the
+ * PM-1 (migration 9596, contract 0.15.9596): plan sheets of a site, pins linked to snags of the same site, simple markups. Default OFF behind the
  * ui.features plan_markup section; hide, never delete (archive with a reason); every write audited. Runs on its own database
  * (TEST_DATABASE_URL_PLM) because it switches the ui.features section, which the ui.features suites compare.
  */

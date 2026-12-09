@@ -1,6 +1,6 @@
-# Plan note for PR #1923: PM-1: Plan markup / snag pinning (0.15.2400)
+# Plan note for PR #1923: PM-1: Plan markup / snag pinning (0.15.9596)
 
-Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1923-pm-1-plan-markup-snag-pinning-0-15-2400.md`.
+Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1923-pm-1-plan-markup-snag-pinning-0-15-9596.md`.
 
 ## Steps
 1. Review the changed code listed in the spec note (22 runtime file(s), 3 test file(s)).
@@ -9,7 +9,7 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 4. Land through the final review only, in stacked order where the base is another branch (`main`).
 
 ## Rollback
-Revert the PR. The migration 2400_plan_markup.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 9596_plan_markup.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

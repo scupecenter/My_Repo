@@ -13,7 +13,7 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 const MAX_PLAN_BYTES = 50 * 1024 * 1024;
 const PLAN_FORMATS: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
-/** PM-1 (contract 0.15.2400): plan sheets, pins on snags and simple markups. The DB functions gate the ui.features plan_markup switch. */
+/** PM-1 (contract 0.15.9596): plan sheets, pins on snags and simple markups. The DB functions gate the ui.features plan_markup switch. */
 @Injectable()
 export class PlansService {
   constructor(private readonly db: DbService, private readonly storage: StorageService) {}

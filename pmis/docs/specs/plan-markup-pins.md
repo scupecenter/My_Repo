@@ -1,6 +1,6 @@
 # Plan markup pins (PM-1, snag pinning)
 
-Status: built (draft PR #1923). Contract 0.15.2400, migration 2400 (mirror `apps/api/prisma/migrations/2400_plan_markup/migration.sql`, kept byte-identical to `db/sql/2400_plan_markup.sql`).
+Status: built (draft PR #1923). Contract 0.15.9596, migration 9596 (mirror `apps/api/prisma/migrations/9596_plan_markup/migration.sql`, kept byte-identical to `db/sql/9596_plan_markup.sql`).
 
 Opens a site plan in the app and lets teams point at exact spots on it: pins linked to existing QC snags, and simple drawing on top of the sheet. Works on a phone.
 
@@ -24,9 +24,9 @@ Opens a site plan in the app and lets teams point at exact spots on it: pins lin
 - Coordinates are normalised to the page (0..1), so a pin stays in place at any zoom or size.
 - Region rules: a sheet belongs to the region of its site. `view` on the region reads; `edit` writes. Pins and markups follow the region of their sheet (RLS through the sheet). No permission key is added or widened.
 - Archived, never deleted: sheets, pins and markups keep their rows; every write is audited.
-- Contract label `0.15.2400`; the Versions-list line is updated, `info.version` stays as it is.
+- Contract label `0.15.9596`; the Versions-list line is updated, `info.version` stays as it is.
 
-## Tables (migration 2400)
+## Tables (migration 9596)
 
 `plan_sheets`, `plan_pins`, `plan_markups`, each with row-level security through `_rls_apply`, grants only to the definer role. They are new tables, and the PR stays a draft.
 

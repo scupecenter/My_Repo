@@ -9,7 +9,7 @@ type Tool = 'pan' | 'pin' | 'rect' | 'ellipse' | 'arrow' | 'freehand';
 type Pt = { x: number; y: number };
 
 /**
- * PM-1 (contract 0.15.2400): the plan viewer. A PDF page or image with a pin and markup overlay: tap to pin an
+ * PM-1 (contract 0.15.9596): the plan viewer. A PDF page or image with a pin and markup overlay: tap to pin an
  * existing snag, drag a pin to move it, draw rectangles, ellipses, arrows and freehand. Touch-first, premium.
  */
 export function PlanViewer() {

@@ -1184,7 +1184,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
-  // Contract 0.15.2400 (PM-1; apps/api: plans): site plans, pins and markups.
+  // Contract 0.15.9596 (PM-1; apps/api: plans): site plans, pins and markups.
   ['get', '/sites/:id/plans'],
   ['post', '/sites/:id/plans'],
   ['get', '/plans/:id'],
