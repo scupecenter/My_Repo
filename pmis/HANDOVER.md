@@ -41,6 +41,9 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Money in the field tile (B4) | `apps/api/prisma/migrations/0816_finance_hub_outstanding`, `apps/web/src/pages/FinanceHub.tsx` | Finance hub tile of open advances per custodian and site; rows are exactly what the register screen shows the caller, each amount follows `fin_amounts_visible()` (null when hidden); widget `outstanding` in Settings > Screens > Finance hub. Read only; no permission change. |
 | Generators (FT2-11) | `apps/api/prisma/migrations/8611_generators`, `docs/ops/tools-equipment.md`, `docs/plans/specs/ft2-11-generators.md` | `tools_equipment` (category Generator, Generator section), list `GeneratorFuel` |
 |---|---|---|
+| Quality typed source links (R-3 13a) | `apps/api/prisma/migrations/4113_quality_typed_links` | Four optional typed link fields (warehouse, as_built, incidents, issues) replace the generic quality.linked_record slot, which is hidden not deleted; links enforce off. |
+| Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
+| Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
 | OCR of scanned documents (N-090) | `apps/api/prisma/migrations/0892_ocr_scanned_documents`, `apps/web/src/pages/settings/DocumentSearchIndex.tsx` | OCR text extraction for scanned documents with bundled AR/EN language data and a Document search index settings screen; off by default behind a System Admin switch. |
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (144 models and 34 enums on 2026-12-04) |
 | Migrations | `apps/api/prisma/migrations/0001`–`5066` | 0001 init to 5066 chat webhook (471 folders). Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
