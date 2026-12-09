@@ -15,6 +15,14 @@ let types = TYPES0.map((t) => ({ ...t }));
 let typesVersion = 7;
 let contacts: CompanyContact[] = [];
 let docs: CompanyDocument[] = [];
+/** R3-7 step 4: the entry-field changes of each document, as the audit of the real flow records them (30-minute undo window). */
+type DocFieldChange = { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string };
+let docChanges: Record<string, DocFieldChange[]> = {};
+const DOC_UNDO_MIN = 30;
+const recordDocChange = (docId: string, field: string, old_value: unknown, new_value: unknown) => {
+  const at = new Date();
+  (docChanges[docId] = docChanges[docId] ?? []).push({ field, old_value, new_value, at: at.toISOString(), expires_at: new Date(at.getTime() + DOC_UNDO_MIN * 60_000).toISOString() });
+};
 const uid = () => crypto.randomUUID();
 /** Companies K4 (contract 0.15.626): the checklist items (applies to nobody until set), the statuses, the bulk change and the import. */
 const ITEMS0: CompanyOnboardingItem[] = [['documents_received', 'Documents received', 'استلام المستندات'], ['safety_induction', 'Safety induction', 'التوعية بالسلامة'], ['insurance', 'Insurance', 'التأمين'], ['reference_check', 'Reference check', 'التحقق من المراجع']]
@@ -22,7 +30,7 @@ const ITEMS0: CompanyOnboardingItem[] = [['documents_received', 'Documents recei
 let items = ITEMS0.map((x) => ({ ...x }));
 let itemsVersion = 4;
 let onb: { party: string; item: string; status: OnboardingState; note: string | null; approver_name: string | null; decided_at: string | null }[] = [];
-export const resetCompanies = () => { types = TYPES0.map((t) => ({ ...t })); typesVersion = 7; contacts = []; docs = []; items = ITEMS0.map((x) => ({ ...x })); itemsVersion = 4; onb = []; };
+export const resetCompanies = () => { types = TYPES0.map((t) => ({ ...t })); typesVersion = 7; contacts = []; docs = []; docChanges = {}; items = ITEMS0.map((x) => ({ ...x })); itemsVersion = 4; onb = []; };
 const PARTY_TYPES = ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'];
 const typeOf = (party: string) => (MOCK_COMPANIES.find((c) => c.id === party)?.type ?? 'other');
 const applies = (party: string) => items.filter((i) => i.is_active && i.required_for.includes(typeOf(party)));
@@ -136,7 +144,37 @@ export const companiesHandlers = [
     if (i < 0) return problem(404, 'not_found', 'Not found');
     const fd = await request.formData();
     if (fd.has('is_active')) docs[i] = { ...docs[i]!, is_active: fd.get('is_active') === 'true' };
+    for (const field of ['title', 'doc_number', 'issued_on', 'expires_on', 'notes'] as const) {
+      if (fd.has(field)) {
+        const v = String(fd.get(field) ?? '') || null;
+        if (v !== (docs[i]![field] ?? null)) recordDocChange(String(params.did), field, docs[i]![field] ?? null, v);
+        docs[i] = { ...docs[i]!, [field]: v };
+      }
+    }
     docs[i] = { ...docs[i]!, version: docs[i]!.version + 1, updated_at: now() };
+    return HttpResponse.json(docs[i], tag(docs[i]!.version));
+  }),
+  http.get(`${B}/companies/:id/documents/:did/field-changes`, ({ params }) => {
+    const g = guard();
+    if (g) return g;
+    const d = docs.find((x) => x.id === params.did);
+    if (!d) return problem(404, 'not_found', 'Not found');
+    const nowIso = new Date().toISOString();
+    return HttpResponse.json({ window_minutes: DOC_UNDO_MIN, items: (docChanges[String(params.did)] ?? []).filter((c) => c.expires_at > nowIso) });
+  }),
+  http.post(`${B}/companies/:id/documents/:did/fields/:code/undo`, ({ params }) => {
+    const g = guard();
+    if (g) return g;
+    const i = docs.findIndex((x) => x.id === params.did);
+    if (i < 0) return problem(404, 'not_found', 'Not found');
+    const code = String(params.code);
+    const c = (docChanges[String(params.did)] ?? []).filter((x) => x.field === code).at(-1);
+    if (!c) return problem(409, 'invalid_transition', 'There is no change to take back.');
+    const cur = (docs[i] as unknown as Record<string, unknown>)[code] ?? null;
+    if (JSON.stringify(cur) !== JSON.stringify(c.new_value ?? null)) return problem(409, 'invalid_transition', 'The field changed again since.');
+    recordDocChange(String(params.did), code, c.new_value, c.old_value);
+    docs[i] = { ...docs[i]!, version: docs[i]!.version + 1, updated_at: now() };
+    (docs[i] as unknown as Record<string, unknown>)[code] = c.old_value;
     return HttpResponse.json(docs[i], tag(docs[i]!.version));
   }),
   http.get(`${B}/companies/:id/documents/:did/file`, () => {

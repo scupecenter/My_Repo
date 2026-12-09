@@ -42,6 +42,28 @@ describe('company contacts', () => {
   });
 });
 
+describe('R3-7 step 4: undo one field of a company document', () => {
+  it('reads the change inside the window and puts the old value back through the normal document save', async () => {
+    const id = await party();
+    const api = await loggedIn(app, await makeAdmin(db));
+    const made = await api.call('post', `/companies/${id}/documents`, { type_code: 'insurance', doc_number: 'INS-1' });
+    expect(made.status).toBe(201);
+    const ch = await api.call('patch', `/companies/${id}/documents/${made.body.id}`, { doc_number: 'INS-2' }, { 'If-Match': `"${made.body.version}"` });
+    expect(ch.status).toBe(200);
+    const list = (await api.call('get', `/companies/${id}/documents/${made.body.id}/field-changes`)).body;
+    expect(list.window_minutes).toBeGreaterThan(0);
+    const item = (list.items as { field: string; old_value: unknown; new_value: unknown }[]).find((x) => x.field === 'doc_number');
+    expect(item).toMatchObject({ old_value: 'INS-1', new_value: 'INS-2' });
+    const stale = await api.call('post', `/companies/${id}/documents/${made.body.id}/fields/doc_number/undo`, {}, { 'If-Match': '"99"' });
+    expect(stale.status).toBe(412);
+    const undo = await api.call('post', `/companies/${id}/documents/${made.body.id}/fields/doc_number/undo`, {}, { 'If-Match': `"${ch.body.version}"` });
+    expect(undo.status).toBe(200);
+    expect(undo.body.doc_number).toBe('INS-1');
+    const gone = await api.call('post', `/companies/${id}/documents/${made.body.id}/fields/title/undo`, {}, { 'If-Match': `"${undo.body.version}"` });
+    expect(gone.status).toBe(409);
+  });
+});
+
 describe('company documents and compliance', () => {
   it('judges expired, expiring and valid by the lead days of the type, and a hidden document drops out', async () => {
     const id = await party();

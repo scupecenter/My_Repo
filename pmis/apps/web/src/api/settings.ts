@@ -8,6 +8,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { FieldUndoSettings } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -869,6 +870,15 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+/** R3-7 (migration 0973): minutes after a change in which one field of a register record can be undone (registers.field_undo). Read by everyone; changed with a reason by a System Admin or an all-regions delegate of settings. */
+export const useFieldUndoSettings = () => useQuery({ queryKey: ['field-undo-settings'], queryFn: () => api.get<FieldUndoSettings>('/settings/field-undo') });
+export const useSetFieldUndoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<FieldUndoSettings, ApiError, { version: number; window_minutes: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/field-undo', { version, body }), onSettled: () => refresh(qc, 'field-undo-settings', 'register-field-changes'),
+  });
+};
 
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
