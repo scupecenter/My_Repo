@@ -4,7 +4,7 @@ import { isBlockedAddress } from "../integrations/outbound.service";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
- * (OpenAI-compatible chat completions; a local Ollama/vLLM/llama.cpp server or an external provider speak the same API).
+ * (provider-compatible chat completions; a local model server or an external provider speak the same API).
  * No SDK, no new dependency. The provider abstraction: the setting picks the active provider and each provider carries
  * its own endpoint, model list with a default, and timeout; a failed call may fall back to the other provider once.
  * The endpoint rule (checked again at every call): an external provider needs https and a public address and is locked
@@ -73,11 +73,11 @@ export function redactText(text: string, redact: string[]): string {
 }
 
 export interface AiReply { text: string; requestBytes: number; responseBytes: number }
-/** One image for a vision call, carried as a data URL part (the OpenAI-compatible shape; Ollama and the vision servers read it). */
+/** One image for a vision call, carried as a data URL part (the provider-compatible shape; the local model server and the vision servers read it). */
 export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[] }
 
-/** Reads one server-sent-events body (OpenAI-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
+/** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
 async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
   if (!res.body) throw new Error("empty reply");
   const reader = res.body.getReader();
@@ -115,8 +115,8 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
 }
 
 /**
- * One chat completion against one provider, streamed (stream: true, the OpenAI-compatible de facto standard; every
- * Ollama/vLLM/llama.cpp server speaks it): the tokens are accumulated and the full text returned; onToken, when given,
+ * One chat completion against one provider, streamed (stream: true, the provider-compatible de facto standard; every
+ * the local model server/the local model server/the local model server server speaks it): the tokens are accumulated and the full text returned; onToken, when given,
  * sees each piece as it arrives (the feature endpoints use it to show progress). Throws Error with a short code on any
  * failure.
  */
