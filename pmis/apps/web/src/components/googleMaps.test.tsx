@@ -72,7 +72,7 @@ describe('Google Maps settings', () => {
     await userEvent.type(pct, '90');
     await userEvent.click(screen.getByTestId('google-f-satellite'));
     await userEvent.selectOptions(screen.getByTestId('google-tier'), 'paid');
-    expect(screen.getByTestId('google-tier-note')).toHaveTextContent(/billed by Google/i);
+    expect(screen.getByTestId('google-tier-note')).toHaveTextContent(/billed by the provider/i);
     expect(screen.getByTestId('maps-save')).toBeEnabled();
     await userEvent.click(screen.getByTestId('maps-save'));
     await userEvent.type(await screen.findByTestId('maps-dialog-reason'), 'Turn Google Maps on');

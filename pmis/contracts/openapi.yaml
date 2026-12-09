@@ -17845,7 +17845,7 @@ paths:
       operationId: getGoogleMapsUsage
       summary: Usage and caps of the Google Maps provider (0.15.8900)
       description: |
-        0.15.8900. `admin.settings` view. The calls counted this month (UTC), per feature (geocoding, places, routes, tiles), with the cap, the alert flag and the reached flag. The count is kept in the database (migration 9374), so a restart or a second API process does not change it. `since` is `month_start`.
+        0.15.8900. `admin.settings` view. The calls counted this month (kept in the database, so a restart keeps them), per feature (geocoding, places, routes, tiles), with the cap, the alert flag and the reached flag. `since` is `month_start`.
       responses:
         '200': {description: The usage.}
         '401': {$ref: '#/components/responses/Unauthorized'}

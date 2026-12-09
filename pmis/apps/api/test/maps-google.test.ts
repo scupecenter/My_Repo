@@ -116,6 +116,7 @@ describe('Google Maps provider', () => {
     expect((await save({ ...GOOG, routing: false, satellite: false })).status).toBe(200);
     expect((await plain.api.call('get', `/maps/google/route?points=32.9,13.2;32.8,13.1`)).status).toBe(404);
     expect((await plain.api.call('get', '/maps/google/tiles/satellite/3/1/2')).status).toBe(404);
+    await db.query('DELETE FROM maps_google_usage');
     expect((await save({ ...GOOG, cap_geocoding: 1 })).status).toBe(200);
     const first = await plain.api.call('get', `/maps/google/geocode?q=a`);
     const used = (await admin.api.call('get', '/maps/google/usage')).body.usage.geocoding.used;
@@ -131,6 +132,21 @@ describe('Google Maps provider', () => {
     expect((await plain.api.call('get', '/maps/google/usage')).status).toBe(403);
     expect((await save({ ...GOOG, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
     expect((await plain.api.call('get', `/maps/google/geocode?q=c`)).status).toBe(200);
+  });
+
+  it('the monthly count is kept in the database (9446): a refused call is not counted, the table is closed to the app role, and the door needs a signed-in actor', async () => {
+    await db.query('DELETE FROM maps_google_usage');
+    expect((await save({ ...GOOG, cap_geocoding: 2 })).status).toBe(200);
+    const st: number[] = [];
+    for (const q of ['p', 'q', 'r']) st.push((await plain.api.call('get', `/maps/google/geocode?q=${q}`)).status);
+    expect(st.filter((x) => x === 429)).toHaveLength(1);
+    const row = (await db.query(`SELECT used::int AS used, alerted FROM maps_google_usage WHERE feature = 'geocoding'`)).rows[0] as { used: number; alerted: boolean };
+    expect(row).toEqual({ used: 2, alerted: true });
+    expect((await admin.api.call('get', '/maps/google/usage')).body.usage.geocoding).toMatchObject({ used: 2, cap: 2, reached: true });
+    const rls = (await db.query(`SELECT relrowsecurity AS r, relforcerowsecurity AS f, has_table_privilege('pmis_app', 'maps_google_usage', 'SELECT') AS s, has_table_privilege('pmis_app', 'maps_google_usage', 'INSERT') AS i, has_table_privilege('pmis_app', 'maps_google_usage', 'UPDATE') AS u, has_table_privilege('pmis_app', 'maps_google_usage', 'DELETE') AS d, has_table_privilege('pmis_reset_owner', 'public.maps_google_usage', 'SELECT') AS ro FROM pg_class WHERE relname = 'maps_google_usage'`)).rows[0];
+    expect(rls).toEqual({ r: true, f: true, s: false, i: false, u: false, d: false, ro: true });
+    await expect(db.query(`SELECT maps_google_usage_add('2026-12', 'geocoding', 1, 0, false, 80)`)).rejects.toThrow(/no signed-in actor/);
+    expect((await db.query(`SELECT position('maps_google_usage' IN pg_get_functiondef('public.data_reset_plan()'::regprocedure)) > 0 AS p`)).rows[0]).toEqual({ p: true });
   });
 
   it('one person is limited per minute and feature (30 geocoding calls), and another person is not affected', async () => {

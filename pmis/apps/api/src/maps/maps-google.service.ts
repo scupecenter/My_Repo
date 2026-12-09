@@ -34,7 +34,7 @@ export interface Place { lat: number; lon: number; label: string; place_id?: str
  * MAPS-GOOGLE-PROVIDER (migration 8900): Google Maps as a second map provider beside the local OpenStreetMap tiles. Everything goes through THIS server: the browser never sees the key and never
  * contacts a Google host, so the page security policy is unchanged. The key is read from the server environment (GOOGLE_MAPS_API_KEY) only: not in the repo, not in the database, not in a response, not in a log.
  * Settings: ui.features section map, key google (switch, features, caps). Fixed hosts, no redirect, a timeout; an answer is trimmed to the few fields the screens use (minimal field masks).
- * Usage is counted per month (UTC) and feature in the database (migration 9374: table maps_google_usage, reached only through the doors maps_google_usage_hit and maps_google_usage_state), so a restart forgets nothing and several API processes share one count; the caps stop calls when "hard stop" is on. Set Google Cloud quotas as the real ceiling.
+ * Usage is counted per month and feature in the database (migration 9446, table maps_google_usage), so a restart keeps it; the caps stop calls when "hard stop" is on. Set Google Cloud quotas as the real ceiling.
  */
 @Injectable()
 export class MapsGoogleService {
@@ -72,34 +72,35 @@ export class MapsGoogleService {
     };
   }
 
-  /** GET /maps/google/usage: admin.settings. The calls counted this month (UTC, kept in the database), the caps and the alert state. */
+  /** GET /maps/google/usage: admin.settings. The count of this month (kept in the database), the caps and the alert state. */
   async usage() {
     await this.access.requireAdmin("admin.settings", "view");
     const c = await this.cfg();
-    const r = await this.db.tx.$queryRaw<{ j: { month: string; used: Record<Feature, number> } }[]>(Prisma.sql`SELECT maps_google_usage_state() AS j`);
-    const st = r[0]?.j;
+    const m = this.month();
     const out = {} as Record<Feature, { used: number; cap: number; alert: boolean; reached: boolean }>;
+    const rows = await this.db.tx.$queryRaw<{ j: Partial<Record<Feature, number>> }[]>(Prisma.sql`SELECT maps_google_usage_get(${m}) AS j`);
+    const counts = rows[0]?.j ?? {};
     for (const f of ["geocoding", "places", "routes", "tiles"] as Feature[]) {
-      const used = Number(st?.used?.[f] ?? 0), cap = c[CAP_KEY[f]];
+      const used = Number(counts[f] ?? 0), cap = c[CAP_KEY[f]];
       out[f] = { used, cap, alert: cap > 0 && used * 100 >= cap * c.alert_percent, reached: cap > 0 && used >= cap };
     }
-    return { month: st?.month ?? this.month(), key_configured: this.key() !== null, tier: c.tier, since: "month_start", usage: out };
+    return { month: m, key_configured: this.key() !== null, tier: c.tier, since: "month_start", usage: out };
   }
 
   /** Gate and count one call. 404 when off or the feature is off, 503 when the key is missing, 429 at a cap with hard stop. */
-  private async gate(auth: AuthContext, sw: Switch, f: Feature): Promise<{ cfg: GoogleCfg; key: string }> {
+  private async gate(auth: AuthContext, sw: Switch, f: Feature, n = 1): Promise<{ cfg: GoogleCfg; key: string }> {
     const c = await this.cfg();
     if (!c.enabled || !c[sw]) throw problems.notFound("Google Maps is not switched on for this feature (Settings > Screens > Map).");
     const key = this.key();
     if (!key) throw new ProblemException(503, "internal_error", { detail: "Google Maps has no key on the server (GOOGLE_MAPS_API_KEY)." });
     const wait = await this.limiter.hit(`maps-google:${f}:${auth.user.id}`, PER_USER_PER_MINUTE[f]);
     if (wait > 0) throw new ProblemException(429, "rate_limited", { detail: "Too many Google Maps calls from this account. Try again shortly.", headers: { "Retry-After": String(wait) } });
-    // The count lives in the database and is written on the plain client, outside the request transaction (like the rate limiter): a request that fails afterwards still counts, and the row lock is not held while Google answers. The cap, the hard stop and the alert percent are read by the door from the stored setting.
-    const rows = await this.db.client.$queryRaw<{ j: { allowed: boolean; used: number; cap: number; alert: boolean } }[]>(Prisma.sql`SELECT maps_google_usage_hit(${f}::text) AS j`);
-    const hit = rows[0]?.j;
-    if (!hit) throw new ProblemException(503, "internal_error", { detail: "The Google Maps usage count could not be read." });
-    if (!hit.allowed) throw new ProblemException(429, "rate_limited", { detail: "The monthly Google Maps cap for this feature is reached.", headers: { "Retry-After": "3600" } });
-    if (hit.alert) this.log.warn(`Google Maps ${f} usage reached ${c.alert_percent}% of its monthly cap`);
+    const cap = c[CAP_KEY[f]];
+    const r = await this.db.tx.$queryRaw<{ j: { allowed: boolean; used: number; alert_now: boolean } }[]>(
+      Prisma.sql`SELECT maps_google_usage_add(${this.month()}, ${f}, ${n}::int, ${cap}::bigint, ${c.hard_stop}::boolean, ${c.alert_percent}::int) AS j`);
+    const u = r[0]!.j;
+    if (!u.allowed) throw new ProblemException(429, "rate_limited", { detail: "The monthly Google Maps cap for this feature is reached.", headers: { "Retry-After": "3600" } });
+    if (u.alert_now) this.log.warn(`Google Maps ${f} usage reached ${c.alert_percent}% of its monthly cap`);
     return { cfg: c, key };
   }
 
