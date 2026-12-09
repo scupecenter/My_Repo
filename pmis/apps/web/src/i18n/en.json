@@ -12487,6 +12487,27 @@
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
 },
+  "fieldStock": {
+    "tab": "Stock",
+    "title": "Delivery or return note",
+    "note": "Made on this device and sent when there is a connection, with the same rights as a note made in the Warehouse. The document then waits for approval.",
+    "type": "Type of note",
+    "type_te_dn": "TE delivery note (DN)",
+    "type_cw_dn": "CW delivery note (DN)",
+    "type_te_rn": "TE return note (RN)",
+    "type_cw_rn": "CW return note (RN)",
+    "site": "Site",
+    "pick_site": "Choose a site",
+    "code": "Item code",
+    "add": "Add item",
+    "no_item": "No item with this code on this device. Open this tab once with a connection.",
+    "no_lines": "No items yet. Type or scan an item code.",
+    "qty": "Quantity",
+    "remove": "Remove item",
+    "reason": "Reason (optional)",
+    "save": "Save on this device",
+    "k_note": "Warehouse note"
+  },
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
