@@ -88,6 +88,18 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return { enabled: this.enabled, ...r };
   }
 
+  /** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the registration status of what Web Push delivery needs, System Admin only. Booleans and the
+   *  project/url identities only; the keys themselves are never read out. Off does not say why beyond "not set on the server yet". */
+  providersStatus(auth: AuthContext): Record<string, unknown> {
+    if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can read the push registration status.' });
+    const reg = this.config.pushRegistration;
+    return {
+      webpush: { enabled: this.enabled },
+      firebase: { registered: reg.firebase.registered, project_id: reg.firebase.registered ? reg.firebase.projectId : null },
+      supabase: { registered: reg.supabase.registered, url: reg.supabase.registered ? reg.supabase.url : null },
+    };
+  }
+
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */
   async sendDue(): Promise<{ sent: number; failed: number }> {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };

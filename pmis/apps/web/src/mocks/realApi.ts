@@ -345,6 +345,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/admin/notification-escalation'],
   ['put', '/admin/notification-escalation'],
   ['get', '/admin/web-push'],
+  ['get', '/admin/push-providers'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],
   ['post', '/me/email-change'],

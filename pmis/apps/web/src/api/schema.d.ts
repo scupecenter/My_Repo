@@ -264,6 +264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/push-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registration status of the push providers (System Admin)
+         * @description 0.15.9496 (AUTO-ACT-SMTP-VAPID-JOBS, migration 9496). Whether Web Push (VAPID keys), the Firebase project and the Supabase project are registered on the server. Booleans and the project/url identities only; the keys themselves are never read out. A provider is registered only when its own environment set is complete. 403 for anyone but a System Admin.
+         */
+        get: operations["getAdminPushProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/document-search-index": {
         parameters: {
             query?: never;
@@ -19329,6 +19349,19 @@ export interface components {
             /** Format: date-time */
             last_pushed_at: string | null;
         };
+        PushProvidersStatus: {
+            webpush: {
+                enabled: boolean;
+            };
+            firebase: {
+                registered: boolean;
+                project_id: string | null;
+            };
+            supabase: {
+                registered: boolean;
+                url: string | null;
+            };
+        };
         ExportScheduleInput: {
             /** Format: uuid */
             id?: string;
@@ -35708,6 +35741,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminWebPush"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAdminPushProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushProvidersStatus"];
                 };
             };
             401: components["responses"]["Unauthorized"];

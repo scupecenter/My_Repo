@@ -188,7 +188,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   async test(auth: AuthContext) {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
     if (!this.cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: 'SMTP is not configured on the server (SMTP_HOST and SMTP_FROM in the env file).' });
-    const subject = '[Workspace] Test mail / رسالة اختبار';
+    const subject = '[Sham PMIS] Test mail / رسالة اختبار';
     const text = `This is a test mail of Sham PMIS, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham PMIS.\n\nServer: ${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint()}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
@@ -196,7 +196,8 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     const m = claimed[0];
     if (!m) throw new ProblemException(409, 'invalid_transition', { detail: 'The test mail could not be taken from the queue.' });
     const r = await this.deliver(m);
-    // a failed test is final (no retry): the admin sees the error now
+    // a failed test is final (no retry): the admin sees the error now. Migration 9496 gives the same guarantee when the request dies between
+    // claim and mark: mail_mark then sends a failed mail.test straight to dead instead of the retry ladder.
     const st = (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark(${id}::uuid, ${r.outcome === 'failed' ? 'rejected' : r.outcome}::text, ${r.error}::text, ${r.messageId}::text) AS s`))[0]?.s;
     return { mail_id: id, outcome: st === 'sent' ? 'sent' : 'failed', error: r.error, to: maskAddress(m.to_address) };
   }

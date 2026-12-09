@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { startApp, superDb, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY } from './helpers';
 import { PUSH_PAYLOAD, PushService } from '../src/push/push.service';
+import { loadConfig } from '../src/config/config';
+import { TEST_CONTEXT_KEY } from './global-setup';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -32,6 +34,26 @@ afterAll(async () => {
   await off.close();
 });
 
+const BASE_ENV = {
+  NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
+};
+
+describe('push registration config (9496)', () => {
+  it('is off when unset, off when half-set, on when complete; bad shapes are refused', () => {
+    expect(loadConfig({ ...BASE_ENV }).pushRegistration).toEqual({
+      firebase: { registered: false, projectId: '', clientEmail: '', privateKey: '' },
+      supabase: { registered: false, url: '', anonKey: '' },
+    });
+    expect(loadConfig({ ...BASE_ENV, FIREBASE_PROJECT_ID: 'p1' }).pushRegistration.firebase.registered).toBe(false);
+    expect(loadConfig({ ...BASE_ENV, SUPABASE_URL: 'https://abc.supabase.co' }).pushRegistration.supabase.registered).toBe(false);
+    const full = loadConfig({ ...BASE_ENV, FIREBASE_PROJECT_ID: 'p1', FIREBASE_CLIENT_EMAIL: 'a@b.iam.gserviceaccount.com', FIREBASE_PRIVATE_KEY: 'k', SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_ANON_KEY: 'anon' });
+    expect(full.pushRegistration.firebase).toMatchObject({ registered: true, projectId: 'p1' });
+    expect(full.pushRegistration.supabase).toMatchObject({ registered: true, url: 'https://abc.supabase.co' });
+    expect(() => loadConfig({ ...BASE_ENV, SUPABASE_URL: 'http://insecure.example' })).toThrow(/SUPABASE_URL/);
+    expect(() => loadConfig({ ...BASE_ENV, FIREBASE_CLIENT_EMAIL: 'not-an-email' })).toThrow(/FIREBASE_CLIENT_EMAIL/);
+  });
+});
+
 describe('web push', () => {
   it('is off without keys: status says so and subscribing is refused', async () => {
     const offUser = await actor(off, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
@@ -57,6 +79,26 @@ describe('web push', () => {
     expect(ad.body.subscriptions).toBeGreaterThanOrEqual(1);
     const w = await db.query(`SELECT has_table_privilege('sham_app', 'push_subscriptions', 'INSERT') AS w`);
     expect(w.rows[0].w).toBe(false);
+  });
+
+  it('push registration status (9496): System Admin only, booleans and identities, never the keys', async () => {
+    expect((await a.api.call('get', '/admin/push-providers')).status).toBe(403);
+    const st = await admin.api.call('get', '/admin/push-providers');
+    expect(st.status).toBe(200);
+    expect(st.body).toEqual({ webpush: { enabled: true }, firebase: { registered: false, project_id: null }, supabase: { registered: false, url: null } });
+    const reg = await startApp({ pushRegistration: {
+      firebase: { registered: true, projectId: 'sham-pmis-test', clientEmail: 'push@sham-pmis-test.iam.gserviceaccount.com', privateKey: 'SECRET-PRIVATE-KEY' },
+      supabase: { registered: true, url: 'https://abc123.supabase.co', anonKey: 'SECRET-ANON-KEY' },
+    } });
+    try {
+      const regAdmin = await plainAdmin(reg, db);
+      const r = await regAdmin.api.call('get', '/admin/push-providers');
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual({ webpush: { enabled: false }, firebase: { registered: true, project_id: 'sham-pmis-test' }, supabase: { registered: true, url: 'https://abc123.supabase.co' } });
+      expect(JSON.stringify(r.body)).not.toContain('SECRET');
+    } finally {
+      await reg.close();
+    }
   });
 
   it('sends one fixed payload per browser with new unread notifications, moves the cursor, and drops a gone browser', async () => {

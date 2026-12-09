@@ -563,6 +563,7 @@
     "logs.field_changes": "Field changes",
     "logs.online": "Online now (sessions)",
     "logs.alerts": "Security alerts",
+    "logs.jobs": "Jobs",
     "logs.job_runs": "Job runs",
     "logs.deployments": "Deployments",
     "logs.activity_report": "Monthly activity report",
@@ -10252,6 +10253,21 @@
     "denied": "The browser blocked notifications. Allow them in the browser settings, then try again.",
     "failed": "Could not change device alerts. Try again."
   },
+  "jobs": {
+    "subtitle": "The job system at a glance: the scheduler, the scheduled jobs, mail and push, all from the existing settings.",
+    "run_title": "Run a job now",
+    "hours_link": "Job hours (Settings > Data > Schedules)",
+    "mail_title": "Mail (SMTP)",
+    "mail_on": "Mail is configured; the queue drains by itself.",
+    "mail_off": "Mail is not configured on this server (SMTP_HOST). Mails are recorded, not sent.",
+    "mail_queued": "Queued",
+    "mail_retrying": "Retrying",
+    "mail_dead": "Given up",
+    "mail_test_once": "A test mail is one-shot: when it fails it stops at once with the error shown; it never keeps retrying.",
+    "mail_link": "Mail delivery",
+    "push_title": "Push notifications",
+    "push_link": "Web push settings"
+  },
   "wps": {
     "title": "Web push (device alerts)",
     "note": "Field engineers can turn on a short alert on their phone or computer (Profile > Notifications on this device). The alert carries no site or record text, only that something new is waiting in the inbox. The bell and the e-mail are unchanged.",
@@ -10260,7 +10276,14 @@
     "browsers": "Subscribed browsers",
     "people": "People",
     "last": "Last alert sent: {{at}}",
-    "never": "No alert sent yet."
+    "never": "No alert sent yet.",
+    "prov_title": "Registration",
+    "prov_note": "Web push delivery needs these registrations on the server. The keys are entered by the administrator in the server environment later; nothing is set from this screen.",
+    "prov_webpush": "Web push keys (VAPID)",
+    "prov_firebase": "Firebase project",
+    "prov_supabase": "Supabase project",
+    "prov_on": "Registered",
+    "prov_off": "Not set yet"
   },
   "marks": {
     "title": "Signed and stamped copies",
