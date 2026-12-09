@@ -527,6 +527,8 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/me/drafts/:key'],
   // Contract 0.13.2 (follow-up group C, migration 0068): a System Admin cancels an approved Quality snag record entered by mistake (Q267).
   ['post', '/registers/quality/records/:id/cancel-snag'],
+  ['get', '/registers/meetings/records/:id/carry-state'],
+  ['post', '/registers/meetings/records/:id/carry-actions'],
   // Contract 0.14.0 (site creation, migration 0070, Q460; apps/api: sites): POST /sites creates a site draft, /site-drafts/* is its life. The template download, the
   // upload and the batch review use the paths of 0.7.0 above (no endpoint was added for them).
   ['post', '/sites'],
@@ -611,6 +613,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
+  ['get', '/settings/meeting-carry-over'],
+  ['put', '/settings/meeting-carry-over'],
   ['get', '/settings/system-values/:group'],
   ['put', '/settings/system-values/:group'],
   ['get', '/settings/schedules'],
@@ -674,6 +679,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
+  // Contract 0.15.901 (migration 0901; apps/api: security): inbound mail staged as review drafts (Settings, Security, Email-in).
+  ['post', '/email-in'],
+  ['get', '/settings/email-in-settings'],
+  ['put', '/settings/email-in-settings'],
+  ['get', '/settings/email-in-drafts'],
+  ['post', '/settings/email-in-drafts/:id/review'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
