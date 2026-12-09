@@ -42,7 +42,8 @@ BEGIN
     'can_decide', decide,
     'items', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'id', h.id, 'run_id', h.run_id, 'file_name', r.file_name, 'state', h.state, 'note', h.note,
-        'requested_by', h.requested_by, 'decided_by', h.decided_by, 'decided_at', h.decided_at, 'created_at', h.created_at)
+        'requested_by', h.requested_by, 'decided_by', h.decided_by, 'decided_at', h.decided_at, 'created_at', h.created_at,
+        'can_decide_row', decide, 'can_withdraw', (h.requested_by = me AND h.state = 'held'))
         ORDER BY h.created_at DESC)
       FROM public.import_held_uploads h JOIN public.master_reconciliation_runs r ON r.id = h.run_id
       WHERE (decide AND h.state = 'held') OR h.requested_by = me), '[]'::jsonb));

@@ -143,6 +143,7 @@ export function useDecideIntake() {
 export type HeldUpload = {
   id: string; run_id: string; file_name: string | null; state: 'held' | 'accepted' | 'rejected' | 'withdrawn';
   requested_by: string; decided_by: string | null; decided_at: string | null; note: string | null; created_at: string;
+  can_decide_row: boolean; can_withdraw: boolean;
 };
 export type HeldUploads = { can_decide: boolean; items: HeldUpload[] };
 /** The held uploads: a decider sees the held ones (can_decide), everyone sees their own requests. */

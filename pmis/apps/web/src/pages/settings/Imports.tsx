@@ -171,13 +171,13 @@ function HeldUploads() {
                 <td className="p-2">{when(h.created_at)}</td>
                 <td className="p-2">{t(`importsSettings.held_state_${h.state}`)}{h.note ? ` (${h.note})` : ''}</td>
                 <td className="space-x-2 p-2">
-                  {h.state === 'held' && cur.can_decide && (
+                  {h.state === 'held' && h.can_decide_row && (
                     <>
                       <button className="btn btn-accent" data-testid={`held-accept-${h.id}`} disabled={busy} onClick={() => { setDlg({ h, action: 'accept' }); setNote(''); }}>{t('importsSettings.held_accept')}</button>
                       <button className="btn" data-testid={`held-reject-${h.id}`} disabled={busy} onClick={() => { setDlg({ h, action: 'reject' }); setNote(''); }}>{t('importsSettings.held_reject')}</button>
                     </>
                   )}
-                  {h.state === 'held' && (
+                  {h.can_withdraw && (
                     <button className="btn" data-testid={`held-withdraw-${h.id}`} disabled={busy} onClick={() => { setDlg({ h, action: 'withdraw' }); setNote(''); }}>{t('importsSettings.held_withdraw')}</button>
                   )}
                 </td>

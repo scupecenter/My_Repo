@@ -54,7 +54,7 @@ function st(): State {
       resolution_note: null, resolved_by: null, resolved_at: null, ...o });
     s = {
       held: [
-        { id: 'held-0001', run_id: 'run-0001', file_name: 'PMIS_Site_Master.xlsx', state: 'held', requested_by: uid('1001'), decided_by: null, decided_at: null, note: null, created_at: '2026-11-04T08:10:00Z' },
+        { id: 'held-0001', run_id: 'run-0001', file_name: 'PMIS_Site_Master.xlsx', state: 'held', requested_by: uid('1001'), decided_by: null, decided_at: null, note: null, created_at: '2026-11-04T08:10:00Z', can_decide_row: true, can_withdraw: true },
       ],
       intake: [
         { id: uid('intake-1'), batch: 'seed', kind: 'site', value: 'Tripoli Central', source: null, decision: 'match', top_score: 95, preselected: true, status: 'pending', target_id: null, decided_at: null, decision_note: null,
