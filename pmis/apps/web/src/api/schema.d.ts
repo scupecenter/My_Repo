@@ -12844,6 +12844,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/approvals-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Register records waiting for the caller at a review or approve level, across the registers
+         * @description 0.15.4995 (G-C12). Read only. The latest version of every record, in any register the caller may view (module view and region), that waits at a review
+         *     or approve level where the caller is a holder (the same test as `actions` on the record; a level claimed by another holder is left out; a level nobody
+         *     can hold shows for System Admins). Oldest wait first. The decision stays on the record (`POST /registers/{register_key}/records/{id}/...`). Task
+         *     approvals keep their own inbox (`GET /approvals`).
+         */
+        get: operations["listRegisterApprovalsInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/duplicate-check": {
         parameters: {
             query?: never;
@@ -30379,6 +30402,18 @@ export interface components {
             previous_path?: boolean;
             /** Format: date-time */
             created_at: string;
+        };
+        RegisterApprovalsInbox: {
+            items: components["schemas"]["RegisterRecord"][];
+            counts: {
+                total: number;
+                review: number;
+                approve: number;
+            };
+            by_register: {
+                register_key: string;
+                count: number;
+            }[];
         };
         ContractorCompanyList: {
             items: {
@@ -57778,6 +57813,34 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listRegisterApprovalsInbox: {
+        parameters: {
+            query?: {
+                tab?: "all" | "review" | "approve";
+                /** @description Only this register (404 when it does not exist). */
+                register_key?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterApprovalsInbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     checkRegisterDuplicateNumber: {
