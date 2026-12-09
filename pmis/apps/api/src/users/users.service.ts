@@ -39,6 +39,8 @@ const patchSchema = z.object({
   employee_id: employeeId.optional(),
   /** 0161: the admin edits the display name. E-mail and phone stay on the verified request flow. */
   display_name: z.string().trim().min(1).max(200).optional(),
+  /** 9111: on suspend/disable, move ball-in-court work and pending approval votes to this successor. */
+  successor_id: z.guid().optional(),
   reason,
 }).strict();
 
@@ -251,6 +253,9 @@ export class UsersService {
       await this.db.tx.$executeRaw`SELECT idm_set_user_status(${id}::uuid, ${body.status}::"UserStatus", ${body.reason}::text)`;
       await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
       if (body.status === 'suspended' || body.status === 'disabled') {
+        if (body.successor_id) {
+          await this.db.tx.$executeRaw`SELECT admin_reassign_user_work_v2(${id}::uuid, ${body.successor_id}::uuid, ${body.reason}::text)`;
+        }
         const ended = await this.sessions.revokeAll(id, auth.user.id, 'user_deactivated');
         await this.syslog.write('info', 'session_revoked_by_admin', { target_user: id, sessions: ended, reason: 'user_deactivated' }, auth.user.id);
       }
