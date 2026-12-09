@@ -99,11 +99,19 @@ GRANT EXECUTE ON FUNCTION admin_field_show_if_set(uuid, jsonb, text, integer) TO
 
 -- The reading side: every active rule, for the screens. Display metadata only (no value of any site); any signed-in caller may read it.
 CREATE OR REPLACE FUNCTION show_if_rules_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'show_if_rules_json: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object(
     'master', coalesce((SELECT jsonb_object_agg(m.ord::text, m.show_if) FROM public.master_columns m WHERE m.is_active AND m.show_if IS NOT NULL), '{}'::jsonb),
     'custom', coalesce((SELECT jsonb_object_agg(d.code, d.show_if) FROM public.field_definitions d WHERE d.entity_type = 'site' AND d.is_active AND d.show_if IS NOT NULL), '{}'::jsonb));
-$$;
+  );
+END $$;
 ALTER FUNCTION show_if_rules_json() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION show_if_rules_json() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION show_if_rules_json() TO pmis_definer;
