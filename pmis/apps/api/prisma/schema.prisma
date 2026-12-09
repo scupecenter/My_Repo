@@ -1119,6 +1119,7 @@ model DocumentType {
   is_mandatory       Boolean   @default(true)
   condition_rule     Json? // when conditional, e.g. {"all":[{"site.scope_tower_erection":"yes"}]}
   formats            String[]  @default(["pdf", "jpg", "jpeg", "png"])
+  naming_rule        String? // 9615: per-type file naming template (tokens site_code, type_code, date, seq, original)
   max_size_mb        Int       @default(20)
   min_files          Int       @default(1)
   max_files          Int? // null = unlimited
