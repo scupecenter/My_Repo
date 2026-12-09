@@ -667,7 +667,14 @@ export class RegistersService {
     if (bad.length)
       throw problems.validation([{ path: '/cols', code: 'invalid', message: `The subtotals cover the number fields of the register only: ${bad.join(', ')}.` }]);
     const levels = then ? [by, then] : [by];
-    const keyExprs = levels.map((c, i) => columnValueSql(c, fields, i === 0 ? '/by' : '/then'));
+    // 0.15.6221: bucket=month groups a date field by its calendar month (YYYY-MM) instead of by day; other columns are not changed
+    const bucket = oneParam(q, 'bucket') ?? '';
+    if (bucket && bucket !== 'month') throw problems.validation([{ path: '/bucket', code: 'invalid', message: 'bucket is month, or leave it out to group dates by day.' }]);
+    const dateCodes = new Set(fields.filter((f) => f.field_type === 'date').map((f) => f.code));
+    const keyExprs = levels.map((c, i) => {
+      const e = columnValueSql(c, fields, i === 0 ? '/by' : '/then');
+      return bucket === 'month' && dateCodes.has(c) ? Prisma.sql`to_char(${e}, 'YYYY-MM')` : e;
+    });
     const { conds } = await this.listConds(key, regs, q);
     const inner = [
       ...keyExprs.flatMap((e, i) => [Prisma.sql`NULLIF((${e})::text, '') AS ${Prisma.raw(`"g${i}"`)}`, Prisma.sql`${e} AS ${Prisma.raw(`"o${i}"`)}`]),

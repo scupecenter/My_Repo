@@ -549,6 +549,7 @@ info:
     - 0.15.1381 (2026-12-01): the color scales and data bars of the register grids (batch 4, decision 2026-11-28). `SavedViewColumns.rules` gains two display ops: `scale` (a two-tone gradient across the column's value range; the optional `tone2` carries the high tone and is required with `scale`) and `databar` (an in-cell bar in the rule's tone). Column visuals, not conditions: they take no `value` and their `scope` stays `cell`. Display only. No table, path, permission, role or visibility change.
     - 0.15.1411 (2026-12-01): row grouping on the register grid, batch g1 (spec `docs/plans/specs/register-row-grouping.md`). Additive and read-side only. New `GET /registers/{register_key}/records/groups` (`registerRecordGroups`): the groups of one column (`by`) or two (`then`) over the rows the register list would show the caller (same quick filters, pasted search, filter tree, triage and visibility as the list), each with its row count and, for the optional `cols` number fields, the count, sum and average. Same column whitelist as sort and the checklist (422 `validation_failed` at `/by`, `/then` or `/cols` otherwise); blanks are one group, last; up to 200 groups, `more` when cut. No migration, grant, role, permission, visibility or audit change.
     - 0.15.9525 (2026-12-09): row grouping on the register grid, batch g2 (migration 9525, mirror `db/sql/9525_grid_groups.sql`). `ui.features` gains the section `grid_groups` (`UiGridGroups`: `enabled`, default false), switched in Settings > Screens > Tables with reason, If-Match and audit like every interface setting; the seed and the validator are patched in place. Display only: no table, grant, role, permission or visibility change.
+    - 0.15.6221 (2026-12-09): `GET /registers/{register_key}/records/groups` gains the optional `bucket=month` (date fields grouped by calendar month, `YYYY-MM`; no migration). Additive; the grid gets a "By month" switch next to Group by.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -19789,6 +19790,10 @@ paths:
         in: query
         description: A comma list of up to 20 active number fields to subtotal per group (422 at `/cols` otherwise).
         schema: {type: string}
+      - name: bucket
+        in: query
+        description: '0.15.6221. `month` groups every date field of `by` and `then` by calendar month (`YYYY-MM`) instead of by day; other columns are unchanged. 422 at `/bucket` for any other value.'
+        schema: {type: string, enum: [month]}
       - $ref: '#/components/parameters/FilterTree'
       - name: site_id
         in: query

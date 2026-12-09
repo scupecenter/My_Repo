@@ -38,11 +38,11 @@ export type RegisterGroup = { value: string | null; count: number; cols: Record<
 
 /** 0.15.1411 (XL-7 g1): the groups of one or two columns with counts and number subtotals over the permitted + filtered rows (the grid's
  * row grouping). The caller leaves the group's own condition out of `f`; the group rows load through the list with an equality filter. */
-export const useRegisterGroups = (key: string, by: string[], cols: string[], f: RecordFilters, enabled: boolean) =>
+export const useRegisterGroups = (key: string, by: string[], cols: string[], f: RecordFilters, enabled: boolean, month = false) =>
   useQuery({
-    queryKey: ['register-groups', key, by, cols, f], enabled: enabled && by.length > 0, staleTime: 30_000,
+    queryKey: ['register-groups', key, by, cols, f, month], enabled: enabled && by.length > 0, staleTime: 30_000,
     queryFn: () => api.get<{ groups: RegisterGroup[]; more: boolean }>(`/registers/${key}/records/groups`,
-      { query: { by: by[0], then: by[1], cols: cols.join(',') || undefined, q: f.q, region_id: f.region_id, state: f.state, record_type: f.record_type, triage: f.triage, site_id: f.site_id, filter: f.filter } }),
+      { query: { by: by[0], then: by[1], bucket: month ? 'month' : undefined, cols: cols.join(',') || undefined, q: f.q, region_id: f.region_id, state: f.state, record_type: f.record_type, triage: f.triage, site_id: f.site_id, filter: f.filter } }),
   });
 
 export const useRegisterRecord = (key: string, id: string | null) =>

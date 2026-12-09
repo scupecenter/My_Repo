@@ -26,15 +26,17 @@ export function groupedSort(group: string[], own: { col: string; dir: 'asc' | 'd
 
 type Row = { site_code?: string | null; record_type?: string | null; state?: string; data?: unknown };
 /** The group value of a row for a server key; blank is null, like the server's blanks group. */
-export function rowGroupValue(r: Row, key: string): string | null {
+export function rowGroupValue(r: Row, key: string, monthKeys?: ReadonlySet<string>): string | null {
   const raw = key === 'site_code' ? r.site_code : key === 'record_type' ? r.record_type : key === 'state' ? r.state : (r.data as Record<string, unknown> | null | undefined)?.[key];
   if (raw === null || raw === undefined || raw === '') return null;
-  return String(raw);
+  const v = String(raw);
+  // a date column grouped by month (`gb=month`): the server's `YYYY-MM`
+  return monthKeys?.has(key) ? v.slice(0, 7) : v;
 }
 
 /** True when two rows sit in the same (innermost) group: a range selection may extend from one to the other only then, so a range never
  * crosses a group header or reaches rows of a folded group. */
-export const sameGroup = (a: Row, b: Row, keys: string[]): boolean => keys.every((k) => rowGroupValue(a, k) === rowGroupValue(b, k));
+export const sameGroup = (a: Row, b: Row, keys: string[], monthKeys?: ReadonlySet<string>): boolean => keys.every((k) => rowGroupValue(a, k, monthKeys) === rowGroupValue(b, k, monthKeys));
 
 export const pathKey = (path: (string | null)[]): string => JSON.stringify(path);
 
@@ -45,7 +47,7 @@ export type GroupEntry<T> =
 /** The rows with a header wherever a group starts. `closed` holds the path keys the person folded; a folded group keeps its header and hides its rows.
  * With more pages to load, the groups the loaded rows have not reached yet follow as folded headers (their count and subtotals come from the
  * server), so the whole list of groups is visible from the first page. */
-export function buildGroupEntries<T extends Row>(rows: T[], keys: string[], groups: RegisterGroup[] | undefined, closed: Set<string>, hasMore: boolean): GroupEntry<T>[] {
+export function buildGroupEntries<T extends Row>(rows: T[], keys: string[], groups: RegisterGroup[] | undefined, closed: Set<string>, hasMore: boolean, monthKeys?: ReadonlySet<string>): GroupEntry<T>[] {
   const out: GroupEntry<T>[] = [];
   const find = (path: (string | null)[]): RegisterGroup | undefined => {
     const top = groups?.find((g) => g.value === path[0]);
@@ -54,7 +56,7 @@ export function buildGroupEntries<T extends Row>(rows: T[], keys: string[], grou
   const seen = new Set<string>();
   let cur: (string | null)[] | null = null;
   rows.forEach((r, index) => {
-    const vals = keys.map((k) => rowGroupValue(r, k));
+    const vals = keys.map((k) => rowGroupValue(r, k, monthKeys));
     for (let level = 0; level < keys.length; level++) {
       const path = vals.slice(0, level + 1);
       if (cur && pathKey(cur.slice(0, level + 1)) === pathKey(path)) continue;
