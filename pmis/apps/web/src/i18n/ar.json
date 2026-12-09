@@ -2951,6 +2951,7 @@
     "totals_tip": "العدد {{count}} · المجموع {{sum}} · المتوسط {{avg}}",
     "group_by": "تجميع حسب",
     "group_then": "ثم حسب",
+    "group_month": "التواريخ حسب الشهر",
     "group_none": "بلا تجميع",
     "group_collapse": "طيّ الكل",
     "group_expand": "فتح الكل",

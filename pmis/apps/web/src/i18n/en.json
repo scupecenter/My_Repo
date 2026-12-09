@@ -2947,6 +2947,7 @@
     "totals_tip": "Count {{count}} · sum {{sum}} · average {{avg}}",
     "group_by": "Group by",
     "group_then": "Then by",
+    "group_month": "Dates by month",
     "group_none": "No grouping",
     "group_collapse": "Collapse all",
     "group_expand": "Expand all",

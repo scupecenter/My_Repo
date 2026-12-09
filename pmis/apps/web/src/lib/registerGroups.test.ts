@@ -51,4 +51,16 @@ describe('register row grouping helpers', () => {
     expect(sameGroup(rows[0]!, rows[1]!, ['cat', 'sub'])).toBe(false);
     expect(sameGroup(rows[0]!, rows[2]!, [])).toBe(true);
   });
+  it('groups a date column by calendar month only for the keys asked, on rows and on the same-group test', () => {
+    const d = (id: string, due: string | null) => ({ id, state: 'entry', site_code: null, record_type: null, data: { due } });
+    const m = new Set(['due']);
+    expect(rowGroupValue(d('1', '2026-12-05'), 'due')).toBe('2026-12-05');
+    expect(rowGroupValue(d('1', '2026-12-05'), 'due', m)).toBe('2026-12');
+    expect(rowGroupValue(d('1', null), 'due', m)).toBeNull();
+    expect(rowGroupValue(d('1', '2026-12-05'), 'state', m)).toBe('entry');
+    expect(sameGroup(d('1', '2026-12-05'), d('2', '2026-12-28'), ['due'], m)).toBe(true);
+    expect(sameGroup(d('1', '2026-12-05'), d('2', '2026-12-28'), ['due'])).toBe(false);
+    const e = buildGroupEntries([d('1', '2026-11-30'), d('2', '2026-12-01'), d('3', '2026-12-30')], ['due'], [{ value: '2026-11', count: 1, cols: {} }, { value: '2026-12', count: 2, cols: {} }], new Set(), false, m);
+    expect(e.map((x) => (x.kind === 'head' ? `H${x.level}:${x.path.join('/')}` : `r${x.row.id}`))).toEqual(['H0:2026-11', 'r1', 'H0:2026-12', 'r2', 'r3']);
+  });
 });

@@ -23,7 +23,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -154,7 +154,7 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm", "grp"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm", "grp", "gb"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
@@ -170,6 +170,8 @@ type RegisterView = RecordFilters & {
   pvm?: string;
   /** XL-7 g3: the row grouping of the list layout (`grp`, up to two column keys), kept with the view */
   grp?: string;
+  /** 0.15.9525: `month` groups the date columns of `grp` by calendar month */
+  gb?: string;
 };
 const VIEW_EMPTY: RegisterView = {
   q: "",
@@ -187,6 +189,7 @@ const VIEW_EMPTY: RegisterView = {
   pvc: "",
   pvm: "",
   grp: "",
+  gb: "",
 };
 // P10: the saved-views control (and its share dialog, people picker and role/group queries) loads on its own, after the records, so it never
 // delays the first paint of the list.
@@ -322,6 +325,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ].filter((o) => o.key !== "record_type" || !!def.record_types?.length);
   const grp = parseGroup(sp.get("grp") ?? "").filter((k) => groupOptions.some((o) => o.key === k));
   const grouped = gg.enabled && view === "vertical" && layout === "list" && grp.length > 0;
+  // 0.15.9525: with `gb=month` the date columns of the grouping form one group per calendar month
+  const dateCodes = def.fields.filter((x) => x.type === "date").map((x) => x.code);
+  const monthKeys = useMemo(() => new Set(sp.get("gb") === "month" ? dateCodes.filter((c) => grp.includes(c)) : []), [sp, def.fields, grp.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const byMonth = monthKeys.size > 0;
+  const hasDateGroup = grp.some((k) => dateCodes.includes(k));
   const list = useRegisterRecords(key, {
     ...f,
     record_type: tab,
@@ -460,25 +468,26 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const totalsQ = useRegisterTotals(key, totalCols, { ...f, filter: encodeFilter(advTree) }, totalsOn);
   // XL-7 g2 (spec docs/plans/specs/register-row-grouping.md): the group headers. Counts and subtotals come from the server (the whole filtered
   // scope, not the loaded page); the rows are the list itself, sorted by the group keys, with a header drawn where the group changes.
-  const groupsQ = useRegisterGroups(key, grp, totalCols, { ...f, filter: encodeFilter(advTree) }, grouped);
+  const groupsQ = useRegisterGroups(key, grp, totalCols, { ...f, filter: encodeFilter(advTree) }, grouped, byMonth);
   const [foldMap, setFoldMap] = useState<Record<string, string[]>>(() => {
     try { return JSON.parse(localStorage.getItem(`reg-group:${key}`) ?? "{}") as Record<string, string[]>; } catch { return {}; }
   });
-  const closed = new Set(foldMap[formatGroup(grp)] ?? []);
+  const foldKey = formatGroup(grp) + (byMonth ? ":m" : "");
+  const closed = new Set(foldMap[foldKey] ?? []);
   const setClosed = (next: Set<string>) => {
     setSel(null); // a fold hides rows: the range selection (rows of one group) ends with it
-    const m = { ...foldMap, [formatGroup(grp)]: [...next] };
+    const m = { ...foldMap, [foldKey]: [...next] };
     setFoldMap(m);
     try { localStorage.setItem(`reg-group:${key}`, JSON.stringify(m)); } catch { /* private mode: the fold lasts for this visit */ }
   };
   const [wantOpen, setWantOpen] = useState<Set<string>>(new Set());
   const rowEntries: GroupEntry<RegisterRecord>[] = grouped
-    ? buildGroupEntries(items, grp, groupsQ.data?.groups, closed, !!hasNextPage)
+    ? buildGroupEntries(items, grp, groupsQ.data?.groups, closed, !!hasNextPage, monthKeys)
     : items.map((r, i) => ({ kind: "row" as const, row: r, index: i }));
   // unfolding a group the loaded rows have not reached yet loads the next pages until its first row shows
   useEffect(() => {
     if (!grouped || !wantOpen.size || !hasNextPage || isFetchingNextPage) return;
-    const reached = new Set(items.map((r) => pathKey([rowGroupValue(r, grp[0]!)])));
+    const reached = new Set(items.map((r) => pathKey([rowGroupValue(r, grp[0]!, monthKeys)])));
     if ([...wantOpen].some((k) => !reached.has(k))) void fetchNextPage();
   }, [grouped, wantOpen, hasNextPage, isFetchingNextPage, items.length, fetchNextPage]); // eslint-disable-line react-hooks/exhaustive-deps
   const groupText = (level: number, v: string | null): string => {
@@ -1179,6 +1188,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
                 tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
                 grp: layout === "list" ? formatGroup(grp) : "",
+                gb: layout === "list" && byMonth ? "month" : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -1309,6 +1319,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     </select>
                   </label>
                 ))}
+                {hasDateGroup && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" data-testid="register-group-month" checked={byMonth} onChange={(e) => { setSel(null); setParams({ gb: e.target.checked ? "month" : "" }); }} />
+                    <span>{t("registers.group_month")}</span>
+                  </label>
+                )}
                 {grouped && (
                   <span className="flex items-center gap-2">
                     <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-group-collapse"
@@ -1766,7 +1782,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             onMouseDown={(e) => {
                               if (!rangeEdit || e.button !== 0) return;
                               // c1: click anchors the selection, shift-click extends it; the text selection of a shift-click is suppressed
-                              if (e.shiftKey && sel && (!grouped || sameGroup(items[sel.a.r]!, items[i]!, grp))) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
+                              if (e.shiftKey && sel && (!grouped || sameGroup(items[sel.a.r]!, items[i]!, grp, monthKeys))) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
                               else setSel({ a: { r: i, c: ci }, b: { r: i, c: ci } });
                             }}
                             className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""} ${rangeEdit && inRect(i, ci) ? "ring-1 ring-inset ring-accent bg-accent/5" : ""}`}

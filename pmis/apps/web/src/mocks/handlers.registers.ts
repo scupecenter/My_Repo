@@ -372,6 +372,9 @@ export const registerHandlers = [
     const u = new URL(request.url).searchParams;
     const by = u.get('by') ?? '', then = u.get('then') ?? '';
     const cols = (u.get('cols') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    const bucket = u.get('bucket') ?? '';
+    if (bucket && bucket !== 'month') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/bucket', code: 'invalid' }] });
+    const isDate = (c: string) => def.fields.some((x: { code: string; type: string }) => x.code === c && x.type === 'date');
     const ok = (c: string) => ['site_code', 'record_type', 'state'].includes(c) || def.fields.some((x: { code: string; type: string }) => x.code === c && ['text', 'date', 'list', 'number'].includes(x.type));
     if (!by || !ok(by)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/by', code: 'invalid' }] });
     if (then && (!ok(then) || then === by)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/then', code: 'invalid' }] });
@@ -383,7 +386,7 @@ export const registerHandlers = [
     type Grp = { value: string | null; count: number; cols: Record<string, Sub>; children?: Grp[] };
     const valOf = (r: RecRow, c: string): string | null => {
       const x = c === 'site_code' ? (r as unknown as { site_code?: string }).site_code : c === 'record_type' ? (r as unknown as { record_type?: string }).record_type : c === 'state' ? (r as unknown as { state?: string }).state : (r.data as Record<string, unknown>)[c];
-      return x === undefined || x === null || x === '' ? null : String(x);
+      return x === undefined || x === null || x === '' ? null : bucket === 'month' && isDate(c) ? String(x).slice(0, 7) : String(x);
     };
     const build = (rows: RecRow[], keys: string[]): Grp[] => {
       const m = new Map<string | null, RecRow[]>();
