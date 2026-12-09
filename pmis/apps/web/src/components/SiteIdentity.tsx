@@ -10,6 +10,7 @@ import { ApiError } from '@/api/client';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { Select } from '@/components/Select';
 
 /**
  * Technical decision Q473 (contract 0.14.1): the identity of a site (English and Arabic name, address, coordinates, region, cluster) is never edited directly. "Propose a change"
@@ -101,9 +102,9 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
             {admin && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-mute">{t('siteIdentity.region')}</span>
-                <select className="input" data-testid="site-identity-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
+                <Select className="input" data-testid="site-identity-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
                   {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
-                </select>
+                </Select>
                 {errText('region_id') && <span className="text-xs text-lateInk" role="alert" data-testid="site-identity-error-region_id">{errText('region_id')}</span>}
               </label>
             )}

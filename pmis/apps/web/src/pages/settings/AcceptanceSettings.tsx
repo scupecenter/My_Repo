@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/Select';
 
 /**
  * Settings > Registers > Acceptance tests (G-2 follow-ups, migration 1421). Three switches, every one off by default:
@@ -49,18 +50,18 @@ export function AcceptanceSettings() {
         </label>
         <p className="text-xs text-mute">{t('acc.fail_opens_snag_hint')}</p>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <select className="input" disabled={!can || !v.fail_opens_snag} data-testid="acc-snag-type" aria-label={t('acc.snag_type')} value={v.snag_type_id} onChange={(e) => set({ snag_type_id: e.target.value })}>
+          <Select className="input" disabled={!can || !v.fail_opens_snag} data-testid="acc-snag-type" aria-label={t('acc.snag_type')} value={v.snag_type_id} onChange={(e) => set({ snag_type_id: e.target.value })}>
             <option value="">{t('acc.snag_type')}</option>
             {(types.data ?? []).filter((x) => x.is_active).map((x) => <option key={x.id} value={x.id}>{x.name_en}</option>)}
-          </select>
-          <select className="input" disabled={!can || !v.fail_opens_snag} data-testid="acc-snag-severity" aria-label={t('acc.snag_severity')} value={v.snag_severity} onChange={(e) => set({ snag_severity: e.target.value })}>
+          </Select>
+          <Select className="input" disabled={!can || !v.fail_opens_snag} data-testid="acc-snag-severity" aria-label={t('acc.snag_severity')} value={v.snag_severity} onChange={(e) => set({ snag_severity: e.target.value })}>
             <option value="">{t('acc.snag_severity')}</option>
             {(sev.data?.items ?? []).filter((x) => x.is_active).map((x) => <option key={x.code} value={x.code}>{x.name_en}</option>)}
-          </select>
-          <select className="input" disabled={!can || !v.fail_opens_snag} data-testid="acc-snag-scope" aria-label={t('acc.snag_scope')} value={v.snag_scope} onChange={(e) => set({ snag_scope: e.target.value === 'CW' ? 'CW' : 'TE' })}>
+          </Select>
+          <Select className="input" disabled={!can || !v.fail_opens_snag} data-testid="acc-snag-scope" aria-label={t('acc.snag_scope')} value={v.snag_scope} onChange={(e) => set({ snag_scope: e.target.value === 'CW' ? 'CW' : 'TE' })}>
             <option value="TE">TE</option>
             <option value="CW">CW</option>
-          </select>
+          </Select>
         </div>
         {snagIncomplete && <p role="alert" className="text-sm text-lateInk" data-testid="acc-snag-incomplete">{t('acc.snag_incomplete')}</p>}
       </div>

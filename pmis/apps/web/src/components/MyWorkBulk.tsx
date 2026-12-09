@@ -7,6 +7,7 @@ import type { TaskSummary } from '@/api/types';
 import { useToast } from '@/components/Toast';
 import { FormDialog } from '@/components/FormDialog';
 import { useBulkConfirm } from '@/components/BulkConfirm';
+import { Select } from '@/components/Select';
 
 type Op = 'start' | 'submit' | 'claim' | 'release';
 const OPS: Op[] = ['claim', 'release', 'start', 'submit'];
@@ -40,9 +41,9 @@ export function MyWorkBulk({ picked, onDone }: { picked: TaskSummary[]; onDone: 
       {confirm.dialog}
       <span className="text-sm font-semibold" data-testid="mywork-bulk-count">{t('mywork_bulk.selected', { count: picked.length })}</span>
       <span className="flex items-center gap-1">
-        <select className="input py-1" aria-label={t('mywork_bulk.status')} data-testid="mywork-bulk-op" value={op} onChange={(e) => setOp(e.target.value as Op)}>
+        <Select className="input py-1" aria-label={t('mywork_bulk.status')} data-testid="mywork-bulk-op" value={op} onChange={(e) => setOp(e.target.value as Op)}>
           {OPS.map((o) => <option key={o} value={o}>{t(`mywork_bulk.op_${o}`)}</option>)}
-        </select>
+        </Select>
         <button type="button" className="btn" data-testid="mywork-bulk-status" onClick={status}>{t('mywork_bulk.apply')}</button>
       </span>
       <span className="flex items-center gap-1">
@@ -53,10 +54,10 @@ export function MyWorkBulk({ picked, onDone }: { picked: TaskSummary[]; onDone: 
       <button type="button" className="btn" data-testid="mywork-bulk-clear" onClick={onDone}>{t('inbox.clear_selection')}</button>
       <FormDialog open={who} onClose={() => setWho(false)} title={t('mywork_bulk.assignee')} testid="mywork-bulk-assign-dialog" disabled={!to} submitLabel={t('mywork_bulk.apply')} onSubmit={assign}>
         <input className="input" aria-label={t('mywork_bulk.find')} placeholder={t('mywork_bulk.find')} data-testid="mywork-bulk-find" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="input mt-2" aria-label={t('mywork_bulk.assignee')} data-testid="mywork-bulk-person" value={to} onChange={(e) => setTo(e.target.value)}>
+        <Select className="input mt-2" aria-label={t('mywork_bulk.assignee')} data-testid="mywork-bulk-person" value={to} onChange={(e) => setTo(e.target.value)}>
           <option value="">–</option>
           {(people.data ?? []).map((u) => <option key={u.id} value={u.id}>{u.display_name}{u.employee_id ? ` (${u.employee_id})` : ''}</option>)}
-        </select>
+        </Select>
         <p className="mt-2 text-sm text-mute">{t('mywork_bulk.assignee_note')}</p>
       </FormDialog>
     </div>

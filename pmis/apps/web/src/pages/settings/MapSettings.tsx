@@ -11,6 +11,8 @@ import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
+import { Switch } from '@/components/ui';
+import { Select } from '@/components/Select';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -43,10 +45,7 @@ export function MapSettings() {
       <CoordsCheck />
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-          {t('maps.enabled')}
-        </label>
+        <Switch label={t('maps.enabled')} disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_url')}</span>
           <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}
@@ -83,11 +82,11 @@ export function MapSettings() {
           <div><h3 className="font-bold">{t('maps.weather_title')}</h3><p className="text-sm text-mute">{t('maps.weather_note')}</p></div>
           <label className="block text-sm">
             <span className="font-semibold">{t('maps.weather_mode')}</span>
-            <select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })}>
+            <Select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })}>
               <option value="off">{t('maps.weather_mode_off')}</option>
               <option value="manual">{t('maps.weather_mode_manual')}</option>
               <option value="forecast">{t('maps.weather_mode_forecast')}</option>
-            </select>
+            </Select>
             <FieldErr errs={errs} path="/sections/map/weather_mode" />
           </label>
           {v.weather_mode === 'manual' && (
