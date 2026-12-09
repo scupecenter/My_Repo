@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '@/components/CollapsibleSection';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
@@ -151,9 +152,9 @@ export function Site() {
             {cp && <span className="chip bg-openBg text-openInk" data-testid="cluster-progress" title={t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}><Layers size={14} aria-hidden />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</span>}
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
-          <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} cpm={uiCpm} />
-          <SitePendingChanges siteId={s.id} />
+          <CollapsibleSection title={t('site.sec_summary')} testid="site-sec-summary"><SiteSummaryStrip site={s} /></CollapsibleSection>
+          <CollapsibleSection title={t('site.sec_gantt')} testid="site-sec-gantt"><SiteGantt site={s} cpm={uiCpm} /></CollapsibleSection>
+          <CollapsibleSection title={t('site.sec_pending')} testid="site-sec-pending"><SitePendingChanges siteId={s.id} /></CollapsibleSection>
           {/* DS-10: identity, edit and details sit in one header row instead of three wide stacked cards (each hides itself when it has nothing to show) */}
           <div className="mt-3 grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))] [&>section]:mt-0" data-testid="site-header-row">
             <SiteIdentity site={s} />
