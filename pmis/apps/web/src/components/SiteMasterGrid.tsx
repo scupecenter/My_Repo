@@ -41,7 +41,17 @@ export interface SiteMasterCellEdit {
   ord: number;
   target: SiteMasterCellTarget;
   value: string;
+  /** The batch a paste or fill-down groups its cells under, so an undo takes the whole batch back at once (F18.5). */
+  batch?: string;
 }
+
+/** The stable key of one task-backed cell (task + field), used for the changed-since-last-visit highlight (F18.7). Empty for a cell without a task. */
+export const cellTargetKey = (target: SiteMasterCellTarget | undefined): string =>
+  target?.task_id ? `${target.task_id}:${target.field ?? target.values ?? ''}` : '';
+
+/** One id per paste or fill-down run (F18.5): a sequence, not the clock, so two runs in the same millisecond stay apart. */
+let gridBatchSeq = 0;
+const nextGridBatch = (kind: string) => `${kind}-${++gridBatchSeq}`;
 
 /** Status columns drawn as pills (Progress: Current Milestone is text, Overall Status is one of five values). */
 const STATUS_ORD = 182;
@@ -106,6 +116,8 @@ export function SiteMasterGrid({
   onEditCell,
   onSelectRows,
   onOpenCell,
+  onSelectCell,
+  changedTargets,
   rangeEdit = false,
 }: {
   menu: SiteMasterMenuItem;
@@ -121,6 +133,10 @@ export function SiteMasterGrid({
   onSelectRows?: (rows: SiteMasterGridRow[]) => void;
   /** A click on one Master cell (not #): the page shows the cell's source (0.15.35, P1 Master). */
   onOpenCell?: (row: SiteMasterGridRow, ord: number) => void;
+  /** F18.6: a click on a task-backed cell also reports the cell, so the page can offer its comments and its history. */
+  onSelectCell?: (row: SiteMasterGridRow, ord: number, target: SiteMasterCellTarget) => void;
+  /** F18.7: cells changed since the caller's last visit (keys of cellTargetKey), drawn with a highlight. */
+  changedTargets?: Set<string>;
   /** N-054 (Display option `rangeedit`): copy a range, paste text from Excel into it, fill down. Every pasted cell goes through onEditCell, the one-cell save with its validation. */
   rangeEdit?: boolean;
 }) {
@@ -669,12 +685,13 @@ export function SiteMasterGrid({
     const item = shown[r], ord = visibleOrds[c];
     return item && ord !== undefined ? (value(ord, item.index, item.row) ?? "") : "";
   };
+  const batchRef = useRef<string | undefined>(undefined);
   const writeCell = (r: number, c: number, text: string): boolean => {
     const item = shown[r], ord = visibleOrds[c];
     if (!item || ord === undefined) return false;
     const target = item.row.cells?.[String(ord)];
     if (!target?.editable || !onEditCell) return false;
-    if (text !== (value(ord, item.index, item.row) ?? "")) onEditCell({ row: item.row, ord, target, value: text });
+    if (text !== (value(ord, item.index, item.row) ?? "")) onEditCell({ row: item.row, ord, target, value: text, batch: batchRef.current });
     return true;
   };
   const copyRange = (e: ClipboardEvent<HTMLElement>) => {
@@ -694,6 +711,7 @@ export function SiteMasterGrid({
     if (grid.length === 0) return;
     e.preventDefault();
     let done = 0, skipped = 0;
+    batchRef.current = nextGridBatch("paste");
     const single = grid.length === 1 && grid[0]!.length === 1;
     // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
     const rows = single ? rect.r1 - rect.r0 + 1 : grid.length;
@@ -711,6 +729,7 @@ export function SiteMasterGrid({
   const fillDown = () => {
     if (!rangeEdit || !rect || rect.r1 === rect.r0) return;
     let done = 0, skipped = 0;
+    batchRef.current = nextGridBatch("fill");
     for (let c = rect.c0; c <= rect.c1; c++) {
       const top = cellText(rect.r0, c);
       for (let r = rect.r0 + 1; r <= rect.r1; r++) { if (writeCell(r, c, top)) done++; else skipped++; }
@@ -811,6 +830,7 @@ export function SiteMasterGrid({
                         else {
                           setSel({ a: { r, c }, b: { r, c } });
                           if (onOpenCell && ord !== 1) onOpenCell(row, ord);
+                          if (onSelectCell && target) onSelectCell(row, ord, target);
                         }
                       }}
                       onDoubleClick={
@@ -823,7 +843,8 @@ export function SiteMasterGrid({
                               })
                           : undefined
                       }
-                      className={`h-7 border border-line px-2 py-0 align-middle ${num ? "text-end tabular-nums text-mute" : ""} ${col.is_phase_gate ? "bg-sideOn/40" : "bg-card"} ${selected ? "ring-1 ring-inset ring-accent bg-accent/5" : ""}`}
+                      data-changed={changedTargets && cellTargetKey(target) && changedTargets.has(cellTargetKey(target)!) ? "true" : undefined}
+                      className={`h-7 border border-line px-2 py-0 align-middle ${num ? "text-end tabular-nums text-mute" : ""} ${col.is_phase_gate ? "bg-sideOn/40" : "bg-card"} ${selected ? "ring-1 ring-inset ring-accent bg-accent/5" : ""} ${changedTargets && cellTargetKey(target) && changedTargets.has(cellTargetKey(target)!) ? "bg-waitBg" : ""}`}
                       style={{
                         ...stickyStyle(ord),
                         ...(MANDATORY.includes(ord) && !value(ord, index, row)

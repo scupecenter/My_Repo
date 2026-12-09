@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { SiteMasterService } from './site-master.service';
@@ -11,6 +11,26 @@ export class SiteMasterController {
   @Get('sections')
   sections() {
     return this.svc.sections();
+  }
+
+  /** F18.7 (migration 9529): "changed since my last visit" on the Site Master grid. */
+  @Get('visits')
+  visitGet(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    void auth;
+    return this.svc.visitGet(q);
+  }
+
+  @Post('visits')
+  @HttpCode(200)
+  visitMark(@Auth() auth: AuthContext, @Body() body: unknown) {
+    void auth;
+    return this.svc.visitMark(body);
+  }
+
+  @Get('changes-since')
+  changesSince(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    void auth;
+    return this.svc.changesSince(q);
   }
 
   @Get(':menu/rows')

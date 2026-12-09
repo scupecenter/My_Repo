@@ -18,6 +18,9 @@ const setSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+const viewKey = z.string().trim().min(1).max(60).regex(/^[a-z0-9_.:-]+$/, 'Small letters, digits and _ . : -');
+const visitMarkSchema = z.object({ view: viewKey }).strict();
+
 export interface SiteMasterColumnDto extends SiteMasterColumnRow {
   is_phase_gate: boolean;
 }
@@ -49,6 +52,28 @@ export class SiteMasterService {
       ${COLUMNS_SQL} WHERE mc.ord = ${ord}`;
     const r = rows[0]!;
     return { ...r, is_phase_gate: r.group_top === 'Phase Gate' };
+  }
+
+  /** F18.7 (migration 9529): the caller's last visit of one grid view, for "changed since my last visit". */
+  async visitGet(q: Record<string, unknown>): Promise<{ view: string; visited_at: string | null }> {
+    const view = viewKey.parse(oneString(q, 'view') ?? '');
+    const rows = await this.db.tx.$queryRaw<{ v: Date | null }[]>(Prisma.sql`SELECT grid_visit_get(${view}::text) AS v`);
+    const v = rows[0]?.v;
+    return { view, visited_at: v ? v.toISOString() : null };
+  }
+
+  /** F18.7 (migration 9529): stamps the caller's visit of the view (called after the highlight of the previous visit was shown). */
+  async visitMark(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(visitMarkSchema, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT grid_visit_mark(${b.view}::text) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** F18.7 (migration 9529): the task and site field changes after the caller's last visit of the view (the highlight; never the values). */
+  async changesSince(q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const view = viewKey.parse(oneString(q, 'view') ?? '');
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT jsonb_build_object('view', ${view}::text, 'items', grid_changes_since(${view}::text)) AS j`);
+    return rows[0]!.j;
   }
 
   /**
