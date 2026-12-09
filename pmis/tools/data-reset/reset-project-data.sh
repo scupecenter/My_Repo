@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
+# Sham PMIS: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
 # The contract (every table, KEEP / DELETE / MIXED, with the reason) is docs/ops/data-reset.md; the database part is reset-project-data.sql, a
 # wrapper of data_reset_core (migration 0146). With two or more System Admins the same reset is also offered in Settings > Data reset (four eyes).
 #
@@ -16,9 +16,9 @@
 # --yes-i-have-a-backup <dump> (an existing pg_dump -Fc file that pg_restore --list reads) and --confirm "RESET <database>" are given.
 # With --execute, in this order, stopping at the first failure:
 #   1. checks the free space in the backup directory (database size + documents size + 10 % + 256 MiB);
-#   2. stops the API (gsdn-pmis-api) and waits until no application connection is left (it is started again on exit, whatever happens);
-#   3. takes a full backup: pg_dump -Fc to /var/backups/gsdn-pmis/pre-reset-<timestamp>.dump, verified with pg_restore --list,
-#      and a tar of the documents directory (STORAGE_DIR, default /var/lib/gsdn-pmis/files), verified with tar -t;
+#   2. stops the API (sham-api) and waits until no application connection is left (it is started again on exit, whatever happens);
+#   3. takes a full backup: pg_dump -Fc to /var/backups/sham/pre-reset-<timestamp>.dump, verified with pg_restore --list,
+#      and a tar of the documents directory (STORAGE_DIR, default /var/lib/sham/files), verified with tar -t;
 #   4. runs reset-project-data.sql in ONE transaction (deletes, keep checks, ends every session, one audit row on the hash chain): it calls
 #      data_reset_core (migration 0146), the same database function as Settings > Data reset, so both use one plan; it refuses while a reset
 #      approved in Settings waits to run or runs, and Settings refuses while this one runs;
@@ -26,13 +26,13 @@
 #      as the owner of the store (runuser), refusing symbolic links, ".." and paths that leave the store (reset-project-data-quarantine.sh);
 #   6. starts the API and prints the summary, the restore commands and how to delete the quarantine later.
 #
-# Environment overrides (tests and non-standard installations): CONF_DIR (default /etc/gsdn-pmis), BACKUP_DIR (default /var/backups/gsdn-pmis),
-# SERVICE (default gsdn-pmis-api), PSQL_CMD (default: sudo -u postgres psql -p <port> -d <database>; when set it must name the database itself).
+# Environment overrides (tests and non-standard installations): CONF_DIR (default /etc/sham), BACKUP_DIR (default /var/backups/sham),
+# SERVICE (default sham-api), PSQL_CMD (default: sudo -u postgres psql -p <port> -d <database>; when set it must name the database itself).
 set -euo pipefail
 
-CONF_DIR=${CONF_DIR:-/etc/gsdn-pmis}
-BACKUP_DIR=${BACKUP_DIR:-/var/backups/gsdn-pmis}
-SERVICE=${SERVICE:-gsdn-pmis-api}
+CONF_DIR=${CONF_DIR:-/etc/sham}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/sham}
+SERVICE=${SERVICE:-sham-api}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SQL_FILE=$HERE/reset-project-data.sql
 # shellcheck source=SCRIPTDIR/reset-project-data-quarantine.sh
@@ -62,16 +62,16 @@ done
 [[ -z $PARTS || $PARTS =~ ^[a-z_]+(,[a-z_]+)*$ ]] || die "--parts takes part codes separated by commas (for example issues,risks)."
 [[ -n ${PSQL_CMD-} || $EUID -eq 0 ]] || die "Run as root: sudo bash $0 ${MODE/dry/--dry-run}"
 [[ -r $SQL_FILE ]] || die "$SQL_FILE is missing (run the script from the repository checkout)."
-[[ -r $CONF_DIR/pmis.env ]] || die "No installation found ($CONF_DIR/pmis.env is missing)."
+[[ -r $CONF_DIR/sham.env ]] || die "No installation found ($CONF_DIR/sham.env is missing)."
 
-env_value() { sed -n "s/^$1=//p" "$CONF_DIR/pmis.env" | tail -n 1; }
+env_value() { sed -n "s/^$1=//p" "$CONF_DIR/sham.env" | tail -n 1; }
 URL=$(env_value DATABASE_URL)
-[[ -n $URL ]] || die "DATABASE_URL is missing in $CONF_DIR/pmis.env."
+[[ -n $URL ]] || die "DATABASE_URL is missing in $CONF_DIR/sham.env."
 read -r DB_PORT DB_NAME < <(python3 -c '
 import sys, urllib.parse as u
 p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5433, p.path.lstrip("/") or "pmis")' <<<"$URL")
 [[ $DB_NAME =~ ^[a-z_][a-z0-9_]*$ && $DB_PORT =~ ^[0-9]+$ ]] || die "Cannot read the database name and port from DATABASE_URL."
-STORAGE_DIR=$(env_value STORAGE_DIR); STORAGE_DIR=${STORAGE_DIR:-/var/lib/gsdn-pmis/files}; STORAGE_DIR=${STORAGE_DIR%/}
+STORAGE_DIR=$(env_value STORAGE_DIR); STORAGE_DIR=${STORAGE_DIR:-/var/lib/sham/files}; STORAGE_DIR=${STORAGE_DIR%/}
 S3_ENDPOINT=$(env_value S3_ENDPOINT)
 PHRASE="RESET $DB_NAME"
 
@@ -113,7 +113,7 @@ trap cleanup EXIT
 # ------------------------------------------------------------------------------------------------------------------------------------------------
 # Dry run (always first)
 # ------------------------------------------------------------------------------------------------------------------------------------------------
-echo "GSDN Workspace project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
+echo "Sham PMIS project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
 echo
 psql_su -v execute=false -v parts="$PARTS" < "$SQL_FILE" > "$WORK/plan.txt" || die "The dry run failed (see the message above). Nothing was changed."
 print_plan "$WORK/plan.txt"
