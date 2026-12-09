@@ -169,14 +169,14 @@ The installer also sets up these systemd timers on the server (all times server 
 
 | Timer | Schedule | What it runs | Installed when |
 |---|---|---|---|
-| `gsdn-pmis-db-basebackup.timer` | nightly 02:00 | full database backup (pgBackRest) to the daily repositories | always by `tools/install/install-db-backup.sh` |
-| `gsdn-pmis-db-check.timer` | every 15 minutes | backup and WAL-archive check; raises the late-backup alert (8.6) | always by `tools/install/install-db-backup.sh` (not `Persistent`) |
-| `gsdn-pmis-db-basebackup-weekly.timer` | Sunday 02:10 | weekly full copy to repository 3 | only when `DB_BACKUP_WEEKLY_REPO` is set |
-| `gsdn-pmis-db-basebackup-monthly.timer` | 1st of month 02:20 | monthly full copy to repository 4 | only when `DB_BACKUP_MONTHLY_REPO` is set |
-| `gsdn-pmis-db-dump.timer` | nightly 03:00 | `pg_dump -Fc` copy into the restic repository | only when `DB_DUMP_RESTIC_REPOSITORY` is set |
-| `gsdn-pmis-files-backup.timer` | nightly 02:30 | stored-files restic snapshot and retention (job_runs `files_backup`) | by `tools/install/install-file-backup.sh` |
+| `sham-db-basebackup.timer` | nightly 02:00 | full database backup (pgBackRest) to the daily repositories | always by `tools/install/install-db-backup.sh` |
+| `sham-db-check.timer` | every 15 minutes | backup and WAL-archive check; raises the late-backup alert (8.6) | always by `tools/install/install-db-backup.sh` (not `Persistent`) |
+| `sham-db-basebackup-weekly.timer` | Sunday 02:10 | weekly full copy to repository 3 | only when `DB_BACKUP_WEEKLY_REPO` is set |
+| `sham-db-basebackup-monthly.timer` | 1st of month 02:20 | monthly full copy to repository 4 | only when `DB_BACKUP_MONTHLY_REPO` is set |
+| `sham-db-dump.timer` | nightly 03:00 | `pg_dump -Fc` copy into the restic repository | only when `DB_DUMP_RESTIC_REPOSITORY` is set |
+| `sham-files-backup.timer` | nightly 02:30 | stored-files restic snapshot and retention (job_runs `files_backup`) | by `tools/install/install-file-backup.sh` |
 
-Check them with `systemctl list-timers 'gsdn-pmis-*'`; logs are `journalctl -u <name>`.
+Check them with `systemctl list-timers 'sham-*'`; logs are `journalctl -u <name>`.
 
 ## 8. Database backup (pgBackRest)
 
