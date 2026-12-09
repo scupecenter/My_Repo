@@ -36,7 +36,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `documents` | Documents and generated forms (Library) | sites | document slots and files of tasks and sites, task and record snapshots, site overrides, Library generated documents, wiki pages with their history and site links; also the documents of project records (a record's documents go with its register too). Company and team documents stay. |
 | `imports` | Imports, upload batches and exports | sites | import batches no kept row points at, their rows and background runs, uploads, the legacy Master reconciliation, export jobs, transient markers. A batch that tasks, site drafts or register records point at goes only with them. |
 | `notifications` | Notifications, inbox and follows | none | notifications, watches. (`mail_outbox` is a log: KEEP.) |
-| `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows. |
+| `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows, daily_plan_row_tasks. |
 | `kpi` | Project Status and KPI snapshots | sites | progress_snapshots, dash_snapshot_runs, ps_manual_values, ps_manual_plans. |
 | `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, HLC links to its orders, its documents, comments and drafts. |
 | `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
@@ -536,6 +536,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_cover_decisions | Lead decisions on a task (keep, reassign, act on behalf; migration 0140); they follow their task. |
 | daily_plans | My Work > Daily Plan: one plan header per region and day (version, lock, reminder; migration 0149). Project data. |
 | daily_plan_rows | The manual values, reasons, remarks, added and removed sites and the frozen rows of a locked day (migration 0149); they follow their plan and their site. |
+| daily_plan_row_tasks | The tasks ticked on a Daily Plan row, with the day a not-done task was carried from (migration 1533, PW-1). Project data; they follow their row and their site. |
 | workflow_steps | Task step ledger. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |

@@ -4,6 +4,9 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1534 (2026-12-04, PW-1): the task checklist of a Daily Plan row, `GET /daily-plans/rows/{row_id}/tasks` (getDailyPlanRowTasks), read through the door `dp_row_tasks_json` (migration 1534, mirror `db/sql/1534_plan_work_doors.sql`). Additive.
+    - 0.15.1535 (2026-12-04, PW-1): the ticked tasks of a Daily Plan row count in the row, and what is not done carries to the next working day (migration 1535, mirror `db/sql/1535_plan_work_carry.sql`). Additive.
+    - 0.15.1533 (2026-12-04, PW-1): a Daily Plan row names a work type and the tasks it covers, new table `daily_plan_row_tasks` and column `daily_plan_rows.work_type` (migration 1533, mirror `db/sql/1533_plan_row_tasks.sql`). Additive.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -10350,6 +10353,82 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/rows/{row_id}/tasks:
+    get:
+      tags: [daily-plan]
+      operationId: getDailyPlanRowTasks
+      summary: The task checklist of a plan row
+      description: 'Every task of the work type stage at the row site, and every task ticked by hand, with its state, whether it is ready, whether it is done and whether it is ticked. Also the site blockers of the field-trip request. Needs the view right on the Daily Plan of the region.'
+      x-db-path: dp_row_tasks_json
+      parameters:
+      - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The checklist.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanRowTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /daily-plans/rows/{row_id}/work-type:
+    put:
+      tags: [daily-plan]
+      operationId: setDailyPlanRowWorkType
+      summary: Set the work type of a plan row
+      description: 'L1 of the Matrix row `daily_plan` in the region, or a System Admin; unlocked day (409 `plan_locked`). Drops the earlier default ticks and ticks the tasks of the new stage that are still to do (Settings: select_all_default). Ticks added by hand stay. null clears the type. Audited.'
+      x-db-path: dp_row_set_work_type
+      parameters:
+      - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_type]
+              properties:
+                work_type: {type: [string, 'null'], description: 'A code of the work type list (Settings > My Work > Daily Plan), or null.'}
+      responses:
+        '200':
+          description: The checklist after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanRowTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /daily-plans/rows/{row_id}/tasks/{task_id}:
+    put:
+      tags: [daily-plan]
+      operationId: setDailyPlanRowTask
+      summary: Tick or untick one task on a plan row
+      description: 'Same rights as the work type. A task of the site that the work type does not list is added by hand. Audited.'
+      x-db-path: dp_row_task_set
+      parameters:
+      - {name: row_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [selected]
+              properties:
+                selected: {type: boolean}
+      responses:
+        '200':
+          description: The checklist after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanRowTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /daily-plans/{date}/regions/{region_id}/sites:
     post:
       tags: [daily-plan]
@@ -35761,6 +35840,8 @@ components:
       required: [region_id, site_id, site_code, origin, values, auto, overridden, planned_count, actual_count, below_target, reason_missing, frozen]
       properties:
         row_id: {type: [string, 'null'], format: uuid, description: 'The stored row (null until the row is saved or added); the target of a row lock (0.15.409).'}
+        work_type: {type: [string, 'null'], description: '1535 (PW-1). The stage code chosen as the work type of the row; null on rows that never chose one.'}
+        tasks_managed: {type: boolean, description: '1535. True when the row has ticked tasks: its planned and actual items and counts then come from them.'}
         region_id: {type: integer}
         site_id: {type: string, format: uuid}
         site_code: {type: string}
@@ -35862,6 +35943,32 @@ components:
         plan_type_other: {type: [string, 'null'], maxLength: 300, description: 'The free text of plan_type "other" (0826).'}
         assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0826).'}
         company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company (external party) of the row (0826).'}
+    DailyPlanRowTasks:
+      type: object
+      required: [row_id, work_type, blockers, tasks]
+      properties:
+        row_id: {type: string, format: uuid}
+        work_type: {type: [string, 'null']}
+        blockers: {type: object, description: 'trip_blockers of the site (procurement, access): true = the field-trip request is closed for that reason.', additionalProperties: {type: boolean}}
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [task_id, code, name_en, stage, state, selected, ready, done]
+            properties:
+              task_id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              stage: {type: string}
+              state: {type: string}
+              planned_date: {type: [string, 'null'], format: date}
+              actual_date: {type: [string, 'null'], format: date}
+              selected: {type: boolean}
+              source: {type: [string, 'null'], enum: [default, added, null]}
+              carried: {type: boolean, description: 'Copied from the previous working day.'}
+              ready: {type: boolean, description: 'The task can be worked now (open, entry or returned).'}
+              done: {type: boolean, description: 'Submitted with an actual date.'}
     DailyPlanSettingsInput:
       type: object
       required: [columns, default_region_scope, auto_lock_time, reminder_hour, discipline_view]
@@ -35887,6 +35994,20 @@ components:
           properties:
             procurement: {type: boolean, description: 'Block while the site has procurement records and none is approved (422 procurement_pending).'}
             access: {type: boolean, description: 'Block while the site has no registered access permit or permit request (422 permit_missing).'}
+        work_types:
+          type: array
+          description: '1534 (PW-1). Optional (absent keeps the stored value): the work types of a plan row, each a stage code. Empty = one work type per stage of each stream.'
+          items:
+            type: object
+            required: [code, label_en]
+            properties:
+              code: {type: string, description: 'The stage code (for example MS3).'}
+              label_en: {type: string}
+              label_ar: {type: [string, 'null']}
+              stream: {type: [string, 'null']}
+        select_all_default: {type: boolean, description: '1534. Optional, true by default: choosing a work type ticks every task of that stage that is still to do.'}
+        carry_over: {type: boolean, description: '1534. Optional, true by default: unfinished ticked tasks are copied to the next working day.'}
+        ready_check: {type: boolean, description: '1534. Optional, true by default: the checklist shows a ready dot per task.'}
     DailyPlanSettings:
       allOf:
       - {$ref: '#/components/schemas/DailyPlanSettingsInput'}
