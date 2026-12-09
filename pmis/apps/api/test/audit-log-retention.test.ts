@@ -39,13 +39,14 @@ describe('migration 1844: audit_log retention', () => {
     expect(of('pmis_reset_owner')).toEqual(['SELECT', 'UPDATE']);
     expect(of('pmis_app')).toEqual([]);
 
-    // the doors of 1844 are owned by pmis_definer with PUBLIC locked out; the app role reaches only the doors it calls
+    // the doors of 1844 are owned by sham_definer after the 9403 sweep (1844 runs before the sham roles exist, so it
+    // names pmis_definer; the sweep re-owns), with PUBLIC locked out; the app role reaches only the doors it calls
     const fns = (await db.query(
       `SELECT p.proname, r.rolname AS owner, p.proacl::text AS acl FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
        WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('log_purge_audit_log', 'audit_archive_read', 'log_retention_json', 'log_set_retention') ORDER BY p.proname`)).rows as { proname: string; owner: string; acl: string | null }[];
     expect(fns.map((f) => f.proname)).toEqual(['audit_archive_read', 'log_purge_audit_log', 'log_retention_json', 'log_set_retention']);
     for (const f of fns) {
-      expect(f.owner).toBe('pmis_definer');
+      expect(f.owner).toBe('sham_definer');
       expect(f.acl).not.toBeNull(); // NULL would be the PUBLIC default EXECUTE
       expect(f.acl).not.toMatch(/(^|\{)=X\//); // no PUBLIC EXECUTE grant
       expect(f.acl).toContain('pmis_app=X/'); // the API and the nightly job call these as pmis_app

@@ -365,7 +365,8 @@ describe('retention', () => {
     const api = await loggedIn(app, admin);
     const cur = await api.call('get', '/settings/log-retention');
     expect(cur.status).toBe(200);
-    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_days: 365 });
+    // 1844: the audit log is never purged by default (audit_log_days null until an admin sets 365-3650)
+    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_days: null });
     const etag = cur.headers.etag as string;
     const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100, audit_log_days: 365 }, { 'If-Match': etag });
     expect(low.status).toBe(422);
