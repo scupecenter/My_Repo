@@ -16,6 +16,14 @@
     "reason": "Filter, not a disclosure: reads register_key/entity_id of already-returned log rows to DROP hidden fields and hidden Financial Advances amounts."
   },
   {
+    "key": "meeting-carry/meeting-carry.service.ts#meeting",
+    "reason": "By-id read (WHERE id = ... AND register_key = 'meetings'); the caller's row security (rls_select app_region_read, migration 0019) decides visibility and an invisible row answers 404 ('does not exist or is not visible to you')."
+  },
+  {
+    "key": "meeting-carry/meeting-carry.service.ts#previous",
+    "reason": "Same-series lookup read as the caller: pinned to the anchor meeting's region (p.region_id IS NOT DISTINCT FROM the anchor's) and title, so it cannot cross into another region; the caller's row security (app_region_read) limits which rows are visible at all."
+  },
+  {
     "key": "qc/snags.service.ts#(top level)",
     "reason": "SNAG_SELECT SQL fragment; the register_records subqueries are by entity_id of the snag row, and every caller adds its region condition on snags (s.region_id = ANY(regions)) or the by-id region check."
   },
