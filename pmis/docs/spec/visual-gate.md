@@ -1,5 +1,7 @@
 # Screen gate (DS-8)
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/e2e/visual-gate.spec.ts`.
+
 Test-only. `apps/web/e2e/visual-gate.spec.ts` walks the main screens on the demo data: Home, Dashboard, Sites list, Site Master, two Site tabs, a register, Settings and the command bar.
 
 Rules, on every screen:
