@@ -88,13 +88,16 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 /** The one "export current view" run, shared by the view button, the record-tools ExportMenu and the template menu (FINAL-U3). */
-export function useViewExport(source: ExportPartKey, filters: Record<string, unknown>, columns: string[], sort?: string) {
+/** 0.15.9527: a grouped register grid exports a header row per group, a subtotal row after it and a grand total (off unless the person turns it on). */
+export type ExportGrouping = { group: string[]; subtotals: true; bucket?: 'month'; sort?: string };
+export function useViewExport(source: ExportPartKey, filters: Record<string, unknown>, columns: string[], sort?: string, grouping?: ExportGrouping) {
   const { t } = useTranslation();
   const toast = useToast();
   const start = useStartExport();
   // Send only column codes the part really offers (GET /exports/parts?include_columns=true); a code outside it would be a 422.
   const offered = useExportColumns(source);
-  const go = () => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}) } }, {
+  const go = () => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}),
+    ...(grouping ? { group: grouping.group, subtotals: grouping.subtotals, ...(grouping.bucket ? { bucket: grouping.bucket } : {}), ...(grouping.sort && !sort ? { sort: grouping.sort } : {}) } : {}) } }, {
     onSuccess: () => toast(t('export.view_started')), onError: (e) => toast(exportError(e, t, (k: string) => k), 'err') });
   return { go, pending: start.isPending };
 }

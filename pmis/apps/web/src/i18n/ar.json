@@ -2952,6 +2952,7 @@
     "group_by": "تجميع حسب",
     "group_then": "ثم حسب",
     "group_month": "التواريخ حسب الشهر",
+    "group_export_subtotals": "مجاميع فرعية في التصدير",
     "group_none": "بلا تجميع",
     "group_collapse": "طيّ الكل",
     "group_expand": "فتح الكل",

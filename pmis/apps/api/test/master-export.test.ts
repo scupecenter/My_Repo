@@ -306,4 +306,38 @@ describe('the five registers with no Master columns (contract 0.15.310)', () => 
     const e = await finished(a.api, start.body.id);
     expect(e).toMatchObject({ status: 'done', row_count: 1 });
   });
+
+  // 0.15.9527: the view export of a grouped register grid, with a header row, a subtotal row per group and a grand total (off unless asked)
+  it('writes group header, subtotal and grand total rows when the view export asks for subtotals, and leaves the sheet as it was otherwise', async () => {
+    const t = await team(app, db, 'gecol', 'gecol', 7);
+    const A = `Alpha ${TAG}`, B = `Beta ${TAG}`;
+    for (const c of [B, A, A]) await createRec(t, { ...GECOL, contractor: c });
+    const a = await actor(app, db, { regions: [7], grants: [...G('gecol', 'view', 'export')] });
+    const view = { source: 'gecol', filters: { site_id: t.site.id }, columns: ['site_code', 'contractor', 'state'] };
+    const plain = await a.api.call('post', '/exports/master', { view });
+    expect(plain.status).toBe(202);
+    expect(await finished(a.api, plain.body.id)).toMatchObject({ status: 'done', row_count: 3 });
+    const wsPlain = (await fetchBook(a.api, plain.body.id)).book!.getWorksheet('GECOL')!;
+    expect(wsPlain.rowCount).toBe(5);
+    const start = await a.api.call('post', '/exports/master', { view: { ...view, group: ['contractor'], subtotals: true } });
+    expect(start.status).toBe(202);
+    expect(await finished(a.api, start.body.id)).toMatchObject({ status: 'done', row_count: 3 });
+    const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('GECOL')!;
+    const col1 = (n: number) => text(ws.getRow(n).getCell(1).value);
+    expect(col1(3)).toBe(`GECOL Contractor: ${A} (2)`);
+    expect(col1(4)).toBe(t.site.code);
+    expect(col1(5)).toBe(t.site.code);
+    expect(col1(6)).toBe(`Subtotal ${A} (2)`);
+    expect(col1(7)).toBe(`GECOL Contractor: ${B} (1)`);
+    expect(col1(8)).toBe(t.site.code);
+    expect(col1(9)).toBe(`Subtotal ${B} (1)`);
+    expect(col1(10)).toBe('Total (3)');
+    // subtotals need the group, and grouping is for registers only
+    let r = await a.api.call('post', '/exports/master', { view: { ...view, subtotals: true } });
+    expect(r.status).toBe(422);
+    r = await a.api.call('post', '/exports/master', { view: { source: 'sites', filters: {}, columns: ['site_code'], group: ['state'], subtotals: true } });
+    expect(r.status).toBe(422);
+    r = await a.api.call('post', '/exports/master', { view: { ...view, group: ['no_such_col'], subtotals: true } });
+    expect(r.status).toBe(422);
+  });
 });
