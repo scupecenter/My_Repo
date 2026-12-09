@@ -162,14 +162,21 @@ BEGIN
   RETURN NULL;
 END $$;
 
--- 079_actual_date_tripoli verbatim, plus one line (9528, D1 SS): starting a task evaluates its successors at once, because an SS
--- link lets the successor open as soon as this task starts (plus its lag); the ids are returned in unlocked_task_ids.
-CREATE OR REPLACE FUNCTION wf_start(p_task uuid, p_version int, p_start date) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+-- 084_site_workflow_locks verbatim (the 0085 line included), plus the marked 9528 addition (D1 SS): starting a task evaluates its
+-- successors at once, because an SS link lets the successor open as soon as this task starts (plus its lag); the ids are returned
+-- in unlocked_task_ids.
+CREATE OR REPLACE FUNCTION public.wf_start(p_task uuid, p_version integer, p_start date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
 DECLARE actor uuid := public.app_actor(); t public.task_instances%ROWTYPE; before jsonb; sid uuid; d date := coalesce(p_start, public.cal_today()); pin uuid; cnt int;
-  unlocked uuid[] := ARRAY[]::uuid[];
+  unlocked uuid[] := ARRAY[]::uuid[];   -- 9528
 BEGIN
   t := public.wf_lock_task(p_task, p_version);
+  -- 0085: on a site whose workflow locks are off, a locked task is entered as if it were open (kept for its approval)
+  IF t.state = 'locked' AND public.swl_open_task(p_task, true) THEN t.state := 'open'; END IF;
   IF t.state <> 'open' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a pending task can be started (it is ' || t.state::text || ').'));
   END IF;
@@ -186,7 +193,7 @@ BEGIN
   PERFORM public.wf_audit('task_start', p_task, before, public.wf_snap(p_task), NULL);
   unlocked := public.wf_unlock_successors(p_task);   -- 9528: an SS successor opens as soon as this task starts (plus its lag)
   RETURN jsonb_build_object('step_ids', jsonb_build_array(sid), 'skipped_levels', '[]'::jsonb, 'unlocked_task_ids', to_jsonb(unlocked));
-END $$;
+END $function$;
 
 -- 139_absences_reassignment verbatim, plus the finish gate of the FF/SF links (9528, rule 3): the final approval of a task is
 -- refused (dependency_unmet) while a mandatory FF link's predecessor is not done plus its lag, or a mandatory SF link's
@@ -461,7 +468,8 @@ BEGIN
     'validation', public.wfe_validation(p_wf));
 END $$;
 
--- GET /settings/task-definitions (089): the same additive predecessor_links on the catalogue rows.
+-- GET /settings/task-definitions (latest 836_claim_pool, claim_pool included): the same additive predecessor_links on the
+-- catalogue rows (9528).
 CREATE OR REPLACE FUNCTION wf_task_definitions_json(p_version integer, p_include_inactive boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE w uuid;
@@ -476,7 +484,7 @@ BEGIN
       'predecessor_links', coalesce((SELECT jsonb_agg(jsonb_build_object('code', pd.code, 'dep_type', tp.dep_type, 'lag_working_days', tp.lag_working_days, 'mode', tp.mode) ORDER BY pd.code)
                                      FROM public.task_predecessors tp JOIN public.task_definitions pd ON pd.id = tp.predecessor_id
                                      WHERE tp.task_def_id = td.id), '[]'::jsonb),
-      'has_documents', td.has_documents, 'is_milestone_task', td.is_milestone_task, 'counts_toward_milestone', td.counts_toward_milestone,
+      'has_documents', td.has_documents, 'is_milestone_task', td.is_milestone_task, 'counts_toward_milestone', td.counts_toward_milestone, 'claim_pool', td.claim_pool,
       'approval_levels', td.approval_levels, 'condition_rule', td.condition_rule, 'default_external_party', td.default_external_party::text,
       'is_active', td.is_active, 'version', td.version) ORDER BY st.seq, td.sort_order, td.code)
     FROM public.task_definitions td JOIN public.stage_definitions st ON st.id = td.stage_id
@@ -520,7 +528,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['wf_dep_lag_tick()', 'admin_wf_link_set(integer,integer,text,text,text,integer,text,text)', 'sla_start_ref_valid(text,uuid)', 'sla_resolve_start(uuid,text)'] LOOP
+    FOREACH f IN ARRAY ARRAY['wf_dep_open_ok(uuid,text,integer)', 'wf_dep_lag_tick()', 'admin_wf_link_set(integer,integer,text,text,text,integer,text,text)', 'sla_start_ref_valid(text,uuid)', 'sla_resolve_start(uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;

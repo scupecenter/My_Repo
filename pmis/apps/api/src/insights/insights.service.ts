@@ -510,7 +510,8 @@ export class InsightsService {
       SELECT pi.id::text AS id, pd.code, pd.name_en, pi.state::text AS state
       FROM task_predecessors tp JOIN task_definitions pd ON pd.id = tp.predecessor_id
       JOIN task_instances pi ON pi.site_id = ${row.site_id}::uuid AND pi.task_def_id = tp.predecessor_id
-      WHERE tp.task_def_id = ${row.task_def_id}::uuid AND pi.state NOT IN ('approved', 'na', 'skipped')`);
+      WHERE tp.task_def_id = ${row.task_def_id}::uuid AND tp.mode = 'mandatory' AND tp.dep_type IN ('FS', 'SS')
+        AND NOT wf_dep_open_ok(pi.id, tp.dep_type, tp.lag_working_days)`);   -- 9528: the same hold predicate as the engine
     const items = (task?.lock_reasons ?? []).map((r) => {
       const p =
         r.kind === "predecessor_not_approved"

@@ -458,17 +458,29 @@ export class TaskViewService {
   async lockReasons(taskIds: string[]): Promise<Map<string, TaskSummaryDto['lock_reasons']>> {
     const out = new Map<string, TaskSummaryDto['lock_reasons']>();
     if (taskIds.length === 0) return out;
-    const rows = await this.db.tx.$queryRaw<{ task_id: string; code: string; name_en: string }[]>(Prisma.sql`
-      SELECT t.id::text AS task_id, pd.code, pd.name_en
+    // 9528 (D1/D2/D4, rule 14): only a mandatory FS/SS link whose predecessor is not done/started plus its lag still holds the
+    // opening; when the reference date is set and only the lag runs, the message names the day the lag ends (site work calendar).
+    const rows = await this.db.tx.$queryRaw<{ task_id: string; code: string; name_en: string; dep_type: string; lag: number; ref_done: boolean; ready_on: string | null }[]>(Prisma.sql`
+      SELECT t.id::text AS task_id, pd.code, pd.name_en, tp.dep_type, tp.lag_working_days AS lag,
+             (CASE WHEN tp.dep_type = 'FS' THEN pi.state IN ('approved', 'na', 'skipped')
+                   ELSE coalesce(pi.actual_start, pi.path_frozen_at::date) IS NOT NULL END) AS ref_done,
+             (CASE WHEN tp.dep_type = 'FS' AND pi.state IN ('approved', 'na', 'skipped') THEN cal_add_workdays(coalesce(pi.approved_date, cal_today()), tp.lag_working_days)
+                   WHEN tp.dep_type = 'SS' AND coalesce(pi.actual_start, pi.path_frozen_at::date) IS NOT NULL THEN cal_add_workdays(coalesce(pi.actual_start, pi.path_frozen_at::date), tp.lag_working_days)
+              END)::text AS ready_on
       FROM task_instances t
       JOIN task_predecessors tp ON tp.task_def_id = t.task_def_id
       JOIN task_definitions pd ON pd.id = tp.predecessor_id
       JOIN task_instances pi ON pi.site_id = t.site_id AND pi.task_def_id = tp.predecessor_id
-      WHERE t.id = ANY(${taskIds}::uuid[]) AND t.state = 'locked' AND pi.state NOT IN ('approved', 'na', 'skipped')
+      WHERE t.id = ANY(${taskIds}::uuid[]) AND t.state = 'locked' AND tp.mode = 'mandatory' AND tp.dep_type IN ('FS', 'SS')
+        AND NOT wf_dep_open_ok(pi.id, tp.dep_type, tp.lag_working_days)
       ORDER BY pd.code`);
     for (const r of rows) {
       const list = out.get(r.task_id) ?? [];
-      list.push({ kind: 'predecessor_not_approved', ref_code: r.code, message: `${r.code} ${r.name_en} is not approved yet.`, count: null });
+      const waits = r.dep_type === 'SS' ? 'has not started yet' : 'is not approved yet';
+      const message = r.ref_done && r.lag > 0 && r.ready_on
+        ? `${r.code} ${r.name_en} ${r.dep_type === 'SS' ? 'has started' : 'is approved'}; the lag of ${r.lag} working days ends on ${r.ready_on}.`
+        : `${r.code} ${r.name_en} ${waits}.`;
+      list.push({ kind: 'predecessor_not_approved', ref_code: r.code, message, count: null });
       out.set(r.task_id, list);
     }
     // The gate in front of each locked task's stage (the same rule as wf_gate_hold: exempt tasks are free), evaluated once per site and gate.
