@@ -41,7 +41,7 @@ No separate spec document covers this slice; this note is its spec.
 - shows nothing while the setting is off (the default) (`apps/web/src/components/ParentProgress.test.tsx`)
 - shows the derived percentage and counts when on (`apps/web/src/components/ParentProgress.test.tsx`)
 - stays hidden for records when only tasks are switched on (`apps/web/src/components/ParentProgress.test.tsx`)
-- SubTasks (0.15.736) (`apps/web/src/components/SubTasks.test.tsx`)
+- SubTasks (0.15.626) (`apps/web/src/components/SubTasks.test.tsx`)
 - shows the roll-up and lets the entry level change, add and remove (`apps/web/src/components/SubTasks.test.tsx`)
 - lets a view-only owner move only the status and progress of their own line (`apps/web/src/components/SubTasks.test.tsx`)
 - explains that a global record takes none (`apps/web/src/components/SubTasks.test.tsx`)

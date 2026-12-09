@@ -194,7 +194,7 @@ export const xHandlers = [
     return HttpResponse.json(c, { status: 201 });
   }),
 
-  // ---- 0.15.736: sub-tasks of a task or a register record (kept in memory; the real rules live in the database functions)
+  // ---- 0.15.626: sub-tasks of a task or a register record (kept in memory; the real rules live in the database functions)
   http.get(`${B}/sub-tasks/:kind/:parentId`, ({ params }) => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(subTaskList(`${String(params.kind)}:${String(params.parentId)}`));

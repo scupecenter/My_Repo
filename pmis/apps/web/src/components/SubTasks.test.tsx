@@ -13,7 +13,7 @@ vi.mock('@/api/admin', () => ({ usePicker: () => ({ data: [] }) }));
 
 const row = (o: Record<string, unknown>) => ({ id: 'a1', title: 'Check the cable', state: 'open', progress: 0, due_date: null, owner_id: null, owner_name: null, version: 3, mine: false, created_at: '', updated_at: '', ...o });
 
-describe('SubTasks (0.15.736)', () => {
+describe('SubTasks (0.15.626)', () => {
   beforeEach(() => { mutate.mockReset(); });
   it('shows the roll-up and lets the entry level change, add and remove', () => {
     list = { items: [row({}), row({ id: 'a2', state: 'done', progress: 100, version: 1 })], rollup: { total: 2, done: 1, progress: 50 }, can_edit: true };

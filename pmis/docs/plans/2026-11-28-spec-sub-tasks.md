@@ -1,4 +1,4 @@
-# Spec: sub-tasks (contract 0.15.736, migration 0620)
+# Spec: sub-tasks (contract 0.15.626, migration 0626)
 
 Status: built, draft PR. Source: the standard-features list approved in the user's conversation on 2026-11-28 ("implement fully").
 

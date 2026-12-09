@@ -374,7 +374,7 @@ export class WorkflowService {
     }
   }
 
-  /** Sub-tasks of a task or a register record (0.15.736): the rows and the roll-up. Rights are judged by the database from the parent's module and region. */
+  /** Sub-tasks of a task or a register record (0.15.626): the rows and the roll-up. Rights are judged by the database from the parent's module and region. */
   async subTasks(auth: AuthContext, kind: string, parentId: string): Promise<unknown> {
     void auth;
     const k = subTaskKind(kind);

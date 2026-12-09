@@ -76,7 +76,7 @@ function AddForm({ kind, parentId }: { kind: SubTaskKind; parentId: string }) {
 }
 
 /**
- * Sub-tasks of a task or a register record (0.15.736): a small list with an owner, a status and a progress per line, and the roll-up on top.
+ * Sub-tasks of a task or a register record (0.15.626): a small list with an owner, a status and a progress per line, and the roll-up on top.
  * The roll-up is information only; it never moves the parent. The server judges every right (`can_edit`, the owner's own lines).
  */
 export function SubTasks({ kind, parentId, enabled = true }: { kind: SubTaskKind; parentId: string; enabled?: boolean }) {
