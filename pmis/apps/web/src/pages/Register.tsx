@@ -136,7 +136,7 @@ import {
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
-const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
+const RF_KEYS = ["q", "region_id", "state", "record_type", "triage", "cluster_code", "project_phase"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
 const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
@@ -210,6 +210,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     state: sp.get("state") ?? "",
     record_type: sp.get("record_type") ?? "",
     triage: sp.get("triage") ?? "",
+    // 0.15.1053: a dashboard card link keeps the dashboard cluster and project phase (the site's), so the card number equals this list
+    cluster_code: sp.get("cluster_code") ?? "",
+    project_phase: sp.get("project_phase") ?? "",
   };
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
   const adv = sp.get("adv") ?? "";
@@ -305,6 +308,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const regionName = (id: string) => { const r = regions.data?.find((x) => x.id === Number(id)); return (i18n.language === "ar" && r?.name_ar) || r?.name_en || id; };
   const filterExtras: ExtraField[] = [
     { key: "region_id", label: t("sites.all_regions"), kind: "text", hidden: true, value: f.region_id, set: set("region_id"), chip: `${t("sites.region")}: ${f.region_id ? regionName(f.region_id) : ""}` },
+    { key: "cluster_code", label: t("dash.filters.cluster"), kind: "text", hidden: true, value: f.cluster_code ?? "", set: set("cluster_code"), chip: `${t("dash.filters.cluster")}: ${f.cluster_code ?? ""}` },
+    { key: "project_phase", label: t("dash.filters.phase"), kind: "text", hidden: true, value: f.project_phase ?? "", set: set("project_phase"), chip: `${t("dash.filters.phase")}: ${f.project_phase ?? ""}` },
     { key: "state", label: t("registers.all_states"), kind: "text", hidden: true, value: f.state, set: set("state"), chip: `${t("registers.state")}: ${f.state ? t(`regState.${f.state}`) : ""}` },
     ...(def.triage_enabled
       ? [{ key: "triage", label: t("registers.triage_all"), group: "fields", kind: "enum" as const, options: ["pending", "accepted", "deferred", "rejected", "merged"].map((x) => ({ value: x, label: t(`triageState.${x}`) })), value: f.triage ?? "", set: set("triage") }]
@@ -679,6 +684,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             onRemove: () => set("region_id")(""),
           },
         ]
+      : []),
+    ...(f.cluster_code
+      ? [{ key: "cluster_code", label: `${t("dash.filters.cluster")}: ${f.cluster_code}`, onRemove: () => set("cluster_code")("") }]
+      : []),
+    ...(f.project_phase
+      ? [{ key: "project_phase", label: `${t("dash.filters.phase")}: ${f.project_phase}`, onRemove: () => set("project_phase")("") }]
       : []),
     ...(f.state
       ? [
