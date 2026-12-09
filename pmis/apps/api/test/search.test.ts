@@ -150,6 +150,44 @@ describe('GET /search tasks and warehouse_items', () => {
   });
 });
 
+describe('GET /search paging and region filter (FT2-15, 0.15.8602)', () => {
+  it('pages one group with offset and answers the page size and the snippet switch', async () => {
+    const a = await makeSite(db, R, { prefix: 'UQP' });
+    const b = await makeSite(db, R, { prefix: 'UQP' });
+    const first = await admin.api.call('get', '/search?q=UQP&types=sites&limit=1');
+    expect(first.status).toBe(200);
+    expect(first.body.page_size).toBe(25);
+    expect(first.body.show_snippets).toBe(true);
+    expect(first.body.groups[0].truncated).toBe(true);
+    const second = await admin.api.call('get', '/search?q=UQP&types=sites&limit=1&offset=1');
+    expect(second.body.offset).toBe(1);
+    expect(second.body.groups[0].items[0].id).not.toBe(first.body.groups[0].items[0].id);
+    expect([a.code, b.code].some((c) => second.body.groups[0].items[0].title.startsWith(c))).toBe(true);
+  });
+
+  it('allows 50 per page for one group only, and an offset only for one group', async () => {
+    expect((await admin.api.call('get', '/search?q=site&types=sites&limit=50')).status).toBe(200);
+    expect((await admin.api.call('get', '/search?q=site&types=sites,tasks&limit=11')).status).toBe(422);
+    expect((await admin.api.call('get', '/search?q=site&types=sites,tasks&offset=1')).status).toBe(422);
+    expect((await admin.api.call('get', '/search?q=site&types=sites&offset=-1')).status).toBe(422);
+    expect((await admin.api.call('get', '/search?q=site&types=sites&region_id=abc')).status).toBe(422);
+  });
+
+  it('keeps to one region, leaves out the groups without regions, and never widens the callers reach', async () => {
+    const mine = await makeSite(db, R, { prefix: 'UQR' });
+    const other = await makeSite(db, OTHER, { prefix: 'UQR' });
+    const inR = await admin.api.call('get', `/search?q=UQR&types=sites&region_id=${R}`);
+    const titles = (inR.body.groups[0]?.items ?? []).map((i: { title: string }) => i.title).join('|');
+    expect(titles).toContain(mine.code);
+    expect(titles).not.toContain(other.code);
+    expect((await admin.api.call('get', `/search?q=a&types=people&region_id=${R}`)).status).toBe(422); // under two characters still refused
+    const people = await admin.api.call('get', `/search?q=admin&types=people&region_id=${R}`);
+    expect(people.body.groups).toEqual([]);
+    const outside = await inRegion.api.call('get', `/search?q=${other.code}&types=sites&region_id=${OTHER}`);
+    expect(outside.body.groups[0]?.items ?? []).toHaveLength(0);
+  });
+});
+
 describe('POST /search/site-ids', () => {
   it('finds sites in reach, case-insensitively, and lists the others as not found in input order', async () => {
     const mine = await makeSite(db, R, { prefix: 'LST' });

@@ -142,6 +142,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
   { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
   { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
+  { group: 'unified_query', key: 'unified_query.page_size', kind: 'int', min: 10, max: 50, default: 25 },
+  { group: 'unified_query', key: 'unified_query.show_snippets', kind: 'bool', default: true },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {

@@ -16,6 +16,7 @@ describe('sv_screen_module', () => {
     expect(await mod('sites')).toBe('sites');
     expect(await mod('audit-log')).toBe('audit');
     expect(await mod('daily-plan')).toBe('daily_plan');
+    expect(await mod('unified-query')).toBe('my_work');
     expect(await mod('inbox')).toBeNull();
     expect(await mod('messages')).toBeNull();
   });

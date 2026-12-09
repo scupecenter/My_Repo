@@ -25,18 +25,20 @@ export const searchHandlers = [
     const u = new URL(request.url);
     const q = (u.searchParams.get('q') ?? '').trim();
     if (q.length < 2) return HttpResponse.json({ type: 'about:blank', title: 'Invalid', status: 422, code: 'validation_failed' }, { status: 422 });
-    const limit = Math.min(10, Math.max(1, Number(u.searchParams.get('limit') ?? '5')));
     const types = u.searchParams.getAll('types').flatMap((v) => v.split(',')).filter(Boolean);
+    const limit = Math.min(types.length === 1 ? 50 : 10, Math.max(1, Number(u.searchParams.get('limit') ?? '5')));
+    const offset = Math.max(0, Number(u.searchParams.get('offset') ?? '0'));
+    const region = u.searchParams.get('region_id') ? Number(u.searchParams.get('region_id')) : null;
     const needle = fold(q);
     const groups = (types.length ? types : ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors']).map((type) => {
-      const all = RECORDS.filter((r) => r.type === type && fold(r.title + ' ' + (r.subtitle ?? '')).includes(needle));
-      const items = all.slice(0, limit).map((r) => {
+      const all = RECORDS.filter((r) => r.type === type && fold(r.title + ' ' + (r.subtitle ?? '')).includes(needle) && (region === null || r.region_id === region));
+      const items = all.slice(offset, offset + limit).map((r) => {
         const at = fold(r.title).indexOf(needle);
         return { id: r.id, title: r.title, subtitle: r.subtitle, region_id: r.region_id, href: r.href, match_ranges: at >= 0 ? [[at, at + needle.length]] : [] };
       });
-      return { type, total: all.length, truncated: all.length > items.length, items };
+      return { type, total: all.length, truncated: all.length > offset + items.length, items };
     }).filter((g) => g.items.length > 0 || g.total > 0);
-    return HttpResponse.json({ q, groups });
+    return HttpResponse.json({ q, groups, page_size: 25, offset });
   }),
   http.post(`${B}/search/site-ids`, async ({ request }) => {
     const body = (await request.json()) as { ids: string[] };
