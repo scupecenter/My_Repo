@@ -2,6 +2,7 @@ import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lu
 import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
@@ -72,6 +73,11 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {snag.severity && <span className="chip bg-card2 text-xs" data-testid={`snag-severity-${snag.id}`}>{sevName}</span>}
         {snag.severity_missing && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-severity-missing-${snag.id}`}>{t('snags.severity_missing')}</span>}
         {snag.register_record && <span className="chip bg-card2 text-xs" data-testid={`snag-record-${snag.id}`}>{t('snags.from_record', { code: snag.register_record.record_code ?? '' })}</span>}
+        {snag.source_record && (
+          <Link className="chip bg-card2 text-xs underline" to={`/registers/${snag.source_record.register_key}?record=${snag.source_record.entity_id}`} data-testid={`snag-source-${snag.id}`}>
+            {t('snags.from_source_record', { code: snag.source_record.record_code ?? snag.source_record.register_key })}
+          </Link>
+        )}
         {snag.self_approval && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-self-${snag.id}`}>{t('drawer.self_approval')}</span>}
         <span className={`chip ms-auto ${STATE_TONE[snag.state] ?? ''}`} data-testid={`snag-state-${snag.id}`}>{t(`snagState.${snag.state}`)}</span>
       </div>

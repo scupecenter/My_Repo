@@ -344,7 +344,7 @@ export const qcHandlers = [
       id: crypto.randomUUID(), site_id: params.id as string, site_code: siteMeta(i).code, task_id: b.task_id ?? null, scope: b.scope ?? 'CW', snag_type: type!, title: b.title!.trim(),
       description: b.description ?? null, state: 'open', photos: [], photos_required: Math.max(type!.photo_rules.min_count ?? 1, 1), return_count: 0, last_return_note: null,
       raised_by: me(), found_by: me(), raised_at: new Date().toISOString(), closed_at: null, version: 1, self_approval: false, severity: sev?.code ?? null,
-      blocks_acceptance: type!.blocking_rule === 'always' || (type!.blocking_rule === 'by_severity' && (sev?.blocks ?? true)), register_record: null,
+      blocks_acceptance: type!.blocking_rule === 'always' || (type!.blocking_rule === 'by_severity' && (sev?.blocks ?? true)), register_record: null, source_record: null,
     };
     SNAGS.set(s.site_id, [s, ...(SNAGS.get(s.site_id) ?? [])]);
     return tagged(s, 201);
