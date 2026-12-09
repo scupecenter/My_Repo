@@ -28,6 +28,26 @@ const prefsSchema = z
   })
   .strict();
 const snoozeSchema = z.object({ until: z.string().datetime({ offset: true }).nullable() }).strict();
+/** 0.15.4269 (FT-24): one preset per channel; a custom preset carries its own per-type toggles. */
+const presetSchema = z
+  .object({
+    channel: z.enum(['inbox', 'email', 'browser', 'mobile']),
+    preset: z.enum(['default', 'focused', 'mentions', 'custom', 'off']),
+    types: z.record(z.string().min(1).max(80), z.boolean()).optional(),
+  })
+  .strict()
+  .refine((b) => b.preset !== 'custom' || (b.types !== undefined && Object.keys(b.types).length > 0), {
+    message: 'a custom preset needs its per-type toggles',
+  });
+/** 0.15.4269 (FT-24): the daily due-date summary e-mail choice. */
+const dueSummarySchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    hour: z.number().int().min(0).max(23).optional(),
+    scope: z.enum(['assigned', 'followed']).optional(),
+    timezone: z.string().min(1).max(64).nullable().optional(),
+  })
+  .strict();
 const orgSchema = z
   .object({
     allow_personal: z.boolean().optional(),
@@ -58,6 +78,12 @@ const escSchema = z
   .strict();
 
 /** Personal notification choices, snooze, test notice and decisions (contract 0.15.531, migration 0583). The database decides; every door works on the caller's own row. */
+export const NOTIFICATION_CHANNELS = ['inbox', 'email', 'browser', 'mobile'] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+export const NOTIFICATION_PRESETS = ['default', 'focused', 'mentions', 'custom', 'off'] as const;
+export type NotificationPreset = (typeof NOTIFICATION_PRESETS)[number];
+export const DUE_SUMMARY_SCOPES = ['assigned', 'followed'] as const;
+
 @Injectable()
 export class NotificationPersonalService {
   constructor(private readonly db: DbService) {}
@@ -75,6 +101,37 @@ export class NotificationPersonalService {
       if (p) throw p;
       throw e;
     }
+  }
+
+  /** 0.15.4269 (FT-24): the caller's per-channel presets (Default / Focused / Mentions only / Custom / off). */
+  presets(_auth: AuthContext): Promise<Json> {
+    void _auth;
+    return this.run<Json>(Prisma.sql`SELECT notif_channel_presets() AS r`);
+  }
+
+  /** 0.15.4269 (FT-24): applies one preset for one channel; the bundle resolves in the database (migration 4269). */
+  savePreset(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth;
+    const b = parse(presetSchema, raw);
+    const types = b.preset === 'custom' ? JSON.stringify(b.types) : null;
+    return this.run<Json>(
+      Prisma.sql`SELECT notif_channel_preset_set(${b.channel}::text, ${b.preset}::text, ${types}::jsonb, ${version}::integer) AS r`,
+    );
+  }
+
+  /** 0.15.4269 (FT-24): the caller's daily due-date summary e-mail choice. */
+  dueSummary(_auth: AuthContext): Promise<Json> {
+    void _auth;
+    return this.run<Json>(Prisma.sql`SELECT due_summary_settings_get() AS r`);
+  }
+
+  /** 0.15.4269 (FT-24): saves the daily due-date summary e-mail choice. */
+  saveDueSummary(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth;
+    const b = parse(dueSummarySchema, raw);
+    return this.run<Json>(
+      Prisma.sql`SELECT due_summary_settings_set(${b.enabled ?? null}::boolean, ${b.hour ?? null}::integer, ${b.scope ?? null}::text, ${b.timezone ?? null}::text, ${version}::integer) AS r`,
+    );
   }
 
   mine(_auth: AuthContext): Promise<Json> {

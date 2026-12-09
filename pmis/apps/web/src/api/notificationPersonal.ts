@@ -63,3 +63,28 @@ export const useSetNotificationEscalation = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationEscalation'] }); },
   });
 };
+
+/** Contract 0.15.4269 (FT-24): one preset per channel, and the daily due-date summary e-mail. Own rows only; both off or "default" until a person chooses. */
+export type NotificationChannel = 'inbox' | 'email' | 'browser' | 'mobile';
+export type NotificationPreset = 'default' | 'focused' | 'mentions' | 'custom' | 'off';
+export interface ChannelPreset { channel: NotificationChannel; preset: NotificationPreset; types: Record<string, boolean>; version: number }
+export interface DueSummarySettings { enabled: boolean; hour: number; scope: 'assigned' | 'followed'; timezone: string | null; version: number }
+
+const PRESET_KEY = ['notificationPresets'];
+export const useMyNotificationPresets = () => useQuery({ queryKey: PRESET_KEY, queryFn: () => api.get<{ channels: ChannelPreset[] }>('/me/notification-presets').then((r) => r.channels) });
+export const useSetNotificationPreset = () => {
+  const qc = useQueryClient();
+  return useMutation<{ channels: ChannelPreset[] }, ApiError, { version: number; body: { channel: NotificationChannel; preset: NotificationPreset; types?: Record<string, boolean> } }>({
+    mutationFn: ({ version, body }) => api.put('/me/notification-presets', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: PRESET_KEY }); void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+};
+const DUE_KEY = ['dueSummary'];
+export const useMyDueSummary = () => useQuery({ queryKey: DUE_KEY, queryFn: () => api.get<DueSummarySettings>('/me/due-summary') });
+export const useSaveDueSummary = () => {
+  const qc = useQueryClient();
+  return useMutation<DueSummarySettings, ApiError, { version: number; body: Partial<Pick<DueSummarySettings, 'enabled' | 'hour' | 'scope' | 'timezone'>> }>({
+    mutationFn: ({ version, body }) => api.put('/me/due-summary', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: DUE_KEY }); },
+  });
+};
