@@ -42,7 +42,7 @@ export function RollupsSettings() {
               <td className="mono px-2 py-1">{r.host_register}</td>
               <td className="mono px-2 py-1">{r.source_register}.{r.link_field}</td>
               <td className="px-2 py-1">{t(`settings.ru_agg_${r.agg}`)}{r.value_field ? ` (${r.value_field})` : ''}</td>
-              <td className="px-2 py-1">{r.value_count}{r.queued > 0 ? ` (+${r.queued})` : ''}</td>
+              <td className="px-2 py-1">{r.value_count}{(r.queued ?? 0) > 0 ? ` (+${r.queued})` : ''}</td>
               <td className="px-2 py-1">{r.is_active ? t('settings.lt_active') : t('settings.lt_hidden')}</td>
               <td className="px-2 py-1 text-end"><button type="button" className="btn" data-testid={`ru-edit-${r.code}`} onClick={() => edit(r)}>{t('common.edit')}</button></td>
             </tr>
