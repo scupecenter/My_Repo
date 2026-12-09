@@ -546,6 +546,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_steps | Task step ledger. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
+| site_readiness | Stored per-site readiness (4273): derived only; it goes with its site through the FK cascade, no plan row. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |

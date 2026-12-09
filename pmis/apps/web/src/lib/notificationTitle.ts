@@ -34,6 +34,8 @@ const EXACT: Record<string, string> = {
   "A task is waiting for your approval (L2)": "t_a_task_is_waiting_for_your_approval_l2",
   "A record is waiting for your approval (L2)": "t_a_record_is_waiting_for_your_approval_l2",
   "Procurement approved: HLC execution data can be entered": "t_procurement_approved_hlc_execution_data_can_be_entered",
+  "Procurement approved: GECOL power work can proceed": "t_procurement_approved_gecol_power_work_can_proceed",
+  "Site ready for handover: power on and fiber in service": "t_site_ready_for_handover_power_on_and_fiber_in_service",
   "A task was returned to you": "t_a_task_was_returned_to_you",
   "A task was returned": "t_a_task_was_returned",
   "Review the type of a contractor": "t_review_the_type_of_a_contractor",
