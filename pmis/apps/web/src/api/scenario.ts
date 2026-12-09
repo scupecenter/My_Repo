@@ -63,7 +63,3 @@ export const useSaveScopeFlags = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['scope-flags'] }); void qc.invalidateQueries({ queryKey: ['scenario-rules'] }); },
   });
 };
-
-export const useScenarioRules = () => useQuery({ queryKey: ['scenario-rules'], queryFn: () => api.get<ScenarioRuleList>('/settings/scenario-rules') });
-export const useSlaMasterColumns = () =>
-  useQuery({ queryKey: ['sla-master-columns'], staleTime: 300_000, queryFn: () => api.get<{ items: SlaMasterColumn[] }>('/settings/sla-master-columns').then((r) => r.items) });
