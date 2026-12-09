@@ -70,7 +70,7 @@ export class SiteMergeService {
       return await this.door(Prisma.sql`SELECT admin_merge_sites(${b.keep}::uuid, ${b.duplicate}::uuid, ${b.reason}::text, ${JSON.stringify(b.resolutions ?? [])}::jsonb) AS r`);
     } catch (e) {
       if (e instanceof ProblemException && e.code === 'step_up_required') {
-        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
+        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod !== 'm365' ? 'password' : 'm365' });
       }
       throw e;
     }

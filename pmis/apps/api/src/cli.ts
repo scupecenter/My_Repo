@@ -1,7 +1,8 @@
 import { stdin } from 'node:process';
 import { PASSWORD_MAX, PASSWORD_MIN, passwordPolicyErrors } from './auth/password.policy';
 import { hashPassword } from './auth/password.service';
-import { generateEnrolCode, hashEnrolCode, normaliseEnrolCode, parseEncKey } from './auth/totp';
+import { randomUUID } from 'node:crypto';
+import { base32Encode, encryptSecret, generateEnrolCode, generateSecret, hashEnrolCode, normaliseEnrolCode, otpauthUri, parseEncKey } from './auth/totp';
 import { readEnvWithFallback } from './config/env-fallback';
 
 async function readStdin(): Promise<string> {
@@ -35,10 +36,42 @@ function enrolCode(userId: string | undefined): number {
   return 0;
 }
 
+/**
+ * `node dist/cli.js break-glass-new <email>`: reads the new password from stdin and prints one line "ID HASH SECRET_ENC SECRET_BASE32 OTPAUTH_URI" for the
+ * break-glass account (AU-08). The installer script tools/install/create-break-glass.sh gives ID, HASH and SECRET_ENC to idm_installer_bootstrap_break_glass and
+ * shows the secret and the otpauth address once. The secret is encrypted for that ID with TOTP_ENC_KEY, the key the API uses; the database never sees the
+ * password or the clear secret.
+ */
+async function breakGlassNew(email: string | undefined): Promise<number> {
+  if (!email || !email.includes('@')) {
+    console.error('usage: TOTP_ENC_KEY=... node dist/cli.js break-glass-new <email> < password-file');
+    return 2;
+  }
+  const key = parseEncKey(process.env.TOTP_ENC_KEY ?? '');
+  if (!key) {
+    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in sham.env.');
+    return 1;
+  }
+  const password = (await readStdin()).replace(/\r?\n$/, '');
+  const errors = passwordPolicyErrors(password, { email }, '/password');
+  if (errors.length > 0) {
+    console.error(`The password is not accepted (use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters, nothing common, nothing that contains your email name):`);
+    for (const e of errors) console.error(`  - ${e.message ?? e.code}`);
+    return 1;
+  }
+  const keep = process.env.BREAK_GLASS_ID ?? '';
+  const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(keep) ? keep.toLowerCase() : randomUUID();
+  const raw = generateSecret();
+  const secret = base32Encode(raw);
+  process.stdout.write(`${id} ${await hashPassword(password)} ${encryptSecret(key, id, raw)} ${secret} ${otpauthUri(secret, email)}\n`);
+  return 0;
+}
+
 async function main(argv: string[]): Promise<number> {
   if (argv[0] === 'enrol-code') return enrolCode(argv[1]);
+  if (argv[0] === 'break-glass-new') return breakGlassNew(argv[1]);
   if (argv[0] !== 'hash-password') {
-    console.error('usage: node dist/cli.js hash-password < password-file\n       TOTP_ENC_KEY=... node dist/cli.js enrol-code <user-uuid>');
+    console.error('usage: node dist/cli.js hash-password < password-file\n       TOTP_ENC_KEY=... node dist/cli.js enrol-code <user-uuid>\n       TOTP_ENC_KEY=... node dist/cli.js break-glass-new <email> < password-file');
     return 2;
   }
   const password = (await readStdin()).replace(/\r?\n$/, '');

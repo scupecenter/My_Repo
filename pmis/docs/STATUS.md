@@ -3607,3 +3607,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+| au08 | Done | break-glass sign-in (migration 9537), contract /auth/break-glass, GET/PUT /settings/break-glass, installer script |

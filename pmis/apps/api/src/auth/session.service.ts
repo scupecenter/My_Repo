@@ -75,6 +75,17 @@ export class SessionService {
     return { token, csrf, id: rows[0]!.id };
   }
 
+  /** The session of the break-glass account (migration 9537): the database checks the network, the password and the code before it inserts the row. */
+  async createBreakGlass(userId: string, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
+    const token = randomBytes(32).toString('base64url');
+    const csrf = randomBytes(32).toString('base64url');
+    const ipValue = ip && isIP(ip) ? ip : null;
+    const ua = userAgent ? userAgent.slice(0, 400) : null;
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT auth_break_glass_session_create(${userId}::uuid, ${sha256Hex(token)}, ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
+    return { token, csrf, id: rows[0]!.id };
+  }
+
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
   async load(token: string, onExpired?: (sessionId: string) => void): Promise<{ session: SessionRow; user: UserRow } | null> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;

@@ -189,11 +189,13 @@ import { TeamScopeMatchController } from './settings/team-scope-match.controller
 import { TeamScopeMatchService } from './settings/team-scope-match.service';
 import { GecolOrderWarningsController } from './settings/gecol-order-warnings.controller';
 import { GecolOrderWarningsService } from './settings/gecol-order-warnings.service';
+import { BreakGlassSettingsController } from './settings/break-glass-settings.controller';
 import { ImportsSettingsController } from './settings/imports-settings.controller';
 import { TemplateNoticeSettingsController } from './settings/template-notice-settings.controller';
 import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
 import { KanbanController } from './kanban/kanban.controller';
 import { KanbanService } from './kanban/kanban.service';
+import { BreakGlassSettingsService } from './settings/break-glass-settings.service';
 import { ImportsSettingsService } from './settings/imports-settings.service';
 import { NavLayoutController } from './settings/nav-layout.controller';
 import { NavLayoutService } from './settings/nav-layout.service';
@@ -380,6 +382,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      BreakGlassSettingsController, // 9537 (AU-08, own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -467,6 +470,7 @@ GuestAccessController,
     ],
     providers: [
       ...BI_PROVIDERS,
+      BreakGlassSettingsService, // 9537 (AU-08, own line)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)

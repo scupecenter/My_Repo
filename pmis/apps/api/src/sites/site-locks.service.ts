@@ -59,7 +59,7 @@ export class SiteLocksService {
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_locks`;
       if (p.code === 'step_up_required') {
-        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
+        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod !== 'm365' ? 'password' : 'm365' });
       }
       throw p;
     }
