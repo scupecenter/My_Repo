@@ -11,7 +11,7 @@ import { Meetings } from './Meetings';
 const PRESENCE_DOT: Record<string, string> = { available: 'bg-ok', busy: 'bg-warn', away: 'bg-mute', dnd: 'bg-late' };
 
 /**
- * The availability status picker (the M7 ruling, shipped with M3, migration 2120): available, busy, away or DND, an optional message
+ * The availability status picker (the M7 ruling, shipped with M3, migration 8059): available, busy, away or DND, an optional message
  * and an optional duration. DND acts as quiet hours (wired in M7). The status shows beside the name in the pickers of Connect.
  */
 function PresencePicker() {

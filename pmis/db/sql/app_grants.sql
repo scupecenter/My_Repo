@@ -189,9 +189,9 @@ REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 2100: only through msg_* functions
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 2110: only through msg_set_thread_pref
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 2120: only through presence_set
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 8056: only through msg_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 8057: only through msg_set_thread_pref
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 8059: only through presence_set

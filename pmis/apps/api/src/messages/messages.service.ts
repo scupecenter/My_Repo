@@ -307,7 +307,7 @@ export class MessagesService {
 
   // ---------------------------------------------------------------- M1 (8056): open messaging
 
-  /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
+  /** M2 (8057): start a channel. Doors enforce the module switch, the member cap and membership rules. */
   async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelStartSchema, raw);
     try {
@@ -319,7 +319,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): add one member to a channel I administer. */
+  /** M2 (8057): add one member to a channel I administer. */
   async channelAdd(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(memberSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -331,7 +331,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): remove one member (not the creator). */
+  /** M2 (8057): remove one member (not the creator). */
   async channelRemove(auth: AuthContext, id: string, userId: string): Promise<MessageThreadDto> {
     if (!uuidSchema.safeParse(userId).success) throw problems.badRequest('The member id is not valid.');
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -343,7 +343,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): leave a channel myself. */
+  /** M2 (8057): leave a channel myself. */
   async leave(auth: AuthContext, id: string): Promise<void> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     try {
@@ -353,7 +353,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): rename a channel I administer. */
+  /** M2 (8057): rename a channel I administer. */
   async rename(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(renameSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -365,7 +365,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): archive or restore a channel I administer. */
+  /** M2 (8057): archive or restore a channel I administer. */
   async archive(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(archiveSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -377,7 +377,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): my per-thread preference (mute). */
+  /** M2 (8057): my per-thread preference (mute). */
   async setPrefs(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(prefsSchema, raw);
     if (!(await this.thread(auth, id))) throw problems.notFound();
@@ -390,7 +390,7 @@ export class MessagesService {
     }
   }
 
-  /** M2 (2110): the channel feature switches (any signed-in user reads them; only admins write). */
+  /** M2 (8057): the channel feature switches (any signed-in user reads them; only admins write). */
   async channelFeatures(): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.channels_features() AS f`;
     return rows[0]?.f ?? { enabled: false };
@@ -526,7 +526,7 @@ export class MessagesService {
     }
   }
 
-  /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
+  /** Settings > Connect > Channels (8057): the whole channels shape with version, for admins. */
   async channelsSettingsState(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT channels_features_state() AS r`;
