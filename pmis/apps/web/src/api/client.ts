@@ -105,6 +105,9 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   }
 
   const problem = await toProblem(res);
+  if (res.status === 401 && (problem as Problem & { session_reason?: string }).session_reason === 'session_limit_replaced') {
+    window.location.assign('/login?reason=session_limit');
+  }
   if (res.status === 401 && problem.code === 'step_up_required' && stepUpHandler && !retried) {
     // One step-up covers every request waiting on it (and a whole bulk body).
     pendingStepUp ??= stepUpHandler(problem).finally(() => { pendingStepUp = null; });

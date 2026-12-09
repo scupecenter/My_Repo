@@ -6,6 +6,8 @@
 import { readEnvWithFallback } from '../config/env-fallback';
 
 export const OPS_LIMIT_DEFAULTS = {
+  'session.max_concurrent': 0,
+  'session.bind_device': 0,
   'session.idle_hours': 8,
   'session.absolute_hours': 12,
   'stepup.seconds': 300,
