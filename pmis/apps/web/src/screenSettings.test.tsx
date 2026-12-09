@@ -30,8 +30,8 @@ describe('settings gear: central map', () => {
   });
 
   it('points the moved settings at their new Settings sections', () => {
-    expect(screenSettingsPath('template_mapping')).toBe('/admin/settings/data/mapping');
-    expect(screenSettingsPath('security_alerts')).toBe('/admin/settings/security/alerts');
+    expect(screenSettingsPath('template_mapping')).toBe('/admin/settings/registers-data/data/mapping');
+    expect(screenSettingsPath('security_alerts')).toBe('/admin/settings/security/security/alerts');
   });
 
   it('is permission-gated like the sidebar entry', () => {
@@ -55,9 +55,9 @@ describe('settings gear: on screens', () => {
     const gear = await screen.findByTestId('screen-settings-link');
     expect(gear.getAttribute('aria-label')).toBe('Settings for this screen: Columns');
     expect(gear.getAttribute('aria-label')).not.toContain('\n');
-    expect(gear.getAttribute('href')).toBe('/admin/settings/workflow/columns');
+    expect(gear.getAttribute('href')).toBe('/admin/settings/rules-automation/workflow/columns');
     await userEvent.click(gear);
-    await waitFor(() => expect(screen.getByTestId('probe').textContent).toBe('/admin/settings/workflow/columns'));
+    await waitFor(() => expect(screen.getByTestId('probe').textContent).toBe('/admin/settings/rules-automation/workflow/columns'));
   });
 
   it('is hidden for a person without Settings', async () => {

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
-import { SETTINGS_TABS } from "./Settings";
+import { SETTINGS_TABS, TAB_GROUP } from "./Settings";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -23,10 +23,11 @@ export function settingsIndex(t: (k: string) => string, lang: string, isAdmin: b
   const out: SettingsHit[] = [];
   for (const tab of SETTINGS_TABS) {
     const tabName = t(`settings.tab_${tab.key}`);
-    out.push({ tab: tab.key, section: null, to: `/admin/settings/${tab.key}`, haystack: `${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : whereUsed(tab.key)}` });
+    const groupName = t(`settings.group_${TAB_GROUP[tab.key]}`);
+    out.push({ tab: tab.key, section: null, to: `/admin/settings/${TAB_GROUP[tab.key]}/${tab.key}`, haystack: `${groupName} ${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : whereUsed(tab.key)}` });
     for (const s of tab.sections) {
       if (s.adminOnly && !isAdmin) continue;
-      out.push({ tab: tab.key, section: s.key, to: `/admin/settings/${tab.key}/${s.key}`, haystack: `${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${whereUsed(`${tab.key}/${s.key}`)}` });
+      out.push({ tab: tab.key, section: s.key, to: `/admin/settings/${TAB_GROUP[tab.key]}/${tab.key}/${s.key}`, haystack: `${groupName} ${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${whereUsed(`${tab.key}/${s.key}`)}` });
     }
   }
   return out;
@@ -39,7 +40,7 @@ export function SettingsSearch() {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const hits = q.trim() ? settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => matches(q, h.haystack)).slice(0, 12) : [];
-  const nameOf = (h: SettingsHit) => (h.section ? `${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`));
+  const nameOf = (h: SettingsHit) => (h.section ? `${t(`settings.group_${TAB_GROUP[h.tab]}`)} > ${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : `${t(`settings.group_${TAB_GROUP[h.tab]}`)} > ${t(`settings.tab_${h.tab}`)}`);
   return (
     <div className="relative my-2 max-w-xl" data-testid="settings-search">
       <label className="sr-only" htmlFor="settings-search-input">{t("settingsSearch.label")}</label>

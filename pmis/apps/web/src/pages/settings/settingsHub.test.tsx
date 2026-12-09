@@ -36,13 +36,13 @@ describe('Settings hub', () => {
     app('/admin/logs/alerts');
     expect(await screen.findByTestId('page-security-alerts')).toBeInTheDocument();
     expect(screen.queryByTestId('rules-networks')).toBeNull();
-    expect(await screen.findByTestId('screen-settings-link')).toHaveAttribute('href', '/admin/settings/security/alerts');
+    expect(await screen.findByTestId('screen-settings-link')).toHaveAttribute('href', '/admin/settings/security/security/alerts');
   });
 
   it('the Users page has a gear to the Limits section', async () => {
     await signIn('pm');
     app('/admin/users');
-    expect(await screen.findByTestId('screen-settings-link')).toHaveAttribute('href', '/admin/settings/security/limits');
+    expect(await screen.findByTestId('screen-settings-link')).toHaveAttribute('href', '/admin/settings/security/security/limits');
   });
 
   it('keeps template mapping open for the templates right: a user with Templates but no Settings entry still reaches Settings > Data > Mapping, from the old address and the Templates link', async () => {

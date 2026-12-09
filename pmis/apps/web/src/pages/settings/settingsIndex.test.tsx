@@ -14,7 +14,7 @@ describe('Settings index and the /settings address', () => {
     app('/settings');
     expect(await screen.findByTestId('settings-index')).toBeInTheDocument();
     for (const tab of SETTINGS_TABS) expect(screen.getByTestId(`settings-index-${tab.key}`)).toBeInTheDocument();
-    expect(screen.getByTestId('settings-index-security-limits')).toHaveAttribute('href', '/admin/settings/security/limits');
+    expect(screen.getByTestId('settings-index-security-limits')).toHaveAttribute('href', '/admin/settings/security/security/limits');
     expect(screen.queryByTestId('page-soon')).toBeNull();
   });
 

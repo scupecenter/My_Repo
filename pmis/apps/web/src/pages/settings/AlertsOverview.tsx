@@ -30,7 +30,7 @@ export function AlertsOverview({ sections }: { sections: readonly string[] }) {
             <h2 className="font-bold">{t(`alertsOverview.${a.key}.title`)}</h2>
             <p className="text-sm text-mute">{t(`alertsOverview.${a.key}.desc`)}</p>
             {a.key === 'expiry' && on !== null && total !== null && <p className="text-xs" data-testid="alerts-card-expiry-count">{t('alertsOverview.expiry.count', { on, total })}</p>}
-            <NavLink to={`/admin/settings/alerts/${a.section}`} className="btn px-2 py-1 text-xs" data-testid={`alerts-open-${a.key}`}>{t('alertsOverview.open')}</NavLink>
+            <NavLink to={`/admin/settings/notifications-mail/alerts/${a.section}`} className="btn px-2 py-1 text-xs" data-testid={`alerts-open-${a.key}`}>{t('alertsOverview.open')}</NavLink>
           </li>
         ))}
       </ul>
