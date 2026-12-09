@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
@@ -10,6 +10,7 @@ import { JobsService } from '../jobs/jobs.service';
 import { IntegrityService } from '../logs/integrity.service';
 import { applyJobHours, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from './job-hours';
 import { jobHoursPutSchema, runNowSchema } from './schedules.schema';
+import { applyContext, jobContext } from '../logs/context';
 
 interface HoursJson {
   daily: number;
@@ -54,7 +55,11 @@ export class SchedulesService implements OnModuleInit, OnModuleDestroy {
   /** Reads the effective hours outside any request. A failure keeps the previous values. */
   async refresh(): Promise<void> {
     try {
-      const rows = await this.db.client.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
+      // the boot read has no session: it opens a signed job context (via = job, job_name = boot_config), which the SQL door accepts
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('boot_config'));
+        return tx.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
+      });
       if (rows[0]) applyJobHours(rows[0].j as unknown as Record<string, unknown>);
     } catch (e) {
       this.log.warn(`could not read the job hours, keeping the last values: ${(e as Error).message}`);

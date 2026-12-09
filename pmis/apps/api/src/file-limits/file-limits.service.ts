@@ -1,13 +1,15 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { readEnvWithFallback } from '../config/env-fallback';
 import { limit } from '../ops/ops-limits';
 import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
 import { fileLimitsPutSchema } from './file-limits.schema';
+import { applyContext, jobContext } from '../logs/context';
 
 interface LimitsJson {
   company_file_max_mb: number;
@@ -23,14 +25,15 @@ const REFRESH_MS = 30_000;
 
 /** The values the server reads from the environment, shown read-only (a change needs the installer and a restart). Only numbers, never a secret. */
 function environment(): { key: string; value: number; source: 'env' | 'default' }[] {
-  const num = (name: string, fallback: number): { value: number; source: 'env' | 'default' } => {
-    const v = Number(process.env[name]);
+  const num = (newName: string, oldName: string, fallback: number): { value: number; source: 'env' | 'default' } => {
+    const raw = readEnvWithFallback(newName, oldName);
+    const v = raw === undefined ? NaN : Number(raw);
     return Number.isFinite(v) && v > 0 ? { value: Math.floor(v), source: 'env' } : { value: fallback, source: 'default' };
   };
   return [
-    { key: 'PMIS_IMPORT_MAX_BYTES', ...num('PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
-    { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
-    { key: 'PMIS_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: process.env.PMIS_IMPORT_MAX_ROWS ? 'env' : 'default' },
+    { key: 'SHAM_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
+    { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
+    { key: 'SHAM_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
   ];
 }
 
@@ -58,7 +61,11 @@ export class FileLimitsService implements OnModuleInit, OnModuleDestroy {
   /** Reads the effective limits outside any request. A failure keeps the previous values. */
   async refresh(): Promise<void> {
     try {
-      const rows = await this.db.client.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
+      // the boot read has no session: it opens a signed job context (via = job, job_name = boot_config), which the SQL door accepts
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('boot_config'));
+        return tx.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
+      });
       if (rows[0]) applyFileLimits(rows[0].j as unknown as Record<string, unknown>);
     } catch (e) {
       this.log.warn(`could not read the file limits, keeping the last values: ${(e as Error).message}`);

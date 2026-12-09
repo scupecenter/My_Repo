@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -205,7 +205,8 @@ export class LibraryMenuService {
       Prisma.sql`SELECT lib_preview(${id}::uuid, ${b.site_id}::uuid) AS j`);
     const out = renderForm(r.html, formData(r.data, r.bindings));
     // the filled copy goes through the allow-list again (the template was checked on save; the data is escaped by the renderer)
-    return { html: sanitizeHtml(out.html).html, task_id: r.task_id ?? null, warnings: out.missing };
+    const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
+    return { html: sanitizeHtml(out.html).html, task_id: r.task_id ?? null, warnings: [...out.missing, ...asb] };
   }
 
   /** POST /library/forms/{id}/generate: the database numbers and keeps it (audited); the file is rendered here and attached in the same transaction. */
@@ -216,7 +217,8 @@ export class LibraryMenuService {
       Prisma.sql`SELECT lib_generate(${id}::uuid, ${b.site_id}::uuid, ${b.remarks ?? null}::text) AS j`);
     const out = renderForm(g.html, formData(g.data, g.bindings));
     const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
-    return { ...doc, warnings: out.missing };
+    const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
+    return { ...doc, warnings: [...out.missing, ...asb] };
   }
 
   /** GET /library/generated/{id}/download: the stored file (audited with its purpose). */
