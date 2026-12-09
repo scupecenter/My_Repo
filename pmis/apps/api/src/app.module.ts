@@ -190,6 +190,8 @@ import { TeamScopeMatchService } from './settings/team-scope-match.service';
 import { GecolOrderWarningsController } from './settings/gecol-order-warnings.controller';
 import { GecolOrderWarningsService } from './settings/gecol-order-warnings.service';
 import { ImportsSettingsController } from './settings/imports-settings.controller';
+import { FeatureFlagsController } from './settings/feature-flags.controller';
+import { FeatureFlagsService } from './settings/feature-flags.service';
 import { TemplateNoticeSettingsController } from './settings/template-notice-settings.controller';
 import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
 import { KanbanController } from './kanban/kanban.controller';
@@ -438,6 +440,7 @@ GuestAccessController,
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
+      FeatureFlagsController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
@@ -524,6 +527,7 @@ GuestAccessService,
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
+      FeatureFlagsService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
