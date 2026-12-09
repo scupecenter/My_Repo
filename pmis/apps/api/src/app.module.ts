@@ -463,17 +463,9 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
-      FileLimitsController, // 0.15.2771 (own line)
       OnAirBoardController, // 0.15.896 (own line)
       DashboardFlowController,
       DashboardFlowSettingsController,
-      WeatherController, // 0.15.2770 (own line)
-      SchedulesController, // 0.15.2772 (own line)
-      FileLimitsController, // 0.15.2771 (own line)
-      OnAirBoardController, // 0.15.896 (own line)
-      DashboardFlowController,
-      DashboardFlowSettingsController,
-      SchedulesController, // 0.15.2772 (own line)
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -565,16 +557,7 @@ HealthChecks,
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
       MaterialsFlowService,
-      HealthChecks,
       DashboardFlowService,
-      WeatherService, // 0.15.2770 (own line)
-      SchedulesService, // 0.15.2772 (own line)
-      FileLimitsService, // 0.15.2771 (own line)
-      MaterialsFlowService,
-      HealthChecks,
-      DashboardFlowService,
-      SchedulesService, // 0.15.2772 (own line)
-      FileLimitsService, // 0.15.2771 (own line)
     ],
   })
   class AppModule {}

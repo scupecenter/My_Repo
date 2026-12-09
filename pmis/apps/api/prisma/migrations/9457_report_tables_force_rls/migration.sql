@@ -2,7 +2,7 @@
 -- application role holds nothing on them, and a contact row written or changed is audited (RPT-16).
 -- Additive and idempotent. The five tables already have row security ON and one policy for pmis_definer (the owner of the door
 -- functions). FORCE makes the table owner obey the same policies, so only the definer functions reach the rows. report_delivery_contacts
--- and report_shares also lose any right of PUBLIC and pmis_app (nothing was granted). report_delivery_contact_audit() logs every contact
+-- and report_shares also lose any right of PUBLIC, sham_app and pmis_app (nothing was granted). report_delivery_contact_audit() logs every contact
 -- row queued, skipped or failed with its status before and after. No new permission, role or visibility change; the doors are untouched.
 -- Mirror: apps/api/prisma/migrations/9457_report_tables_force_rls/migration.sql (kept identical).
 
@@ -20,6 +20,9 @@ END $$;
 REVOKE ALL ON public.report_delivery_contacts, public.report_shares FROM PUBLIC;
 DO $$
 BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.report_deliveries, public.report_delivery_recipients, public.report_schedules, public.report_delivery_contacts, public.report_shares FROM sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.report_deliveries, public.report_delivery_recipients, public.report_schedules, public.report_delivery_contacts, public.report_shares FROM pmis_app;
   END IF;

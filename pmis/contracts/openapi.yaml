@@ -27951,8 +27951,6 @@ paths:
     post:
       tags: [reports]
       operationId: sendReport
-      summary: Send a report to system users by email (0.15.601)
-      description: 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
       summary: Send a report to system users by email (0.15.8401)
       description: 0.15.8401. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
       parameters:
@@ -28046,8 +28044,6 @@ paths:
     post:
       tags: [reports]
       operationId: sendReportToContacts
-      summary: Send a text notice of a report to saved company contacts (0.15.613)
-      description: 0.15.613. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
       summary: Send a text notice of a report to saved company contacts (0.15.8404)
       description: 0.15.8404. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
       parameters:
@@ -28181,8 +28177,6 @@ paths:
     get:
       tags: [reports]
       operationId: listReportDeliveries
-      summary: The delivery log (0.15.601)
-      description: 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
       summary: The delivery log (0.15.8401)
       description: 0.15.8401. The caller's own sends, newest first; a System Admin with Settings view sees all.
       parameters:
@@ -28198,8 +28192,6 @@ paths:
     get:
       tags: [reports]
       operationId: getReportSnapshot
-      summary: The saved figures of a delivery (0.15.601)
-      description: 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
       summary: The saved figures of a delivery (0.15.8401)
       description: 0.15.8401. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
       parameters:
@@ -28216,8 +28208,6 @@ paths:
     get:
       tags: [reports]
       operationId: listReportSchedules
-      summary: Report schedules (0.15.602)
-      description: 0.15.602. The caller's own live schedules, with the state of the unattended switch.
       summary: Report schedules (0.15.8402)
       description: 0.15.8402. The caller's own live schedules, with the state of the unattended switch.
       responses:
@@ -28230,8 +28220,6 @@ paths:
     put:
       tags: [reports]
       operationId: saveReportSchedule
-      summary: Create or change a report schedule (0.15.602)
-      description: 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
       summary: Create or change a report schedule (0.15.8402)
       description: 0.15.8402. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
       requestBody:
@@ -28252,8 +28240,6 @@ paths:
     delete:
       tags: [reports]
       operationId: removeReportSchedule
-      summary: Remove (hide) a report schedule (0.15.602)
-      description: 0.15.602. The row stays, hidden.
       summary: Remove (hide) a report schedule (0.15.8402)
       description: 0.15.8402. The row stays, hidden.
       parameters:
@@ -28266,8 +28252,6 @@ paths:
     get:
       tags: [reports]
       operationId: getReportsSettings
-      summary: Report Center settings (0.15.603)
-      description: 0.15.603. Any signed-in user reads it. The response carries an ETag.
       summary: Report Center settings (0.15.8403)
       description: 0.15.8403. Any signed-in user reads it. The response carries an ETag.
       responses:
@@ -28280,8 +28264,6 @@ paths:
     put:
       tags: [reports]
       operationId: setReportsSettings
-      summary: Change the Report Center settings (0.15.603)
-      description: 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
       summary: Change the Report Center settings (0.15.8403)
       description: 0.15.8403. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
       parameters:
@@ -28305,8 +28287,6 @@ paths:
     get:
       tags: [reports]
       operationId: getReportsCompanyContacts
-      summary: The switch "send to company contacts" (0.15.613)
-      description: 0.15.613. Any signed-in user reads it. OFF by default. The response carries an ETag.
       summary: The switch "send to company contacts" (0.15.8404)
       description: 0.15.8404. Any signed-in user reads it. OFF by default. The response carries an ETag.
       responses:
@@ -28319,8 +28299,6 @@ paths:
     put:
       tags: [reports]
       operationId: setReportsCompanyContacts
-      summary: Switch sending to company contacts ON or OFF (0.15.613)
-      description: 0.15.613. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
       summary: Switch sending to company contacts ON or OFF (0.15.8404)
       description: 0.15.8404, changed in 0.15.8405. System Admin only, with step-up. A reason of 3 or more characters, If-Match required. A key that is not sent keeps its value. Audited as reports_company_contacts_update.
       parameters:
@@ -29193,10 +29171,8 @@ components:
               created_by_name: {type: string}
               created_at: {type: string, format: date-time}
               expires_at: {type: string, format: date-time}
-              revoked_at: {type: string, format: date-time, nullable: true}
               revoked_at: {type: [string, 'null'], format: date-time}
               open_count: {type: integer}
-              last_opened_at: {type: string, format: date-time, nullable: true}
               last_opened_at: {type: [string, 'null'], format: date-time}
               state: {type: string, enum: [live, expired, revoked]}
     ReportsPublicShare:
@@ -29206,8 +29182,6 @@ components:
       properties:
         enabled: {type: boolean, description: 'OFF by default. No link can be made, and every link answers 404, while OFF.'}
         days: {type: integer, minimum: 1, maximum: 14}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [string, 'null'], format: uuid}
         version: {type: integer}
@@ -29279,17 +29253,13 @@ components:
         contacts: {type: integer}
     ReportsCompanyContacts:
       type: object
-      required: [enabled, version, can_edit]
       required: [enabled, version, can_edit, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, file_types]
       additionalProperties: false
       properties:
         enabled: {type: boolean, description: 'OFF by default. Nothing is sent to a company contact while OFF.'}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [string, 'null'], format: uuid}
         version: {type: integer}
-        can_edit: {type: boolean}
         can_edit: {type: boolean, description: 'True only for a System Admin (0.15.8405).'}
         text_enabled: {type: boolean}
         attachments_enabled: {type: boolean, description: 'OFF by default.'}
@@ -29340,7 +29310,6 @@ components:
                     error: {type: [string, 'null']}
               contacts:
                 type: array
-                description: '0.15.613. The company contacts that got a notice.'
                 description: '0.15.8404. The company contacts that got a notice.'
                 items:
                   type: object
@@ -29351,7 +29320,6 @@ components:
                     name: {type: string}
                     company: {type: string}
                     status: {type: string, enum: [queued, skipped, failed]}
-                    error: {type: string, nullable: true}
                     error: {type: [string, 'null']}
     ReportScheduleInput:
       type: object
@@ -29363,7 +29331,6 @@ components:
         report_key: {type: string, maxLength: 60}
         params: {$ref: '#/components/schemas/ReportRunInput'}
         recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
-        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.613. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
         contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.8404. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
         note: {type: string, maxLength: 500}
         cadence: {type: string, enum: [daily, weekly, monthly]}
@@ -29401,8 +29368,6 @@ components:
         last_delivery_id: {type: [string, 'null'], format: uuid}
         contact_ids: {type: array, items: {type: string, format: uuid}}
         alert: {$ref: '#/components/schemas/ReportAlert'}
-        last_alert_hit: {type: boolean, nullable: true}
-        last_alert_value: {type: number, nullable: true}
         last_alert_hit: {type: [boolean, 'null']}
         last_alert_value: {type: [number, 'null']}
         next_due_at: {type: string, format: date-time}
@@ -29440,7 +29405,6 @@ components:
         options: {$ref: '#/components/schemas/ReportDesignOptions'}
         shared: {type: boolean}
         mine: {type: boolean}
-        owner_name: {type: string, nullable: true}
         owner_name: {type: [string, 'null']}
         updated_at: {type: string, format: date-time}
     ReportDesigns:
@@ -29540,7 +29504,6 @@ components:
               default_view: {type: string, enum: [table, grouped, chart, cards]}
     ReportRun:
       type: object
-      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
       required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart, brand]
       additionalProperties: false
       properties:
