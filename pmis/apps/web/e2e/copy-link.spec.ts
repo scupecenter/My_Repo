@@ -6,7 +6,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
   test(`drawer copy link (${c.locale}, ${c.w}px)`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => undefined);
     await page.setViewportSize({ width: c.w, height: 900 });
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.site.layout', '"list"'); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.site.layout', '"list"'); }, c.locale);
     await login(page, 'pm');
     await answerAnnouncements(page, 'agree');
     await page.goto('/sites/50000000-0000-4000-8000-000000000001');
