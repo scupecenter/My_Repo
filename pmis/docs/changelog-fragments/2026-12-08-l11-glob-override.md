@@ -1,0 +1,2 @@
+## 2026-12-08 (L-11): تحديث glob عبر overrides (ثغرة تجاوز ignore)
+**أمان.** `npm audit` كان يعرض ثغرة متوسطة في `glob` (تجاوز صامت لنمط `ignore` المطلق عندما يحتوي `root` أو `cwd` على أقواس معقوصة، حتى 14.0.5) عبر `exceljs` ثم `archiver` ثم `archiver-utils`. أضيف في `apps/api/package.json` الإلغاء `"glob": "^15.0.2"` وتحدّث `package-lock.json` (glob 15.0.2؛ حُذفت حزم glob 7 الفرعية مثل inflight وfs.realpath). بعد التحديث: `npm audit` = 0 ثغرات. اختُبر في مجلد مستقل أن `exceljs` يكتب ملف xlsx وأن `archiver` ينتج zip بالنمط. لا تغيير في الشيفرة ولا في العقد ولا ترحيل.
