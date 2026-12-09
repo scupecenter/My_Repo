@@ -222,4 +222,9 @@ BEGIN
     REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM pmis_app;
     REVOKE ALL ON public.sub_tasks FROM pmis_app;
   END IF;
+  -- Dual REVOKE (security ruling): the sham_* roles are created by a later migration on existing databases, so guard separately.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM sham_app;
+    REVOKE ALL ON public.sub_tasks FROM sham_app;
+  END IF;
 END $$;
