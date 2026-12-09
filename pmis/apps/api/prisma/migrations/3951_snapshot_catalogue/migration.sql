@@ -28,7 +28,14 @@ END $$;
 DROP TRIGGER IF EXISTS snapshots_append_only ON public.snapshots;
 CREATE TRIGGER snapshots_append_only BEFORE UPDATE ON public.snapshots FOR EACH ROW EXECUTE FUNCTION public.snapshots_append_only();
 
-ALTER TABLE public.snapshots ENABLE ROW LEVEL SECURITY;   -- no policy: closed to every non-owner role; only the definer functions below read or write it
+ALTER TABLE public.snapshots ENABLE ROW LEVEL SECURITY;   -- closed to the application roles (no policy for them); only the definer functions below read or write it
+ALTER TABLE public.snapshots FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON public.snapshots;
+    CREATE POLICY rls_definer ON public.snapshots FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 GRANT SELECT, INSERT ON public.snapshots TO pmis_definer;
 GRANT SELECT ON public.site_snapshots, public.progress_snapshots, public.dash_snapshot_runs, public.plan_freezes, public.company_score_history,
   public.baseline_versions, public.baseline_entries, public.document_record_snapshots, public.document_task_snapshots, public.ps_manual_plans, public.users TO pmis_definer;
