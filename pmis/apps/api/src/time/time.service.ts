@@ -44,7 +44,7 @@ export class TimeService {
       SELECT DISTINCT ti.id::text AS id, s.site_code || '-' || td.code AS code, td.name_en AS title
       FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id JOIN sites s ON s.id = ti.site_id
       WHERE ti.ball_in_court_user_id = ${me}::uuid OR ti.id IN (SELECT task_id FROM time_entries WHERE person_id = ${me}::uuid AND day >= ${start}::date AND day < ${start}::date + 7)
-      ORDER BY 2 LIMIT 200`;
+      ORDER BY 2`;
     const w = await this.db.tx.$queryRaw<{ state: string; note: string | null }[]>`SELECT state, note FROM timesheet_weeks WHERE person_id = ${me}::uuid AND week_start = ${start}::date`;
     const tr = await this.db.tx.$queryRaw<{ task_id: string; started_at: string }[]>`SELECT task_id::text AS task_id, started_at FROM time_entries WHERE person_id = ${me}::uuid AND running`;
     return { week_start: start, state: w[0]?.state ?? 'open', note: w[0]?.note ?? null, tasks, entries, timer: tr[0] ?? null };
@@ -86,7 +86,7 @@ export class TimeService {
       SELECT w.person_id::text AS person_id, u.display_name, to_char(w.week_start, 'YYYY-MM-DD') AS week_start, w.state,
              coalesce((SELECT sum(minutes) FROM time_entries e WHERE e.person_id = w.person_id AND e.day >= w.week_start AND e.day < w.week_start + 7), 0)::int AS minutes
       FROM timesheet_weeks w JOIN users u ON u.id = w.person_id
-      WHERE w.person_id <> public.app_actor() ORDER BY w.submitted_at DESC LIMIT 200`;
+      WHERE w.person_id <> public.app_actor() ORDER BY w.submitted_at DESC`;
     return { items: rows };
   }
 }

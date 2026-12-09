@@ -41,10 +41,4 @@ describe('Settings, Custom registers', () => {
     await u.click(screen.getByTestId('custreg-dialog-hide-submit'));
     await waitFor(() => expect(screen.getAllByTestId('custreg-status-custom_ready_one').some((e) => /Hidden/.test(e.textContent ?? ''))).toBe(true));
   });
-
-  it('shows the limit row with the other operational limits', async () => {
-    await signIn('pm');
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/limits' });
-    expect(await screen.findByTestId('oplimits-registers_custom_max')).toHaveValue('20');
-  });
 });

@@ -831,7 +831,7 @@ export class RegistersService {
       FROM register_records x LEFT JOIN sites s ON s.id = x.site_id
       WHERE x.register_key = ${key} AND x.is_current AND x.state <> 'voided' AND lower(btrim(x.data ->> ${field})) = ${value}
         AND (${entity ?? null}::uuid IS NULL OR x.entity_id <> ${entity ?? null}::uuid) AND app_region_read(x.is_global, x.region_id)
-      ORDER BY x.entity_id LIMIT 50`);
+      ORDER BY x.entity_id`);
     return { field, count: rows.length, sites: [...new Set(rows.map((r) => r.site_code).filter((c): c is string => !!c))].slice(0, 5) };
   }
 

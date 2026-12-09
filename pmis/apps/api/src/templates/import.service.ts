@@ -896,7 +896,7 @@ export class ImportService {
     const b = await this.getBatch(auth, id) as { template_id: string; register_key: string | null; entity: string | null; stream: string | null };
     const rows = await this.db.tx.$queryRaw<ErrorReportRow[]>(Prisma.sql`
       SELECT r.sheet, r.row_no, r.row_key, r.site_code, r.record_type, r.payload, r.errors, r.task_code
-      FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id LIMIT 5000`);
+      FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id`);
     const errorsSheet = (wb: ExcelJS.Workbook) => {
       const ws = wb.addWorksheet('Errors', { properties: { tabColor: { argb: 'FFB3261E' } } });
       ws.addRow(['Row in the file', 'Sheet', 'Key', 'Site ID', 'Task', 'Column', 'Reason code', 'Reason']);

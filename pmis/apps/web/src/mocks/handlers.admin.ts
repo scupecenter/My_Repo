@@ -178,8 +178,6 @@ export const adminHandlers = [
     const b = (await request.json()) as { user_ids: string[]; role_ids: string[]; defaults: Partial<Assignment>; reason?: string; dry_run?: boolean };
     const r = noReason(b); if (r) return r;
     if (!b.user_ids?.length || !b.role_ids?.length || !b.defaults?.permission_level) return bad('/user_ids', 'required');
-    if (b.user_ids.length > 500) return bad('/user_ids', 'too_many_rows', 'Too many rows');
-    if (new Set(b.user_ids).size * new Set(b.role_ids).size > 2000) return bad('/user_ids', 'too_many_rows', 'Too many rows');
     const out = { ...emptyBulk(), dry_run: !!b.dry_run };
     for (const uidv of b.user_ids) for (const rid of b.role_ids) {
       const u = userBy(uidv), role = roleOf(rid), key = `${uidv}:${rid}`;

@@ -120,7 +120,7 @@ export class DashboardService {
       SELECT DISTINCT nullif(btrim(s.project_phase), '') AS phase FROM sites s
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND s.project_phase IS NOT NULL AND nullif(btrim(s.project_phase), '') IS NOT NULL
       ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`}
-      ORDER BY 1 LIMIT 100`);
+      ORDER BY 1`);
     const out: { phase: string; ids: string[] }[] = [];
     for (const { phase } of phases) {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -305,7 +305,7 @@ export class DashboardService {
       SELECT id, name_en, name_ar FROM regions ${regions === null ? Prisma.empty : Prisma.sql`WHERE id = ANY(${regions}::int[])`} ORDER BY id`);
     const clusters = await this.db.tx.$queryRaw<{ cluster_code: string }[]>(Prisma.sql`
       SELECT DISTINCT c.cluster_code FROM clusters c JOIN sites s ON s.cluster_id = c.id AND s.is_active
-      ${regions === null ? Prisma.empty : Prisma.sql`WHERE s.region_id = ANY(${regions}::int[])`} ORDER BY c.cluster_code LIMIT 500`);
+      ${regions === null ? Prisma.empty : Prisma.sql`WHERE s.region_id = ANY(${regions}::int[])`} ORDER BY c.cluster_code`);
     const streams = await this.db.tx.$queryRaw<{ code: string; name_en: string; name_ar: string | null; sort_order: number }[]>`
       SELECT DISTINCT ON (ws.code) ws.code, ws.name_en, ws.name_ar, ws.sort_order FROM workflow_streams ws JOIN workflow_definitions wd ON wd.id = ws.workflow_id
       WHERE wd.status = 'published' ORDER BY ws.code, wd.version DESC`;
@@ -315,7 +315,7 @@ export class DashboardService {
     const phases = await this.db.tx.$queryRaw<{ phase: string }[]>(Prisma.sql`
       SELECT DISTINCT nullif(btrim(s.project_phase), '') AS phase FROM sites s
       WHERE s.is_active AND s.project_phase IS NOT NULL AND nullif(btrim(s.project_phase), '') IS NOT NULL
-      ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`} ORDER BY 1 LIMIT 200`);
+      ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`} ORDER BY 1`);
     return {
       regions: regs,
       clusters: clusters.map((c) => c.cluster_code),

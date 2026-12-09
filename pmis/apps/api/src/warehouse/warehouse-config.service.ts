@@ -270,7 +270,7 @@ export class WarehouseConfigService {
         r.movement_id::text AS movement_id, r.sent_on::text AS sent_on, r.resolved_on::text AS resolved_on, r.resolution_note, r.version, r.created_at
       FROM wh_rma r JOIN warehouse_items i ON i.id = r.item_id
       ${status ? Prisma.sql`WHERE r.status = ${status}` : Prisma.empty}
-      ORDER BY r.created_at DESC, r.rma_no DESC LIMIT 500`);
+      ORDER BY r.created_at DESC, r.rma_no DESC`);
     return { items: rows };
   }
 
@@ -278,7 +278,7 @@ export class WarehouseConfigService {
   async rmaSuppliers(auth: AuthContext): Promise<{ items: { id: string; name: string }[] }> {
     await this.access.requireModuleView(auth, "warehouse");
     const rows = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(
-      Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name LIMIT 500`,
+      Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name`,
     );
     return { items: rows };
   }

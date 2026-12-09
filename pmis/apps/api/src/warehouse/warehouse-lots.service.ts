@@ -92,7 +92,7 @@ export class WarehouseLotsService {
     const empty = oneParam(q, 'include_empty') === 'true';
     const rows = await this.db.tx.$queryRaw<(Omit<LotLevelDto, 'available'>)[]>(Prisma.sql`
       SELECT * FROM (${LOT_LEVELS}) t WHERE ${item ? Prisma.sql`t.item_id = ${item}` : Prisma.sql`true`} ${empty ? Prisma.empty : Prisma.sql`AND t.on_hand - t.reserved > 0`}
-      ORDER BY t.expiry_date NULLS LAST, t.lot_no LIMIT 500`);
+      ORDER BY t.expiry_date NULLS LAST, t.lot_no`);
     return { enabled: true, items: rows.map((r) => ({ ...r, available: Math.round((r.on_hand - r.reserved) * 1000) / 1000 })) };
   }
 

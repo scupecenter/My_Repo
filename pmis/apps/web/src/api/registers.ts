@@ -249,7 +249,7 @@ const settleBatch = (qc: QueryClient, id: string) => {
 
 /** `GET /import-batches/limits` (N-038): the file size and row limits an upload is checked against. */
 export const useImportLimits = (enabled = true) =>
-  useQuery({ queryKey: ['import-limits'], enabled, staleTime: 300_000, queryFn: () => api.get<{ max_bytes: number; max_rows: number }>('/import-batches/limits') });
+  useQuery({ queryKey: ['import-limits'], enabled, staleTime: 300_000, queryFn: () => api.get<{ max_bytes: number }>('/import-batches/limits') });
 
 export function useUploadBatch() {
   const qc = useQueryClient();

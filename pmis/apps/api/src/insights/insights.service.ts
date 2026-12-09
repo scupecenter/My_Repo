@@ -483,8 +483,7 @@ export class InsightsService {
       JOIN task_definitions td ON td.id = t.task_def_id
       LEFT JOIN sla_rules r ON r.id = t.sla_rule_id
       WHERE t.state IN ('open', 'entry', 'in_review', 'in_approval') AND ${Prisma.join(conds, " AND ")}
-      ORDER BY t.planned_date, s.site_code COLLATE "C", td.name_en
-      LIMIT 1000`);
+      ORDER BY t.planned_date, s.site_code COLLATE "C", td.name_en`);
     const refs = await this.view.userRefs([...new Set(rows.map((r) => r.holder).filter((x): x is string => !!x))]);
     return {
       items: rows.map((r) => ({

@@ -691,11 +691,12 @@ export class WarehouseService {
       WHERE s.is_active AND t.state IN ('open', 'entry', 'in_review', 'in_approval') AND t.planned_date IS NOT NULL
         AND t.planned_date BETWEEN cal_today() AND cal_today() + ${days}::int
         ${regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`}
-      ORDER BY 1 LIMIT 500`);
+      ORDER BY 1`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    for (const site of sites) {
-      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
+    // one query for every planned site (no per site round trip, no limit on the number of sites)
+    const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT l.* FROM unnest(${sites.map((x) => x.id)}::uuid[]) AS s(id) CROSS JOIN LATERAL wh_site_need_lines(s.id) l`);
+    {
       for (const l of lines) {
         const key = `${l.need_unit}|${l.need_group}`;
         const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };

@@ -180,7 +180,7 @@ export class ScenarioService {
     const items = await this.db.tx.$queryRaw<unknown[]>(Prisma.sql`
       SELECT e.id::text AS id, e.gate_code, e.event, e.status, e.gate_date::text AS gate_date, e.previous_date::text AS previous_date, e.shifted, e.cause, e.at
       FROM site_gate_events e WHERE e.site_id = ${s.id}::uuid ${gate ? Prisma.sql`AND e.gate_code = ${gate}` : Prisma.empty}
-      ORDER BY e.id DESC LIMIT 500`);
+      ORDER BY e.id DESC`);
     return { items };
   }
 }

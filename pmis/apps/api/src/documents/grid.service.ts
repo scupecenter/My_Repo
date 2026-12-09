@@ -16,7 +16,6 @@ export const GRID_STATUSES = ['missing', 'pending', 'approved', 'expired', 'reje
 export type GridStatus = (typeof GRID_STATUSES)[number];
 const OPEN_TASK_STATES = ['open', 'entry', 'in_review', 'in_approval', 'approved'];
 const BATCH = 100;
-const MAX_SITE_CODES = 500;
 
 interface Placement { kind: 'task' | 'qc' | 'register'; task: string | null; stage: string | null; register: string | null }
 interface GridColumn { id: string; code: string; name_en: string; name_ar: string | null; kind: string; form_kind: string | null; placements: Placement[] }
@@ -121,7 +120,6 @@ export class DocsGridService {
       if (v !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw problems.validation([{ path: `/${k}`, code: 'invalid', message: `${k} is a date (YYYY-MM-DD).` }]);
     }
     const codes = (oneParam(q, 'site_code') ?? '').split(/[\s,;]+/).map((x) => x.trim()).filter((x) => x !== '');
-    if (codes.length > MAX_SITE_CODES) throw problems.validation([{ path: '/site_code', code: 'too_many', message: `At most ${MAX_SITE_CODES} Site IDs.` }]);
     const regionIds = (Array.isArray(q.region_id) ? (q.region_id as unknown[]) : q.region_id !== undefined ? [q.region_id] : []).map((x) => Number(x));
     if (regionIds.some((x) => !Number.isInteger(x))) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer.' }]);
 

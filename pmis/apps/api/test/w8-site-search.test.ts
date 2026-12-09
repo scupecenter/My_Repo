@@ -67,14 +67,13 @@ describe('W8: pasted-list search and counts', () => {
     expect(held.body.counts.filtered).toBeGreaterThanOrEqual(1);
   });
 
-  it('GET /sites and the rows of a menu: more than 1000 codes answer 422 too_many_codes; 1000 are accepted', async () => {
+  it('GET /sites and the rows of a menu: any number of pasted codes is accepted (no limit)', async () => {
     const me = await actor(app, db, { regions: [REGION] });
     const codes = (n: number) => Array.from({ length: n }, (_, i) => `ZZ${i}`).join(' ');
-    const bad = await me.api.call('get', `/sites?q=${encodeURIComponent(codes(1001))}`);
-    expect(bad.status).toBe(422);
-    expect(bad.body.errors[0]).toMatchObject({ path: '/q', code: 'too_many_codes' });
-    const bad2 = await me.api.call('get', `/site-master/master/rows?q=${encodeURIComponent(codes(1001))}`);
-    expect(bad2.status).toBe(422);
+    const more = await me.api.call('get', `/sites?q=${encodeURIComponent(codes(1001))}`);
+    expect(more.status).toBe(200);
+    const more2 = await me.api.call('get', `/site-master/master/rows?q=${encodeURIComponent(codes(1001))}`);
+    expect(more2.status).toBe(200);
     const ok = await me.api.call('get', `/sites?q=${encodeURIComponent(codes(1000))}`);
     expect(ok.status).toBe(200);
     expect(ok.body.search.pasted).toBe(1000);

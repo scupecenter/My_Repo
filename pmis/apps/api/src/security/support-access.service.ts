@@ -68,7 +68,7 @@ export class SupportAccessService {
   async list(): Promise<{ items: DelegationDto[] }> {
     await this.getSetting(); // refuses a caller who is not a System Admin (403 action_forbidden)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT d.id::text AS id FROM delegations d
-      WHERE d.reason LIKE ${SUPPORT_PREFIX + '%'} ORDER BY d.created_at DESC, d.id::text DESC LIMIT 200`);
+      WHERE d.reason LIKE ${SUPPORT_PREFIX + '%'} ORDER BY d.created_at DESC, d.id::text DESC`);
     return { items: await this.delegations.dtos(ids.map((r) => r.id)) };
   }
 

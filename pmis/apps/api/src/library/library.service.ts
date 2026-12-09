@@ -18,7 +18,6 @@ import { checkTemplate, sanitizeHtml } from './sanitize';
 
 export const ARCHIVE_SCREEN = 'library-archive';
 const STATUSES = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved', 'rejected', 'superseded'] as const;
-const MAX_LIMIT = 200;
 
 const siteBody = z.object({ site_id: uuidSchema }).strict();
 const generateBody = z.object({ site_id: uuidSchema, remarks: z.string().max(1000).nullable().optional() }).strict();
@@ -432,7 +431,7 @@ export class LibraryMenuService {
   async rows(q: Query) {
     const regions = await this.access.requireRegions(SITE_DOCS, 'view');
     const raw = typeof q.limit === 'string' ? Number(q.limit) : 50;
-    const limit = Number.isInteger(raw) && raw >= 1 ? Math.min(raw, MAX_LIMIT) : 50;
+    const limit = Number.isInteger(raw) && raw >= 1 ? raw : 50;
     const offset = typeof q.cursor === 'string' && /^[0-9]{1,7}$/.test(q.cursor) ? Number(q.cursor) : 0;
     const { conds, superseded, search } = await this.rowsWhere(q, regions);
     const base = await this.scope(regions);

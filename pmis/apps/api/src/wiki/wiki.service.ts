@@ -154,7 +154,7 @@ export class WikiService {
         WHERE w.is_active
           AND (${text === ''} OR w.title ILIKE ${like} OR w.body_text ILIKE ${like})
           AND (${site ?? null}::uuid IS NULL OR EXISTS (SELECT 1 FROM public.wiki_page_sites s WHERE s.page_id = w.id AND s.site_id = ${site ?? null}::uuid))
-        ORDER BY w.team, w.title LIMIT 500`);
+        ORDER BY w.team, w.title`);
     const sites = await this.withSites(rows);
     return { items: rows.map((r) => WikiService.dto(r, sites.get(r.id) ?? [])) };
   }
