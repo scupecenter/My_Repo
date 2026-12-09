@@ -475,6 +475,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
+| grid_visits | KEEP | The last time a person opened a site master grid, for the changed-since-last-visit highlight (personal display state, 9529). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
