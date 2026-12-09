@@ -39,6 +39,14 @@ COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files.
 -- the app role reads it (files_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
 -- (admin_save_file_source); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE file_sources FORCE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON file_sources;
+    CREATE POLICY rls_definer ON file_sources FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
