@@ -216,6 +216,12 @@ describe('register drawer with the real record shape', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('reg-new-version'));
     await waitFor(() => expect(screen.getByTestId('reg-state')).toHaveTextContent('Entry'));
+    // C3-05: the History tab lists both versions, the one in force is marked and the other can be opened
+    await u.click(screen.getByRole('tab', { name: 'History' }));
+    const versions = await screen.findByTestId('reg-versions');
+    await waitFor(() => expect(within(versions).getByTestId('reg-version-2')).toBeInTheDocument());
+    expect(within(within(versions).getByTestId('reg-version-1')).getByText('In force')).toBeInTheDocument();
+    expect(within(versions).getByTestId('reg-version-open-1')).toBeInTheDocument();
     const list = await api.get<{ items: RegisterRecord[] }>(`/registers/procurement/records/${recId(1)}/versions`);
     expect(list.items.map((v) => v.version_no)).toEqual([2, 1]);
     expect(list.items[0]!.supersedes_id).toBe(recId(1));
