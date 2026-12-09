@@ -262,8 +262,11 @@ END $$;
 
 -- 5. One pallet as JSON: its identity, its status, its cartons and items (from the packs), and how many scans are in.
 CREATE OR REPLACE FUNCTION wh_pallet_json(p_pallet uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_strip_nulls(jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: a signed-in actor (the door is granted to pmis_app); the region read right below still decides which pallet is shown.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_strip_nulls(jsonb_build_object(
     'id', p.id, 'movement_id', p.movement_id, 'entity_id', m.entity_id, 'record_type', m.record_type, 'doc_no', m.doc_no, 'site_id', p.site_id, 'pallet_no', p.pallet_no,
     'sscc', p.sscc, 'sscc_human', public.wh_sscc_human(p.sscc), 'gs1', CASE WHEN p.sscc IS NULL THEN NULL ELSE '(00)' || p.sscc END, 'sscc_source', p.sscc_source,
     'status', p.status, 'label_count', p.label_count, 'received_at', p.received_at, 'note', p.note,
@@ -281,8 +284,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'scans', (SELECT jsonb_build_object('ok', count(*) FILTER (WHERE s.result = 'ok'), 'duplicate', count(*) FILTER (WHERE s.result = 'duplicate'), 'unknown', count(*) FILTER (WHERE s.result = 'unknown'))
                 FROM public.wh_pallet_scans s WHERE s.pallet_id = p.id)))
     FROM public.wh_pallets p JOIN public.wh_movements m ON m.id = p.movement_id LEFT JOIN public.register_records r ON r.id = m.record_id
-   WHERE p.id = p_pallet AND public.app_region_read(false, p.region_id)
-$$;
+   WHERE p.id = p_pallet AND public.app_region_read(false, p.region_id));
+END $$;
 
 -- 6. The labels of a receipt. p_assign true: give every pallet without a code one (write grant) and count one print. p_assign false: read only.
 CREATE OR REPLACE FUNCTION wh_pallet_labels(p_movement uuid, p_assign boolean DEFAULT false) RETURNS jsonb
