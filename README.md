@@ -1,4 +1,4 @@
-# Telecom Site Delivery Workspace
+# Sham PMIS
 
 A full-stack workspace for managing telecom site delivery — towers, telecom equipment, and civil works — covering the complete lifecycle of a site from acquisition and design through construction, integration, acceptance, and handover.
 
@@ -49,6 +49,8 @@ The system models the standard telecom site-delivery pipeline:
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
 - **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
+- **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
+- **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
 - **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
 - **Resource capacity planning**: planned load against capacity per team and period (plan `pmis/docs/plans/2026-11-28-capacity-planning.md`).
@@ -114,7 +116,7 @@ Prerequisites: Node.js 24 and PostgreSQL 16.
 # API (from the repository root)
 cd pmis/apps/api && npm ci
 export TEST_PG_ADMIN_URL=postgresql://postgres:<password>@127.0.0.1:5432/postgres
-export TEST_PG_APP_PASSWORD=<pmis_app-password>
+export TEST_PG_APP_PASSWORD=<sham_app-password>
 npm run typecheck && npm run lint && npm run build && npm test
 
 # Web (runs against an in-browser mock layer; no API needed)
