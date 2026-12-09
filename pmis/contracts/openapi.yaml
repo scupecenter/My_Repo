@@ -4,7 +4,7 @@ info:
   version: 0.15.3150
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.4985 (2026-12-03): Procurement order lines (migration 1630, mirror `db/sql/1630_order_lines.sql`). Additive. New table `order_lines` (one row per item: quantity and unit cost). New `GET /registers/procurement/{entity_id}/lines` (Procurement view) and `PUT /registers/procurement/{entity_id}/lines` (Procurement edit, reason, audited; replaces the set, kept rows bump their version). The Receive dialog pre-fills a receipt line's unit cost from these rows (editable). New 422 codes on the lines path: `order_not_active`, `unknown_item`, `duplicate`, `not_positive`, `invalid`.
+    - 0.15.9730 (2026-12-03): Procurement order lines (migration 1630, mirror `db/sql/1630_order_lines.sql`). Additive. New table `order_lines` (one row per item: quantity and unit cost). New `GET /registers/procurement/{entity_id}/lines` (Procurement view) and `PUT /registers/procurement/{entity_id}/lines` (Procurement edit, reason, audited; replaces the set, kept rows bump their version). The Receive dialog pre-fills a receipt line's unit cost from these rows (editable). New 422 codes on the lines path: `order_not_active`, `unknown_item`, `duplicate`, `not_positive`, `invalid`.
     - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -15477,9 +15477,9 @@ paths:
     get:
       tags: [registers]
       operationId: listProcurementOrderLines
-      summary: The lines of a Procurement order (0.15.4985)
+      summary: The lines of a Procurement order (0.15.9730)
       description: |
-        0.15.4985. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+        0.15.9730. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
         cannot see answers 422 `order_not_active`.
       parameters:
       - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -15499,9 +15499,9 @@ paths:
     put:
       tags: [registers]
       operationId: saveProcurementOrderLines
-      summary: Replace the lines of a Procurement order (0.15.4985)
+      summary: Replace the lines of a Procurement order (0.15.9730)
       description: |
-        0.15.4985. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+        0.15.9730. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
         their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
       parameters:
       - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -34616,7 +34616,7 @@ components:
         qty: { type: number }
     OrderLine:
       type: object
-      description: '0.15.4985. One line of a Procurement order: the item, the quantity and the price of one unit.'
+      description: '0.15.9730. One line of a Procurement order: the item, the quantity and the price of one unit.'
       required: [id, order_id, item_id, qty, unit_cost, version]
       properties:
         id: { type: string, format: uuid }
