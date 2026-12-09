@@ -17,6 +17,7 @@ import { RegisterStatePanel } from './RegisterStatePanel';
 import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
+import { RecordDuplicateCard } from './RecordDuplicateCard';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
 
@@ -86,6 +87,7 @@ function ItemsPage() {
     <section className="space-y-3" data-testid="page-register-columns">
       <RegisterStatePanel />
       <RegisterRulesPanel />
+      <RecordDuplicateCard />
       <RegisterLinksPanel />
       <LinkFills />
       <TaskSourceRules />
