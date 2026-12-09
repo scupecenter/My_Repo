@@ -21,6 +21,8 @@ import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
+import { ScheduleHealth } from "./ScheduleHealth";
+import { SiteRollups } from "./SiteRollups";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
@@ -169,6 +171,8 @@ export function DashboardSettings() {
       <SiteComplexitySwitch />
       <ProgressRag />
       <CurveSource />
+      <ScheduleHealth />
+      <SiteRollups />
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />

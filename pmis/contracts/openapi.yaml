@@ -28363,6 +28363,139 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/schedule-health:
+    get:
+      tags: [dashboard]
+      operationId: getScheduleHealth
+      summary: Schedule-quality figures with DCMA-style warnings (0.15.9534 B12, migration 9534)
+      x-db-path: schedule_health_json
+      description: |
+        0.15.9534 (migration 9534). Read-only schedule-quality figures computed on read, never official metrics: the BEI (share of baseline-due, not-NA tasks that are approved), the positive lag percent (share of dependency links with lag_working_days above zero) and the FS share (share of dependency links whose dep_type is FS; both from the 9528 link attributes, counted over the whole template graph). A warning appears when a figure crosses its threshold in the `schedule.health` setting (defaults: BEI 0.95, positive delay 5 percent, FS 90 percent). A figure is null when its base is empty. Needs `dashboard.view`.
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      responses:
+        '200':
+          description: The figures and warnings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduleHealthFigure'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/schedule-health:
+    get:
+      tags: [settings]
+      operationId: getScheduleHealthSettings
+      summary: The schedule-health thresholds
+      x-db-path: schedule_health_json
+      description: |
+        0.15.9534 (migration 9534). Every signed-in user (the dashboard card reads it with the figure). `can_edit` tells whether the caller may change them.
+      responses:
+        '200':
+          description: The thresholds.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduleHealthSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: saveScheduleHealthSettings
+      summary: Save the schedule-health thresholds
+      x-db-path: admin_set_schedule_health
+      description: |
+        0.15.9534 (migration 9534). System Admin or an all-regions delegate of `settings` edit. A reason is required, the ETag is checked, the change is audited with before and after.
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, bei_min, lag_max_pct, fs_min_pct, card_enabled]
+              properties:
+                reason: { $ref: '#/components/schemas/Reason' }
+                bei_min: { type: number, minimum: 0, maximum: 1 }
+                lag_max_pct: { type: number, minimum: 0, maximum: 100 }
+                fs_min_pct: { type: number, minimum: 0, maximum: 100 }
+                card_enabled: { type: boolean }
+                version: { type: integer, description: 'As returned by GET. Used as the precondition when there is no If-Match header.' }
+                can_edit: { type: boolean, description: 'As returned by GET. Ignored.' }
+      responses:
+        '200':
+          description: The saved thresholds.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScheduleHealthSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/site-rollups:
+    get:
+      tags: [settings]
+      operationId: getSiteRollupCatalogue
+      summary: The catalogue of the site rollup cards
+      x-db-path: site_rollups_json
+      description: |
+        0.15.9534 (migration 9534). Every signed-in user (the site page draws its cards from it). `can_edit` tells whether the caller may change it.
+      responses:
+        '200':
+          description: The catalogue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteRollupsSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: saveSiteRollupCatalogue
+      summary: Save the site rollup catalogue (the whole list)
+      x-db-path: admin_set_site_rollups
+      description: |
+        0.15.9534 (migration 9534). System Admin or an all-regions delegate of `settings` edit. A reason is required, the ETag is checked, the change is audited with before and after. At most 20 entries; `kind` is count, sum, avg, min, max over a numeric field, or latest (the newest approved record's field). `field` is required for every kind except count.
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entries, reason]
+              properties:
+                entries: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/SiteRollupEntry' } }
+                reason: { $ref: '#/components/schemas/Reason' }
+                version: { type: integer, description: 'As returned by GET. Used as the precondition when there is no If-Match header.' }
+                can_edit: { type: boolean, description: 'As returned by GET. Ignored.' }
+      responses:
+        '200':
+          description: The saved catalogue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteRollupsSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/{siteId}/rollups:
+    get:
+      tags: [sites]
+      operationId: getSiteRollups
+      summary: The rollup figures of one site (0.15.9534 B12, migration 9534)
+      x-db-path: site_rollups_json
+      description: |
+        0.15.9534 (migration 9534). Read-only figures computed on read over the site's current, not-voided register records, from the `sites.rollups` catalogue. An entry whose register the caller cannot read (the register's module regions) is dropped from the answer, so a card never reveals a register the reader has no right to. 404 when the site does not exist or is outside the caller's sites regions. Needs `sites.view`.
+      parameters:
+        - { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The figures.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteRollupsResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     cookieAuth:
@@ -44441,3 +44574,100 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    ScheduleHealthThresholds:
+      type: object
+      required: [bei_min, lag_max_pct, fs_min_pct, card_enabled]
+      properties:
+        bei_min: { type: number, minimum: 0, maximum: 1 }
+        lag_max_pct: { type: number, minimum: 0, maximum: 100 }
+        fs_min_pct: { type: number, minimum: 0, maximum: 100 }
+        card_enabled: { type: boolean, description: 'Whether the dashboard shows the schedule-health line. Off by default.' }
+    ScheduleHealthSettings:
+      type: object
+      required: [thresholds, defaults, updated_at, updated_by, version, can_edit]
+      properties:
+        thresholds: { $ref: '#/components/schemas/ScheduleHealthThresholds' }
+        defaults: { $ref: '#/components/schemas/ScheduleHealthThresholds' }
+        updated_at: { type: ['string', 'null'], format: date-time }
+        updated_by:
+          type: ['object', 'null']
+          required: [id, display_name, employee_id]
+          properties:
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+            employee_id: { type: ['string', 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    ScheduleHealthFigure:
+      type: object
+      required: [date, thresholds, scope, metrics, warnings]
+      properties:
+        date: { type: string, format: date }
+        thresholds: { $ref: '#/components/schemas/ScheduleHealthThresholds' }
+        scope:
+          type: object
+          required: [tasks_baseline_due, due_approved, dep_links, fs_links, lagged_links]
+          properties:
+            tasks_baseline_due: { type: integer }
+            due_approved: { type: integer }
+            dep_links: { type: integer }
+            fs_links: { type: integer }
+            lagged_links: { type: integer }
+        metrics:
+          type: object
+          required: [bei, lag_pct, fs_pct]
+          properties:
+            bei: { type: ['number', 'null'] }
+            lag_pct: { type: ['number', 'null'] }
+            fs_pct: { type: ['number', 'null'] }
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [check, value, threshold]
+            properties:
+              check: { type: string, enum: [bei, lag, fs_share] }
+              value: { type: number }
+              threshold: { type: number }
+    SiteRollupEntry:
+      type: object
+      required: [key, register_key, label_en, label_ar, kind]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$' }
+        register_key: { type: string }
+        label_en: { type: string }
+        label_ar: { type: string }
+        kind: { type: string, enum: [count, sum, avg, min, max, latest] }
+        field: { type: string }
+    SiteRollupsSettings:
+      type: object
+      required: [entries, max, updated_at, updated_by, version, can_edit]
+      properties:
+        entries: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/SiteRollupEntry' } }
+        max: { type: integer }
+        updated_at: { type: ['string', 'null'], format: date-time }
+        updated_by:
+          type: ['object', 'null']
+          required: [id, display_name, employee_id]
+          properties:
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+            employee_id: { type: ['string', 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    SiteRollupValue:
+      type: object
+      required: [key, label_en, label_ar, kind, register_key, field, value]
+      properties:
+        key: { type: string }
+        label_en: { type: string }
+        label_ar: { type: string }
+        kind: { type: string, enum: [count, sum, avg, min, max, latest] }
+        register_key: { type: string }
+        field: { type: ['string', 'null'] }
+        value: { type: ['string', 'null'] }
+    SiteRollupsResult:
+      type: object
+      required: [entries]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/SiteRollupValue' } }

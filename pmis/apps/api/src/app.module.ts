@@ -150,6 +150,10 @@ import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
 import { ProgressCurveService } from './dashboard/progress-curve.service';
+import { ScheduleHealthController } from './dashboard/schedule-health.controller';
+import { ScheduleHealthService } from './dashboard/schedule-health.service';
+import { SiteRollupsController } from './sites/site-rollups.controller';
+import { SiteRollupsService } from './sites/site-rollups.service';
 import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
@@ -428,6 +432,8 @@ GuestAccessController,
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
       ProgressCurveController, // 0.15.1190 (own line)
+      ScheduleHealthController, // 9534 (own line)
+      SiteRollupsController, // 9534 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
@@ -512,6 +518,8 @@ GuestAccessService,
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)
+      ScheduleHealthService, // 9534 (own line)
+      SiteRollupsService, // 9534 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496

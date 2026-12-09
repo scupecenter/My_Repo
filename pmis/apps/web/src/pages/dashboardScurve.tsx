@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
 import { EChart, type Palette } from "@/components/EChart";
 import { useCurveSource, useForecastMethod, useForecastWindow, useProgressCurve, useProgressRag } from "@/api/dashboardSettings";
+import { useScheduleHealth } from "@/api/scheduleHealth";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { forecastFull, scurveSeries, VELOCITY_WINDOW, weeklyVelocity, type ForecastMethod } from "@/lib/scurve";
 import { Card, pct, signed } from "./dashboardBits";
@@ -38,6 +39,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
   // contract 0.15.431: the number of weeks is the setting dashboard.forecast_window_weeks (default 4); until it is read the old fixed value is used
   const windowWeeks = useForecastWindow().data?.weeks ?? VELOCITY_WINDOW;
   // contract 0.15.474: the weekly pace is taken by the setting dashboard.forecast_method (mean, the default and the former behaviour, or a fitted straight line)
+  const health = useScheduleHealth().data;
   const m = useForecastMethod().data?.method;
   const method: ForecastMethod = m === "linear" ? "linear" : "mean";
   const velocity = useMemo(() => weeklyVelocity(points, windowWeeks, method), [points, windowWeeks, method]);
@@ -163,6 +165,16 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
           <p className="mt-2 text-xs text-mute" data-testid="dash-scurve-basis">
             {t("dash.scurve.basis", { n: series.length })}
           </p>
+          {health && health.thresholds.card_enabled && (
+            <p className="mt-1 text-xs text-mute" data-testid="dash-scurve-health">
+              {t("schedHealth.bei_label")} <b className="tnum">{health.metrics.bei === null ? na() : health.metrics.bei.toFixed(3)}</b>
+              {health.warnings.length > 0 && (
+                <span className="text-lateInk" data-testid="dash-scurve-health-warnings">
+                  {" · "}{health.warnings.map((w) => t(`schedHealth.warn_${w.check}`, { value: w.value, threshold: w.threshold })).join(" · ")}
+                </span>
+              )}
+            </p>
+          )}
         </>
       )}
     </Card>
