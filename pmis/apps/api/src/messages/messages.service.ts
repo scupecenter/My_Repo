@@ -154,7 +154,7 @@ export class MessagesService {
     // U-16 (migration 3995): thumbs-up reactions per message, counted by emoji, with whether the caller's own is among them.
     const ids = msgs.map((m) => m.id);
     const rx = ids.length === 0 ? [] : await this.db.tx.$queryRaw<{ message_id: string; emoji: string; user_id: string }[]>`
-      SELECT message_id::text AS message_id, emoji, user_id::text AS user_id FROM message_reactions WHERE message_id = ANY(${ids}::uuid[])`;
+      SELECT message_id::text AS message_id, emoji, user_id::text AS user_id FROM message_reactions_of(${ids}::uuid[])`;
     const reactionsOf = (id: string): MessageReactionDto[] => {
       const by = new Map<string, MessageReactionDto>();
       for (const r of rx.filter((x) => x.message_id === id)) {
