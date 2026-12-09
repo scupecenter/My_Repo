@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cellRule, cleanRules, colRange, daysFromToday, databarColor, rangeShare, rowRule, ruleKindOf, ruleMatches, scaleBackground, visualRule, type FormatRule } from './condFormat';
+import { cellRule, cleanRules, colRange, DEFAULT_REVIEW_RULE, daysFromToday, databarColor, isClosedRisk, rangeShare, rowRule, ruleKindOf, ruleMatches, scaleBackground, visualRule, type FormatRule } from './condFormat';
+
 const NOW = new Date(2026, 10, 28, 12, 0, 0);
 const rule = (o: Partial<FormatRule>): FormatRule => ({ id: 'r', col: 'f:due', op: 'gt', value: 7, tone: 'red', scope: 'cell', ...o });
 
@@ -89,5 +90,23 @@ describe('ruleKindOf', () => {
     expect(ruleKindOf('list')).toBe('list');
     expect(ruleKindOf('yes_no')).toBe('list');
     expect(ruleKindOf('text')).toBe('text');
+  });
+});
+
+describe('built-in next review rule of the Risks register (RG-RSK)', () => {
+  const now = new Date(2026, 11, 5);
+  it('a past next review date is red, today and the future are not, an empty date is not', () => {
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '2026-12-04', now)).toBe(true);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '2026-12-05', now)).toBe(false);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '2026-12-20', now)).toBe(false);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, '', now)).toBe(false);
+    expect(ruleMatches(DEFAULT_REVIEW_RULE, null, now)).toBe(false);
+    expect(DEFAULT_REVIEW_RULE).toMatchObject({ col: 'f:next_review_date', tone: 'red', scope: 'cell' });
+  });
+  it('a closed risk is left alone', () => {
+    expect(isClosedRisk('Closed')).toBe(true);
+    expect(isClosedRisk(' closed ')).toBe(true);
+    expect(isClosedRisk('Open')).toBe(false);
+    expect(isClosedRisk(undefined)).toBe(false);
   });
 });
