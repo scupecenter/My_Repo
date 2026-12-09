@@ -25574,7 +25574,7 @@ paths:
       description: |
         0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
         One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
-        from a bundled outline of Libya; nothing is fetched from outside the internal server (no map tiles).
+        from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
         **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
         are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
         `cancelled` (the map hides them unless the status filter asks for them). No custom field, no landlord or contact data is returned. Not audited (a read, like `GET /dashboard`).
@@ -35966,7 +35966,7 @@ components:
         tentative_reminder_due: { type: boolean, description: 'A tentative date falls within 14 days.' }
         next_year: { type: integer }
         next_year_table_empty: { type: boolean, description: 'Drives the empty-table banner.' }
-        official_calendar_pending: { type: boolean, description: '0.12.0 (Q4). True until the official Libyan calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed.' }
+        official_calendar_pending: { type: boolean, description: '0.12.0 (Q4). True until the official national calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed.' }
         tentative_counted: { type: boolean, description: '0.12.0 (D4b). Tentative dates count as holidays now; the affected due dates carry a "tentative date" badge.' }
         official_confirmed_at: { type: [string, 'null'], format: date-time, description: '0.14.2 (Q440). When the official calendar was confirmed; null while it is not confirmed (or when the setting was set in the database).' }
         official_confirmed_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }], description: '0.14.2 (Q440). Who confirmed it; null while it is not confirmed.' }
