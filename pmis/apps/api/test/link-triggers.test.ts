@@ -24,6 +24,9 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
+// link_triggers_run runs only inside the signed link_triggers job context (4922); the test switches to it for the call and back to the admin.
+const asJob = async <T>(fn: () => Promise<T>): Promise<T> => { await beginAs(db, null, { via: 'job', jobName: 'link_triggers' }); try { return await fn(); } finally { await beginAs(db, adminId); } };
+
 describe('link triggers', () => {
   it('is off by default, previews without writing, proposes once per source version and closes a proposal once', async () => {
     expect(pair, 'a declared link with two date or list fields').toBeTruthy();
@@ -45,7 +48,7 @@ describe('link triggers', () => {
     expect(mine.enabled).toBe(false);
     const proposals = async () => ((await db.query(`SELECT link_trigger_proposals_json('all') AS j`)).rows[0].j as J[]).filter((x) => x.target_record === target.id);
 
-    await db.query('SELECT link_triggers_run() AS n');
+    await asJob(() => db.query('SELECT link_triggers_run() AS n'));
     expect(await proposals()).toHaveLength(0);                       // a disabled trigger proposes nothing
 
     const dry = (await db.query('SELECT link_trigger_preview($1::uuid) AS j', [mine.id])).rows[0].j as J;
@@ -55,11 +58,11 @@ describe('link triggers', () => {
     expect(await proposals()).toHaveLength(0);                       // the dry run wrote nothing
 
     await db.query('SELECT link_trigger_save($1::uuid, $2, $3, $4, $5, true, $6) AS j', [mine.id, p.register_key, p.field_code, p.source_field, p.target_field, 'Switch the test trigger on']);
-    await db.query('SELECT link_triggers_run() AS n');
+    await asJob(() => db.query('SELECT link_triggers_run() AS n'));
     const open = await proposals();
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ status: 'open', before: 'old', after: 'new', target_field: p.target_field });
-    await db.query('SELECT link_triggers_run() AS n');
+    await asJob(() => db.query('SELECT link_triggers_run() AS n'));
     expect(await proposals()).toHaveLength(1);                       // a second run adds none
     expect(source.id).toBeTruthy();
 

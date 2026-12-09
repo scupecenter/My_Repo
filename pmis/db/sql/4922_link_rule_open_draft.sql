@@ -60,6 +60,7 @@ CREATE OR REPLACE FUNCTION link_triggers_run() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE t record; r record; n integer; total integer := 0; h record; tr text;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'link_triggers' THEN RAISE EXCEPTION 'link_triggers_run: runs only as the link_triggers background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   FOR t IN SELECT x.id, x.register_key, x.field_code, x.target_field, k.target_register FROM public.link_triggers x
            JOIN public.register_links k ON k.register_key = x.register_key AND k.field_code = x.field_code AND k.is_active WHERE x.enabled AND x.action_kind = 'propose_change' ORDER BY x.register_key, x.field_code, x.target_field LOOP
     n := 0;
