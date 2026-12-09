@@ -135,3 +135,34 @@ export const useRefreshSiteMasterRows = (menu: string | undefined) => {
     qc.invalidateQueries({ queryKey: ['site-master-rows', menu] }),
   ]);
 };
+
+/** F18.7 (migration 9529): one cell change after the caller's last visit of a grid view (the highlight carries no values). */
+export interface GridChangeItem { site_id: string; task_id: string | null; field: string; at: string }
+
+/** The caller's last visit of one grid view (`GET /site-master/visits?view=`). */
+export const useGridVisit = (view: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ['grid-visit', view],
+    enabled: enabled && !!view,
+    queryFn: () => api.get<{ view: string; visited_at: string | null }>('/site-master/visits', { query: { view: view! } }),
+  });
+
+/** The field changes after the caller's last visit of the view (`GET /site-master/changes-since?view=`). */
+export const useGridChangesSince = (view: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ['grid-changes-since', view],
+    enabled: enabled && !!view,
+    queryFn: () => api.get<{ view: string; items: GridChangeItem[] }>('/site-master/changes-since', { query: { view: view! } }).then((r) => r.items),
+  });
+
+/** Stamps the caller's visit of the view, after the highlight of the previous visit was shown (`POST /site-master/visits`). */
+export const useGridVisitMark = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (view: string) => api.post<{ view: string; visited_at: string }>('/site-master/visits', { body: { view } }),
+    onSuccess: (_r, view) => {
+      void qc.invalidateQueries({ queryKey: ['grid-visit', view] });
+      void qc.invalidateQueries({ queryKey: ['grid-changes-since', view] });
+    },
+  });
+};
