@@ -9,7 +9,7 @@
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['report_deliveries', 'report_delivery_recipients', 'report_schedules', 'report_delivery_contacts', 'report_shares'] LOOP
+  FOREACH t IN ARRAY ARRAY['report_deliveries', 'report_delivery_recipients', 'report_schedules', 'report_delivery_contacts', 'report_shares', 'report_designs'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
       EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
