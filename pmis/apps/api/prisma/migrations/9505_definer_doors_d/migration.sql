@@ -28,48 +28,15 @@ BEGIN
 END 
 $$;
 
-CREATE OR REPLACE FUNCTION sv_screen_module(p_screen text)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $$
+-- sv_screen_module: patched IN PLACE from its stored text (the screen list was extended by 0151, 0366 and 0396), so no WHEN line is lost: only the door check is added.
+DO $$
+DECLARE d text;
 BEGIN
-  -- door rule (9505, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
-    RAISE EXCEPTION 'sv_screen_module: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  IF p_screen IS NULL THEN RETURN NULL; END IF;
-  IF p_screen ~ '^register-[a-z0-9_]{2,60}$' THEN
-    RETURN (SELECT d.module_key FROM public.register_definitions d WHERE d.register_key = substr(p_screen, 10) AND d.is_active);
-  END IF;
-  RETURN CASE p_screen
-    WHEN 'sites' THEN 'sites'
-    WHEN 'sites-stream' THEN 'sites'
-    WHEN 'site-tasks' THEN 'sites'
-    WHEN 'tasks-board' THEN 'sites' -- 0118 (F5)
-    WHEN 'site-master-master' THEN 'sites' -- 0138
-    WHEN 'site-master-design_acq' THEN 'sites' -- 0138
-    WHEN 'site-master-sow' THEN 'sites' -- 0138
-    WHEN 'site-master-cw' THEN 'sites' -- 0138
-    WHEN 'site-master-te' THEN 'sites' -- 0138
-    WHEN 'site-master-hoto' THEN 'sites' -- 0138
-    WHEN 'site-master-dismantle' THEN 'sites' -- 0138
-    WHEN 'site-master-om' THEN 'sites' -- 0138
-    WHEN 'dashboard' THEN 'dashboard' -- 0138
-    WHEN 'daily-plan' THEN 'daily_plan' -- 0149
-    WHEN 'library-archive' THEN 'sites.documents' -- 0151 (W5)
-    WHEN 'audit-log' THEN 'audit'
-    WHEN 'field-changes' THEN 'audit'
-    WHEN 'security-log' THEN 'admin.security_log'
-    WHEN 'system-log' THEN 'admin.system_log'
-    WHEN 'warehouse-items' THEN 'warehouse'
-    WHEN 'warehouse-movements' THEN 'warehouse'
-    WHEN 'warehouse-stock' THEN 'warehouse'
-    WHEN 'warehouse-dispatch' THEN 'warehouse'
-    WHEN 'library-forms' THEN 'sites.documents'
-    WHEN 'library-media' THEN 'sites.documents' -- 0396 (GAL-1)
-    ELSE NULL END;
+  d := pg_get_functiondef('public.sv_screen_module(text)'::regprocedure);
+  IF position('sign in or job context required' IN d) > 0 THEN RETURN; END IF;
+  IF position(E'BEGIN\n' IN d) = 0 THEN RAISE EXCEPTION 'sv_screen_module has an unexpected shape'; END IF;
+  d := regexp_replace(d, E'BEGIN\n', E'BEGIN\n  -- door rule (9505, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.\n  IF public.app_actor() IS NULL AND (public.app_ctx_get(''via'') IS DISTINCT FROM ''job'' OR public.app_ctx_get(''job_name'') IS NULL) AND NOT public.app_is_seeding() THEN\n    RAISE EXCEPTION ''sv_screen_module: sign in or job context required'' USING ERRCODE = ''insufficient_privilege'';\n  END IF;\n', '');
+  EXECUTE d;
 END $$;
 
 CREATE OR REPLACE FUNCTION wh_item_deletable(p_id uuid)
