@@ -383,11 +383,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | approval_quorum_policies | KEEP | Approval quorum policies (N-of-M, parallel branches, value bands; migration 9120): configuration, like the SLA rules. |
 | vendor_sla_rules | KEEP | Contractor/vendor SLA rules (migration 9120): configuration; the parties they name are master data and stay. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
+| user_alert_rules | KEEP | Personal alert rules of each person (0838): a personal preference, kept on a reset like the personal notification choices. |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
+| user_alert_rule_fires | LOG | Firing journal of the personal alert rules (0838): one row per rule, day and record, so a rule tells a person once a day. |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |

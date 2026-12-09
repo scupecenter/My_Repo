@@ -44,4 +44,20 @@ describe('Profile > Notifications (personal layer)', () => {
       expect(screen.getByTestId('npp-held-none')).toBeTruthy();
     }, 45_000);
   }
+
+  it('builds a personal alert rule and switches it off', async () => {
+    await signIn('pm');
+    renderApp(<App />, { route: '/profile', locale: 'en' });
+    const user = userEvent.setup();
+    await screen.findByTestId('my-rules');
+    await user.clear(await screen.findByTestId('my-rule-days'));
+    await user.type(screen.getByTestId('my-rule-days'), '5');
+    await user.type(screen.getByTestId('my-rule-label'), 'Stale entries');
+    await user.click(screen.getByTestId('my-rule-add'));
+    const row = await screen.findByText('Stale entries');
+    const box = row.closest('li')?.querySelector('input[type=checkbox]') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await user.click(box);
+    await waitFor(() => expect((screen.getByText('Stale entries').closest('li')?.querySelector('input[type=checkbox]') as HTMLInputElement).checked).toBe(false));
+  });
 });
