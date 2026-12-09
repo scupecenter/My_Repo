@@ -317,6 +317,9 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type WikiPage = S['WikiPage'];
+export type WikiPageInput = S['WikiPageInput'];
+export type WikiPagesSettings = S['WikiPagesSettings'];
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];
