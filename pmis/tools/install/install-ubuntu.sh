@@ -897,9 +897,9 @@ render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" 
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
 cat > /etc/nginx/conf.d/sham-limits.conf <<EOF
-limit_req_zone \$binary_remote_addr zone=gsdn_api:10m rate=30r/s;
-limit_req_zone \$binary_remote_addr zone=gsdn_auth:10m rate=10r/m;
-limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
+limit_req_zone \$binary_remote_addr zone=sham_api:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=sham_auth:10m rate=10r/m;
+limit_conn_zone \$binary_remote_addr zone=sham_conn:10m;
 EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/sham
 rm -f /etc/nginx/sites-enabled/default
