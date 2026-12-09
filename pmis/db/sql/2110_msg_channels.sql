@@ -129,6 +129,7 @@ CREATE TABLE public.message_thread_prefs (
   PRIMARY KEY (thread_id, user_id)
 );
 ALTER TABLE public.message_thread_prefs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.message_thread_prefs FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.message_thread_prefs FOR SELECT USING (public.app_is_seeding() OR user_id = public.app_actor());
 CREATE POLICY rls_seed_write ON public.message_thread_prefs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.message_thread_prefs TO pmis_definer;
