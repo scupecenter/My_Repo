@@ -3,6 +3,12 @@ import { api, type ApiError } from './client';
 
 export interface MyPush { enabled: boolean; public_key: string | null; count: number; this_browser: boolean }
 export interface PushAdminStatus { enabled: boolean; subscriptions: number; users: number; last_pushed_at: string | null }
+/** 0.15.9471 (AUTO-ACT): the registration status of what Web Push delivery needs; booleans and identities, never the keys. */
+export interface PushProvidersStatus {
+  webpush: { enabled: boolean };
+  firebase: { registered: boolean; project_id: string | null };
+  supabase: { registered: boolean; url: string | null };
+}
 
 /** 0.15.156: Web Push of the signed-in person's own browsers. Off until the server has its VAPID keys. */
 export const useMyPush = (endpoint: string | null) => useQuery({
@@ -10,6 +16,7 @@ export const useMyPush = (endpoint: string | null) => useQuery({
   queryFn: () => api.get<MyPush>('/me/push', { query: { endpoint: endpoint ?? undefined } }),
 });
 export const useAdminWebPush = () => useQuery({ queryKey: ['adminWebPush'], queryFn: () => api.get<PushAdminStatus>('/admin/web-push') });
+export const useAdminPushProviders = () => useQuery({ queryKey: ['adminPushProviders'], queryFn: () => api.get<PushProvidersStatus>('/admin/push-providers') });
 
 export const usePushSubscribe = () => {
   const qc = useQueryClient();

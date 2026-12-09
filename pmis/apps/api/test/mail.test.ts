@@ -336,10 +336,29 @@ describe('the admin endpoints and the health check', () => {
     const t = await api.call('post', '/admin/mail/test');
     expect(t.status).toBe(200);
     expect(t.body).toMatchObject({ outcome: 'sent', error: null, to: `${admin.email[0]}***@example.test` });
-    expect(fake.received.some((m) => m.to.includes(admin.email) && m.subject.startsWith('[Workspace] Test mail'))).toBe(true);
+    expect(fake.received.some((m) => m.to.includes(admin.email) && m.subject.startsWith('[Sham PMIS] Test mail'))).toBe(true);
     st = await api.call('get', '/admin/mail/status');
     expect(st.body.verified_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect((await db.query(`SELECT count(*) FROM audit_log WHERE action = 'mail_test_sent' AND actor_id = $1`, [admin.id])).rows[0].count).toBe('1');
+  });
+
+  it('a failed test mail is one-shot (9471): mail_mark sends it to dead, never back to the retry ladder', async () => {
+    const { admin } = await adminApi(app, db);
+    await db.query('BEGIN');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [admin.id]);
+    const id = (await db.query(`SELECT mail_test_enqueue('9471-test', 's', 'b')::text AS id`)).rows[0].id as string;
+    await db.query('COMMIT');
+    expect(id).toBeTruthy();
+    // the stray path: the request died after the claim, so the queue drain later marks the outcome 'failed' (not 'rejected')
+    await db.query(`SELECT mail_claim(1, 60, $1::uuid)`, [id]);
+    const st = (await db.query(`SELECT mail_mark($1::uuid, 'failed', 'relay down') AS s`, [id])).rows[0].s as string;
+    expect(st).toBe('dead');
+    const row = (await db.query(`SELECT status, attempts FROM mail_outbox WHERE id = $1`, [id])).rows[0];
+    expect(row).toMatchObject({ status: 'dead', attempts: 1 });
+    // an ordinary failed mail of the same age still gets the ladder
+    const nid = (await db.query(`SELECT mail_enqueue_internal('notification.task_assigned', 'someone@example.test', NULL, 's', 'b', '9471-dedup-' || gen_random_uuid()::text, false, '{}'::jsonb)::text AS id`, [])).rows[0].id as string;
+    await db.query(`SELECT mail_claim(1, 60, $1::uuid)`, [nid]);
+    expect((await db.query(`SELECT mail_mark($1::uuid, 'failed', 'relay down') AS s`, [nid])).rows[0].s).toBe('queued');
   });
 
   it('lists the outbox without bodies, hides a sensitive subject, and puts a given-up mail back with a reason', async () => {

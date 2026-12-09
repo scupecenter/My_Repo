@@ -34,6 +34,10 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
     contextKey: TEST_CONTEXT_KEY,
     jobsEnabled: false,
     webPush: { enabled: false, publicKey: '', privateKey: '', subject: '' },
+    pushRegistration: {
+      firebase: { registered: false, projectId: '', clientEmail: '', privateKey: '' },
+      supabase: { registered: false, url: '', anonKey: '' },
+    },
     storage: { driver: 'local', localDir: TEST_STORAGE_DIR },
     fileEnc: parseMasterKeys({ FILE_ENC_KEY: TEST_FILE_ENC_KEY, FILE_ENC_KEY_ID: 'k1' }),
     scan: { mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' },

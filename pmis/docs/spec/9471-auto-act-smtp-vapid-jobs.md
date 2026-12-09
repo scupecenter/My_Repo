@@ -1,0 +1,46 @@
+# AUTO-ACT-SMTP-VAPID-JOBS (migration 9471, contract 0.15.9471)
+
+Scope (master-list row, locked 17:03): build everything local-side. Credentials and the server-side data step come later in a follow-up; nothing here asks for a credential, and there is no go-live step in this change.
+
+## 1. The Jobs screen (`/admin/jobs`)
+
+One screen for the job system, built only out of the existing configuration:
+
+- **Scheduler**: the timers state (`JOBS_ENABLED`) and the four nightly hours (`jobs.hours`, 0.15.2772) with a run-now button per job (`POST /settings/schedules/run-now`, reason, audited). The hours themselves are edited on the owning screen (Settings > Data > Schedules), which the screen links to.
+- **Scheduled jobs**: the named ticks of the scheduler loop (job_registry, FR-8 / 1097), switched on or off from the same panel the Job runs screen already had.
+- **Mail (SMTP)**: the channel state and the queue counts of `GET /admin/mail/status` (0055), with the note that a test mail is one-shot (below).
+- **Push**: the Web Push state and the Firebase/Supabase registration cards (below), linking to Settings > Alerts > Web push.
+
+The screen is System-Admin-only in the navigation and reads through the same endpoints; it adds no door of its own.
+
+## 2. A failed test mail is one-shot
+
+`mail_mark` (patched in place, mirror `db/sql/9471_auto_act_smtp_vapid_jobs.sql`): the retry branch no longer applies to the kind `mail.test`. A failed test goes straight to `dead` with its error, like a permanent refusal.
+
+Why: the API already sends a test inside its own request and marks a failure `rejected`. But when the request dies between `mail_claim` and `mail_mark`, the mail is left `sending`; the next drain claims it as an ordinary mail and a `failed` outcome then put it on the retry ladder (`mail.retry_minutes`, up to five steps): the "test job" kept retrying for hours in Mail delivery and in the jobs screens. A test checks the current settings; retrying it later against possibly changed settings proves nothing.
+
+Every other kind keeps the back-off ladder unchanged. Covered by a test: a failed `mail.test` ends `dead` after one attempt while an ordinary failed mail of the same age is re-queued.
+
+Also: the test subject is `[Sham PMIS] Test mail / رسالة اختبار` (old name removed).
+
+## 3. Push registration (VAPID + Firebase + Supabase)
+
+Local-side registration of what Web Push delivery needs, each read from the environment, each off until its own set is complete, none of it stored or shown beyond its identity:
+
+- **VAPID** (as before, 0.15.156): `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`.
+- **Firebase** (new): `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY`. Firebase Cloud Messaging is the push service behind the browsers; its Web Push certificate is the VAPID key pair.
+- **Supabase** (new, the prerequisite registration): `SUPABASE_URL` / `SUPABASE_ANON_KEY`.
+
+New `GET /admin/push-providers` (System Admin) answers `{ webpush: { enabled }, firebase: { registered, project_id }, supabase: { registered, url } }` — booleans and identities, never the keys. A malformed URL or client email fails the configuration at start-up; a half-set registration stays off without failing anything else.
+
+Settings > Alerts > Web push shows the three registration cards; the text says plainly that the keys are entered on the server later and nothing is set from the screen.
+
+## 4. Schema re-run
+
+`apps/web/src/api/schema.d.ts` is regenerated from `contracts/openapi.yaml` (`gen:api`). The committed file had drifted behind the contract (missing descriptions of 9120 and others); the re-run closes that drift and adds `PushProvidersStatus` / `GET /admin/push-providers`.
+
+## Rights and gates
+
+- No new table, no new permission key, no role, no grant change. `GET /admin/push-providers` is System Admin in code, like `GET /admin/web-push`.
+- Migration 9471 patches `mail_mark` only; the mirror `prisma/migrations/9471_auto_act_smtp_vapid_jobs/migration.sql` is byte-identical.
+- The notification routing plan (where a notification actually goes) is open for the owner: `docs/plans/2026-12-09-notification-routing-plan.md`.

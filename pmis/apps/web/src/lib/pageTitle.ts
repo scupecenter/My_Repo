@@ -45,6 +45,7 @@ const ROUTES: [string, string][] = [
   ['/admin/logs/field-changes', 'nav.logs.field_changes'],
   ['/admin/logs/online', 'nav.logs.online'],
   ['/admin/logs/alerts', 'nav.logs.alerts'],
+  ['/admin/jobs', 'nav.logs.jobs'],
   ['/admin/logs/job-runs', 'nav.logs.job_runs'],
   ['/admin/logs/deployments', 'nav.logs.deployments'],
   ['/admin/logs/activity-report', 'nav.logs.activity_report'],

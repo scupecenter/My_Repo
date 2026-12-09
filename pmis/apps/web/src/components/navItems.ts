@@ -72,6 +72,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'logs.system', to: '/admin/logs/system', icon: 'issue', group: 'logs' },
   { key: 'logs.online', to: '/admin/logs/online', icon: 'online', group: 'logs' },
   { key: 'logs.alerts', to: '/admin/logs/alerts', icon: 'alerts', group: 'logs' },
+  { key: 'logs.jobs', to: '/admin/jobs', icon: 'jobRuns', group: 'logs' },
   { key: 'logs.job_runs', to: '/admin/logs/job-runs', icon: 'jobRuns', group: 'logs' },
   { key: 'logs.deployments', to: '/admin/logs/deployments', icon: 'deployments', group: 'logs' },
   { key: 'logs.activity_report', to: '/admin/logs/activity-report', icon: 'report', group: 'logs' },
@@ -89,7 +90,7 @@ export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', '
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
  */
-export const BY_MODULE_VIEW: Record<string, string> = { 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
+export const BY_MODULE_VIEW: Record<string, string> = { 'logs.system': 'admin.system_log', 'logs.jobs': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
-export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
+export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.jobs', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];

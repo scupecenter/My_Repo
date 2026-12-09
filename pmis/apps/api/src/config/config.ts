@@ -47,6 +47,13 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  // Push registration (AUTO-ACT-SMTP-VAPID-JOBS, contract 0.15.9471). The Firebase project (its Web Push certificate is the VAPID key pair) and the
+  // Supabase project registration. Local build: read for status only; each is off until its own set is complete, and the values never leave the server.
+  FIREBASE_PROJECT_ID: z.string().optional(),
+  FIREBASE_CLIENT_EMAIL: z.string().optional(),
+  FIREBASE_PRIVATE_KEY: z.string().optional(),
+  SUPABASE_URL: z.string().optional(),
+  SUPABASE_ANON_KEY: z.string().optional(),
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -106,6 +113,15 @@ export interface WebPushConfig {
   subject: string;
 }
 
+/** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9471): the external registrations Web Push delivery depends on. Local build only: the app reads
+ *  whether they are configured and says so; the credentials themselves are entered on the server later and are never shown or stored elsewhere. */
+export interface PushRegistrationConfig {
+  /** Firebase Cloud Messaging, the push service behind the browsers (its Web Push certificate is the VAPID key pair). */
+  firebase: { registered: boolean; projectId: string; clientEmail: string; privateKey: string };
+  /** Supabase, the prerequisite registration the notification plan builds on. */
+  supabase: { registered: boolean; url: string; anonKey: string };
+}
+
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   databaseUrl: string;
@@ -122,6 +138,7 @@ export interface AppConfig {
   /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. */
   jobsEnabled: boolean;
   webPush: WebPushConfig;
+  pushRegistration: PushRegistrationConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
@@ -157,6 +174,25 @@ function webPushFrom(v: z.infer<typeof schema>): WebPushConfig {
   const publicKey = e(v.VAPID_PUBLIC_KEY), privateKey = e(v.VAPID_PRIVATE_KEY), subject = e(v.VAPID_SUBJECT);
   const ok = publicKey !== '' && privateKey !== '' && /^(mailto:|https:\/\/)/.test(subject);
   return ok ? { enabled: true, publicKey, privateKey, subject } : { enabled: false, publicKey: '', privateKey: '', subject: '' };
+}
+
+/** The Firebase and Supabase registrations (AUTO-ACT). Each is registered only when its own set is complete; a half-set registration stays off. */
+function pushRegistrationFrom(v: z.infer<typeof schema>): PushRegistrationConfig {
+  const e = (x: string | undefined): string => (x ?? '').trim();
+  const projectId = e(v.FIREBASE_PROJECT_ID), clientEmail = e(v.FIREBASE_CLIENT_EMAIL), privateKey = v.FIREBASE_PRIVATE_KEY && v.FIREBASE_PRIVATE_KEY.trim() !== '' ? v.FIREBASE_PRIVATE_KEY : '';
+  const supaUrl = e(v.SUPABASE_URL), anonKey = e(v.SUPABASE_ANON_KEY);
+  const problems: string[] = [];
+  if (supaUrl !== '' && !/^https:\/\/[A-Za-z0-9.-]+(\.[A-Za-z]{2,})(:\d{1,5})?(\/.*)?$/.test(supaUrl)) problems.push('SUPABASE_URL must be an https URL');
+  if (clientEmail !== '' && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(clientEmail)) problems.push('FIREBASE_CLIENT_EMAIL must be an email address');
+  if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((p) => `  ${p}`).join('\n')}`);
+  return {
+    firebase: projectId !== '' && clientEmail !== '' && privateKey !== ''
+      ? { registered: true, projectId, clientEmail, privateKey }
+      : { registered: false, projectId: '', clientEmail: '', privateKey: '' },
+    supabase: supaUrl !== '' && anonKey !== ''
+      ? { registered: true, url: supaUrl, anonKey }
+      : { registered: false, url: '', anonKey: '' },
+  };
 }
 
 function mailFrom(v: z.infer<typeof schema>): MailConfig {
@@ -243,6 +279,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
+    pushRegistration: pushRegistrationFrom(v),
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
