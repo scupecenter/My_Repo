@@ -19701,6 +19701,49 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{register_key}/records/{record_id}/rename:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: renameRegisterRecord
+      summary: Rename a record (change its record code) as an explicit, audited action (0.15.8003)
+      description: |
+        0.15.8003 (AH-55, migration 8003). The database decides: the record is in entry, the register has an active `record_code` field, the caller holds
+        `edit`, and the new code is unique in the register. `If-Match` is the record's version; the version bumps. Step-up required. Audited
+        `register_record_rename`. `allowed_actions` gains `rename` while the record is in entry and the caller may edit it. Link titles follow live (the
+        Related panel reads the code from the record), so no stored copy is updated.
+      x-step-up: true
+      x-db-path: reg_rename_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_code, reason]
+              additionalProperties: false
+              properties:
+                new_code: {type: string, minLength: 1, maxLength: 2000}
+                reason: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '200':
+          description: Renamed; the record with its new code and bumped version.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /registers/{register_key}/records/{record_id}/triage:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
