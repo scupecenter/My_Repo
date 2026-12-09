@@ -648,3 +648,36 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('collaboration_lane_applied', 'collaboration', NULL,
         jsonb_build_object('migration', 9408, 'calls_default', false, 'autonomous_agents_default', false, 'agent_execution', 'none-proposal-only'),
         'FT-35/36/37/40/41/44: collaboration lane (migration 9408).');
+
+-- RLS (A3 SEC review): every collaboration table is definer-only, the 1406 form: ENABLE + FORCE ROW LEVEL
+-- SECURITY with one policy for pmis_definer; the application roles hold nothing. The audited SECURITY DEFINER
+-- doors below (and the trigger guard above) are the only write path. The reset owner is BYPASSRLS (0152).
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['collaboration_settings','canvas_documents','canvas_members','gallery_templates',
+      'chat_channels','chat_channel_members','chat_channel_messages','call_sessions','video_comments',
+      'agent_definitions','agent_proposals'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I_definer ON public.%I', t, t);
+    EXECUTE format('CREATE POLICY %I_definer ON public.%I TO pmis_definer USING (true) WITH CHECK (true)', t, t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+    END IF;
+  END LOOP;
+END $$;
+
+-- The reset plan (0152) classifies all eleven as KEEP (patched after api_tokens above); the reset owner
+-- needs SELECT and UPDATE on every KEEP table (its checks require them) and is BYPASSRLS, so FORCE RLS
+-- does not block the reset.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.collaboration_settings, public.canvas_documents, public.canvas_members,
+      public.gallery_templates, public.chat_channels, public.chat_channel_members, public.chat_channel_messages,
+      public.call_sessions, public.video_comments, public.agent_definitions, public.agent_proposals TO pmis_reset_owner;
+  END IF;
+END $$;
