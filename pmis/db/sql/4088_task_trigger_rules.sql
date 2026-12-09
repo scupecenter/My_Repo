@@ -54,7 +54,22 @@ CREATE POLICY rls_seed_write ON task_trigger_rules FOR ALL USING (app_is_seeding
 ALTER TABLE task_trigger_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE task_trigger_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_seed_write ON task_trigger_events FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-GRANT SELECT, UPDATE ON public.task_trigger_rules TO pmis_reset_owner;
+-- data reset: the rules are configuration (KEEP); the fire journal is a DELETE table (default, it goes with the tasks). data_reset_plan() is patched in place and idempotently.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''task_trigger_rules''' IN def) = 0 THEN
+    IF position('''link_triggers''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''task_trigger_rules''');
+  END IF;
+  EXECUTE def;
+END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.task_trigger_rules TO pmis_reset_owner;
+  END IF;
+END $$;
 REVOKE ALL ON public.task_trigger_rules, public.task_trigger_events FROM PUBLIC;
 
 -- The task fields a rule may copy into a draft.
@@ -170,6 +185,7 @@ CREATE OR REPLACE FUNCTION task_trigger_fire(p_rule public.task_trigger_rules%RO
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE data jsonb := '{}'::jsonb; m jsonb; v text; ttl text; nm text; k integer;
 BEGIN
+  -- grant-gate: internal helper. EXECUTE is granted to pmis_definer only (not pmis_app); it is reached only from task_trigger_task_done and task_trigger_rules_run.
   IF (SELECT count(*) FROM public.task_trigger_events e WHERE e.rule_id = p_rule.id
         AND e.created_at >= (now() AT TIME ZONE 'Africa/Tripoli')::date) >= p_rule.daily_cap THEN RETURN false; END IF;
   INSERT INTO public.task_trigger_events (rule_id, task_id) VALUES (p_rule.id, p_task.id) ON CONFLICT DO NOTHING;
