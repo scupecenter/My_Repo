@@ -31,11 +31,11 @@ describe('Settings search and where used (spec settings-search-where-used)', () 
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/all' });
     await u.type(await screen.findByTestId('settings-search-input', {}, { timeout: 8000 }), 'holidays');
-    const hit = await screen.findByTestId('settings-search-hit-0');
+    const hit = await screen.findByTestId('settings-search-result-sec-sla-calendar');
     expect(hit).toHaveTextContent('Calendar');
     await u.click(hit);
     expect(await screen.findByTestId('where-used-sla-calendar')).toHaveTextContent('Where this is used');
     await u.type(screen.getByTestId('settings-search-input'), 'zzzzqq');
-    expect(await screen.findByTestId('settings-search-none')).toBeInTheDocument();
+    expect(await screen.findByTestId('settings-search-empty')).toBeInTheDocument();
   }, 30_000);
 });
