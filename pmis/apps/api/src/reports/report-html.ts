@@ -13,7 +13,7 @@ export function reportHtml(run: ReportRun): string {
     + `<tr style="font-weight:bold"><td>Total / المجموع</td><td>${run.totals.count}</td>${num.map((c) => `<td>${run.totals.sums[c.code] ?? 0}</td>`).join('')}</tr></tbody></table>`;
   const rows = `<table><thead><tr>${run.columns.map((c) => `<th>${escapeHtml(c.label_en)}<br>${escapeHtml(c.label_ar)}</th>`).join('')}</tr></thead><tbody>`
     + run.rows.map((r) => `<tr>${run.columns.map((c) => `<td>${escapeHtml(r[c.code])}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
-  return `<div style="font-weight:bold">Telecom Site Delivery Workspace</div><h1>${escapeHtml(run.title_en)} | <span dir="rtl">${escapeHtml(run.title_ar)}</span></h1>`
+  return `<div style="font-weight:bold">Sham PMIS</div><h1>${escapeHtml(run.title_en)} | <span dir="rtl">${escapeHtml(run.title_ar)}</span></h1>`
     + `<p>${escapeHtml(filters)}<br>As of / كما في: ${escapeHtml(run.as_of)}${run.truncated ? ` | first ${run.rows.length} rows only` : ''}</p>`
     + `${groups}<h2 style="font-size:13px;margin-top:14px">Rows / الصفوف (${run.rows.length})</h2>${rows}`;
 }
