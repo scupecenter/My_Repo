@@ -18410,7 +18410,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/baselines": {
     "/mailbox/module": {
         parameters: {
             query?: never;
@@ -18419,16 +18418,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The baseline versions (draft, approved, superseded)
-         * @description 0.15.8024. System Admin or a `baseline` delegate (403 `action_forbidden`). `can_edit` is true for a System Admin or a delegate for all regions.
-         */
-        get: operations["listBaselines"];
-        put?: never;
-        /**
-         * Create a draft baseline from the proposal (reason, audited)
-         * @description 0.15.8024. A new draft version holds the dates of `baseline_proposal` for every site that is not cancelled (a site with no MS1 date gets no row). Never approves. System Admin or a `baseline` delegate for all regions. Audited as `baseline_create_draft`.
-         */
-        post: operations["createBaselineDraft"];
          * The Mail section switch of the company
          * @description 0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
          */
@@ -18661,8 +18650,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/baselines/{id}/approve": {
     "/mailbox/shared/items/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close one queue item with a note
+         * @description 0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
+         */
+        post: operations["doneMailSharedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The baseline versions (draft, approved, superseded)
+         * @description 0.15.8024. System Admin or a `baseline` delegate (403 `action_forbidden`). `can_edit` is true for a System Admin or a delegate for all regions.
+         */
+        get: operations["listBaselines"];
+        put?: never;
+        /**
+         * Create a draft baseline from the proposal (reason, audited)
+         * @description 0.15.8024. A new draft version holds the dates of `baseline_proposal` for every site that is not cancelled (a site with no MS1 date gets no row). Never approves. System Admin or a `baseline` delegate for all regions. Audited as `baseline_create_draft`.
+         */
+        post: operations["createBaselineDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/baselines/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -18676,10 +18708,6 @@ export interface paths {
          * @description 0.15.8024. Only a draft with at least one entry (409 `invalid_transition`, 422 `validation_failed`). The previously approved version becomes `superseded`, so readers see one approved version. Audited as `baseline_approve`.
          */
         post: operations["approveBaseline"];
-         * Close one queue item with a note
-         * @description 0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
-         */
-        post: operations["doneMailSharedItem"];
         delete?: never;
         options?: never;
         head?: never;
