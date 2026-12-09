@@ -31,9 +31,13 @@ export type StdCol<T> = {
   multi?: boolean;
   /** a number column: the cell text is end-aligned like the raw tables it replaces */
   end?: boolean;
+  /** a tooltip on the column header (for example the hint of an earned-value column) */
+  hint?: string;
+  /** extra classes on the cell (for example tnum on a money column) */
+  cls?: string;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, export: exportCsv = true, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, export: exportCsv = true, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, foot, chrome = 'full', children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -72,6 +76,10 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   loadingMore?: boolean;
   /** the server total when only a page is loaded */
   total?: number;
+  /** a totals row under the body, one cell per visible column in its current order (the day totals of a timesheet grid) */
+  foot?: (id: string) => ReactNode;
+  /** 'minimal' keeps only search and count in the toolbar: for a table inside a dialog, where the layout and column popovers do not belong */
+  chrome?: 'full' | 'minimal';
   /** content under the toolbar (summaries) */
   children?: ReactNode;
 }) {
@@ -95,9 +103,9 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       extra={extra}
       count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
       primary={primary}
-      layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
-      columns={<ColumnMenu density={false} api={tbl} label={label} />}
-      exporter={exportCsv ? <ExportCsvButton testid={`${testid}-export`} name={exportName ?? testid} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} /> : undefined}
+      layout={chrome === 'full' ? <LayoutPanel testid={`${testid}-layout`} table={tbl} /> : undefined}
+      columns={chrome === 'full' ? <ColumnMenu density={false} api={tbl} label={label} /> : undefined}
+      exporter={chrome === 'full' && exportCsv ? <ExportCsvButton testid={`${testid}-export`} name={exportName ?? testid} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} /> : undefined}
       more={more} />
   );
   if (error) return <>{bar}<ErrorState onRetry={onRetry} /></>;
@@ -107,7 +115,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {bar}
       {children}
       <div className="card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" role="table" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
+        <HeaderRow api={tbl} label={label} hint={(id) => byId.get(id)?.hint} testid={`${testid}-head`} colTestId={headTestId} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r) => {
             const id = rowId(r), on = id === activeId;
@@ -119,7 +127,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
-                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${byId.get(c.id)?.end ? 'text-end' : ''} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${byId.get(c.id)?.end ? 'text-end' : ''} ${byId.get(c.id)?.cls ?? ''} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               {rowExpand?.(r)}
@@ -127,6 +135,15 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
             );
           })}
         </div>
+        {foot && (
+          <div role="row" data-testid={`${testid}-foot`} style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
+            className={`grid items-start border-b border-line text-sm font-semibold ${rowPad(tbl.density)}`}>
+            {tbl.cols.map((c) => {
+              const p = pin(c, false);
+              return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.end ? 'text-end' : ''} ${p.className}`} style={p.style}>{foot(c.id)}</div>;
+            })}
+          </div>
+        )}
       </div>
       {!shown.length && <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />}
       {hasMore && <div className="mt-3 text-center"><button className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
