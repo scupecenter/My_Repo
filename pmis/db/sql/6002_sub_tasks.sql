@@ -219,7 +219,15 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.sub_tasks_json(text, uuid), public.sub_task_save(text, uuid, uuid, integer, jsonb) TO pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM sham_app, pmis_app;
+    REVOKE ALL ON public.sub_tasks FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM pmis_app;
     REVOKE ALL ON public.sub_tasks FROM pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM sham_app;
+    REVOKE ALL ON public.sub_tasks FROM sham_app;
   END IF;
 END $$;
