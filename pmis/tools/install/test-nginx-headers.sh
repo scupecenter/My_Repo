@@ -10,7 +10,7 @@ ms = [x for x in re.finditer(r'cat > "\$SITE" <<EOF\n(.*?)\nEOF\n', s, re.S) if 
 assert ms, 'site heredoc not found'
 site = ms[-1].group(1)
 need = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Strict-Transport-Security']
-csp = '$CSP_DIRECTIVE'  # SEC-3: the Content-Security-Policy line (empty when CSP_MODE=off)
+csp = 'include $NGX_CSP_INC;'  # SEC-3: the page policy include the systemd unit rewrites (sham-pmis-csp-mode)
 https = site.split('listen $HTTPS_PORT ssl;')[1]
 bad = []
 # server level: text before the first location
@@ -44,6 +44,22 @@ checks = [
     ('node_24.x' in s and '6F71F525282841EEDAF851B42F59B5F99B1BE0B4' in s, 'Node: 24.x repository, pinned key fingerprint'),
     ('PDF_CHROMIUM_NO_SANDBOX=0' in s, 'PDF: Chromium sandbox on by default'),
 ]
+# A mode an administrator set in Settings (written only to the state file) must survive the next upgrade: the installer reads the state file
+# before it resolves CSP_MODE. Run the real lines against a temporary state file.
+import re, subprocess, tempfile, os
+m = re.search(r"CSP_STATE_MODE=''\n.*?\ncase \$CSP_STATE_MODE in[^\n]*\n", s, re.S)
+state_ok = False
+if m:
+    state_ok = True
+    for state, prev, want in (('report-only', 'enforce', 'report-only'), ('off', 'enforce', 'off'), ('', 'report-only', 'report-only'), ('junk', 'enforce', 'enforce')):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, 'csp-mode')
+            if state:
+                open(f, 'w').write(state + '\n')
+            r = subprocess.run(['bash', '-c', 'CSP_STATE=' + f + "; PREV_CSP_MODE='" + prev + "'; " + m.group(0) + 'printf %s "$PREV_CSP_MODE"'], capture_output=True, text=True)
+            if r.stdout != want:
+                state_ok = False
+checks.append((state_ok and s.index("CSP_STATE_MODE=''") < s.index('CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}'), 'CSP: the mode set in Settings (state file) wins over install.conf on upgrade'))
 failed = [name for ok, name in checks if not ok]
 if failed:
     print('installer security settings missing:', *failed, sep='\n  ')

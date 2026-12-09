@@ -106,9 +106,9 @@ describe('storage protection', () => {
     clamd.mode = 'normal';
   });
 
-  function store(opts: { scanner?: boolean; failure?: 'fail_closed' | 'fail_open'; socket?: string; active?: string; old?: string } = {}): ProtectedStorage {
+  function store(opts: { scanner?: boolean; failure?: 'fail_closed' | 'fail_open'; socket?: string; active?: string; old?: string; scanSwitch?: () => Promise<boolean> } = {}): ProtectedStorage {
     const scanner = opts.scanner === false ? null : new ClamdScanner({ socket: opts.socket ?? clamd.socketPath, timeoutMs: 5000 });
-    return new ProtectedStorage(new LocalStorage(dir), meta, keys(opts.active ?? 'k1', opts.old ?? ''), scanner, opts.failure ?? 'fail_closed', ev);
+    return new ProtectedStorage(new LocalStorage(dir), meta, keys(opts.active ?? 'k1', opts.old ?? ''), scanner, opts.failure ?? 'fail_closed', ev, opts.scanSwitch);
   }
 
   async function readAll(s: Readable): Promise<Buffer> {
@@ -274,6 +274,16 @@ describe('storage protection', () => {
     await s.put(KEY, Buffer.from('ordinary PDF-like text'));
     expect(meta.rows.get(KEY)?.scan_status).toBe('clean');
     expect(meta.alerts).toHaveLength(0);
+  });
+
+  it('1121: with the Settings scan switch off, a configured scanner is not used (EICAR is stored unscanned); with it on, EICAR is refused', async () => {
+    const body = Buffer.from(`header ${EICAR} trailer`);
+    await store({ scanSwitch: async () => false }).put(KEY, body);
+    expect(meta.rows.get(KEY)?.scan_status).toBe('clean');
+    expect(meta.alerts).toHaveLength(0);
+    meta.rows.clear();
+    await expect(store({ scanSwitch: async () => true }).put(KEY, body)).rejects.toBeInstanceOf(ProblemException);
+    expect(meta.rows.has(KEY)).toBe(false);
   });
 
   it('fail_closed: clamd unavailable refuses the upload with 503 and stores nothing', async () => {
