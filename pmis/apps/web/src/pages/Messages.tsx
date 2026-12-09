@@ -141,7 +141,7 @@ export function Messages() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [composing, setComposing] = useState(false);
   const list = useMessageThreads(unreadOnly);
-  const items = list.data?.items ?? [];
+  const items = list.data?.pages.flatMap((pg) => pg.items) ?? [];
   return (
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -153,11 +153,12 @@ export function Messages() {
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
             <SavedViews<Record<string, unknown>> screen="messages" value={{ unread: unreadOnly }} empty={{ unread: false }} onApply={(v) => setUnreadOnly(v.unread === true)} />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="messages-unread-only" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />{t('messages.unread_only')}</label>
-            <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total">{t('messages.unread_count', { count: list.data?.unread_total ?? 0 })}</span>
+            <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total">{t('messages.unread_count', { count: list.data?.pages[0]?.unread_total ?? 0 })}</span>
           </div>
           <ul data-testid="thread-list" aria-label={t('nav.messages')}>
             {items.map((th) => <ThreadRow key={th.id} th={th} active={th.id === threadId} />)}
           </ul>
+          {list.hasNextPage && <div className="p-3 text-center"><button type="button" className="btn" data-testid="threads-more" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('messages.load_more')}</button></div>}
           {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="threads-empty">{t(unreadOnly ? 'messages.empty_unread' : 'messages.empty')}</p>}
         </div>
         <div className={threadId ? '' : 'hidden md:block'}>
