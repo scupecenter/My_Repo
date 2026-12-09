@@ -1,4 +1,4 @@
--- 9491_automation_rules (contract 0.15.8026): the no-code automation builder, stages 1 to 3 of docs/specs/i1-automation-builder.md (I-1, G-C10).
+-- 9491_automation_rules (contract 0.15.9491): the no-code automation builder, stages 1 to 3 of docs/specs/i1-automation-builder.md (I-1, G-C10).
 -- Mirror: db/sql/9491_automation_rules.sql (kept identical).
 --
 -- One rule = trigger + conditions + action, a Settings row: switchable, versioned (If-Match), audited with a reason, EN/AR labels, System Admin only.
