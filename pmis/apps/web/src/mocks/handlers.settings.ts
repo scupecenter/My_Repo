@@ -605,7 +605,12 @@ const dashView = () => ({
 });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
 let rollups: import('@/api/rollups').RollupDef[] = [{ code: 'open_procurements', name_en: 'Procurements', name_ar: null, host_register: 'sites', source_register: 'procurement', link_field: 'site_ref', agg: 'count', value_field: null, include_states: ['approved'], is_active: true, sort_order: 0, version: 1, value_count: 3, queued: 0 }];
-let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; sort_order: number; version: number; link_count: number }[] = [
+let fileSources = [
+  { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
+  { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة', owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
+  { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة', owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
+];
+let linkTypes = [
   { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
 ];
 let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
@@ -971,37 +976,6 @@ export const settingsHandlers = [
     dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() };
     return HttpResponse.json(dashView(), tag(dashState.version));
   }),
-  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
-  http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cwState.version); if (p) return p;
-    const b = (await request.json()) as { items?: CwItem[]; reason?: string };
-    const errs: { path: string; code: string }[] = [];
-    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    if (!Array.isArray(b.items) || b.items.length > 30) errs.push({ path: '/items', code: 'invalid' });
-    (b.items ?? []).forEach((w, i) => { if (!/^custom_[0-9]{1,6}$/.test(w.code) || !w.name_en?.trim()) errs.push({ path: `/items/${i}`, code: 'invalid' }); });
-    if (errs.length) return fields(...errs);
-    cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...cwState }, tag(cwState.version));
-  }),
-  // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
-  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
-  http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = entityKinds.find((k) => k.kind === params.kind);
-    if (!cur) return problem(404, 'not_found', 'Unknown entity kind');
-    const p = ver(request, cur.version); if (p) return p;
-    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
-    const errs: { path: string; code: string }[] = [];
-    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
-    if (errs.length) return fields(...errs);
-    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    entityKinds = entityKinds.map((k) => (k.kind === cur.kind ? next : k));
-    return HttpResponse.json(next, tag(next.version));
-  }),
   // ------------------------------------------------------------------ link types and record links (FR-2, contract 0.15.922)
   http.get(`${B}/link-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: linkTypes }); }),
   http.patch(`${B}/settings/link-types/:code`, async ({ params, request }) => {
@@ -1031,6 +1005,55 @@ export const settingsHandlers = [
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/record-links`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
+  // ------------------------------------------------------------------ file sources and record files (FR-4, contract 0.15.923)
+  http.get(`${B}/file-sources`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: fileSources }); }),
+  http.patch(`${B}/settings/file-sources/:source`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const cur = fileSources.find((k) => k.source === params.source);
+    if (!cur) return problem(404, 'not_found', 'Unknown file source');
+    const p = ver(request, cur.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    fileSources = fileSources.map((k) => (k.source === cur.source ? next : k));
+    return HttpResponse.json(next, tag(next.version));
+  }),
+  http.get(`${B}/files`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
+  // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
+  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
+  http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const cur = entityKinds.find((k) => k.kind === params.kind);
+    if (!cur) return problem(404, 'not_found', 'Unknown entity kind');
+    const p = ver(request, cur.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    entityKinds = entityKinds.map((k) => (k.kind === cur.kind ? next : k));
+    return HttpResponse.json(next, tag(next.version));
+  }),
+  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
+  http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, cwState.version); if (p) return p;
+    const b = (await request.json()) as { items?: CwItem[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Array.isArray(b.items) || b.items.length > 30) errs.push({ path: '/items', code: 'invalid' });
+    (b.items ?? []).forEach((w, i) => { if (!/^custom_[0-9]{1,6}$/.test(w.code) || !w.name_en?.trim()) errs.push({ path: `/items/${i}`, code: 'invalid' }); });
+    if (errs.length) return fields(...errs);
+    cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...cwState }, tag(cwState.version));
+  }),
   // ------------------------------------------------------------------ weekly snapshot day (contract 0.15.430, settings review gap 3)
   http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(snapState.version)); }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {

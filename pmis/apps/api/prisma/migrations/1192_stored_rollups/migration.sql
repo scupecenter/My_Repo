@@ -147,15 +147,6 @@ BEGIN
 END $$;
 
 -- What a record shows: {record id: {code: {value, computed_at, source_count}}} for the hosts the caller may read.
--- User-path drain: the roll-up sort and the filter catalogue drain the queue before they read, so their answer is never behind a known change.
--- A signed-in person only, the row limit is capped, and the work itself stays in the worker (no app grant). The job path stays rollup_refresh.
-CREATE OR REPLACE FUNCTION rollup_drain(p_limit integer) RETURNS integer
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'rollup drain: a signed-in person is required' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person only
-  RETURN public.rollup_refresh_worker(NULL, least(coalesce(p_limit, 1000), 5000));
-END $$;
-
 CREATE OR REPLACE FUNCTION rollup_values_for(p_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE res jsonb := '{}'::jsonb; rec record; ents uuid[]; v record; withheld boolean;
@@ -259,7 +250,7 @@ BEGIN
   ALTER TABLE rollup_defs OWNER TO pmis_definer;
   ALTER TABLE rollup_values OWNER TO pmis_definer;
   ALTER TABLE rollup_events OWNER TO pmis_definer;
-  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_refresh_worker(uuid[],integer)', 'rollup_drain(integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_refresh_worker(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
@@ -267,7 +258,6 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE, DELETE ON rollup_defs, rollup_values, rollup_events TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.rollup_values_for(uuid[]) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION public.rollup_drain(integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.rollup_refresh(uuid[], integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.rollup_defs_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_rollup_def(text, jsonb, text, integer) TO pmis_app;
