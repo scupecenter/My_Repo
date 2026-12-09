@@ -25,6 +25,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4580 (2026-12-03): LNK-20, a custom field can be a link (migration 4580, mirror `db/sql/4580_custom_field_link_type.sql`). Additive. `data_type` gains `link`; the field's `validation` gains `link_target` (site, task, record), `register_key` and `number_field` (for record). The value is the id of the target. `SiteDetail` gains the optional `custom_links`; `RegisterField` gains the type `link` with `link`; `GET /custom-links/label` and `GET /custom-links/find` (label of a value; lookup by Site ID, `SITE:TASK` or record number). Imports resolve a link cell by the same lookup (row error `link_not_found`). No existing field, value or operation changes.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -1550,6 +1551,43 @@ paths:
               schema: {$ref: '#/components/schemas/AdminWebPush'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /custom-links/label:
+    get:
+      tags: [custom-fields]
+      operationId: getCustomLinkLabel
+      summary: The label and page of a link custom field value
+      description: 0.15.4580. `link` is null when the target is gone or the caller may not read it.
+      parameters:
+        - {name: target, in: query, required: true, schema: {type: string, enum: [site, task, record]}}
+        - {name: register_key, in: query, required: false, schema: {type: string}}
+        - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The label.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomLinkLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /custom-links/find:
+    get:
+      tags: [custom-fields]
+      operationId: findCustomLink
+      summary: Find a link target by Site ID, SITE:TASK or record number
+      description: 0.15.4580. An id is accepted as it is. `link` is null when nothing, or more than one item, matches, or the caller may not read it.
+      parameters:
+        - {name: target, in: query, required: true, schema: {type: string, enum: [site, task, record]}}
+        - {name: register_key, in: query, required: false, schema: {type: string}}
+        - {name: number_field, in: query, required: false, schema: {type: string}}
+        - {name: text, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+      responses:
+        '200':
+          description: The match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CustomLinkFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/document-search-index:
     get:
       tags: [documents]
@@ -29862,6 +29900,18 @@ components:
         public_key: { type: [string, 'null'], description: 'The VAPID public key (public by design); null while push is off.' }
         count: { type: integer }
         this_browser: { type: boolean }
+    CustomLinkLabel:
+      type: object
+      additionalProperties: false
+      required: [link]
+      properties:
+        link: { type: [object, 'null'], required: [label, href], properties: { label: { type: string }, href: { type: string } } }
+    CustomLinkFound:
+      type: object
+      additionalProperties: false
+      required: [link]
+      properties:
+        link: { type: [object, 'null'], required: [id, label, href], properties: { id: { type: string, format: uuid }, label: { type: string }, href: { type: string } } }
     AdminWebPush:
       type: object
       additionalProperties: false
@@ -32244,6 +32294,7 @@ components:
                 open_issues: { type: integer }
                 documents_missing: { type: integer }
             custom_fields: { type: array, items: { $ref: '#/components/schemas/SiteCustomField' }, description: 'The site custom fields the caller may see (Q130: near_airport), with can_edit.' }
+            custom_links: { type: object, additionalProperties: { type: object, required: [label, href], properties: { label: { type: string }, href: { type: string } } }, description: '0.15.4580: for each `link` custom field with a value the caller may read: the label and the page of the target. Absent when the target is not readable.' }
             version: { type: integer }
 
     # ---------------------------------------------------------- tasks
@@ -37086,7 +37137,14 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, multi_user, multi_site, child_list, warehouse_item] }
+        type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, multi_user, multi_site, child_list, warehouse_item, link] }
+        link:
+          type: object
+          description: '0.15.4580. Only for a custom `link` field: what it points at.'
+          properties:
+            target: { type: [string, 'null'], enum: [site, task, record, null] }
+            register_key: { type: [string, 'null'] }
+            number_field: { type: [string, 'null'] }
         scan: { type: boolean, description: 'A `scan` column (0.15.957): the form shows the scan button next to the text input.' }
         locked: { type: boolean, description: 'Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes.' }
         required: { type: boolean }
@@ -42009,7 +42067,7 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, list, multi_list, bool, user, external_party, file] }
+        type: { type: string, enum: [text, number, date, list, multi_list, bool, user, external_party, file, link] }
         section: { type: [string, 'null'] }
         required: { type: boolean }
         can_edit: { type: boolean }
@@ -42119,6 +42177,9 @@ components:
             max: { type: number }
             min_length: { type: integer }
             max_length: { type: integer }
+            link_target: { type: string, enum: [site, task, record], description: '0.15.4580: required for a `link` field. The value is the id of the site, the task, or the logical record (`entity_id`).' }
+            register_key: { type: string, description: '0.15.4580: the register of a `record` link.' }
+            number_field: { type: string, description: '0.15.4580: optional, record link: the code of the register field that holds the record number. An import file and the form may then name the record by number.' }
             pattern:
               type: string
               maxLength: 200
@@ -42154,7 +42215,7 @@ components:
             entity_type: { $ref: '#/components/schemas/CustomFieldEntity' }
             task_code: { type: [string, 'null'], description: 'Set for task-scoped fields.' }
             code: { type: string }
-            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file] }
+            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, link] }
             has_values: { type: boolean, description: 'A field holding values cannot be re-typed or re-keyed.' }
             version: { type: integer }
     CustomFieldInput:
@@ -42167,7 +42228,7 @@ components:
             entity_type: { $ref: '#/components/schemas/CustomFieldEntity' }
             task_code: { type: string }
             code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
-            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file] }
+            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, link] }
     CustomFieldPatch:
       allOf:
         - $ref: '#/components/schemas/CustomFieldFields'

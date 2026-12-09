@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReactElement } from 'react';
+import type { LinkRef } from '@/api/customLinks';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
+import { CustomLinkInput } from './CustomLinkField';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
 export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
@@ -107,6 +109,10 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
     const { value, onChange, ctx, common, t } = p;
     // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
     return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+  },
+  link: (p: InputProps) => {
+    const { field, value, onChange, id, ro } = p;
+    return <CustomLinkInput id={id} link={(field as { link?: LinkRef }).link} value={value} onChange={onChange} disabled={ro} />;
   },
 };
 // fall-through types share the input of the first one
