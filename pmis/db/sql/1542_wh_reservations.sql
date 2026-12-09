@@ -93,7 +93,40 @@ DO $$ BEGIN
     GRANT SELECT ON wh_reservations TO pmis_app;
   END IF;
 END $$;
-GRANT SELECT, UPDATE ON public.wh_reservations TO pmis_reset_owner;
+-- Data reset coverage (0152): reservations are project data (a hold of an item for a site), so the reset empties them ('delete', scope warehouse), next to the movement lines.
+-- data_reset_plan() is patched in place (0361 pattern) on the wh_movement_lines row, found by its table name and verified unique; never redefined.
+DO $$
+DECLARE def text; hits int; row text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_reservations''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
+    def := replace(def, row, row || $q$, ('wh_reservations', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The reset role reads and empties a 'delete' table (SELECT, DELETE), nothing more.
+GRANT SELECT, DELETE ON public.wh_reservations TO pmis_reset_owner;
+
+-- The delete order of data_reset_core lists every table once, children before parents. wh_reservations points at warehouse_items and sites only, so it goes
+-- before wh_movement_lines. Patched in place on the stored function text, idempotent; only the overload that carries the table list has the anchor.
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_reservations''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_reservations'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;
 
 -- The setting: enabled (default false) and the default days a reservation lasts when no expiry is given.
 CREATE OR REPLACE FUNCTION wh_reservations_cfg() RETURNS jsonb
