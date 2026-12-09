@@ -86,6 +86,8 @@ const discardBody = z.object({ reason }).strict();
 const restoreBody = z.object({ reason }).strict();
 const deleteVersionBody = z.object({ reason, confirm_text: z.string().max(200) }).strict();
 const predecessorsBody = z.object({ predecessors: z.array(code).max(100), reason }).strict();
+/** 9528 (D1/D2/D4): the type, lag and mode of one existing predecessor link. */
+const linkBody = z.object({ dep_type: z.enum(['FS', 'SS', 'FF', 'SF']), lag_working_days: z.number().int().min(0).max(3650), mode: z.enum(['mandatory', 'planning']), reason }).strict();
 const orderBody = z.object({ task_codes: z.array(code).max(500), reason }).strict();
 type Json = Record<string, unknown>;
 
@@ -203,6 +205,13 @@ export class WorkflowEditorService {
     const b = parse(predecessorsBody, raw);
     const etag = await this.gate(auth, 'task_definitions', 'edit', ifMatch);
     return this.one(Prisma.sql`SELECT admin_wf_task_predecessors(${version}::int, ${etag}::int, ${task}::text, ${b.predecessors}::text[], ${b.reason}::text) AS r`);
+  }
+
+  /** 9528 (D1/D2/D4): the attributes of one existing predecessor link; the link itself is unchanged, so no cycle can form. */
+  async setLink(auth: AuthContext, version: number, task: string, pred: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(linkBody, raw);
+    const etag = await this.gate(auth, 'task_definitions', 'edit', ifMatch);
+    return this.one(Prisma.sql`SELECT admin_wf_link_set(${version}::int, ${etag}::int, ${task}::text, ${pred}::text, ${b.dep_type}::text, ${b.lag_working_days}::int, ${b.mode}::text, ${b.reason}::text) AS r`);
   }
 
   /** Phase 2 (migration 0094): the preview of the affected chain of an insert; nothing is written. */
