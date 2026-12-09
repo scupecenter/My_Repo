@@ -144,3 +144,23 @@ export function useTemplateOps() {
     retire: useMutation<LibraryFormTemplate, ApiError, { id: string; reason: string }>({ mutationFn: ({ id, reason }) => api.post(`/library/form-templates/${id}/retire`, { body: { reason } }), onSuccess: done }),
   };
 }
+
+/** 1385 (items 18 and 21): the retention rule of each document type, the files past it (read only) and the checksum stored at upload. */
+export interface LibraryRetentionItem {
+  doc_type_id: string; code: string; name_en: string; name_ar?: string | null; is_active: boolean;
+  retain_months: number | null; basis: 'uploaded' | 'approved'; version: number; updated_at?: string | null;
+}
+export interface LibraryRetention { can_edit: boolean; items: LibraryRetentionItem[] }
+export interface LibraryDisposalItem {
+  file_id: string; original_name: string; version: number; is_current: boolean; site_id?: string | null; site_code?: string | null; region_id?: number | null;
+  doc_code: string; doc_name_en: string; doc_name_ar?: string | null; retain_months: number; basis: 'uploaded' | 'approved'; due_at: string;
+}
+export const useLibraryRetention = () => useQuery({ queryKey: ['library-retention'], queryFn: () => api.get<LibraryRetention>('/settings/library-retention') });
+export function useSaveLibraryRetention() {
+  const qc = useQueryClient();
+  return useMutation<LibraryRetentionItem, ApiError, { doc_type_id: string; retain_months: number | null; basis: 'uploaded' | 'approved'; reason: string; version: number }>({
+    mutationFn: ({ doc_type_id, version, ...body }) => api.put(`/settings/library-retention/${doc_type_id}`, { version, body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-retention'] }); void qc.invalidateQueries({ queryKey: ['library-disposal'] }); },
+  });
+}
+export const useDisposalDue = (enabled = true) => useQuery({ queryKey: ['library-disposal'], enabled, retry: false, queryFn: () => api.get<{ total: number; items: LibraryDisposalItem[] }>('/library/disposal-due', { query: { limit: 50 } }) });

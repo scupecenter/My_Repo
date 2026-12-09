@@ -437,6 +437,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_items | KEEP | Warehouse item master. |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
+| library_retention | KEEP | The retention classes and text of the document library (migration 1385): configuration. |
+| legal_holds | KEEP | Legal holds on files and sites (migration 1370): evidence, kept; a real reset is refused while a hold is active. |
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |

@@ -127,4 +127,26 @@ export class LibraryMenuController {
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
+
+  @Get('settings/library-retention')
+  retention() {
+    return this.lib.retention();
+  }
+
+  @Put('settings/library-retention/:doc_type_id')
+  async setRetention(@Param('doc_type_id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.saveRetention(id, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Get('library/disposal-due')
+  disposalDue(@Query('limit') limit: string | undefined) {
+    return this.lib.disposalDue(limit);
+  }
+
+  @Get('library/files/:file_id/sha256')
+  fileSha256(@Param('file_id') id: string) {
+    return this.lib.fileSha256(id);
+  }
 }
