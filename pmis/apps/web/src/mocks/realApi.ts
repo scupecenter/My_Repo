@@ -1189,6 +1189,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Ask the data (restack/1949): the Ask page and its feature switches.
+  ['get', '/ask/features'],
+  ['post', '/ask'],
+  ['get', '/settings/ask-features'],
+  ['put', '/settings/ask-features'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

@@ -25,6 +25,8 @@ info:
 
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
+    - 0.15.3210 (2026-12-02): N-140 "Ask", the read-only query-and-summarization assistant (migration 3210, mirror `db/sql/3210_ask.sql`). Additive, default OFF behind the guarded setting `ask.features`. New: `POST /ask` (the deterministic engine: a question resolves onto the KPI catalogue, a scoped count over the filter catalogue, the on-demand alert checks, the saved views, the global search or a report link; computed as the caller, audited to the system log), `GET /ask/features`, `GET/PUT /settings/ask-features` (reason + If-Match, audited). No new table, permission key or grant; no other operation changes.
+    - 0.15.3220 (2026-12-09): N-140 "Ask", stage B, the local model tier (migration 3220, mirror `db/sql/3220_ask_stage_b.sql`). Additive. The Ask settings door learns that the tier `local_model` needs an https `model_endpoint` (in the same save or already stored), and a safe reader exposes the model configuration to the engine while the tier is on. The model is called over https and turns a free-form question into a structured query over the governed semantic layer (the filter catalogue, never raw schema SQL); the generated query is shown and confirmed before running while `confirm_query` is on, executes as the asking user through the existing scoped read paths (the filter compiler only narrows the caller's own lists), and every prompt, query, answer and row count is written to the system log (the 3210 audit, always on for this tier). No new table, endpoint, permission key, role or grant.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -1132,6 +1134,47 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   # ------------------------------------------------------------------ auth
+  /ask:
+    post:
+      tags: [ask]
+      operationId: askAsk
+      summary: Ask a question (the deterministic engine)
+      description: |
+        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              additionalProperties: false
+              properties:
+                question: { type: string, minLength: 2, maxLength: 500 }
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskAnswer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ask/features:
+    get:
+      tags: [ask]
+      operationId: getAskFeatures
+      summary: The public Ask feature flags
+      description: '0.15.3210 (migration 3210): any signed-in user reads whether Ask is on, the tier and the confirm-query switch; the full state is `GET /settings/ask-features`.'
+      x-db-path: ask_features
+      responses:
+        '200':
+          description: The flags.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /auth/login:
     get:
       tags: [auth]
@@ -1552,7 +1595,7 @@ paths:
         code past its end is 401 `enrol_code_expired`; both count toward the same lock as wrong TOTP codes (5 in a row lock the account for 15
         minutes and end every pending sign-in). The code is not used up here (the QR code may be redrawn); it is used up at the confirm step.
         With the right code it makes a new secret, stores it encrypted (AES-256-GCM, key from the server environment) as the pending secret and
-        returns it once: the `otpauth_uri` (issuer "GSDN Workspace") for the QR code and the `secret` as the manual key. Calling it again replaces the
+        returns it once: the `otpauth_uri` (issuer "Sham PMIS") for the QR code and the `secret` as the manual key. Calling it again replaces the
         pending secret. The answer is never cached. A user who is already enrolled cannot start again; an admin reset is needed.
       x-db-path: auth_totp_begin_enrol
       security: []
@@ -9871,6 +9914,46 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/ask-features:
+    get:
+      tags: [settings]
+      operationId: getAskFeaturesState
+      summary: The Ask settings and their state
+      description: '0.15.3210 (migration 3210): the setting `ask.features` (`enabled` default off, `tier`, `audit_all`, `confirm_query`, `model_endpoint`) with `updated_at`, `updated_by`, `version` and `can_edit` (a System Admin or an all-regions delegate of admin.settings).'
+      x-db-path: ask_features_state
+      responses:
+        '200':
+          description: The state.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: putAskFeatures
+      summary: Change the Ask settings
+      description: '0.15.3210 (migration 3210): System Admin or an all-regions delegate of admin.settings, a reason and If-Match. The PUT merges the sent keys. Audited (`ask_features_update`). `tier` and `model_endpoint` are inert until stage B.'
+      x-db-path: admin_set_ask_features
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AskSaveInput' }
+      responses:
+        '200':
+          description: The new state.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
   /settings/partial-credit:
     get:
       tags: [settings]
@@ -30785,7 +30868,7 @@ components:
       properties:
         secret: { type: string, description: 'Base32 manual key. Shown only in this answer.' }
         otpauth_uri: { type: string, description: 'otpauth://totp/GSDN%20Workspace:<account>?secret=...&issuer=GSDN%20Workspace&algorithm=SHA1&digits=6&period=30, for the QR code.' }
-        issuer: { type: string, const: GSDN Workspace }
+        issuer: { type: string, const: Sham PMIS }
         account: { type: string, description: The user's email. }
         algorithm: { type: string, const: SHA1 }
         digits: { type: integer, const: 6 }
@@ -35669,6 +35752,128 @@ components:
                 properties:
                   key: { type: string }
                   name_en: { type: string }
+    AskFeatures:
+      type: object
+      required: [enabled, tier, confirm_query]
+      properties:
+        enabled: { type: boolean }
+        tier: { type: string, enum: [deterministic, local_model] }
+        confirm_query: { type: boolean }
+    AskFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/AskFeatures'
+        - type: object
+          required: [audit_all, model_endpoint, updated_at, updated_by, version, can_edit]
+          properties:
+            audit_all: { type: boolean }
+            model_endpoint: { type: [string, 'null'] }
+            updated_at: { type: [string, 'null'] }
+            updated_by: { $ref: '#/components/schemas/UserRef' }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    AskSaveInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        tier: { type: string, enum: [deterministic, local_model] }
+        audit_all: { type: boolean }
+        confirm_query: { type: boolean }
+        model_endpoint: { type: [string, 'null'], maxLength: 500 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    AskAnswer:
+      type: object
+      required: [engine, resolved, confirm_query]
+      properties:
+        engine: { type: string, enum: [kpi, count, check, view, search, report, none] }
+        resolved: { type: object, additionalProperties: true }
+        confirm_query: { type: boolean }
+        kpis:
+          type: array
+          items:
+            type: object
+            required: [code, unit, value, colour]
+            properties:
+              code: { type: string }
+              unit: { type: string }
+              value: { type: [number, 'null'] }
+              colour: { type: string }
+        views:
+          type: array
+          items:
+            type: object
+            required: [id, name, screen_key]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              screen_key: { type: string }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [type, total, items]
+            properties:
+              type: { type: string }
+              total: { type: integer }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [title, subtitle, href]
+                  properties:
+                    title: { type: string }
+                    subtitle: { type: [string, 'null'] }
+                    href: { type: string }
+        count:
+          type: object
+          required: [screen, total, sample]
+          properties:
+            screen: { type: string, enum: [sites] }
+            total: { type: integer }
+            sample:
+              type: array
+              items:
+                type: object
+                required: [title, href]
+                properties:
+                  title: { type: string }
+                  href: { type: string }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [kind, href]
+            properties:
+              kind: { type: string, enum: [expiry, failed_jobs, link_health, team_certs] }
+              register_key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: [string, 'null'] }
+              expired: { type: integer }
+              soon: { type: integer }
+              lead_days: { type: integer }
+              count: { type: integer }
+              names: { type: array, items: { type: string } }
+              href: { type: string }
+        report:
+          type: object
+          required: [term, href, matched]
+          properties:
+            term: { type: [string, 'null'] }
+            href: { type: string }
+            matched: { type: [string, 'null'] }
+        links:
+          type: array
+          items:
+            type: object
+            required: [key, href]
+            properties:
+              key: { type: string }
+              href: { type: string }
+        hints:
+          type: array
+          items: { type: string }
+
     IdleTaskAlertSetting:
       type: object
       required: [enabled, working_days, version]
