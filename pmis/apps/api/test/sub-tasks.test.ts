@@ -7,9 +7,9 @@ import { actor, makeSite, makeTask } from './wf-helpers';
 
 /**
  * 0.15.736 (migration 6002): sub-tasks under a task or a register record. Read = view of the parent in its region; write = entry level there;
- * the owner of a sub-task moves its own status and progress. The roll-up never changes the parent. Region 8.
+ * the owner of a sub-task moves its own status and progress. The roll-up never changes the parent. Region 7 (8 does not exist: the seeds hold regions 1-7).
  */
-const REGION = 8;
+const REGION = 7;
 let app: NestExpressApplication;
 let db: PgClient;
 

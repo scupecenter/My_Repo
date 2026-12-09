@@ -64,7 +64,7 @@ BEGIN
   regs := public.wf_actor_regions(mod, 'view');
   IF regs IS NOT NULL AND (cardinality(regs) = 0 OR NOT (reg = ANY (regs))) THEN PERFORM public.wf_err('not_found'); END IF;
   IF p_write THEN
-    regs := public.wf_actor_regions(mod, 'entry');
+    regs := public.wf_actor_regions(mod, 'edit');
     IF regs IS NOT NULL AND (cardinality(regs) = 0 OR NOT (reg = ANY (regs))) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need the entry level here to change the sub-tasks.')); END IF;
   END IF;
   RETURN jsonb_build_object('region', reg, 'module', mod);
