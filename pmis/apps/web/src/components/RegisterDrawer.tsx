@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordMerge, useRecordMergeUndo, useRecordMergePreview, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -145,6 +145,54 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
   );
 }
 
+/** 0.15.9557 (E6): merge a duplicate record into this one, with the links moved. The preview shows what moves and what refuses; a reason and step-up are asked on the server. */
+function MergeDialog({ open, registerKey, selfId, onClose, onSend }: { open: boolean; registerKey: string; selfId: string; onClose: () => void; onSend: (duplicate: string, reason: string) => void }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const [dup, setDup] = useState('');
+  const [err, setErr] = useState('');
+  const list = useRegisterRecords(registerKey, { q: '', region_id: '', state: '', record_type: '' }, open);
+  const candidates = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((r) => r.id !== selfId && r.state !== 'voided' && !r.merge?.merged_into);
+  const preview = useRecordMergePreview(registerKey, selfId, dup || undefined);
+  const conflicts = preview.data?.conflicts ?? [];
+  const send = () => {
+    if (!dup) { setErr('required'); return; }
+    if (reason.trim().length < 3) { setErr('reason'); return; }
+    onSend(dup, reason.trim());
+  };
+  return (
+    <Dialog.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="merge-dialog" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
+          <Dialog.Title className="font-bold">{t('registers.merge_title')}</Dialog.Title>
+          <Dialog.Description className="sr-only">{t('registers.merge_title')}</Dialog.Description>
+          <div>
+            <label htmlFor="merge-dup" className="text-sm font-semibold">{t('registers.merge_pick')} *</label>
+            <select id="merge-dup" data-testid="merge-dup" className="input" value={dup} onChange={(e) => { setDup(e.target.value); setErr(''); }}>
+              <option value="">{t('registers.choose')}</option>
+              {candidates.map((r) => <option key={r.id} value={r.id}>{[r.site_code, r.record_type?.toUpperCase(), `v${r.version_no ?? 1}`].filter(Boolean).join(' · ')}</option>)}
+            </select>
+          </div>
+          {dup && preview.data && conflicts.length === 0 && (
+            <p className="text-sm text-mute" data-testid="merge-preview">{t('registers.merge_preview', { links: preview.data.links.reduce((n, l) => n + l.rows, 0), comments: preview.data.comments, triage: preview.data.triage_refs })}</p>
+          )}
+          {dup && conflicts.length > 0 && <p role="alert" className="text-sm text-lateInk" data-testid="merge-conflicts">{t(`registers.merge_conflict_${conflicts[0]}`, { defaultValue: conflicts[0] })}</p>}
+          <div>
+            <label htmlFor="merge-reason" className="text-sm font-semibold">{t('registers.merge_reason')} *</label>
+            <textarea id="merge-reason" data-testid="merge-reason" className="input min-h-24" value={reason} onChange={(e) => { setReason(e.target.value); setErr(''); }} />
+          </div>
+          {err && <p role="alert" data-testid="merge-error" className="text-lateInk">{err === 'reason' ? t('registers.merge_reason') : t('regErrors.required', { field: t('registers.merge_pick') })}</p>}
+          <div className="flex justify-end gap-2">
+            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
+            <button className="btn btn-primary" data-testid="merge-send" disabled={Boolean(dup && conflicts.length > 0)} onClick={send}>{t('registers.merge_send')}</button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 /** The record form, tabs and actions of a register record: the body of the drawer, and (decision V5) the body of the full record page. */
 export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null }) {
   const { t, i18n } = useTranslation();
@@ -156,6 +204,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const session = useSession().data;
   const matrix = useMatrix().data;
   const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
+  const mergeOp = useRecordMerge(key), mergeUndo = useRecordMergeUndo(key);
   const hist = useRecordHistory(key, record?.id ?? null);
   const comments = useRegisterComments(key, record?.id ?? '', !!record?.region_id);
   const addComment = useAddRegisterComment(key, record?.id ?? '');
@@ -339,7 +388,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     } else if (dirty) update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: (r) => { setDirty(false); run('submit', r); }, onError: fail });
     else run('submit', record);
   };
-  const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending;
+  const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending || mergeOp.isPending || mergeUndo.isPending;
   const triageState = record?.triage?.state;
   const triageWaiting = triageState === 'pending' || triageState === 'deferred';
   const triageRun = (o: TriageOp, note?: string, duplicateOf?: string) => {
@@ -347,6 +396,22 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     triageOp.mutate({ record, op: o, note, duplicate_of: duplicateOf }, {
       onSuccess: () => { toast(t('registers.triage_done')); setTriaging(null); },
       onError: (e) => { setTriaging(null); fail(e); },
+    });
+  };
+  const [merging, setMerging] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const mergeRun = (duplicate: string, reason: string) => {
+    if (!record) return;
+    mergeOp.mutate({ record, duplicate, reason }, {
+      onSuccess: () => { toast(t('registers.merge_done')); setMerging(false); },
+      onError: (e) => { setMerging(false); fail(e); },
+    });
+  };
+  const mergeUndoRun = (reason: string) => {
+    if (!record?.merge?.merge_id) return;
+    mergeUndo.mutate({ record, mergeId: record.merge.merge_id, reason }, {
+      onSuccess: () => { toast(t('registers.merge_undo_done')); setUndoing(false); },
+      onError: (e) => { setUndoing(false); fail(e); },
     });
   };
   const claimedBy = record?.ball_in_court?.claimed_by;
@@ -413,6 +478,13 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </section>
         )}
         {record && act('transfer') && <p className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="reg-transfer-note">{t('registers.transfer_note')}</p>}
+        {record?.merge?.merged_into && <p className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="reg-merged-into">{t('registers.merged_into_line')}</p>}
+        {record && (act('merge') || act('merge_undo')) && (
+          <div className="flex flex-wrap gap-2">
+            {act('merge') && <button className="btn" data-testid="reg-merge" disabled={busy} onClick={() => setMerging(true)}><GitMerge size={16} />{t('registers.merge_action')}</button>}
+            {act('merge_undo') && <button className="btn" data-testid="reg-merge-undo" disabled={busy} onClick={() => setUndoing(true)}><GitMerge size={16} />{t('registers.merge_undo')}</button>}
+          </div>
+        )}
         {record && key === 'meetings' && <LegacyConversion record={record} canEdit={act('edit')} />}
         {record?.last_return_note && record.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="reg-return-note">{t('approvals.returned_note', { note: record.last_return_note })}</div>}
         {record && record.state !== 'entry' && record.state !== 'approved' && record.state !== 'voided' && (
@@ -603,6 +675,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       {record && <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: record.site_code ?? name })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', record, note)} />}
       {record && <TriageDialog open={!!triaging} op={triaging} registerKey={key} selfId={record.id} onClose={() => setTriaging(null)} onSend={(note, dup) => triaging && triageRun(triaging, note, dup)} />}
       {record && <RejectDialog open={voiding} title={t('registers.void_title')} onClose={() => setVoiding(false)} onSend={(note) => run('void', record, note)} />}
+      {record && <MergeDialog open={merging} registerKey={key} selfId={record.id} onClose={() => setMerging(false)} onSend={mergeRun} />}
+      {record && <RejectDialog open={undoing} title={t('registers.merge_undo_title')} onClose={() => setUndoing(false)} onSend={mergeUndoRun} />}
       {record && <RejectDialog open={cancelling} title={t('registers.cancel_snag_title')} onClose={() => setCancelling(false)}
         onSend={(reason) => cancelSnag.mutate({ record, reason }, { onSuccess: () => { toast(t('registers.cancel_snag_done')); setCancelling(false); }, onError: (e) => { setCancelling(false); fail(e); } })} />}
     </div>
