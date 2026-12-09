@@ -1,6 +1,8 @@
 # Item 10: More menu as an icon grid with search
 
-Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
+
 
 Spec (this PR started as [DRAFT-SPEC] #493). Built:
 
@@ -14,7 +16,17 @@ Every screen that uses `MoreMenu`: PageHeader/Toolbar users, TaskGrid, Sites, Da
 Row action menus, the column menu, the profile menu and the sidebar: they are not the "..." tool overflow of a table screen.
 
 ## Checked connections
-Appearance options mirrored in web (appearance.ts), API zod (ui-prefs.ts), mock handlers (follow APPEARANCE_OPTIONS), schema.d.ts, openapi UiPrefs, migration pair, i18n EN/AR, appearance preset test.
+Appearance options mirrored in web (appearance.ts), API validator (ui-prefs.ts), mock handlers (follow APPEARANCE_OPTIONS), schema.d.ts, openapi UiPrefs, migration pair, i18n EN/AR, appearance preset test.
 
 ## Changelog entry (for the PR body)
 Arabic entry, contract 0.15.530, migration 0581.
+
+
+## Done (verified 2026-12-09)
+
+| # | point | evidence |
+|---|---|---|
+| 1 | Personal appearance dimension more_menu (list default, grid), migration 0581, contract 0.15.530 | 0581_more_menu_mode; lib/appearance.ts |
+| 2 | MoreMenu grid mode: icon tiles, search filter, empty message, Esc and arrow focus, pick closes | components/PageHeader.tsx MoreMenu; e2e/more-menu-grid.spec.ts |
+| 3 | Covered screens (one component, one setting); excluded menus listed | single MoreMenu component |
+| 4 | Mirrored in web, API validator, mocks, schema.d.ts, openapi UiPrefs, migration pair, i18n, preset test | appearance.ts, 0581 migration and db/sql mirror 580 |

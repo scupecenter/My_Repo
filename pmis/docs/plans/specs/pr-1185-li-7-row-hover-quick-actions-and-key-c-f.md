@@ -1,5 +1,8 @@
 # LI-7: row hover quick actions and key C for a new row
 
+Status (checked against main 2026-12-09): 7 of 7 points executed, 0 open.
+
+
 Spec note for PR #1185, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -70,3 +73,16 @@ Docs:
 - `docs/customer/README.md`
 - `docs/customer/row-quick.md`
 - `docs/reference/relations-map.md`
+
+
+## Done (verified 2026-12-09)
+
+| # | point | evidence |
+|---|---|---|
+| 1 | Row hover quick actions (edit, assign, status, register duplicate) mounted in Shell | components/RowHoverBar.tsx (RowQuick) imported in Shell.tsx line 37; rowQuick.test.tsx |
+| 2 | Key C focuses the inline add row or presses New | rowQuick.test.tsx "key C focuses the inline add row" |
+| 3 | Migration 1068_row_quick with ui.features section row_quick (both off by default) and db/sql mirror | apps/api/prisma/migrations/1068_row_quick; apps/api/test/ui-features.test.ts |
+| 4 | Settings screen RowQuickSettings and api/rowQuick.ts, uiFeatures.ts, mocks handler | pages/settings/RowQuickSettings.tsx; api/rowQuick.ts |
+| 5 | Five EN and five AR strings (title, note, hover_actions, add_key, label) | rqk.* keys in i18n en.json and ar.json |
+| 6 | browser test e2e row-quick.spec.ts and component tests | apps/web/e2e/row-quick.spec.ts; components/rowQuick.test.tsx |
+| 7 | Docs: changelog fragment, customer row-quick.md, README link, relations-map line | docs/changelog-fragments/2026-11-29-row-quick.md; docs/customer/row-quick.md |

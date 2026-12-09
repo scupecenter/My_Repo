@@ -1,5 +1,8 @@
 # Spec: custom company score factors read from existing records (K8)
 
+Status (checked against main 2026-12-09): 8 of 8 points executed, 0 open.
+
+
 Status: Built in this PR (API; the Settings screen and the Score tab lines are in #669). Source: the integrated companies proposal, item 4. Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K8.
 
 ## Depends on
@@ -25,3 +28,17 @@ API: engine (limits both directions, least sample, weight scaling, off or other 
 
 Docs in this PR: this spec, HANDOVER, relations-map, openapi paths and Versions line.
 Arabic changelog entry (PR body only): عوامل تقييم مخصصة تُقرأ من السجلات الموجودة: قياس من قائمة مغلقة مع حدّي جيد/سيئ ووزن، بلا كود ولا صيغ.
+
+
+## Done (verified 2026-12-09)
+
+| # | point | evidence |
+|---|---|---|
+| 1 | Setting company_score_custom: up to 20 factors with code, EN/AR label, measure, good/bad limits, weight 1 to 50, party_types, enabled; audited | 1180_company_score_custom; company-score-custom.test.ts |
+| 2 | Measure is one of ten fixed names checked by the database, no formulas | 1180_company_score_custom (snags_overdue_pct and the other nine) |
+| 3 | Value: good=100, bad=0, linear clamped; below least sample the factor is left out and others re-weighted | company-score-custom.test.ts |
+| 4 | Weights: enabled custom weights (max 50) taken proportionally from built-ins so K5 still sums to 100 | company-score-custom.test.ts |
+| 5 | API GET/PUT /settings/company-score/custom-factors (reason, If-Match, admin or all-regions delegate); score and ranking list custom factors with source custom | openapi 0.15.1180 entry; company-score-custom.test.ts |
+| 6 | Web: Settings screen and Score tab lines | components/CustomFactorsSettings.tsx; CompanyScoreCard.tsx and CompanyScoreRanking.tsx render factors |
+| 7 | Tests (limits both directions, least sample, weight scaling, endpoints validation, reason, If-Match, audit) | apps/api/test/company-score-custom.test.ts |
+| 8 | Docs: spec, HANDOVER, relations-map, openapi paths and Versions line | openapi 0.15.1180 entry present |

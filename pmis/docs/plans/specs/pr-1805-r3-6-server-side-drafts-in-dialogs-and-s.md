@@ -1,5 +1,8 @@
 # R3-6: server-side drafts in dialogs and Settings pages (Q115)
 
+Status (checked against main 2026-12-09): 8 of 8 points executed, 0 open.
+
+
 Spec note for PR #1805, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -72,3 +75,17 @@ Tests:
 - `apps/web/src/pages/IntakeReview.test.tsx`
 Docs:
 - `docs/changelog-fragments/2026-12-02-r3-6-form-drafts.md`
+
+
+## Done (verified 2026-12-09)
+
+| # | point | evidence |
+|---|---|---|
+| 1 | Server-side drafts in dialogs and inline panels (DraftRegion, DraftBar, DraftNote, FormDialog, InlinePanel, formDraft.ts) | components/DraftRegion.tsx, DraftBar.tsx, DraftNote.tsx, lib/formDraft.ts all exist on main |
+| 2 | Drafts never keep password fields and never use localStorage; offered again after reload; a save drops the draft | lib/formDraft.test.tsx; components/DraftRegion.test.tsx |
+| 3 | Leave guard and server draft on area pages (EmployeeId, IntakeReview, NewSite, TemplateMapping, settings pages) | lib/unsavedGuard.tsx; pages/EmployeeId.tsx, NewSite.tsx, TemplateMapping.tsx; IntakeReview.test.tsx |
+| 4 | Migration 1244_unsaved_guard_pages (ui.features guard pages) with db/sql mirror | apps/api/prisma/migrations/1244_unsaved_guard_pages |
+| 5 | Settings entry in InterfaceSettings and uiFeatures.ts, mocks | pages/settings/InterfaceSettings.tsx; api/uiFeatures.ts (files touched by the PR) |
+| 6 | Five EN and five AR strings (draft_found, draft_restore, draft_discard, guard_pages, guard_pages_hint) | i18n en.json and ar.json |
+| 7 | Tests: DraftRegion, formDraft, IntakeReview draft, saved-views, ui-features | all test files exist on main |
+| 8 | Changelog fragment 2026-12-02-r3-6-form-drafts.md | file exists on main |
