@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS wh_discrepancies (
 );
 CREATE INDEX IF NOT EXISTS wh_discrepancies_ship_idx ON wh_discrepancies (ship_norm);
 ALTER TABLE wh_discrepancies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wh_discrepancies FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'wh_discrepancies' AND policyname = 'wh_discrepancies_door') THEN
     CREATE POLICY wh_discrepancies_door ON wh_discrepancies FOR ALL TO pmis_definer USING (true) WITH CHECK (true);

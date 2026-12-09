@@ -581,9 +581,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_line_inspections | Quality inspection of a receipt line, accepted and rejected quantities (migration 3430). |
 | wh_asn_lines | Expected lines of a shipment, the advance shipping notice (migration 3450). |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
-| wh_line_packs | Packs and pallets of an inbound receipt line (3250). |
-| wh_line_inspections | Receipt inspections (3430). |
-| wh_asn_lines | Advance shipment notice lines (3450). |
 | wh_discrepancies | Receipt discrepancies and claims (3470). |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |

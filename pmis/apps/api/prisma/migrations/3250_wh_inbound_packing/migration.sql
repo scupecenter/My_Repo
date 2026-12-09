@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS warehouse_item_variants (
 );
 CREATE INDEX IF NOT EXISTS warehouse_item_variants_item_idx ON warehouse_item_variants (item_id);
 ALTER TABLE warehouse_item_variants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE warehouse_item_variants FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'warehouse_item_variants' AND policyname = 'warehouse_item_variants_door') THEN
     CREATE POLICY warehouse_item_variants_door ON warehouse_item_variants FOR ALL TO pmis_definer USING (true) WITH CHECK (true);

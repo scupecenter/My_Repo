@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS wh_asn_lines (
 );
 CREATE INDEX IF NOT EXISTS wh_asn_lines_ship_idx ON wh_asn_lines (ship_norm);
 ALTER TABLE wh_asn_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wh_asn_lines FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'wh_asn_lines' AND policyname = 'wh_asn_lines_door') THEN
     CREATE POLICY wh_asn_lines_door ON wh_asn_lines FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
