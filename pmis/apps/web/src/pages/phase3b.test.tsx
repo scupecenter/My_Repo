@@ -243,10 +243,10 @@ describe('security log', () => {
 });
 
 describe('online now', () => {
-  it('polls with X-PMIS-Live, has no revoke on your own row, and ends another session with a reason', async () => {
+  it('polls with X-Sham-Live, has no revoke on your own row, and ends another session with a reason', async () => {
     await signIn('pm'); await stepUpDone();
     const seen: (string | null)[] = [];
-    server.events.on('request:start', ({ request }) => { if (request.url.includes('/sessions/active')) seen.push(request.headers.get('X-PMIS-Live')); });
+    server.events.on('request:start', ({ request }) => { if (request.url.includes('/sessions/active')) seen.push(request.headers.get('X-Sham-Live')); });
     const u = userEvent.setup();
     renderApp(<OnlineNow />);
     const own = await screen.findByTestId('session-own');
@@ -355,6 +355,22 @@ describe('delegation targets', () => {
     expect(row).toHaveTextContent('Role');
     expect(row).toHaveTextContent('1 region');
     expect(row).toHaveTextContent('may re-delegate');
+  });
+
+  it('a full delegation limited to modules: the picker shows with Full, and the row lists the module', async () => {
+    await signIn('pm'); await stepUpDone();
+    const u = userEvent.setup();
+    renderApp(<Delegation />);
+    await u.click(await screen.findByTestId('deleg-new'));
+    expect(screen.queryByTestId('deleg-modules')).toBeNull();
+    await u.click(screen.getByTestId('deleg-kind-role'));
+    await waitFor(() => expect(within(screen.getByTestId('deleg-target')).getAllByRole('option').length).toBeGreaterThan(2));
+    await u.selectOptions(screen.getByTestId('deleg-target'), within(screen.getByTestId('deleg-target')).getAllByRole('option')[1] as HTMLOptionElement);
+    await u.click(screen.getByTestId('deleg-scope-full'));
+    await u.click(await screen.findByTestId('deleg-module-sites'));
+    await reasonAndSave(u, 'delegation-dialog', 'Cover for sites only');
+    const row = await screen.findByTestId(/^deleg-row-/);
+    expect(row).toHaveTextContent('sites');
   });
 
   it('refuses giving both, or neither, target shape', async () => {
@@ -525,7 +541,9 @@ describe('weight sets', () => {
     const u = userEvent.setup();
     settings('weights');
     await u.click(await screen.findByTestId('weights-create-draft'));
-    expect(within(screen.getByTestId('weights-base')).getByText(/v2/)).toBeInTheDocument();
+    await u.click(screen.getByTestId('weights-base'));
+    expect(await screen.findByTestId('weights-base-panel')).toHaveTextContent(/v2/);
+    await u.keyboard('{Escape}');
     await reasonAndSave(u, 'weights-create-dialog', 'Shift 1 point to CW');
     await setNum(u, 'weights-weight-a3', '6');
     expect(await screen.findByTestId('weights-sum-activities')).toHaveTextContent('101%');
