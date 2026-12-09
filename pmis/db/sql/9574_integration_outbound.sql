@@ -142,6 +142,10 @@ CREATE OR REPLACE FUNCTION public.integration_outbound_mark(p_id uuid, p_ok bool
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v public.integration_deliveries%ROWTYPE; r jsonb; maxa int; base int; expo boolean; jit boolean; delay int;
 BEGIN
+  -- signed job context (the 9485/4296 shape): the integration_send job is the only caller.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_send' THEN
+    RAISE EXCEPTION 'permission denied: integration_outbound_mark runs only as the signed integration_send job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO v FROM public.integration_deliveries WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
   IF p_ok THEN

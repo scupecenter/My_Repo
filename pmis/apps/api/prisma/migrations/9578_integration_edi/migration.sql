@@ -129,6 +129,7 @@ CREATE OR REPLACE FUNCTION public.integration_attachment_log(p_link uuid, p_reco
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE l public.integration_links%ROWTYPE; nid uuid;
 BEGIN
+  -- grant-gate: internal. Logs one attachment link for the gated EDI doors of 9578; no screen door calls it.
   SELECT * INTO l FROM public.integration_links WHERE id = p_link AND archived_at IS NULL;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF NOT coalesce((l.attach ->> 'enabled')::boolean, false) THEN

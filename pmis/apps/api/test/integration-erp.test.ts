@@ -148,7 +148,11 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     // outbound: fanout needs a live enabled link covering the register; the envelope carries the delivery id and masks
     await db.query(`UPDATE integration_links SET mask_list = $2::jsonb WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
     const obRow = (await db.query(`SELECT id FROM integration_outbox WHERE record_id = $1 LIMIT 1`, [draftId])).rows[0];
+    // the automation internals answer only their signed jobs (the 9485/4296 shape)
+    await fails(() => db.query(`SELECT integration_outbound_fanout($1::bigint)`, [obRow.id]));
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
     const fanned = (await db.query(`SELECT integration_outbound_fanout($1::bigint) AS n`, [obRow.id])).rows[0].n as number;
+    await beginAs(db, adminId);
     expect(fanned).toBe(1);
     const del = (await db.query(`SELECT id, payload FROM integration_deliveries WHERE outbox_id = $1`, [obRow.id])).rows[0] as J;
     expect(del.payload.delivery_id).toBe(del.id);
@@ -156,7 +160,10 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     // mark: retries until the policy cap, then dead; the admin requeue puts it back
     await db.query(`UPDATE integration_links SET retry = '{"max_attempts": 1, "backoff": "fixed", "base_seconds": 60, "jitter": false}'::jsonb WHERE id = $1::uuid`, [linkId]);
     await db.query(`UPDATE integration_deliveries SET attempts = 1 WHERE id = $1::uuid`, [del.id]);
+    await fails(() => db.query(`SELECT integration_outbound_mark($1::uuid, false, 500, 'boom')`, [del.id]));
+    await beginAs(db, adminId, { jobName: 'integration_send' });
     await db.query(`SELECT integration_outbound_mark($1::uuid, false, 500, 'boom')`, [del.id]);
+    await beginAs(db, adminId);
     expect((await db.query(`SELECT status FROM integration_deliveries WHERE id = $1::uuid`, [del.id])).rows[0].status).toBe('dead');
     await db.query(`SELECT admin_integration_requeue($1::uuid, 'test requeue')`, [del.id]);
     const rq = (await db.query(`SELECT status, requeues FROM integration_deliveries WHERE id = $1::uuid`, [del.id])).rows[0] as J;
@@ -173,7 +180,10 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
 
     // runs and rollback: queue, claim, and a rollback cancels the pending work of the batch
     const run = (await db.query(`SELECT admin_integration_run_now($1::uuid, 'push', 'test run') AS j`, [linkId])).rows[0].j as J;
+    await fails(() => db.query(`SELECT id::text FROM integration_run_claim(5)`));
+    await beginAs(db, adminId, { jobName: 'integration_tick' });
     const claimed = (await db.query(`SELECT id::text FROM integration_run_claim(5)`)).rows;
+    await beginAs(db, adminId);
     expect(claimed.some((x) => x.id === run.id)).toBe(true);
     const rb = (await db.query(`SELECT admin_integration_rollback($1::uuid, 'test rollback') AS j`, [run.id])).rows[0].j as J;
     expect(rb.status).toBe('rolled_back');
@@ -190,6 +200,10 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     expect(Array.isArray(jn.entries)).toBe(true);
     const hl = (await db.query(`SELECT integration_link_health_json($1::uuid) AS j`, [linkId])).rows[0].j as J;
     expect(hl).toMatchObject({ link_id: linkId, code: 'test-erp' });
+
+    // the tick-internal doors answer only the signed integration_tick job
+    await fails(() => db.query(`SELECT integration_schedule_due()`));
+    await fails(() => db.query(`SELECT integration_dlq_requeue_due()`));
 
     // the scheduler tick is a no-op while the global scheduler switch is off
     const tick = (await db.query(`SELECT integration_tick() AS j`)).rows[0].j as J;

@@ -17,6 +17,10 @@ ALTER TABLE public.integration_deliveries ADD COLUMN IF NOT EXISTS requeues inte
 CREATE OR REPLACE FUNCTION public.integration_run_claim(p_limit integer) RETURNS TABLE (id uuid, link_id uuid, kind text, batch_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- signed job context (the 9485/4296 shape): the integration_tick job is the only caller.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_tick' THEN
+    RAISE EXCEPTION 'permission denied: integration_run_claim runs only as the signed integration_tick job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN QUERY
   WITH due AS (
     SELECT r.id FROM public.integration_runs r JOIN public.integration_links l ON l.id = r.link_id
@@ -49,6 +53,10 @@ CREATE OR REPLACE FUNCTION public.integration_schedule_due() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE l record; n int := 0; every int; k text;
 BEGIN
+  -- signed job context (the 9485/4296 shape): the integration_tick job is the only caller.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_tick' THEN
+    RAISE EXCEPTION 'permission denied: integration_schedule_due runs only as the signed integration_tick job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   FOR l IN SELECT * FROM public.integration_links WHERE enabled AND archived_at IS NULL AND schedule ? 'every_minutes' LOOP
     every := greatest(coalesce((l.schedule ->> 'every_minutes')::int, 0), 5);
     k := coalesce(l.schedule ->> 'kind', 'pull');
@@ -67,6 +75,10 @@ CREATE OR REPLACE FUNCTION public.integration_dlq_requeue_due() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE l record; n int := 0; c int; hrs int; cap int;
 BEGIN
+  -- signed job context (the 9485/4296 shape): the integration_tick job is the only caller.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_tick' THEN
+    RAISE EXCEPTION 'permission denied: integration_dlq_requeue_due runs only as the signed integration_tick job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   FOR l IN SELECT * FROM public.integration_links WHERE enabled AND archived_at IS NULL
       AND coalesce(dlq ->> 'requeue', 'never') <> 'never' LOOP
     hrs := greatest(coalesce((l.dlq ->> 'interval_hours')::int, 24), 1);
