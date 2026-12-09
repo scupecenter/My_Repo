@@ -7,6 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { parseIfMatch } from '../common/etag';
 import { IdempotencyService } from '../common/idempotency.service';
+import { mapDbError, pgInfo } from '../common/db-errors';
 import { problems, ProblemException } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -42,6 +43,7 @@ const ruleSchema = z.object({
 const draftSchema = z.object({ reason }).strict();
 const patchSchema = z.object({ reason, rules: z.array(ruleSchema).min(1).max(500) }).strict();
 const noSlaSchema = z.object({ no_sla: z.boolean(), reason }).strict();
+const repointSchema = z.object({ from_rule_id: uuidSchema, to_rule_id: uuidSchema, reason }).strict();
 const taskCodeSchema = z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/, 'Not a task code.');
 const previewSchema = z.object({ effective_date: isoDate }).strict();
 const publishSchema = z.object({ effective_date: isoDate, reason, apply_to_open_tasks: z.boolean().default(false) }).strict();
@@ -259,6 +261,28 @@ export class SlaService {
     const code = parse(taskCodeSchema, taskCode);
     const r = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT admin_task_sla_none(${code}::text, ${b.no_sla}::boolean, ${b.reason}::text) AS r`);
     return r[0]!.r;
+  }
+
+  /** POST /settings/sla-rules/repoint: open (not approved) tasks move from one rule to another version of the same task definition.
+   *  The door admin_repoint_sla (migration 0005) owns the change: sla_rules edit, a ceiling on the delegated regions of the affected
+   *  tasks, a reason, an audit row sla_repoint. */
+  async repoint(auth: AuthContext, raw: unknown): Promise<{ moved: number }> {
+    void auth;
+    await this.access.requireAdmin('sla_rules', 'edit');
+    const b = parse(repointSchema, raw);
+    if (b.from_rule_id === b.to_rule_id) throw problems.validation([{ path: '/to_rule_id', code: 'invalid', message: 'Pick a different rule.' }]);
+    try {
+      const r = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT admin_repoint_sla(${b.from_rule_id}::uuid, ${b.to_rule_id}::uuid, ${b.reason}::text) AS n`);
+      return { moved: r[0]!.n };
+    } catch (e) {
+      const mapped = mapDbError(e);
+      if (mapped) throw mapped;
+      const info = pgInfo(e);
+      if (info && /both rules must exist and belong to the same task definition/.test(info.message)) {
+        throw problems.validation([{ path: '/to_rule_id', code: 'invalid', message: 'Both rules must exist and belong to the same task.' }]);
+      }
+      throw e;
+    }
   }
 
   /** POST /settings/sla-rule-sets/{id}/preview */

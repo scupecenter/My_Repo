@@ -15,6 +15,12 @@ export class SlaController {
     return this.sla.rules(auth, q);
   }
 
+  /** Re-point: the open tasks of one rule move to another version of the same task definition (door admin_repoint_sla of 0005). */
+  @Post('sla-rules/repoint')
+  repoint(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.sla.repoint(auth, body);
+  }
+
   /** 0170: every task with its SLA status (set, no SLA by choice, not decided). */
   @Get('sla-tasks')
   tasks(@Auth() auth: AuthContext) {
