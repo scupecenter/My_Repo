@@ -1,4 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +40,45 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
   const listName = (codeOf: string | null) => { const l = lists.find((x) => x.code === codeOf); return l ? (ar && l.name_ar ? l.name_ar : l.name_en) : codeOf; };
   const forbidden = q.error instanceof ApiError && q.error.status === 403;
 
+  const scCols: StdCol<(typeof mine)[number]>[] = [
+    { id: 'col', label: t('studio.columns.col'), w: 80, pinned: true, card: 'title', text: (col) => col.letter, cell: (col) => (
+<div data-testid={`studio-col-letter-${col.letter}`}>
+{col.letter}
+</div>) },
+    { id: 'name', label: t('studio.columns.name'), w: 260, card: 'line', text: (col) => colName(col, ar), cell: (col) => (
+<>
+<span data-testid={`studio-col-name-${col.letter}`}>{colName(col, ar)}</span>
+                      <span className="ms-2 inline-flex flex-wrap gap-1 align-middle">
+                        {col.is_protected && <span className="chip bg-lockBg text-lockInk" title={col.protected_reason ?? undefined} data-testid={`studio-col-protected-${col.letter}`}>{t('studio.columns.protected')}</span>}
+                        {col.is_added && <span className="chip bg-hover text-ink">{t('studio.columns.added')}</span>}
+                      </span>
+                      <div className="text-xs text-mute" dir="ltr">{col.source.input_label ?? col.source.field_key}</div>
+</>) },
+    { id: 'type', label: t('studio.columns.type'), w: 130, card: 'line', text: (col) => t(`studio.columns.type_${col.value_type}`), cell: (col) => (
+<div data-testid={`studio-col-type-${col.letter}`}>
+{t(`studio.columns.type_${col.value_type}`)}
+</div>) },
+    { id: 'list', label: t('studio.columns.list'), w: 200, card: 'line', text: (col) => col.value_type === 'list' ? (listName(col.list_catalogue) ?? '') : '', cell: (col) => (
+<div data-testid={`studio-col-list-${col.letter}`}>
+{col.value_type === 'list' ? <>{listName(col.list_catalogue)} <span className="mono text-xs text-mute" dir="ltr">{col.list_catalogue}</span></> : <span className="text-mute">{t('studio.columns.no_list')}</span>}
+</div>) },
+    { id: 'menus', label: t('studio.columns.menus'), w: 260, card: 'line', text: (col) => col.sections.map((s) => t(`studio.columns.menu_${s}`)).join(' '), cell: (col) => (
+<div data-testid={`studio-col-menus-${col.letter}`}>
+<span className="flex flex-wrap gap-1">
+                        {col.sections.includes('status') ? <span className="chip bg-hover text-ink">{t('studio.columns.protected')}</span>
+                          : col.sections.length === 0 ? <span className="text-mute">{t('studio.columns.no_menus')}</span>
+                            : col.sections.map((s) => <span key={s} className="chip bg-accentSoft text-accentText" data-testid={`studio-col-menu-${col.letter}-${s}`}>{t(`studio.columns.menu_${s}`)}</span>)}
+                      </span>
+</div>) },
+    { id: 'state', label: t('studio.columns.state'), w: 110, card: 'status', text: (col) => t(col.is_active ? 'studio.columns.active' : 'studio.columns.inactive'), cell: (col) => (
+<>
+<span className={`chip ${col.is_active ? 'bg-accentSoft text-accentText' : 'bg-waitBg text-waitInk'}`} data-testid={`studio-col-state-${col.letter}`}>{t(col.is_active ? 'studio.columns.active' : 'studio.columns.inactive')}</span>
+</>) },
+    { id: 'actions', label: '', w: 200, card: 'line', action: true, text: () => '', cell: (col) => (
+<>
+<RowActions c={c} col={col} del={details?.[col.ord]?.delete_mode === 'hard'} onDialog={(kind) => setDlg({ kind, col })} />
+</>) },
+  ];
   return (
     <StudioCard title={t('studio.master_cols')} testid="studio-card-master" aside={
       <button type="button" className="btn min-h-11" data-testid="studio-col-add" disabled={!c.canCols} title={!c.canCols ? t('studio.columns.readonly') : undefined} onClick={() => c.addColumn(code)}>
@@ -48,43 +88,8 @@ export function TaskColumnsCard({ c, code }: { c: Ctx; code: string }) {
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-col-error">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && mine.length === 0 && <div className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-mute" data-testid="studio-master-empty">{t('studio.columns.empty')}</div>}
       {mine.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm" aria-label={t('studio.columns.table_aria', { code })} data-testid="studio-col-table">
-            <thead><tr className="text-start text-xs text-mute">
-              {(['col', 'name', 'type', 'list', 'menus', 'state'] as const).map((k) => <th key={k} scope="col" className="p-2 text-start font-semibold">{t(`studio.columns.${k}`)}</th>)}
-              <th scope="col" className="p-2"><span className="sr-only">{t('studio.columns.actions')}</span></th>
-            </tr></thead>
-            <tbody>
-              {mine.map((col) => {
-                const letter = col.letter;
-                return (
-                  <tr key={col.ord} className={`border-t border-line align-top ${col.is_active ? '' : 'opacity-70'}`} data-testid={`studio-col-row-${letter}`} data-ord={col.ord} data-active={col.is_active}>
-                    <td className="p-2 font-mono" dir="ltr" data-testid={`studio-col-letter-${letter}`}>{letter}</td>
-                    <td className="p-2">
-                      <span data-testid={`studio-col-name-${letter}`}>{colName(col, ar)}</span>
-                      <span className="ms-2 inline-flex flex-wrap gap-1 align-middle">
-                        {col.is_protected && <span className="chip bg-lockBg text-lockInk" title={col.protected_reason ?? undefined} data-testid={`studio-col-protected-${letter}`}>{t('studio.columns.protected')}</span>}
-                        {col.is_added && <span className="chip bg-hover text-ink">{t('studio.columns.added')}</span>}
-                      </span>
-                      <div className="text-xs text-mute" dir="ltr">{col.source.input_label ?? col.source.field_key}</div>
-                    </td>
-                    <td className="p-2" data-testid={`studio-col-type-${letter}`}>{t(`studio.columns.type_${col.value_type}`)}</td>
-                    <td className="p-2" data-testid={`studio-col-list-${letter}`}>{col.value_type === 'list' ? <>{listName(col.list_catalogue)} <span className="mono text-xs text-mute" dir="ltr">{col.list_catalogue}</span></> : <span className="text-mute">{t('studio.columns.no_list')}</span>}</td>
-                    <td className="p-2" data-testid={`studio-col-menus-${letter}`}>
-                      <span className="flex flex-wrap gap-1">
-                        {col.sections.includes('status') ? <span className="chip bg-hover text-ink">{t('studio.columns.protected')}</span>
-                          : col.sections.length === 0 ? <span className="text-mute">{t('studio.columns.no_menus')}</span>
-                            : col.sections.map((s) => <span key={s} className="chip bg-accentSoft text-accentText" data-testid={`studio-col-menu-${letter}-${s}`}>{t(`studio.columns.menu_${s}`)}</span>)}
-                      </span>
-                    </td>
-                    <td className="p-2"><span className={`chip ${col.is_active ? 'bg-accentSoft text-accentText' : 'bg-waitBg text-waitInk'}`} data-testid={`studio-col-state-${letter}`}>{t(col.is_active ? 'studio.columns.active' : 'studio.columns.inactive')}</span></td>
-                    <td className="p-2 text-end"><RowActions c={c} col={col} del={details?.[col.ord]?.delete_mode === 'hard'} onDialog={(kind) => setDlg({ kind, col })} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <StandardTable<(typeof mine)[number]> screen="studio-columns" testid="studio-col-table" ariaLabel={t('studio.columns.table_aria', { code })} cols={scCols} rows={mine} rowId={(col) => String(col.ord)} rowTestId={(col) => `studio-col-row-${col.letter}`} rowAttrs={(col) => ({ 'data-ord': String(col.ord), 'data-active': String(col.is_active) })} noun="items" exportName="studio-columns" />
+
       )}
       <Dialogs c={c} dlg={dlg} onClose={() => setDlg(null)} />
     </StudioCard>

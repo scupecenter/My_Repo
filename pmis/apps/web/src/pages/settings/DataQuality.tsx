@@ -5,10 +5,23 @@ import { DQ_CHECKS, DQ_FIELDS, useDataQualityReport, useDataQualitySettings, use
 import { useRegions } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
+type DqRow = Record<string, unknown> & { __i: number };
+
+/** One findings table of a check (D3): the columns are derived from the keys the check returns, so a new finding field shows up without a screen change. */
+function DqTable({ check, rows, openSite }: { check: string; rows: Record<string, unknown>[]; openSite: string }) {
+  const data: DqRow[] = rows.map((r, i) => ({ ...r, __i: i }));
+  const keys = [...new Set(data.flatMap((r) => Object.keys(r).filter((k) => k !== '__i' && (!k.endsWith('_id') || k === 'region_id'))))];
+  const cols: StdCol<DqRow>[] = keys.map((k) => ({ id: k, label: k, w: 140, multi: true, text: (r) => cell(r[k]), cell: (r) => <span className="mono">{cell(r[k])}</span> }));
+  if (data.some((r) => typeof r.site_id === 'string'))
+    cols.push({ id: 'site', label: '', w: 90, action: true, text: () => '', cell: (r) => (typeof r.site_id === 'string' ? <Link className="text-accentText underline" to={`/sites/${r.site_id}`}>{openSite}</Link> : null) });
+  return <StandardTable screen={`dq-${check}`} testid={`dq-table-${check}`} cols={cols} rows={data} rowId={(r) => String(r.__i)} rowTestId={() => `dq-row-${check}`} noun="items" exportName={`data-quality-${check}`} />;
+}
+
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));
 
 /**
@@ -25,7 +38,7 @@ export function DataQualityScreen() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   const rep = useDataQualityReport(check, region, !!q.data?.enabled);
-  if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" variant="table" />;
   const cur = q.data;
   const base: Draft = { enabled: cur.enabled, checks: cur.checks, required_site_fields: cur.required_site_fields, max_rows: cur.max_rows };
   const v = draft ?? base;
@@ -71,20 +84,14 @@ export function DataQualityScreen() {
               <option value="">{t('dq.all_regions')}</option>{regs.map((r) => <option key={r.id} value={String(r.id)}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></label>
         </div>
         {!cur.enabled ? <p className="text-sm text-mute" data-testid="dq-off">{t('dq.off')}</p>
-          : !rep.data ? <QueryFallback queries={[rep]} testid="dq-report-loading" />
+          : !rep.data ? <QueryFallback queries={[rep]} testid="dq-report-loading" variant="table" />
           : rep.data.checks.length === 0 ? <p className="text-sm text-mute">{t('dq.none_on')}</p>
           : rep.data.checks.map((c) => (
             <div key={c.check} data-testid={`dq-result-${c.check}`}>
               <h3 className="text-sm font-semibold">{t(`dq.check_${c.check}`)} <span className="chip bg-accentSoft text-accentText" data-testid={`dq-count-${c.check}`}>{c.count}</span></h3>
               <p className="text-xs text-mute">{t(`dq.check_${c.check}_help`)}</p>
               {c.count === 0 ? <p className="text-sm text-mute">{t('dq.clean')}</p> : (
-                <div className="overflow-x-auto"><table className="mt-1 w-full text-sm"><tbody>
-                  {c.rows.map((r, i) => (
-                    <tr key={i} className="border-t border-line" data-testid={`dq-row-${c.check}`}>
-                      {Object.entries(r).filter(([k]) => !k.endsWith('_id') || k === 'region_id').map(([k, val]) => <td key={k} className="p-1"><span className="text-xs text-mute">{k}</span> <span className="mono">{cell(val)}</span></td>)}
-                      {typeof r.site_id === 'string' && <td className="p-1"><Link className="text-accentText underline" to={`/sites/${r.site_id}`}>{t('dq.open_site')}</Link></td>}
-                    </tr>))}
-                </tbody></table></div>)}
+                <DqTable check={c.check} rows={c.rows} openSite={t('dq.open_site')} />)}
               {c.truncated && <p className="text-xs text-mute" data-testid={`dq-more-${c.check}`}>{t('dq.truncated', { n: rep.data?.max_rows })}</p>}
             </div>))}
       </section>

@@ -25,7 +25,8 @@ describe('Settings, Matrix coverage', () => {
     expect(screen.getByTestId('mc-row-gecol-2-L1')).toBeInTheDocument();
     expect(screen.getByTestId('no-grants-badge')).toHaveTextContent('invoices (Invoices)');
     expect(screen.getByTestId('mc-open-matrix')).toHaveAttribute('href', '/admin/matrix');
-    expect(screen.getByTestId('page-matrix-coverage').querySelectorAll('button')).toHaveLength(0);
+    // the table's own toolbar (columns, export) is the only set of buttons; none changes data
+    expect([...screen.getByTestId('page-matrix-coverage').querySelectorAll('button')].filter((b) => !screen.getByTestId('mc-table').contains(b))).toHaveLength(0);
   });
 
   it('is in Arabic too', async () => {
