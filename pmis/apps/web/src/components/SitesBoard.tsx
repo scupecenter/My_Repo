@@ -8,6 +8,7 @@ import { useRegions } from '@/api/sites';
 import { api } from '@/api/client';
 import type { SiteTasks, TaskDetail } from '@/api/types';
 import { BoardGrid } from './Board';
+import { DragGrip } from './TextSelection';
 import type { CardSize } from '@/lib/tablePrefs';
 import { intentFor } from './TasksBoard';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
@@ -30,6 +31,7 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
   const pad = size === 'sm' ? 'p-1 text-xs' : size === 'lg' ? 'p-3 text-base' : 'p-2 text-sm';
   return (
     <div draggable data-ctx data-swipe data-ctx-link={`/sites/${c.id}`} onDragStart={(e) => { e.dataTransfer.setData('text/plain', JSON.stringify({ id: c.id, column })); e.dataTransfer.effectAllowed = 'move'; }}>
+    <DragGrip className="float-end m-1" />
     <Link to={`/sites/${c.id}`} data-ctx-open data-testid={`board-site-${c.site_code}`} data-ageing={c.ageing_wd}
         className={`block rounded-md border border-line bg-card ${pad} hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
         aria-label={t('board.site_card', { code: c.site_code, name, days: c.ageing_wd })}>
