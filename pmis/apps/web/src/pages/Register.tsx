@@ -464,7 +464,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const lockRec = useRecordLock(key);
   const lockCol = useColumnLock(key);
   const voidRec = useRecordOp(key);
-  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
+  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void" | "reject">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
   const [frOpen, setFrOpen] = useState(false); // N-058
@@ -478,11 +478,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const x = def.fields.find((c) => c.code === code);
     return x ? fieldLabel(x, i18n.language) : code;
   };
-  const runBulk = async (kind: "lock" | "unlock" | "void", reason: string) => {
+  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
     const rows = real.filter((r) => picked.has(r.id));
     const eligible = (r: RegisterRecord) =>
-      kind === "void"
-        ? !!r.allowed_actions?.includes("void")
+      kind === "void" || kind === "reject"
+        ? !!r.allowed_actions?.includes(kind)
         : (kind === "lock") !== !!r.locked;
     let done = 0;
     const notDone: string[] = [];
@@ -492,8 +492,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         continue;
       }
       try {
-        if (kind === "void")
-          await voidRec.mutateAsync({ record: r, op: "void", note: reason });
+        if (kind === "void" || kind === "reject")
+          await voidRec.mutateAsync({ record: r, op: kind, note: reason });
         else
           await lockRec.mutateAsync({
             record: r,
@@ -509,6 +509,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (notDone.length)
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
+  };
+  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
+  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
+  const runBulkDecide = async (kind: "submit" | "approve") => {
+    const rows = real.filter((r) => picked.has(r.id));
+    let done = 0;
+    const notDone: string[] = [];
+    for (const r of rows) {
+      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
+      if (!op) {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+        continue;
+      }
+      try {
+        await voidRec.mutateAsync({ record: r, op });
+        done += 1;
+      } catch {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+      }
+    }
+    toast(t("registers.bulk_result", { done, refused: notDone.length }));
+    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
   };
   const startCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
@@ -1459,6 +1481,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             onSelectAll={() => void selectAllMatching()}
             selectAllBusy={selectingAll}
           >
+            <button type="button" className="btn" data-testid="register-bulk-submit" onClick={() => void runBulkDecide("submit")}>
+              {t("registers.submit_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-approve" onClick={() => void runBulkDecide("approve")}>
+              {t("registers.approve_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-reject" onClick={() => setBulk("reject")}>
+              {t("registers.reject_selected")}
+            </button>
             <button
               type="button"
               className="btn"
