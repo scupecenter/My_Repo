@@ -21,7 +21,7 @@ export interface OutgoingMail {
   kind?: string;
   /** Message-ID without the angle brackets; generated when absent. */
   messageId?: string;
-  /** One file (m166, migration 1114): the mail becomes multipart/mixed, the text first, the file as a base64 part. */
+  /** One file (m166, migration 0903): the mail becomes multipart/mixed, the text first, the file as a base64 part. */
   attachment?: { filename: string; mime: string; content: Buffer };
 }
 

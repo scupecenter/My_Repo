@@ -31,7 +31,7 @@ interface Option { id: string; name: string; role: string | null; email: string;
 interface Built { subject: string; body: string; file?: { filename: string; buffer: Buffer; source: 'generated' | 'upload' } }
 
 /**
- * m166 (migration 1113, contract 0.15.1113): send a report to the contacts of a company. Reuses: company_contacts (recipients, by id only), the mail door with the
+ * m166 (migration 0903, contract 0.15.903): send a report to the contacts of a company. Reuses: company_contacts (recipients, by id only), the mail door with the
  * Mail policy (kind report_company_contact, refused as an outside address unless the owner sets that kind to internal_external), the guarded setting pattern of
  * mail.policy, the audit log. The switch is off by default. The mail is plain text (the mail door carries no attachment): a summary of the report, built here from
  * what the sender can already read. Who may send (view and edit of Contractors, or System Admin), the switch, the recipients and the audit are decided by the database.

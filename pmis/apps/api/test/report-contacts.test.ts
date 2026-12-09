@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * m166 (migration 1113): reports to company contacts. The switch is off by default; both the switch and the Mail policy must allow a send; recipients are
+ * m166 (migration 0903): reports to company contacts. The switch is off by default; both the switch and the Mail policy must allow a send; recipients are
  * active contacts of the company chosen by id; the right is the view and edit of Contractors (or System Admin); every send is audited.
  */
 let app: NestExpressApplication;
@@ -115,7 +115,7 @@ describe('reports to company contacts', () => {
     expect(r.rows.map((x) => x.kind)).toContain('report_company_contact');
   });
 
-  // ---- migration 1114: files on the mail and their options
+  // ---- migration 0903: files on the mail and their options
   it('attachments are off by default and the options are validated (range, closed type list, executables, at least one form)', async () => {
     await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": true, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
     const cur = await admin.api.call('get', '/settings/report-contacts');

@@ -7,7 +7,7 @@ import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 
 /**
- * m166 (migration 1113): send the text of a report to the company's own contacts. Shown only while the switch is on, the report is allowed, the viewer has the right and the
+ * m166 (migration 0903): send the text of a report to the company's own contacts. Shown only while the switch is on, the report is allowed, the viewer has the right and the
  * company has an active contact with an email. Step 1 picks the contacts, step 2 shows the exact text and the addresses and sends only on the explicit confirm.
  */
 export function SendReportToContact({ partyId, report }: { partyId: string; report: string }) {

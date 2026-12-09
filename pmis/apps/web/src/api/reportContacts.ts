@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, postBlob } from './client';
 
 type S = import('./schema').components['schemas'];
-/** m166 (migration 1113, contract 0.15.1113): reports to company contacts. The switch is off by default. */
+/** m166 (migration 0903, contract 0.15.903): reports to company contacts. The switch is off by default. */
 export type ReportContactsSetting = S['ReportContactsSetting'];
 export type ReportContactOptions = S['ReportContactOptions'];
 export type ReportContactPreview = S['ReportContactPreview'];

@@ -9,7 +9,7 @@ import { ReportContactsService, type UploadedBlob } from './report-contacts.serv
 
 const fileUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 + 1024, files: 1, fields: 8, parts: 10 } });
 
-/** m166 (migration 1113): reports to company contacts. See docs/plans/specs/m166-reports-to-company-contacts.md. */
+/** m166 (migration 0903): reports to company contacts. See docs/plans/specs/m166-reports-to-company-contacts.md. */
 @Controller()
 export class ReportContactsController {
   constructor(private readonly svc: ReportContactsService) {}

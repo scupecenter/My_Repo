@@ -12,7 +12,7 @@ const d0kb = (d: Draft | null, cur: number) => d?.max_attachment_kb ?? cur;
 const d0 = (d: Draft | null, base: Draft) => d ?? base;
 
 /**
- * Settings, Mail (migration 1113, contract 0.15.1113): reports to company contacts. A switch, off by default, and the list of reports that may be sent to a company's own contacts.
+ * Settings, Mail (migration 0903, contract 0.15.903): reports to company contacts. A switch, off by default, and the list of reports that may be sent to a company's own contacts.
  * System Admin only; saving needs a reason and step-up. The mail policy stays the second lock: this kind of mail always goes to outside addresses.
  */
 export function ReportContactsSettings() {

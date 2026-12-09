@@ -1,6 +1,6 @@
 # Spec: reports to company contacts (m166)
 
-Contract 0.15.1113, migration 1113.
+Contract 0.15.903, migration 0903.
 
 ## Decisions
 - Text summary by mail (no PDF, no attachment): the mail door carries subject and body only.
@@ -9,7 +9,7 @@ Contract 0.15.1113, migration 1113.
 - Recipients are only the active contacts of that company with an email. No typed addresses.
 - The mail policy stays the second lock: the kind always counts as external.
 
-## Part 2: files (migration 1114)
+## Part 2: files (migration 0903)
 - Any file type from a closed catalogue, as Settings options, off by default: allowed types, size cap (100 to 10240 KB), sender upload, executables (separate switch, off).
 - Generated PDF for the company score; sender upload for any allowed type. One file per mail.
 - New outbound channel only: no change to any role, row-level rule or grant. The new table has no application grant.

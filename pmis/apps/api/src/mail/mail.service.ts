@@ -152,7 +152,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** The stored file of a mail (m166, migration 1114), if it has one. */
+  /** The stored file of a mail (m166, migration 0903), if it has one. */
   private async attachmentOf(id: string): Promise<{ filename: string; mime: string; content: Buffer } | undefined> {
     const rows = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('mail_send'));

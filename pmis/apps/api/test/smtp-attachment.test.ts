@@ -4,7 +4,7 @@ import { SmtpError, buildMessage } from '../src/mail/smtp';
 const cfg = { fromHeader: 'Workspace <noreply@example.test>', fromAddress: 'noreply@example.test' };
 const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(300, 7), Buffer.from('\n%%EOF\n')]);
 
-describe('buildMessage with one attachment (m166, migration 1114)', () => {
+describe('buildMessage with one attachment (m166, migration 0903)', () => {
   it('a mail without a file stays a single text/plain part', () => {
     const { data } = buildMessage(cfg, { to: 'a@example.test', subject: 'Hi', text: 'Hello' });
     expect(data).toContain('Content-Type: text/plain; charset=UTF-8');

@@ -3431,7 +3431,7 @@ export const settingsHandlers = [
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
-  // ------------------------------------------------------------------ 1113: reports to company contacts (off by default; System Admin saves the setting)
+  // ------------------------------------------------------------------ 0903: reports to company contacts (off by default; System Admin saves the setting)
   http.get(`${B}/settings/report-contacts`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json(rcJson(), tag(RC.version));

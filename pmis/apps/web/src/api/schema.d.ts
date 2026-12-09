@@ -19183,12 +19183,12 @@ export interface paths {
         };
         /**
          * The setting for reports to company contacts (m166)
-         * @description 0.15.1113. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.
+         * @description 0.15.903. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.
          */
         get: operations["getReportContactsSetting"];
         /**
          * Save the setting (System Admin, step-up, reason, If-Match, audited)
-         * @description 0.15.1113. Field errors (422 `validation_failed`): `/enabled`, `/reports[/i]` (`unknown_report`, `duplicate`), `unknown_key`. Audited as `report_contacts_update`.
+         * @description 0.15.903. Field errors (422 `validation_failed`): `/enabled`, `/reports[/i]` (`unknown_report`, `duplicate`), `unknown_key`. Audited as `report_contacts_update`.
          */
         put: operations["setReportContactsSetting"];
         post?: never;
@@ -19207,7 +19207,7 @@ export interface paths {
         };
         /**
          * The contacts of a company that can receive a report (m166)
-         * @description 0.15.1113. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.
+         * @description 0.15.903. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.
          */
         get: operations["listReportContactOptions"];
         put?: never;
@@ -19229,7 +19229,7 @@ export interface paths {
         put?: never;
         /**
          * The exact text and addresses a send would use (sends nothing)
-         * @description 0.15.1113. 409 `feature_off` while the switch is off; 422 `not_allowed` for a report that is not listed in the setting, `contact_not_allowed` for a contact that is not an active contact of the company with an email.
+         * @description 0.15.903. 409 `feature_off` while the switch is off; 422 `not_allowed` for a report that is not listed in the setting, `contact_not_allowed` for a contact that is not an active contact of the company with an email.
          */
         post: operations["previewReportToContacts"];
         delete?: never;
@@ -19249,7 +19249,7 @@ export interface paths {
         put?: never;
         /**
          * The PDF a send would attach (sends nothing)
-         * @description 0.15.1114. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.
+         * @description 0.15.903. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.
          */
         post: operations["previewReportFileToContacts"];
         delete?: never;
@@ -19269,8 +19269,8 @@ export interface paths {
         put?: never;
         /**
          * Send a report to contacts of a company
-         * @description 0.15.1113. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
-         *     One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.1114) one file is attached, checked against the Settings.
+         * @description 0.15.903. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
+         *     One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.903) one file is attached, checked against the Settings.
          */
         post: operations["sendReportToContacts"];
         delete?: never;
@@ -29598,7 +29598,7 @@ export interface components {
                 };
             };
         };
-        /** @description 0.15.1113. The setting `reports.company_contacts`. */
+        /** @description 0.15.903. The setting `reports.company_contacts`. */
         ReportContactsSetting: {
             enabled: boolean;
             reports: string[];
