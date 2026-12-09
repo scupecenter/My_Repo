@@ -582,9 +582,10 @@
     "tools_equipment": "الأدوات والمعدات",
     "contract_boq": "كميات العقد (BOQ)",
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
+    "fleet_compliance": "امتثال الأسطول والرحلات",
+    "incidents": "الحوادث والأمن",
     "tenders": "العطاءات والمناقصات",
     "acceptance_tests": "اختبارات القبول والتشغيل",
-    "incidents": "الحوادث والأمن",
     "mail": "البريد"
   },
   "toast": {
