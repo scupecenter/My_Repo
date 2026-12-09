@@ -38,6 +38,7 @@
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
+| [field-register-entry.md](field-register-entry.md) | Register entry without a connection in Field mode |
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
@@ -60,6 +61,8 @@
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
+| [inbox-triage.md](inbox-triage.md) | Clear the Inbox fast: Done, Later, grouping, bulk actions and keys |
+| [my-work-bulk.md](my-work-bulk.md) | Change several tasks at once on My Work |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [contractor-hub.md](contractor-hub.md) | See a contractor's orders, teams, score, documents, snags and issues on its company page |
 | [hse-quality-hub.md](hse-quality-hub.md) | See a contractor's quality failures, snags, NCR, incidents, permits and inspections on its company page |
@@ -111,3 +114,4 @@
 | [register-counters.md](register-counters.md) | New since your last visit: register counters |
 | [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
 | [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
+| [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |
