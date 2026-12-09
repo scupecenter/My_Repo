@@ -257,6 +257,8 @@ import { MediaExportService } from './media/media-export.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
+import { Gap2OpsController } from './settings/gap2-ops.controller';
+import { Gap2OpsService } from './settings/gap2-ops.service';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
@@ -380,6 +382,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      Gap2OpsController, // 9121 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -470,6 +473,7 @@ GuestAccessController,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
+      Gap2OpsService, // 9121 (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,
