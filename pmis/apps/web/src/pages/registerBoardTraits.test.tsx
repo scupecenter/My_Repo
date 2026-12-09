@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { dragTo } from '@/test/dnd';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +11,6 @@ const App = () => <Routes><Route path="/registers/:key" element={<RegisterPage /
 const T = 20_000;
 const ENTRY = recId(3);
 const APPROVED = recId(1);
-const dt = () => { const m = new Map<string, string>(); return { setData: (k: string, v: string) => m.set(k, v), getData: (k: string) => m.get(k) ?? '', effectAllowed: '', dropEffect: '' }; };
 
 async function openBoard(u: ReturnType<typeof userEvent.setup>) {
   await signIn('pm');
@@ -29,12 +29,10 @@ describe('Register board and list traits', () => {
     const cols = screen.getAllByTestId(/^board-col-[^c]/).map((e) => e.getAttribute('data-testid')!.replace('board-col-', ''));
     const from = card.closest('[data-testid^="board-cell-"]')!.getAttribute('data-testid')!.split('-')[2];
     const to = cols.find((c) => c !== from)!;
-    const data = dt();
-    fireEvent.dragStart(card, { dataTransfer: data });
     const cell = screen.getAllByTestId(new RegExp(`^board-cell-${to}-`))[0];
-    fireEvent.dragOver(cell, { dataTransfer: data });
-    expect(cell).toHaveAttribute('data-drop');
-    fireEvent.drop(cell, { dataTransfer: data });
+    const release = await dragTo(card, cell, { drop: false });
+    await waitFor(() => expect(cell).toHaveAttribute('data-drop'));
+    await release();
     expect(await screen.findByText(/cannot edit|locked|approval state/i)).toBeInTheDocument();
   }, T);
 
@@ -44,12 +42,10 @@ describe('Register board and list traits', () => {
     const card = await screen.findByTestId(`board-record-${ENTRY}`);
     const from = card.closest('[data-testid^="board-cell-"]')!.getAttribute('data-testid')!.split('-')[2];
     const to = screen.getAllByTestId(/^board-col-[^c]/).map((e) => e.getAttribute('data-testid')!.replace('board-col-', '')).find((c) => c !== from && c !== '')!;
-    const data = dt();
-    fireEvent.dragStart(card, { dataTransfer: data });
     const cell = screen.getAllByTestId(new RegExp(`^board-cell-${to}-`))[0];
-    fireEvent.dragOver(cell, { dataTransfer: data });
-    expect(cell).toHaveAttribute('data-drop', 'ok');
-    fireEvent.drop(cell, { dataTransfer: data });
+    const release = await dragTo(card, cell, { drop: false });
+    await waitFor(() => expect(cell).toHaveAttribute('data-drop', 'ok'));
+    await release();
     expect(await screen.findByText('Status changed.')).toBeInTheDocument();
   }, T);
 

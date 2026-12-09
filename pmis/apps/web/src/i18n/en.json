@@ -9422,6 +9422,7 @@
     "filtered": "Showing only: {{label}}",
     "clear": "Show all"
   },
+
   "advancedOps": {
     "title": "Advanced operations",
     "note": "Approval quorum, vendor SLA penalties and scorecards, document version review, and incident investigation. Every area is off by default and nothing is sent outside the system.",
@@ -9489,6 +9490,14 @@
     "never": "Never changed. Replies are on.",
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
+  },
+  "dnd": {
+    "instructions": "Press M to pick up, the arrow keys to choose where, Enter to drop, Escape to cancel.",
+    "picked": "Picked up {{item}}.",
+    "over": "Over {{zone}}.",
+    "over_none": "Not over a drop place.",
+    "dropped": "Dropped on {{zone}}.",
+    "cancelled": "Move cancelled."
   },
   "schedules": {
     "title": "Schedules",

@@ -1,6 +1,6 @@
 import { hasRiskMatrix } from '@/components/RegisterRiskMatrix';
 import { Lock, PanelRightOpen, CalendarRange } from 'lucide-react';
-import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
@@ -251,8 +251,10 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
         label={(c, l) => `${c.name} · ${l.name}`}
         {...(onMove ? {
           dropHint: (col: string) => { if (!dragging) return null; const why = refusal(dragging, col); return why ? { ok: false, reason: why } : { ok: true }; },
-          onDropTo: (col: string, _ln: string, e: DragEvent) => {
-            const r = records.find((x) => x.id === (e.dataTransfer.getData('text/plain') || dragId));
+          dragId: (r: RegisterRecord) => r.id,
+          onDragId: setDragId,
+          onDropTo: (col: string, _ln: string, id: string) => {
+            const r = records.find((x) => x.id === id);
             setDragId(null);
             if (!r) return;
             const why = refusal(r, col);
@@ -272,7 +274,6 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
           const tt = title(r);
           return (
             <button type="button" onClick={() => onOpen(r.id)} data-testid={`board-record-${r.id}`} data-state={r.state}
-              {...(onMove && field ? { draggable: true, onDragStart: (e: DragEvent) => { e.dataTransfer.setData('text/plain', r.id); e.dataTransfer.effectAllowed = 'move'; setDragId(r.id); }, onDragEnd: () => setDragId(null) } : {})}
               {...(onPreview ? { onKeyDown: (e: KeyboardEvent) => { if (e.key === ' ') { e.preventDefault(); onPreview(r.id); } }, onKeyUp: (e: KeyboardEvent) => { if (e.key === ' ') e.preventDefault(); } } : {})}
               className={`block w-full rounded-md border border-line bg-card ${size === 'sm' ? 'p-1 text-xs' : size === 'lg' ? 'p-3 text-base' : 'p-2 text-sm'} text-start hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
               aria-label={t('regviews.card', { code: r.site_code ?? '', title: tt })}>
