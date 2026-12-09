@@ -96,6 +96,9 @@ BEGIN
     GRANT SELECT ON saved_view_watches TO pmis_app;
     GRANT EXECUTE ON FUNCTION saved_view_watch_set(uuid, integer), saved_view_watches(), saved_view_watch_report(uuid, integer) TO pmis_app;
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON saved_view_watches FROM sham_app;
+  END IF;
 END $$;
 
 -- Data reset coverage (0152): a personal preference (KEEP, with saved_views). data_reset_plan() is patched in place and idempotently.
