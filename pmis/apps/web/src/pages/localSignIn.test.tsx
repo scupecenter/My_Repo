@@ -386,6 +386,7 @@ describe('hybrid mode list', () => {
       'GET /dashboard/alerts-strip',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      'GET /settings/asset-labels-module', 'PUT /settings/asset-labels-module', 'GET /warehouse/asset-lookup', 'GET /warehouse/serials',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.41: Settings, Identity & themes
@@ -397,7 +398,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files', 'DELETE /photo-slots/status-update/:id/files/:fid',
       'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality',
-      'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
+      'GET /warehouse/inbound/sscc-settings', 'PUT /warehouse/inbound/sscc-settings', 'GET /warehouse/inbound/receipts/:id/pallet-labels', 'POST /warehouse/inbound/receipts/:id/pallet-labels', 'GET /warehouse/inbound/receipts/:id/receive-progress', 'GET /warehouse/inbound/receive-worklist', 'GET /warehouse/inbound/pallet-find', 'PUT /warehouse/inbound/pallets/:id/sscc', 'POST /warehouse/inbound/pallets/:id/scans', 'POST /warehouse/inbound/pallets/:id/receive', 'GET /media/settings', 'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
       // contract 0.15.539: the media geotag
       'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
       'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AsBuiltItem, Page, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem } from './types';
+import type { AsBuiltItem, Page, SiteDispatch, StockLevel, StockMovement, WarehouseAssetLookup, WarehouseConfigGaps, WarehouseItem, WarehouseSerial } from './types';
 
 type Row = { id: string; version: number };
 type List<T> = { items: T[] };
@@ -99,5 +99,21 @@ export function useSavePacSettings() {
   return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
     mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
+  });
+}
+
+/** N-128 (contract 0.15.2450): what one scanned code is (an item or a serial); 404 while the Asset QR labels module is OFF. */
+export const useAssetLookup = (code: string) =>
+  useQuery({ queryKey: ['wh-asset-lookup', code], enabled: !!code, retry: false, queryFn: () => api.get<WarehouseAssetLookup>('/warehouse/asset-lookup', { query: { code } }) });
+/** N-128 (0.15.2450): the serial units a counting round works against. */
+export const useWhSerials = (f: { item_id?: string; status?: string; q?: string }, enabled = true) =>
+  useQuery({ queryKey: ['wh-serials', f], enabled, retry: false, queryFn: () => api.get<List<WarehouseSerial>>('/warehouse/serials', { query: { ...f, limit: 1000 } }) });
+/** N-128 (0.15.2450): the adjustment document a counting round finishes with, through the existing movements door (it waits for the normal approval). */
+export type AdjustmentBody = { record_type: 'adj'; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
+export function useAdjustment() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, AdjustmentBody>({
+    mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }

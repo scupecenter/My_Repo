@@ -20,6 +20,7 @@ import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { WhInboundSettingsCard } from './WhInboundSettings';
 import { WhPackingSettingsCard } from './WhPackingSettings';
+import { WhSsccSettingsCard } from './WhSsccSettings';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
 
 type Dlg =
@@ -55,7 +56,7 @@ function RegisterColumnsTabs({ register }: { register: string }) {
         </button>
       </div>
       {tab === 'structure' ? <StructureChangesTab register={register} /> : <RegisterColumnsOf />}
-      {register === 'warehouse' && tab === 'columns' && <><WhInboundSettingsCard /><WhPackingSettingsCard /></>}
+      {register === 'warehouse' && tab === 'columns' && <><WhInboundSettingsCard /><WhPackingSettingsCard /><WhSsccSettingsCard /></>}
     </div>
   );
 }
