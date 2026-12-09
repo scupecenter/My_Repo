@@ -10,7 +10,8 @@
 --      the catalogue), so no data is rewritten.
 --   2. admin_register_create and admin_register_update no longer refuse a custom register because of a count.
 --   3. log_audit_read and sec_log_read lose their 100001-row ceiling.
---   4. Indexes for the sites list and the screens that read every site: a partial index on the active sites by region and code, and one on
+--   4. The LIMIT 20 to 5000 inside 40 SQL read and notify functions go.
+--   5. Indexes for the sites list and the screens that read every site: a partial index on the active sites by region and code, and one on
 --      workflow_version_id (the join the list does for every row).
 -- The function is patched in place from pg_get_functiondef(), never rebuilt from an old copy; each patch raises when it did not apply.
 -- Idempotent: a second run finds nothing to remove. No table is changed, no permission is widened, no grant changes (CREATE OR REPLACE keeps them).
@@ -67,6 +68,62 @@ BEGIN
     IF position(old IN d) = 0 THEN CONTINUE; END IF;
     d := replace(d, old, 'greatest(coalesce(p_limit, 50), 1)');
     IF position('100001' IN d) > 0 THEN RAISE EXCEPTION '%: the 100001 ceiling was not removed', f; END IF;
+    EXECUTE d;
+  END LOOP;
+END $$;
+
+-- Row ceilings inside SQL read and notify functions (LIMIT 20 to 5000): every row is read, every holder is notified. Same signatures, owners and grants
+-- (CREATE OR REPLACE keeps them). Top-N ranking widgets of the dashboard, previews and error samples keep their LIMIT (listed in the PR).
+DO $$
+DECLARE
+  d text;
+  f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'public.access_requests_list(text)',
+    'public.access_review(text)',
+    'public.admin_structure_proposals_json(text,text)',
+    'public.alert_rules_run(date)',
+    'public.api_token_list(boolean)',
+    'public.company_export_rows(text,uuid[])',
+    'public.dashboard_share_list()',
+    'public.data_reset_narrow_options(text)',
+    'public.data_reset_req_json(data_reset_requests)',
+    'public.dismantle_rn_options(uuid,text)',
+    'public.document_review_compare(jsonb)',
+    'public.ent_lock_list(text)',
+    'public.fa_advance_options(uuid)',
+    'public.field_forms_of_site(uuid)',
+    'public.guest_access_list()',
+    'public.intake_submissions_json(uuid)',
+    'public.issue_risk_options()',
+    'public.link_trigger_preview(uuid)',
+    'public.link_trigger_proposals_json(text)',
+    'public.link_triggers_run()',
+    'public.log_activity_report(date)',
+    'public.log_activity_workbook(date)',
+    'public.marketplace_releases_json(text)',
+    'public.marketplace_requests_json(text)',
+    'public.record_related(text,uuid)',
+    'public.recycle_bin_json()',
+    'public.register_link_options(text,text,uuid,text)',
+    'public.site_admin_edits_json(uuid)',
+    'public.table_link_options(text,uuid,boolean,text)',
+    'public.wh_order_options(uuid)',
+    'public.levels_conv_people(text,uuid,jsonb)',
+    'public.levels_conversion_notify(text,uuid)',
+    'public.levels_convert_two(boolean,uuid[])',
+    'public.qc_notify_level(uuid,text,uuid,text,text)',
+    'public.reg_complete(uuid,integer,text,text,boolean)',
+    'public.reg_permit_move(uuid,uuid,uuid,uuid[],text,text)',
+    'public.reg_reject(uuid,integer,text)',
+    'public.site_draft_notify_l2(integer,text,uuid)',
+    'public.wf_open_locked(uuid,text)',
+    'public.wf_reject(uuid,integer,text,jsonb)'] LOOP
+    d := pg_get_functiondef(f::regprocedure);
+    IF d !~ E'\\sLIMIT [0-9]{2,}\\y' THEN CONTINUE; END IF;
+    d := regexp_replace(d, E'\\s+LIMIT [0-9]{2,}\\y', '', 'g');
+    IF d ~ E'\\sLIMIT [0-9]{2,}\\y' THEN RAISE EXCEPTION '%: a LIMIT was not removed', f; END IF;
     EXECUTE d;
   END LOOP;
 END $$;
