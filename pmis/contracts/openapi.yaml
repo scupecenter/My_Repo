@@ -4,6 +4,9 @@ info:
   version: 0.15.9417
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4264 (2026-12-05): FT-03, SAML 2.0 single sign-on (migration 4264, mirror `db/sql/4264_saml_sso.sql`). Additive. Admin doors under `/settings/integrations/saml` (System Admin; reason 3 to 500 characters; If-Match on the saves, 412): `GET /settings/integrations/saml` (the SP row plus every IdP), `PUT /settings/integrations/saml/sp` (`saml_sp_save`: entity id, https ACS URL, enabled), `PUT /settings/integrations/saml/idps/{idp_id}` (`saml_idp_save`; `new` creates, otherwise saves; an empty or missing `certificate` on an update keeps the stored one, a create must bring one), `DELETE /settings/integrations/saml/idps/{idp_id}` (refused 409 while accounts link to it) and `PUT /settings/integrations/saml/users/{user_id}/link` (`saml_allow_link`: an admin allows, or takes back, the first SAML link of one existing account). Public sign-in flow under `/auth/saml`: `GET /auth/saml/providers` (the enabled IdPs, labels only), `GET /auth/saml/metadata` (the SP metadata document, XML), `GET /auth/saml/login/{idp_id}` (302 to the IdP with the AuthnRequest; binds it to the browser with an HttpOnly SameSite=None Secure cookie, 15 minutes) and `POST /auth/saml/acs` (the IdP POSTs the Response as a form field; a SAMLResponse in the query string is never read; sets the session cookie and 302 to the app root; a failed assertion answers the same 401 as local sign-in). JIT provisioning and enforced SSO per IdP. Audited. No role or grant change beyond the new tables.
+    - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
+    - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.9417 (2026-12-08, audit batch 5): two integration doors gain a caller check (migration 9417, mirror `db/sql/9417_integration_doors_gate.sql`, no table, no permission key, no new function): `esign_mark_sent` needs the e-signature integration on and write rights, `sync_event_mark` needs a System Admin with a step-up and marks only a queued outbound event. (`saml_assertion_seen` is already gated to the signed saml_callback job context by 4264.) No endpoint changes.
     - 0.15.9351 (2026-12-08, review batch 4): the OIDC sign-in binds an account by issuer and subject and links an existing account by email only with an admin consent (migration 9351, mirror `db/sql/9351_oidc_identity_binding.sql`). Additive. New columns `users.oidc_issuer` and `users.oidc_link_allowed`; new `PUT` `/settings/sso/users/{user_id}/link` (`allowed`, `reason`; System Admin only, fresh step-up; a System Admin account is never a target; audited `oidc_link_allow`); `oidc_user_upsert` takes the issuer (the callback passes the token's `iss`), signs a bound (issuer, subject) in, links an existing account by its email claim only while `oidc_link_allowed` is true and the account is not bound (the door writes the audit row `oidc_link` itself), and refuses a System Admin account on every branch. The state doors take a signed job context (`oidc_state_create`: `oidc_start`; `oidc_state_load`, `oidc_state_consume`, `oidc_state_finish`, `oidc_user_upsert`: `oidc_callback`). No permission key.
     - 0.15.9348 (2026-12-08, GAP2-05): P-L2, the public SAML surface and the sign-in definer doors (migrations 9128 and 9336, mirrors under `db/sql/`). `GET` `/auth/saml/providers` answers id and label only (the entity id is no longer public); the public SAML answers (providers, metadata, login start) are rate-limited per IP (30/minute). `saml_link_user` keeps the 9336 gate (signed `saml_callback` job context, fresh accepted assertion within 5 minutes); the OIDC doors stay as 9336 left them. An OIDC token without `email_verified: true` is refused for every issuer (the tenant-specific Entra exception is removed). No table, permission key or role. `saml_link_user` moves from `pmis_definer` to `pmis_identity_owner` (4264 left a writer of `users` with a role that may only read it; EXECUTE unchanged) and that role now reads `saml_idps` and `saml_used_assertions` (SELECT); its audit rows (`saml_link`, `saml_provision`) are written by the door itself with the linked account as actor (the ACS has no signed-in actor, the 0009 idm pattern). `auth_session_create` learns the SAML sign-in (4264 added the enum value without the branch, so the ACS could never finish): the proof mirrors the OIDC branch (a fresh consumed assertion of the IdP the account links to, plus the `security.signin_block` pause) and the ACS applies the signing-in user's context before creating the session. `saml_link_user` also refuses a System Admin account when the subject already matches, and `oidc_states` and `saml_used_assertions` are not readable or writable by `pmis_app` (REVOKE in `app_grants.sql`).
@@ -623,6 +626,7 @@ tags:
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
     description: "M5 (migration 2200): the per-employee company mailbox and shared inboxes; the section sits behind the `mail.module` switch and the `mail.self` key."
+  - name: integrations
   - name: settings
     description: |
       Read access to settings, SLA rules, weight sets, calendars and task definitions. Writes in 0.2, structural freeze, DLP months, idle-task alert, notification policy (0.2.5), log retention (0.2.5), SLA rule sets and weight sets (0.2.6, draft then publish).
@@ -693,6 +697,720 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /settings/sso/users/{user_id}/link:
+    put:
+      tags: [settings]
+      operationId: allowOidcLink
+      summary: Allow or take back linking an existing account to an OIDC identity (System Admin, step-up, audited)
+      description: |
+        0.15.9351. System Admin only, with a fresh step-up (403 `action_forbidden` otherwise); a System Admin account is never a target. `allowed` true
+        lets the named existing account be linked to an OIDC identity by its email claim on its next sign-in; false takes the allowance back. `reason`
+        required. Audited `oidc_link_allow`.
+      x-db-path: oidc_link_allow
+      parameters:
+      - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowed, reason]
+              properties:
+                allowed: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/saml:
+    get:
+      tags: [settings]
+      operationId: getSamlOverview
+      summary: The SAML service provider row plus every identity provider
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). For Settings > Integrations > SAML. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The overview.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/saml/sp:
+    put:
+      tags: [settings]
+      operationId: setSamlSp
+      summary: Save the SAML service-provider row (reason, If-Match, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). Entity id, https ACS URL and enabled; `reason` 3 to 500 characters. If-Match,
+        412 `precondition_failed` on a stale version.
+      x-db-path: saml_sp_save
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_id, acs_url, enabled, reason]
+              properties:
+                entity_id: {type: string, minLength: 1, maxLength: 512}
+                acs_url: {type: string, pattern: '^https://'}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/saml/idps/{idp_id}:
+    put:
+      tags: [settings]
+      operationId: saveSamlIdp
+      summary: Create or save a SAML identity provider (reason, If-Match, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). `new` creates an IdP, any other id saves it (404 `not_found` for an unknown
+        one). URLs are https only. An empty or missing `certificate` on an update keeps the stored one; a create must bring one (422 otherwise). `reason` 3
+        to 500 characters. If-Match, 412 `precondition_failed` on a stale version.
+      x-db-path: saml_idp_save
+      parameters:
+      - {name: idp_id, in: path, required: true, schema: {type: string}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_id, label, sso_url, nameid_format, email_attribute, first_name_attribute, last_name_attribute, jit_provision, enforce_sso, enabled, reason]
+              properties:
+                entity_id: {type: string, minLength: 1, maxLength: 512}
+                label: {type: string, minLength: 1, maxLength: 120}
+                sso_url: {type: string, pattern: '^https://'}
+                slo_url: {type: string, nullable: true}
+                certificate: {type: string, maxLength: 8192, nullable: true}
+                nameid_format: {type: string, enum: ['urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient', 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified']}
+                email_attribute: {type: string, minLength: 1, maxLength: 128}
+                first_name_attribute: {type: string, minLength: 1, maxLength: 128}
+                last_name_attribute: {type: string, minLength: 1, maxLength: 128}
+                jit_provision: {type: boolean}
+                enforce_sso: {type: boolean}
+                allowed_domains: {type: array, maxItems: 50, items: {type: string, maxLength: 253}}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteSamlIdp
+      summary: Delete a SAML identity provider (reason, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown id. Refused 409 `conflict` while accounts link
+        to it. `reason` 3 to 500 characters.
+      x-db-path: saml_idp_delete
+      parameters:
+      - {name: idp_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/saml/users/{user_id}/link:
+    put:
+      tags: [settings]
+      operationId: allowSamlLink
+      summary: Allow or take back the first SAML link of one account (reason, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). `allowed` true lets the named existing account make its first SAML link; false
+        takes the allowance back. `reason` 3 to 500 characters.
+      x-db-path: saml_allow_link
+      parameters:
+      - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowed, reason]
+              properties:
+                allowed: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /auth/saml/providers:
+    get:
+      tags: [auth]
+      operationId: getSamlProviders
+      summary: The enabled SAML identity providers for the sign-in page (public)
+      description: |
+        0.15.4264. FT-03. Public; labels only. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+  /auth/saml/metadata:
+    get:
+      tags: [auth]
+      operationId: getSamlMetadata
+      summary: The SAML service-provider metadata document (public)
+      description: |
+        0.15.4264. FT-03. Public. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The metadata XML.
+          content:
+            application/xml:
+              schema: {type: string}
+  /auth/saml/login/{idp_id}:
+    get:
+      tags: [auth]
+      operationId: startSamlLogin
+      summary: Start a SAML sign-in at one identity provider (public, 302)
+      description: |
+        0.15.4264. FT-03. Public. 302 to the IdP with the AuthnRequest; binds the request to the browser with an HttpOnly, SameSite=None, Secure cookie
+        (15 minutes; the ACS answer is a cross-site POST from the IdP).
+      parameters:
+      - {name: idp_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the identity provider.}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /auth/saml/acs:
+    post:
+      tags: [auth]
+      operationId: samlAcs
+      summary: The SAML Assertion Consumer Service (public; IdP form POST)
+      description: |
+        0.15.4264. FT-03. Public. The IdP POSTs the Response as a form field; a SAMLResponse in the query string is never read. On success sets the
+        session cookie and 302 to the app root. A failed assertion answers the same 401 as local sign-in.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                SAMLResponse: {type: string}
+                RelayState: {type: string}
+      responses:
+        '302': {description: Signed in; redirect to the app root.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/integrations/external:
+    get:
+      tags: [settings]
+      operationId: getExternalIntegrations
+      summary: The external integrations, their config and on/off
+      description: |
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The integrations.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/{kind}:
+    put:
+      tags: [settings]
+      operationId: saveExternalIntegration
+      summary: Enable and configure one external integration (reason, audited)
+      description: |
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
+        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
+        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+      x-db-path: ext_integration_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: {type: boolean}
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, minLength: 16, maxLength: 500}
+                clear_secret: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/sync/links:
+    get:
+      tags: [settings]
+      operationId: listExternalSyncLinks
+      summary: The sync links of one integration
+      description: |
+        0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [settings]
+      operationId: saveExternalSyncLink
+      summary: Link a local entity to an external one (reason, audited)
+      description: |
+        0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `entity_type` task, record, site, contractor, invoice or document; the
+        local and external ids; direction two_way, inbound or outbound. `reason` 3 to 1000 characters.
+      x-db-path: ext_sync_link_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, external_id, reason]
+              properties:
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                external_id: {type: string, minLength: 1, maxLength: 512}
+                external_key: {type: string, maxLength: 200}
+                direction: {type: string, enum: [two_way, inbound, outbound]}
+                local_version: {type: string, maxLength: 200}
+                external_version: {type: string, maxLength: 200}
+                payload: {type: object, additionalProperties: true}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/sync/links/{link_id}/push:
+    post:
+      tags: [settings]
+      operationId: pushExternalSyncLink
+      summary: Push one linked entity out now (reason, audited)
+      description: |
+        0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown link. Optional `payload`; `reason` 3 to
+        1000 characters.
+      x-db-path: ext_sync_link_push
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      - {name: link_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                payload: {type: object, additionalProperties: true}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Pushed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /scim/v2/Users:
+    post:
+      tags: [integrations]
+      operationId: scimCreateUser
+      summary: SCIM 2.0 - create or upsert a user (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Creates or upserts by `externalId`.
+        Runs only as the signed job context of the door.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [integrations]
+      operationId: scimListUsers
+      summary: SCIM 2.0 - list users (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Optional `filter`.
+      security: []
+      parameters:
+      - {name: filter, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The users.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/Groups:
+    get:
+      tags: [integrations]
+      operationId: scimListGroups
+      summary: SCIM 2.0 - the groups (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+      security: []
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/esign/envelopes:
+    post:
+      tags: [integrations]
+      operationId: createEsignEnvelope
+      summary: Create an e-signature envelope (reason, audited)
+      description: |
+        0.15.4296. FT-39. Subject, a document reference, an optional register record (`record_register` + `record_id`) and 1 to 20 signers (name,
+        email, optional role). `reason` 3 to 1000 characters.
+      x-db-path: esign_envelope_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, document_ref, signers, reason]
+              properties:
+                subject: {type: string, minLength: 1, maxLength: 300}
+                document_ref: {type: string, minLength: 1, maxLength: 1000}
+                record_register: {type: string, pattern: '^[a-z][a-z_]{1,30}$'}
+                record_id: {type: string, format: uuid}
+                signers:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [name, email]
+                    properties:
+                      name: {type: string, minLength: 1, maxLength: 200}
+                      email: {type: string, format: email, maxLength: 320}
+                      role: {type: string, maxLength: 60}
+                    additionalProperties: false
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Created.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [integrations]
+      operationId: listEsignEnvelopes
+      summary: The e-signature envelopes
+      description: |
+        0.15.4296. FT-39. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The envelopes.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/esign/envelopes/{envelope_id}:
+    get:
+      tags: [integrations]
+      operationId: getEsignEnvelope
+      summary: One e-signature envelope
+      description: |
+        0.15.4296. FT-39. 404 `not_found` for an unknown id. `Cache-Control: no-store`.
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The envelope.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /integrations/esign/envelopes/{envelope_id}/send:
+    post:
+      tags: [integrations]
+      operationId: sendEsignEnvelope
+      summary: Send an e-signature envelope to its signers
+      description: |
+        0.15.4296. FT-39. 404 `not_found` for an unknown id.
+      x-db-path: esign_envelope_send
+      parameters:
+      - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /integrations/esign/callback:
+    post:
+      tags: [integrations]
+      operationId: esignCallback
+      summary: The e-signature provider callback (public, HMAC-signed)
+      description: |
+        0.15.4296. FT-39. Public. The provider signs the raw body with the configured secret (`X-Signature`); 401 on a bad signature.
+      security: []
+      parameters:
+      - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/sync/{kind}/webhook:
+    post:
+      tags: [integrations]
+      operationId: syncWebhook
+      summary: Inbound ERP/tracker sync webhook (public, HMAC-signed)
+      description: |
+        0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
+        redelivery safe.
+      security: []
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: X-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /releases:
+    get:
+      tags: [integrations]
+      operationId: listReleases
+      summary: The releases
+      description: |
+        0.15.4296. FT-43. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The releases.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [integrations]
+      operationId: createRelease
+      summary: Create a release (reason, audited)
+      description: |
+        0.15.4296. FT-43. Name, version label, status (planned, in_progress, released, archived), optional target date and notes. `reason` 3 to 1000
+        characters.
+      x-db-path: release_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, version_label, reason]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                version_label: {type: string, minLength: 1, maxLength: 80}
+                status: {type: string, enum: [planned, in_progress, released, archived]}
+                target_date: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                notes: {type: string, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /releases/hub:
+    get:
+      tags: [integrations]
+      operationId: getReleaseHub
+      summary: The release hub
+      description: |
+        0.15.4296. FT-43. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The hub.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /releases/{release_id}:
+    put:
+      tags: [integrations]
+      operationId: updateRelease
+      summary: Update a release (reason, audited)
+      description: |
+        0.15.4296. FT-43. 404 `not_found` for an unknown id. The same body as the create; `reason` 3 to 1000 characters.
+      x-db-path: release_save
+      parameters:
+      - {name: release_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, version_label, reason]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                version_label: {type: string, minLength: 1, maxLength: 80}
+                status: {type: string, enum: [planned, in_progress, released, archived]}
+                target_date: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                notes: {type: string, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /releases/{release_id}/items:
+    post:
+      tags: [integrations]
+      operationId: saveReleaseItem
+      summary: Add or update one item of a release (reason, audited)
+      description: |
+        0.15.4296. FT-43. 404 `not_found` for an unknown release. `item_type` task, record, site or manual; `item_ref`; optional title and status
+        (included, done, deferred, removed). `reason` 3 to 1000 characters.
+      x-db-path: release_item_save
+      parameters:
+      - {name: release_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_type, item_ref, reason]
+              properties:
+                item_type: {type: string, enum: [task, record, site, manual]}
+                item_ref: {type: string, minLength: 1, maxLength: 300}
+                title: {type: string, maxLength: 300}
+                status: {type: string, enum: [included, done, deferred, removed]}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -4550,6 +5268,65 @@ paths:
 
   # ------------------------------------------------------------------ sites
   /scim/v2/Users/{id}:
+    get:
+      tags: [integrations]
+      operationId: scimGetUser
+      summary: SCIM 2.0 - one user (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). 404 `not_found` for an unknown id.
+      security: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [integrations]
+      operationId: scimReplaceUser
+      summary: SCIM 2.0 - replace a user (bearer token, public)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Replaces the user whose `externalId`
+        is the id.
+      security: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [integrations]
+      operationId: scimDeactivateUser
+      summary: SCIM 2.0 - deactivate a user (bearer token, public; never deletes)
+      description: |
+        0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Deactivates the user, never deletes.
+        404 `not_found` for an unknown id.
+      security: []
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Deactivated.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
     patch:
       tags: [integrations]
       operationId: scimPatchUser
@@ -4559,7 +5336,7 @@ paths:
         `displayName`, `userName` or `emails` (with or without a `path`). No session: the
         `Authorization: Bearer` value is the configured SCIM secret, and the answer is 401 while
         SCIM is off or the secret does not match. Setting `active` to false deprovisions the
-        account and revokes its live sessions. Other SCIM operations are not in this contract yet.
+        account and revokes its live sessions. The other SCIM doors (POST/GET Users, GET/PUT/DELETE Users/{id}, GET Groups) are documented in this contract under their own entries (0.15.8109).
       security: []
       parameters:
         - { name: id, in: path, required: true, description: 'The SCIM user id (the external id the provider holds).', schema: { type: string, minLength: 1, maxLength: 512 } }
