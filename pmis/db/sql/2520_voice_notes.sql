@@ -273,7 +273,10 @@ BEGIN
   REVOKE ALL ON public.voice_notes FROM PUBLIC;
   GRANT SELECT, INSERT, UPDATE ON public.voice_notes TO pmis_definer;
   GRANT SELECT ON settings, sites, task_instances, snags, users TO pmis_definer;
-  GRANT SELECT, DELETE ON public.voice_notes TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    -- data reset: voice_notes is a DELETE table (docs/ops/data-reset.md); the reset owner reads it for the plan and deletes under data_reset_deleting().
+    GRANT SELECT, DELETE ON public.voice_notes TO pmis_reset_owner;
+  END IF;
   FOREACH f IN ARRAY ARRAY['voice_cfg()', 'voice_config_get()', 'voice_config_set(jsonb,integer,text)', 'voice_target(text,uuid,boolean)', 'voice_note_json(public.voice_notes)',
                            'voice_add(text,uuid,jsonb)', 'voice_list(text,uuid)', 'voice_get(uuid)', 'voice_transcript_set(uuid,text)', 'voice_withdraw(uuid,text)', 'voice_purge(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
