@@ -50,4 +50,4 @@ Tests:
 - `apps/api/test/wh-installed.test.ts`
 Docs:
 - `docs/changelog-fragments/2026-12-02-g10-site-installed-qty.md`
-- `docs/specs/g10-site-installed-qty.md`
+- `docs/spec/g10-site-installed-qty.md`

@@ -1,6 +1,6 @@
 # Plan: FT2-16 Knowledge base
 
-Spec: `docs/specs/ft2-16-knowledge-base.md`. Contract 0.15.8603, migration 8603 (mirror `db/sql/8603_knowledge_values.sql`).
+Spec: `docs/spec/ft2-16-knowledge-base.md`. Contract 0.15.8603, migration 8603 (mirror `db/sql/8603_knowledge_values.sql`).
 
 1. Migration 8603: two rows in `system_values_catalogue()`, patched in place.
 2. API `apps/api/src/knowledge/` (query parsing, service, controller), registered in `app.module.ts`.

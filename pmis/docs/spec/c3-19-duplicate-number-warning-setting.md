@@ -1,6 +1,6 @@
 # C3-19 Duplicate number warning, a setting of the column
 
-Status: built in this PR (migration 8005, contract 0.15.8005). Source: deep review area 3, finding C3-19 (verdict: execute). Extends B2 (`docs/specs/b2-duplicate-prpo-warning.md`).
+Status: built in this PR (migration 8005, contract 0.15.8005). Source: deep review area 3, finding C3-19 (verdict: execute). Extends B2 (`docs/spec/b2-duplicate-prpo-warning.md`).
 
 ## Agreed requirements
 The duplicate check of B2 is generic, but the list of columns it covered was fixed in code (Procurement PR No. and PO / WO No., GECOL PR No.). Other registers with a number that identifies one thing got no warning. The list must be a setting, not code, and the numbers that identify one thing must warn by default. Warn only, never block.

@@ -1,6 +1,6 @@
 # Plan: delegation modules (gap 34)
 
-Spec: `docs/specs/g34-delegation-modules.md`.
+Spec: `docs/spec/g34-delegation-modules.md`.
 
 1. `delegation-modules.ts`: grants from modules, modules from grants.
 2. Service: create writes the grants; read maps them back; partial plus modules is refused.
