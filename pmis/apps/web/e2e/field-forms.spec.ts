@@ -32,13 +32,17 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('ffset-dialog-reason').fill('Handover form');
     await page.getByTestId('ffset-dialog-submit').click();
     await stepUp(page);
-    await expect(page.getByTestId('toast').first()).toBeVisible();
+    // the save is done when the dialog is gone and the form is clean (the first toast may still be showing)
+    await expect(page.getByTestId('ffset-dialog-submit')).toHaveCount(0);
+    await expect(page.getByTestId('ffset-save')).toBeDisabled();
     // the Field screen (in-app: the mock keeps its state until a reload)
     await page.evaluate(() => { history.pushState({}, '', '/field'); dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('page-field')).toBeVisible();
+    await page.getByTestId('field-tab-snags').click(); // the site picker lives in the Snags tab of the Field screen
     const site = page.getByTestId('field-site');
     await site.waitFor();
     await site.selectOption({ index: 1 });
+    await page.getByTestId('field-tab-forms').click();
     await page.getByTestId('field-form-kind').selectOption('handover');
     await page.getByTestId('field-form-queue').click();
     await expect(page.getByTestId('field-form-sig-err')).toBeVisible();

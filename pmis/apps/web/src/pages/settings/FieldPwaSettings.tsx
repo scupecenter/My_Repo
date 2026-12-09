@@ -87,11 +87,13 @@ export function FieldPwaSettings() {
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="fps-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="fps-discard" disabled={!dirty} onClick={() => { setF(null); setFk(null); }}>{t('common.cancel')}</button>
+
         </div>
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setFk(null); } })} />
+
       )}
     </div>
   );

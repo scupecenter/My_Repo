@@ -32,7 +32,8 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
-  outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [9], modules: null });
+  // an existing seeded region, not the site's region 5: no new region row, so the shared database keeps its 7 seeded regions
+  outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [6], modules: null });
   regDelegate = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   await delegate(db, regDelegate.user.id, [['settings', 'edit']], [5]);
   siteId = (await makeSite(db, 5)).id;
@@ -86,7 +87,9 @@ describe('GET and PUT /settings/field-forms', () => {
     const ok = await put(admin, { forms: [KIND, PLAIN], reason: REASON }, etag(cur));
     expect(ok.status).toBe(200);
     expect(ok.body.forms).toHaveLength(2);
-    expect(ok.body.version).toBe(cur.body.version + 1);
+    // the version is a hash of the value and its change time (settings_etag), not a counter: a write changes it, and the ETag carries the same number
+    expect(ok.body.version).not.toBe(cur.body.version);
+    expect(etag(ok)).toBe(`"${ok.body.version}"`);
     expect((await put(admin, { forms: [KIND, PLAIN], reason: REASON }, etag(ok))).status).toBe(409);
     const a = await q<{ reason: string }>(db, `SELECT reason FROM audit_log WHERE entity_id = 'field.forms' ORDER BY id DESC LIMIT 1`);
     expect(a[0]?.reason).toBe(REASON);
@@ -121,8 +124,9 @@ describe('POST and GET /sites/:id/field-forms', () => {
     expect((await send(outsider, { client_id: uuid(4) })).status).toBe(403);
     expect((await outsider.api.call('get', `/sites/${siteId}/field-forms`)).status).toBe(403);
     const id = (await q<{ id: string }>(db, `SELECT id FROM field_form_submissions WHERE site_id = $1 AND signature IS NOT NULL LIMIT 1`, [siteId]))[0]!.id;
-    expect((await outsider.api.call('get', `/field-forms/${id}/signature`)).status).toBe(403);
+    // the signature read answers 404 to a caller without the region (the contract: 404 otherwise, so one form's existence does not leak)
+    expect((await outsider.api.call('get', `/field-forms/${id}/signature`)).status).toBe(404);
     expect((await send(viewer, { client_id: uuid(5) }, 'not-a-uuid')).status).toBe(422);
-    expect((await new Api(app).raw('post', `/sites/${siteId}/field-forms`).send({})).status).toBe(401);
+    expect((await new Api(app).raw('post', `/sites/${siteId}/field-forms`)).status).toBe(401);
   });
 });
