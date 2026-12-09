@@ -385,6 +385,17 @@ END $$;
 ALTER TABLE public.public_forms OWNER TO pmis_definer;
 ALTER TABLE public.public_form_submissions OWNER TO pmis_definer;
 REVOKE ALL ON public.public_forms, public.public_form_submissions FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.public_forms, public.public_form_submissions FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.public_forms, public.public_form_submissions FROM sham_app;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.public_forms, public.public_form_submissions TO pmis_reset_owner;
+REVOKE ALL ON public.public_forms, public.public_form_submissions FROM PUBLIC;
 GRANT SELECT ON public.public_forms, public.public_form_submissions TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.public_forms, public.public_form_submissions TO pmis_definer;
 GRANT SELECT ON public.register_records, public.register_fields, public.register_definitions, public.sites TO pmis_definer;
