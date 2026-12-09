@@ -15,11 +15,13 @@ type Json = Record<string, unknown>;
 
 export const COLUMN_TYPES = [
   'text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'multi_site',
-  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'child_list',
+  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'lookup', 'child_list',
 ] as const;
 
 // An auto-number column (0955): prefix, zero padding, yearly restart and the first number; the database checks them again.
 const autoNumber = z.object({ prefix: z.string().max(12).regex(/^[A-Za-z0-9_./-]*$/).optional(), pad: z.number().int().min(1).max(10).optional(), yearly: z.boolean().optional(), start: z.number().int().min(1).max(999999999).optional() }).strict();
+// A lookup column (3904): a declared link of this register and a column of the register it points to; the database checks both again.
+const lookupCfg = z.object({ link_field: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), source_field: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/) }).strict();
 const reason = z.string().trim().min(3).max(1000);
 const label = z.string().trim().min(1).max(200);
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
@@ -41,7 +43,7 @@ const newList = z.object({
 const visibility = { in_list: z.boolean().optional(), in_filter: z.boolean().optional(), in_template: z.boolean().optional(), in_export: z.boolean().optional() };
 const fieldBase = {
   label_en: label.optional(), label_ar: label.nullable().optional(), required: z.boolean().optional(), section: z.string().trim().min(1).max(120).nullable().optional(),
-  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ...visibility,
+  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), lookup: lookupCfg.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ...visibility,
   columns: z.array(z.record(z.string(), z.unknown())).min(1).max(30).optional(),
   import_aliases: z.array(label).max(20).optional(),
 };
