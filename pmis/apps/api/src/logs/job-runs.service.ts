@@ -118,6 +118,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.run('backup_check', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT backup_missing_check() AS n`)[0]?.n ?? 0));
   }
 
+  /** 6206 (ML-05): the enabled data quality checks (Settings > Data > Quality) raise one in-app alert per check with a count above 0 for the System Admins, once a day. */
+  dataQualityAlert(): Promise<number | null> {
+    return this.run('data_quality_alert', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT data_quality_job_run() AS n`)[0]?.n ?? 0));
+  }
+
   purge(): Promise<number | null> {
     return this.run('log_purge', async (tx) => {
       // migration 0055: the mail outbox (sent, given up, logged and suppressed mails older than mail.retention_days) goes with the logs

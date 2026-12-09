@@ -43,6 +43,7 @@ const lits = (e: string) => [...e.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1]
 const CALLER_SUPPLIED = new Set([
   'p_title', 'btrim(p_title)', 'left(p_title, 300)', 'ttl', 'v_title', 'NEW.title',
   "coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en')",
+  "CASE WHEN ux.locale = 'ar' THEN tar ELSE ten END", // 6206_data_quality_alert: the rule's own Arabic or English text, chosen by the reader's language
 ]);
 
 describe('every fixed server notification title has a translation', () => {
