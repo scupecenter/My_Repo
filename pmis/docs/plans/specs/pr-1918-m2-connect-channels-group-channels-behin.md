@@ -1,4 +1,4 @@
-# M2 Connect > Channels: group channels behind channels.features (2110, 0.15.2110)
+# M2 Connect > Channels: group channels behind channels.features (8057, 0.15.2110)
 
 Spec note for PR #1918, extracted from the diff against its base branch (`m1-open-messaging`). It states what the PR contains and adds no scope.
 
@@ -6,7 +6,7 @@ Spec note for PR #1918, extracted from the diff against its base branch (`m1-ope
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: M2 Connect > Channels: group channels behind channels.features (2110, 0.15.2110)
+- Title: M2 Connect > Channels: group channels behind channels.features (8057, 0.15.2110)
 - Base branch: `m1-open-messaging`
 - Size: 28 files changed, 2632 insertions(+), 29 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db

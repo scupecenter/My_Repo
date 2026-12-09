@@ -129,6 +129,7 @@ CREATE TABLE public.message_thread_prefs (
   PRIMARY KEY (thread_id, user_id)
 );
 ALTER TABLE public.message_thread_prefs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.message_thread_prefs FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.message_thread_prefs FOR SELECT USING (public.app_is_seeding() OR user_id = public.app_actor());
 CREATE POLICY rls_seed_write ON public.message_thread_prefs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.message_thread_prefs TO pmis_definer;
@@ -315,3 +316,26 @@ GRANT EXECUTE ON FUNCTION public.msg_channel_rename(uuid, text) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_channel_archive(uuid, boolean) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_set_thread_pref(uuid, boolean, timestamptz) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_app;
+
+-- Data reset plan (house pattern 0370): message_thread_prefs are KEEP like their messages siblings (0011). Without a row in data_reset_plan() the
+-- coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text is patched in place, idempotent;
+-- the anchor must be found exactly once.
+DO $$
+DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('message_thread_prefs' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'message_thread_prefs',$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The reset owner reads and marks the KEEP tables (0152 pattern).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.message_thread_prefs TO pmis_reset_owner;
+  END IF;
+END $$;
