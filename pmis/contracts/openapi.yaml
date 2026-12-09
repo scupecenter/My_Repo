@@ -820,6 +820,55 @@ paths:
                         link: { type: [string, 'null'] }
                         created_at: { type: string, format: date-time }
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /admin/notification-deliveries:
+    get:
+      tags: [notifications]
+      operationId: getNotificationDeliveries
+      summary: Did a notification reach the person, per channel (U-04)
+      description: 'U-04 (0.15.4430, migration 4430). Read only. System Admin or a delegate of admin.settings. One delivery record per notification and channel (in_app, push, mail, webhook; queued, sent, failed, skipped), written by database triggers and the senders. `counts` aggregates every row by channel and status; `items` lists the newest deliveries with the kind and title of their notification.'
+      parameters:
+        - {name: channel, in: query, required: false, schema: {type: string, enum: [in_app, push, mail, webhook]}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [queued, sent, failed, skipped]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: The counts and the newest deliveries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts, items]
+                properties:
+                  counts:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, status, count]
+                      properties:
+                        channel: {type: string}
+                        status: {type: string}
+                        count: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, notification_id, kind, title, user, channel, status, attempts, next_attempt_at, last_error, created_at, updated_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        notification_id: {type: string, format: uuid}
+                        kind: {type: string}
+                        title: {type: string}
+                        user: { oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}] }
+                        channel: {type: string, enum: [in_app, push, mail, webhook]}
+                        status: {type: string, enum: [queued, sent, failed, skipped]}
+                        attempts: {type: integer}
+                        next_attempt_at: {type: [string, 'null'], format: date-time}
+                        last_error: {type: [string, 'null']}
+                        created_at: {type: string, format: date-time}
+                        updated_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/notification-personal:
     get:
       tags: [notifications]
