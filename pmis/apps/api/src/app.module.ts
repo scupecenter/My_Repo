@@ -80,6 +80,8 @@ import { SlaController } from './sla/sla.controller';
 import { SlaService } from './sla/sla.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { SamlController } from './auth/saml.controller';
+import { SamlService } from './auth/saml.service';
 import { LogHmacService } from './auth/log-hmac.service';
 import { PasswordService } from './auth/password.service';
 import { CspReportController } from './security/csp-report.controller';
@@ -421,6 +423,7 @@ GuestAccessController,
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      SamlController, // FT-03 (4264: SAML SSO, own line)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
@@ -506,6 +509,7 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      SamlService, // FT-03 (4264: SAML SSO, own line)
       InboundService, // 0.15.4084 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ForecastMethodService, // 0.15.474 (own line)
