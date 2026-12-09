@@ -39,6 +39,10 @@ CREATE OR REPLACE FUNCTION wh_contract_qty(p_item uuid) RETURNS TABLE (qty numer
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE own numeric; f int[]; total numeric; n integer;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'wh_contract_qty: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT i.contract_qty INTO own FROM public.warehouse_items i WHERE i.id = p_item;
   IF (public.contract_baseline_cfg() ->> 'boq_wins') = 'true' THEN
     f := public.wf_actor_regions('contract_boq', 'view');
