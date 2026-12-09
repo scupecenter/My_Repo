@@ -42,6 +42,8 @@ CREATE TABLE public.jira_issues (
 ALTER TABLE public.jira_issues OWNER TO pmis_definer;
 REVOKE ALL ON public.jira_issues FROM PUBLIC;
 ALTER TABLE public.jira_issues ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.jira_issues FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_definer ON public.jira_issues FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
 /** Reads: the mirrored issues, newest first (admin.settings view). */
 CREATE FUNCTION public.jira_issues_json() RETURNS jsonb
