@@ -886,7 +886,7 @@ Not applicable today. If the M365 sign-in is registered, this chapter needs a ne
 ### V15.1 Secure Coding and Architecture Documentation
 
 - Applies: Yes. Architecture decisions recorded.
-- Where: docs/adr/0001-0018; docs/spec/claude-md-decisions-preserved.md
+- Where: docs/adr/0001-0018
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
