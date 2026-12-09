@@ -117,6 +117,9 @@ describe('scheduled Master export', () => {
     expect(job.rows[0].requested_by).toBe(a.user.id);
     const mails = await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [a.user.id]);
     expect(mails.rows[0].n).toBe(1);
+    const mail = await db.query(`SELECT subject, body_text FROM mail_outbox WHERE to_user_id = $1 AND kind = 'export_ready'`, [a.user.id]);
+    expect(mail.rows[0].subject).toContain('export ready');
+    expect(mail.rows[0].body_text).toContain('/templates?tab=exports');
     await svc.runUnattended();                                                                    // not due any more: nothing more starts
     expect((await db.query(`SELECT count(*)::int AS n FROM document_export_jobs WHERE requested_by = $1`, [a.user.id])).rows[0].n).toBe(1);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
