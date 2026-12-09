@@ -68,6 +68,10 @@ const TEMPLATES = [
   { id: 'links-orphans', kind: 'link_orphans', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
     title_en: 'Broken register links: {{register}}', title_ar: 'روابط سجلات مكسورة: {{register}}',
     body_en: '{{count}} row(s) of {{register}} point to a record that no longer exists ({{field}}).', body_ar: '{{count}} صف في {{register}} يشير إلى سجل غير موجود ({{field}}).' },
+  // RG-QI (D33): a Quality record that blocks its site (an unreleased Hold point, an NCR not closed, an open Major or unrated snag). One notice per record, once.
+  { id: 'qi-itp-blocking', kind: 'quality_blocking', params: {}, audience: { type: 'system_admin' }, link: '/registers/quality',
+    title_en: 'Quality record blocks the site: {{record}}', title_ar: 'سجل جودة يمنع الموقع: {{record}}',
+    body_en: '{{record}} ({{site}}) is open and blocks the site readiness and closure ({{reason}}; RG-QI, D33). Release the hold point, close the NCR or close the snag.', body_ar: '{{record}} ({{site}}) مفتوح ويمنع جاهزية الموقع وإغلاقه ({{reason}}؛ RG-QI، D33). حرّر نقطة الإيقاف أو أغلق عدم المطابقة أو أغلق الملاحظة.' },
   { id: 'wiki-verification-due', kind: 'wiki_verification_due', params: { days_before: 14 }, audience: { type: 'system_admin' }, link: '/wiki',
     title_en: 'Wiki page due for re-verification: {{page}}', title_ar: 'صفحة ويكي تحتاج إعادة تحقق: {{page}}',
     body_en: '{{page}} is due for re-verification on {{due}} ({{days}} days left).', body_ar: '{{page}} تحتاج إعادة تحقق في {{due}} (متبقي {{days}} يوم).' },
@@ -113,6 +117,7 @@ export class AlertRulesService {
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'quality_blocking', params: [] },
           { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] },
         ],
         kpis,
