@@ -12,6 +12,14 @@ const K = ['register-link-catalogue'] as const;
 
 export const useRegisterLinkCatalogue = () => useQuery({ queryKey: K, staleTime: 60_000, queryFn: () => api.get<RegisterLinkCatalogue>('/settings/register-links') });
 
+/** Contract 0.15.5121: how many open drafts switching `required_before_submit` on for a link would block (dry run; admin settings right). */
+export const useRegisterLinkRequiredPreview = (from: string | null, field: string | null) =>
+  useQuery({
+    queryKey: ['register-link-required-preview', from, field],
+    enabled: !!from && !!field,
+    queryFn: () => api.get<{ from_register: string; field: string; would_block: number }>('/settings/register-links/required-preview', { query: { from_register: from!, field: field! } }),
+  });
+
 export function useSaveRegisterLinkCatalogue() {
   const qc = useQueryClient();
   return useMutation<RegisterLinkCatalogue, ApiError, { version?: number; links: RegisterLinkEntry[]; reason: string }>({
