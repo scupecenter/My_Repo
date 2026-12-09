@@ -26,6 +26,9 @@ ALTER TABLE public.calendar_sync_apps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.calendar_sync_apps FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.calendar_sync_apps OWNER TO pmis_definer;
 REVOKE ALL ON public.calendar_sync_apps FROM PUBLIC;
+DROP POLICY IF EXISTS calendar_sync_apps_pmis_definer ON public.calendar_sync_apps;
+CREATE POLICY calendar_sync_apps_pmis_definer ON public.calendar_sync_apps TO pmis_definer USING (true) WITH CHECK (true);
+REVOKE ALL ON public.calendar_sync_apps FROM sham_app, pmis_app;
 
 CREATE OR REPLACE FUNCTION calendar_sync_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
