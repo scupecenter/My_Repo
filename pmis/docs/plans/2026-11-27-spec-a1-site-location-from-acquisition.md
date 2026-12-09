@@ -1,5 +1,5 @@
 # Spec: A1 site latitude, longitude and address from the selected acquisition candidate
-Status: built in this PR (frontend only). The address is covered through the optional identity.address of A1b (migration 0611, contract 0.15.471, included here from that PR).
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
 ## Requirements
 - When a candidate is selected in Acquisition, offer to fill the site latitude, longitude and address from it.
 - Fill empty fields automatically as an offer; when a field already has a value, ask for confirmation before overwriting. Never overwrite silently.
@@ -10,3 +10,9 @@ Additive migrations only; hide, never delete; no permission widening; no securit
 
 ## Numbering
 Reserved by Main (21:38): migrations 0610-0639 (db/sql one lower, 0609-0638) and labels 0.15.470-0.15.499 for all of agent 3's PRs. Re-verify against live main and open PRs before pushing; the first PR to merge keeps a number.
+
+## Done (verified 2026-12-09)
+
+- migration 0611_site_address_change (identity.address)
+- components/AcquisitionSiteLocation.tsx (offers candidate coordinates via Change Control proposal, asks before overwrite, never writes directly)
+- acquisitionLocation.test.tsx covers offer, confirm, and hide-when-matching
