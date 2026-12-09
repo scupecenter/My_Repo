@@ -24,7 +24,7 @@ import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
 import { SiteFields } from '@/components/SiteFields';
 import { SiteIdentity } from '@/components/SiteIdentity';
-import { SitePendingChanges } from '@/components/SitePendingChanges';
+import { PendingChangesBadge, SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteWeeklyDraft } from '@/components/SiteWeeklyDraft';
 import { SiteDismantle } from '@/components/SiteDismantle';
 import { SiteRelationsMap } from '@/components/SiteRelationsMap';
@@ -148,6 +148,7 @@ export function Site() {
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
+            <PendingChangesBadge siteId={s.id} />
             {cp && <span className="chip bg-openBg text-openInk" data-testid="cluster-progress" title={t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}><Layers size={14} aria-hidden />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</span>}
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>

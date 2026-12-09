@@ -82,6 +82,12 @@ export class SitesController {
     return this.sites.adminEdits(auth, id);
   }
 
+  /** DAY1-4: the open Change Control drafts of the site (pending badge, new value, rejection note). Read only. */
+  @Get(':id/pending-changes')
+  pendingChanges(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.sites.pendingChanges(auth, id);
+  }
+
   @Get(':id/tasks')
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);
