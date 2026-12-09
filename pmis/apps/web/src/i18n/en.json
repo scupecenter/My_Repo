@@ -584,6 +584,7 @@
     "warranty_dlp": "Warranty / DLP Tracker",
     "tenders": "Bids & Tenders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
+    "training_records": "Training & Competency",
     "incidents": "Incidents & Security",
     "mail": "Mail"
   },
@@ -1660,6 +1661,7 @@
     "decision_act_on_behalf": "Act on behalf",
     "do_keep": "Keep the person",
     "do_reassign": "Reassign",
+    "assign_anyway": "Assign anyway",
     "do_act_on_behalf": "Act on behalf",
     "scope": "Applies to",
     "scope_task": "This task",

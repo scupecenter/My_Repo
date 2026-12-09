@@ -584,6 +584,7 @@
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
     "tenders": "العطاءات والمناقصات",
     "acceptance_tests": "اختبارات القبول والتشغيل",
+    "training_records": "التدريب والكفاءة",
     "incidents": "الحوادث والأمن",
     "mail": "البريد"
   },
@@ -1660,6 +1661,7 @@
     "decision_act_on_behalf": "التصرف نيابة",
     "do_keep": "إبقاء الشخص",
     "do_reassign": "إعادة الإسناد",
+    "assign_anyway": "إسناد رغم ذلك",
     "do_act_on_behalf": "التصرف نيابة",
     "scope": "ينطبق على",
     "scope_task": "هذه المهمة",

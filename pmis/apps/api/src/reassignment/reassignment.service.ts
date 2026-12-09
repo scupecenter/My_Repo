@@ -25,6 +25,7 @@ const reassignSchema = z
     to_user_id: z.guid().optional(),
     reason: z.string().trim().min(3).max(1000),
     dry_run: z.boolean().optional(),
+    training_ack: z.boolean().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -159,8 +160,25 @@ export class ReassignmentService {
     };
   }
 
+  /**
+   * G-8 (migration 1147): handing tasks to a person without valid training. A warning first (409 `training_warning`; the caller sends `training_ack` to go on);
+   * the full block (422 `training_missing`) only while the Settings switch training.assignment.block is on. A read only: eligibility is untouched.
+   */
+  private async trainingCheck(b: z.infer<typeof reassignSchema>): Promise<void> {
+    if (b.decision !== 'reassign' || !b.to_user_id || b.dry_run) return;
+    const s = (await this.q<{ c: { warn: boolean; block: boolean } }>(Prisma.sql`SELECT training_assignment_settings() AS c`))[0]?.c;
+    if (!s || (!s.warn && !s.block)) return;
+    const gaps = (await this.q<{ g: string[] }>(Prisma.sql`SELECT training_gaps(${b.to_user_id}::uuid) AS g`))[0]?.g ?? [];
+    if (gaps.length === 0) return;
+    const detail = `The person has no valid training for: ${gaps.join(', ')}.`;
+    const errors = [{ path: '/to_user_id', code: 'training_missing' }];
+    if (s.block) throw new ProblemException(422, 'training_missing', { detail, errors });
+    if (!b.training_ack) throw new ProblemException(409, 'training_warning', { detail: `${detail} Send it again to go on.`, errors });
+  }
+
   async reassign(auth: AuthContext, raw: unknown, key: string | undefined): Promise<ReassignResultDto> {
     const b = parse(reassignSchema, raw);
+    await this.trainingCheck(b);
     return this.idem.run(auth.user.id, 'tasks.reassign', key, b, async () => {
       let r: ReassignResultDto | undefined;
       try {
