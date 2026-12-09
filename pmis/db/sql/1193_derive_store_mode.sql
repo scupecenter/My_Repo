@@ -21,6 +21,10 @@ CREATE TABLE derive_events (
   queued_at     timestamptz(6) NOT NULL DEFAULT now(),
   PRIMARY KEY (rule_key, target_entity)
 );
+-- Row-level security on, no policy: reached only through the definer doors (owner pmis_definer, BYPASSRLS) and the reset owner (BYPASSRLS).
+-- Same pattern as marketplace_releases (9401). sham_app/pmis_app have no grant on them (app_grants.sql).
+ALTER TABLE derive_stored ENABLE ROW LEVEL SECURITY;
+ALTER TABLE derive_events ENABLE ROW LEVEL SECURITY;
 COMMENT ON TABLE derive_stored IS '1193 (LH-14): stored values of the derive rules in mode store. Written only by derive_refresh().';
 COMMENT ON TABLE derive_events IS '1193 (LH-14): targets whose stored derive value needs a recompute (dirty queue).';
 
