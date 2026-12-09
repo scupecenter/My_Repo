@@ -128,3 +128,8 @@ BEGIN
 END $$;
 
 GRANT SELECT, DELETE ON public.jira_issues TO pmis_reset_owner;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'jira_issues' AND policyname = 'jira_issues_reset') THEN
+    CREATE POLICY jira_issues_reset ON public.jira_issues FOR ALL TO pmis_reset_owner USING (true) WITH CHECK (true);
+  END IF;
+END $$;
