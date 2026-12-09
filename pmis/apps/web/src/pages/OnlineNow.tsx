@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
+import { QueryFallback } from '@/components/States';
 
 type Target = { session: ActiveSession } | { user: ActiveSession['user'] };
 
@@ -43,6 +44,7 @@ export function OnlineNow({ embedded = false }: { embedded?: boolean }) {
                   <button className="btn" data-testid={`session-revoke-${s.session_id}`} onClick={() => setTarget({ session: s })}><LogOut size={14} />{t('online.end_session')}</button>
                   <button className="btn" data-testid={`user-revoke-${s.user.employee_id}-${s.session_id}`} onClick={() => setTarget({ user: s.user })}>{t('online.end_all')}</button></span>)}</td>
             </tr>))}
+          {!list.data && <tr><td colSpan={8} className="p-2"><QueryFallback queries={[list]} testid="online-loading" /></td></tr>}
           {list.isSuccess && !items.length && <tr><td colSpan={8} className="p-6 text-center text-mute" data-testid="online-empty">{t('online.empty')}</td></tr>}
         </tbody>
       </table></div>
