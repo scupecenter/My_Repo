@@ -9,6 +9,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { fileLimit, FILE_LIMIT_RANGES } from '../file-limits/file-limits';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 import { sniff } from '../documents/sniff';
 
@@ -58,7 +59,8 @@ export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
 const PUBLIC_LIMIT_PER_IP = 120;
 const PUBLIC_WINDOW_MS = 60_000;
 
-export const UI_LOGO_MAX_BYTES = 262144;
+/** The hard multipart ceiling of the logo upload route: the top of the branding_image_max_kb range plus the form overhead. The effective cap is the setting. */
+export const UI_LOGO_MAX_BYTES = FILE_LIMIT_RANGES.branding_image_max_kb[1] * 1024;
 
 /** 0920: the product name of the browser tab and the app manifest (setting ui.product_name). Public read: an organization label only. */
 export interface UiProductNameDto { name: string; is_default: boolean; version: number }
@@ -146,6 +148,8 @@ export class UiIdentityService {
   /** PUT /settings/identity/logo (0243): upload the workspace logo; an upload always enables it. */
   async putLogo(auth: AuthContext, ifMatch: string | undefined, file: { mimetype: string; buffer: Buffer } | undefined, reason: unknown): Promise<UiAssetDto> {
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
+    const maxKb = fileLimit('branding_image_max_kb');
+    if (file.buffer.length > maxKb * 1024) throw problems.validation([{ path: '/file', code: 'invalid', message: `The image must be ${maxKb} KiB at most.` }]);
     if (file.buffer.length > UI_LOGO_MAX_BYTES) throw problems.validation([{ path: '/file', code: 'file_too_large', message: 'The logo image is too large.' }]);
     // The client-sent MIME type is never trusted: the stored type is decided from the bytes (an SVG with
     // scripts, including entity-encoded ones, is refused by the same check documents use).
