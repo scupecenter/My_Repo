@@ -321,7 +321,7 @@ describe('Q307: log_audit_write takes the admin-override flag', () => {
       const c = await superDb();
       try {
         await c.query('BEGIN');
-        await c.query('SET LOCAL ROLE pmis_app');
+        await c.query('SET LOCAL ROLE sham_app');
         await c.query(`SELECT set_config('app.user_id', $1, true)`, [actorId]);
         const r = await c.query(`SELECT log_audit_write(${args}) AS id`);
         await c.query('COMMIT');
