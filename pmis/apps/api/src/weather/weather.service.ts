@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
@@ -16,7 +16,7 @@ const TIMEOUT_MS = 10_000;
 const PER_RUN = 50;
 const GAP_MS = 200;
 /** MET Norway asks every client to name itself. No contact data of a person goes in. */
-const USER_AGENT = "GSDN-Workspace-weather-overlay/1.0 (site planning; non-personal)";
+const USER_AGENT = "Sham-PMIS-weather-overlay/1.0 (site planning; non-personal)";
 
 interface ConfigJson {
   enabled: boolean;

@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { autoMonthlyOnAir, targetInForce } from "./dashboard-ops.rules";
 
 /** The part of the database service the target helper needs (the transaction client). */
