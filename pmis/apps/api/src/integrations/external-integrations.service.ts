@@ -95,7 +95,7 @@ const PUBLIC_LIMIT = 120;
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
- * provider, two-way ERP and Jira sync, and release management. External integrations are OFF by default:
+ * provider, two-way ERP and tracker sync, and release management. External integrations are OFF by default:
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
  * SCIM and the webhooks authenticate with that secret; outbound calls only go to the admin-configured https
  * base URL after the same public-address check the outbound webhooks use.
@@ -143,6 +143,30 @@ export class ExternalIntegrationsService {
       const p = mapDbError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ext_int`;
+      throw p;
+    }
+  }
+
+  /**
+   * A public door the database opens only for its signed job (door rule: no person on these
+   * endpoints, so the signed job name is the proof). The bearer token / webhook signature
+   * check runs first in requireScim / requireWebhook.
+   */
+  private async doorJob(sql: Prisma.Sql, job: string): Promise<Json> {
+    if (this.db.inRequestTx) {
+      // These doors sit on public endpoints; a request transaction never reaches them.
+      throw new ProblemException(500, 'internal_error', { detail: 'A public integration door was called inside a request transaction.' });
+    }
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext(job));
+        const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
+        return rows[0]?.r ?? {};
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
       throw p;
     }
   }
@@ -198,7 +222,7 @@ export class ExternalIntegrationsService {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
-      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A Jira project key is required to enable this integration.' }]);
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
@@ -233,19 +257,19 @@ export class ExternalIntegrationsService {
       external_id: b.externalId ?? b.userName, user_name: b.userName, email,
       display_name: b.displayName ?? '', active: b.active, attrs: {},
     };
-    const r = await this.door(Prisma.sql`SELECT scim_upsert(${JSON.stringify(payload)}::jsonb) AS r`);
+    const r = await this.doorJob(Prisma.sql`SELECT scim_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
     return this.scimResource(r);
   }
 
   async scimGet(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
     await this.requireScim(auth, ip);
-    return this.scimResource(await this.door(Prisma.sql`SELECT scim_get(${id}::text) AS r`));
+    return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound'));
   }
 
   async scimList(auth: string | undefined, ip: string | null, filter: string | undefined): Promise<Json> {
     await this.requireScim(auth, ip);
     const email = /userName eq "([^"]+)"/.exec(filter ?? '')?.[1] ?? null;
-    const r = await this.door(Prisma.sql`SELECT scim_list(${email}::text) AS r`);
+    const r = await this.doorJob(Prisma.sql`SELECT scim_list(${email}::text) AS r`, 'scim_inbound');
     const items = ((r.items as Json[]) ?? []).map((i) => this.scimResource(i));
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
@@ -257,7 +281,7 @@ export class ExternalIntegrationsService {
   async scimPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
     await this.requireScim(auth, ip);
     const b = parse(scimPatchBody, raw);
-    const cur = await this.door(Prisma.sql`SELECT scim_get(${id}::text) AS r`);
+    const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound');
     const next: Json = {
       external_id: cur.external_id, user_name: cur.user_name, email: cur.email,
       display_name: cur.display_name, active: cur.active, attrs: {},
@@ -279,18 +303,18 @@ export class ExternalIntegrationsService {
         for (const [k, v] of Object.entries(operation.value as Json)) apply(k, v);
       }
     }
-    const r = await this.door(Prisma.sql`SELECT scim_upsert(${JSON.stringify(next)}::jsonb) AS r`);
+    const r = await this.doorJob(Prisma.sql`SELECT scim_upsert(${JSON.stringify(next)}::jsonb) AS r`, 'scim_inbound');
     return this.scimResource(r);
   }
 
   async scimDeactivate(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
     await this.requireScim(auth, ip);
-    return this.scimResource(await this.door(Prisma.sql`SELECT scim_deactivate(${id}::text) AS r`));
+    return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_deactivate(${id}::text) AS r`, 'scim_inbound'));
   }
 
   async scimGroups(auth: string | undefined, ip: string | null): Promise<Json> {
     await this.requireScim(auth, ip);
-    const r = await this.door(Prisma.sql`SELECT scim_groups_json() AS r`);
+    const r = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');
     const items = ((r.items as Json[]) ?? []).map((g) => ({
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
       id: g.id, displayName: g.display_name,
@@ -356,10 +380,10 @@ export class ExternalIntegrationsService {
 
   async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null): Promise<Json> {
     await this.requireWebhook('esign', rawBody, signature, ip);
-    return this.door(Prisma.sql`SELECT esign_callback(${JSON.stringify(body)}::jsonb) AS r`);
+    return this.doorJob(Prisma.sql`SELECT esign_callback(${JSON.stringify(body)}::jsonb) AS r`, 'esign_callback');
   }
 
-  // ---- Two-way sync (FT-34 ERP, FT-42 Jira) ----
+  // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
   private syncKind(raw: string): 'erp' | 'jira' {
     if (raw !== 'erp' && raw !== 'jira') throw problems.notFound();
     return raw;
@@ -441,7 +465,7 @@ export class ExternalIntegrationsService {
       dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
       payload: (body.payload as Json) ?? {},
     };
-    return this.door(Prisma.sql`SELECT sync_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`);
+    return this.doorJob(Prisma.sql`SELECT sync_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'sync_inbound');
   }
 
   // ---- Release management (FT-43) ----

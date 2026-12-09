@@ -1,5 +1,5 @@
 -- 4296_external_integrations_releases (FT-27 SCIM, FT-39 e-signature via integration, FT-34 ERP two-way sync,
--- FT-42 two-way Jira sync, FT-43 release management).
+-- FT-42 two-way tracker sync, FT-43 release management).
 -- Mirror: db/sql/4296_external_integrations_releases.sql (kept identical).
 --
 -- External integrations are OFF by default: ext_integration_settings has no row until a System Admin saves one in
@@ -271,6 +271,10 @@ DECLARE
   v_name text := btrim(COALESCE(p_json->>'display_name', ''));
   v_active boolean := COALESCE((p_json->>'active')::boolean, true);
 BEGIN
+  -- Door rule: a public SCIM door runs only as its signed job; the API verifies the bearer token before calling.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_enabled('scim');
   IF v_ext = '' OR v_mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'external_id and a usable email are required.'));
@@ -318,6 +322,10 @@ CREATE OR REPLACE FUNCTION public.scim_get(p_id text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ident public.scim_identities%ROWTYPE;
 BEGIN
+  -- Door rule: a public SCIM door runs only as its signed job; the API verifies the bearer token before calling.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_enabled('scim');
   SELECT * INTO ident FROM public.scim_identities
    WHERE external_id = p_id OR id::text = p_id LIMIT 1;
@@ -328,6 +336,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.scim_list(p_filter_email text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- Door rule: a public SCIM door runs only as its signed job; the API verifies the bearer token before calling.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_enabled('scim');
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.scim_identity_json(i) ORDER BY i.email) FROM public.scim_identities i
@@ -338,6 +350,10 @@ CREATE OR REPLACE FUNCTION public.scim_deactivate(p_id text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ident public.scim_identities%ROWTYPE;
 BEGIN
+  -- Door rule: a public SCIM door runs only as its signed job; the API verifies the bearer token before calling.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_enabled('scim');
   SELECT * INTO ident FROM public.scim_identities
    WHERE external_id = p_id OR id::text = p_id LIMIT 1 FOR UPDATE;
@@ -352,6 +368,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.scim_groups_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- Door rule: a public SCIM door runs only as its signed job; the API verifies the bearer token before calling.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_enabled('scim');
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', g.id, 'display_name', g.name,
@@ -434,6 +454,10 @@ CREATE OR REPLACE FUNCTION public.esign_callback(p_json jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.esign_envelopes%ROWTYPE; v_status text := lower(btrim(COALESCE(p_json->>'status', '')));
 BEGIN
+  -- Door rule: a public e-sign callback door runs only as its signed job; the API verifies the webhook signature before calling.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_callback' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed esign_callback job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_enabled('esign');
   IF v_status NOT IN ('sent', 'delivered', 'completed', 'declined', 'voided', 'expired') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown envelope status.'));
@@ -463,7 +487,7 @@ BEGIN
   RETURN public.esign_envelope_json(row);
 END $$;
 
--- Two-way sync (FT-34 ERP, FT-42 Jira): links plus a deduplicated event log in both directions.
+-- Two-way sync (FT-34 ERP, FT-42 tracker): links plus a deduplicated event log in both directions.
 CREATE OR REPLACE FUNCTION public.sync_link_json(p public.sync_links) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('id', p.id, 'system', p.system, 'entity_type', p.entity_type,
@@ -521,6 +545,10 @@ DECLARE
   v_system text := lower(btrim(COALESCE(p_json->>'system', '')));
   ev public.sync_events%ROWTYPE; link public.sync_links%ROWTYPE; v_status text := 'processed'; v_note text;
 BEGIN
+  -- Door rule: a public inbound sync door runs only as its signed job; the API verifies the webhook signature before calling.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sync_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sync_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_enabled(v_system);
   INSERT INTO public.sync_events (system, direction, event_type, external_id, dedup_key, payload)
   VALUES (v_system, 'inbound', COALESCE(NULLIF(btrim(p_json->>'event_type'), ''), 'update'),
