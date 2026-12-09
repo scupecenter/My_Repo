@@ -1,6 +1,6 @@
 # perf(dashboard): dash_overview reads partial credit once per call (migration 1360)
 
-Status: BUILT in this PR (part 1 of the export time work). Product: Telecom Site Delivery Workspace. Non-AI, additive.
+Status: BUILT in this PR (part 1 of the export time work). Product: Sham PMIS. Non-AI, additive.
 
 ## Why
 GET /dashboard/export on 1000 synthetic sites stays over its 2000 ms budget on several heads (2134 to 2323 ms). The diagnostic of PR #1401 (CI run 46568585092) measured, per call on the 2 vCPU runner: dash_overview 1.3 s; the export about 1.75 s at best; three dash_overview at once 1.9 s. Function self time of one call: dash_sec_delay 340 ms, progress_partial_credit 304 ms over 42,832 calls, dash_build_items 120 ms self (428 ms with the calls), dash_ps_rows 109 ms, dash_build_tasks 108 ms, dash_build_facts 102 ms.
