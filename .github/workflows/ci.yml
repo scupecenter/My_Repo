@@ -104,6 +104,9 @@ jobs:
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+          # The ubuntu-24.04 runner's AppArmor profile refuses Chromium's sandbox, so the PDF engine
+          # (a throwaway headless render of one local file, no network) runs without it here, CI-only.
+          PDF_CHROMIUM_NO_SANDBOX: '1'
         run: npx vitest run --exclude test/dashboard-perf.test.ts
       - name: Test (dashboard perf, serial)
         working-directory: pmis/apps/api
