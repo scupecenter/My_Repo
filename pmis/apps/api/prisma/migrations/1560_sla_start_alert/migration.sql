@@ -115,9 +115,8 @@ BEGIN
 END $$;
 
 DO $$
+  -- grant-gate: definer-only door. sla_start_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
 DECLARE f text;
-BEGIN
-  FOREACH f IN ARRAY ARRAY['sla_open_steps(integer)', 'sla_start_alerts(timestamptz)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

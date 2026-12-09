@@ -53,6 +53,7 @@ END $$;
 DO $$
 BEGIN
   EXECUTE 'ALTER FUNCTION sla_missing_attachment_alerts(timestamptz) OWNER TO pmis_definer';
+  -- grant-gate: definer-only door. sla_missing_attachment_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   EXECUTE 'REVOKE ALL ON FUNCTION sla_missing_attachment_alerts(timestamptz) FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION sla_missing_attachment_alerts(timestamptz) TO pmis_definer';
 END $$;
