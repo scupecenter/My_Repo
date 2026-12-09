@@ -6,6 +6,7 @@ import { DateInput } from "@/components/DateInput";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import { TreeChevron } from "./Tree";
 
 export interface SiteMasterGridRow {
   id: string;
@@ -331,7 +332,7 @@ export function SiteMasterGrid({
               onClick={() => toggleBand(i)}
               className="font-semibold"
             >
-              {open ? "▾" : "▸"} {band.name ?? ""}{" "}
+              <TreeChevron open={open} size={12} className="inline" /> {band.name ?? ""}{" "}
               {band.is_phase_gate ? `(${t("siteMaster.gate")})` : ""}
             </button>
           </th>

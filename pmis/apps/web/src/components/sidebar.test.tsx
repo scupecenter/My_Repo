@@ -235,10 +235,32 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-recent-approvals')).not.toBeInTheDocument();
   });
 
+  it('DS-5: a pinned page is not repeated in Recent, and the star shows on hover only until the page is pinned', async () => {
+    const u = userEvent.setup();
+    localStorage.setItem('pmis.nav.recent', JSON.stringify(['approvals', 'messages']));
+    app();
+    await screen.findByTestId('nav-recent-messages');
+    expect(screen.getByTestId('nav-pin-messages').className).toContain('opacity-0');
+    await u.click(screen.getByTestId('nav-pin-messages'));
+    await waitFor(() => expect(screen.getByTestId('nav-fav-messages')).toBeInTheDocument());
+    expect(screen.queryByTestId('nav-recent-messages')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-pin-messages').className).not.toContain('opacity-0');
+  });
+
+  it('DS-5: Recent is one collapsible section that remembers it', async () => {
+    const u = userEvent.setup();
+    localStorage.setItem('pmis.nav.recent', JSON.stringify(['approvals', 'messages']));
+    app();
+    await screen.findByTestId('nav-recent-messages');
+    await u.click(screen.getByTestId('nav-recent-toggle'));
+    expect(screen.queryByTestId('nav-recent-messages')).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('pmis.nav.sections_closed') ?? '[]')).toContain('recent');
+  });
+
   it('has the two main menus with their sub-menus, and Dismantle sits under the Site Register', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('Registers & Logs');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-label', expect.stringContaining('Registers & Logs'));
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('Site 360°');
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(screen.getByTestId('nav-sites'));
     const sub = screen.getByTestId('nav-site-master-menus');
@@ -388,10 +410,10 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');
     expect(screen.getByTestId('nav-dismantle')).toHaveTextContent('الفك');
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات والقيود');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-label', expect.stringContaining('السجلات والقيود'));
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('العمل');
+    expect(screen.getByTestId('nav-group-toggle-work')).toHaveAttribute('aria-label', expect.stringContaining('العمل'));
   });
 });
 
