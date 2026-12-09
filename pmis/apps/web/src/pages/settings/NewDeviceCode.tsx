@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Pending = { kind: 'set' } | { kind: 'bypass' };
 
@@ -47,13 +48,13 @@ export function NewDeviceCode() {
 
       <div className="space-y-2">
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" data-testid="newdevice-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+          <PlainInput type="yes_no" code="newdevice-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, enabled: (nv === 'true') })} extra={{ className: "mt-1", testid: "newdevice-enabled" }} />
           <span><span className="font-semibold">{t('newdevice.enable')}</span><span className="block text-xs text-mute">{t('newdevice.enable_note')}</span></span>
         </label>
         {!cur.mail_ready && <p className="text-sm text-lateInk" data-testid="newdevice-no-mail">{t('newdevice.no_mail')}</p>}
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label>{t('newdevice.minutes')}<input type="number" min={5} max={30} className="input ms-2 w-24" data-testid="newdevice-minutes" value={v.minutes} onChange={(e) => setDraft({ ...v, minutes: Number(e.target.value) })} /></label>
-          <label className="flex items-center gap-2"><input type="checkbox" data-testid="newdevice-admins" checked={v.admins} onChange={(e) => setDraft({ ...v, admins: e.target.checked })} />{t('newdevice.include_admins')}</label>
+          <label>{t('newdevice.minutes')}<PlainInput type="number" code="newdevice-minutes" value={String((v.minutes) ?? '')} onChange={(nv) => setDraft({ ...v, minutes: Number(nv) })} extra={{ min: 5, max: 30, className: "input ms-2 w-24", testid: "newdevice-minutes" }} /></label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="newdevice-admins" value={(v.admins) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, admins: (nv === 'true') })} extra={{ testid: "newdevice-admins" }} />{t('newdevice.include_admins')}</label>
         </div>
         <p className="text-xs text-mute">{t('newdevice.admins_note')}</p>
         <button className="btn btn-accent" data-testid="newdevice-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('newdevice.save')}</button>
@@ -68,10 +69,10 @@ export function NewDeviceCode() {
           {who
             ? <span className="chip" data-testid="newdevice-who">{who.name} <button type="button" className="ms-1" aria-label={t('common.cancel')} onClick={() => { setWho(null); setSearch(''); }}>×</button></span>
             : <>
-                <input className="input w-64" data-testid="newdevice-search" placeholder={t('newdevice.who_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
+                <PlainInput type="text" code="newdevice-search" value={search} onChange={(nv) => setSearch(nv)} extra={{ className: "input w-64", testid: "newdevice-search", placeholder: t('newdevice.who_ph') }} />
                 <ul className="mt-1 max-w-sm">{(picker.data ?? []).map((u) => <li key={u.id}><button type="button" className="btn" data-testid={`newdevice-pick-${u.id}`} onClick={() => setWho({ id: u.id, name: u.display_name })}>{u.display_name}</button></li>)}</ul>
               </>}
-          <label className="block">{t('newdevice.bypass_minutes')}<input type="number" min={1} max={60} className="input ms-2 w-24" data-testid="newdevice-bypass-minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></label>
+          <label className="block">{t('newdevice.bypass_minutes')}<PlainInput type="number" code="newdevice-bypass-minutes" value={String((minutes) ?? '')} onChange={(nv) => setMinutes(Number(nv))} extra={{ min: 1, max: 60, className: "input ms-2 w-24", testid: "newdevice-bypass-minutes" }} /></label>
         </div>
         <button className="btn" data-testid="newdevice-bypass" disabled={!who || minutes < 1 || minutes > 60} onClick={() => setPending({ kind: 'bypass' })}>{t('newdevice.bypass_btn')}</button>
         {until && <p className="text-sm" role="status" data-testid="newdevice-bypass-until">{t('newdevice.bypass_until', { when: fmtDateTime(until, ar ? 'ar' : 'en') })}</p>}

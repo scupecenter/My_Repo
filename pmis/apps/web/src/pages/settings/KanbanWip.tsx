@@ -5,6 +5,7 @@ import { useKanbanWip, useSetKanbanWip } from '@/api/boards';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const MIN = 1;
 const MAX = 10000;
@@ -40,9 +41,7 @@ export function KanbanWip() {
             <tr key={c.code}>
               <td className="pe-4 py-1"><label htmlFor={`wip-${c.code}`}>{name(c)}</label> <span className="mono text-xs text-mute" dir="ltr">{c.code}</span></td>
               <td className="py-1">
-                <input id={`wip-${c.code}`} className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid={`wip-${c.code}`}
-                  placeholder={t('board.wip_none')} value={values[c.code] ?? ''} disabled={!cur.can_edit} aria-invalid={bad(values[c.code] ?? '')}
-                  onChange={(e) => setDraft({ ...values, [c.code]: e.target.value })} />
+                <PlainInput type="number" code="field" value={String(values[c.code] ?? '')} onChange={(nv) => setDraft({ ...values, [c.code]: nv })} disabled={!cur.can_edit} extra={{ id: `wip-${c.code}`, className: "input w-28", inputMode: "numeric", min: MIN, max: MAX, step: 1, dir: "ltr", testid: `wip-${c.code}`, placeholder: t('board.wip_none'), 'aria-invalid': bad(values[c.code] ?? '') }} />
               </td>
             </tr>
           ))}

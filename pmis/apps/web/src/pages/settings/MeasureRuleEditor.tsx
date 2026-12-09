@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStartEvents } from '@/api/settings';
 import { EMPTY_RULE, parseRule, RULE_METHODS, ruleErrors, serializeRule, type Rule, type RuleMethod } from '@/lib/measureRule';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * The measure rule of one weight item as fields (Gap 1 of the Settings review): how the dashboard counts the item, which tasks of the workflow in force it
@@ -30,16 +31,15 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
       {legacy && <p className="text-xs text-late" role="alert" data-testid={`weights-item-rule-legacy-${code}`}>{label('legacy')} <code className="mono">{value}</code></p>}
       {rule?.method === 'tasks' && (
         <>
-          <input className="input py-1" type="search" aria-label={label('filter')} placeholder={label('filter')} value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
+          <PlainInput type="search" code="field" value={filter} onChange={(nv) => setFilter(nv)} disabled={disabled} extra={{ className: "input py-1", 'aria-label': label('filter'), placeholder: label('filter') }} />
           <ul className="max-h-32 overflow-y-auto rounded-md border border-line text-sm" data-testid={`weights-item-tasks-${code}`}>
             {rule.tasks.filter((c) => known && !known.has(c)).map((c) => (
-              <li key={c} className="flex items-center gap-2 px-2 py-1 text-late"><input type="checkbox" checked disabled={disabled} onChange={() => set({ tasks: rule.tasks.filter((x) => x !== c) })} aria-label={`${c}: ${label('unknown_task')}`} /><span className="mono">{c}</span><span>{label('unknown_task')}</span></li>
+              <li key={c} className="flex items-center gap-2 px-2 py-1 text-late"><PlainInput type="yes_no" code={`mre-drop-${c}`} value="true" disabled={disabled} onChange={() => set({ tasks: rule.tasks.filter((x) => x !== c) })} extra={{ 'aria-label': `${c}: ${label('unknown_task')}` }} /><span className="mono">{c}</span><span>{label('unknown_task')}</span></li>
             ))}
             {tasks.map((x) => (
               <li key={x.code}>
                 <label className="flex items-center gap-2 px-2 py-1 hover:bg-hover">
-                  <input type="checkbox" checked={rule.tasks.includes(x.code)} disabled={disabled}
-                    onChange={(e) => set({ tasks: e.target.checked ? [...rule.tasks, x.code] : rule.tasks.filter((c) => c !== x.code) })} />
+                  <PlainInput type="yes_no" code="field" value={(rule.tasks.includes(x.code)) ? 'true' : ''} onChange={(nv) => set({ tasks: (nv === 'true') ? [...rule.tasks, x.code] : rule.tasks.filter((c) => c !== x.code) })} disabled={disabled} />
                   <span className="mono">{x.code}</span><span className="truncate">{ar && x.name_ar ? x.name_ar : x.name_en}</span>
                 </label>
               </li>
@@ -54,10 +54,10 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
         </>
       )}
       {rule?.method === 'register' && (
-        <input className="input py-1" aria-label={label('register')} placeholder={label('register')} value={rule.register} disabled={disabled} onChange={(e) => set({ register: e.target.value })} />
+        <PlainInput type="text" code="field" value={rule.register} onChange={(nv) => set({ register: nv })} disabled={disabled} extra={{ className: "input py-1", 'aria-label': label('register'), placeholder: label('register') }} />
       )}
       {rule && rule.method !== 'tasks' && (
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={rule.central} disabled={disabled} onChange={(e) => set({ central: e.target.checked })} />{label('central')}</label>
+        <label className="flex items-center gap-2 text-xs"><PlainInput type="yes_no" code="field" value={(rule.central) ? 'true' : ''} onChange={(nv) => set({ central: (nv === 'true') })} disabled={disabled} />{label('central')}</label>
       )}
       {errs.filter((e) => e !== 'legacy').map((e) => <p key={e} className="text-xs text-late" role="alert" data-testid={`weights-item-rule-err-${code}-${e}`}>{label(e)}</p>)}
     </div>

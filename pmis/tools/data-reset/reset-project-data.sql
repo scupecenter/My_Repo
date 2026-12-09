@@ -1,4 +1,4 @@
--- GSDN Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request and approved scope, 2026-11-23).
+-- Sham PMIS: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request and approved scope, 2026-11-23).
 -- The reviewable contract of this file is docs/ops/data-reset.md: every table of the public schema is listed there as KEEP, DELETE or MIXED with
 -- its reason. Since migration 0146 the plan (data_reset_plan) and the reset itself (data_reset_core: counts, deletes, checks, end of the sessions, the
 -- audit row) live in the database, and the Settings page (Settings > Data reset, two System Admins) calls the same function: there is one copy of the

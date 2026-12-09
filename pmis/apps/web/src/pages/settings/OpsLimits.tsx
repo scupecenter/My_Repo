@@ -9,6 +9,7 @@ import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const GROUPS = ['sessions', 'rows', 'exports', 'media', 'registers'] as const;
 const id = (key: string): string => key.replace(/\./g, '_');
@@ -62,8 +63,7 @@ export function OpsLimits() {
                 </label>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <input id={`oplimits-${id(i.key)}`} type="text" inputMode="numeric" dir="ltr" className="input w-32 text-end" data-testid={`oplimits-${id(i.key)}`}
-                      value={text(i)} disabled={ro} aria-invalid={bad(i)} onChange={(e) => setDraft({ ...draft, [i.key]: e.target.value })} />
+                    <PlainInput type="text" code="field" value={text(i)} onChange={(nv) => setDraft({ ...draft, [i.key]: nv })} disabled={ro} extra={{ id: `oplimits-${id(i.key)}`, inputMode: "numeric", dir: "ltr", className: "input w-32 text-end", testid: `oplimits-${id(i.key)}`, 'aria-invalid': bad(i) }} />
                     <span className="text-sm text-mute">{unit(i)}</span>
                     {!ro && isCustom && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`oplimits-${id(i.key)}-reset`} onClick={() => setDraft({ ...draft, [i.key]: String(i.default) })}>{t('oplimits.reset')}</button>}
                   </div>

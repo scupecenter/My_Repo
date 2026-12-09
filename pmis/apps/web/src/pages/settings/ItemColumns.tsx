@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { InlineCell } from '@/components/InlineCell';
 import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/warehouseColumns';
 import { useAsk } from './studio/studioCtx';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TYPES = ['text', 'number', 'date', 'bool'] as const;
 const EMPTY = { code: '', label_en: '', label_ar: '', data_type: 'text' as (typeof TYPES)[number] };
@@ -36,7 +37,7 @@ export function ItemColumns() {
       {q.data && (
         <div className="overflow-x-auto">
           <div className="mb-2 flex flex-wrap items-end gap-2 text-sm" data-testid="item-col-inline-bar">
-            <label className="flex-1">{t('itemcols.inline_reason')}<input className="input w-full" data-testid="item-col-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
+            <label className="flex-1">{t('itemcols.inline_reason')}<PlainInput type="text" code="item-col-inline-reason" value={inReason} onChange={(nv) => setInReason(nv)} extra={{ className: "input w-full", testid: "item-col-inline-reason" }} /></label>
             <p className="text-xs text-mute">{t('itemcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="item-columns-table" aria-label={t('itemcols.title')}>
@@ -68,9 +69,9 @@ export function ItemColumns() {
       {q.data && (
         <fieldset className="flex flex-wrap items-end gap-2" data-testid="item-col-add">
           <legend className="text-sm font-semibold">{t('itemcols.add')}</legend>
-          <input className="input w-36" dir="ltr" placeholder={t('itemcols.code')} aria-label={t('itemcols.code')} data-testid="item-col-f-code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
-          <input className="input w-44" placeholder={t('itemcols.name_en')} aria-label={t('itemcols.name_en')} data-testid="item-col-f-en" value={f.label_en} onChange={(e) => setF({ ...f, label_en: e.target.value })} />
-          <input className="input w-44" dir="rtl" placeholder={t('itemcols.name_ar')} aria-label={t('itemcols.name_ar')} data-testid="item-col-f-ar" value={f.label_ar} onChange={(e) => setF({ ...f, label_ar: e.target.value })} />
+          <PlainInput type="text" code="item-col-f-code" value={f.code} onChange={(nv) => setF({ ...f, code: nv })} extra={{ className: "input w-36", dir: "ltr", placeholder: t('itemcols.code'), 'aria-label': t('itemcols.code'), testid: "item-col-f-code" }} />
+          <PlainInput type="text" code="item-col-f-en" value={f.label_en} onChange={(nv) => setF({ ...f, label_en: nv })} extra={{ className: "input w-44", placeholder: t('itemcols.name_en'), 'aria-label': t('itemcols.name_en'), testid: "item-col-f-en" }} />
+          <PlainInput type="text" code="item-col-f-ar" value={f.label_ar} onChange={(nv) => setF({ ...f, label_ar: nv })} extra={{ className: "input w-44", dir: "rtl", placeholder: t('itemcols.name_ar'), 'aria-label': t('itemcols.name_ar'), testid: "item-col-f-ar" }} />
           <select className="input w-auto" aria-label={t('itemcols.type')} data-testid="item-col-f-type" value={f.data_type} onChange={(e) => setF({ ...f, data_type: e.target.value as typeof f.data_type })}>
             {TYPES.map((x) => <option key={x} value={x}>{t(`itemcols.type_${x}`)}</option>)}
           </select>
