@@ -1,4 +1,4 @@
--- 9432_inbound_pull (REG-PROP-6, contract 0.15.4093): a scheduled pull joins the signed push of the inbound integrations (4084).
+-- 9432_inbound_pull (REG-PROP-6, contract 0.15.9432): a scheduled pull joins the signed push of the inbound integrations (4084).
 -- Mirror: db/sql/9432_inbound_pull.sql (kept byte-identical).
 --
 -- A source gains an optional pull: an https URL the API job timer asks on an interval, the body fed through the same map-and-draft

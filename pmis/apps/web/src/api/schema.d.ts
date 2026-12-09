@@ -11827,7 +11827,7 @@ export interface paths {
         get?: never;
         /**
          * Set or clear the scheduled pull of a source (off until a URL is set)
-         * @description 0.15.4093. `admin.settings` edit. Audited `inbound_pull_save`. Body: pull_url (https, public addresses only, null clears and disables), pull_interval_min (5-10080, default 60), pull_token (null keeps it, clear_token drops it), reason. The job timer pulls due sources and feeds each body through the same map-and-draft path as a signed push; a pull opens entry drafts only.
+         * @description 0.15.9432. `admin.settings` edit. Audited `inbound_pull_save`. Body: pull_url (https, public addresses only, null clears and disables), pull_interval_min (5-10080, default 60), pull_token (null keeps it, clear_token drops it), reason. The job timer pulls due sources and feeds each body through the same map-and-draft path as a signed push; a pull opens entry drafts only.
          */
         put: operations["saveInboundPull"];
         post?: never;
