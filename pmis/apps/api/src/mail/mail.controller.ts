@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -37,7 +37,7 @@ export class MailController {
 
 /**
  * The external monitoring path (owner answer Q167): `GET /health`, no session, words only (no counts, no names, no addresses), so a monitor outside the
- * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when GSDN Workspace or its mail is down. 200 when the database answers, 503 otherwise.
+ * Monitoring (Zabbix, Uptime Kuma, a cron with curl) can raise its own alarm when Sham PMIS or its mail is down. 200 when the database answers, 503 otherwise.
  */
 @Controller('health')
 export class HealthController {
