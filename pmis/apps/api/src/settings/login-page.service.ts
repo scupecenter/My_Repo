@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { applyContext, jobContext } from '../logs/context';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -176,7 +177,11 @@ export class LoginPageService {
   async publicConfig(ip: string | null): Promise<LoginPagePublicDto> {
     const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
-    const rows = await this.db.tx.$queryRaw<{ r: LoginPagePublicDto }[]>(Prisma.sql`SELECT login_page_public() AS r`);
+    // 9467: login_page_public checks the signed login_page job context (no session on this route)
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('login_page'));
+      return tx.$queryRaw<{ r: LoginPagePublicDto }[]>(Prisma.sql`SELECT login_page_public() AS r`);
+    });
     return rows[0]!.r;
   }
 
@@ -217,7 +222,10 @@ export class LoginPageService {
     const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     this.checkSlot(slot);
-    const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>(Prisma.sql`SELECT mime, bytes, version FROM login_page_bg(${slot}::int)`);
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('login_page'));
+      return tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>(Prisma.sql`SELECT mime, bytes, version FROM login_page_bg(${slot}::int)`);
+    });
     if (!rows[0]) throw problems.notFound();
     return rows[0];
   }

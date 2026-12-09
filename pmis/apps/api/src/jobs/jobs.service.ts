@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { applyContext, jobContext } from '../logs/context';
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -195,7 +196,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** FR-8 (migration 1097): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
   private async jobEnabled(code: string): Promise<boolean> {
     try {
-      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${code}) AS "on"`;
+      // 9467: job_enabled checks for a signed context; a refusal here would read as 'enabled', so the job context is always opened
+      const r = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('job_enabled'));
+        return tx.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${code}) AS "on"`;
+      });
       return r[0]?.on !== false;
     } catch {
       return true;
