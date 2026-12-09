@@ -7,6 +7,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   // 9380 (R2-10): My Work > My day
   { key: 'my_day', to: '/my-work/my-day', icon: 'home', group: 'work' },
   { key: 'inbox', to: '/inbox', icon: 'inbox', group: 'work' },
+  { key: 'mail', to: '/mail', icon: 'mail', group: 'work' }, // 2200 (M5): the Mail section
   { key: 'approvals', to: '/approvals', icon: 'approval', group: 'work' },
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
