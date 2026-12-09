@@ -83,7 +83,6 @@ describe('document_ocr_config needs an actor or the OCR job context (1471)', () 
 describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
   it('selects only clean-scan image files with an unsupported or empty text row never OCRed, and the writer stamps the attempt', async () => {
     const s = await seedFiles();
-    const pending = await asOcrJob(`SELECT file_id::text AS id FROM document_ocr_pending(200)`);
     // 9428: both doors refuse a call outside a background job (signed context via = 'job')
     await expect(db.query(`SELECT * FROM document_ocr_pending(5)`)).rejects.toMatchObject({ code: '42501' });
     await expect(db.query(`SELECT document_ocr_put($1::uuid, 'done', 'x')`, [s.imgEmpty])).rejects.toMatchObject({ code: '42501' });
@@ -105,7 +104,7 @@ describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
     const row = await db.query(`SELECT status, text_norm, chars, ocr_at IS NOT NULL AS stamped FROM document_texts WHERE file_id = $1`, [s.imgUnsupported]);
     expect(row.rows[0]).toMatchObject({ status: 'done', text_norm: `scanned tower note ${U}`, stamped: true });
     expect(row.rows[0].chars).toBe(`scanned tower note ${U}`.length);
-    const pendingAfter = await asOcrJob(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]);
+    const pendingAfter = await db.query(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]); // 9428: the door opens only for the document_text job - this transaction already carries that context
     expect(pendingAfter.rows[0].n).toBe(0);     // ocr_at marks the attempt: never read twice
     await db.query('COMMIT');
     for (const [args, re] of [[[s.imgEmpty, 'failed', ''], /bad status/], [[randomUUID(), 'done', 'x'], /unknown file/]] as const) {
