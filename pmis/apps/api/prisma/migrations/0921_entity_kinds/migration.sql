@@ -31,6 +31,13 @@ CREATE TABLE entity_kinds (
   updated_by    uuid
 );
 COMMENT ON TABLE entity_kinds IS '0921 (FR-1): the kinds of record that links, watches, labels and the related panel point at. Seeded by migration; labels, active flag and order are edited in Settings > System > Entity kinds through admin_save_entity_kind.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). entity_kinds is a global catalogue with no site data:
+-- the app role reads it (the related-record readers run as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_entity_kind, 5111); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE entity_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON entity_kinds FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON entity_kinds FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where_extra, label_expr, state_expr, site_expr, region_expr, module_key, href_template, has_related, sort_order) VALUES
   ('site',           'Site',             'موقع',            'sites',            'id',        NULL,                't.site_code || '' '' || t.name', NULL,                't.id::text', 't.region_id', 'sites',       '/sites/{id}', true, 10),
@@ -74,6 +81,34 @@ BEGIN
   RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('kind', e.kind, 'name_en', e.name_en, 'name_ar', e.name_ar, 'module_key', e.module_key, 'has_related', e.has_related,
     'is_active', e.is_active, 'sort_order', e.sort_order, 'version', e.version, 'href_template', e.href_template) ORDER BY e.sort_order, e.kind), '[]'::jsonb)
   FROM public.entity_kinds e);
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_save_entity_kind(p_kind text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur public.entity_kinds%ROWTYPE; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; k text; n_en text; n_ar text; act boolean; srt int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.entity_kinds WHERE kind = p_kind FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown entity kind.')); END IF;
+  IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF jsonb_typeof(p_patch) <> 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.'))); END IF;
+  FOR k IN SELECT jsonb_object_keys(p_patch) LOOP
+    IF NOT (k = ANY (ARRAY['name_en', 'name_ar', 'is_active', 'sort_order'])) THEN errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'name_en, name_ar, is_active or sort_order.'); END IF;
+  END LOOP;
+  n_en := coalesce(p_patch ->> 'name_en', cur.name_en);
+  n_ar := CASE WHEN p_patch ? 'name_ar' THEN nullif(btrim(p_patch ->> 'name_ar'), '') ELSE cur.name_ar END;
+  IF char_length(btrim(n_en)) NOT BETWEEN 2 AND 100 THEN errs := errs || public.reg_err_item('/name_en', 'invalid', '2 to 100 characters.'); END IF;
+  IF p_patch ? 'is_active' AND jsonb_typeof(p_patch -> 'is_active') <> 'boolean' THEN errs := errs || public.reg_err_item('/is_active', 'invalid', 'true or false.'); END IF;
+  IF p_patch ? 'sort_order' AND (jsonb_typeof(p_patch -> 'sort_order') <> 'number' OR (p_patch ->> 'sort_order') !~ '^[0-9]{1,5}$') THEN errs := errs || public.reg_err_item('/sort_order', 'invalid', 'A whole number 0 to 99999.'); END IF;
+  IF errs <> '[]'::jsonb THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  act := coalesce((p_patch ->> 'is_active')::boolean, cur.is_active);
+  srt := coalesce((p_patch ->> 'sort_order')::int, cur.sort_order);
+  before := jsonb_build_object('kind', cur.kind, 'name_en', cur.name_en, 'name_ar', cur.name_ar, 'is_active', cur.is_active, 'sort_order', cur.sort_order, 'version', cur.version);
+  UPDATE public.entity_kinds SET name_en = btrim(n_en), name_ar = n_ar, is_active = act, sort_order = srt, version = version + 1, updated_at = now(), updated_by = public.app_actor() WHERE kind = p_kind;
+  SELECT jsonb_build_object('kind', e.kind, 'name_en', e.name_en, 'name_ar', e.name_ar, 'is_active', e.is_active, 'sort_order', e.sort_order, 'version', e.version) INTO after FROM public.entity_kinds e WHERE e.kind = p_kind;
+  PERFORM public.log_audit_write('entity_kind_update', 'entity_kind', p_kind, before, after, btrim(p_reason));
+  RETURN after || jsonb_build_object('module_key', cur.module_key, 'has_related', cur.has_related, 'href_template', cur.href_template);
 END $$;
 
 DO $$
