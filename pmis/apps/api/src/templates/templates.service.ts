@@ -424,7 +424,8 @@ export class TemplatesService {
     const v = q.site_ids ?? q['site_ids[]'];
     if (v === undefined) return [];
     const list = (Array.isArray(v) ? v : [v]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
-    if (list.length > 500) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: 'At most 500 sites.' }]);
+    const maxIds = limit('lists.max_site_ids');
+    if (list.length > maxIds) throw problems.validation([{ path: '/site_ids', code: 'too_many', message: `At most ${maxIds} sites.` }]);
     return list;
   }
 

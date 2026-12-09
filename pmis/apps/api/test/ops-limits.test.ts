@@ -120,6 +120,19 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('Site ID list caps (migration 4006)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['search.max_site_ids', 'lists.max_site_ids'].map((k) => byKey[k]?.value)).toEqual([1000, 500]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'lists.max_site_ids': 10 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'search.max_site_ids': 2000, 'lists.max_site_ids': 800 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
