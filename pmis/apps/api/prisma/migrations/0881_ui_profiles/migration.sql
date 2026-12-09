@@ -192,8 +192,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON user_ui_profiles TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_ui_profiles FROM pmis_app;
+    REVOKE ALL ON user_ui_profiles FROM pmis_app;  -- definer-only: reads and writes only through the ui_profile_* doors
     GRANT EXECUTE ON FUNCTION ui_profile_list(), ui_profile_save(text, jsonb, boolean), ui_profile_update(uuid, text, jsonb, boolean), ui_profile_archive(uuid),
       ui_profile_default_state(), admin_set_ui_profile_default(jsonb, text, integer) TO pmis_app;
   END IF;
