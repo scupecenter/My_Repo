@@ -1,4 +1,4 @@
--- 4909_portfolio_rollup (contract 0.15.2003): N-133, the portfolio rollup foundation.
+-- 4909_portfolio_rollup (contract 0.15.4909): N-133, the portfolio rollup foundation.
 -- Mirror: db/sql/4909_portfolio_rollup.sql (kept byte-identical).
 --
 -- One portfolio layer above the project:
