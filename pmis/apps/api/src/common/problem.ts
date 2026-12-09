@@ -105,6 +105,8 @@ const TITLES: Record<string, string> = {
   email_in_unauthorized: 'Inbound mail not authorized',
   email_in_sender_blocked: 'Sender not allowed',
   email_in_auth_failed: 'Sender authentication failed',
+  unauthorized: 'Not authorized',
+  mail_inbound_failed: 'The inbound mail could not be processed',
   email_not_verified: 'The new email address is not confirmed',
   batch_processing: 'The batch is being processed',
   upload_processing: 'The file is being checked',
