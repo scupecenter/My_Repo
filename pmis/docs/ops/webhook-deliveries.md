@@ -17,6 +17,6 @@ Settings > Integrations > Outbound lists the last 100 deliveries with their stat
 
 ## Receiver side
 
-Each POST carries `x-gsdn-timestamp` and `x-gsdn-signature` (`sha256=<HMAC-SHA256 of timestamp.body with the destination secret>`). Receivers should verify both and reject old timestamps. The secret is stored encrypted and is never returned by the API after the destination is saved.
+Each POST carries `x-sham-timestamp` and `x-sham-signature` (`sha256=<HMAC-SHA256 of timestamp.body with the destination secret>`). Receivers should verify both and reject old timestamps. The secret is stored encrypted and is never returned by the API after the destination is saved.
 
 Nothing here changes the off-by-default default, any permission, or any retry value; those live in migration 0613 and the outbound worker.
