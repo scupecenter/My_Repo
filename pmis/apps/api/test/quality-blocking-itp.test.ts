@@ -60,13 +60,13 @@ describe('quality blocking (9476)', () => {
 });
 
 describe('door block (9476)', () => {
-  it('the three functions belong to pmis_definer, are closed to PUBLIC and open to pmis_app', async () => {
+  it('the three functions belong to sham_definer, are closed to PUBLIC and open to pmis_app', async () => {
     for (const f of ['quality_is_released(jsonb)', 'quality_is_blocking(text,jsonb,text)', 'quality_site_itp_ready(uuid)']) {
       const r = (await db.query(
-        `SELECT pg_get_userbyid(p.proowner) AS owner, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, has_function_privilege('pmis_definer', p.oid, 'EXECUTE') AS definer,
+        `SELECT pg_get_userbyid(p.proowner) AS owner, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, has_function_privilege('sham_definer', p.oid, 'EXECUTE') AS definer,
                 coalesce((SELECT bool_or(a.grantee = 0) FROM aclexplode(p.proacl) a), false) AS public_exec
          FROM pg_proc p WHERE p.oid = $1::regprocedure`, [`public.${f}`])).rows[0];
-      expect(r).toMatchObject({ owner: 'pmis_definer', app: true, definer: true, public_exec: false });
+      expect(r).toMatchObject({ owner: 'sham_definer', app: true, definer: true, public_exec: false });
     }
   });
   it('a pmis_app session can call them', async () => {
