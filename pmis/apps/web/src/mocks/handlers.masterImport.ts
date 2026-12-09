@@ -50,7 +50,7 @@ function st(): State {
       create_sites_offer: { allowed: true, admin: true, regions: [1, 2, 3, 4, 5, 6, 7], reason: null },
     };
     const d = (id: string, o: Partial<MasterImportDiff>): MasterImportDiff => ({ id, sheet: 'Master', row_no: 5, source_ref: 'Master!5', site_code: 'TR-0001', site_id: null, region_id: 1,
-      master_col: null, header: null, field: null, master_value: null, pmis_value: null, kind: 'diff', reason: 'value_differs', applicable: false, resolution: 'open',
+      master_col: null, header: null, field: null, master_value: null, sham_value: null, kind: 'diff', reason: 'value_differs', applicable: false, resolution: 'open',
       resolution_note: null, resolved_by: null, resolved_at: null, ...o });
     s = {
       intake: [
@@ -61,8 +61,8 @@ function st(): State {
       ],
       runs: [run],
       diffs: { [run.id]: [
-        d('diff-1', { master_col: 'AO', header: 'CW Survey & Analysis Report / Actual Date', field: 'B4:actual_date', master_value: '2026-02-03', pmis_value: null, applicable: true }),
-        d('diff-2', { master_col: 'V', header: 'Milestone / Site Release Date', field: 'calc', master_value: '2026-01-05', pmis_value: '2026-01-02', reason: 'calculated' }),
+        d('diff-1', { master_col: 'AO', header: 'CW Survey & Analysis Report / Actual Date', field: 'B4:actual_date', master_value: '2026-02-03', sham_value: null, applicable: true }),
+        d('diff-2', { master_col: 'V', header: 'Milestone / Site Release Date', field: 'calc', master_value: '2026-01-05', sham_value: '2026-01-02', reason: 'calculated' }),
         d('diff-3', { row_no: 7, source_ref: 'Master!7', site_code: 'XX-9999', master_col: 'B', header: 'Site ID', field: 'site', master_value: 'XX-9999', kind: 'missing_in_pmis', reason: 'site_not_in_pmis', region_id: null }),
         d('diff-4', { sheet: 'Setting', row_no: 3, source_ref: 'Setting!3', site_code: null, region_id: null, master_col: 'J', header: 'Project Staff / Role', field: 'role_aliases', master_value: 'Site Engineer', kind: 'exception', reason: 'role_ambiguous' }),
       ] },

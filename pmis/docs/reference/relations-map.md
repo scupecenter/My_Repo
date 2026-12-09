@@ -361,6 +361,7 @@ One audited action (`POST /settings/register-links/enforce-all`) sets `enforce` 
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
 
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
