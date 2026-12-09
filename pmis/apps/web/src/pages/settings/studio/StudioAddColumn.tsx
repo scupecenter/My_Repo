@@ -10,6 +10,7 @@ import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextColumnLetter } from './studioModel';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -74,9 +75,9 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
       {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="studio-add-column-error">{t('studio.columns.no_access')}</p>}
       <StudioCard title={`1. ${t('studio.columns.step_place')}`} testid="studio-step-col-place">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={`${lbl} sm:col-span-2`}>{t('studio.columns.after')}
-            <Select className={field} data-testid="studio-add-col-after" value={afterOrd} onChange={(e) => { setAfterPick(Number(e.target.value)); setBandPick(null); setGroupPick(null); }}>
-              {items.filter((x) => x.is_active).map((x) => <option key={x.ord} value={x.ord}>{x.letter} {x.header}</option>)}</Select></label>
+          <span className={`${lbl} sm:col-span-2`}>{t('studio.columns.after')}
+            <ChooserSelect testid="studio-add-col-after" label={t('studio.columns.after')} value={String(afterOrd)} onChange={(v) => { setAfterPick(Number(v)); setBandPick(null); setGroupPick(null); }} placeholder={t('studio.columns.after')}
+              options={items.filter((x) => x.is_active).map((x) => ({ id: String(x.ord), label: `${x.letter} ${x.header}` }))} /></span>
           <label className={lbl}>{t('studio.columns.band')}
             <input className={field} list="studio-col-bands" data-testid="studio-add-col-band" value={band} onChange={(e) => { setBandPick(e.target.value); setGroupPick(''); }} />
             <datalist id="studio-col-bands">{bands.filter((b) => b.name).map((b) => <option key={b.name} value={b.name ?? ''} />)}</datalist></label>
@@ -95,9 +96,9 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
           <label className={lbl}>{t('studio.columns.type')}
             <Select className={field} data-testid="studio-add-col-type" value={type} onChange={(e) => setType(e.target.value as ColumnType)}>{COLUMN_TYPES.map((x) => <option key={x} value={x}>{t(`studio.columns.type_${x}`)}</option>)}</Select></label>
           {type === 'list' && (
-            <label className={lbl}>{t('studio.columns.list_for')}
-              <Select className={field} data-testid="studio-add-col-list" value={list} onChange={(e) => setList(e.target.value)}>
-                <option value="">{t('studio.columns.pick_list')}</option>{lists.map((l) => <option key={l.code} value={l.code}>{nm(l)} ({l.code})</option>)}</Select></label>
+            <span className={lbl}>{t('studio.columns.list_for')}
+              <ChooserSelect testid="studio-add-col-list" label={t('studio.columns.list_for')} value={list} onChange={setList} placeholder={t('studio.columns.pick_list')} noneLabel={t('studio.columns.pick_list')}
+                options={lists.map((l) => ({ id: l.code, label: `${nm(l)} (${l.code})` }))} /></span>
           )}
         </div>
         <p className="text-xs text-mute">{t('studio.columns.type_follows')}</p>
@@ -109,8 +110,9 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
         </div>
         {src === 'task' ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className={lbl}>{t('studio.columns.task')}
-              <Select className={field} data-testid="studio-add-col-task" value={task} onChange={(e) => setTask(e.target.value)}>{tasks.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {nm(p)}</option>)}</Select></label>
+            <span className={lbl}>{t('studio.columns.task')}
+              <ChooserSelect testid="studio-add-col-task" label={t('studio.columns.task')} value={task} onChange={setTask} placeholder={t('studio.columns.task')}
+                options={tasks.map((p) => ({ id: p.task_code, label: `${p.task_code} ${nm(p)}` }))} /></span>
             <label className={lbl}>{t('studio.columns.input_key')}
               <Select className={field} data-testid="studio-add-col-key" value={key} onChange={(e) => setKey(e.target.value)}>
                 <option value="">{t('studio.columns.key_new')}</option>
@@ -119,9 +121,9 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
             {key === '__custom' && <label className={lbl}>{t('studio.columns.custom_key')}<input className={field} dir="ltr" data-testid="studio-add-col-custom" value={custom} aria-invalid={!keyOk} onChange={(e) => setCustom(e.target.value.toLowerCase())} /></label>}
           </div>
         ) : fields.length === 0 ? <p className="text-sm text-mute" data-testid="studio-add-col-nofields">{t('studio.columns.no_fields')}</p> : (
-          <label className={lbl}>{t('studio.columns.site_field')}
-            <Select className={field} data-testid="studio-add-col-field" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
-              <option value="">{t('studio.columns.pick_field')}</option>{fields.map((f) => <option key={f.id} value={f.id}>{nm({ name_en: f.label_en, name_ar: f.label_ar })} ({f.code})</option>)}</Select></label>
+          <span className={lbl}>{t('studio.columns.site_field')}
+            <ChooserSelect testid="studio-add-col-field" label={t('studio.columns.site_field')} value={fieldId} onChange={setFieldId} placeholder={t('studio.columns.pick_field')} noneLabel={t('studio.columns.pick_field')}
+              options={fields.map((f) => ({ id: String(f.id), label: `${nm({ name_en: f.label_en, name_ar: f.label_ar })} (${f.code})` }))} /></span>
         )}
       </StudioCard>
 

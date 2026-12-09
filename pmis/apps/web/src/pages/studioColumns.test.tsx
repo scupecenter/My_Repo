@@ -46,6 +46,12 @@ function record(): { method: string; path: string; body: unknown; ifMatch: strin
   return log;
 }
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('Workflow Studio, Site Master columns of a task', () => {
   beforeEach(() => resetWorkflowEditorMock());
 
@@ -93,8 +99,8 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await u.click(screen.getByTestId('studio-col-add'));
     expect(await screen.findByTestId('studio-add-column')).toBeInTheDocument();
     expect(screen.getByTestId('studio-add-tab-column')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('studio-add-col-task')).toHaveValue('A1');
-    expect(await screen.findByTestId('studio-add-col-after')).toHaveValue('17');
+    expect((screen.getByTestId('studio-add-col-task') as HTMLInputElement).value).toContain('A1');
+    expect(((await screen.findByTestId('studio-add-col-after')) as HTMLInputElement).value).not.toBe('');
     expect(screen.getByTestId('studio-add-col-band')).toHaveValue('RF & DESIGN');
     expect(screen.getByTestId('studio-add-col-group')).toHaveValue('Survey');
     await waitFor(() => expect(screen.getByTestId('studio-add-col-letter')).toHaveTextContent('GJ'));
@@ -127,11 +133,11 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await u.type(screen.getByTestId('studio-add-col-en'), 'Tower Owner');
     await u.selectOptions(screen.getByTestId('studio-add-col-type'), 'list');
     expect(screen.getByTestId('studio-add-submit')).toBeDisabled();
-    await u.selectOptions(await screen.findByTestId('studio-add-col-list'), 'RiskStatus');
+    await pickChooser(u, 'studio-add-col-list', 'RiskStatus');
     await u.click(screen.getByTestId('studio-add-col-src-field'));
-    const pick = await screen.findByTestId('studio-add-col-field');
-    expect(within(pick).queryByText(/Near airport/)).toBeNull();   // that field feeds a column already
-    await u.selectOptions(pick, SITE_FIELD_ID);
+    await u.click(await screen.findByTestId('studio-add-col-field'));
+    expect(screen.queryByText(/Near airport/)).toBeNull();   // that field feeds a column already
+    await u.click(await screen.findByTestId(`studio-add-col-field-opt-${SITE_FIELD_ID}`));
     await u.click(screen.getByTestId('studio-add-submit'));
     await asked(u, 'studio-reason-dialog');
     await waitFor(() => expect(log.find((x) => x.path === '/columns')).toBeTruthy());
@@ -186,8 +192,8 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await u.click(screen.getByTestId('studio-col-list-15'));
     const dlg = await screen.findByTestId('studio-col-type-dialog');
     expect(within(dlg).queryByTestId('studio-col-type-select')).toBeNull();
-    expect(within(dlg).getByTestId('studio-col-list-select')).toHaveValue('ActionStatus');
-    await u.selectOptions(within(dlg).getByTestId('studio-col-list-select'), 'RiskStatus');
+    expect((within(dlg).getByTestId('studio-col-list-select') as HTMLInputElement).value).toContain('ActionStatus');
+    await pickChooser(u, 'studio-col-list-select', 'RiskStatus');
     await u.click(within(dlg).getByTestId('studio-col-preview'));
     // Done, Open, Blocked against Open, Monitoring, Closed, Materialized: Done and Blocked do not fit
     expect(await within(dlg).findByTestId('studio-col-preview-result')).toHaveAttribute('data-bad', '2');

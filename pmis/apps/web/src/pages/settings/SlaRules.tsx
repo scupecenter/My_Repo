@@ -29,6 +29,7 @@ import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 import { Switch } from '@/components/ui';
 
 const SCENARIOS: DeliveryScenario[] = [
@@ -387,27 +388,19 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     )}
                   </td>
                   <td className="p-2">
-                    <Select
-                      className="input w-56"
-                      aria-label={`${r.task_code} ${t("slaSet.col_start")}`}
-                      data-testid={`sla-start-${r.task_code}`}
+                    <ChooserSelect
+                      testid={`sla-start-${r.task_code}`}
+                      label={`${r.task_code} ${t("slaSet.col_start")}`}
                       disabled={!draft}
                       value={r.start_event}
-                      onChange={(e) => upd(r, { start_event: e.target.value })}
-                    >
-                      {!known.has(r.start_event) && (
-                        <option value={r.start_event}>{r.start_event}</option>
-                      )}
-                      {startOpts.map(([g, o]) => (
-                        <optgroup key={g} label={g}>
-                          {o.map(([c, l]) => (
-                            <option key={c} value={c}>
-                              {l}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </Select>
+                      onChange={(v) => upd(r, { start_event: v })}
+                      placeholder={t("slaSet.col_start")}
+                      width="w-56"
+                      options={[
+                        ...(!known.has(r.start_event) ? [{ id: r.start_event, label: r.start_event }] : []),
+                        ...startOpts.flatMap(([g, o]) => o.map(([c, l]) => ({ id: c, label: l, group: g }))),
+                      ]}
+                    />
                     {startErr && (
                       <p
                         role="alert"
@@ -497,29 +490,21 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                   </option>
                                 ))}
                               </Select>
-                              <Select
-                                className="input w-40"
-                                aria-label={t("slaSet.ovr_region")}
-                                data-testid={`sla-ovr-region-${r.task_code}-${j}`}
+                              <ChooserSelect
+                                testid={`sla-ovr-region-${r.task_code}-${j}`}
+                                label={t("slaSet.ovr_region")}
                                 disabled={!draft}
-                                value={o.region_id ?? ""}
-                                onChange={(e) =>
+                                value={o.region_id == null ? "" : String(o.region_id)}
+                                onChange={(v) =>
                                   updOv(r, j, {
-                                    region_id: e.target.value
-                                      ? Number(e.target.value)
-                                      : undefined,
+                                    region_id: v ? Number(v) : undefined,
                                   })
                                 }
-                              >
-                                <option value="">
-                                  {t("slaSet.any_region")}
-                                </option>
-                                {(regions.data ?? []).map((g) => (
-                                  <option key={g.id} value={g.id}>
-                                    {rname(g.id)}
-                                  </option>
-                                ))}
-                              </Select>
+                                placeholder={t("slaSet.any_region")}
+                                noneLabel={t("slaSet.any_region")}
+                                width="w-40"
+                                options={(regions.data ?? []).map((g) => ({ id: String(g.id), label: rname(g.id) }))}
+                              />
                               <input
                                 type="number"
                                 min={0}
