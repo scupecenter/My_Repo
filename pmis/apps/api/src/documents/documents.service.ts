@@ -704,6 +704,10 @@ export class DocumentsService {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const replaces = typeof body?.replaces_file_group_id === 'string' && body.replaces_file_group_id !== '' ? body.replaces_file_group_id : null;
     if (replaces !== null && !uuidSchema.safeParse(replaces).success) throw problems.validation([{ path: '/replaces_file_group_id', code: 'invalid', message: 'Not a uuid.' }]);
+    // 4117 (TRG-PROP-4): the expiry of a document whose type tracks one comes with the upload; the slot keeps it in valid_to (doc_attach_file
+    // enforces required-when-tracked and refused-when-not)
+    const expiry = typeof body?.expiry_date === 'string' && body.expiry_date.trim() !== '' ? body.expiry_date.trim() : null;
+    if (expiry !== null && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) throw problems.validation([{ path: '/expiry_date', code: 'invalid', message: 'A date as YYYY-MM-DD.' }]);
     // who and when, before any byte is stored
     if (!slot.can_upload) {
       if (owner.closed_detail) throw new ProblemException(409, 'invalid_transition', { detail: owner.closed_detail });
@@ -746,6 +750,7 @@ export class DocumentsService {
         storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: sn.mime, ext: sn.ext,
         size_bytes: file.buffer.length, sha256, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
+        expiry_date: expiry,
       };
       fileId = await this.call(async () => {
         const r = await this.db.tx.$queryRaw<{ r: { file_id: string } }[]>(Prisma.sql`SELECT doc_attach_file(${slotId}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`);
