@@ -4,11 +4,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 
-/** B2: the number fields that are warned about (the same list as the server, `duplicate-numbers.ts`). */
-export const DUPLICATE_WARNED_FIELDS: Record<string, string[]> = { procurement: ['pr_no', 'po_wo_no'], gecol: ['pr_no'] };
-
 /**
- * B2: while a PR No. or PO / WO No. is typed, a soft note when another record of the register already holds it. It never blocks the save (warn only);
+ * B2: while a number of a column flagged to warn (Settings > Register columns, 8005) is typed, a soft note when another record of the register already holds it. It never blocks the save (warn only);
  * the same warning also shows on the record after it is saved.
  */
 export function DuplicateNumberNote({ registerKey, field, value, entityId }: { registerKey: string; field: string; value: unknown; entityId?: string | null }) {
