@@ -186,3 +186,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE ALL ON user_alert_rules, user_alert_rule_fires FROM sham_app, pmis_app;  -- 838: personal alert rules and their fires only through my_alert_rules, my_alert_rule_save and my_alert_rules_run (owner pmis_definer)
+REVOKE ALL ON automation_rules, automation_rule_log FROM sham_app, pmis_app;  -- 1170: automation rules and their run log only through the automation_* definer functions (owner pmis_definer)
+REVOKE ALL ON automation_action_queue FROM sham_app, pmis_app;  -- 8105: the queued automation actions only through automation_assign, automation_transition and the automation doors (owner pmis_definer)

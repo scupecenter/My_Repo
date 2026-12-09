@@ -34,6 +34,13 @@ CREATE TABLE IF NOT EXISTS public.user_alert_rule_fires (
   PRIMARY KEY (rule_id, period_key, target)
 );
 
+ALTER TABLE public.user_alert_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rules FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON public.user_alert_rules FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+ALTER TABLE public.user_alert_rule_fires ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rule_fires FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON public.user_alert_rule_fires FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
 -- The cap of rules per person is a setting (Settings > Alerts > Policy, key max_alert_rules of notifications.personal, 1 to 100, default 25).
 CREATE OR REPLACE FUNCTION my_alert_rule_cap() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
