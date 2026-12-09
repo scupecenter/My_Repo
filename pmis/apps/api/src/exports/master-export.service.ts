@@ -26,7 +26,7 @@ import { SitesService } from '../sites/sites.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
-  registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
+  registerLayout, SheetWriter, withLinkLabelColumns, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
 } from './master-layout';
 
 const CODE = /^(cf:)?[a-z][a-z0-9_]{1,60}$/;
@@ -860,6 +860,18 @@ export class MasterExportService {
     return counts;
   }
 
+  /** 4331: the active declared links of a register (field -> target register), for the label columns of the export sheets. */
+  private async exportLinkDefs(register: string): Promise<Set<string>> {
+    const rows = await this.db.tx.$queryRaw<{ r: { field: string }[] | null }[]>(Prisma.sql`SELECT export_link_defs(${register}) AS r`);
+    return new Set((rows[0]?.r ?? []).map((d) => d.field));
+  }
+
+  /** 4331: id -> label of the linked records of one sheet page, under the caller's own rights (export_link_label_map). */
+  private async exportLinkLabelMap(register: string, field: string, ids: string[]): Promise<Map<string, string>> {
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, string> | null }[]>(Prisma.sql`SELECT export_link_label_map(${register}, ${field}, ${ids}::uuid[]) AS r`);
+    return new Map(Object.entries(rows[0]?.r ?? {}));
+  }
+
   private async registerSheet(
     wb: ReturnType<typeof workbookWriter>, auth: AuthContext, p: PartInfo, regs: number[] | null, regionNames: Map<number, string>,
     view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean } | null, only?: Set<string>,
@@ -875,6 +887,8 @@ export class MasterExportService {
         return layout.columns.find((c) => c.code === code) ?? { header: code, source: 'none', code, personal: false };
       });
     }
+    // 4331: a link column gets a sibling "(label)" column; the id column is untouched so the sheet still pastes back into the import.
+    columns = withLinkLabelColumns(columns, await this.exportLinkDefs(p.register as string));
     const sheet = new SheetWriter(wb.addWorksheet(layout.sheet, { views: [{ state: 'frozen', ySplit: layout.header_row }] }));
     for (let r = 1; r < layout.header_row; r++) sheet.write(r, [], false);
     sheet.write(layout.header_row, columns.map((c) => c.header), false);
@@ -882,6 +896,12 @@ export class MasterExportService {
     let no = 1;
     const filters = view ? view.filters : {};
     for await (const items of this.pages((q) => this.registers.listRecords(auth, p.register as string, q), filters)) {
+      const labels = new Map<string, Map<string, string>>();
+      for (const c of columns) {
+        if (c.source !== 'link_label' || !c.code) continue;
+        const ids = [...new Set(items.map((it) => String((((it as Record<string, unknown>).data ?? {}) as Record<string, unknown>)[c.code as string] ?? '')).filter((v) => uuidSchema.safeParse(v).success))];
+        if (ids.length && !labels.has(c.code)) labels.set(c.code, await this.exportLinkLabelMap(p.register as string, c.code, ids));
+      }
       for (const it of items) {
         if (only && !only.has(String(it.entity_id))) continue;   // the archive of a reset: only the records it deletes, every state
         if ((!view || view.skipVoided) && !only && it.state === 'voided') continue;
@@ -900,6 +920,7 @@ export class MasterExportService {
             case 'record_id': return data.record_id ?? data.record_no ?? it.entity_id ?? null;
             case 'custom': return c.code ? (cust[c.code.replace(/^cf:/, '')] ?? cust[c.code] ?? null) : null;
             case 'field': return c.code ? (data[c.code] ?? null) : null;
+            case 'link_label': return c.code ? (labels.get(c.code)?.get(String(data[c.code] ?? '')) ?? null) : null;
             default: return null;
           }
         }));
