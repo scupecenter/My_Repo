@@ -1184,6 +1184,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // ERP sync (apps/api: erp-sync): status, items and the manual run.
+  ['get', '/integrations/erp/status'],
+  ['get', '/integrations/erp/items'],
+  ['post', '/integrations/erp/run'],
   // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],

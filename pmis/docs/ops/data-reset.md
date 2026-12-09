@@ -550,6 +550,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
+| erp_items | The ERP sync item mirror (migration 7231): a copy of external ERP data, deleted with the sites part like the site_weather cache (5067). |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
