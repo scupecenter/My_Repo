@@ -582,9 +582,10 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
+    "ncr_capa": "NCR & Corrective Actions",
+    "incidents": "Incidents & Security",
     "tenders": "Bids & Tenders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
-    "incidents": "Incidents & Security",
     "mail": "Mail"
   },
   "toast": {
