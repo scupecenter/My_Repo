@@ -105,7 +105,7 @@ describe("dashboard ops: PTW safety-check gaps (0.15.200)", () => {
 describe("dashboard ops: contractor and supplier scorecard (0.15.202)", () => {
   const item = (
     name: string,
-    level: "ok" | "amber" | "red" | "insufficient",
+    level: "green" | "amber" | "red" | "none",
     delay_days: number,
     snags: { total: number; open: number; overdue: number; returned: number },
     quality: { total: number; failed: number },
@@ -124,14 +124,14 @@ describe("dashboard ops: contractor and supplier scorecard (0.15.202)", () => {
     const items = [
       item("A", "red", 20, { total: 10, open: 4, overdue: 4, returned: 1 }, { total: 8, failed: 2 }),
       item("B", "amber", 10, { total: 10, open: 3, overdue: 2, returned: 0 }, { total: 6, failed: 0 }),
-      item("C", "ok", 0, { total: 5, open: 1, overdue: 0, returned: 0 }, { total: 4, failed: 0 }),
-      item("D", "insufficient", 0, { total: 0, open: 0, overdue: 0, returned: 0 }, { total: 0, failed: 0 }),
-      item("E", "ok", 0, { total: 0, open: 0, overdue: 0, returned: 0 }, { total: 2, failed: 0 }),
-      item("F", "ok", 0, { total: 0, open: 0, overdue: 0, returned: 0 }, { total: 0, failed: 0 }),
+      item("C", "green", 0, { total: 5, open: 1, overdue: 0, returned: 0 }, { total: 4, failed: 0 }),
+      item("D", "none", 0, { total: 0, open: 0, overdue: 0, returned: 0 }, { total: 0, failed: 0 }),
+      item("E", "green", 0, { total: 0, open: 0, overdue: 0, returned: 0 }, { total: 2, failed: 0 }),
+      item("F", "green", 0, { total: 0, open: 0, overdue: 0, returned: 0 }, { total: 0, failed: 0 }),
     ];
     const s = scorecardSummary(items);
     expect(s.parties).toBe(6);
-    expect(s.by_level).toEqual({ ok: 3, amber: 1, red: 1, insufficient: 1 });
+    expect(s.by_level).toEqual({ green: 3, amber: 1, red: 1, none: 1 });
     expect(s.avg_delay_days).toBe(15);
     expect(s.on_time_pct).toBe(76);
     expect(s.quality_fail_pct).toBe(10);
@@ -155,7 +155,7 @@ describe("dashboard ops: contractor and supplier scorecard (0.15.202)", () => {
 
   it("rounds the rates to one decimal", () => {
     const s = scorecardSummary([
-      item("A", "ok", 0, { total: 3, open: 0, overdue: 1, returned: 0 }, { total: 3, failed: 1 }),
+      item("A", "green", 0, { total: 3, open: 0, overdue: 1, returned: 0 }, { total: 3, failed: 1 }),
     ]);
     expect(s.on_time_pct).toBe(66.7);
     expect(s.quality_fail_pct).toBe(33.3);
