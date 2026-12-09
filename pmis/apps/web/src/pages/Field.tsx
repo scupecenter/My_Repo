@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, FileSignature, PackageOpen, MessageSquarePlus, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, FileSignature, ListChecks, PackageOpen, MessageSquarePlus, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -18,9 +18,12 @@ import { CUSTODY_KIND, registerCustody, type CustodyPayload } from '@/lib/fieldC
 import { RECEIPT_KIND, registerReceipt, type ReceiptLine, type ReceiptPayload } from '@/lib/fieldReceipt';
 import { COMMENT_KIND, registerComment, type CommentPayload } from '@/lib/fieldComment';
 import { SNAG_STATUS_KIND, registerSnagStatus, type SnagStatusPayload } from '@/lib/fieldSnagStatus';
+import { CHECKLIST_KIND, pendingTicks, registerChecklistTick, type ChecklistPayload } from '@/lib/fieldChecklist';
+import { FieldChecklist } from '@/components/FieldChecklist';
+import { useKept } from '@/lib/useKept';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
@@ -38,23 +41,6 @@ type FieldTab = 'tasks' | 'snags' | 'forms' | 'equipment' | 'receiving' | 'queue
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
 
-/** Reads online and keeps the answer; when the read fails (no connection) the kept answer is returned if it is still fresh. */
-function useKept<T>(store: FieldStore | null, key: string, cacheHours: number, enabled: boolean, read: () => Promise<T>) {
-  return useQuery<{ data: T; at: string | null; offline: boolean } | null>({
-    queryKey: ['field', key, !!store], enabled: enabled && !!store, retry: false, staleTime: 15_000,
-    queryFn: async () => {
-      try {
-        const data = await read();
-        await store!.putSnapshot(key, data);
-        return { data, at: null, offline: false };
-      } catch (e) {
-        const snap = await store!.getSnapshot(key);
-        if (snapshotFresh(snap, cacheHours)) return { data: snap!.data as T, at: snap!.at, offline: true };
-        throw e;
-      }
-    },
-  });
-}
 
 const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res) => {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return res(null);
@@ -74,6 +60,7 @@ export function Field() {
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [tab, setTab] = useState<FieldTab>('tasks');
   const [snote, setSnote] = useState<Record<string, string>>({});
+  const [clTask, setClTask] = useState<string | null>(null);
   const [cmt, setCmt] = useState<{ id: string; text: string } | null>(null);
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `sham-field-site-${me?.user.id ?? ''}`;
@@ -158,6 +145,8 @@ export function Field() {
   useEffect(() => { if (commentOn) registerComment(); }, [commentOn]);
   const snagStatusOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(SNAG_STATUS_KIND);
   useEffect(() => { if (snagStatusOn) registerSnagStatus(); }, [snagStatusOn]);
+  const checklistOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(CHECKLIST_KIND);
+  useEffect(() => { if (checklistOn) registerChecklistTick(); }, [checklistOn]);
   useEffect(() => { if (receiptOn) registerReceipt(); }, [receiptOn]);
   const items = useKept<WarehouseItem[]>(store, 'wh-items', cfg.cache_hours, receiptOn, async () => (await api.get<Page<WarehouseItem>>('/warehouse/items', { query: { limit: 200 } })).items.filter((r) => r.is_active !== false));
 
@@ -233,6 +222,15 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
+  /** Kind 5 (WH-5): a checklist tick of one task; the group is the task, so its ticks go in order and stop together. */
+  async function tick(task: TaskSummary, item: { id: string; label: string }, done: boolean) {
+    if (!store) return;
+    const r = await enqueue(store, { kind: CHECKLIST_KIND, groupId: task.id, label: `${task.site_code} ${task.name_en ?? ''}`.trim() + `: ${item.label}`, payload: { task_id: task.id, item_id: item.id, done } satisfies ChecklistPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -291,7 +289,9 @@ export function Field() {
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
                 {x.planned_date && <span className="text-mute">{x.planned_date}</span>}
                 {commentOn && queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length })}</span>}
+                {checklistOn && <button type="button" className={`btn ${commentOn ? '' : 'ms-auto'}`} data-testid={`field-cl-open-${x.id}`} onClick={() => setClTask(clTask === x.id ? null : x.id)}><ListChecks size={14} aria-hidden />{t('field.cl_open')}</button>}
                 {commentOn && <button type="button" className="btn ms-auto" data-testid={`field-cmt-open-${x.id}`} onClick={() => setCmt(cmt?.id === x.id ? null : { id: x.id, text: '' })}><MessageSquarePlus size={14} aria-hidden />{t('field.comment_add')}</button>}
+                {checklistOn && clTask === x.id && <FieldChecklist store={store} cacheHours={cfg.cache_hours} taskId={x.id} desired={pendingTicks(queue, x.id)} pending={(iid) => queue.filter((a) => a.kind === CHECKLIST_KIND && a.groupId === x.id && (a.payload as ChecklistPayload | undefined)?.item_id === iid && a.state !== 'done').length} onTick={(it, done) => void tick(x, it, done)} />}
                 {commentOn && cmt?.id === x.id && (
                   <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); void comment(x, cmt.text); }}>
                     <input className="input flex-1" data-testid="field-cmt-text" aria-label={t('field.comment_add')} placeholder={t('field.comment_hint')} maxLength={4000} value={cmt.text} onChange={(e) => setCmt({ id: x.id, text: e.target.value })} />
