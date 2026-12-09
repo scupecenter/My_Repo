@@ -302,7 +302,7 @@ describe('hybrid mode list', () => {
       'GET /settings/alert-rules/runs', 'GET /settings/alert-rules/:id/dry-run', 'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id',
       'GET /settings/link-triggers', 'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview', 'GET /me/link-proposals',
       // contract 0.9.2: the self-service profile (details, email change and its decision, password, two-factor self-service, enforced mark)
-      'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss', 'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others',
+      'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss', 'GET /settings/snapshots', 'POST /settings/snapshots', 'GET /settings/snapshots/:id', 'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others',
       'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index', 'PUT /admin/document-search-index/ocr-enabled', 'GET /me/push', 'GET /me/calendar-feed',
       'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe',
       'GET /me/notification-prefs', 'PUT /me/notification-prefs', 'POST /me/notification-prefs/snooze', 'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions',

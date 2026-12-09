@@ -870,6 +870,25 @@ export const useSetReminderDays = () => {
   });
 }; 
 
+// U-10 (contract 0.15.3951): the snapshot catalogue and manual snapshots.
+export type SnapshotCatalogue = import('./schema').components['schemas']['SnapCatalogueResponse'];
+export type SnapshotItem = import('./schema').components['schemas']['SnapItem'];
+export type SnapshotKindKey = import('./schema').components['schemas']['SnapKind'];
+export type SnapshotFull = import('./schema').components['schemas']['SnapFull'];
+export type SnapshotTakeInput = import('./schema').components['schemas']['SnapTakeInput'];
+export const useSnapshotCatalogue = (kind: string, from: string, to: string) => useQuery({
+  queryKey: ['snapshotCatalogue', kind, from, to],
+  queryFn: () => api.get<SnapshotCatalogue>('/settings/snapshots', { query: { ...(kind ? { kind } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), limit: 500 } }),
+});
+export const useSnapshot = (id: string | null) => useQuery({ queryKey: ['snapshotCatalogue', 'one', id], enabled: !!id, queryFn: () => api.get<SnapshotFull>(`/settings/snapshots/${id}`) });
+export const useTakeSnapshot = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; taken_at: string }, ApiError, SnapshotTakeInput>({
+    mutationFn: (body) => api.post('/settings/snapshots', { body }),
+    onSettled: () => refresh(qc, 'snapshotCatalogue'),
+  });
+};
+
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
