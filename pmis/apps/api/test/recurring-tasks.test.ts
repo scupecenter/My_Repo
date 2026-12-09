@@ -62,7 +62,7 @@ describe('recurring tasks (4265)', () => {
     expect(run.body.next_run_at).toBe(plusDays(8));
     expect(run.body.cycles).toBe(1);
 
-    const t = await db.query('SELECT state, planned_date::text AS planned, due_date::text AS due FROM task_instances WHERE id = $1', [taskId]);
+    const t = await db.query('SELECT state, planned_date::text AS planned, due_date::text AS due, actual_date FROM task_instances WHERE id = $1', [taskId]);
     expect(t.rows[0].state).toBe('open');
     expect(t.rows[0].planned).toBe(plusDays(7));
     expect(t.rows[0].due).toBe(plusDays(14));
@@ -135,6 +135,7 @@ describe('recurring tasks (4265)', () => {
     expect(del.status).toBe(200);
     const t = await db.query('SELECT state FROM task_instances WHERE id = $1', [taskId]);
     expect(t.rows[0].state).toBe('approved');
+    expect((await db.query('SELECT count(*)::int AS n FROM recurring_tasks WHERE id = $1', [id])).rows[0].n).toBe(0);
     expect((await api.call('get', '/recurring-tasks')).body.items as unknown[]).not.toContainEqual(expect.objectContaining({ id }));
   });
 });
