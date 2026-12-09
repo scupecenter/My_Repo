@@ -1,4 +1,5 @@
-import { Bookmark, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
+import * as Popover from '@radix-ui/react-popover';
+import { Bookmark, Check, ChevronDown, List, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -11,6 +12,7 @@ import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
 import type { Prefs } from '@/lib/tablePrefs';
+import { useLastUsedViews } from '@/lib/viewPrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
@@ -58,6 +60,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const defQ = useDefaultViews();
   const defOps = useDefaultViewOps();
   const defApplied = useRef(false);
+  const { lastUsed, remember, ready: prefsReady } = useLastUsedViews();
   const myDefault = (defQ.data ?? []).find((d) => d.screen_key === screen);
   const [cur, setCur] = useState('');
   const [naming, setNaming] = useState(false);
@@ -98,6 +101,8 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
     if (v && table && columnsApply(v, table, sharedScreen)) table.apply(v.columns);
     if (onSort) onSort(v?.sort ?? []);
   };
+  // an explicit pick (the dropdown, a recent filter, a view link) is remembered as the last used view of this screen (0.15.9532)
+  const pick = (v: SavedView | undefined) => { apply(v); remember(screen, v?.id ?? null); };
 
   // 0.15.245: a link may name a view (?view_id, from the dashboard pins card): apply it once and drop the parameter.
   const [sp, setSp] = useSearchParams();
@@ -106,17 +111,19 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   useEffect(() => {
     if (!wantView || !q.isSuccess) return;
     const v = (q.data?.items ?? []).find((x) => x.id === wantView);
-    if (v) { setCur(v.id); apply(v); }
+    if (v) { setCur(v.id); pick(v); }
     const next = new URLSearchParams(sp); next.delete('view_id'); setSp(next, { replace: true });
   }, [wantView, q.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 0.15.582: the person's default view of this screen opens by itself, once, when the link names no filter or view of its own.
+  // 0.15.582 + 0.15.9532: the view of this screen opens by itself, once, when the link names no filter or view of its own:
+  // the default saved view first, then the last used view of this screen, then the plain List.
   useEffect(() => {
-    if (defApplied.current || !q.isSuccess || !defQ.isSuccess) return;
+    if (defApplied.current || !q.isSuccess || !defQ.isSuccess || !prefsReady) return;
     defApplied.current = true;
     if (wantView || sp.toString() !== '') return;
-    const v = (q.data?.items ?? []).find((x) => x.id === myDefault?.view_id);
+    const all = q.data?.items ?? [];
+    const v = all.find((x) => x.id === myDefault?.view_id) ?? all.find((x) => x.id === lastUsed[screen]);
     if (v) { setCur(v.id); apply(v); }
-  }, [q.isSuccess, defQ.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q.isSuccess, defQ.isSuccess, prefsReady]); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
   // the filters the person used lately: kept after a pause, only when something is filtered, and not twice
   const valueKey = JSON.stringify(value), emptyKey = JSON.stringify(empty);
@@ -136,20 +143,13 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
 
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
-      <Bookmark size={14} aria-hidden className="text-mute" />
       {foldersOn && foldersOf(items).length > 0 && (
         <select className="input w-auto" aria-label={t('savedViews.folder')} title={t('savedViews.folder_hint')} data-testid="views-folder" value={folder} onChange={(e) => { setFolder(e.target.value); if (cur && e.target.value && folderOf(view) !== e.target.value) { setCur(''); apply(undefined); } }}>
           <option value="">{t('savedViews.all_folders')}</option>
           {foldersOf(items).map((f) => <option key={f} value={f}>{f}</option>)}
         </select>
       )}
-      <ViewTabs screen={screen} cur={cur} items={foldersOn && folder ? items.filter((v) => folderOf(v) === folder) : items} onPick={(id) => { setCur(id); apply(items.find((x) => x.id === id)); }} />
-      <select className="input w-auto md:hidden" aria-label={t('savedViews.label')} data-testid="views-select" value={cur}
-        onChange={(e) => { setCur(e.target.value); apply(items.find((x) => x.id === e.target.value)); }}>
-        <option value="">{t('savedViews.default')}</option>
-        {!!mine.length && <optgroup label={t('savedViews.mine')}>{mine.map((v) => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}</option>)}</optgroup>}
-        {!!shared.length && <optgroup label={t('savedViews.shared_with_me')}>{shared.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.owner.display_name}</option>)}</optgroup>}
-      </select>
+      <ViewMenu screen={screen} cur={cur} mine={mine} shared={shared} items={foldersOn && folder ? items.filter((v) => folderOf(v) === folder) : items} onPick={(id) => { setCur(id); pick(items.find((x) => x.id === id)); }} />
       {foldersOn && recent.length > 0 && (
         <select className="input w-auto" aria-label={t('savedViews.recent')} title={t('savedViews.recent_hint')} data-testid="views-recent" value="" onChange={(e) => { const r = recent[Number(e.target.value)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }}>
           <option value="">{t('savedViews.recent')}</option>
@@ -189,33 +189,70 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
 }
 
 /**
- * Saved views as tabs (item 3, tabbed view switcher): the default view first, then my views, then the views shared with me. Arrow keys, Home and End move
- * between tabs (the direction follows the page, so RTL mirrors). On a narrow screen the select above shows instead, so nothing is lost. A shared view
- * shows its owner in the tooltip. Same state as the select: choosing a tab applies the view.
+ * Saved views as one View dropdown (the columns-and-direct-edit plan, P2 table basics): an icon and the name of the view that is on, replacing
+ * the row of view buttons. The list holds the plain List first, then my views, then the views shared with me (a shared view shows its owner
+ * under the name). The keyboard model is the one of the Layout panel: Enter or Space opens, the arrows, Home and End move over the items,
+ * Enter picks, Escape closes and the focus returns to the button; the list is vertical and uses logical properties, so a right-to-left page
+ * needs nothing more. Every item keeps the test id its tab had (`views-tab-<screen>-<id>`). A pick is the same state as the old tabs:
+ * it applies the view and is remembered as the last used view of the screen (0.15.9532).
  */
-function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string; items: SavedView[]; onPick: (id: string) => void }) {
+function ViewMenu({ screen, cur, mine, shared, items, onPick }: { screen: string; cur: string; mine: SavedView[]; shared: SavedView[]; items: SavedView[]; onPick: (id: string) => void }) {
   const { t } = useTranslation();
-  const tabs = [{ id: '', label: t('savedViews.default'), title: '' }, ...items.filter((v) => v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.shared ? t('savedViews.shared_mark') : '' })), ...items.filter((v) => !v.is_owner).map((v) => ({ id: v.id, label: v.name, title: v.owner.display_name }))];
-  const move = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const rtl = document.documentElement.dir === 'rtl';
-    const at = tabs.findIndex((x) => x.id === cur);
-    const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : e.key === (rtl ? 'ArrowLeft' : 'ArrowRight') ? (at + 1) % tabs.length : e.key === (rtl ? 'ArrowRight' : 'ArrowLeft') ? (at - 1 + tabs.length) % tabs.length : -1;
-    if (next < 0) return;
-    e.preventDefault();
-    const id = tabs[next]!.id;
-    onPick(id);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="views-tab-${screen}-${id || 'default'}"]`)?.focus());
+  const [open, setOpen] = useState(false);
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  type Entry = { id: string; label: string; hint?: string; icon: React.ReactNode; group?: string };
+  const shown = (v: SavedView) => items.some((x) => x.id === v.id);
+  const entries: Entry[] = [
+    { id: '', label: t('savedViews.default'), icon: <List size={14} aria-hidden /> },
+    ...mine.filter(shown).map((v) => ({ id: v.id, label: v.name, hint: v.shared ? t('savedViews.shared_mark') : undefined, icon: <Bookmark size={14} aria-hidden />, group: 'mine' })),
+    ...shared.filter(shown).map((v) => ({ id: v.id, label: v.name, hint: v.owner.display_name, icon: <Share2 size={14} aria-hidden />, group: 'shared' })),
+  ];
+  const current = entries.find((e) => e.id === cur) ?? entries[0]!;
+  const focusAt = (i: number) => refs.current[(i + entries.length) % entries.length]?.focus();
+  useEffect(() => {
+    if (!open) return;
+    const at = Math.max(0, entries.findIndex((e) => e.id === cur));
+    const h = window.setTimeout(() => refs.current[at]?.focus(), 0);
+    return () => window.clearTimeout(h);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); focusAt(i + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); focusAt(i - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); focusAt(0); }
+    else if (e.key === 'End') { e.preventDefault(); focusAt(entries.length - 1); }
   };
+  let lastGroup: string | undefined;
   return (
-    <div role="tablist" aria-label={t('savedViews.label')} data-testid="views-tabs" className="hidden max-w-full items-center gap-1 overflow-x-auto md:flex" onKeyDown={move}>
-      {tabs.map((x) => (
-        <button key={x.id || 'default'} type="button" role="tab" aria-selected={cur === x.id} tabIndex={cur === x.id ? 0 : -1} title={x.title || undefined}
-          data-testid={`views-tab-${screen}-${x.id || 'default'}`} onClick={() => onPick(x.id)}
-          className={`transition-colors motion-reduce:transition-none whitespace-nowrap rounded-md border px-3 py-1 text-sm ${cur === x.id ? 'border-accent bg-accentSoft font-semibold text-accentText' : 'border-line text-mute hover:border-mute hover:text-ink'}`}>
-          {x.label}
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" className="btn px-2 py-1 text-xs" data-testid="views-menu" aria-haspopup="dialog" aria-expanded={open}
+          aria-label={`${t('savedViews.label')}: ${current.label}`} title={t('savedViews.label')}>
+          <Bookmark size={14} aria-hidden className="text-mute" /><span className="max-w-40 truncate">{current.label}</span><ChevronDown size={12} aria-hidden />
         </button>
-      ))}
-    </div>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="start" sideOffset={6} role="dialog" aria-label={t('savedViews.label')} className="card z-50 w-64 space-y-1 p-2 text-sm shadow-lg" data-testid="views-menu-panel">
+          <div role="radiogroup" aria-label={t('savedViews.label')}>
+            {entries.map((e, i) => {
+              const head = e.group && e.group !== lastGroup && entries.some((x) => x.group && x.group !== e.group) ? e.group : undefined;
+              lastGroup = e.group ?? lastGroup;
+              return (
+                <div key={e.id || 'default'}>
+                  {head && <div className="px-2 pt-1 text-xs font-semibold text-mute">{t(head === 'mine' ? 'savedViews.mine' : 'savedViews.shared_with_me')}</div>}
+                  <button ref={(el) => { refs.current[i] = el; }} type="button" role="radio" aria-checked={e.id === cur} data-testid={`views-tab-${screen}-${e.id || 'default'}`}
+                    className="flex w-full items-start gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                    onKeyDown={(ev) => onKey(ev, i)} onClick={() => { setOpen(false); onPick(e.id); }}>
+                    <span className="mt-0.5">{e.icon}</span>
+                    <span className="flex-1"><span className="block truncate">{e.label}</span>{e.hint && <span className="block text-xs text-mute">{e.hint}</span>}</span>
+                    {e.id === cur && <Check size={14} aria-hidden className="mt-0.5" />}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

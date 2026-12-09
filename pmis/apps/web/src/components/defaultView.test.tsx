@@ -17,6 +17,7 @@ describe('Default view per screen', () => {
     const first = vi.fn();
     const { unmount } = renderApp(<SavedViews<F> {...props(first)} />);
     const u = userEvent.setup();
+    await u.click(await screen.findByTestId('views-menu'));
     await u.click(await screen.findByTestId(`views-tab-dv-test-${v.id}`));
     await u.click(await screen.findByTestId('views-default'));
     await waitFor(() => expect(screen.getByTestId('views-default')).toHaveAttribute('aria-pressed', 'true'));

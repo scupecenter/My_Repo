@@ -8,6 +8,15 @@ import { accountKeyOf, ACCOUNTS, cred, db, effectiveBrand, effectivePrefs, ident
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 /** 0197: the sidebar object of the mock door: known keys only, the badge style of the list, lists of menu keys (the real check is ui_nav_check). */
 const NAV_KEY = /^[a-z0-9_.]{1,60}$/;
+// 9532: ui_prefs.views, the last saved view used on each screen (screen key -> view id, at most 200)
+const SCREEN_KEY = /^[a-z][a-z0-9_-]{1,80}$/;
+const VIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const viewsOk = (v: unknown): boolean => {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+  const r = Object.entries(v as Record<string, unknown>);
+  return r.length <= 200 && r.every(([k, x]) => SCREEN_KEY.test(k) && typeof x === 'string' && VIEW_ID.test(x));
+};
+
 const navOk = (v: unknown): boolean => {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
   const r = v as Record<string, unknown>;
@@ -221,6 +230,7 @@ export const profileHandlers = [
       if (p === null || typeof p !== 'object' || Array.isArray(p)) errors.push({ path: '/ui_prefs', code: 'invalid' });
       else for (const [k, v] of Object.entries(p)) {
         if (k === 'sidebar') { if (v === null || typeof v !== 'object' || Array.isArray(v) || !navOk(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; } continue; }
+        if (k === 'views') { if (!viewsOk(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; } continue; }
         const opts = (APPEARANCE_OPTIONS as Record<string, readonly string[]>)[k];
         if (!opts || typeof v !== 'string' || !opts.includes(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; }
       }
@@ -229,20 +239,22 @@ export const profileHandlers = [
     if (b.ui_brand != null && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_brand', code: 'brand_choice_locked' }] });
     }
-    if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar') && !identity().allow_user_choice) {
+    if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar' && k !== 'views') && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked' }] });
     }
     if ('ui_brand' in b) o.ui_brand = isBrand(b.ui_brand) ? b.ui_brand : null;
     // 0196 + 0197 (the door's rules): the dimensions are replaced when the body names one (or has no sidebar), a sidebar-only body
-    // keeps them; the sidebar is replaced when the body carries it, kept otherwise.
+    // keeps them; the sidebar is replaced when the body carries it, kept otherwise. 9532: `views` behaves like the sidebar.
     if (b.ui_prefs != null) {
       const p = b.ui_prefs as Record<string, unknown>;
       const cur = { ...(o.ui_prefs ?? {}) };
-      const hasDim = Object.keys(p).some((k) => k !== 'sidebar');
+      const hasDim = Object.keys(p).some((k) => k !== 'sidebar' && k !== 'views');
       const next: Record<string, unknown> = hasDim ? {} : Object.fromEntries(Object.entries(cur).filter(([k]) => k in APPEARANCE_OPTIONS));
-      for (const [k, v] of Object.entries(p)) if (k !== 'sidebar') next[k] = v;
+      for (const [k, v] of Object.entries(p)) if (k !== 'sidebar' && k !== 'views') next[k] = v;
       const side = 'sidebar' in p ? p.sidebar : cur.sidebar;
       if (side !== null && typeof side === 'object' && !Array.isArray(side) && Object.keys(side).length) next.sidebar = side;
+      const views = 'views' in p ? p.views : cur.views;
+      if (views !== null && typeof views === 'object' && !Array.isArray(views) && Object.keys(views).length) next.views = views;
       o.ui_prefs = next;
     }
     if (typeof b.display_name === 'string') o.display_name = b.display_name.trim();

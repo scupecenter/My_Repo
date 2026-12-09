@@ -59,6 +59,15 @@ export const uiNavSchema = z.object({
 }).strict();
 export type UiNav = z.infer<typeof uiNavSchema>;
 
-/** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar (never an organization default). */
-export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional() }).strict();
+/**
+ * 9532 (the columns-and-direct-edit plan, P2 table basics): the key `views` of ui_prefs, the last saved view used on each
+ * screen (the View dropdown remembers its choice per user and per screen). The key is the saved-view screen_key, the value
+ * the id of a saved view; a view that no longer exists is ignored. Never an organization default.
+ */
+const SCREEN_KEY = /^[a-z][a-z0-9_-]{1,80}$/;
+export const uiViewPrefsSchema = z.record(z.string().regex(SCREEN_KEY), z.string().uuid());
+export type UiViewPrefs = z.infer<typeof uiViewPrefsSchema>;
+
+/** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar and the last used views (never an organization default). */
+export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional(), views: uiViewPrefsSchema.optional() }).strict();
 export type ProfileUiPrefs = z.infer<typeof profileUiPrefsSchema>;
