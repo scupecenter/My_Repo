@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSetViewLogSettings, useViewLog, useViewLogSettings } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -35,6 +36,12 @@ export function ViewLogSettingsPage() {
   };
   const ar = i18n.language === 'ar';
   const rows = log.data?.rows ?? [];
+  type VlRow = ((typeof rows)[number]) & { i?: number };
+  const cols: StdCol<VlRow>[] = [
+    { id: 'when', label: t('viewlog.col_when'), w: 180, cell: (r) => <span dir="ltr">{fmtDateTime(r.at, ar ? 'ar' : 'en')}</span>, text: (r) => fmtDateTime(r.at, ar ? 'ar' : 'en') },
+    { id: 'who', label: t('viewlog.col_who'), w: 200, cell: (r) => <span className="font-semibold">{r.actor?.display_name ?? '—'}</span>, text: (r) => r.actor?.display_name ?? '' },
+    { id: 'what', label: t('viewlog.col_what'), w: 320, cell: (r) => <span className="text-mute">{t(`viewlog.type_${r.entity_type}`, { defaultValue: r.entity_type })}{r.entity_id ? ` · ${r.entity_id}` : ''}</span>, text: (r) => `${t(`viewlog.type_${r.entity_type}`, { defaultValue: r.entity_type })} ${r.entity_id ?? ''}` },
+  ];
   return (
     <section className="card space-y-4 p-4" data-testid="page-view-log">
       <div>
@@ -73,24 +80,8 @@ export function ViewLogSettingsPage() {
         {log.data && (
           rows.length === 0
             ? <p className="text-sm text-mute" data-testid="viewlog-empty">{t('viewlog.empty')}</p>
-            : <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-testid="viewlog-table">
-                  <thead><tr className="border-b border-line text-xs text-mute">
-                    <th className="px-2 py-1 text-start font-semibold">{t('viewlog.col_when')}</th>
-                    <th className="px-2 py-1 text-start font-semibold">{t('viewlog.col_who')}</th>
-                    <th className="px-2 py-1 text-start font-semibold">{t('viewlog.col_what')}</th>
-                  </tr></thead>
-                  <tbody>
-                    {rows.map((r, i) => (
-                      <tr key={i} className="border-b border-line" data-testid={`viewlog-row-${i}`}>
-                        <td className="px-2 py-1" dir="ltr">{fmtDateTime(r.at, ar ? 'ar' : 'en')}</td>
-                        <td className="px-2 py-1 font-semibold">{r.actor?.display_name ?? '—'}</td>
-                        <td className="px-2 py-1 text-mute">{t(`viewlog.type_${r.entity_type}`, { defaultValue: r.entity_type })}{r.entity_id ? ` · ${r.entity_id}` : ''}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            : <StandardTable screen="view-log" testid="viewlog-table" noun="items" cols={cols} rows={rows.map((r, i) => ({ ...r, i }))}
+                rowId={(r) => String(r.i)} rowTestId={(r) => `viewlog-row-${r.i}`} export={false} />
         )}
       </div>
     </section>
