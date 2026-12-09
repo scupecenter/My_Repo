@@ -8,7 +8,7 @@ const SITE = '50000000-0000-4000-8000-000000000001';
 
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`toast: bottom corner, green check, goes away by itself (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await expect(page.getByTestId('page-my-work')).toBeVisible();
     await page.goto(`/sites/${SITE}`);
