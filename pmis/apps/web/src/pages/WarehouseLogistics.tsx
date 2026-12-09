@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
 import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryError } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 
@@ -61,8 +62,9 @@ export function ReorderLimits() {
             ))}
           </tbody>
         </table>
+        {lim.isLoading && <p role="status" className="p-6 text-center text-mute">{t('common.loading')}</p>}
         {lim.isSuccess && !rows.length && <p className="p-6 text-center text-mute" data-testid="wh-rl-empty">{t('wh.rl_empty')}</p>}
-        {lim.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
+        {lim.isError && <QueryError error={lim.error} onRetry={() => void lim.refetch()} />}
       </div>
       {dlg && (
         <FormDialog open onClose={() => setDlg(null)} testid="wh-rl-dialog" title={t('wh.rl_title', { item: dlg.label })} busy={save.isPending} error={err} disabled={bad} onSubmit={(r) => submit(r)}>
@@ -125,8 +127,9 @@ export function SupplierReturns() {
             ))}
           </tbody>
         </table>
+        {list.isLoading && <p role="status" className="p-6 text-center text-mute">{t('common.loading')}</p>}
         {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="wh-rma-empty">{t('wh.rma_empty')}</p>}
-        {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
+        {list.isError && <QueryError error={list.error} onRetry={() => void list.refetch()} />}
       </div>
       {add && (
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
