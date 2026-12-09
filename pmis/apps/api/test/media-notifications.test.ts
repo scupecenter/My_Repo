@@ -6,6 +6,17 @@ import { superDb, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /**
  * Notices of the Media gallery (migration 0472): a new photo on a followed site (watches, kind followed_change), photo slots below their
  * minimum (media_notify_tick, kind system, once per site inside the repeat window) and a finished media export (document_export_jobs).
@@ -84,17 +95,17 @@ describe('media notices', () => {
   it('photo slots below the minimum: one notice per site and person inside the repeat window', async () => {
     await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
     await db.query(`UPDATE document_files SET withdrawn_at = now() WHERE slot_id = $1`, [ids.slot]);
-    const first = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
+    const first = (await jobQuery('notification_policy', 'SELECT media_notify_tick() AS n')).rows[0].n as number;
     const rows = (await db.query(`SELECT user_id, link FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
     expect(first).toBeGreaterThanOrEqual(rows.length);
     for (const r of rows) expect(r.link).toBe(`/library/media?q=${ids.code}`);
-    const again = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
+    const again = (await jobQuery('notification_policy', 'SELECT media_notify_tick() AS n')).rows[0].n as number;
     const rows2 = (await db.query(`SELECT 1 FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
     expect(rows2.length).toBe(rows.length);
     expect(again).toBeGreaterThanOrEqual(0);
     await setNotify({ notify_min_photos: false });
     await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
-    expect((await db.query('SELECT media_notify_tick() AS n')).rows[0].n).toBe(0);
+    expect((await jobQuery('notification_policy', 'SELECT media_notify_tick() AS n')).rows[0].n).toBe(0);
     await setNotify({ notify_min_photos: true });
   });
 

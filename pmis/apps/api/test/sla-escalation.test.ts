@@ -4,6 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, newRole, taskDef, type Site } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /**
  * Migration 0165: sla_escalation_notify(), the SLA escalation ladder (NOTIFY ONLY). One in-app notification per person and task, only for the
  * escalation role of the SLA rule, only for people who hold that role now and whose assignment covers the task's region and the Sites module.
@@ -78,14 +89,14 @@ describe('sla_escalation_notify', () => {
     await addAssignment(db, otherRoleUser.id, { roleId: otherRole, regions: [REGION], modules: ['sites'] });
 
     const before = (await db.query('SELECT state::text AS s, updated_at FROM task_instances WHERE id = $1', [overdue])).rows[0];
-    const n1 = (await db.query('SELECT sla_escalation_notify() AS n')).rows[0].n as number;
+    const n1 = (await jobQuery('sla_escalation', 'SELECT sla_escalation_notify() AS n')).rows[0].n as number;
     expect(n1).toBeGreaterThanOrEqual(2);
     expect(await notified(overdue)).toEqual([inScope.id, allRegions.id].sort());
     // the notification points at the site and carries the task region and the Sites module
     const row = (await db.query(`SELECT link, region_id, module_key, channel::text AS channel FROM notifications WHERE kind = 'sla_escalation' AND task_id = $1 AND user_id = $2`, [overdue, inScope.id])).rows[0];
     expect(row).toMatchObject({ link: `/sites/${site.id}`, region_id: REGION, module_key: 'sites', channel: 'in_app' });
     // safe to repeat: nothing new
-    await db.query('SELECT sla_escalation_notify()');
+    await jobQuery('sla_escalation', 'SELECT sla_escalation_notify()');
     expect(await notified(overdue)).toEqual([inScope.id, allRegions.id].sort());
     // notify only: the task is untouched
     const after = (await db.query('SELECT state::text AS s, updated_at FROM task_instances WHERE id = $1', [overdue])).rows[0];
@@ -104,7 +115,7 @@ describe('sla_escalation_notify', () => {
     const approved = await task(await makeSite(db, REGION, { prefix: PREFIX }), 'D6', 'approved', withRole, 10);
     const noEsc = await task(await makeSite(db, REGION, { prefix: PREFIX }), 'D6', 'entry', noRole, 10);
     const nobody = await task(await makeSite(db, REGION, { prefix: PREFIX }), 'D6', 'entry', ghost, 10);
-    await db.query('SELECT sla_escalation_notify()');
+    await jobQuery('sla_escalation', 'SELECT sla_escalation_notify()');
     for (const t of [inside, approved, noEsc, nobody]) expect(await notified(t)).toEqual([]);
   });
 
@@ -116,7 +127,7 @@ describe('sla_escalation_notify', () => {
     const site = await makeSite(db, REGION, { prefix: PREFIX });
     const byName = await ruleWith('D6', name.toLowerCase());
     const t1 = await task(site, 'D6', 'in_review', byName, 10);
-    await db.query('SELECT sla_escalation_notify()');
+    await jobQuery('sla_escalation', 'SELECT sla_escalation_notify()');
     expect(await notified(t1)).toEqual([u.id]);
     const roleOff = await newRole(db);
     const u2 = await makeUser(db, { status: 'active' });
@@ -124,7 +135,7 @@ describe('sla_escalation_notify', () => {
     await db.query('UPDATE roles SET is_active = false WHERE id = $1', [roleOff]);
     const code2 = (await db.query('SELECT code FROM roles WHERE id = $1', [roleOff])).rows[0].code as string;
     const t2 = await task(await makeSite(db, REGION, { prefix: PREFIX }), 'D6', 'entry', await ruleWith('D6', code2), 10);
-    await db.query('SELECT sla_escalation_notify()');
+    await jobQuery('sla_escalation', 'SELECT sla_escalation_notify()');
     expect(await notified(t2)).toEqual([]);
   });
 });
