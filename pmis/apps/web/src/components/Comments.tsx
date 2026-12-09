@@ -1,13 +1,15 @@
 import { Check, CornerDownRight, MessageSquare, ThumbsUp } from 'lucide-react';
-import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useState, type ReactNode } from 'react';
+import { UnsavedGuard, useGuardApi } from '@/lib/unsavedGuard';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
 import { useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
+import { useFormDraft } from '@/lib/formDraft';
 import { DictateButton } from './DictateButton';
+import { DraftNote } from './DraftNote';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
 export function CommentBody({ text }: { text: string }) {
@@ -28,10 +30,13 @@ export function CommentBody({ text }: { text: string }) {
  * resolves like `mention_user_ids`. The server notifies and names only the people who can read the item, and says nothing about anyone else, so the list of names
  * under a saved comment is the truth about who was reached.
  */
-export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string; /** N-062: a second box on the page (a reply) gets its own test ids */ suffix?: string }) {
+export function MentionBox({ onSend, pending, label, suffix = '', draftId }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string; /** N-062: a second box on the page (a reply) gets its own test ids */ suffix?: string; /** E6: the record this box belongs to; with it the typed comment is kept as a server draft */ draftId?: string }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
+  const box = useRef<HTMLDivElement>(null);
+  const drafts = useGuardApi().enabledFor('composers');
+  const dr = useFormDraft(`comment.${draftId ?? ''}${suffix}`, box, !!draftId && drafts);
   const q = mentionQuery(text);
   const slash = slashOptions(text);
   const today = new Date().toISOString().slice(0, 10);
@@ -41,11 +46,13 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
   const send = () => {
     const ids = picked.filter((u) => mentionTokens(text).includes(u.employee_id ?? '')).map((u) => u.id);
     onSend(text.trim(), ids);
+    dr.clear();
     setText('');
     setPicked([]);
   };
   return (
-    <div className="relative mt-2">
+    <div ref={box} className="relative mt-2" onInput={dr.touch}>
+      <DraftNote dr={dr} root={box} testid={`comment-box${suffix}`} />
       <UnsavedGuard scope="composers" dirty={!!text.trim()} label={t('ui.guard_comment')} onSave={() => { send(); return true; }} />
       <div className="flex gap-2">
         <input className="input" data-testid={`comment-input${suffix}`} aria-label={label} aria-autocomplete="list" aria-expanded={options.length > 0} placeholder={t('mention.placeholder')} value={text}
@@ -83,10 +90,10 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
 export type CommentSendOpts = { parent_id?: string; cell_key?: string };
-export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
+export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells, draftId }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
-  error?: ReactNode; heading?: string; cells?: { key: string; label: string }[];
+  error?: ReactNode; heading?: string; cells?: { key: string; label: string }[]; /** E6: the record the panel belongs to (task or register record); it keys the server draft of the comment boxes */ draftId?: string;
 }) {
   const { t } = useTranslation();
   const threads = useCommentThreadSettings().data?.enabled !== false;
@@ -145,7 +152,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
                   {replies.map((r) => <li key={r.id}>{row(r, false)}</li>)}
                   {replyTo === x.id && (
                     <li>
-                      <MentionBox suffix={`-reply-${x.id}`} label={t('comment.reply_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, { parent_id: x.id }); setReplyTo(null); }} />
+                      <MentionBox draftId={draftId && `${draftId}.reply.${x.id}`} suffix={`-reply-${x.id}`} label={t('comment.reply_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, { parent_id: x.id }); setReplyTo(null); }} />
                     </li>
                   )}
                 </ul>
@@ -164,7 +171,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
           </select>
         </label>
       )}
-      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, threads && cell ? { cell_key: cell } : undefined); setCell(''); }} />
+      <MentionBox draftId={draftId} label={t('drawer.comment_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, threads && cell ? { cell_key: cell } : undefined); setCell(''); }} />
     </section>
   );
 }
