@@ -32,7 +32,7 @@ CREATE TABLE entity_kinds (
 );
 COMMENT ON TABLE entity_kinds IS '0921 (FR-1): the kinds of record that links, watches, labels and the related panel point at. Seeded by migration; labels, active flag and order are edited in Settings > System > Entity kinds through admin_save_entity_kind.';
 -- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). entity_kinds is a global catalogue with no site data:
--- the app role reads it (the related-record readers run as the caller), nothing else changes. The writes run as pmis_definer, whose BYPASSRLS attribute (not ownership) exempts them from the policies
+-- the app role has no table grant: it reaches the catalogue only through the entity_kind_def door below, which keeps the caller's own row-level checks on the source tables. The writes run as pmis_definer, whose BYPASSRLS attribute (not ownership) exempts them from the policies
 -- (admin_save_entity_kind, 5111); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE entity_kinds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
@@ -52,16 +52,23 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
 REVOKE ALL ON entity_kinds FROM PUBLIC;
 GRANT SELECT ON entity_kinds TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT SELECT ON public.entity_kinds TO pmis_app; END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.entity_kinds TO pmis_reset_owner; END IF;
 END $$;
 
 -- 2. The resolver: one record, as the caller. NULL fields when the kind is unknown or inactive or the row is not visible.
+-- 1b. The catalogue door: the row of one kind, for the invoker functions below. The table is definer-only; this is the only way the application role reads it.
+CREATE OR REPLACE FUNCTION entity_kind_def(p_kind text) RETURNS SETOF public.entity_kinds
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding() THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN QUERY SELECT * FROM public.entity_kinds e WHERE e.kind = p_kind;
+END $$;
+
 CREATE OR REPLACE FUNCTION entity_ref(p_kind text, p_id uuid) RETURNS TABLE (kind text, id uuid, label text, state text, site_id uuid, region_id integer, href text)
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 DECLARE k public.entity_kinds%ROWTYPE; r record; sql text;
 BEGIN
-  SELECT * INTO k FROM public.entity_kinds e WHERE e.kind = p_kind AND e.is_active;
+  SELECT * INTO k FROM public.entity_kind_def(p_kind) e WHERE e.is_active;
   IF NOT FOUND THEN RETURN; END IF;
   sql := format('SELECT (%s)::text AS label, (%s)::text AS state, (%s)::text AS site_id, (%s)::int AS region_id FROM public.%I t WHERE t.%I = $1%s LIMIT 1',
     k.label_expr, coalesce(k.state_expr, 'NULL::text'), coalesce(k.site_expr, 'NULL::text'), coalesce(k.region_expr, 'NULL::int'),
@@ -114,7 +121,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['entity_kinds_json()', 'admin_save_entity_kind(text,jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['entity_kinds_json()', 'admin_save_entity_kind(text,jsonb,text,integer)', 'entity_kind_def(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
@@ -123,6 +130,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.entity_kinds_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_entity_kind(text, jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.entity_ref(text, uuid) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.entity_kind_def(text) TO pmis_app;
   END IF;
 END $$;
 

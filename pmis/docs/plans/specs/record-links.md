@@ -12,3 +12,4 @@ Design (additive, no permission change):
 Not in this change: other link sources, a UI panel on the record (RelatedRecords adopts the endpoint next), orphan and link on/off consistency data check (the last step of the links program).
 
 Registers adjusted: none. Reuses: register_links (the declarations), entity_kinds / entity_ref (FR-1), the settings write pattern, the data reset plan.
+Access: `entity_kinds` and `record_links` are definer-only (no app SELECT); the app role reads them through the `entity_kind_def` and `record_links_raw` doors, and `record_links_of` still keeps only rows whose two ends the caller can read.

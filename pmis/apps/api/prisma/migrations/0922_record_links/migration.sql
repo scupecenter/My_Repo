@@ -103,27 +103,41 @@ DROP TRIGGER IF EXISTS z_record_links_sync ON register_links;
 CREATE TRIGGER z_record_links_sync AFTER INSERT OR UPDATE OR DELETE ON register_links
   FOR EACH ROW EXECUTE FUNCTION record_links_sync_trg();
 
--- 4. Both directions of one record, as the caller (security invoker: record_links shows only rows whose two ends the caller can read).
-CREATE OR REPLACE FUNCTION record_links_of(p_kind text, p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(o ORDER BY o ->> 'type_order', o ->> 'label'), '[]'::jsonb) FROM (
-    SELECT jsonb_build_object(
-      'link_type', t.code, 'link_name_en', t.name_en, 'link_name_ar', t.name_ar, 'type_order', lpad(t.sort_order::text, 6, '0'),
-      'direction', CASE WHEN l.from_kind = p_kind AND l.from_id = p_id THEN 'out' ELSE 'in' END,
-      'source_ref', l.source_ref, 'kind', e.kind, 'id', e.id, 'label', e.label, 'state', e.state, 'site_id', e.site_id, 'region_id', e.region_id,
-      'register_key', rr.register_key, 'is_global', coalesce(rr.is_global, false),
-      'module_key', coalesce(d.module_key, k.module_key),
-      'href', CASE WHEN e.href IS NULL THEN NULL ELSE replace(e.href, '{register_key}', coalesce(rr.register_key, '')) END) AS o
+-- 4. Both directions of one record. The two tables are definer-only: record_links_raw (door) reads the stored rows, and record_links_of (invoker)
+-- keeps only the rows whose two ends the caller can read, through entity_ref, the same rule as the table policy.
+CREATE OR REPLACE FUNCTION record_links_raw(p_kind text, p_id uuid) RETURNS TABLE (link_type text, name_en text, name_ar text, sort_order integer,
+  from_kind text, from_id uuid, to_kind text, to_id uuid, source_ref text, other_kind text, other_id uuid, other_module text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding() THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN QUERY
+  SELECT t.code::text, t.name_en::text, t.name_ar::text, t.sort_order::int, l.from_kind::text, l.from_id, l.to_kind::text, l.to_id, l.source_ref::text,
+         x.ok::text, x.oid, k.module_key::text
     FROM public.record_links l
     JOIN public.link_types t ON t.code = l.link_type AND t.is_active
     JOIN LATERAL (SELECT CASE WHEN l.from_kind = p_kind AND l.from_id = p_id THEN l.to_kind ELSE l.from_kind END AS ok,
                           CASE WHEN l.from_kind = p_kind AND l.from_id = p_id THEN l.to_id ELSE l.from_id END AS oid) x ON true
     JOIN public.entity_kinds k ON k.kind = x.ok AND k.is_active
-    JOIN LATERAL public.entity_ref(x.ok, x.oid) e ON true
-    LEFT JOIN LATERAL (SELECT r.register_key, r.is_global FROM public.register_records r WHERE x.ok = 'register_record' AND r.entity_id = x.oid
+   WHERE (l.from_kind = p_kind AND l.from_id = p_id) OR (l.to_kind = p_kind AND l.to_id = p_id)
+   LIMIT 2000;
+END $$;
+
+CREATE OR REPLACE FUNCTION record_links_of(p_kind text, p_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(jsonb_agg(o ORDER BY o ->> 'type_order', o ->> 'label'), '[]'::jsonb) FROM (
+    SELECT jsonb_build_object(
+      'link_type', l.link_type, 'link_name_en', l.name_en, 'link_name_ar', l.name_ar, 'type_order', lpad(l.sort_order::text, 6, '0'),
+      'direction', CASE WHEN l.from_kind = p_kind AND l.from_id = p_id THEN 'out' ELSE 'in' END,
+      'source_ref', l.source_ref, 'kind', e.kind, 'id', e.id, 'label', e.label, 'state', e.state, 'site_id', e.site_id, 'region_id', e.region_id,
+      'register_key', rr.register_key, 'is_global', coalesce(rr.is_global, false),
+      'module_key', coalesce(d.module_key, l.other_module),
+      'href', CASE WHEN e.href IS NULL THEN NULL ELSE replace(e.href, '{register_key}', coalesce(rr.register_key, '')) END) AS o
+    FROM public.record_links_raw(p_kind, p_id) l
+    JOIN LATERAL public.entity_ref(l.other_kind, l.other_id) e ON true
+    JOIN LATERAL public.entity_ref(p_kind, p_id) me ON true
+    LEFT JOIN LATERAL (SELECT r.register_key, r.is_global FROM public.register_records r WHERE l.other_kind = 'register_record' AND r.entity_id = l.other_id
                         ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) rr ON true
     LEFT JOIN public.register_definitions d ON d.register_key = rr.register_key
-    WHERE (l.from_kind = p_kind AND l.from_id = p_id) OR (l.to_kind = p_kind AND l.to_id = p_id)
     LIMIT 500) s
 $$;
 
@@ -167,13 +181,13 @@ BEGIN
     'link_count', (SELECT count(*) FROM public.record_links l WHERE l.link_type = p_code));
 END $$;
 
--- Ownership and grants (0166 pattern). The app role reads record_links through row-level security and writes nothing.
+-- Ownership and grants (0166 pattern). The tables are definer-only; the app role reads them through record_links_raw and record_links_of and writes nothing.
 DO $$
 DECLARE f text;
 BEGIN
   ALTER TABLE link_types OWNER TO pmis_definer;
   ALTER TABLE record_links OWNER TO pmis_definer;
-  FOREACH f IN ARRAY ARRAY['record_links_sync(text,uuid)', 'record_links_sync_trg()', 'record_links_gone_trg()', 'link_types_json()', 'admin_save_link_type(text,jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['record_links_sync(text,uuid)', 'record_links_sync_trg()', 'record_links_gone_trg()', 'link_types_json()', 'admin_save_link_type(text,jsonb,text,integer)', 'record_links_raw(text,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
@@ -181,7 +195,7 @@ BEGIN
   REVOKE ALL ON link_types, record_links FROM PUBLIC;
   GRANT SELECT ON link_types, record_links TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON public.record_links TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.record_links_raw(text, uuid) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.link_types_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_link_type(text, jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.record_links_of(text, uuid) TO pmis_app;

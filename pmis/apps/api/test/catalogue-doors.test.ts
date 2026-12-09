@@ -26,6 +26,13 @@ describe('catalogue reader doors (0921-0924)', () => {
     expect(mirrorOf('922_record_links.sql')).toBe(s);
     expect(fn(s, 'link_types_json')).toContain(GATE);
   });
+  it('entity_kind_def and record_links_raw refuse an unsigned caller, the tables stay definer-only', () => {
+    if (!has('921_entity_kinds.sql') || !has('922_record_links.sql')) return;
+    expect(fn(sqlOf('921_entity_kinds.sql'), 'entity_kind_def')).toContain(GATE);
+    expect(fn(sqlOf('922_record_links.sql'), 'record_links_raw')).toContain(GATE);
+    expect(sqlOf('921_entity_kinds.sql')).not.toMatch(/GRANT SELECT ON public\.entity_kinds TO pmis_app/);
+    expect(sqlOf('922_record_links.sql')).not.toMatch(/GRANT SELECT ON public\.record_links TO pmis_app/);
+  });
   it('file_sources_json refuses an unsigned caller, mirror identical', () => {
     if (!has('923_file_sources.sql')) return;
     const s = sqlOf('923_file_sources.sql');
