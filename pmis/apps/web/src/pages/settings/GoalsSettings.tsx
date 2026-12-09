@@ -9,6 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { useSettingsPageBar } from './SettingsShell';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -37,6 +38,8 @@ export function GoalsSettings() {
   const set = useSetGoals();
   const [draft, setDraft] = useState<Goal[] | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: (!!draft && draft.some((g) => g.name_en.trim() === "" || !Number.isInteger(g.target) || g.target < 1 || g.target > 100000)), saveTestId: 'goals-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data)
     return (
       <section className="card p-4" data-testid="page-goals-settings">
@@ -152,10 +155,10 @@ export function GoalsSettings() {
           <Plus size={16} aria-hidden="true" /> {t("goals.add")}
         </button>
         <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { goals: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
-        <button className="btn btn-accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
+        {!inShell && <button className="btn btn-accent" data-testid="goals-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>
           {t("common.save")}
-        </button>
-        {draft && (
+        </button>}
+        {!inShell && draft && (
           <button className="btn" data-testid="goals-discard" onClick={() => setDraft(null)}>
             {t("common.cancel")}
           </button>

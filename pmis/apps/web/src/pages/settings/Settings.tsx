@@ -125,6 +125,7 @@ import { AcceptanceSettings } from './AcceptanceSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { SettingsShell } from './SettingsShell';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
@@ -239,7 +240,7 @@ function Layout() {
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
       </nav>
-      <Outlet />
+      <SettingsShell><Outlet /></SettingsShell>
     </div>
   );
 }
