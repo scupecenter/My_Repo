@@ -16,10 +16,10 @@ import { problems } from '../common/problem';
 
 export const FILTER_LIMITS = { maxDepth: 2, maxItemsPerGroup: 20, maxGroups: 10, maxConditions: 50, maxValues: 100, maxString: 200, maxParam: 8000 } as const;
 
-export type FilterFieldType = 'text' | 'enum' | 'number' | 'date' | 'bool';
+export type FilterFieldType = 'text' | 'enum' | 'number' | 'date' | 'bool' | 'link';
 export type FilterOperator =
   | 'is' | 'is_not' | 'in' | 'not_in' | 'contains' | 'not_contains' | 'empty' | 'not_empty'
-  | 'eq' | 'ne' | 'lt' | 'lte' | 'gt' | 'gte' | 'between' | 'before' | 'after' | 'in_last_days' | 'in_next_days';
+  | 'eq' | 'ne' | 'lt' | 'lte' | 'gt' | 'gte' | 'between' | 'before' | 'after' | 'in_last_days' | 'in_next_days' | 'linked' | 'not_linked';
 
 /** The operators of each field type (the builder offers exactly these; anything else is 422 invalid_operator). */
 export const OPERATORS: Record<FilterFieldType, readonly FilterOperator[]> = {
@@ -28,6 +28,8 @@ export const OPERATORS: Record<FilterFieldType, readonly FilterOperator[]> = {
   number: ['eq', 'ne', 'lt', 'lte', 'gt', 'gte', 'between', 'empty', 'not_empty'],
   date: ['is', 'before', 'after', 'between', 'in_last_days', 'in_next_days', 'empty', 'not_empty'],
   bool: ['is', 'empty', 'not_empty'],
+  /** LH-15: a record's links in the one link store; `expr` is the entity id of the row. Counts only links whose two ends the caller can read (row security of record_links). */
+  link: ['linked', 'not_linked'],
 };
 
 export interface FilterOption { value: string; label_en: string; label_ar?: string | null }
@@ -53,6 +55,8 @@ export interface FilterField {
   join?: Prisma.Sql;
   /** The SQL of the field, built in this repository from fixed aliases; a field code inside it is a bound parameter. */
   expr: Prisma.Sql;
+  /** LH-15 (type link): the entity kind of the row (`entity_kinds.kind`), so only links of that kind of record count. Omitted for register records (their entity id is unique). */
+  link_kind?: string;
 }
 
 export type FilterCatalog = Map<string, FilterField>;
@@ -185,6 +189,10 @@ function condSql(c: FilterCondition, f: FilterField, path: string): Prisma.Sql {
   const op = c.operator as FilterOperator;
   if (!(OPERATORS[f.type] as readonly string[]).includes(op)) fail(`${path}/operator`, 'invalid_operator', `${c.operator} is not an operator of a ${f.type} field.`);
   const e = f.expr;
+  if (f.type === 'link') {
+    const kind = f.link_kind ? Prisma.sql` AND ((lk.from_id = ${e} AND lk.from_kind = ${f.link_kind}) OR (lk.to_id = ${e} AND lk.to_kind = ${f.link_kind}))` : Prisma.sql` AND (lk.from_id = ${e} OR lk.to_id = ${e})`;
+    return op === 'linked' ? Prisma.sql`(EXISTS (SELECT 1 FROM record_links lk WHERE true${kind}))` : Prisma.sql`(NOT EXISTS (SELECT 1 FROM record_links lk WHERE true${kind}))`;
+  }
   if (op === 'empty') return f.type === 'text' || f.type === 'enum' ? Prisma.sql`(nullif(${e}, '') IS NULL)` : Prisma.sql`(${e} IS NULL)`;
   if (op === 'not_empty') return f.type === 'text' || f.type === 'enum' ? Prisma.sql`(nullif(${e}, '') IS NOT NULL)` : Prisma.sql`(${e} IS NOT NULL)`;
   const allowed = f.type === 'enum' && !f.open ? new Set((f.options ?? []).map((o) => o.value)) : null;

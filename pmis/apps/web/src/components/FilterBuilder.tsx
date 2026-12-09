@@ -17,7 +17,7 @@ export type Item = FilterCondition | FilterSubGroup;
 type Op = 'and' | 'or';
 export const isGroup = (x: Item): x is FilterSubGroup => Array.isArray((x as FilterSubGroup).items);
 const LIMITS = { items: 20, groups: 10, conditions: 50 };
-const NO_VALUE: readonly string[] = ['empty', 'not_empty'];
+const NO_VALUE: readonly string[] = ['empty', 'not_empty', 'linked', 'not_linked'];
 const MULTI: readonly string[] = ['in', 'not_in'];
 export const countConditions = (t: FilterTree) => t.items.reduce((n, it) => n + (isGroup(it) ? it.items.length : 1), 0);
 const countGroups = (t: FilterTree) => t.items.filter(isGroup).length;
