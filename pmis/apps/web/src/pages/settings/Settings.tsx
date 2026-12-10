@@ -409,11 +409,11 @@ export function SettingsRoutes() {
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
+          <Route path="meeting-carry" element={<MeetingCarrySettings />} />
           <Route path="entity-kinds" element={<EntityKindsSettings />} />
           <Route path="link-types" element={<LinkTypesSettings />} />
           <Route path="file-sources" element={<FileSourcesSettings />} />
           <Route path="rollups" element={<RollupsSettings />} />
-          <Route path="meeting-carry" element={<MeetingCarrySettings />} />
         </Route>
         <Route path="documents" element={<TabFrame tab="documents" />}>
           <Route index element={<Navigate to="types" replace />} />

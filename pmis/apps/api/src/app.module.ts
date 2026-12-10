@@ -280,6 +280,8 @@ import { EntityKindsController } from './relations/entity-kinds.controller';
 import { EntityKindsService } from './relations/entity-kinds.service';
 import { LinkTypesController } from './relations/link-types.controller';
 import { LinkTypesService } from './relations/link-types.service';
+import { RollupsController } from './relations/rollups.controller';
+import { RollupsService } from './relations/rollups.service';
 import { FileSourcesController } from './relations/file-sources.controller';
 import { FileSourcesService } from './relations/file-sources.service';
 import { P4cController } from './registers/p4c.controller';
