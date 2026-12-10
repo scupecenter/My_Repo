@@ -205,7 +205,16 @@
     "coords_error": "The coordinates check could not be loaded.",
     "route_link": "Route planner map link",
     "route_link_note": "Empty uses the built-in default. Otherwise an https address with {points}, replaced by the stops as lat,lon/lat,lon.",
-    "route_link_bad": "Empty, or an https address that contains {points}."
+    "route_link_bad": "Empty, or an https address that contains {points}.",
+    "weather_title": "Weather and access window",
+    "weather_note": "A weather and access note on the field screen. Off: nothing is shown. Manual: the office writes the note itself. Forecast: the days of the chosen site from the forecast of the weather overlay (Settings > Screens > Weather).",
+    "weather_mode": "Weather note",
+    "weather_mode_off": "Off",
+    "weather_mode_manual": "Manual note (written by the office)",
+    "weather_mode_forecast": "Forecast (from the weather overlay)",
+    "weather_external": "The forecast is the one the server already keeps for the weather overlay. Nothing is sent from the browser to a weather service. It shows only while the weather overlay is on (Settings > Screens > Weather).",
+    "weather_note_en": "The note in English",
+    "weather_note_ar": "The note in Arabic"
   },
   "field": {
     "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.",
@@ -13168,6 +13177,12 @@
     "truncated": "first 5000 rows only",
     "none": "No ready report is available to you.",
     "open_record": "Open the record behind this row",
-    "failed": "The report could not be run."
+    "failed": "The report could not be run.",
+    "xlsx": "Excel",
+    "xlsx_hint": "Downloads the report as an Excel workbook with a rows sheet and a groups sheet. Follows the download setting.",
+    "docx": "Word",
+    "docx_hint": "Downloads the report as a Word document with the same content as the PDF.",
+    "png": "Picture",
+    "png_hint": "Downloads the report as a PNG picture. Needs the PDF engine to be installed."
   }
 }
