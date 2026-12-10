@@ -1,6 +1,6 @@
 # "Recurrence of" relation and carry-over of meeting actions (item 29; migration 1487, contract 0.15.1487)
 
-Status: built (draft PR). The carry link lives inside the action item, no column on `meeting_actions` (that table has no writer in the app; real actions are the child list `action_items_list` of the Meetings register).
+Status: built as a draft PR (migration 6021, contract 0.15.6021). Part 2 runs on the child list `action_items_list` (column `carried_from`), not the old `meeting_actions` table. Waiting for the owner's yes on the new columns and on the EXECUTE grant of `meeting_carry_actions` (not given in the migration). Migration numbers from a fresh scan of all open PRs at build time (next free above 1474 today).
 
 ## 1. "Recurrence of" (schedule drafts)
 - Column `register_records.recurrence_of_entity_id uuid NULL` (the entity of the previous draft of the same schedule), partial index. No foreign key, check or default.

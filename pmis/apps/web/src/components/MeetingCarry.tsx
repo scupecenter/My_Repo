@@ -1,32 +1,48 @@
-import { useTranslation } from 'react-i18next';
-import { useCarryMeetingActions, useMeetingCarriedTo, useMeetingCarryOver } from '@/api/meetingCarry';
-import type { RegisterRecord } from '@/api/types';
-import { registerErrorMessage } from '@/lib/registerErrors';
-import { useToast } from './Toast';
+import { ListPlus } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { useCarryMeetingActions, useMeetingCarryState } from "@/api/meetingCarry";
+import { errText } from "@/components/FormDialog";
+import { useToast } from "@/components/Toast";
 
-/** Item 29 (contract 0.15.1487): "Carry open actions" on a meeting in entry, shown only while the Settings option is on and the person may edit. Idempotent on the server. */
-export function MeetingCarry({ record, canEdit }: { record: RegisterRecord; canEdit: boolean }) {
+/** 0.15.6021 (item 29): the "Recurrence of" chip of a record. Hidden when the record has no earlier occurrence. */
+export function RecurrenceChip({ registerKey, of }: { registerKey: string; of: { id: string; state: string } | null | undefined }) {
+  const { t } = useTranslation();
+  if (!of) return null;
+  return (
+    <p className="flex items-center gap-2 text-sm" data-testid="reg-recurrence">
+      <span className="chip bg-card2" title={t("meetingCarry.recurrence_title")}>{t("meetingCarry.recurrence")}</span>
+      <Link className="font-semibold underline" data-testid="reg-recurrence-link" to={`/registers/${registerKey}/records/${of.id}`}>{of.id.slice(0, 8)}</Link>
+    </p>
+  );
+}
+
+/** 0.15.6021 (item 29): the Carry open actions button of a meeting in entry, and where its actions were carried to. Shown only while the switch is on. */
+export function MeetingCarryPanel({ recordId, state }: { recordId: string; state: string }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const opt = useMeetingCarryOver();
-  const carry = useCarryMeetingActions();
-  const to = useMeetingCarriedTo(record.id);
-  const items = to.data?.items ?? [];
-  const button = opt.data?.enabled && canEdit && record.state === 'entry';
-  if (!button && items.length === 0) return null;
+  const q = useMeetingCarryState(recordId, state === "entry" || state === "approved");
+  const run = useCarryMeetingActions(recordId);
+  const c = q.data;
+  if (!c || !c.enabled) return null;
+  if (!c.can_carry && !c.carried_to.length && !(c.previous && c.carried_count)) return null;
   return (
-    <>
-    {items.length > 0 && (
-      <section className="rounded-md border border-line p-3 text-sm" data-testid="reg-carried-to" aria-label={t('meetingCarry.carried_to')} title={t('meetingCarry.carried_to_hint')}>
-        <p className="font-medium">{t('meetingCarry.carried_to', { count: items.length })}</p>
-        <ul className="mt-1 list-disc ps-5">{items.map((i) => <li key={`${i.record_id}-${i.action_id}`}>{[i.title, i.meeting_date].filter(Boolean).join(' · ') || i.record_id}</li>)}</ul>
-      </section>
-    )}
-    {button && <section className="rounded-md border border-line p-3 text-sm" data-testid="reg-carry" aria-label={t('meetingCarry.title')}>
-      <button type="button" className="btn" data-testid="reg-carry-btn" disabled={carry.isPending} title={t('meetingCarry.hint')}
-        onClick={() => carry.mutate(record.id, { onSuccess: (r) => toast(t('meetingCarry.done', { count: r.carried })) })}>{t('meetingCarry.title')}</button>
-      {carry.isError && <p className="mt-1 text-lateInk" data-testid="reg-carry-error">{registerErrorMessage(t, carry.error)}</p>}
-    </section>}
-    </>
+    <div className="space-y-2 rounded-md bg-card2 p-3 text-sm" data-testid="meeting-carry">
+      {c.can_carry && c.previous && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn" data-testid="meeting-carry-run" disabled={run.isPending}
+            onClick={() => run.mutate(undefined, { onSuccess: (r) => toast(t("meetingCarry.done", { carried: r.carried })) })}>
+            <ListPlus size={14} aria-hidden />{run.isPending ? t("meetingCarry.btn_busy") : t("meetingCarry.btn")}
+          </button>
+          <span className="text-mute" data-testid="meeting-carry-info">{t("meetingCarry.info", { open: c.open_count, title: c.previous.title ?? "", date: c.previous.meeting_date ?? "", carried: c.carried_count })}</span>
+        </div>
+      )}
+      {run.isError && <p role="alert" className="text-lateInk" data-testid="meeting-carry-fail">{errText(run.error, t)}</p>}
+      {c.carried_to.length > 0 && (
+        <ul className="list-disc ps-5" data-testid="meeting-carry-to">
+          {[...new Map(c.carried_to.map((x) => [x.record_id, x])).values()].map((x) => <li key={x.record_id}>{t("meetingCarry.carried_to", { title: x.title ?? "", date: x.meeting_date ?? "" })}</li>)}
+        </ul>
+      )}
+    </div>
   );
 }
