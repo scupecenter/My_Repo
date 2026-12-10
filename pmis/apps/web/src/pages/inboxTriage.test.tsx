@@ -11,7 +11,7 @@ describe('UX-2 inbox triage', () => {
   it('Done marks the notice read, the D key does the same, and the bulk bar acts on the selection', async () => {
     await signIn('pm');
     const u = userEvent.setup();
-    inbox();
+    inbox('/inbox?group=none');
     await screen.findByTestId('inbox-list');
     const unread = screen.getAllByTestId(/^inbox-item-/).filter((e) => e.getAttribute('data-read') === 'false');
     expect(unread.length).toBeGreaterThan(1);
@@ -36,5 +36,17 @@ describe('UX-2 inbox triage', () => {
     expect(screen.getAllByTestId(/^inbox-group-k:/).length).toBeGreaterThan(0);
     await u.selectOptions(screen.getByTestId('inbox-group'), 'none');
     expect(screen.queryAllByTestId(/^inbox-group-k:/)).toHaveLength(0);
+  });
+  it('the default is the grouped view and the triage controls work inside it', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    inbox();
+    await screen.findByTestId('inbox-grouped-list');
+    expect(screen.getByTestId('inbox-group')).toHaveValue('record');
+    expect(screen.getByTestId('inbox-select-all')).toBeInTheDocument();
+    const toggle = screen.getAllByTestId(/-toggle$/)[0]!;
+    await u.click(toggle);
+    expect(screen.getAllByTestId(/^inbox-check-/).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId(/^inbox-later-/).length).toBeGreaterThan(0);
   });
 });

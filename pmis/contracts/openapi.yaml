@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4257 (2026-12-05): FT-11, notification grouping by source record (no migration; plan `docs/plans/2026-12-05-ft11-notification-grouping.md`). Additive. New `GET /notifications/grouped` (`listNotificationGroups`): the caller's visible notifications in one group per source record — a task (`task_id`), else a link, else one personal group — newest group first, each with its count, unread count, latest title and date, the date bucket of its latest item (`today`, `yesterday`, `last_week`, `older`; Tripoli days) and its items, newest first. Same visibility and `unread_only`, `snoozed` and `kind` filters as `GET /notifications`; the answer covers the 200 most recent visible notifications and returns at most `limit` groups. No permission, role or grant change; read, unread and snooze stay per notification.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -25158,6 +25159,40 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /notifications/grouped:
+    get:
+      tags: [notifications]
+      operationId: listNotificationGroups
+      summary: My in-app notifications, grouped by source record
+      description: 'FT-11 (0.15.4257). The caller''s visible notifications in one group per source record — a task (task_id), else a link, else one personal group — newest group first, each with its count, unread count, latest title and date, the date bucket of its latest item (today, yesterday, last_week, older; Tripoli days) and its items, newest first. Same visibility and filters as `GET /notifications`; the answer covers the 200 most recent visible notifications and returns at most `limit` groups.'
+      parameters:
+      - name: unread_only
+        in: query
+        schema: {type: boolean, default: false}
+      - name: snoozed
+        in: query
+        description: 'hide (default): a snoozed notification is hidden until its date. only: just the snoozed ones. include: both.'
+        schema: {type: string, enum: [hide, only, include], default: hide}
+      - name: kind
+        in: query
+        schema: {$ref: '#/components/schemas/NotificationKind'}
+      - {$ref: '#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Grouped notifications.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups, unread_count]
+                properties:
+                  groups:
+                    type: array
+                    items: {$ref: '#/components/schemas/NotificationGroup'}
+                  unread_count: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /notifications/{notification_id}/read:
     parameters:
     - {$ref: '#/components/parameters/NotificationId'}
@@ -42921,6 +42956,23 @@ components:
         created_at: { type: string, format: date-time }
         read_at: { type: [string, 'null'], format: date-time }
         snoozed_until: { type: [string, 'null'], format: date-time, description: '0.4.10. Hidden from the default list until then.' }
+    NotificationGroup:
+      type: object
+      required: [key, title, count, unread_count, latest_at, date_bucket, items]
+      description: 'FT-11 (0.15.4257). One inbox row per source record: a task (key is the task id), else a link, else `personal`.'
+      properties:
+        key: { type: string, description: 'The task id, the link, or `personal`.' }
+        entity_type: { type: [string, 'null'] }
+        entity_id: { type: [string, 'null'] }
+        link: { type: [string, 'null'], description: 'App-relative path.' }
+        title: { type: string, description: 'The title of the group''s latest notification.' }
+        count: { type: integer }
+        unread_count: { type: integer }
+        latest_at: { type: string, format: date-time }
+        date_bucket: { type: string, enum: [today, yesterday, last_week, older], description: 'The bucket of the group''s latest item, in Tripoli days.' }
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
     WorkflowVia:
       type: string
       enum: [button, drag, bulk]
