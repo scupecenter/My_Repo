@@ -34,8 +34,21 @@ describe('appearance profiles (0241)', () => {
   it('every preset fills all seven dimensions', () => {
     for (const p of Object.values(APPEARANCE_PRESETS)) {
       // the look dimensions only: where the notification panel sits (inbox_*) is a working choice, not part of a look
-      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode')) expect(p.prefs).toHaveProperty(k);
+      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode' && x !== 'motion_level' && x !== 'motion_speed' && x !== 'depth')) expect(p.prefs).toHaveProperty(k);
     }
     expect(APPEARANCE_PRESETS.night.theme).toBe('dark');
+  });
+
+  it('MO-6: level, speed and depth paint attributes; off also turns the motion kill-switch on; standard removes them', () => {
+    const el = document.documentElement;
+    applyAppearance({ motion_level: 'expressive', motion_speed: 'fast', depth: 'flat' });
+    expect(el.getAttribute('data-ui-motion-level')).toBe('expressive');
+    expect(el.getAttribute('data-ui-motion-speed')).toBe('fast');
+    expect(el.getAttribute('data-ui-depth')).toBe('flat');
+    expect(el.hasAttribute('data-motion')).toBe(false);
+    applyAppearance({ motion_level: 'off' });
+    expect(el.getAttribute('data-motion')).toBe('reduced');
+    applyAppearance({ motion_level: 'standard', motion_speed: 'normal', depth: 'standard' });
+    for (const a of ['data-ui-motion-level', 'data-ui-motion-speed', 'data-ui-depth', 'data-motion']) expect(el.hasAttribute(a)).toBe(false);
   });
 });

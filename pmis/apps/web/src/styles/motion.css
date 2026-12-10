@@ -6,8 +6,8 @@
  */
 :root {
   /* MO-1: role-based durations. A role names what moves, not how long it takes: micro (hover, press, tooltip, tab), panel (dialog, popover, menu, toast, drawer), page (route and list-to-record).
-     --motion-speed scales all three (1 normal, 0.7 fast; the levels of MO-6 set it, and 0 with Off). */
-  --motion-speed: 1;
+     --motion-speed scales all three: the speed factor (normal 1, fast 0.7) times the level factor (reduced 0.6, standard 1, expressive 1.25), both set from the person's appearance (MO-6). */
+  --motion-speed: calc(var(--speed-factor, 1) * var(--level-factor, 1));
   --motion-micro: calc(100ms * var(--motion-speed));
   --motion-panel: calc(220ms * var(--motion-speed));
   --motion-page: calc(320ms * var(--motion-speed));
@@ -65,6 +65,23 @@
 .mo-drawer[data-state='open'] { animation: mo-drawer-in var(--motion-panel) var(--ease-standard) both; }
 .mo-drawer[data-state='closed'] { animation: mo-drawer-out calc(var(--motion-panel) * 0.8) var(--ease-exit) both; }
 .mo-tab-panel { animation: mo-tab-in var(--motion-micro) var(--ease-standard) both; }
+
+/* MO-6 motion levels and speed (appearance dimensions motion_level and motion_speed; standard and normal carry no attribute, so nothing changes without a choice).
+   off sets data-motion=reduced from lib/appearance.ts, so the one kill-switch above applies. reduced keeps short fades and drops every move and scale.
+   expressive is a little slower with a stronger spring. fast scales every role duration. */
+html[data-ui-motion-speed=fast] { --speed-factor: 0.7; }
+html[data-ui-motion-level=reduced] { --level-factor: 0.6; }
+html[data-ui-motion-level=expressive] { --level-factor: 1.25; --ease-spring: cubic-bezier(0.3, 1.7, 0.5, 1); }
+html[data-ui-motion-level=reduced] .mo-dialog[data-state='open'],
+html[data-ui-motion-level=reduced] .mo-popover[data-state='open'],
+html[data-ui-motion-level=reduced] .mo-menu[data-state='open'],
+html[data-ui-motion-level=reduced] .mo-toast,
+html[data-ui-motion-level=reduced] .mo-drawer[data-state='open'] { animation-name: motion-fade; }
+html[data-ui-motion-level=reduced] .mo-dialog[data-state='closed'],
+html[data-ui-motion-level=reduced] .mo-popover[data-state='closed'],
+html[data-ui-motion-level=reduced] .mo-menu[data-state='closed'],
+html[data-ui-motion-level=reduced] .mo-drawer[data-state='closed'] { animation-name: motion-fade; animation-direction: reverse; }
+html[data-ui-motion-level=reduced] .motion-lift:hover { transform: none; }
 
 /* On-Air celebration (item 20): falling pieces. Reduced motion below sets every animation to nothing, so the pieces stay out of sight and only the message shows. */
 @keyframes celebrate-fall { from { transform: translateY(-10vh) rotate(0); opacity: 1; } to { transform: translateY(105vh) rotate(540deg); opacity: 0.9; } }
