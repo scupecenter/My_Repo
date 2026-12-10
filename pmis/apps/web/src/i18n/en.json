@@ -2065,7 +2065,8 @@
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
-    "section_registers_meeting-carry": "Carry open actions"
+    "section_registers_meeting-carry": "Carry open actions",
+    "section_security_emailin": "Email-in"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",

@@ -39,6 +39,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON oidc_states TO pmis_identity_owner;
 -- auth_pending family) and is reached only through oidc_state_* and auth_session_create, which that role owns; the owner bypasses RLS.
 ALTER TABLE oidc_states OWNER TO pmis_identity_owner;
 ALTER TABLE oidc_states ENABLE ROW LEVEL SECURITY;  -- no policy: reads and writes go through the identity-owner doors (oidc_state_*, auth_session_create)
+ALTER TABLE oidc_states FORCE ROW LEVEL SECURITY;   -- A6: forced, so even the table owner passes the (empty) policy set; the doors are definer-owned
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN

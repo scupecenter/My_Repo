@@ -2073,7 +2073,8 @@
     "section_data_schedules": "الجدولة",
     "section_data_values": "قيم النظام",
     "section_data_file-limits": "حدود الملفات والتصدير",
-    "section_registers_meeting-carry": "ترحيل الإجراءات المفتوحة"
+    "section_registers_meeting-carry": "ترحيل الإجراءات المفتوحة",
+    "section_security_emailin": "البريد الوارد"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
