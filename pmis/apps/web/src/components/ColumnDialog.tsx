@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client';
 import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { LoadingSkeleton } from '@/components/States';
 import { parseFormula } from '../lib/columnFormula';
 import { QueryError } from '@/components/States';
 
@@ -234,7 +235,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {typeChanged && (
         <div className="space-y-2 rounded border border-line bg-card2 p-3" data-testid="col-conversion" aria-live="polite">
           <p className="font-semibold">{t('regcols.conv_title', { from: typeLabel(column!.type), to: typeLabel(type) })}</p>
-          {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+          {impact.isLoading && <LoadingSkeleton rows={3} />}
           {impact.isError && <QueryError error={impact.error} onRetry={() => impact.refetch()} testid="col-impact-error" />}
           {conv && (conv.failed ?? 0) === 0 && <>
             <p data-testid="col-conv-ok">{t('regcols.conv_ok', { count: conv.convertible ?? 0 })}</p>
