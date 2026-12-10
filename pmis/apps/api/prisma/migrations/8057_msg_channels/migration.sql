@@ -321,13 +321,6 @@ GRANT EXECUTE ON FUNCTION public.msg_set_thread_pref(uuid, boolean, timestamptz)
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], uuid[], jsonb) TO pmis_app;
 
--- The pre-8056 two-argument reply keeps working for the db-security cases (FT-10): it replies without attachments or links.
-CREATE FUNCTION public.msg_reply(p_thread uuid, p_body text) RETURNS uuid
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT public.msg_reply(p_thread, p_body, NULL::uuid[], NULL::uuid[], NULL::jsonb)
-$$;
-GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text) TO pmis_app;
-
 -- The API replies through the mention-aware shape (8056): one door now serves direct threads and channels.
 -- The channel rules (archived is read-only, a muted member is skipped) and the open-messaging mention rule
 -- (a mentioned participant is told by the mention, not by message_received) both hold here.

@@ -297,11 +297,15 @@ export class MessagesService {
   async get(auth: AuthContext, id: string): Promise<MessageThreadDto> {
     const t = await this.thread(auth, id);
     if (!t) throw problems.notFound();
-    // Opening the thread marks it read: the thread stamp moves and my messages are seen for the other side (8056).
-    try {
-      await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
+    // Opening the thread marks it read, but only while open messaging is on: with the module off a read is
+    // read-only (0011 semantics) and the explicit POST .../read is what moves the stamp.
+    const open = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT public.messaging_open() AS open`;
+    if (open[0]?.open === true) {
+      try {
+        await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
+      } catch (e) {
+        throw mapDbError(e) ?? e;
+      }
     }
     return t;
   }
