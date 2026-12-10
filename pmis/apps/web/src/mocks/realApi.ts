@@ -109,6 +109,22 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/channels-features'],
   ['put', '/settings/meetings-features'],
   ['put', '/settings/messaging-features'],
+  // Connect 8067 reactions: served by the real API (realApiCoverage.test.ts).
+  ['delete', '/messages/:id/reactions'],
+  ['get', '/messages/reactions/features'],
+  ['get', '/settings/messaging-reactions'],
+  ['post', '/messages/:id/reactions'],
+  ['put', '/settings/messaging-reactions'],
+  // Connect 8068 search: served by the real API (realApiCoverage.test.ts).
+  ['get', '/messages/search/features'],
+  ['get', '/settings/connect-search'],
+  ['put', '/settings/connect-search'],
+  // Connect 8069 pins: served by the real API (realApiCoverage.test.ts).
+  ['get', '/messages/pins/features'],
+  ['get', '/settings/connect-pins'],
+  ['post', '/messages/:id/pin'],
+  ['post', '/messages/threads/:id/pin'],
+  ['put', '/settings/connect-pins'],
   ['get', '/announcements'],
   ['post', '/announcements'],
   ['get', '/announcements/:id'],
