@@ -1845,7 +1845,7 @@
     "png": "Picture",
     "png_hint": "Downloads the report as a PNG picture. Needs the PDF engine to be installed.",
     "sched_title": "Schedule this report",
-    "sched_note": "Sends the report to people of the system every day, week or month, with the options chosen above. It runs as you, at the start of the day (Africa/Tripoli time), and every run is in the delivery log. Removing a schedule only hides it.",
+    "sched_note": "Sends the report to people of the system every day, week or month, with the options chosen above. It runs as you, at the start of the day (local time), and every run is in the delivery log. Removing a schedule only hides it.",
     "sched_off": "Scheduled runs are switched off by a System Admin (Settings > Data > Exports, unattended runs). Schedules are saved and start when it is switched on.",
     "sched_name": "Name",
     "sched_cadence": "Repeat",
@@ -1895,7 +1895,38 @@
     "truncated": "first 5000 rows only",
     "none": "No ready report is available to you.",
     "open_record": "Open the record behind this row",
-    "failed": "The report could not be run."
+    "failed": "The report could not be run.",
+    "cadence": {
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month"
+    },
+    "weekday": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "status": {
+      "queued": "queued",
+      "skipped": "skipped",
+      "failed": "failed"
+    },
+    "by": {
+      "state": "State",
+      "region": "Region",
+      "record_type": "Record type",
+      "site_code": "Site"
+    },
+    "mode": {
+      "table": "Table",
+      "cards": "Cards",
+      "grouped": "Grouped with totals",
+      "chart": "Chart"
+    }
   },
   "settings": {
     "section_data_reports": "Reports",
