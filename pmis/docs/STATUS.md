@@ -7405,3 +7405,4 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | s13o | Done |  |
 | s13p | Done |  |
 | s13q | In progress |  |
+| no-site-caps | Done | migration 9611: no cap on sites in six functions, web slices of 12 and 50 and the mock cap of 200 removed; decisions in db/sql/9611_no_site_caps.sql and docs/changelog-fragments/2026-12-09-no-site-caps.md |
