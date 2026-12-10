@@ -58,7 +58,7 @@ describe('connect pins (8069)', () => {
   it('refuses the channel rule with the door error on the bubble', async () => {
     await signIn('pm');
     await pinsOn();
-    server.use(http.post(`${API_BASE}/messages/:id/pin`, () =>
+    server.use(http.post(`${API_BASE}/messages/actions/:id/pin`, () =>
       HttpResponse.json({ type: 'about:blank', title: 'Forbidden', status: 403, code: 'action_forbidden', detail: 'Only a channel admin pins in this channel' }, { status: 403 })));
     const u = userEvent.setup();
     at(`/connect/chat/${THREAD}`);
