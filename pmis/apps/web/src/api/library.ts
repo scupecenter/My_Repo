@@ -51,6 +51,9 @@ export function useVoidDocument() {
 export const generatedHtml = (id: string, purpose: 'view' | 'print') => fetchText(`/library/generated/${id}/download`, { purpose });
 export const downloadGenerated = (id: string) => downloadFile(`/library/generated/${id}/download`, { purpose: 'download' });
 
+/** The generated copy as a PDF (contract 0.15.8906): the server renders the stored HTML through the PDF engine (503 when it is not installed). */
+export const downloadGeneratedPdf = (id: string) => downloadFile(`/library/generated/${id}/pdf`);
+
 /**
  * Prints a form from a frame that runs no script (sandbox without allow-scripts; the parent calls print on it, which a same-origin sandbox allows).
  * The served file also carries a CSP without scripts or network.

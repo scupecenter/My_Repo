@@ -10,6 +10,7 @@ import { boolParam, oneParam, type Query } from '../common/query';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond, type PastedSearchDto } from '../common/site-search';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { PdfService } from '../pdf/pdf.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
@@ -146,6 +147,7 @@ export class LibraryMenuService {
     private readonly filters: FilterCatalogService,
     private readonly view: TaskViewService,
     private readonly stepUp: StepUpService,
+    private readonly pdf: PdfService,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -227,6 +229,13 @@ export class LibraryMenuService {
     const p = purpose ?? 'download';
     if (!['download', 'print', 'view'].includes(p)) throw problems.validation([{ path: '/purpose', code: 'invalid', message: 'download, print or view.' }]);
     return this.one<{ html: string; download_name: string }>(Prisma.sql`SELECT lib_generated_read(${docId}::uuid, ${p}::text) AS j`);
+  }
+
+  /** GET /library/generated/{id}/pdf (contract 0.15.8906): the stored copy as an A4 PDF through the shared PDF engine; the same audited read as the HTML download, purpose download. */
+  async downloadPdf(docId: string) {
+    const r = await this.download(docId, 'download');
+    const pdf = await this.pdf.renderHtml(r.html, { title: r.download_name });
+    return { pdf, download_name: r.download_name.replace(/\.html?$/i, '') + '.pdf' };
   }
 
   async voidDoc(auth: AuthContext, docId: string, raw: unknown) {

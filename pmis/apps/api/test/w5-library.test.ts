@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PDF, docFlow, slotOf, upload, type DocFlow } from './doc-helpers';
 import { delegate, startApp, superDbDocs } from './helpers';
+import { PdfService } from '../src/pdf/pdf.service';
 import { G } from './reg-helpers';
 import { type Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
@@ -197,6 +198,21 @@ describe('W5: generate a filled document (Library > Forms)', () => {
     expect(ok.headers['content-disposition']).toMatch(/^attachment; filename="[A-Za-z0-9_.-]+\.html"$/);
     const out = await actor(app, db, { level: 'view', grants: [['sites', 'view'], ['sites.documents', 'download_documents']], regions: [4], modules: null });
     expect((await out.api.call('get', `/library/generated/${g.body.id}/download`)).status).toBe(404);
+  });
+
+  it('pdf (contract 0.15.8906): the stored copy rendered by the shared PDF engine, or 503 when it is not installed; the read is audited with the purpose download', async () => {
+    const g = await flow.e.api.call('post', `/library/forms/${TPL}/generate`, { site_id: flow.site.id });
+    expect(g.status).toBe(201);
+    const r = await text(flow.e.api, `/library/generated/${g.body.id}/pdf`);
+    expect(r.status).toBe(new PdfService().available() ? 200 : 503);
+    if (r.status === 200) {
+      expect(r.headers['content-type']).toContain('application/pdf');
+      expect(r.headers['content-disposition']).toMatch(/^attachment; filename="[A-Za-z0-9_.-]+\.pdf"$/);
+      expect(r.body.startsWith('%PDF')).toBe(true);
+    }
+    expect((await audit('library_document_download', g.body.id)).map((r) => r.after.purpose)).toEqual(['download']);
+    const viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [R], modules: null });
+    expect((await viewer.api.call('get', `/library/generated/${g.body.id}/pdf`)).status).toBe(403);
   });
 });
 

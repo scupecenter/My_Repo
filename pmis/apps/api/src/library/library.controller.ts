@@ -1,5 +1,5 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
@@ -45,6 +45,15 @@ export class LibraryMenuController {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     return r.html;
+  }
+
+  @ExportAction({ category: 'generated_documents' })
+  @Get('library/generated/:id/pdf')
+  async downloadPdf(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.downloadPdf(id);
+    downloadHeaders(res, { name: r.download_name, contentType: 'application/pdf' });
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    return new StreamableFile(r.pdf);
   }
 
   @Post('library/generated/:id/void')

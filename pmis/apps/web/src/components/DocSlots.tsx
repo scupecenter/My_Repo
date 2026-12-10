@@ -1,10 +1,10 @@
 import { FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
-import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Camera, Download, Eye, FilePlus2, FileText, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
+import { downloadGenerated, downloadGeneratedPdf, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
 import { GenerateDialog } from '@/pages/library/Forms';
 import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
@@ -86,6 +86,7 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
       <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.opener = null; w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
       <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</button>
       <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(() => undefined)}><Download size={12} className="me-1 inline" />{t('lib.download')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-pdf-${slot.id}`} aria-label={t('lib.pdf')} onClick={() => void downloadGeneratedPdf(id).catch(() => undefined)}><FileText size={12} className="me-1 inline" />{t('lib.pdf')}</button>
     </p>
   );
 }
