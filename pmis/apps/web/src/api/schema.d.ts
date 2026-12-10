@@ -24674,7 +24674,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.9876. One preview card under a message. `pending` shows a skeleton (the fetch worker is on it), `ready` shows the card, `failed` and `refused` render as a plain link. */
+        /** @description 0.15.9876. One preview card under a message. `pending` shows a skeleton (the fetch worker is on it), `ready` shows the card, `failed` and `refused` render as a plain link. A link into the PMIS itself (`source: internal`) resolves from the app's own data at read with the reader's View checked per render: no View, a generic `no_access` card, never a leak. Own-host links are never fetched. */
         LinkPreview: {
             /** @description The normalized URL (lower-case scheme and host, default port and fragment dropped). */
             url: string;
@@ -24689,6 +24689,11 @@ export interface components {
             site_name?: string | null;
             /** Format: date-time */
             fetched_at?: string | null;
+            /** @enum {string} */
+            source: "web" | "internal";
+            /** @enum {string|null} */
+            internal_kind: "thread" | "register-record" | "dashboard" | "shared-dashboard" | null;
+            no_access: boolean;
         };
         /** @description 0.15.9875. The guarded setting `connect.features.presence` (Settings > Connect > Presence). Off by default. Every key optional in a write (merged); all present in a read. */
         ConnectPresence: {

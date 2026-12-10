@@ -14,6 +14,7 @@ import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
 import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
+import { AccessService } from '../access/access.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { extractUrls, fetchPreview } from './link-previews';
 import { applyContext, jobContext } from '../logs/context';
@@ -121,6 +122,11 @@ export interface LinkPreviewCardDto {
   image_url: string | null;
   site_name: string | null;
   fetched_at: Date | null;
+  /** web: fetched metadata. internal: a link into the PMIS itself, resolved from the app's own data per reader. */
+  source: 'web' | 'internal';
+  internal_kind: 'thread' | 'register-record' | 'dashboard' | 'shared-dashboard' | null;
+  /** An internal card the reader has no View on: a generic card, never data (design 8074 item 4). */
+  no_access: boolean;
 }
 /** The flow mark of a channel thread (8071): the thread row, its reply count and last reply, the latest three repliers. */
 export interface ChannelThreadMarkDto {
@@ -205,6 +211,7 @@ export class MessagesService {
     private readonly db: DbService,
     private readonly storage: StorageService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -379,7 +386,7 @@ export class MessagesService {
       });
     }
     // 8074: one read-door call per 50 messages for the preview cards; empty while the door is off.
-    const previews = await this.linkPreviewsMap(mids);
+    const previews = await this.linkPreviewsMap(mids, auth);
     const item = (m: (typeof msgs)[number]): MessageItemDto => ({
       id: m.id,
       author: ref(m.aid, m.aname, m.aemp),
@@ -635,7 +642,7 @@ export class MessagesService {
   }
 
   /** 8074: preview cards for the messages a payload shows, batched 50 a call (the door's cap). Empty while off. */
-  private async linkPreviewsMap(mids: readonly string[]): Promise<Record<string, unknown[]>> {
+  private async linkPreviewsMap(mids: readonly string[], auth: AuthContext): Promise<Record<string, unknown[]>> {
     const out: Record<string, unknown[]> = {};
     for (let i = 0; i < mids.length; i += 50) {
       const chunk = mids.slice(i, i + 50);
@@ -647,7 +654,100 @@ export class MessagesService {
         throw mapDbError(e) ?? e;
       }
     }
+    for (const k of Object.keys(out)) out[k] = (out[k] ?? []).map((c) => ({ source: 'web', internal_kind: null, no_access: false, ...(c as Record<string, unknown>) }));
+    await this.resolveInternalPreviews(out, auth);
     return out;
+  }
+
+  /** 8074, design item 4: a link into the PMIS itself resolves from the app's own data, never fetched, with the
+   * reader's View checked at render: no View, a generic 'no access' card, never a leak. An own-host link of a shape
+   * with no card renders as a plain link (state refused). */
+  private async resolveInternalPreviews(out: Record<string, unknown[]>, auth: AuthContext): Promise<void> {
+    const base = this.config?.appBaseUrl;
+    if (!base) return;
+    let own: URL;
+    try { own = new URL(base); } catch { return; }
+    const host = own.hostname.toLowerCase();
+    const basePath = own.pathname.replace(/\/+$/, '');
+    type Slot = { msgId: string; idx: number; url: string; urlHash: string; path: string; kind: 'thread' | 'register-record' | 'dashboard' | 'shared-dashboard' | null; refId: string | null; regKey: string | null };
+    const slots: Slot[] = [];
+    for (const [msgId, cards] of Object.entries(out)) {
+      (cards as { url: string; url_hash: string }[]).forEach((c, idx) => {
+        try {
+          const u = new URL(c.url);
+          if (u.hostname.toLowerCase() === host && (basePath === '' || u.pathname === basePath || u.pathname.startsWith(basePath + '/')))
+            slots.push({ msgId, idx, url: c.url, urlHash: c.url_hash, path: u.pathname.slice(basePath.length), kind: null, refId: null, regKey: null });
+        } catch { /* an unparseable URL keeps its web card */ }
+      });
+    }
+    if (!slots.length) return;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const threadIds = new Set<string>();
+    const recordRefs = new Map<string, string>(); // record id -> register key
+    for (const sl of slots) {
+      const chatId = sl.path.match(/^\/connect\/chat\/([0-9a-f-]{36})$/i)?.[1];
+      if (chatId && uuid.test(chatId)) { sl.kind = 'thread'; sl.refId = chatId.toLowerCase(); threadIds.add(sl.refId); continue; }
+      const rec = sl.path.match(/^\/registers\/([^/]+)\/records\/([0-9a-f-]{36})$/i);
+      const recId = rec?.[2];
+      if (rec?.[1] && recId && uuid.test(recId)) { sl.kind = 'register-record'; sl.refId = recId.toLowerCase(); sl.regKey = decodeURIComponent(rec[1]); recordRefs.set(sl.refId, sl.regKey); continue; }
+      if (/^\/dashboard\/shared\/[\w-]{20,64}$/.test(sl.path)) { sl.kind = 'shared-dashboard'; continue; }
+      if (sl.path === '/dashboard' || sl.path === '/dashboard/') { sl.kind = 'dashboard'; continue; }
+    }
+    // Threads: the participant list is the View.
+    const tIds = [...threadIds];
+    const tRows = tIds.length ? await this.db.tx.$queryRaw<{ id: string; subject: string }[]>(Prisma.sql`
+      SELECT t.id::text AS id, t.subject FROM message_threads t
+      WHERE t.id = ANY(${tIds}::uuid[]) AND EXISTS (SELECT 1 FROM message_participants p WHERE p.thread_id = t.id AND p.user_id = ${auth.user.id}::uuid)`) : [];
+    const tSubject = new Map(tRows.map((r) => [r.id, r.subject]));
+    const tNameRows = tRows.length ? await this.db.tx.$queryRaw<{ id: string; names: string[] }[]>(Prisma.sql`
+      SELECT p.thread_id::text AS id, array_agg(u.display_name ORDER BY u.display_name) AS names
+      FROM message_participants p JOIN users u ON u.id = p.user_id
+      WHERE p.thread_id = ANY(${tRows.map((r) => r.id)}::uuid[]) GROUP BY p.thread_id`) : [];
+    const tNames = new Map(tNameRows.map((r) => [r.id, r.names]));
+    // Register records: the register grid's own rule - the module's view grant, then region visibility.
+    const recIds = [...recordRefs.keys()];
+    const recRows = recIds.length ? await this.db.tx.$queryRaw<{ id: string; register_key: string; state: string; region_id: number | null; is_global: boolean }[]>(Prisma.sql`
+      SELECT r.id::text AS id, r.register_key, r.state::text AS state, r.region_id, r.is_global
+      FROM register_records r WHERE r.id = ANY(${recIds}::uuid[]) AND r.is_current`) : [];
+    const recById = new Map(recRows.map((r) => [r.id, r]));
+    const defKeys = [...new Set(recRows.map((r) => r.register_key).concat([...recordRefs.values()]))];
+    const defRows = defKeys.length ? await this.db.tx.$queryRaw<{ register_key: string; name_en: string; module_key: string }[]>(Prisma.sql`
+      SELECT register_key, name_en, module_key FROM register_definitions WHERE register_key = ANY(${defKeys}::text[]) AND is_active AND enabled`) : [];
+    const defs = new Map(defRows.map((d) => [d.register_key, d]));
+    const grantCache = new Map<string, { ok: boolean; regs: number[] | null }>();
+    const grantOf = async (module: string): Promise<{ ok: boolean; regs: number[] | null }> => {
+      if (!grantCache.has(module)) grantCache.set(module, { ok: await this.access.hasGrant(auth, module, 'view'), regs: await this.access.regions(module, 'view') });
+      return grantCache.get(module)!;
+    };
+    const recCard = new Map<string, { title: string; state: string } | null>();
+    for (const [rid, key] of recordRefs) {
+      const r = recById.get(rid);
+      const def = defs.get(r?.register_key ?? key);
+      if (!r || !def) { recCard.set(rid, null); continue; }
+      const g = await grantOf(def.module_key);
+      const regionOk = g.regs === null || r.is_global || (r.region_id !== null && g.regs.includes(r.region_id));
+      recCard.set(rid, g.ok && regionOk ? { title: def.name_en, state: r.state } : null);
+    }
+    for (const sl of slots) {
+      const cards = out[sl.msgId] as Record<string, unknown>[];
+      if (!cards || !cards[sl.idx]) continue;
+      const base_card: Record<string, unknown> = { url: sl.url, url_hash: sl.urlHash, title: null, description: null, image_url: null, site_name: null, fetched_at: null, source: 'internal', internal_kind: sl.kind, no_access: false };
+      if (sl.kind === null) { cards[sl.idx] = { ...base_card, state: 'refused' }; continue; }
+      if (sl.kind === 'thread') {
+        const subject = sl.refId ? tSubject.get(sl.refId) : undefined;
+        if (subject === undefined) { cards[sl.idx] = { ...base_card, state: 'ready', no_access: true }; continue; }
+        const names = (tNames.get(sl.refId!) ?? []).slice(0, 4).join(', ');
+        cards[sl.idx] = { ...base_card, state: 'ready', title: subject, description: names || null };
+        continue;
+      }
+      if (sl.kind === 'register-record') {
+        const info = sl.refId ? recCard.get(sl.refId) : null;
+        if (!info) { cards[sl.idx] = { ...base_card, state: 'ready', no_access: true }; continue; }
+        cards[sl.idx] = { ...base_card, state: 'ready', title: info.title, description: info.state };
+        continue;
+      }
+      cards[sl.idx] = { ...base_card, state: 'ready' }; // dashboard / shared-dashboard: the name is localized on the card
+    }
   }
 
   /** 8074: the fetch worker trigger. After a send, the body's URLs that need a fetch are fetched one at a time and
@@ -674,7 +774,11 @@ export class MessagesService {
         const ownHost = this.config?.appBaseUrl ? new URL(this.config.appBaseUrl).hostname.toLowerCase() : '';
         const staleRows = await tx.$queryRaw<{ r: { url: string; url_hash: string }[] | null }[]>(
           Prisma.sql`SELECT msg_link_previews_stale(${urls.slice(0, cap)}::text[], ${ttl}::int) AS r`);
-        for (const row of staleRows[0]?.r ?? []) {
+        // Links into the PMIS itself resolve from the app's own data at read (design item 4); they are never fetched.
+        const toFetch = (staleRows[0]?.r ?? []).filter((row) => {
+          try { return !ownHost || new URL(row.url).hostname.toLowerCase() !== ownHost; } catch { return false; }
+        });
+        for (const row of toFetch) {
           const outcome = await fetchPreview(row.url, { timeoutMs, allowedSchemes, ownHosts: ownHost ? [ownHost] : [] });
           await tx.$executeRaw(
             Prisma.sql`SELECT msg_link_preview_store(${row.url_hash}::text, ${row.url}::text, ${outcome.state}::text, ${outcome.title ?? null}::text, ${outcome.description ?? null}::text, ${outcome.image_url ?? null}::text, ${outcome.site_name ?? null}::text)`);
