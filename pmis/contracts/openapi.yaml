@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2210 (2026-12-02): M6, click-to-call and the call log (migration 2210, mirror `db/sql/2210_voip_call_logs.sql`). Additive. New tag `voip`: `GET`/`PUT /voip/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT /voip/cdr` and `POST /voip/cdr/token` (the PBX webhook; off by default; the token is regenerated and shown once, stored as a SHA-256 hex), `GET`/`POST /voip/calls` (the call log; own rows, a System Admin sees all; linked to sites and register records; no auto-delete) and the public `POST /integrations/cdr` (bearer token; inert and answering 409 `cdr_off` while the webhook is off; imported rows dedupe on `(source, external_id)`). New schemas VoipModule, VoipModuleInput, CdrSettings, CdrSettingsInput, CallLog, CallLogInput, CdrImportInput, CdrImportResult. The doors need the `voip.module` setting on and the `calls.log` key; a section that is off answers 409 `voip_off`. New `ErrorCode` values `voip_off` and `cdr_off`. No grant is seeded; the admin assigns `calls.log` per role in Settings.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -25,7 +26,6 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.2210 (2026-12-02): M6, click-to-call and the call log (migration 2210, mirror `db/sql/2210_voip_call_logs.sql`). Additive. New tag `voip`: `GET`/`PUT /voip/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT /voip/cdr` and `POST /voip/cdr/token` (the PBX webhook; off by default; the token is regenerated and shown once, stored as a SHA-256 hex), `GET`/`POST /voip/calls` (the call log; own rows, a System Admin sees all; linked to sites and register records; no auto-delete) and the public `POST /integrations/cdr` (bearer token; inert and answering 409 `cdr_off` while the webhook is off; imported rows dedupe on `(source, external_id)`). New schemas VoipModule, VoipModuleInput, CdrSettings, CdrSettingsInput, CallLog, CallLogInput, CdrImportInput, CdrImportResult. The doors need the `voip.module` setting on and the `calls.log` key; a section that is off answers 409 `voip_off`. New `ErrorCode` values `voip_off` and `cdr_off`. No grant is seeded; the admin assigns `calls.log` per role in Settings.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -574,8 +574,6 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
-  - name: voip
-    description: "M6 (migration 2210): click-to-call, the call log and the PBX CDR import; the section sits behind the `voip.module` switch and the `calls.log` key."
   - name: time
     description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages
@@ -691,6 +689,8 @@ tags:
     description: "Personal templates of register records: saved field values that fill a new form (0.15.621)."
   - name: saved-views
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
+  - name: voip
+    description: "M6 (migration 2210): click-to-call, the call log and the PBX CDR import; the section sits behind the `voip.module` switch and the `calls.log` key."
 
 paths:
   /settings/integrations/external:
@@ -28261,94 +28261,6 @@ paths:
       description: |
         0.15.2210 (migration 2210). The `voip.module` setting: whether click-to-call and the call log are on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
       x-db-path: voip_module_json
-  /settings/advanced-ops:
-      tags: [settings]
-      operationId: getAdvancedOpsSettings
-      summary: The advanced operations setting (GAP2-06..09, 9120)
-      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, can_edit: {type: boolean}, updated_at: {type: [string, 'null']}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      operationId: setAdvancedOpsSettings
-      summary: Save the advanced operations setting (reason, If-Match, audited)
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, reason: {type: string}}}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /approval-quorum/policies:
-    post:
-      tags: [approvals]
-      operationId: saveApprovalQuorumPolicy
-      summary: Save an N-of-M approval quorum policy (GAP2-06)
-            schema: {type: object, additionalProperties: true}
-              schema: {type: object, additionalProperties: true}
-  /approval-quorum/evaluate:
-      operationId: evaluateApprovalQuorum
-      summary: Evaluate approval quorum state (GAP2-06)
-  /approval-quorum/votes:
-      operationId: castApprovalQuorumVote
-      summary: Cast an append-only approval quorum vote (GAP2-06)
-  /vendor-sla/rules:
-      operationId: saveVendorSlaRule
-      summary: Save a contractor/vendor SLA rule (GAP2-07)
-  /vendor-sla/assess:
-      operationId: assessVendorSla
-      summary: Assess vendor SLA penalties/deductions (GAP2-07)
-  /vendor-sla/scorecards/generate:
-      operationId: generateVendorScorecard
-      summary: Generate a periodic vendor scorecard (GAP2-07)
-  /vendor-sla/scorecards:
-      operationId: listVendorScorecards
-      summary: List vendor scorecards (GAP2-07)
-      - {name: party_id, in: query, required: false, schema: {type: string}}
-      - {name: period, in: query, required: false, schema: {type: string}}
-  /document-review/compare:
-      tags: [documents]
-      operationId: compareDocumentVersions
-      summary: Compare document versions / redline (GAP2-08)
-  /document-review/stamps:
-      operationId: stampDocumentReview
-      summary: Add a multi-reviewer document stamp (GAP2-08)
-  /document-review/files/{file_id}/stamps:
-      operationId: listDocumentReviewStamps
-      summary: List document review stamps for a file (GAP2-08)
-      - {name: file_id, in: path, required: true, schema: {type: string}}
-        '404': {$ref: '#/components/responses/NotFound'}
-  /incident-investigations:
-      tags: [registers]
-      operationId: saveIncidentInvestigation
-      summary: Save a structured incident investigation (GAP2-09)
-  /incident-investigations/capa:
-      operationId: saveIncidentCapa
-      summary: Save an incident CAPA action (GAP2-09)
-  /incident-investigations/close:
-      operationId: closeIncidentInvestigation
-      summary: Close an incident investigation (GAP2-09)
-  /incident-investigations/indicators:
-      operationId: getIncidentSafetyIndicators
-      summary: Incident safety indicators (GAP2-09)
-      - {name: from, in: query, required: false, schema: {type: string}}
-      - {name: to, in: query, required: false, schema: {type: string}}
-  /mailbox/module:
-      tags: [mailbox]
-      operationId: getMailModule
-      summary: The Mail section switch of the company
-        0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
-      x-db-path: mail_module_json
       responses:
         '200':
           description: The switch.
@@ -28364,12 +28276,6 @@ paths:
       description: |
         0.15.2210 (migration 2210). Flips the `voip.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
       x-db-path: admin_set_voip_module
-              schema: {$ref: '#/components/schemas/MailModule'}
-      tags: [mailbox]
-      operationId: setMailModule
-      summary: Switch the Mail section on or off (System Admin)
-        0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
-      x-db-path: admin_set_mail_module
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -28377,14 +28283,12 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/VoipModuleInput'}
-            schema: {$ref: '#/components/schemas/MailModuleInput'}
       responses:
         '200':
           description: The new switch state.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/VoipModule'}
-              schema: {$ref: '#/components/schemas/MailModule'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -28407,28 +28311,14 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
+      tags: [voip]
       operationId: setCdrSettings
       summary: Switch the CDR webhook on or off (System Admin)
+      description: |
         0.15.2210 (migration 2210). Flips the `voip.cdr` setting; turning it on needs a token first (422 otherwise). A reason of at least 3 characters is required, the change is audited, and the call needs `If-Match` and a step-up. Off by default.
       x-db-path: admin_set_cdr
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
-  /mailbox/account:
-      tags: [mailbox]
-      operationId: getMailAccount
-      summary: The caller's own mailbox (null when none is connected)
-        0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
-      x-db-path: mail_my_account
-          description: The mailbox, or null.
-              schema:
-                oneOf:
-                - {$ref: '#/components/schemas/MailAccount'}
-                - {type: 'null'}
-        '409': {$ref: '#/components/responses/Conflict'}
-      operationId: connectMailAccount
-      summary: Connect or replace the caller's mailbox
-        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
-      x-db-path: mail_account_save
       requestBody:
         required: true
         content:
@@ -28453,52 +28343,6 @@ paths:
       description: |
         0.15.2210 (migration 2210). Generates a new bearer token for the PBX webhook. The answer carries the plaintext `token` once; the database keeps only its SHA-256 hex. A reason of at least 3 characters and a step-up are required; the change is audited.
       x-db-path: admin_regen_cdr_token
-            schema: {$ref: '#/components/schemas/MailConnectInput'}
-          description: The saved mailbox.
-              schema: {$ref: '#/components/schemas/MailAccount'}
-        '409': {$ref: '#/components/responses/Conflict'}
-    delete:
-      tags: [mailbox]
-      operationId: disconnectMailAccount
-      summary: Disconnect the caller's mailbox
-        0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
-      x-db-path: mail_account_off
-        '204':
-          description: Disconnected.
-  /mailbox/sync:
-      operationId: syncMailAccount
-      summary: Fetch new mail from the provider now (on demand)
-        0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
-      x-db-path: mail_sync_write
-          description: The sync outcome.
-              schema: {$ref: '#/components/schemas/MailSyncResult'}
-  /mailbox/messages:
-    get:
-      operationId: getMailMessages
-      summary: The caller's stored mail (list, newest first)
-        0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
-      x-db-path: mail_messages_json
-      parameters:
-      - {name: folder, in: query, required: false, schema: {type: string, default: inbox}}
-          description: The messages.
-              schema:
-                type: array
-                items: {$ref: '#/components/schemas/MailMessageRow'}
-  /mailbox/messages/{id}:
-      operationId: getMailMessage
-      summary: One stored message with its sanitized body
-        0.15.2200 (migration 2200). The full row of one message of the caller: text body and the sanitized HTML body (Library allow-list), plus the attachment descriptors (bytes in the document store, same scan pipeline). A message of someone else is a 404.
-      x-db-path: mail_message_one
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-          description: The message, or null.
-                oneOf:
-                - {$ref: '#/components/schemas/MailMessage'}
-                - {type: 'null'}
-  /mailbox/messages/{id}/read:
-      operationId: markMailMessageRead
-      summary: Mark one message read or unread
-        0.15.2200 (migration 2200). Sets `is_read` on one message of the caller.
-      x-db-path: mail_message_mark
       requestBody:
         required: true
         content:
@@ -28536,35 +28380,9 @@ paths:
       - {name: register_key, in: query, required: false, schema: {type: string}}
       - {name: record_id, in: query, required: false, schema: {type: string}}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
           description: The rows.
-              required: [read]
-                read: {type: boolean}
-        '204':
-          description: Marked.
-        '409': {$ref: '#/components/responses/Conflict'}
-  /mailbox/send:
-    post:
-      tags: [mailbox]
-      operationId: sendMailMessage
-      summary: Send a message from the caller's mailbox
-        0.15.2200 (migration 2200). Sends through the account's provider (graph sendMail, EWS SOAP, or SMTP for IMAP accounts). `mail_send_guard` applies the mail policy of 0364 first: a refused address never reaches the provider. Every send is audited as `mail_send` and written to the sync log.
-      x-db-path: mail_send_guard
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/MailSendInput'}
-          description: Sent.
-                type: object
-                required: [sent]
-                properties:
-                  sent: {type: boolean}
-  /mailbox/sync-log:
-      operationId: getMailSyncLog
-      summary: The caller's own sync and send log
-        0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
-      x-db-path: mail_sync_log_json
-          description: The log rows.
           content:
             application/json:
               schema:
@@ -28591,71 +28409,708 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CallLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/cdr:
+    post:
+      tags: [voip]
       operationId: importCdr
       summary: PBX CDR import (public, bearer token)
+      description: |
         0.15.2210 (migration 2210). The one public door: the PBX posts its bearer token and up to 1000 rows. Inert while the webhook is off (409 `cdr_off`, the default); a wrong token is 401. Each row is `direction` (in/out), `number`, `at`, `duration_sec`, `outcome` and an optional `external_id`, `user_id`, `site_id`, `register_key`/`record_id` and `note`; a row with an `(source, external_id)` pair already stored is counted as a duplicate, not written. Any invalid row refuses the whole post (422 with `errors[]` per row). Every import is audited as `cdr_import`.
       x-db-path: cdr_import
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/CdrImportInput'}
+      responses:
         '200':
           description: The import outcome.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/CdrImportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/advanced-ops:
+    get:
+      tags: [settings]
+      operationId: getAdvancedOpsSettings
+      summary: The advanced operations setting (GAP2-06..09, 9120)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, can_edit: {type: boolean}, updated_at: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setAdvancedOpsSettings
+      summary: Save the advanced operations setting (reason, If-Match, audited)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, reason: {type: string}}}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, can_edit: {type: boolean}, updated_at: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /approval-quorum/policies:
+    post:
+      tags: [approvals]
+      operationId: saveApprovalQuorumPolicy
+      summary: Save an N-of-M approval quorum policy (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /approval-quorum/evaluate:
+    post:
+      tags: [approvals]
+      operationId: evaluateApprovalQuorum
+      summary: Evaluate approval quorum state (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /approval-quorum/votes:
+    post:
+      tags: [approvals]
+      operationId: castApprovalQuorumVote
+      summary: Cast an append-only approval quorum vote (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/rules:
+    post:
+      tags: [settings]
+      operationId: saveVendorSlaRule
+      summary: Save a contractor/vendor SLA rule (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/assess:
+    post:
+      tags: [settings]
+      operationId: assessVendorSla
+      summary: Assess vendor SLA penalties/deductions (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/scorecards/generate:
+    post:
+      tags: [settings]
+      operationId: generateVendorScorecard
+      summary: Generate a periodic vendor scorecard (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /vendor-sla/scorecards:
+    get:
+      tags: [settings]
+      operationId: listVendorScorecards
+      summary: List vendor scorecards (GAP2-07)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {name: party_id, in: query, required: false, schema: {type: string}}
+      - {name: period, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /document-review/compare:
+    post:
+      tags: [documents]
+      operationId: compareDocumentVersions
+      summary: Compare document versions / redline (GAP2-08)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /document-review/stamps:
+    post:
+      tags: [documents]
+      operationId: stampDocumentReview
+      summary: Add a multi-reviewer document stamp (GAP2-08)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /document-review/files/{file_id}/stamps:
+    get:
+      tags: [documents]
+      operationId: listDocumentReviewStamps
+      summary: List document review stamps for a file (GAP2-08)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {name: file_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /incident-investigations:
+    post:
+      tags: [registers]
+      operationId: saveIncidentInvestigation
+      summary: Save a structured incident investigation (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /incident-investigations/capa:
+    post:
+      tags: [registers]
+      operationId: saveIncidentCapa
+      summary: Save an incident CAPA action (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /incident-investigations/close:
+    post:
+      tags: [registers]
+      operationId: closeIncidentInvestigation
+      summary: Close an incident investigation (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /incident-investigations/indicators:
+    get:
+      tags: [registers]
+      operationId: getIncidentSafetyIndicators
+      summary: Incident safety indicators (GAP2-09)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      parameters:
+      - {name: from, in: query, required: false, schema: {type: string}}
+      - {name: to, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /mailbox/module:
+    get:
+      tags: [mailbox]
+      operationId: getMailModule
+      summary: The Mail section switch of the company
+      description: |
+        0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+      x-db-path: mail_module_json
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [mailbox]
+      operationId: setMailModule
+      summary: Switch the Mail section on or off (System Admin)
+      description: |
+        0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+      x-db-path: admin_set_mail_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailModuleInput'}
+      responses:
+        '200':
+          description: The new switch state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/account:
+    get:
+      tags: [mailbox]
+      operationId: getMailAccount
+      summary: The caller's own mailbox (null when none is connected)
+      description: |
+        0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
+      x-db-path: mail_my_account
+      responses:
+        '200':
+          description: The mailbox, or null.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/MailAccount'}
+                - {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    put:
+      tags: [mailbox]
+      operationId: connectMailAccount
+      summary: Connect or replace the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+      x-db-path: mail_account_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailConnectInput'}
+      responses:
+        '200':
+          description: The saved mailbox.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailAccount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [mailbox]
+      operationId: disconnectMailAccount
+      summary: Disconnect the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+      x-db-path: mail_account_off
+      responses:
+        '204':
+          description: Disconnected.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/sync:
+    post:
+      tags: [mailbox]
+      operationId: syncMailAccount
+      summary: Fetch new mail from the provider now (on demand)
+      description: |
+        0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
+      x-db-path: mail_sync_write
+      responses:
+        '200':
+          description: The sync outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailSyncResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/messages:
+    get:
+      tags: [mailbox]
+      operationId: getMailMessages
+      summary: The caller's stored mail (list, newest first)
+      description: |
+        0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
+      x-db-path: mail_messages_json
+      parameters:
+      - {name: folder, in: query, required: false, schema: {type: string, default: inbox}}
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailMessageRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/messages/{id}:
+    get:
+      tags: [mailbox]
+      operationId: getMailMessage
+      summary: One stored message with its sanitized body
+      description: |
+        0.15.2200 (migration 2200). The full row of one message of the caller: text body and the sanitized HTML body (Library allow-list), plus the attachment descriptors (bytes in the document store, same scan pipeline). A message of someone else is a 404.
+      x-db-path: mail_message_one
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The message, or null.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/MailMessage'}
+                - {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/messages/{id}/read:
+    post:
+      tags: [mailbox]
+      operationId: markMailMessageRead
+      summary: Mark one message read or unread
+      description: |
+        0.15.2200 (migration 2200). Sets `is_read` on one message of the caller.
+      x-db-path: mail_message_mark
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [read]
+              properties:
+                read: {type: boolean}
+      responses:
+        '204':
+          description: Marked.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/send:
+    post:
+      tags: [mailbox]
+      operationId: sendMailMessage
+      summary: Send a message from the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Sends through the account's provider (graph sendMail, EWS SOAP, or SMTP for IMAP accounts). `mail_send_guard` applies the mail policy of 0364 first: a refused address never reaches the provider. Every send is audited as `mail_send` and written to the sync log.
+      x-db-path: mail_send_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSendInput'}
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent]
+                properties:
+                  sent: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/sync-log:
+    get:
+      tags: [mailbox]
+      operationId: getMailSyncLog
+      summary: The caller's own sync and send log
+      description: |
+        0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
+      x-db-path: mail_sync_log_json
+      responses:
+        '200':
+          description: The log rows.
+          content:
+            application/json:
+              schema:
+                type: array
                 items: {$ref: '#/components/schemas/MailSyncLogRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /mailbox/shared:
     get:
       tags: [mailbox]
       operationId: getMailSharedInboxes
       summary: "The shared inboxes the caller belongs to (System Admin: all)"
+      description: |
         0.15.2200 (migration 2200). The shared inboxes of the company with member lists and open item counts.
       x-db-path: mail_shared_json
+      responses:
+        '200':
           description: The inboxes.
+          content:
+            application/json:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/MailSharedInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
     put:
+      tags: [mailbox]
       operationId: saveMailSharedInbox
       summary: Create or update a shared inbox (System Admin)
+      description: |
         0.15.2200 (migration 2200). Saves one shared inbox with its members; a reason of at least 3 characters is required and the change is audited.
       x-db-path: admin_mail_shared_save
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/MailSharedInboxInput'}
+      responses:
+        '200':
           description: The inboxes after the change.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSharedInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /mailbox/shared/{id}/items:
+    get:
+      tags: [mailbox]
       operationId: getMailSharedItems
       summary: The queue items of one shared inbox
+      description: |
         0.15.2200 (migration 2200). The items of one shared inbox the caller belongs to; `state` (`open`, `claimed`, `done`) narrows the list.
       x-db-path: mail_shared_items_json
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: state, in: query, required: false, schema: {type: string, enum: [open, claimed, done]}}
+      responses:
+        '200':
           description: The items.
+          content:
+            application/json:
+              schema:
+                type: array
                 items: {$ref: '#/components/schemas/MailSharedItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    post:
+      tags: [mailbox]
       operationId: postMailSharedItem
       summary: Put one message into a shared inbox
+      description: |
         0.15.2200 (migration 2200). Adds an item to the queue of a shared inbox the caller belongs to (a message handed to the team). Answers the new item id.
       x-db-path: mail_shared_post
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/MailSharedPostInput'}
+      responses:
+        '201':
           description: Posted.
+          content:
+            application/json:
               schema: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /mailbox/shared/items/{id}/claim:
+    post:
+      tags: [mailbox]
       operationId: claimMailSharedItem
       summary: Claim one queue item
+      description: |
         0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
       x-db-path: mail_shared_claim
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
           description: Claimed (no body).
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /mailbox/shared/items/{id}/done:
+    post:
+      tags: [mailbox]
       operationId: doneMailSharedItem
       summary: Close one queue item with a note
+      description: |
         0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
       x-db-path: mail_shared_done
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema:
               type: object
               required: [note]
               properties:
                 note: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '200':
           description: Done (no body).
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -29016,7 +29471,6 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
-    VoipModule:
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
@@ -29025,75 +29479,17 @@ components:
         version: {type: integer}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [string, 'null'], format: uuid}
-    VoipModuleInput:
     MailModuleInput:
       type: object
       required: [enabled, reason]
       properties:
         enabled: {type: boolean}
         reason: {type: string, minLength: 3, maxLength: 500}
-    CdrSettings:
-      type: object
-      required: [enabled, token_set, version, updated_at, updated_by]
-      properties:
-        enabled: {type: boolean}
-        token_set: {type: boolean}
-        version: {type: integer}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {type: [string, 'null'], format: uuid}
-    CdrSettingsInput:
-      required: [enabled, reason]
-        reason: {type: string, minLength: 3, maxLength: 500}
-    CallLog:
-      required: [id, user_id, direction, number, at, duration_sec, outcome, site_id, register_key, record_id, note, source, created_at]
-        id: {type: string, format: uuid}
-        user_id: {type: [string, 'null'], format: uuid}
-        direction: {type: string, enum: [in, out]}
-        number: {type: string}
-        at: {type: string, format: date-time}
-        duration_sec: {type: integer}
-        outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
-        site_id: {type: [string, 'null'], format: uuid}
-        register_key: {type: [string, 'null']}
-        record_id: {type: [string, 'null']}
-        note: {type: string}
-        source: {type: string, enum: [manual, pbx]}
-        created_at: {type: string, format: date-time}
-    CallLogInput:
-      required: [direction, number]
-        number: {type: string, minLength: 2, maxLength: 40}
-        duration_sec: {type: integer, minimum: 0, maximum: 864000}
-        site_id: {type: string, format: uuid}
-        register_key: {type: string, maxLength: 100}
-        record_id: {type: string, maxLength: 100}
-        note: {type: string, maxLength: 2000}
-    CdrImportInput:
-      required: [token, rows]
-        token: {type: string, description: The bearer token of the webhook (stored as a SHA-256 hex).}
-        rows:
-          type: array
-          maxItems: 1000
-          items:
-            type: object
-            required: [direction, number]
-            properties:
-              direction: {type: string, enum: [in, out]}
-              number: {type: string}
-              at: {type: string, format: date-time}
-              duration_sec: {type: integer}
-              outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
-              external_id: {type: string}
-              user_id: {type: string, format: uuid}
-              site_id: {type: string, format: uuid}
-              register_key: {type: string}
-              record_id: {type: string}
-              note: {type: string}
-    CdrImportResult:
-      required: [imported, duplicates]
-        imported: {type: integer}
-        duplicates: {type: integer}
     MailAccount:
+      type: object
       required: [id, provider, email_address, display_name, config, status, last_error, last_sync_at, created_at]
+      properties:
+        id: {type: string, format: uuid}
         provider: {type: string, enum: [graph, ews, imap]}
         email_address: {type: string, format: email}
         display_name: {type: string}
@@ -29103,14 +29499,25 @@ components:
         status: {type: string, enum: [pending, active, error, off]}
         last_error: {type: [string, 'null']}
         last_sync_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
     MailConnectInput:
+      type: object
       required: [provider, email_address, display_name, config, secret]
+      properties:
+        provider: {type: string, enum: [graph, ews, imap]}
+        email_address: {type: string, format: email}
         display_name: {type: string, maxLength: 200}
+        config:
+          type: object
+          additionalProperties: true
           description: Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`).
         secret: {type: string, minLength: 1, description: Write-only; stored in the definer-only encrypted store.}
         smtp_secret: {type: string, description: 'Optional separate SMTP password (IMAP), same encrypted envelope.'}
     MailMessageRow:
+      type: object
       required: [id, folder, subject, from_address, to_addresses, cc_addresses, snippet, received_at, is_read, has_attachments]
+      properties:
+        id: {type: string, format: uuid}
         folder: {type: string}
         subject: {type: string}
         from_address: {type: string}
@@ -29121,7 +29528,10 @@ components:
         is_read: {type: boolean}
         has_attachments: {type: boolean}
     MailAttachmentRef:
+      type: object
       required: [id, filename, mime_type, size_bytes]
+      properties:
+        id: {type: string, format: uuid}
         filename: {type: string}
         mime_type: {type: string}
         size_bytes: {type: integer}
@@ -29137,37 +29547,65 @@ components:
             type: array
             items: {$ref: '#/components/schemas/MailAttachmentRef'}
     MailSendInput:
+      type: object
       required: [to, subject, body_text]
+      properties:
         to: {type: string, format: email}
         subject: {type: string, maxLength: 500}
         body_text: {type: string, maxLength: 100000}
     MailSyncResult:
+      type: object
       required: [stored, status]
+      properties:
         stored: {type: integer}
         status: {type: string, enum: [ok, error]}
     MailSyncLogRow:
+      type: object
       required: [id, kind, status, detail, created_at]
+      properties:
+        id: {type: string, format: uuid}
         kind: {type: string, enum: [connect, sync, send]}
+        status: {type: string, enum: [ok, error]}
         detail: {type: string}
+        created_at: {type: string, format: date-time}
     MailSharedInbox:
+      type: object
       required: [id, name, address, members, open_count]
+      properties:
+        id: {type: string, format: uuid}
         name: {type: string}
         address: {type: string, format: email}
         members: {type: array, items: {type: string, format: uuid}}
         open_count: {type: integer}
     MailSharedInboxInput:
+      type: object
       required: [id, name, address, members, reason]
+      properties:
         id: {type: [string, 'null'], format: uuid, description: Null creates a new inbox.}
         name: {type: string, minLength: 1, maxLength: 200}
+        address: {type: string, format: email}
+        members: {type: array, items: {type: string, format: uuid}}
+        reason: {type: string, minLength: 3, maxLength: 500}
     MailSharedItem:
+      type: object
       required: [id, subject, from_address, body_text, received_at, state, claimed_by, claimed_at, note]
+      properties:
+        id: {type: string, format: uuid}
+        subject: {type: string}
+        from_address: {type: string}
         body_text: {type: string}
+        received_at: {type: string, format: date-time}
         state: {type: string, enum: [open, claimed, done]}
         claimed_by: {type: [string, 'null'], format: uuid}
         claimed_at: {type: [string, 'null'], format: date-time}
+        note: {type: string}
     MailSharedPostInput:
+      type: object
       required: [subject, from, body_text]
+      properties:
+        subject: {type: string, maxLength: 500}
         from: {type: string, maxLength: 320}
+        body_text: {type: string, maxLength: 100000}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -30607,6 +31045,94 @@ components:
         order_scope: { type: [string, 'null'], description: '0.9.1. With `team_scope_mismatch`: the scope of the Procurement order.' }
         team_specialization: { type: [string, 'null'], description: '0.9.1. With `team_scope_mismatch`: the specialization of the team (null when the team has none).' }
         conflicts: { type: array, items: { $ref: '#/components/schemas/ScopeConflict' }, description: '0.12.0. With `scope_scenario_conflict`: the tasks where the scenario and the scope flags disagree.' }
+    VoipModule:
+      type: object
+      required: [enabled, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    VoipModuleInput:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    CdrSettings:
+      type: object
+      required: [enabled, token_set, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        token_set: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    CdrSettingsInput:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    CallLog:
+      type: object
+      required: [id, user_id, direction, number, at, duration_sec, outcome, site_id, register_key, record_id, note, source, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        user_id: {type: [string, 'null'], format: uuid}
+        direction: {type: string, enum: [in, out]}
+        number: {type: string}
+        at: {type: string, format: date-time}
+        duration_sec: {type: integer}
+        outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
+        site_id: {type: [string, 'null'], format: uuid}
+        register_key: {type: [string, 'null']}
+        record_id: {type: [string, 'null']}
+        note: {type: string}
+        source: {type: string, enum: [manual, pbx]}
+        created_at: {type: string, format: date-time}
+    CallLogInput:
+      type: object
+      required: [direction, number]
+      properties:
+        direction: {type: string, enum: [in, out]}
+        number: {type: string, minLength: 2, maxLength: 40}
+        at: {type: string, format: date-time}
+        duration_sec: {type: integer, minimum: 0, maximum: 864000}
+        outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
+        site_id: {type: string, format: uuid}
+        register_key: {type: string, maxLength: 100}
+        record_id: {type: string, maxLength: 100}
+        note: {type: string, maxLength: 2000}
+    CdrImportInput:
+      type: object
+      required: [token, rows]
+      properties:
+        token: {type: string, description: The bearer token of the webhook (stored as a SHA-256 hex).}
+        rows:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required: [direction, number]
+            properties:
+              direction: {type: string, enum: [in, out]}
+              number: {type: string}
+              at: {type: string, format: date-time}
+              duration_sec: {type: integer}
+              outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
+              external_id: {type: string}
+              user_id: {type: string, format: uuid}
+              site_id: {type: string, format: uuid}
+              register_key: {type: string}
+              record_id: {type: string}
+              note: {type: string}
+    CdrImportResult:
+      type: object
+      required: [imported, duplicates]
+      properties:
+        imported: {type: integer}
+        duplicates: {type: integer}
     ErrorCode:
       type: string
       enum:
@@ -30706,9 +31232,9 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - mail_off
         - voip_off
         - cdr_off
-        - mail_off
     PageEnvelope:
       type: object
       required: [items, page]
