@@ -1,6 +1,10 @@
--- 4285_mail_record_context (contract 0.15.4285): links and relations gap 27. The mail queue kept its context in the free jsonb `source`
+-- 8110_mail_record_context (contract 0.15.4285): links and relations gap 27. The mail queue kept its context in the free jsonb `source`
 -- (always {"via":"api"} from the API) and to_user_id / created_by had no REFERENCES, so there was no list of mails by record or task.
--- Mirror: apps/api/prisma/migrations/4285_mail_record_context/migration.sql (kept identical).
+-- Mirror: apps/api/prisma/migrations/8110_mail_record_context/migration.sql (kept identical).
+--
+-- Numbering: 8110 (after 8108_outbound_catalog_complete). The outbound_on_register_record() body below is the post-8108 function (0860 + the 1601 risk
+-- lines + the 8108 record_rejected line) plus the register_key / record_id context in the email enqueue, so applying 8108 then 8110 keeps every kind. mail_on_notification() likewise carries the
+-- 0530 policy-matrix gate and the 0583 per-user quiet/mandatory gate (patched into the 4285-era body), so 8110 does not drop either.
 --
 -- Additive. Three typed columns carry the context the callers already have: register_key + record_id (the register_records.id row, the same id
 -- every notification link and /registers/{key}/records/{id} uses) and task_id (task_instances.id, mirroring notifications.task_id). register_key
@@ -92,7 +96,7 @@ BEGIN
   -- security alerts are mailed by their own rule; the notice about a failed mail is never mailed
   IF NEW.channel <> 'in_app' OR NEW.kind = 'security_alert' OR NEW.link = '/admin/mail' THEN RETURN NULL; END IF;
   kinds := public.log_setting('mail.notification_kinds', '[]'::jsonb);
-  IF jsonb_typeof(kinds) <> 'array' OR NOT kinds ? NEW.kind THEN RETURN NULL; END IF;
+  IF public.notif_user_mail_blocked(NEW.user_id, NEW.kind, NEW.title, NEW.link) THEN RETURN NULL; END IF; IF coalesce(public.notif_policy_email(NEW.kind), jsonb_typeof(kinds) = 'array' AND kinds ? NEW.kind) IS NOT TRUE THEN RETURN NULL; END IF;
   SELECT u.email INTO e FROM public.users u WHERE u.id = NEW.user_id AND u.status = 'active' AND u.deleted_at IS NULL;
   IF e IS NULL OR NOT public.mail_address_ok(e) THEN RETURN NULL; END IF;
   BEGIN
@@ -126,11 +130,11 @@ DECLARE ev text[] := '{}'; k text; d record; pl jsonb; did uuid;
 BEGIN
   IF NOT public.outbound_enabled_now() THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN
-    IF NEW.supersedes_id IS NULL THEN ev := ev || 'record_created'::text; END IF;
+    IF NEW.supersedes_id IS NULL THEN ev := ev || 'record_created'; END IF;
   ELSE
-    IF OLD.state IS DISTINCT FROM NEW.state THEN ev := ev || 'record_status_changed'; END IF;
-    IF OLD.approved_at IS NULL AND NEW.approved_at IS NOT NULL THEN ev := ev || 'record_approved'::text; END IF;
-    IF OLD.voided_at IS NULL AND NEW.voided_at IS NOT NULL THEN ev := ev || 'record_deleted'::text; END IF;
+    IF OLD.state IS DISTINCT FROM NEW.state THEN ev := ev || 'record_status_changed'; END IF; IF NEW.state = 'rejected' AND OLD.state IS DISTINCT FROM NEW.state THEN ev := ev || 'record_rejected'; END IF;
+    IF OLD.approved_at IS NULL AND NEW.approved_at IS NOT NULL THEN ev := ev || 'record_approved'; END IF;
+    IF OLD.voided_at IS NULL AND NEW.voided_at IS NOT NULL THEN ev := ev || 'record_deleted'; END IF;
   END IF;
   IF NEW.register_key = 'risks' THEN IF TG_OP = 'INSERT' THEN ev := ev || (CASE WHEN NEW.supersedes_id IS NULL THEN 'risk_raised' ELSE 'risk_changed' END); ELSIF OLD.state IS DISTINCT FROM NEW.state THEN ev := ev || 'risk_changed'; END IF; END IF;
   IF cardinality(ev) = 0 THEN RETURN NEW; END IF;
