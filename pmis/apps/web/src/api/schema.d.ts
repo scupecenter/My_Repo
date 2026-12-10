@@ -19855,7 +19855,7 @@ export interface paths {
         patch: operations["editMessage"];
         trace?: never;
     };
-    "/messages/{message_id}/forward": {
+    "/messages/actions/{message_id}/forward": {
         parameters: {
             query?: never;
             header?: never;
@@ -19877,7 +19877,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/{message_id}/reactions": {
+    "/messages/actions/{message_id}/reactions": {
         parameters: {
             query?: never;
             header?: never;
@@ -19903,7 +19903,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/{message_id}/read": {
+    "/messages/actions/{message_id}/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -20104,7 +20104,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/{message_id}/pin": {
+    "/messages/actions/{message_id}/pin": {
         parameters: {
             query?: never;
             header?: never;
@@ -20219,7 +20219,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/{message_id}/thread": {
+    "/messages/actions/{message_id}/thread": {
         parameters: {
             query?: never;
             header?: never;

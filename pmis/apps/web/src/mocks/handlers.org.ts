@@ -342,7 +342,7 @@ export const orgHandlers = [
     O().pinsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(pinsFeaturesState());
   }),
-  http.post(`${B}/messages/:id/pin`, async ({ params, request }) => {
+  http.post(`${B}/messages/actions/:id/pin`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (pinsFeaturesState().enabled !== true) return problem(403, 'feature_disabled', 'Pins are off');
     const me = meId(), b = (await request.json()) as { on?: boolean };
@@ -405,7 +405,7 @@ export const orgHandlers = [
     O().channelThreadsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(cthFeaturesState());
   }),
-  http.post(`${B}/messages/:id/thread`, async ({ params, request }) => {
+  http.post(`${B}/messages/actions/:id/thread`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!cthOn()) return problem(403, 'feature_disabled', 'Channel threads are off');
     const me = meId(), found = findMsg(me, String(params.id));
@@ -492,7 +492,7 @@ export const orgHandlers = [
     hit.x.deleted_at = now(); save();
     return new HttpResponse(null, { status: 204 });
   }),
-  http.post(`${B}/messages/:id/forward`, async ({ params, request }) => {
+  http.post(`${B}/messages/actions/:id/forward`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const me = meId(), hit = findMsg(me, params.id as string);
     if (!hit) return problem(404, 'not_found', 'Message not found');
@@ -506,7 +506,7 @@ export const orgHandlers = [
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
   }),
-  http.post(`${B}/messages/:id/read`, ({ params }) => {
+  http.post(`${B}/messages/actions/:id/read`, ({ params }) => {
     const g = guard(); if (g) return g;
     const me = meId(), hit = findMsg(me, params.id as string);
     if (!hit) return problem(404, 'not_found', 'Message not found');
