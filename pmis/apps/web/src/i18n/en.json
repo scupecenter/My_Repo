@@ -18,6 +18,25 @@
       "cpi.explain": "CPI, explanation"
     }
   },
+  "indexTexts": {
+    "title": "SPI and CPI wording",
+    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
+    "lower": "Behind plan or over budget below",
+    "upper": "Ahead of plan or under budget above",
+    "lang_en": "English wording",
+    "lang_ar": "Arabic wording",
+    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
+    "keys": {
+      "spi.ahead": "SPI, ahead of plan",
+      "spi.on": "SPI, on plan",
+      "spi.behind": "SPI, behind plan",
+      "spi.explain": "SPI, explanation",
+      "cpi.ahead": "CPI, under budget",
+      "cpi.on": "CPI, on budget",
+      "cpi.behind": "CPI, over budget",
+      "cpi.explain": "CPI, explanation"
+    }
+  },
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",
@@ -361,6 +380,9 @@
     "view_compact": "Compact list"
   },
   "fbudget": {
+    "category": "Category",
+    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
+    "no_category": "No category",
     "no_category": "No category",
     "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
     "category": "Category",
@@ -372,6 +394,21 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
+    "contract_value": "Contract value {{value}}",
+    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
+    "committed": "Committed: {{value}}",
+    "committed_hint": "Orders of the Procurement register with a value (approved, not cancelled). Not yet invoiced.",
+    "committed_other_cur": "{{n}} order group(s) in another currency, not counted",
+    "equip_title": "Equipment cost",
+    "equip_hint": "Purchase cost of tools and equipment plus the invoices that name the item. Set the cost in the item, and pick the item on an invoice.",
+    "equip_item": "Item",
+    "equip_purchase": "Purchase",
+    "equip_invoiced": "Invoiced",
+    "equip_total": "Total",
+    "equip_other_cur": "other currency, not counted",
+    "cat_title": "By category",
+    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
     "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
     "cat_title": "By category",
     "equip_other_cur": "other currency, not counted",
@@ -3441,28 +3478,28 @@
     "none": "No column is locked."
   },
   "wh": {
-    "loc_pick_none": "No location",
-    "loc_pick": "Location",
-    "loc_delete_note": "Only a location with no inner locations and no items can be deleted. Otherwise switch it off.",
-    "loc_delete_title": "Delete {{path}}",
-    "loc_delete": "Delete",
-    "loc_placed": "{{n}} items",
-    "loc_inactive": "Switched off",
-    "loc_active": "In use",
-    "loc_label": "Label (optional)",
-    "loc_code": "Code",
-    "loc_kind_bin": "Bin",
-    "loc_kind_rack": "Rack",
-    "loc_kind_aisle": "Aisle",
-    "loc_kind": "Kind",
-    "loc_none": "No locations in this store yet.",
-    "loc_add_inner": "Add inside",
-    "loc_add": "Add a location",
-    "loc_list_title": "Aisles, racks and bins",
-    "loc_off": "Locations are OFF.",
-    "loc_on": "Locations are ON.",
-    "loc_note": "When on, each store can have an aisle, rack and bin list. An item is placed in a location from the Warehouse list; the bin text follows the location unless another text is typed. Off by default.",
     "loc_title": "Locations below a store",
+    "loc_note": "When on, each store can have an aisle, rack and bin list. An item is placed in a location from the Warehouse list; the bin text follows the location unless another text is typed. Off by default.",
+    "loc_on": "Locations are ON.",
+    "loc_off": "Locations are OFF.",
+    "loc_list_title": "Aisles, racks and bins",
+    "loc_add": "Add a location",
+    "loc_add_inner": "Add inside",
+    "loc_none": "No locations in this store yet.",
+    "loc_kind": "Kind",
+    "loc_kind_aisle": "Aisle",
+    "loc_kind_rack": "Rack",
+    "loc_kind_bin": "Bin",
+    "loc_code": "Code",
+    "loc_label": "Label (optional)",
+    "loc_active": "In use",
+    "loc_inactive": "Switched off",
+    "loc_placed": "{{n}} items",
+    "loc_delete": "Delete",
+    "loc_delete_title": "Delete {{path}}",
+    "loc_delete_note": "Only a location with no inner locations and no items can be deleted. Otherwise switch it off.",
+    "loc_pick": "Location",
+    "loc_pick_none": "No location",
     "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
@@ -4353,6 +4390,30 @@
     "saved_here": "These settings are saved in this browser and change only your own view."
   },
   "dash": {
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
+    "index": {
+      "na": "not available",
+      "spi": {
+        "name": "SPI",
+        "ahead": "Ahead of plan",
+        "on": "On plan",
+        "behind": "Behind plan",
+        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
+        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
+      },
+      "cpi": {
+        "name": "CPI",
+        "ahead": "Under budget",
+        "on": "On budget",
+        "behind": "Over budget",
+        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
+        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
+      }
+    },
     "index": {
       "na": "not available",
       "spi": {
