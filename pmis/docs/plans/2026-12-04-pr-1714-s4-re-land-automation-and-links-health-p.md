@@ -7,6 +7,7 @@ Extracted from the diff against `feat/l3-link-health`. It adds no scope. Spec no
 2. Run the typecheck and the tests named in the spec note in CI.
 3. Check connections: migration number unique against main and open heads; routes and contract paths match; en and ar keys paired; docs updated in the same PR.
 4. Land through the final review only, in stacked order where the base is another branch (`feat/l3-link-health`).
+5. Lands after #1060: `link_derive_json` (migration 0857, with the door-gate) is built in #1060, so #1060 merges before this PR.
 
 ## Rollback
 Revert the PR. The migration 1762_automation_links_health.sql is forward-only; a follow-up migration is needed to undo it.
