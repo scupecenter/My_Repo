@@ -30,7 +30,7 @@ describe('invoices register', () => {
     expect(def?.site_scoped).toBe(true);
     expect(def?.fields.map((f) => f.code)).toEqual(expect.arrayContaining(['invoice_no', 'invoice_date', 'received_date', 'due_date', 'amount', 'invoice_state', 'paid_date', 'procurement_record_id']));
     const lists = await db.query(`SELECT catalogue_code, count(*)::int AS n FROM list_values WHERE catalogue_code IN ('InvoiceState', 'InvoiceKind') GROUP BY 1 ORDER BY 1`);
-    expect(lists.rows).toEqual([{ catalogue_code: 'InvoiceKind', n: 4 }, { catalogue_code: 'InvoiceState', n: 6 }]);
+    expect(lists.rows).toEqual([{ catalogue_code: 'InvoiceKind', n: 5 }, { catalogue_code: 'InvoiceState', n: 6 }]);
     const tpl = await db.query(`SELECT 1 FROM template_definitions WHERE template_id = 'TPL-INVOICES' AND register_key = 'invoices'`);
     expect(tpl.rowCount).toBe(1);
   });
