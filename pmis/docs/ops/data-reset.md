@@ -314,6 +314,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -396,6 +397,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
+| sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
+| sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
@@ -457,6 +460,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
+| inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
@@ -509,10 +514,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
-| report_deliveries | KEEP | The Report Center delivery log (1631): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
-| report_delivery_recipients | KEEP | One row per recipient of a delivery (1631), with the outcome of its mail; kept with the delivery. |
-| report_schedules | KEEP | The Report Center schedules (1632): removing one hides it (removed_at), the row stays. |
-| report_designs | KEEP | The Report Center saved designs (1670): removing one hides it (removed_at), the row stays. |
+| report_deliveries | KEEP | The Report Center delivery log (9422): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
+| report_delivery_recipients | KEEP | One row per recipient of a delivery (9422), with the outcome of its mail; kept with the delivery. |
+| report_schedules | KEEP | The Report Center schedules (9423): removing one hides it (removed_at), the row stays. |
+| report_designs | KEEP | The Report Center saved designs (9426): the display, grouping and colour rules of one report, private or shared; removing one hides it (removed_at), the row stays. |
+| inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
 

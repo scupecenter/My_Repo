@@ -149,6 +149,48 @@ describe('Report Center', () => {
     expect(await screen.findByTestId('rc-asof')).toBeInTheDocument();
   });
 
+  it('joins the report with a second source, sends the join with the run and shows the joined column', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-join');
+    fireEvent.click(screen.getByTestId('rc-join-add'));
+    expect(screen.getByTestId('rc-join-active')).toHaveTextContent('site_code = site_code');
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-mode-table'));
+    await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent('Joined: State'));
+    fireEvent.click(screen.getByTestId('rc-join-remove'));
+    expect(screen.queryByTestId('rc-join-active')).toBeNull();
+    localStorage.clear();
+  });
+
+  it('places columns on the canvas: remove, reorder and widen, sends the canvas with the run and keeps the full list for the pool', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-canvas');
+    fireEvent.click(await screen.findByTestId('rc-mode-table'));
+    await screen.findByTestId('rc-table');
+    fireEvent.click(screen.getByTestId('rc-hide-region'));
+    fireEvent.click(screen.getByTestId('rc-down-site_code'));
+    fireEvent.click(screen.getByTestId('rc-width-state'));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await waitFor(() => expect(screen.getByTestId('rc-table')).not.toHaveTextContent('Region'));
+    expect(screen.getByTestId('rc-pool-region')).toBeInTheDocument();
+    const dt = { setData: () => undefined, getData: () => '' };
+    fireEvent.dragStart(screen.getByTestId('rc-pool-region'), { dataTransfer: dt });
+    fireEvent.drop(screen.getByTestId('rc-canvas-page'), { dataTransfer: dt });
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent('Region'));
+    fireEvent.click(screen.getByTestId('rc-canvas-reset'));
+    expect(screen.queryByTestId('rc-canvas-reset')).toBeNull();
+    localStorage.clear();
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');

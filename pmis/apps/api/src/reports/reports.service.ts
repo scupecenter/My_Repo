@@ -10,7 +10,8 @@ import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
-import { applyLayout, layoutShape } from './report-layout';
+import { joinRuns, joinSchema } from './report-join';
+import { applyCanvas, applyLayout, layoutShape } from './report-layout';
 import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
@@ -36,12 +37,13 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  join: joinSchema.optional(),
   ...layoutShape,
 };
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 
-type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
+type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date'; width?: 'narrow' | 'normal' | 'wide' };
 type Item = Record<string, unknown>;
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
@@ -53,6 +55,8 @@ export interface ReportRun {
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
   /** Cells painted by the colour rules of the run (R4): row index into `rows`, column code, colour. Absent when no rule matched or none was given. */
+  /** The full column list when a canvas hides or reorders columns (R3), so the page can offer the ones left out. */
+  available_columns?: Col[];
   cell_colours?: { row: number; column: string; colour: 'red' | 'amber' | 'green' }[];
   brand: { logo: boolean; header_en: string; header_ar: string };
 }
@@ -202,7 +206,21 @@ export class ReportsService {
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
     const p = parse(runBody, raw ?? {});
-    return applyLayout(await this.runBase(auth, key, raw), p.calc, p.colours);
+    let base = await this.runBase(auth, key, raw);
+    if (p.join) base = await this.joinRun(auth, key, base, p);
+    return applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
+  }
+
+  /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
+  private async joinRun(auth: AuthContext, key: string, left: ReportRun, p: z.infer<typeof runBody>): Promise<ReportRun> {
+    const j = p.join!;
+    const ld = await this.defOf(key);
+    const rd = await this.defOf(j.source);
+    if (!ld || !rd || ld.source || rd.source || j.source === key) throw problems.validation([{ path: '/join/source', code: 'invalid', message: 'Pick another source that is a register (not the ranking).' }]);
+    const right = await this.runBase(auth, j.source, { ...(p.region_id !== undefined ? { region_id: p.region_id } : {}), ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}) });
+    const out = joinRuns(left, right, j, (await this.configJson()).config.row_limit);
+    if (!out) throw problems.validation([{ path: '/join', code: 'invalid', message: 'A key column is not in its source.' }]);
+    return out;
   }
 
   private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {

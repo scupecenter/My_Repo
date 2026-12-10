@@ -18,6 +18,8 @@ export const PEOPLE_TABS: readonly { key: string; to: string; label: string; gra
   { key: 'admin.users', to: '/admin/users', label: 'peopleAdmin.tab_users' },
   { key: 'admin.online', to: '/admin/online', label: 'nav.admin.online', grant: 'manage_users', under: 'admin.users' },
   { key: 'admin.assignments', to: '/admin/assignments', label: 'peopleAdmin.tab_assignments', navAny: ['admin.users'], under: 'admin.users' },
+  // 9102: the staff registry (list, add, edit). The list door re-checks the administrator right server side; the tab follows the Users right.
+  { key: 'admin.staff_registry', to: '/admin/staff-registry', label: 'peopleAdmin.tab_registry', navAny: ['admin.users'], under: 'admin.users' },
   { key: 'admin.roles', to: '/admin/roles', label: 'peopleAdmin.tab_roles_profiles' },
   { key: 'admin.profiles', to: '/admin/profiles', label: 'peopleAdmin.tab_profiles', navAny: ['admin.roles'], under: 'admin.roles' },
   { key: 'admin.groups', to: '/admin/groups', label: 'nav.admin.groups' },
@@ -26,7 +28,7 @@ export const PEOPLE_TABS: readonly { key: string; to: string; label: string; gra
 ];
 
 /** The Settings section that owns each People page's configuration (Roles, Groups and Delegation have none: they are the Settings > Access entries themselves). */
-const PEOPLE_GEAR: Record<string, ScreenKey> = { 'admin.users': 'users', 'admin.online': 'users', 'admin.assignments': 'assignments', 'admin.matrix': 'matrix' };
+const PEOPLE_GEAR: Record<string, ScreenKey> = { 'admin.users': 'users', 'admin.online': 'users', 'admin.assignments': 'assignments', 'admin.staff_registry': 'users', 'admin.matrix': 'matrix' };
 
 export const PEOPLE_KEYS: ReadonlySet<string> = new Set(PEOPLE_TABS.map((p) => p.key));
 
@@ -75,8 +77,9 @@ export function PeopleAdminLayout() {
   const view = onUsers ? (sp.get('view') ?? (sp.has('email_changes') ? 'email_changes' : sp.has('phone_changes') ? 'phone_changes' : '')) : '';
   const decide = canDecideChanges(me.data);
   const tabCls = (on: boolean) => `-mb-px border-b-2 px-3 py-2 text-sm ${on ? 'border-accent font-semibold text-ink' : 'border-transparent text-mute hover:text-ink'}`;
-  const usersOn = here?.key === 'admin.users' && !view && !loc.pathname.startsWith('/admin/online') && loc.pathname !== '/admin/assignments';
+  const usersOn = here?.key === 'admin.users' && !view && !loc.pathname.startsWith('/admin/online') && loc.pathname !== '/admin/assignments' && loc.pathname !== '/admin/staff-registry';
   const assign = PEOPLE_TABS.find((p) => p.key === 'admin.assignments');
+  const registry = PEOPLE_TABS.find((p) => p.key === 'admin.staff_registry');
   const online = PEOPLE_TABS.find((p) => p.key === 'admin.online');
   return (
     <div data-testid="page-people-admin">
@@ -90,6 +93,9 @@ export function PeopleAdminLayout() {
         ))}
         {assign && peopleTabAllowed(me.data, assign) && (
           <NavLink to={assign.to} role="tab" aria-selected={page?.key === 'admin.assignments'} data-testid="people-tab-assignments" className={() => tabCls(page?.key === 'admin.assignments')}>{t(assign.label)}</NavLink>
+        )}
+        {registry && peopleTabAllowed(me.data, registry) && (
+          <NavLink to={registry.to} role="tab" aria-selected={page?.key === 'admin.staff_registry'} data-testid="people-tab-staff_registry" className={() => tabCls(page?.key === 'admin.staff_registry')}>{t(registry.label)}</NavLink>
         )}
         {canList && (
           <NavLink to="/admin/users?view=departments" role="tab" aria-selected={view === 'departments'} data-testid="users-tab-departments" className={() => tabCls(view === 'departments')}>{t('dept.tab')}</NavLink>

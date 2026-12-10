@@ -96,7 +96,7 @@ export class PdfService {
       const args = [
         '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
         '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--run-all-compositor-stages-before-draw',
-        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(process.env.PDF_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), `file://${src}`,
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
@@ -110,6 +110,8 @@ export class PdfService {
       await rm(dir, { recursive: true, force: true });
       this.release();
     }
+  }
+
   private readonly logger = new Logger('PdfService');
 
   private noSandboxArgs(): string[] {
@@ -117,6 +119,7 @@ export class PdfService {
     if (!this.warnedNoSandbox) {
       this.warnedNoSandbox = true;
       this.logger.warn(PDF_NO_SANDBOX_WARNING);
+    }
     return ['--no-sandbox'];
   }
 

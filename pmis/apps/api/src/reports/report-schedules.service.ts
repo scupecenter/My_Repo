@@ -8,6 +8,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
+import { joinSchema } from './report-join';
 import { layoutShape } from './report-layout';
 import { ReportsService } from './reports.service';
 
@@ -21,6 +22,7 @@ const itemSchema = z.object({
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     company_id: z.string().uuid().optional(),
     group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+    join: joinSchema.optional(),
     ...layoutShape,
   }).strict().default({}),
   recipients: z.array(z.string().uuid()).min(1).max(20),
@@ -46,6 +48,7 @@ interface DueRow { id: string; owner_id: string; name: string; report_key: strin
 const EVERY_MS = 60 * 60 * 1000;
 
 /**
+ * Report schedules (Report Center step 4b, migration 9423). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
  * Report schedules (Report Center step 4b, migration 1847). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
  * click on "Send by email": the owner's grants and region rules are derived live, the lock `disable_export` stops it, and the run lands in the delivery log with a
  * snapshot. Runs only while the system switch export.unattended (0659) is ON. A failure is recorded on the schedule, which moves to its next due day.
