@@ -1237,6 +1237,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
   ['get', '/settings/ai'],
   ['put', '/settings/ai'],
+  ['put', '/settings/ai/semantic'],
   ['put', '/settings/ai/key'],
   ['get', '/settings/ai/calls'],
   ['post', '/ai/draft-text'],

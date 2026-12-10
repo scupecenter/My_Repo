@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey } from '@/api/ai';
-import type { AiConfig, AiProviderKind } from '@/api/types';
+import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic } from '@/api/ai';
+import type { AiConfig, AiProviderKind, AiSemanticSettings, AiSemanticState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory'] as const;
+const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index'] as const;
 const trimCfg = (c: AiConfig): AiConfig => ({
   ...c,
   providers: {
@@ -77,6 +77,9 @@ export function AiSettings() {
             <input className="input" dir="ltr" type="number" min={3000} max={120000} step={1000} data-testid={`aiset-timeout-${kind}`} value={p.timeout_ms} onChange={(e) => setP(kind, { timeout_ms: Number(e.target.value) })} />
           </label>
         </div>
+        <label className="block space-y-1 text-sm" title={t('aiset.embeddings_model_tip')}><span>{t('aiset.embeddings_model')}</span>
+          <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-embeddings-${kind}`} value={p.embeddings_model} onChange={(e) => setP(kind, { embeddings_model: e.target.value })} />
+        </label>
         <div className="flex items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
@@ -142,6 +145,7 @@ export function AiSettings() {
       <label className="block space-y-1 text-sm"><span>{t('aiset.redact')}</span>
         <textarea className="input" rows={2} data-testid="aiset-redact" value={cfg.redact.join('\n')} onChange={(e) => setC({ redact: e.target.value.split('\n') })} />
       </label>
+      <AiSemanticSection state={cur.semantic ?? null} enabled={cfg.features.semantic_index} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
@@ -167,5 +171,68 @@ export function AiSettings() {
         </div>
       )}
     </section>
+  );
+}
+
+const SEM_SOURCES = ['documents', 'messages', 'mail', 'calendar', 'dashboards'] as const;
+
+/**
+ * 0.15.9735 (migration 9735): the semantic index block of Settings > AI - the five per-source doors (each off on its
+ * own), the chunking knobs and the per-source ingestion state. Shown only while the semantic_index feature switch is
+ * on; saved through its own door with a reason and a step-up, like the AI configuration. A dim change answers
+ * reindex_required and the block says the next ticks rebuild the index.
+ */
+function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; enabled: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const setSem = useSetAiSemantic();
+  const [draft, setDraft] = useState<AiSemanticSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!enabled || !state) return null;
+  const cur = state.settings;
+  const sem = draft ?? cur;
+  const dirty = draft !== null && JSON.stringify(sem) !== JSON.stringify(cur);
+  const ok = sem.embedding_dim >= 384 && sem.embedding_dim <= 3072 && sem.chunk_chars >= 500 && sem.chunk_chars <= 4000 && sem.chunk_overlap >= 0 && sem.chunk_overlap <= 400 && sem.chunk_overlap < sem.chunk_chars && sem.max_candidates >= 1 && sem.max_candidates <= 100;
+  const save = (reason: string) => setSem.mutate({ version: state.version, settings: sem, reason }, {
+    onSuccess: (r) => { toast(t('settings.audited')); setOpen(false); setDraft(null); if (r.reindex_required) toast(t('aiset.sem_reindex'), 'info'); },
+  });
+  return (
+    <fieldset className="space-y-2 rounded border border-line p-3" data-testid="aiset-semantic">
+      <legend className="px-1 text-sm font-medium">{t('aiset.sem_title')}</legend>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {SEM_SOURCES.map((s) => (
+          <label key={s} className="flex items-center gap-2" title={t(`aiset.sem_src_${s}_tip`)}>
+            <input type="checkbox" data-testid={`aiset-sem-src-${s}`} checked={sem.sources[s]} onChange={(e) => setDraft({ ...sem, sources: { ...sem.sources, [s]: e.target.checked } })} />{t(`aiset.sem_src_${s}`)}
+          </label>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <label className="space-y-1 text-sm" title={t('aiset.sem_dim_tip')}><span>{t('aiset.sem_dim')}</span>
+          <input className="input" dir="ltr" type="number" min={384} max={3072} data-testid="aiset-sem-dim" value={sem.embedding_dim} onChange={(e) => setDraft({ ...sem, embedding_dim: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm" title={t('aiset.sem_chars_tip')}><span>{t('aiset.sem_chars')}</span>
+          <input className="input" dir="ltr" type="number" min={500} max={4000} data-testid="aiset-sem-chars" value={sem.chunk_chars} onChange={(e) => setDraft({ ...sem, chunk_chars: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm" title={t('aiset.sem_overlap_tip')}><span>{t('aiset.sem_overlap')}</span>
+          <input className="input" dir="ltr" type="number" min={0} max={400} data-testid="aiset-sem-overlap" value={sem.chunk_overlap} onChange={(e) => setDraft({ ...sem, chunk_overlap: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm" title={t('aiset.sem_candidates_tip')}><span>{t('aiset.sem_candidates')}</span>
+          <input className="input" dir="ltr" type="number" min={1} max={100} data-testid="aiset-sem-candidates" value={sem.max_candidates} onChange={(e) => setDraft({ ...sem, max_candidates: Number(e.target.value) })} />
+        </label>
+      </div>
+      <table className="w-full text-sm" data-testid="aiset-sem-status">
+        <thead><tr><th>{t('aiset.sem_st_source')}</th><th>{t('aiset.sem_st_indexed')}</th><th>{t('aiset.sem_st_run')}</th><th>{t('aiset.sem_st_status')}</th></tr></thead>
+        <tbody>
+          {SEM_SOURCES.map((s) => {
+            const st = state.sources[{ documents: 'document', messages: 'message', mail: 'mail', calendar: 'calendar', dashboards: 'dashboard' }[s]];
+            return <tr key={s} data-testid={`aiset-sem-st-${s}`}><td>{t(`aiset.sem_src_${s}`)}</td><td dir="ltr">{st?.indexed_count ?? 0}</td><td>{st?.last_run_at ? fmtDateTime(st.last_run_at) : '-'}</td><td>{st?.last_status ?? 'never'}</td></tr>;
+          })}
+        </tbody>
+      </table>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-sem-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      </div>
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.sem_save_title')} testid="aiset-sem-dialog" onSubmit={save} busy={setSem.isPending} error={setSem.isError ? errText(setSem.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
+    </fieldset>
   );
 }

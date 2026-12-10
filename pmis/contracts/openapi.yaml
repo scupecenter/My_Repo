@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9735 (2026-12-10): ask semantic index, embeddings over documents and the collaboration data (ITEM-ASK-SEMANTIC-INDEX, adopted by Ahmed 01:52; migration 9735, mirror `db/sql/9735_ai_semantic_index.sql`; design `docs/plans/2026-12-10-design-ask-semantic-index.md`). The one rule: the index never answers, it only ranks - every hit is re-read through the AI record reader as the calling user (row security, masks, hidden records dropped without a trace) before anything reaches a prompt. New feature switch `semantic_index` (`ai.config`, default off; it serves `ask` and `nl_search` - saving it on while both are off is refused at the config door); the provider entries gain an optional `embeddings_model` (empty = embeddings not configured; ingestion reports `not_configured` and indexes nothing). New guarded setting `ai.semantic` (the 9587 pattern): the five per-source doors `{documents, messages, mail, calendar, dashboards}` - each off on its own - plus `embedding_dim` (384..3072, default 1536; a change invalidates every stored vector and the save answers `reindex_required`), `chunk_chars` (500..4000, default 1200), `chunk_overlap` (0..400, below chunk_chars, default 120) and `max_candidates` (1..100, default 20), changed only through the new `PUT /settings/ai/semantic` (reason, If-Match, step-up, audit `ai_semantic_update`). `POST /ai/ask` gains an optional `semantic` flag (default false): with it and the feature on, the question is embedded (one audited `semantic_index` call), the index ranks up to `max_candidates` hits across the enabled kinds, each hit is re-read as the caller and the survivors join the prompt and the citations exactly like reader records. At this head only the documents module exists; the messages/mail/calendar/dashboards ingestion ticks are inert no-ops until their modules land, the doors are generic and ready. New door tables `ai_semantic_chunks` and `ai_semantic_state` (RLS forced, definer-only policy, no app grant, dual REVOKE; wiped on any data reset - derived data, rebuilt by the hourly ingestion ticks and the daily tombstone sweep). Deploy prerequisite: the pgvector extension on the database (PostgreSQL 16). Every embedding call is an `ai_calls` row (feature `semantic_index`).
     - 0.15.9734 (2026-12-10): ask memory, short multi-turn sessions for the free-form ask (ITEM-ASK-MEMORY, adopted by Ahmed 01:51; migration 9734, mirror `db/sql/9734_ai_ask_memory.sql`; design `docs/plans/2026-12-10-design-ask-memory.md`). `POST /ai/ask` gains an optional `session_id`: with it the last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt and the turn is stored; without it the ask is exactly the stateless 0.15.9588. New `POST /ai/ask/sessions`, `GET /ai/ask/sessions`, `GET /ai/ask/sessions/{session_id}` and `DELETE /ai/ask/sessions/{session_id}`: a session belongs to its owner alone (anyone else gets 404, existence never leaked; no region scope - the records read inside each turn still pass the reader's own gates), holds at most 50 turns and 20 live sessions per user (the 21st create expires the caller's own oldest), and expires 24 hours after its last turn (the daily `ai_ask_memory` sweep; wiped on any data reset). Behind the new `ask_memory` feature switch (`ai.config`, default off like every feature; it needs `ask` - saving one without the other is refused at the config door). New door tables `ai_ask_sessions` and `ai_ask_turns` (RLS forced, definer-only policy, no app grant, dual REVOKE). Every turn stays an `ai_calls` row (feature `ask`, the citations spec unchanged); the redact[] list is applied before storage. The same rebuild restores `retention_days` (1662) to `ai_cfg`/`admin_set_ai_config`, which the 9588 rebuild had dropped.
     - 0.15.9588 (2026-12-09): the free-form ask (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). New `POST /ai/ask`: one free-form question over the records of the AI record reader - with anchor records (the Ask about this record button on every record page sends them) or with the question's significant words as a text filter across the five kinds. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`). The answer cites the records read (`AiAnswer.sources`); every call is an `ai_calls` row behind the new `ask` feature switch (`ai.config`, default off like every feature). The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change.
@@ -712,7 +713,7 @@ paths:
       summary: Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
       description: 'The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question''s significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.'
       tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, session_id: { type: string, format: uuid, description: '0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.' }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, session_id: { type: string, format: uuid, description: '0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.' }, semantic: { type: boolean, description: '0.15.9735: rank candidates through the semantic index first; every hit is re-read as the caller before it joins the prompt (needs the semantic_index feature; off it is refused like any off feature).' }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
       responses:
         '200': { description: 'The answer and the records it read.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1071,6 +1072,22 @@ paths:
         '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/semantic:
+    put:
+      operationId: putAiSemantic
+      summary: Save the semantic index settings (0.15.9735)
+      description: The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
+      tags: [Settings]
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string }, description: 'The ETag of the semantic settings (the version of the semantic block of GET /settings/ai).' }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/AiSemanticSettings' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } } ] } } } }
+      responses:
+        '200': { description: Saved; reindex_required is true when the vector size changed., content: { application/json: { schema: { $ref: '#/components/schemas/AiSemanticState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/integrations/external:
     get:
@@ -29963,6 +29980,7 @@ components:
         models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
         default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
         timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
+        embeddings_model: { type: string, maxLength: 120, description: '0.15.9735: the model the embeddings calls use; empty = embeddings not configured (ingestion reports not_configured and indexes nothing).' }
     AiRecordAggregate:
       type: object
       required: [kind, total, max_records]
@@ -30009,6 +30027,38 @@ components:
         id: { type: string, format: uuid }
         display: { type: string }
         fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
+    AiSemanticSettings:
+      type: object
+      required: [sources, embedding_dim, chunk_chars, chunk_overlap, max_candidates]
+      properties:
+        sources: { $ref: '#/components/schemas/AiSemanticSources' }
+        embedding_dim: { type: integer, minimum: 384, maximum: 3072, description: 'The embeddings dimension; a change invalidates every stored vector (reindex_required).' }
+        chunk_chars: { type: integer, minimum: 500, maximum: 4000 }
+        chunk_overlap: { type: integer, minimum: 0, maximum: 400, description: 'Stays below chunk_chars.' }
+        max_candidates: { type: integer, minimum: 1, maximum: 100, description: 'The most index hits one ask may re-read.' }
+    AiSemanticSourceState:
+      type: object
+      properties:
+        indexed_count: { type: integer }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+        last_run_at: { type: string, format: date-time, nullable: true }
+        last_status: { type: string, enum: [never, ok, not_configured, error] }
+    AiSemanticSources:
+      type: object
+      required: [documents, messages, mail, calendar, dashboards]
+      properties:
+        documents: { type: boolean }
+        messages: { type: boolean }
+        mail: { type: boolean }
+        calendar: { type: boolean }
+        dashboards: { type: boolean }
+    AiSemanticState:
+      type: object
+      properties:
+        settings: { $ref: '#/components/schemas/AiSemanticSettings' }
+        version: { type: integer }
+        sources: { type: object, additionalProperties: { $ref: '#/components/schemas/AiSemanticSourceState' } }
+        reindex_required: { type: boolean, description: 'Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks.' }
     AiSource:
       type: object
       required: [entity, id, display]

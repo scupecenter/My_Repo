@@ -24,16 +24,18 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const [answer, setAnswer] = useState<AiAnswer | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [turns, setTurns] = useState(0);
+  const [semantic, setSemantic] = useState(false);
   const run = useAiAsk();
   const createSession = useAiAskCreateSession();
   const deleteSession = useAiAskDeleteSession();
   const memoryOn = !!state.data?.features?.ask && !!state.data?.features?.ask_memory;
+  const semanticOn = !!state.data?.features?.semantic_index;
   const sessions = useAiAskSessions(open && memoryOn);
   const tid = testid ?? `ai-ask-${kind}`;
   if (!state.data?.enabled || !state.data.features?.ask) return null;
 
   const ask = (sid: string | null) => {
-    run.mutate({ question: question.trim(), records: [{ kind, id }], ...(sid ? { session_id: sid } : {}) }, {
+    run.mutate({ question: question.trim(), records: [{ kind, id }], ...(sid ? { session_id: sid } : {}), ...(semantic ? { semantic: true } : {}) }, {
       onSuccess: (a) => { setAnswer(a); if (sid) setTurns((n) => n + 1); setQuestion(''); },
       onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
     });
@@ -81,6 +83,11 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
           <textarea className="input w-full" rows={2} data-testid={`${tid}-question`}
             placeholder={sessionId ? t('ai.ask.followup_placeholder') : t('ai.ask.placeholder')}
             value={question} onChange={(e) => setQuestion(e.target.value)} />
+          {semanticOn && (
+            <label className="flex items-center gap-2 text-sm" title={t('ai.ask.semantic_tip')}>
+              <input type="checkbox" data-testid={`${tid}-semantic`} checked={semantic} onChange={(e) => setSemantic(e.target.checked)} />{t('ai.ask.semantic')}
+            </label>
+          )}
           <div className="flex gap-2">
             <button className="btn" data-testid={`${tid}-run`} disabled={!question.trim() || run.isPending}
               onClick={() => ask(sessionId)}>{t('ai.ask.run')}</button>

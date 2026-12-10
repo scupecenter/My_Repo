@@ -398,6 +398,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_calls | KEEP | AI foundation (1661): the per-use audit of AI calls (who, feature, provider and model actually used, byte counts, status; prompt text only while keep_text is on). Door table, written only by ai_call_begin()/ai_call_finish(); rows older than ai.config retention_days are deleted by the daily sweep ai_retention (1662). |
 | ai_ask_sessions | DELETE | Ask memory (9734): a short multi-turn ask session; personal working memory, never configuration - wiped on every reset. The daily ai_ask_memory sweep removes the expired (24 hours after the last turn). Door table, no app grant. |
 | ai_ask_turns | DELETE | Ask memory (9734): the turns of a session (question, answer, sources; redact[] applied before storage). Goes with its session (cascade). |
+| ai_semantic_chunks | DELETE | Semantic index (9735): the embeddings chunks (derived data; masked fields omitted and redact[] applied at ingest) - wiped on every reset, rebuilt by the ingestion ticks. Door table, no app grant. |
+| ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |

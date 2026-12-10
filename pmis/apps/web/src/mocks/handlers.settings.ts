@@ -10,7 +10,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, type AiAskSessionRec } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, type AiAskSessionRec } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -1605,7 +1605,7 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const c = aiConfig();
     if (!isAdmin()) return HttpResponse.json({ enabled: c.access !== 'off', access: c.access, features: c.features, can_edit: false });
-    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length }, semantic: { settings: { sources: aiSemantic().sources, embedding_dim: aiSemantic().embedding_dim, chunk_chars: aiSemantic().chunk_chars, chunk_overlap: aiSemantic().chunk_overlap, max_candidates: aiSemantic().max_candidates }, version: aiSemantic().version, sources: aiSemanticState() } };
     return HttpResponse.json(j, tag(c.version));
   }),
   http.put(`${B}/settings/ai`, async ({ request }) => {
@@ -1613,13 +1613,14 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
     const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask'];
-    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms'].includes(k))
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index'];
+    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms', 'embeddings_model'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
       || (kind === 'external' && String(p.endpoint_url) !== '' && !String(p.endpoint_url).startsWith('https://'))
       || !Array.isArray(p.models) || p.models.length > 20 || p.models.some((m) => typeof m !== 'string' || (m as string).length < 1 || (m as string).length > 120)
       || typeof p.default_model !== 'string' || (String(p.default_model) !== '' && !(p.models as string[]).includes(String(p.default_model)))
+      || typeof p.embeddings_model !== 'string' || (p.embeddings_model as string).length > 120
       || typeof p.timeout_ms !== 'number' || p.timeout_ms < 3000 || p.timeout_ms > 120000;
     if (!['off', 'read', 'read_write'].includes(String(b.access)) || !['local', 'external'].includes(String(b.provider))
       || !b.providers || typeof b.providers !== 'object' || Object.keys(b.providers).some((k) => !['local', 'external'].includes(k))
@@ -1644,6 +1645,30 @@ export const settingsHandlers = [
     save();
     const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
+  }),
+  http.put(`${B}/settings/ai/semantic`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ sources?: Record<string, unknown>; embedding_dim?: number; chunk_chars?: number; chunk_overlap?: number; max_candidates?: number; reason?: string }>(request);
+    const KINDS = ['documents', 'messages', 'mail', 'calendar', 'dashboards'];
+    const errs: { path: string; code: string }[] = [];
+    if (!b.sources || typeof b.sources !== 'object' || Object.keys(b.sources).some((k) => !KINDS.includes(k)) || Object.values(b.sources).some((v) => typeof v !== 'boolean')
+      || typeof b.embedding_dim !== 'number' || b.embedding_dim < 384 || b.embedding_dim > 3072
+      || typeof b.chunk_chars !== 'number' || b.chunk_chars < 500 || b.chunk_chars > 4000
+      || typeof b.chunk_overlap !== 'number' || b.chunk_overlap < 0 || b.chunk_overlap > 400 || b.chunk_overlap >= b.chunk_chars
+      || typeof b.max_candidates !== 'number' || b.max_candidates < 1 || b.max_candidates > 100) errs.push({ path: '/semantic', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aiSemantic().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = aiSemantic();
+    const next = { sources: b.sources, embedding_dim: b.embedding_dim, chunk_chars: b.chunk_chars, chunk_overlap: b.chunk_overlap, max_candidates: b.max_candidates };
+    if (JSON.stringify(next) === JSON.stringify({ sources: cur.sources, embedding_dim: cur.embedding_dim, chunk_chars: cur.chunk_chars, chunk_overlap: cur.chunk_overlap, max_candidates: cur.max_candidates })) return problem(409, 'invalid_transition', 'This is already the semantic configuration.');
+    const reindex = cur.embedding_dim !== b.embedding_dim;
+    const v = viewer()!;
+    Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
+    save();
+    return HttpResponse.json({ settings: { sources: cur.sources, embedding_dim: cur.embedding_dim, chunk_chars: cur.chunk_chars, chunk_overlap: cur.chunk_overlap, max_candidates: cur.max_candidates }, version: cur.version, sources: aiSemanticState(), reindex_required: reindex }, tag(cur.version));
   }),
   http.put(`${B}/settings/ai/key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

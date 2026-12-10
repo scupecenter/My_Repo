@@ -325,6 +325,7 @@ export interface AiProviderCfg {
   models: string[];
   default_model: string;
   timeout_ms: number;
+  embeddings_model: string;
 }
 export interface AiConfig {
   access: 'off' | 'read' | 'read_write';
@@ -332,13 +333,19 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
   redact: string[];
   retention_days: number;
 }
+/** 0.15.9735: the semantic settings (per-source doors, each off on its own; chunking knobs). */
+export interface AiSemanticSettings { sources: { documents: boolean; messages: boolean; mail: boolean; calendar: boolean; dashboards: boolean }; embedding_dim: number; chunk_chars: number; chunk_overlap: number; max_candidates: number }
+/** 0.15.9735: one source kind's ingestion state. */
+export interface AiSemanticSourceState { indexed_count: number; last_seen_at: string | null; last_run_at: string | null; last_status: string }
+/** 0.15.9735: the semantic block the admin part of the AI state carries. */
+export interface AiSemanticState { settings: AiSemanticSettings; version: number; sources: Record<string, AiSemanticSourceState>; reindex_required?: boolean }
 export interface AiState extends AiConfig {
   enabled: boolean;
   updated_at: string | null;
