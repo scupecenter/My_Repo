@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
@@ -10,6 +10,8 @@ import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { MasterExportService } from './master-export.service';
+import { JobRunsService } from '../logs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
@@ -49,11 +51,11 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.runUnattended(), UNATTENDED_EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, 'export_schedules', () => this.runUnattended()), UNATTENDED_EVERY_MS);
     this.timer.unref();
   }
 
@@ -139,9 +141,22 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   }
 
   private async unattendedStep(): Promise<number> {
+    // Report2 A2: one job_runs row per hourly pass, including a pass with nothing due.
+    const run = await this.runs.start('export_schedules');
+    try {
+      const started = await this.unattendedPass();
+      await this.runs.finish(run, 'ok', started, null);
+      return started;
+    } catch (e) {
+      await this.runs.finish(run, 'failed', null, e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed');
+      throw e;
+    }
+  }
+
+  private async unattendedPass(): Promise<number> {
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('export_schedules'));
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.export_schedules')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.export_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });

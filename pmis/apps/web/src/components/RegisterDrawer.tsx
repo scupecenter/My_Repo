@@ -20,7 +20,7 @@ import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } f
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
-import { DUPLICATE_WARNED_FIELDS, DuplicateNumberNote } from './DuplicateNumberNote';
+import { DuplicateNumberNote } from './DuplicateNumberNote';
 import { ChangeDiff } from './logs/ChangeDiff';
 import { FieldInput, fieldLabel, issueText, showValue, SiteCodeField, SitePicker } from './RegisterFields';
 import { CommentsPanel } from './Comments';
@@ -28,6 +28,7 @@ import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
+import { MeetingCarryPanel, RecurrenceChip } from './MeetingCarry';
 import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
@@ -44,6 +45,7 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from './States';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -168,16 +170,21 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   // A10: a shortage row of the dashboard opens a new Procurement record with the site, the request type and a remark that names the item; nothing is saved until the person submits
   const [shortageSp] = useSearchParams();
   const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
+  // L6: "+ New" in the Related records panel of another record opens this form with the link field already naming that record (and its site); nothing is saved until the person saves or submits
+  const linkField = !record && !copyOf ? shortageSp.get('link_field') : null;
+  const linkTo = linkField && /^[0-9a-f-]{8,40}$/i.test(shortageSp.get('link_to') ?? '') && rawDef.fields.some((f) => f.code === linkField && !f.read_only) && declaredLinks?.some((l) => l.field === linkField) ? shortageSp.get('link_to') : null;
+  const linkSite = linkTo ? shortageSp.get('link_site') : null;
   const [data, setData] = useState<Data>(() => {
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
-    return fromShortage && remark ? { ...base, remark: remark.slice(0, 500) } : base;
+    const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
+    return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
   const [party, setParty] = useState<string>((record ?? copyOf)?.external_party?.id ?? '');
   const companies = useContractorCompanies(rawDef.register_key === 'procurement');
-  const [site, setSite] = useState<SiteSel>((fromShortage || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
+  const [site, setSite] = useState<SiteSel>(linkSite ? { id: linkSite, code: shortageSp.get('link_site_code') ?? '' } : (fromShortage || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
   const [rtype, setRtype] = useState<string>((record ?? copyOf)?.record_type ?? (fromShortage ? 'pr' : ''));
   // 0.15.103: the columns prefilled from the admin's defaults on a new record; a column leaves the set when the person edits it
   const [prefilled, setPrefilled] = useState<Set<string>>(() => (record || copyOf ? new Set() : new Set(Object.keys(columnDefaults(rawDef)))));
@@ -213,7 +220,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [site?.id, key]);
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
-  const [dirty, setDirty] = useState(!!copyOf && !record);
+  const [dirty, setDirty] = useState((!!copyOf || !!linkTo) && !record);
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Record<string, FieldIssue>>({});
   const [rejecting, setRejecting] = useState(false);
@@ -308,7 +315,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (typeMissing) { setServer({ record_type: { code: 'required' } }); return; }
     const body = visibleData(def, typed(data));
     if (!record) create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: body }, {
-      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); onCreated(r.id); }, onError: fail,
+      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); settle(); onCreated(r.id); }, onError: fail,
     });
     else update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('registers.saved')); setDirty(false); }, onError: fail });
   };
@@ -363,6 +370,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }]} />}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div {...panelProps('data', tab)} className="space-y-4">
+        {!record && linkTo && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-link-banner">{t('registers.link_banner', { label: shortageSp.get('link_label') || '' })}</p>}
         {!record && copyOf && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-copy-banner"><Copy size={14} className="me-1 inline" aria-hidden />{t('registers.dup_banner', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) })}</p>}
         {record && <EditingNotice kind="record" id={record.id} editing={editable} testid="reg-editing-notice" />}
         {editable && <DraftBar draft={dr} onRestore={(v) => { if (v.data && typeof v.data === 'object') setData(v.data as Data); if (typeof v.record_type === 'string') setRtype(v.record_type); setDirty(true); }} />}
@@ -380,6 +388,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <Link className="font-semibold underline" data-testid="reg-source-link" to={`/sites/${record.site_id}?task=${src.id}`}>{src.task_code}</Link>
           </p>
         )}
+        {record && <RecurrenceChip registerKey={key} of={record.recurrence_of} />}
+        {record && key === 'meetings' && <MeetingCarryPanel recordId={record.id} state={record.state} />}
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
@@ -485,7 +495,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
-                      {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
+                      {editable && (f as { warn_duplicates?: boolean }).warn_duplicates && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>
@@ -518,9 +528,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </section>
         )}
         {record && rk === 'procurement' && record.state === 'approved' && <OrderReceipts entityId={record.entity_id as string} />}
-        {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} />}
+        {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} materialized={record.state === 'approved' && record.data.status === 'Materialized'} />}
         {record && (def.register_key as string) === 'acquisition' && record.site_id && <AcquisitionSiteLocation siteId={record.site_id} data={record.data} />}
-        {record && <RelatedRecords registerKey={rk} entityId={record.entity_id as string} />}
+        {record && <RelatedRecords registerKey={rk} entityId={record.entity_id as string} siteId={record.site_id} siteCode={record.site_code} />}
         {record && rk === 'financial_advances' && <Balance record={record} />}
         {record && rk === 'financial_advances' && record.record_type === 'advance' && record.state === 'approved' && <TopUp record={record} onDone={onCreated} />}
         {record && rk === 'financial_advances' && record.record_type === 'advance' && record.state === 'approved' && ['disbursed', 'settlement_in_progress'].includes(String((record.data as { advance_state?: string }).advance_state)) && <AdvanceChildren record={record} onDone={onCreated} />}
@@ -618,7 +628,7 @@ export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: R
     <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
       {isNew ? <RegisterRecordBody key={copyOf ? `copy-${copyOf.id}` : 'new'} def={def} record={null} copyOf={copyOf} onCreated={onOpen} />
         : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
-          : <div className="p-4"><Dialog.Title className="font-bold">{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title></div>}
+          : <div className="p-4"><Dialog.Title className={q.isError ? 'font-bold' : 'sr-only'}>{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title>{!q.isError && <LoadingSkeleton rows={2} testid="drawer-loading" />}</div>}
     </DrawerFrame>
   );
 }

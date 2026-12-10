@@ -1,6 +1,9 @@
+import { useLibraryForms } from '@/api/library';
+import { MENU_W } from '@/lib/popoverWidth';
 import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
+import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
 import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
@@ -14,6 +17,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
+import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
@@ -31,22 +35,28 @@ import { ExportDialog } from './ExportDialog';
 import { CommandPalette } from './CommandPalette';
 import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
+import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
 import { QuickTour } from './QuickTour';
+import { NavGadgets } from './NavGadgets';
+import { useFocusMode } from '@/lib/navGadgets';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
+import { BottomTabBar } from './BottomTabBar';
+import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
+import { useProductNameText } from '@/lib/useProductName';
 import { useToast } from './Toast';
 
 export { NAV };
-const WIDTH_KEY = 'pmis.nav.width';
-const LOGO_KEY = 'pmis.identity.logo';
-const ICONS_KEY = 'pmis.nav.icons';
+const WIDTH_KEY = 'sham.nav.width';
+const LOGO_KEY = 'sham.identity.logo';
+const ICONS_KEY = 'sham.nav.icons';
 /** The menu hides by itself (a narrow rail that opens on hover) unless it is pinned; kept in the browser like the width and the icons-only choice. */
-const AUTO_KEY = 'pmis.nav.auto';
+const AUTO_KEY = 'sham.nav.auto';
 
 /** The signed-in frame. The unsaved-changes guard (Decision 11) wraps everything inside it: links, the Back button and every screen's dirty state. */
 export function Shell() {
@@ -62,6 +72,7 @@ function RouteAnnouncer() {
 }
 
 function ShellFrame() {
+  const product = useProductNameText();
   const skipOn = useExtra("skip_link");
   const { t } = useTranslation();
   const toast = useToast();
@@ -71,6 +82,7 @@ function ShellFrame() {
   const nav = useNavigate();
   const loc = useLocation();
   const qc = useQueryClient();
+  const [focus] = useFocusMode();
   const logout = useLogout();
   // 0241: the menu style of the appearance profile is the default while the user has not switched the rail/pin in this browser
   const menuStyle = me.data?.user.appearance?.menu_style;
@@ -119,7 +131,7 @@ function ShellFrame() {
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
-  // (pmis.nav.favs) move into the profile once, so they follow the user to every device.
+  // (sham.nav.favs) move into the profile once, so they follow the user to every device.
   const side: UiNav = sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {});
   const updateProfile = useUpdateMyProfile();
   const savePins = (pins: string[]) => {
@@ -134,7 +146,7 @@ function ShellFrame() {
     const stored = me.data.user.ui_prefs?.sidebar;
     if (stored?.pins !== undefined) return;
     let local: string[] = [];
-    try { const raw = JSON.parse(localStorage.getItem('pmis.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
+    try { const raw = JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
     if (local.length) savePins(local.slice(0, 20));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me.data?.user.id]);
@@ -143,8 +155,8 @@ function ShellFrame() {
   const userTheme = me.data?.user.theme;
   const userLocale = me.data?.user.locale;
   // a choice already made in this browser stays; a browser with none (a new device) takes the saved one
-  const theme: 'light' | 'dark' = localStorage.getItem('pmis.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
-  const lang: 'en' | 'ar' = localStorage.getItem('pmis.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
+  const theme: 'light' | 'dark' = localStorage.getItem('sham.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
+  const lang: 'en' | 'ar' = localStorage.getItem('sham.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
   useEffect(() => { if (theme !== currentTheme()) applyTheme(theme); }, [theme]);
   useEffect(() => { if (lang !== currentLocale()) applyLocale(lang); }, [lang]);
 
@@ -157,10 +169,18 @@ function ShellFrame() {
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => n.key !== 'field' || fieldOn);
+  // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
+  const libTemplates = useLibraryForms().data?.can_configure === true;
+  const timeOn = useTimeTrackingSettings().enabled;
+  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
+  const ff = useUiFeatures().field_first;
+  // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
+  const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
+  // toasts sit above the bar (Toast.tsx reads this flag)
+  useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => n.key !== 'field' || fieldOn);
+  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
   const pending = notes.data?.unread_count ?? 0;
   const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
@@ -207,7 +227,7 @@ function ShellFrame() {
   const groupFirst = current ? sideItems.find((i) => i.group === current.group) : undefined;
   const brand = (
     <div className="flex items-center gap-2 px-4 py-4 font-bold">
-      {brandMark}{!rail && t('app.name')}
+      {brandMark}{!rail && product}
       {!rail && <button className="btn ms-auto hidden min-h-8 min-w-8 md:inline-flex" data-testid="sidebar-pin" aria-pressed={!auto} aria-label={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} title={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} onClick={togglePin}>{auto ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</button>}
     </div>
   );
@@ -235,8 +255,9 @@ function ShellFrame() {
 
   return (
     <div className="flex min-h-screen">
-      {auto && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
+      {auto && !focus && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
       {skipOn && <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[70] focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("a11y.skip_to_content")}</a>}
+      {!focus && <>
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
@@ -247,12 +268,13 @@ function ShellFrame() {
         {!rail && import.meta.env.VITE_USE_MOCKS === 'true' && !HYBRID && <div className="border-t border-line px-4 py-3 text-xs text-faint">Synthetic data</div>}
         {!rail && <SidebarSplitter width={width} onChange={resize} asideRef={asideRef} />}
       </aside>
+      </>}
       {drawer && (
         <div className="fixed inset-0 z-50 md:hidden" data-testid="sidebar-drawer-root">
           <button className="absolute inset-0 bg-scrim" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
           <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col border-e border-line bg-card">
             <div className="flex items-center justify-between pe-2">
-              <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{t('app.name')}</div>
+              <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{product}</div>
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
@@ -261,13 +283,13 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
-        <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
+        {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
           <TrainingPill />
           <nav aria-label="breadcrumb" data-testid="breadcrumb" className="min-w-0 text-sm text-mute">
             <ol className="flex flex-wrap items-center gap-1">
-              <li><Link className="hover:text-ink" to="/my-work">{t('app.name')}</Link></li>
+              <li><Link className="hover:text-ink" to="/my-work">{product}</Link></li>
               {current && groupFirst && t(`nav.group_${current.group}`) !== t(`nav.${current.key}`) && <li className="flex gap-1"><span aria-hidden>/</span><Link className="hover:text-ink" to={groupFirst.to}>{t(`nav.group_${current.group}`)}</Link></li>}
               {current && <li className="flex gap-1"><span aria-hidden>/</span>{view || stream
                 ? <Link className="hover:text-ink" to={sideItems.find((i) => i.key === current.key)?.to ?? current.to}>{t(`nav.${current.key}`)}</Link>
@@ -292,7 +314,7 @@ function ShellFrame() {
               </button>
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className="card z-50 w-56 p-2">
+              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`card z-50 ${MENU_W} p-2`}>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
@@ -304,15 +326,20 @@ function ShellFrame() {
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
-        </header>
+        </header>}
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
         <RouteAnnouncer />
         <AutoHints />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className="p-6 outline-none"><Outlet context={{ items: sideItems }} /></main>
+        <PageTitle />
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>
       </div>
+      <NavGadgets />
+      {ff?.pull_refresh && <PullToRefresh />}
+      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} />}
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />
+      <RowQuick />
       <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
       <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
@@ -343,7 +370,7 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className="card z-50 w-56 p-2">
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-50 ${MENU_W} p-2`}>
           {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>

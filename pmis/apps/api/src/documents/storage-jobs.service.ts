@@ -1,7 +1,10 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { JobRunsService } from '../logs/job-runs.service';
+import { DbService } from '../db/db.service';
+import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
+import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
 
@@ -15,36 +18,45 @@ export const RESCAN_HOUR = 4;
 @Injectable()
 export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('StorageJobs');
-  private timers: NodeJS.Timeout[] = [];
+  private timers = new Map<string, NodeJS.Timeout>();
+  private offHours: (() => void) | undefined;
   private stopped = false;
 
   constructor(
     private readonly storage: StorageService,
     private readonly runs: JobRunsService,
+    private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.schedule('storage_purge', PURGE_HOUR, () => this.purgeExports());
-    this.schedule('malware_rescan', RESCAN_HOUR, () => this.rescan());
+    this.schedule('storage_purge', () => this.purgeExports());
+    this.schedule('malware_rescan', () => this.rescan());
+    this.offHours = onJobHoursChange(() => {          // 2772: an admin changed an hour
+      this.schedule('storage_purge', () => this.purgeExports());
+      this.schedule('malware_rescan', () => this.rescan());
+    });
   }
 
   onModuleDestroy(): void {
     this.stopped = true;
-    for (const t of this.timers) clearTimeout(t);
-    this.timers = [];
+    this.offHours?.();
+    for (const t of this.timers.values()) clearTimeout(t);
+    this.timers.clear();
   }
 
-  private schedule(name: string, hour: number, fn: () => Promise<unknown>): void {
-    const at = nextRunAt(new Date(), JOB_TIME_ZONE, hour);
+  private schedule(name: Extract<JobHourKey, 'storage_purge' | 'malware_rescan'>, fn: () => Promise<unknown>): void {
+    const old = this.timers.get(name);
+    if (old) clearTimeout(old);
+    const at = nextRunAt(new Date(), JOB_TIME_ZONE, jobHour(name));
     const t = setTimeout(() => {
-      void fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
-        if (!this.stopped) this.schedule(name, hour, fn);
+      void gated(this.db, name, fn).catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
+        if (!this.stopped) this.schedule(name, fn);
       });
     }, Math.max(1000, at.getTime() - Date.now()));
     t.unref();
-    this.timers.push(t);
+    this.timers.set(name, t);
   }
 
   /** Deletes the stored objects of expired zip exports. Returns the number purged. */

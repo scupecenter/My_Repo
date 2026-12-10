@@ -17,6 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { LoadingSkeleton } from '@/components/States';
 
 const split = (s: string) =>
   s
@@ -124,7 +125,7 @@ export function Lists() {
             {t("lists.new")}
           </button>
         </div>
-        {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
+        {q.isLoading && <LoadingSkeleton rows={3} />}
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="lists-table">
             <thead className="text-mute">
@@ -276,6 +277,11 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
+          {cur.code === "Regions" && (
+            <p className="rounded-md bg-card2 p-3 text-sm" data-testid="lists-regions-note">
+              {t("lists.regions_note")}
+            </p>
+          )}
           <table className="w-full text-sm" data-testid="lists-values">
             <thead className="text-mute">
               <tr>
@@ -381,6 +387,7 @@ export function Lists() {
                         >
                           <Pencil size={14} />
                         </button>
+                        {cur.code !== "Regions" && (
                         <button
                           type="button"
                           className="btn btn-ghost p-1"
@@ -396,6 +403,7 @@ export function Lists() {
                         >
                           <Trash2 size={14} />
                         </button>
+                        )}
                       </>
                     )}
                   </td>

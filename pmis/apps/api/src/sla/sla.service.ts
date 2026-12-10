@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -21,7 +21,7 @@ const END_EVENTS = ['gecol.installation_finish', 'hlc.installation_date', 'hlc.i
 
 const overrideSchema = z.object({
   scenario: z.enum(SCENARIOS).optional(),
-  region_id: z.number().int().min(1).max(7).optional(),
+  region_id: z.number().int().min(1).max(99).optional(),
   min_working_days: days,
   max_working_days: days,
 }).strict().refine((o) => o.scenario !== undefined || o.region_id !== undefined, { message: 'Name a scenario, a region, or both.', path: [] });
