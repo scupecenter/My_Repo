@@ -7,6 +7,7 @@ import type { Me } from '@/api/types';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ScreenKey } from '@/lib/screenSettings';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { TabList } from './TabList';
 
 /**
  * The pages of the "Users & Roles" screen, in tab order. Each one opens only for holders of its module (effective.nav), or
@@ -81,7 +82,7 @@ export function PeopleAdminLayout() {
   return (
     <div data-testid="page-people-admin">
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('nav.admin.users')}</h1>{page && PEOPLE_GEAR[page.key] && <span className="ms-auto"><ScreenSettingsLink screen={PEOPLE_GEAR[page.key]} /></span>}</div>
-      <nav role="tablist" aria-label={t('nav.admin.users')} className="mb-4 mt-3 flex flex-wrap gap-1 border-b border-line" data-testid="people-tabs">
+      <TabList as="nav" aria-label={t('nav.admin.users')} className="mb-4 mt-3 flex flex-wrap gap-1 border-b border-line" data-testid="people-tabs">
         {tabs.map((p) => (
           <NavLink key={p.key} to={p.to} role="tab" aria-selected={p.key === 'admin.users' ? usersOn : here?.key === p.key} data-testid={`people-tab-${p.key.slice(6)}`}
             className={() => tabCls(p.key === 'admin.users' ? usersOn : here?.key === p.key)}>
@@ -116,7 +117,7 @@ export function PeopleAdminLayout() {
         {online && peopleTabAllowed(me.data, online) && (
           <NavLink to={online.to} role="tab" aria-selected={page?.key === 'admin.online'} data-testid="users-tab-online" className={() => tabCls(page?.key === 'admin.online')}>{t(online.label)}</NavLink>
         )}
-      </nav>
+      </TabList>
       {subs.length > 1 && (
         <nav role="tablist" aria-label={t(here?.label ?? 'nav.admin.users')} className="mb-3 flex flex-wrap gap-1" data-testid="people-subtabs">
           {subs.map((p) => (

@@ -12,6 +12,7 @@ import type { CardSize } from '@/lib/tablePrefs';
 import { intentFor } from './TasksBoard';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
+import { RecordLink } from './RecordLink';
 
 /**
  * F5 (contract 0.15.32): the sites board of Site Master, read only. One column per milestone plus Closed; a site sits in the first milestone
@@ -30,7 +31,7 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
   const pad = size === 'sm' ? 'p-1 text-xs' : size === 'lg' ? 'p-3 text-base' : 'p-2 text-sm';
   return (
     <div draggable data-ctx data-swipe data-ctx-link={`/sites/${c.id}`} onDragStart={(e) => { e.dataTransfer.setData('text/plain', JSON.stringify({ id: c.id, column })); e.dataTransfer.effectAllowed = 'move'; }}>
-    <Link to={`/sites/${c.id}`} data-ctx-open data-testid={`board-site-${c.site_code}`} data-ageing={c.ageing_wd}
+    <RecordLink to={`/sites/${c.id}`} data-ctx-open data-testid={`board-site-${c.site_code}`} data-ageing={c.ageing_wd}
         className={`block rounded-md border border-line bg-card ${pad} hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
         aria-label={t('board.site_card', { code: c.site_code, name, days: c.ageing_wd })}>
         <div className="flex items-baseline gap-2"><b className="mono" dir="ltr">{c.site_code}</b><span className="truncate">{name}</span></div>
@@ -46,7 +47,7 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
           {c.sla_colour && <span className={`chip ${SLA_TONE[c.sla_colour]}`} data-testid={`board-site-sla-${c.site_code}`} data-colour={c.sla_colour}>{t(`board.sla_${c.sla_colour}`)}</span>}
           {(c.at_l1 > 0 || c.at_l2 > 0) && <span className="chip border border-line" title={t('board.ball_title')}>{t('board.ball', { l1: c.at_l1, l2: c.at_l2 })}</span>}
         </div>
-    </Link>
+    </RecordLink>
     {column !== 'closed' && <button type="button" data-swipe-action className="mt-1 text-xs text-accentText underline" data-testid={`board-site-action-${c.site_code}`} onClick={() => onOpenAction(c, column)}>{t('board.open_action')}</button>}
     </div>
   );

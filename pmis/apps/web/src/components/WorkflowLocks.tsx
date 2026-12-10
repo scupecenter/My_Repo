@@ -1,12 +1,12 @@
 import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useImportSites, useSetWorkflowLocks, type LocksTarget } from '@/api/sites';
 import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { RecordLink } from './RecordLink';
 
 /**
  * Contract 0.15.4 (migration 0085): the per-site workflow locks. Locked (the default) = a task waits for its predecessors and for the gate in front of its
@@ -79,7 +79,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
           </tr></thead>
           <tbody>{items.map((s) => (
             <tr key={s.site_id} className="border-t border-line" data-testid={`import-site-${s.site_code}`}>
-              <td className="px-2"><Link className="mono text-link" to={`/sites/${s.site_id}`}>{s.site_code}</Link></td>
+              <td className="px-2"><RecordLink className="mono text-link" to={`/sites/${s.site_id}`}>{s.site_code}</RecordLink></td>
               <td className="px-2">{t(`status.${s.overall_status}`)}</td>
               <td className="px-2">{s.current_stream ?? '—'}</td>
               <td className="px-2">{s.next_milestone ? t(`stage.${s.next_milestone}`, { defaultValue: s.next_milestone }) : '—'}</td>

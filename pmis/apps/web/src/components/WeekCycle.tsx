@@ -2,12 +2,12 @@ import { useQueries } from '@tanstack/react-query';
 import { ArrowRightLeft, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useDailyPlan, useDailyPlanOps, type DailyPlanDay } from '@/api/dailyPlan';
 import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
+import { RecordLink } from './RecordLink';
 
 const GLYPH: Record<CellState, string> = { none: '', planned: '●', below: '▲', done: '✓' };
 const TONE: Record<CellState, string> = { none: 'text-mute', planned: 'bg-accentSoft text-accentText', below: 'bg-lateBg text-lateInk', done: 'bg-doneBg text-doneInk' };
@@ -102,7 +102,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
           <tbody>
             {rows.map((r) => (
               <tr key={r.site_id} className="border-t border-line" data-testid={`week-row-${r.site_code}`}>
-                <td className="p-1"><Link className="mono font-semibold text-link" to={`/sites/${r.site_id}`}>{r.site_code}</Link>{r.site_name && <span className="ms-2 text-mute">{r.site_name}</span>}</td>
+                <td className="p-1"><RecordLink className="mono font-semibold text-link" to={`/sites/${r.site_id}`}>{r.site_code}</RecordLink>{r.site_name && <span className="ms-2 text-mute">{r.site_name}</span>}</td>
                 {dates.map((d) => {
                   const s = r.cells[d] ?? 'none';
                   return <td key={d} className="p-1 text-center" data-testid={`week-cell-${r.site_code}-${d}`} data-state={s}>{s !== 'none' && <span className={`chip ${TONE[s]}`} aria-label={t(`week.state_${s}`)}>{GLYPH[s]}</span>}</td>;
