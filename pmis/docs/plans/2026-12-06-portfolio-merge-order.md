@@ -43,3 +43,13 @@ head plus auditor CLEAN. No deploy.
   not the portfolio; the next independent green PR proceeds.
 - Rejected/duplicate carriers are closed only with their unique content proven
   present in the surviving carrier or on `main`.
+
+## Ordered fixes inside the client-error carrier (Report 2, opportunity 5)
+
+Apply and review in this order; each migration is additive and tighten-only,
+mirrored byte-identically in `db/sql/`:
+
+1. 9113: the receiver store (`client_error_reports`, `client_error_alerts`, both KEEP in the data reset) and its doors.
+2. 9126: the daily quota per signed-in user.
+3. 9337: the log text of a client error; the daily purge follows the System Log retention.
+4. 9364: `client_error_purge()` refuses any caller except the signed job named `client_error_purge`; the service runs `purgeAll()` (log purge, then client error purge) under the `log_purge` gate.
