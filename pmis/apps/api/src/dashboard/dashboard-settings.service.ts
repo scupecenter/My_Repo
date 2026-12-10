@@ -8,6 +8,7 @@ import { DbService } from "../db/db.service";
 import {
   dashboardSettingsPutSchema,
   healthBandsPutSchema,
+  indexTextsPutSchema,
 } from "./dashboard-settings.schema";
 
 interface SettingsJson {
@@ -19,6 +20,16 @@ interface SettingsJson {
   updated_at: string | null;
   updated_by: string | null;
   catalogue: unknown;
+}
+
+interface IndexTextsJson {
+  lower: number;
+  upper: number;
+  texts_en: Record<string, string>;
+  texts_ar: Record<string, string>;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
 }
 
 interface HealthBandsJson {
@@ -143,5 +154,41 @@ export class DashboardSettingsService {
     const r = await this.db.tx.$queryRaw<{ j: HealthBandsJson }[]>(Prisma.sql`
       SELECT admin_save_health_bands(${b.green}::int, ${b.amber}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.bandsDto(r[0]!.j);
+  }
+
+  private async textsDto(j: IndexTextsJson) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<
+        { display_name: string; employee_id: string | null }[]
+      >`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return {
+      version: j.version,
+      lower: Number(j.lower),
+      upper: Number(j.upper),
+      texts_en: j.texts_en,
+      texts_ar: j.texts_ar,
+      updated_at: j.updated_at,
+      updated_by,
+    };
+  }
+
+  /** GET /settings/dashboard/index-texts (0.15.1054) */
+  async getIndexTexts(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const r = await this.db.tx.$queryRaw<{ j: IndexTextsJson }[]>`SELECT dash_index_texts_json() AS j`;
+    return this.textsDto(r[0]!.j);
+  }
+
+  /** PUT /settings/dashboard/index-texts (0.15.1054) */
+  async putIndexTexts(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(indexTextsPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: IndexTextsJson }[]>(Prisma.sql`
+      SELECT admin_save_dash_index_texts(${b.lower}::numeric, ${b.upper}::numeric, ${JSON.stringify(b.texts_en)}::jsonb, ${JSON.stringify(b.texts_ar)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return this.textsDto(r[0]!.j);
   }
 }
