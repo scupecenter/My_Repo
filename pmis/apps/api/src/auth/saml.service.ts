@@ -8,7 +8,7 @@ import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbService, Tx } from '../db/db.service';
 import { AuthService, SessionBody } from './auth.service';
 import { LogHmacService } from './log-hmac.service';
 import { RateLimiter } from './rate-limiter';
@@ -17,6 +17,7 @@ import { SessionService } from './session.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 import { SecurityLogService } from '../logs/security-log.service';
+import { JobRunsService } from '../logs/job-runs.service';
 import { UA_MAX } from '../logs/context';
 
 const reason = z.string().trim().min(3).max(500);
@@ -84,7 +85,16 @@ export class SamlService {
     private readonly hmac: LogHmacService,
     private readonly syslog: SyslogService,
     private readonly securityLog: SecurityLogService,
+    private readonly runs: JobRunsService,
   ) {}
+
+  /** The pre-session SAML writers (9499) run only in a signed job context: one short transaction per call, via = job, job name saml_acs. */
+  private asJob<T>(name: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, name);
+      return fn(tx);
+    });
+  }
 
   private invalid(): ProblemException {
     return problems.invalidCredentials();
@@ -267,8 +277,8 @@ export class SamlService {
       // The Response must answer a request this service issued for this IdP.
       if (!this.requestIdValid(assertion!.inResponseTo, idp.id)) await fail('bad_in_response_to', issuer);
       // A captured assertion cannot be replayed inside its validity window: the key is the assertion id, per IdP (a new Response wrapper does not make it new).
-      const seen = await this.db.tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
-        SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`);
+      const seen = await this.asJob('saml_acs', (tx) => tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
+        SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`));
       if (seen[0]?.seen) await fail('replay', issuer);
       // The email: the configured attribute first, then the standard claim URI, then the NameID when it is an email.
       const attrs = assertion!.attributes;
@@ -278,8 +288,8 @@ export class SamlService {
       const display = [first, last].map((x) => x.trim()).filter(Boolean).join(' ') || undefined;
       let userId: string;
       try {
-        const linked = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-          SELECT saml_link_user(${idp.id}::uuid, ${assertion!.nameId}::text, ${email}::text, ${display ?? null}::text, ${idp.jit_provision}::boolean) AS id`);
+        const linked = await this.asJob('saml_acs', (tx) => tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT saml_link_user(${idp.id}::uuid, ${assertion!.nameId}::text, ${email}::text, ${display ?? null}::text, ${idp.jit_provision}::boolean) AS id`));
         userId = linked[0]!.id;
       } catch {
         // Covers: no account, an existing account not allowed to link (domain not allowed or no admin allow), a domain the IdP does not allow. Same 401, audited in the security log.
