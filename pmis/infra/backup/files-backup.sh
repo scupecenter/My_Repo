@@ -3,7 +3,7 @@
 #
 # What it backs up: the local document directory (STORAGE_DIR), or the MinIO bucket (S3_*), copied first to a staging directory with `mc mirror`.
 # Every object is already encrypted by the API (FILE_ENC_KEY); restic encrypts the repository again, with its own password.
-# Retention: 14 daily, 8 weekly, 12 monthly snapshots (CLAUDE.md, non-functional requirements). One copy goes to another building: point
+# Retention: 14 daily, 8 weekly, 12 monthly snapshots (owner-answers-2026-11-04.md, non-functional requirements). One copy goes to another building: point
 # RESTIC_REPOSITORY at that building (sftp:user@host:/path or a mounted share); the repository password is kept offline as well.
 #
 # The log anchors (Q257, technical decision 2026-11-04): LOG_ANCHOR_DIR holds the chain heads that the nightly integrity check appends (anchor-audit.jsonl,

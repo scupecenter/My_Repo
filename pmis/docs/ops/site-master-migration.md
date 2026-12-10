@@ -1,8 +1,7 @@
 # Site Master: production migration guide
 
 How the real Site Master (the owner's workbook) is loaded into Telecom Site Delivery Workspace for go-live. It ties together things that are built and
-described elsewhere; it adds the order, the checks and the stop points. Rule behind it (CLAUDE.md): real data is uploaded through the system once it
-is complete, never seeded by a script. Analysis of the owner's file: `docs/plans/2026-11-04-master-template-data-load.md`. Stories: TI-03, TI-07, TI-07b
+described elsewhere; it adds the order, the checks and the stop points. Real data enters only through the batch workflow, never seeded by a script. Analysis of the owner's file: `docs/plans/2026-11-04-master-template-data-load.md`. Stories: TI-03, TI-07, TI-07b
 in `docs/spec/stories-templates-and-import.md`. Reset contract: `docs/ops/data-reset.md`.
 
 ## 0. Who does what
@@ -72,7 +71,7 @@ The load reads lists and settings. In this order, before the first upload:
 
 The project owner signs the comparison report. From that moment Workspace is the system of record and the Excel Master is read only.
 
-## 8. Parallel run and fall-back
+## 8. Comparison and fall-back
 
 Run both for the agreed period (TI-08): export the Master-format file each week and compare. A mismatch is a defect in one of them: log it, fix the
 cause, do not edit the Excel to match. If go-live is aborted before sign-off, restore the backup of step 1 (RUNBOOK section 8.7) and start again from

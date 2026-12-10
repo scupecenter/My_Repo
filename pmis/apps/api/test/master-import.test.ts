@@ -13,7 +13,7 @@ import { taskRow } from './tpl-stream-helpers';
 import { Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0060 (work package P3): the admin-only legacy import of the real Master (Q1), the comparison report of the parallel run (Q211), the role and
+ * Migration 0060 (work package P3): the admin-only legacy import of the real Master (Q1), the comparison report (Q211), the role and
  * region aliases (Q8, Q10) and the Issue Log projection of GA:GE (Q11). The Master files are built in the test, with the three header rows of the real Master.
  * Region 3 (WM): no other suite sets matrix cells there, so a System Admin is the entry holder of last resort (no holder) and no other L1 exists.
  */

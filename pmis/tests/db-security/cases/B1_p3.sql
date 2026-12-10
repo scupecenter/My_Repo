@@ -1,4 +1,4 @@
--- Work package P3 (migration 0060): the legacy Master import, the comparison report of the parallel run, the role and region aliases, the template mapping
+-- Work package P3 (migration 0060): the legacy Master import, the comparison report, the role and region aliases, the template mapping
 -- screen, the batch mode and the scenario-aware Master columns. The application role only reads the new tables; every write goes through the definer
 -- functions, which check the actor's own right (templates administer for the legacy path and the report, templates edit for aliases and the mapping).
 -- The staging internals behind the dispatchers are not callable by it, and the readers it may call answer nothing about a site outside the caller's regions.

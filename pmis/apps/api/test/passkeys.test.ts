@@ -63,7 +63,7 @@ const addPasskey = async (e: Enrolled, label = 'Phone') => {
   return { a, o, v };
 };
 const startSignIn = async (e: Enrolled) => {
-  app.get(RateLimiter).reset();
+  await app.get(RateLimiter).reset();
   const api = new Api(app);
   const login = await api.login(e.user.email, e.user.password);
   expect(login.body).toMatchObject({ authenticated: false, next: 'two_factor' });

@@ -2,7 +2,7 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor, SetMetadata
 import { Reflector } from '@nestjs/core';
 import { Observable, from, switchMap } from 'rxjs';
 import type { Request } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
 

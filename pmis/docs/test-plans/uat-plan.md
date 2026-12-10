@@ -1,5 +1,7 @@
 # User acceptance test (UAT) plan
 
+Status (checked against main 2026-12-04): a procedure for the business users before go-live; it has no code to check. Not run yet as far as this repository shows (no recorded results).
+
 Purpose: the business users confirm, on a copy of the real data, that Telecom Site Delivery Workspace does their daily work before go-live. It does not
 replace the automated tests (CI) or the load test (`docs/ops/load-test.md`).
 

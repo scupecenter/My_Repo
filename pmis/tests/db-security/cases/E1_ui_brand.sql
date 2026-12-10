@@ -46,7 +46,7 @@ UPDATE users SET ui_brand = 'field' WHERE id = '{{ALICE}}'::uuid;
 -- @actor ALICE
 -- @region *
 -- @expect error 42501
-SELECT admin_set_ui_identity('aljeel', false, 'Forged change', NULL);
+SELECT admin_set_ui_identity('aljeel', false, '{}'::jsonb, 'Forged change', NULL);
 -- @end
 
 -- @case UB-06
@@ -72,7 +72,7 @@ SELECT ui_identity_cfg(), ui_brands();
 -- @category ui-brand
 -- @expect error 42501 ui_brand_locked
 \ctx ADMIN
-SELECT admin_set_ui_identity('aljeel', false, 'One design for everyone', NULL);
+SELECT admin_set_ui_identity('aljeel', false, '{}'::jsonb, 'One design for everyone', NULL);
 \ctx ALICE
 SELECT idm_update_own_profile('{"ui_brand": "field"}'::jsonb);
 -- @end

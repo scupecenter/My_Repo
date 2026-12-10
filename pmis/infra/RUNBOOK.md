@@ -123,7 +123,7 @@ makes those files unreadable (they fail loudly, they are not silently lost).
 
 ## 6. Restore drill
 
-Run it every quarter (CLAUDE.md: restore drill every quarter) on a second machine or a scratch directory, never on the live store. Write the
+Run it every quarter (owner-answers-2026-11-04.md: restore drill every quarter) on a second machine or a scratch directory, never on the live store. Write the
 result in `infra/restore-drill.md` (a dated entry with the snapshot id, the counts and the verify result).
 
 a. Restore the newest snapshot into an empty directory with the restore script of the repository (a checkout of the same version, root,
@@ -149,7 +149,7 @@ sudo -u gsdn-pmis env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<s
 Pass: `verify` prints `{"checked":N,"bad":0}` and the file count of the snapshot equals N plus the number of plain legacy files. Fail:
 any `BAD` line. A failed drill is a reportable incident: raise it at the next PMIS status meeting.
 
-Time the drill. The RTO is 4 hours in working hours (CLAUDE.md); the drill records the minutes for restore, database and verify.
+Time the drill. The RTO is 4 hours in working hours (owner-answers-2026-11-04.md); the drill records the minutes for restore, database and verify.
 
 ## 7. Scheduled jobs and logs
 

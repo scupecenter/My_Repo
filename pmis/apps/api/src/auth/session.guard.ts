@@ -89,7 +89,7 @@ export class SessionGuard implements CanActivate {
   private async canActivateWithToken(req: Request, secret: string, incompleteOk: boolean): Promise<boolean> {
     const id = await this.apiTokens.identify(secret);
     if (!id) throw problems.unauthenticated('The API token is not valid.');
-    const wait = this.limiter.hit(`api-token:${id.id}`, TOKEN_PER_MINUTE);
+    const wait = await this.limiter.hit(`api-token:${id.id}`, TOKEN_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     if (!tokenMayCall(id.scopes, req.method, apiPath(req.originalUrl))) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This API token may only read the data of its scopes.' });
