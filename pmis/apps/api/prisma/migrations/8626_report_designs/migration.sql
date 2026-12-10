@@ -95,6 +95,14 @@ END $$;
 
 ALTER TABLE public.report_designs OWNER TO pmis_definer;
 REVOKE ALL ON public.report_designs FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.report_designs FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.report_designs FROM sham_app;
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON public.report_designs TO pmis_definer;
 GRANT SELECT, UPDATE ON public.report_designs TO pmis_reset_owner;
 
