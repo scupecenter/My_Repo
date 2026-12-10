@@ -14,7 +14,7 @@ export function TaskDelay({ taskId }: { taskId: string }) {
     <section aria-label={t('delay.title')} data-testid="task-delay" className="my-3 space-y-2 text-sm">
       <button type="button" className="btn" data-testid="task-delay-open" aria-expanded={open} onClick={() => setOpen(!open)}>{t('delay.title')}</button>
       {open && q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
-      {open && q.isError && <p className="text-mute">{t('delay.error')}</p>}
+      {open && q.isError && <p role="alert" className="text-mute">{t('delay.error')}</p>}
       {open && d && d.later_tasks.length === 0 && rel === 0 && <p className="text-mute" data-testid="task-delay-empty">{t('delay.empty')}</p>}
       {open && d && d.later_tasks.length > 0 && (
         <div data-testid="task-delay-later"><div className="text-mute">{t('delay.later', { count: d.later_tasks.length })}</div>

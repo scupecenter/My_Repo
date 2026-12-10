@@ -17,11 +17,11 @@ export function LinkImpact({ registerKey, entityId }: { registerKey: string; ent
     <section aria-labelledby="rs-impact" data-testid="reg-section-impact" className="space-y-2 text-sm">
       <h3 id="rs-impact" className="font-semibold">{t('impact.title')}</h3>
       <div className="flex gap-2">
-        <button type="button" className="btn" data-testid="impact-from" onClick={() => setDir('from')}>{t('impact.from')}</button>
-        <button type="button" className="btn" data-testid="impact-to" onClick={() => setDir('to')}>{t('impact.to')}</button>
+        <button type="button" className="btn" data-testid="impact-from" aria-pressed={dir === 'from'} onClick={() => setDir('from')}>{t('impact.from')}</button>
+        <button type="button" className="btn" data-testid="impact-to" aria-pressed={dir === 'to'} onClick={() => setDir('to')}>{t('impact.to')}</button>
       </div>
       {dir && q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
-      {dir && q.isError && <p className="text-mute">{t('impact.error')}</p>}
+      {dir && q.isError && <p role="alert" className="text-mute">{t('impact.error')}</p>}
       {d && (
         <div data-testid="impact-result">
           {d.nodes.length === 0 ? <p className="text-mute" data-testid="impact-empty">{t('impact.empty')}</p> : (
