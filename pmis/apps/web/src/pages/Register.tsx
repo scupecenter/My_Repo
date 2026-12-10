@@ -57,6 +57,8 @@ import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
 import { IssueStoppedPanel } from "@/components/IssueStoppedPanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
+import { FieldHistory } from "@/components/logs/FieldHistory";
+import { useExtra } from "@/lib/uiExtras";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
@@ -74,6 +76,8 @@ import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
+import { BulkLinkDialog, commonSiteId } from "@/components/BulkLinkDialog";
+import { useRegisterLinks } from "@/api/p4c";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
@@ -138,7 +142,7 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "tlp", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
@@ -149,6 +153,7 @@ type RegisterView = RecordFilters & {
   chm?: string;
   chk?: string;
   tl?: string;
+  tlp?: string;
   pvr?: string;
   pvc?: string;
   pvm?: string;
@@ -211,6 +216,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     record_type: sp.get("record_type") ?? "",
     triage: sp.get("triage") ?? "",
   };
+  // 1198 (LH-7): the sort by a stored roll-up lives in the URL too (`sort=rollup:<code>`, a leading "-" is descending); the server refuses any other value
+  const rollupSort = /^-?rollup:[a-z][a-z0-9_]{1,40}$/.test(sp.get("sort") ?? "") ? (sp.get("sort") as string) : "";
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
   const adv = sp.get("adv") ?? "";
   const advTree = decodeFilter(adv);
@@ -287,6 +294,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...f,
     record_type: tab,
     ...(adv ? { filter: adv } : {}),
+    ...(rollupSort ? { sort: rollupSort } : {}),
   });
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
@@ -333,6 +341,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : null;
   // The catalogue only lists fields the caller may see, so a permission-hidden field never becomes a column (plan G1).
   const fieldCols = def.fields.filter((x) => x.in_list);
+  // 1198 (LH-7): the stored roll-ups of this register the caller may read (the server leaves a withheld one out), shown as columns `r:<code>`
+  const rollupCols = def.rollups ?? [];
   const defs: ColDef[] = [
     ROWNO_COL,
     { id: "site", w: 100, min: 70, pinned: true },
@@ -345,6 +355,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       max: 320,
       off: i >= 4,
     })),
+    ...rollupCols.map((c) => ({ id: `r:${c.code}`, w: 130, min: 70, max: 260, off: true })),
     { id: "state", w: 130, min: 90 },
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
@@ -412,10 +423,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     cid.startsWith("f:")
       ? fieldCols.find((x) => `f:${x.code}` === cid)
       : undefined;
+  const histOn = useExtra("cell_history"); // R3-37: per-person switch, off by default
   const label = (id: string) => {
     const fc = fieldCols.find((c) => `f:${c.code}` === id);
+    const rc = rollupCols.find((c) => `r:${c.code}` === id);
     return fc
       ? fieldLabel(fc, i18n.language)
+      : rc
+      ? (i18n.language.startsWith("ar") ? rc.name_ar ?? rc.name_en : rc.name_en)
       : t(
           {
             rowno: "tstd.rowno",
@@ -467,6 +482,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
+  const [bulkLink, setBulkLink] = useState(false); // L-A5
+  const declaredLinks = useRegisterLinks(key).data ?? [];
   const [frOpen, setFrOpen] = useState(false); // N-058
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
@@ -580,14 +597,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     toast(t("registers.bulk_result", { done, refused: notDone.length }));
     if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulkSet(false);
+    setBulkLink(false);
+  };
+  // the roll-up value of a row as text ("" when there is none or the caller may not read it: the server sends `withheld`)
+  const rollupText = (r: (typeof items)[number], code: string) => {
+    const x = (r.derived as Record<string, { value?: unknown; withheld?: boolean } | undefined> | undefined)?.[code];
+    return x && !x.withheld && x.value != null ? String(x.value) : "";
   };
   // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
   const exportPicked = () => {
     const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language))];
+    const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language)), ...rollupCols.map((c) => label(`r:${c.code}`))];
     const lines = real
       .filter((r) => picked.has(r.id))
-      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t))].map(q).join(","));
+      .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t)), ...rollupCols.map((c) => rollupText(r, c.code))].map(q).join(","));
     const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -701,6 +724,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   // The text each cell shows, for sizing the columns to their content (null = not measurable here, e.g. the people chips of the ball column).
   const fitText = (id: string, r: (typeof items)[number]): FitSample | null => {
+    if (id.startsWith("r:")) return rollupText(r, id.slice(2)) || null;
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       const txt = c ? showValue(c, r.data[c.code], i18n.language, t) : "";
@@ -744,6 +768,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
   const cell = (id: string, r: (typeof items)[number]) => {
+    if (id.startsWith("r:")) {
+      const txt = rollupText(r, id.slice(2));
+      return txt ? <span className="mono" data-testid={`reg-rollup-${r.id}-${id.slice(2)}`}>{txt}</span> : <Empty />;
+    }
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       if (!c) return <Empty />;
@@ -811,6 +839,23 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         <p className="mb-3 text-mute" data-testid="register-owner-note">
           {t(OWNER_NOTE[key])}
         </p>
+      )}
+      {rollupCols.length > 0 && (
+        <label className="flex items-center gap-2 text-sm" data-testid="register-rollup-sort-wrap">
+          <span className="text-mute">{t("registers.rollup_sort")}</span>
+          <select
+            className="input w-auto py-1"
+            data-testid="register-rollup-sort"
+            value={rollupSort}
+            onChange={(e) => setParams({ sort: e.target.value })}
+          >
+            <option value="">{t("registers.rollup_sort_none")}</option>
+            {rollupCols.flatMap((c) => [
+              <option key={`a${c.code}`} value={`rollup:${c.code}`}>{label(`r:${c.code}`)} ↑</option>,
+              <option key={`d${c.code}`} value={`-rollup:${c.code}`}>{label(`r:${c.code}`)} ↓</option>,
+            ])}
+          </select>
+        </label>
       )}
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
       <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
@@ -882,6 +927,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
                 tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
+                tlp: layout === "timeline" ? (sp.get("tlp") ?? "") : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -1024,6 +1070,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 ...tbl.cols
                   .filter((c) => c.id.startsWith("f:"))
                   .map((c) => c.id.slice(2)),
+                ...tbl.cols.filter((c) => c.id.startsWith("r:")).map((c) => `rollup:${c.id.slice(2)}`),
               ]}
             />
         }
@@ -1359,7 +1406,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               />
               <div
                 data-testid="register-list"
-                role="list"
+                role={items.length ? "list" : undefined}
                 style={{ minWidth: W }}
               >
                 {items.map((r, i) => {
@@ -1422,7 +1469,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
-                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
+                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
+                              <span className="group flex min-w-0 items-center gap-1"><span className="min-w-0 flex-1">{cell(c.id, r)}</span>
+                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
+                            ) : cell(c.id, r)}
                           </div>
                         );
                       })}
@@ -1485,6 +1535,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.void_selected")}
             </button>
+            {declaredLinks.length > 0 && (
+              <button type="button" className="btn" data-testid="register-bulk-link" onClick={() => setBulkLink(true)}>
+                {t("registers.bulk_link")}
+              </button>
+            )}
             <button
               type="button"
               className="btn"
@@ -1546,6 +1601,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               {t("table.copy_codes")}
             </button>
           </BulkBar>
+          <BulkLinkDialog
+            key={bulkLink ? "link-open" : "link-closed"}
+            open={bulkLink}
+            registerKey={key}
+            count={picked.size}
+            siteId={commonSiteId(real.filter((x) => picked.has(x.id)))}
+            links={declaredLinks.filter((l) => def.fields.some((f) => f.code === l.field && !f.read_only))}
+            fields={def.fields}
+            onClose={() => setBulkLink(false)}
+            onApply={(c, v) => void runBulkSet(c, v)}
+          />
           <BulkSetFieldDialog
             key={bulkSet ? "open" : "closed"}
             open={bulkSet}
@@ -1612,7 +1678,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   const key = registerKey ?? params.key ?? "";
   const defs = useRegisterDefs();
   if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
+  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (
@@ -1637,7 +1703,7 @@ export function RegisterRecordPage() {
   const { key = "", id = "" } = useParams();
   const defs = useRegisterDefs();
   if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
+  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (

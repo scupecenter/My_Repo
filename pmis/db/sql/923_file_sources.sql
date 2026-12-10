@@ -39,8 +39,11 @@ COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files.
 -- the app role reads it (files_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
 -- (admin_save_file_source); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE file_sources FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+-- FORCE locks the owner too: the definer writes (admin_save_file_source) and reads run as pmis_definer, so the owner keeps a full-through policy of its own (0060 shape).
+CREATE POLICY rls_definer ON file_sources FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
   ('document_file',    'Document file',    'ملف مستند',   'document_files',    'id', 'document', 'slot_id',  'storage_key', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_at', 't.withdrawn_at IS NULL AND t.is_current',        'sites',       10),
