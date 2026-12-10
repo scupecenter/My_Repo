@@ -28250,6 +28250,12 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
+        ContractorRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: string;
+        };
         ContractorMergePreview: {
             ok: boolean;
             keep?: components["schemas"]["ContractorRef"];

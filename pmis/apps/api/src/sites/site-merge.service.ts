@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
+import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
@@ -31,7 +32,7 @@ function queryResolutions(raw: string | undefined): z.infer<typeof resolutions> 
  */
 @Injectable()
 export class SiteMergeService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT site_merge`;
