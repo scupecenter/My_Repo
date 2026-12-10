@@ -83,6 +83,9 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON calendar_sync_apps, calendar_sync_accounts, calendar_sync_links, calendar_external_events FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON calendar_sync_apps, calendar_sync_accounts, calendar_sync_links, calendar_external_events FROM sham_app;
     -- Definer-only: no table privilege for the app role (app_grants.sql repeats the REVOKE on every deploy); the API reads through the calendar_sync functions.
   END IF;
 END $$;
@@ -251,7 +254,8 @@ END $$;
 CREATE OR REPLACE FUNCTION calendar_sync_job_only() RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF coalesce(current_setting('app.job_name', true), '') <> 'calendar_sync' THEN RAISE EXCEPTION 'calendar sync job only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- grant-gate: signed job context. The sync job is the only caller: app_ctx_get('job_name') reads the signed context (set by app_begin), not a plain session setting a caller could set itself.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN RAISE EXCEPTION 'calendar sync job only' USING ERRCODE = 'insufficient_privilege'; END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION calendar_sync_claim(p_limit integer)
@@ -259,6 +263,7 @@ RETURNS TABLE (o_account_id uuid, o_user_id uuid, o_provider text, o_refresh_enc
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE c jsonb := public.calendar_sync_cfg(); v_poll int;
 BEGIN
+  -- grant-gate: signed job context. calendar_sync_job_only() raises unless the signed context names job calendar_sync.
   PERFORM public.calendar_sync_job_only();
   IF NOT public.calendar_sync_enabled_now() THEN RETURN; END IF;
   v_poll := (c ->> 'poll_minutes')::int;
@@ -303,6 +308,7 @@ CREATE OR REPLACE FUNCTION calendar_sync_apply(p_account uuid, p_calendar text, 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_user uuid; x jsonb; v_ids text[] := ARRAY[]::text[];
 BEGIN
+  -- grant-gate: signed job context. calendar_sync_job_only() raises unless the signed context names job calendar_sync.
   PERFORM public.calendar_sync_job_only();
   SELECT user_id INTO v_user FROM public.calendar_sync_accounts WHERE id = p_account;
   IF v_user IS NULL THEN RETURN; END IF;
