@@ -51522,6 +51522,8 @@ export interface operations {
                 /** @description 0.15.539. */
                 media_kind?: "photo" | "panorama" | "drone";
                 q?: string;
+                /** @description JSON of the filter tree (`FilterTree`). */
+                filter?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -61359,7 +61361,10 @@ export interface operations {
     };
     listLibraryForms: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description JSON of the filter tree (`FilterTree`). */
+                filter?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
