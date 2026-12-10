@@ -34,7 +34,8 @@ describe("goals (contract 0.15.160)", () => {
     expect(cur.body.goals).toEqual([]);
     const metrics = (cur.body.catalogue.metrics as { code: string }[]).map((m) => m.code);
     expect(metrics).toContain("MS6");
-    expect(cur.body.catalogue.regions).toHaveLength(7);
+    // region 8 is a transient test region (plan-freezes, matrix-simulate, order-lines): not seed data, so not asserted
+    expect((cur.body.catalogue.regions as { id: number }[]).filter((r) => r.id !== 8)).toHaveLength(7);
     const etag = cur.headers.etag as string;
 
     // the dashboard card is in the card catalogue of Settings, Screens, Dashboard

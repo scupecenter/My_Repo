@@ -55,6 +55,11 @@ export function WarehouseStockCard() {
                 {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
               </span>
             ))}
+            {q.data.totals.stock_value !== undefined && (
+              <span className="chip border border-line" title={t("dash.stock.hint_stock_value")} data-testid="dash-stock-total-stock_value">
+                {t("dash.stock.col_stock_value")} <b className="ms-1 tnum">{q.data.totals.stock_value === null ? "—" : num(q.data.totals.stock_value)}</b>
+              </span>
+            )}
           </div>
           <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
             <table className="w-full text-sm" data-testid="dash-stock-table">
@@ -64,6 +69,7 @@ export function WarehouseStockCard() {
                   {(["received", "issued", "returned", "on_hand", "available"] as const).map((k) => (
                     <th key={k} className="px-2 text-end font-medium" title={t(`dash.stock.hint_${k}`)}>{t(`dash.stock.col_${k}`)}</th>
                   ))}
+                  {q.data.totals.stock_value !== undefined && <th className="px-2 text-end font-medium" title={t("dash.stock.hint_stock_value")}>{t("dash.stock.col_stock_value")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -79,10 +85,11 @@ export function WarehouseStockCard() {
                       <td className="px-2 text-end tnum">{num(g.returned)}</td>
                       <td className="px-2 text-end tnum">{num(g.on_hand)}</td>
                       <td className="px-2 text-end tnum">{num(g.available)}</td>
+                      {q.data.totals.stock_value !== undefined && <td className="px-2 text-end tnum" data-testid={`dash-stock-value-${i}`}>{g.stock_value === null || g.stock_value === undefined ? "—" : num(g.stock_value)}</td>}
                     </tr>
                     {open === g.group && (
                       <tr data-testid={`dash-stock-regions-${i}`}>
-                        <td colSpan={6} className="pb-2 ps-4 text-xs text-mute">
+                        <td colSpan={q.data.totals.stock_value !== undefined ? 7 : 6} className="pb-2 ps-4 text-xs text-mute">
                           {g.by_region.length === 0
                             ? t("dash.stock.no_regions")
                             : g.by_region.map((r) => `${regionName(r.region_id)}: ${t("dash.stock.col_issued")} ${num(r.issued)}, ${t("dash.stock.col_returned")} ${num(r.returned)}`).join(" · ")}
