@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, API, beginAs, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 import { RateLimiter } from '../src/auth/rate-limiter';
 
 /** FT-14 (migration 4263): GitHub integration, inbound only — PR/CI webhooks linked to tasks and records by reference. */
@@ -186,15 +186,16 @@ describe('github inbound (4263)', () => {
 
   it('a delivery that was recorded but not processed is handled again on redelivery; a processed one is a duplicate', async () => {
     const repoId = (await db.query(`SELECT id FROM github_repos WHERE full_name = $1`, [REPO])).rows[0].id as string;
-    // The writers need the verified webhook context (9398); the superuser test session names it with the plain setting (legacy path).
-    await db.query(`SELECT set_config('app.job_name', 'github_webhook', false)`);
+    // The writers need the verified webhook context (9398): a real signed job context (app_begin), since the plain setting no longer opens them.
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'github_webhook' });
     const seen = async (d: string) => (await db.query(`SELECT github_event_seen($1, $2::uuid, 'pull_request', 'opened', 1) AS s`, [d, repoId])).rows[0].s as boolean;
     expect(await seen('retry-delivery-1')).toBe(false);
     await db.query(`SELECT github_event_mark('retry-delivery-1', false, 'error: boom')`);
     expect(await seen('retry-delivery-1')).toBe(false);
     await db.query(`SELECT github_event_mark('retry-delivery-1', true, 'ok')`);
     expect(await seen('retry-delivery-1')).toBe(true);
-    await db.query(`SELECT set_config('app.job_name', '', false)`);
+    await db.query('ROLLBACK');
   });
 
   it('a repository with links cannot be deleted; one without links can', async () => {
