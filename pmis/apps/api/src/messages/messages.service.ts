@@ -31,7 +31,7 @@ function sniffMessageFile(buffer: Buffer, fileName: string): ReturnType<typeof s
   if (buffer.subarray(0, 64 * 1024).includes(0)) return sn;
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-    return { ok: true, ext: 'txt', mime: 'text/plain' };
+    return { ok: true, ext: 'txt', mime: 'text/plain', image: false, video: false };
   } catch {
     return sn;
   }
