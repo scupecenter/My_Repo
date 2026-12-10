@@ -1,4 +1,15 @@
 {
+  "mobile": {
+    "bar": "Main places",
+    "more": "More",
+    "banner_label": "Install the app",
+    "banner_install": "Add this app to your home screen for quicker access.",
+    "banner_hint": "For quicker access, add this page to your home screen from your browser menu.",
+    "install": "Install",
+    "banner_dismiss": "Dismiss the banner",
+    "replay": "Replay the tour",
+    "replay_hint": "Shows the short first-use tour again"
+  },
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",
@@ -5375,6 +5386,8 @@
     "preview_note": "What you see now is a preview. Apply saves it to your account; Revert returns to the saved appearance.",
     "org_default": "Organization default ({{name}})",
     "dim": {
+      "first_use_tour": "First-use tour",
+      "app_banner": "App banner (small screens)",
       "density": "Density",
       "font_scale": "Type size",
       "radius": "Corners",
@@ -5389,6 +5402,14 @@
       "settings_mode": "Settings mode"
     },
     "opt": {
+      "first_use_tour": {
+        "auto": "Open once by itself",
+        "manual": "Only when I replay it"
+      },
+      "app_banner": {
+        "show": "Show",
+        "hide": "Hide"
+      },
       "density": {
         "comfortable": "Comfortable",
         "standard": "Standard",
