@@ -62,9 +62,11 @@ CREATE INDEX IF NOT EXISTS automation_runs_recipe ON public.automation_runs (rec
 ALTER TABLE public.automation_recipes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_recipes FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_seed_write ON public.automation_recipes FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_definer ON public.automation_recipes FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 ALTER TABLE public.automation_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_runs FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_seed_write ON public.automation_runs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_definer ON public.automation_runs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
 -- The shared shape check for a recipe object (the save door and the preview use it). Returns the errors array, empty when the recipe is valid.
 CREATE OR REPLACE FUNCTION public.automation_recipe_check(p_recipe jsonb) RETURNS jsonb
@@ -442,6 +444,7 @@ END $$;
 ALTER TABLE public.automation_recipes OWNER TO pmis_definer;
 ALTER TABLE public.automation_runs OWNER TO pmis_definer;
 REVOKE ALL ON public.automation_recipes, public.automation_runs FROM PUBLIC;
+GRANT SELECT, UPDATE ON public.automation_recipes TO pmis_reset_owner;
 GRANT SELECT ON public.automation_recipes, public.automation_runs TO pmis_definer;
 GRANT SELECT, INSERT ON public.automation_runs TO pmis_definer;
 GRANT SELECT, INSERT ON public.notifications TO pmis_definer;

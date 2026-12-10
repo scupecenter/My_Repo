@@ -53,6 +53,8 @@ BEGIN
     CHECK (trigger_event IN ('record_created', 'record_updated', 'field_changed', 'status_entered', 'scheduled', 'date_reached', 'record_idle', 'weekly_status_missing'));
 END $$;
 
+GRANT SELECT, DELETE ON public.automation_runs TO pmis_reset_owner;
+
 -- The operator sets of the saved-view grammar, by field type (filter-compiler.ts OPERATORS).
 CREATE OR REPLACE FUNCTION public.automation_condition_ops(p_type text) RETURNS text[]
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
