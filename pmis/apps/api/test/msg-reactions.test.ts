@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// Reactions (migration 8067, contract 0.15.9861; design docs/spec/connect-reactions.md): emoji reactions in Connect behind the
+// Reactions (migration 8067, contract 0.15.8067; design docs/spec/connect-reactions.md): emoji reactions in Connect behind the
 // messaging.reactions switch - react/unreact doors, one emoji per person (replacing), the emoji set and reactor cap, the author
 // notification (skipped on mute), tombstone and archived-channel refusals, and the guarded settings door. OFF by default.
 // Stacked on the M1/M2 + FT-10 chain (2100/2110/4256/8056).

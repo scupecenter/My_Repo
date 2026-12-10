@@ -22,8 +22,8 @@ info:
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
-    - 0.15.9861 (2026-12-10): emoji reactions in Connect (migration 8067, mirror `db/sql/8067_msg_reactions.sql`; spec `docs/spec/connect-reactions.md`). Additive and OFF by default: the guarded setting `messaging.reactions` (Settings > Connect > Reactions) turns it on; while off, no reaction can be added and the thread read carries none. New: `POST /messages/{message_id}/reactions` (`reactToMessage`, x-db-path `msg_react`: a participant of the thread while the module is on, the emoji from the allowed set, one emoji per person per message - a different one replaces, the same one is a no-op; an archived channel and a tombstoned message refuse; the per-message reactor cap refuses; the author is notified in-app unless they muted the thread or `notify_author` is off) and `DELETE /messages/{message_id}/reactions` (`removeMyReaction`, x-db-path `msg_unreact`: removes my reaction, always allowed for a participant, idempotent). `GET /messages/reactions/features` (`getReactionsFeatures`: the switch and the emoji set for the composer) and `GET`/`PUT /settings/messaging-reactions` (`getMessagingReactionsSettings`/`setMessagingReactionsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_reactions_update`; the PUT merges the sent keys). `MessageItem` gains `reactions` (`MessageReactionSummary`: emoji, count, mine, the reacting users; only while the module is on; a tombstone carries none). New table `message_reactions` (participant-only RLS, written only through the doors). `NotificationKind` gains `message_reaction` (in-app only). No new permission key, role or grant.
-    - 0.15.9863 (2026-12-10): chat search in Connect (migration 8068, mirror `db/sql/8068_msg_search.sql`; spec `docs/spec/connect-search.md`). Additive and OFF by default: the guarded setting `connect.features.search` (Settings > Connect > Search) turns it on; while off, the search boxes do not show and the door refuses. `GET /messages/search` (`searchMessages`, x-db-path `msg_search_json`) is REBUILT on the door (breaking shape change: `{ hits, next_cursor, fuzzy }` replaces `{ items }`): participation first (the caller's own threads only), the Arabic-aware folding of the global search (`search_norm`, 0099), an exact pass first and the trigram word-similarity pass as the typo-tolerant fallback marked `fuzzy`, highlight `ranges` on each hit (offsets into the raw body), filters that compose (`thread_id`, `from_user_id`, `date_from`, `date_to`, `has` = attachment/link/voice - an unknown filter key is a 422), keyset cursor paging (`max_results` bounds the page). Tombstoned messages never match; only the current text matches (old versions are history). New: `GET /messages/search/features` (`getConnectSearchFeatures`: the switch and the paging options for the boxes) and `GET`/`PUT /settings/connect-search` (`getConnectSearchSettings`/`setConnectSearchSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_search_update`; the PUT merges the sent keys). No new table (the door reads the existing store under participation), no new permission key, role or grant.
+    - 0.15.8067 (2026-12-10): emoji reactions in Connect (migration 8067, mirror `db/sql/8067_msg_reactions.sql`; spec `docs/spec/connect-reactions.md`). Additive and OFF by default: the guarded setting `messaging.reactions` (Settings > Connect > Reactions) turns it on; while off, no reaction can be added and the thread read carries none. New: `POST /messages/{message_id}/reactions` (`reactToMessage`, x-db-path `msg_react`: a participant of the thread while the module is on, the emoji from the allowed set, one emoji per person per message - a different one replaces, the same one is a no-op; an archived channel and a tombstoned message refuse; the per-message reactor cap refuses; the author is notified in-app unless they muted the thread or `notify_author` is off) and `DELETE /messages/{message_id}/reactions` (`removeMyReaction`, x-db-path `msg_unreact`: removes my reaction, always allowed for a participant, idempotent). `GET /messages/reactions/features` (`getReactionsFeatures`: the switch and the emoji set for the composer) and `GET`/`PUT /settings/messaging-reactions` (`getMessagingReactionsSettings`/`setMessagingReactionsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_reactions_update`; the PUT merges the sent keys). `MessageItem` gains `reactions` (`MessageReactionSummary`: emoji, count, mine, the reacting users; only while the module is on; a tombstone carries none). New table `message_reactions` (participant-only RLS, written only through the doors). `NotificationKind` gains `message_reaction` (in-app only). No new permission key, role or grant.
+    - 0.15.8068 (2026-12-10): chat search in Connect (migration 8068, mirror `db/sql/8068_msg_search.sql`; spec `docs/spec/connect-search.md`). Additive and OFF by default: the guarded setting `connect.features.search` (Settings > Connect > Search) turns it on; while off, the search boxes do not show and the door refuses. `GET /messages/search` (`searchMessages`, x-db-path `msg_search_json`) is REBUILT on the door (breaking shape change: `{ hits, next_cursor, fuzzy }` replaces `{ items }`): participation first (the caller's own threads only), the Arabic-aware folding of the global search (`search_norm`, 0099), an exact pass first and the trigram word-similarity pass as the typo-tolerant fallback marked `fuzzy`, highlight `ranges` on each hit (offsets into the raw body), filters that compose (`thread_id`, `from_user_id`, `date_from`, `date_to`, `has` = attachment/link/voice - an unknown filter key is a 422), keyset cursor paging (`max_results` bounds the page). Tombstoned messages never match; only the current text matches (old versions are history). New: `GET /messages/search/features` (`getConnectSearchFeatures`: the switch and the paging options for the boxes) and `GET`/`PUT /settings/connect-search` (`getConnectSearchSettings`/`setConnectSearchSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_search_update`; the PUT merges the sent keys). No new table (the door reads the existing store under participation), no new permission key, role or grant.
     - 0.15.4256 (2026-12-05): FT-10, @mentions and file attachments in Connect Chat (migration 4256, mirror `db/sql/4256_chat_mentions_attachments.sql`; plan `docs/plans/2026-12-05-ft10-chat-mentions-attachments.md`). Additive. A message carries `mention_user_ids` (at most 20) and `attachment_ids` (at most 10) on start and reply: `@1234` employee-ID tokens in the body plus explicit ids resolve through the comment mention machinery to the thread's participants only, are stored on the message row, and notify each mentioned participant with the existing kind `mention` and a link to the thread. Files upload first (`POST /messages/attachments` staged, or `POST /messages/threads/{thread_id}/attachments` for a thread) through the object store — clamd scan before storing, magic-bytes sniff, 25 MB per file — and are linked to the message atomically inside `msg_start` / `msg_reply`; `GET /messages/threads/{thread_id}/attachments/{attachment_id}` downloads a linked file for participants. Messages stay append-only; the old `msg_start` / `msg_reply` signatures stay as wrappers. Voice notes are NOT built here: open PR #2003 already covers them. New table `message_attachments` (participant-only RLS).
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
     - 0.15.4216 (2026-12-05, G10): generic ready notices (migration 4216, mirror `db/sql/4216_ready_notify_generic.sql`). Additive. New `GET`/`PUT /settings/ready-notify` (the setting `registers.ready_notify`: source register, optional field condition, target register; If-Match, reason, audited). The hard-coded Procurement-HLC notice is the seeded first rule (on); proposals for warehouse, quality, dismantle and issues are seeded off. The notices go to the Matrix entry holders of the target register with the kind `register_assigned`; no new trigger, table, grant, role or permission. Five derive rules for invoices, meetings and contract_boq are proposed and seeded off.
@@ -2693,7 +2693,7 @@ paths:
       tags: [messages]
       operationId: searchMessages
       summary: Chat search over the messages of my threads (door-backed)
-      description: '0.15.9863. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.'
+      description: '0.15.8068. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.'
       x-db-path: msg_search_json
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 1 } }
@@ -2718,7 +2718,7 @@ paths:
       tags: [messages]
       operationId: getConnectSearchFeatures
       summary: The chat search switch and paging options
-      description: '0.15.9863. Any signed-in user reads it; while `enabled` is false the search boxes do not show.'
+      description: '0.15.8068. Any signed-in user reads it; while `enabled` is false the search boxes do not show.'
       x-db-path: connect_search
       responses:
         '200':
@@ -2850,7 +2850,7 @@ paths:
       tags: [messages]
       operationId: getReactionsFeatures
       summary: The reactions switch and the emoji set
-      description: '0.15.9861. Any signed-in user reads it.'
+      description: '0.15.8067. Any signed-in user reads it.'
       x-db-path: messaging_reactions
       responses:
         '200':
@@ -2866,7 +2866,7 @@ paths:
       tags: [messages]
       operationId: reactToMessage
       summary: React to a message
-      description: '0.15.9861. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.'
+      description: '0.15.8067. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.'
       x-db-path: msg_react
       requestBody:
         required: true
@@ -2892,7 +2892,7 @@ paths:
       tags: [messages]
       operationId: removeMyReaction
       summary: Remove my reaction from a message
-      description: '0.15.9861. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).'
+      description: '0.15.8067. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).'
       x-db-path: msg_unreact
       responses:
         '200':
@@ -2908,7 +2908,7 @@ paths:
       tags: [settings]
       operationId: getMessagingReactionsSettings
       summary: The reactions switches (Settings > Connect > Reactions)
-      description: '0.15.9861. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      description: '0.15.8067. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
       x-db-path: messaging_reactions_state
       responses:
         '200':
@@ -2921,7 +2921,7 @@ paths:
       tags: [settings]
       operationId: setMessagingReactionsSettings
       summary: Change the reactions switches
-      description: '0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.'
+      description: '0.15.8067. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.'
       x-db-path: admin_set_messaging_reactions
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -2952,7 +2952,7 @@ paths:
       tags: [settings]
       operationId: getConnectSearchSettings
       summary: The chat search settings
-      description: '0.15.9863. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      description: '0.15.8068. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
       x-db-path: connect_search_state
       responses:
         '200':
@@ -2965,7 +2965,7 @@ paths:
       tags: [settings]
       operationId: setConnectSearchSettings
       summary: Change the chat search settings
-      description: '0.15.9863. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.'
+      description: '0.15.8068. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.'
       x-db-path: admin_set_connect_search
       parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
@@ -35089,7 +35089,7 @@ components:
         links: { type: array, items: { $ref: '#/components/schemas/MessageLink' }, description: '0.15.8056.' }
         read_by: { type: array, items: { $ref: '#/components/schemas/MessageRead' }, description: '0.15.8056; only when the show_read_state option is on.' }
         mentions: { type: array, description: 'The participants this message mentions, as user refs.', items: { $ref: '#/components/schemas/UserRef' } }
-        reactions: { type: array, description: '0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none.', items: { $ref: '#/components/schemas/MessageReactionSummary' } }
+        reactions: { type: array, description: '0.15.8067; only while the messaging.reactions switch is on; a tombstone carries none.', items: { $ref: '#/components/schemas/MessageReactionSummary' } }
     MessagingFeatures:
       type: object
       additionalProperties: false
@@ -35140,7 +35140,7 @@ components:
     MessageReactionSummary:
       type: object
       required: [emoji, count, mine, users]
-      description: '0.15.9861. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only).'
+      description: '0.15.8067. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only).'
       properties:
         emoji: { type: string }
         count: { type: integer, minimum: 1 }
@@ -35149,7 +35149,7 @@ components:
     ConnectSearch:
       type: object
       additionalProperties: false
-      description: '0.15.9863. The guarded setting `connect.features.search` (Settings > Connect > Search). Off by default. Every key optional in a write (merged); all present in a read.'
+      description: '0.15.8068. The guarded setting `connect.features.search` (Settings > Connect > Search). Off by default. Every key optional in a write (merged); all present in a read.'
       properties:
         enabled: { type: boolean }
         fuzzy: { type: boolean, description: 'The typo-tolerant trigram second pass.' }
@@ -35169,7 +35169,7 @@ components:
     MessagingReactions:
       type: object
       additionalProperties: false
-      description: '0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read.'
+      description: '0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read.'
       properties:
         enabled: { type: boolean }
         allowed_emojis: { type: array, minItems: 1, maxItems: 40, items: { type: string, minLength: 1, maxLength: 16 } }
@@ -35314,7 +35314,7 @@ components:
     MessageSearchHit:
       type: object
       required: [message_id, thread_id, thread_subject, author, created_at, body, ranges, fuzzy, has_attachment, has_link, has_voice]
-      description: '0.15.9863. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass.'
+      description: '0.15.8068. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass.'
       properties:
         message_id: { type: string, format: uuid }
         thread_id: { type: string, format: uuid }
@@ -35330,7 +35330,7 @@ components:
     MessageSearchPage:
       type: object
       required: [hits, next_cursor, fuzzy]
-      description: '0.15.9863. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass.'
+      description: '0.15.8068. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass.'
       properties:
         hits: { type: array, items: { $ref: '#/components/schemas/MessageSearchHit' } }
         next_cursor: { type: [string, 'null'] }
