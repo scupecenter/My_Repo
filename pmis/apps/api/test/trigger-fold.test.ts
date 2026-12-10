@@ -37,9 +37,9 @@ describe('register_records trigger fold (1369)', () => {
     const p4b = await trig('z_p4b_contractors_on_approved');
     expect(p4b[0]!.def).toMatch(/AFTER UPDATE OF state/);
     expect(p4b[0]!.def).toContain(`'approved'`);
-    // 4216: the HLC notice text moved into the generic ready-notice applier; the contractors host calls it for every other register.
+    // 4216: the Optical fiber notice text moved into the generic ready-notice applier; the contractors host calls it for every other register.
     expect(await src('p4b_contractors_on_approved')).toContain('reg_ready_notify_apply');
-    expect(await src('reg_ready_notify_apply')).toContain('Procurement approved: HLC execution data can be entered');
+    expect(await src('reg_ready_notify_apply')).toContain('Procurement approved: Optical fiber execution data can be entered');
   });
 
   it('keeps the hosts as definer functions, with the owner they had', async () => {

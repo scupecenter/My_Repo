@@ -11440,7 +11440,7 @@ export interface paths {
         /**
          * Who is told when an approved record lets the next register start (0.15.4997)
          * @description 0.15.4997. The setting `registers.ready_notify`: each rule names a source register, an optional condition on one field of the source record, and the target register whose
-         *     entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope HLC to HLC (on, as before) and proposals for warehouse, quality,
+         *     entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope Optical fiber to Optical fiber (on, as before) and proposals for warehouse, quality,
          *     dismantle and issues (off). Reading needs the Settings screen. `registers` lists the registers and fields a rule may name.
          */
         get: operations["getReadyNotify"];
@@ -30792,12 +30792,13 @@ export interface components {
             /** @description Another register; its entry holders (Matrix) are told. */
             target_register: string;
             /** @enum {string} */
-            message_key: "hlc_ready" | "generic";
+            /** @description 0.15.9898: `hlc_ready` is the deprecated alias of `generic`; both are accepted, `generic` is stored. */
+            message_key: "generic" | "hlc_ready";
         };
         ReadyNotifyInput: {
             rules: components["schemas"]["ReadyNotifyRule"][];
         };
-        /** @description 0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off). */
+        /** @description 0.15.4997. Seed: Procurement scope Optical fiber to Optical fiber (on); warehouse, quality, dismantle and issues proposed (off). */
         ReadyNotify: components["schemas"]["ReadyNotifyInput"] & {
             version: number;
             /** Format: date-time */

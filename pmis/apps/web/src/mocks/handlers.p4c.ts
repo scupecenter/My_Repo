@@ -40,7 +40,7 @@ const deriveJson = () => {
 };
 
 const readySeed = () => ({ version: 0, rules: [
-  { key: 'procurement_hlc_ready', enabled: true, source_register: 'procurement', when: { field: 'scope', equals: 'HLC' }, target_register: 'hlc', message_key: 'hlc_ready' },
+  { key: 'procurement_optical_fiber_ready', enabled: true, source_register: 'procurement', when: { field: 'scope', equals: 'Optical fiber' }, target_register: 'optical_fiber', message_key: 'generic' },
   { key: 'procurement_warehouse_ready', enabled: false, source_register: 'procurement', when: null, target_register: 'warehouse', message_key: 'generic' },
 ] as Record<string, unknown>[] });
 const readyCfg = () => ((db().cfg as { readyNotify?: ReturnType<typeof readySeed> }).readyNotify ??= readySeed());
