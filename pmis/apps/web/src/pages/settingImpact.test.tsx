@@ -38,6 +38,7 @@ describe('Affected-preview before saving a setting', () => {
     await u.click(screen.getByTestId('wip-save'));
     expect(await screen.findByTestId('impact-wip')).toBeInTheDocument();
     expect(screen.getByTestId('impact-wip-summary')).toBeInTheDocument();
+    expect(screen.getByTestId('impact-wip')).toHaveAttribute('aria-live', 'polite');
     expect(await screen.findByTestId('impact-wip-columns')).toBeInTheDocument();
   });
 
