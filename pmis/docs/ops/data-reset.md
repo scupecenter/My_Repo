@@ -407,6 +407,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_activities | KEEP | Weights per activity. |
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
+| entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| file_sources | KEEP | The catalogue of file sources behind the Files of a record (0923): configuration. |
+| link_types | KEEP | The catalogue of link types between records (0922): configuration. |
+| record_links | KEEP | Links between records (0922). Not part of the reset plan, so kept; dangling ends are tolerated by the related panel. |
+| record_locks | KEEP | Record edit locks (1116): short-lived, written by definer functions only. |
+| record_column_locks | KEEP | Column locks of a record (1117): written by definer functions only. |
+| entity_features | KEEP | The entity features catalogue (0924): configuration. |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
