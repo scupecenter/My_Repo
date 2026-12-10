@@ -104,7 +104,6 @@ export function WeatherPanel({ sites, onOpen }: { sites: { id: string; site_code
           ))}
         </ul>
       )}
-      {rows.length > 60 && <p className="mt-1 text-xs text-mute">{t("weather.more", { n: rows.length - 60 })}</p>}
     </section>
   );
 }

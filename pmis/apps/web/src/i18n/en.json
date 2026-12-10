@@ -7235,7 +7235,6 @@
     "panel_title": "Weather risk",
     "panel_count": "{{risk}} of {{covered}} sites with a forecast cross a limit",
     "all_clear": "No site crosses a rain, wind or heat limit in the next {{days}} days.",
-    "more": "{{n}} more sites not shown.",
     "cond": {
       "clear": "Clear",
       "partly": "Partly cloudy",
