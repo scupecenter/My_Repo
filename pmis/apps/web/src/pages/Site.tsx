@@ -3,6 +3,7 @@ import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelated } from '@/components/EntityRelated';
+import { SiteGraph } from '@/components/SiteGraph';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
 import { SiteCompare } from '@/components/SiteCompare';
@@ -161,6 +162,7 @@ export function Site() {
             <SiteFields site={s} />
           </div>
           <EntityRelated kind="site" id={s.id} />
+          <SiteGraph siteId={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
             {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ['compare', t('siteCompare.tab')], ['lessons', t('knowledge.tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
