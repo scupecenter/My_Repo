@@ -114,10 +114,10 @@ describe('custom registers', () => {
     expect(show.body.is_active).toBe(true);
   });
 
-  it('the limit registers.custom_max is listed with its default of 20', async () => {
+  it('the register count has no limit (9585: registers.custom_max is gone)', async () => {
     const lim = await admin.api.call('get', '/custom-registers');
-    expect(lim.body.limit.max).toBe(20);
+    expect(lim.body.limit.max).toBeNull();
     const ops = await q<{ d: number }>(db, `SELECT (e->>'default')::int AS d FROM jsonb_array_elements(ops_limits_catalogue()) e WHERE e->>'key' = 'registers.custom_max'`);
-    expect(ops[0]!.d).toBe(20);
+    expect(ops).toHaveLength(0);
   });
 });

@@ -102,17 +102,17 @@ describe('PUT /settings/ops-limits', () => {
   it('saves, audits, reads back, and the database functions use the new numbers; leaving a key out resets it', async () => {
     await reset();
     const before = await audits();
-    const r = await put(admin, { values: { 'session.idle_hours': 2, 'session.absolute_hours': 5, 'stepup.seconds': 120, 'import.max_rows': 777 }, reason: REASON }, etag(await read(admin)));
+    const r = await put(admin, { values: { 'session.idle_hours': 2, 'session.absolute_hours': 5, 'stepup.seconds': 120 }, reason: REASON }, etag(await read(admin)));
     expect(r.status).toBe(200);
     const items = Object.fromEntries((r.body.items as { key: string; value: number; is_default: boolean }[]).map((i) => [i.key, i]));
     expect(items['session.idle_hours']).toMatchObject({ value: 2, is_default: false });
-    expect(items['export.max_rows']).toMatchObject({ value: 100000, is_default: true });
+    expect(items['export.max_rows']).toBeUndefined(); // 9585: volume keys are gone from the catalogue
     expect((await q<{ s: number; i: number }>(db, `SELECT ops_limit('stepup.seconds') AS s, ops_limit('session.idle_hours') AS i`))[0]).toEqual({ s: 120, i: 2 });
     const a = await audits();
     expect(a).toHaveLength(before.length + 1);
-    expect(a.at(-1)).toMatchObject({ before: {}, after: { 'session.idle_hours': 2, 'session.absolute_hours': 5, 'stepup.seconds': 120, 'import.max_rows': 777 }, reason: REASON });
+    expect(a.at(-1)).toMatchObject({ before: {}, after: { 'session.idle_hours': 2, 'session.absolute_hours': 5, 'stepup.seconds': 120 }, reason: REASON });
     // the same values again: nothing to change
-    expect((await put(admin, { values: { 'session.idle_hours': 2, 'session.absolute_hours': 5, 'stepup.seconds': 120, 'import.max_rows': 777 }, reason: REASON }, etag(await read(admin)))).status).toBe(409);
+    expect((await put(admin, { values: { 'session.idle_hours': 2, 'session.absolute_hours': 5, 'stepup.seconds': 120 }, reason: REASON }, etag(await read(admin)))).status).toBe(409);
     // a key that is left out goes back to its default
     const back = await put(admin, { values: { 'session.idle_hours': 2 }, reason: REASON }, etag(await read(admin)));
     expect(back.status).toBe(200);

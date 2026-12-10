@@ -115,10 +115,14 @@ describe('X3 mentions on a task', () => {
     expect((await request(app.getHttpServer()).post(`${API}/tasks/${tid}/comments`).send({ body: 'hi' })).status).toBe(401);
     expect((await db.query('SELECT count(*)::int AS n FROM comments WHERE task_id = $1', [tid])).rows[0].n).toBe(0);
     const bad: unknown[] = [
-      { body: '' }, { body: '   ' }, { body: 'x'.repeat(4001) }, { body: 'x', mention_user_ids: Array.from({ length: 21 }, () => '00000000-0000-4000-8000-000000000001') },
+      { body: '' }, { body: '   ' }, { body: 'x'.repeat(4001) },
       { body: 'x', mention_user_ids: ['not-a-uuid'] }, { body: 'x', extra: 1 }, {},
     ];
     for (const body of bad) expect((await a.api.call('post', `/tasks/${tid}/comments`, body)).status, JSON.stringify(body).slice(0, 60)).toBe(422);
+    // 9585: no cap on mentions; 21 ghost ids are dropped like strangers
+    const many = await a.api.call('post', `/tasks/${tid}/comments`, { body: 'x', mention_user_ids: Array.from({ length: 21 }, () => '00000000-0000-4000-8000-000000000001') });
+    expect(many.status).toBe(201);
+    expect(many.body.mentions).toEqual([]);
     // an id that is no user at all is dropped like a stranger
     const ghost = await a.api.call('post', `/tasks/${tid}/comments`, { body: 'x', mention_user_ids: ['00000000-0000-4000-8000-0000000000aa'] });
     expect(ghost.status).toBe(201);
