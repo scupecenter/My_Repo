@@ -74,9 +74,9 @@ describe('the messaging.reactions switch', () => {
     const forA = await readThread(q.aApi, th.id);
     expect(forA.original.reactions).toHaveLength(1);
     expect(forA.original.reactions![0]).toMatchObject({ emoji: '👍', count: 1, mine: false });
-    expect(forA.original.reactions![0].users.map((u) => u.id)).toEqual([q.b.id]);
+    expect(forA.original.reactions![0]!.users.map((u) => u.id)).toEqual([q.b.id]);
     const forB = await readThread(q.bApi, th.id);
-    expect(forB.original.reactions![0].mine).toBe(true);
+    expect(forB.original.reactions![0]!.mine).toBe(true);
     const notes = await notifications(q.a.id);
     expect(notes[0]).toMatchObject({ kind: 'message_reaction', link: `/messages/${th.id}` });
   });
