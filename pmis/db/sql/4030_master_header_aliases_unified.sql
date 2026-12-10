@@ -113,6 +113,6 @@ REVOKE ALL ON FUNCTION mi_stage_open(text, text, bigint, text, jsonb, jsonb, int
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON FUNCTION mi_stage_open(text, text, bigint, text, jsonb, jsonb, integer, text) FROM pmis_app;
+    REVOKE ALL ON FUNCTION mi_stage_open(text, text, bigint, text, jsonb, jsonb, integer, text) FROM sham_app, pmis_app;
   END IF;
 END $$;
