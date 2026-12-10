@@ -35,9 +35,11 @@ INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table,
 
 -- Row-level security (S-13): the catalogue is readable by any signed-in user (the service reads it through
 -- entity_features_json()), so the SELECT policy is open. Writes go only through admin_save_entity_feature()
--- (SECURITY DEFINER, owned by pmis_definer); RLS is deliberately NOT forced, so the definer write path and the
--- seed INSERT in 1980 keep working without a write policy. The seed rows above load before RLS is switched on.
+-- (SECURITY DEFINER, owned by pmis_definer, BYPASSRLS since 0003) and the seed INSERT in 1980 (pmis_reset_owner,
+-- BYPASSRLS since 0146), so FORCE changes nothing a person can do and closes the table-owner hole (9151).
+-- The seed rows above load before RLS is switched on.
 ALTER TABLE entity_features ENABLE ROW LEVEL SECURITY;
+ALTER TABLE entity_features FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON entity_features FOR SELECT USING (true);
 
 CREATE OR REPLACE FUNCTION entity_features_json() RETURNS jsonb
