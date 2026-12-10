@@ -123,11 +123,11 @@ export class ReportContactsService {
         const rows = f.map((x) => `<tr><td>${escapeHtml(x.label_en ?? x.factor)}</td><td>${x.value === null ? 'not enough data' : `${escapeHtml(x.value)} / 100`}</td></tr>`).join('');
         const html = `<style>body{font-family:sans-serif;font-size:11pt}h1{font-size:16pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 8px;text-align:start}th{background:#eee}</style><h1>Performance report: ${escapeHtml(one.name)}</h1><p>As of ${escapeHtml(asOf)}</p><p>Overall score: <b>${one.total === null ? 'not enough data yet' : `${escapeHtml(one.total)} / 100`}</b></p><table><thead><tr><th>Factor</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
         const buffer = await this.pdf.renderHtml(html, { orientation: 'portrait', title: `Performance report ${asOf}` });
-        return { subject: `Performance report: ${one.name}`.slice(0, 200), body: [`Performance report for ${one.name}, as of ${asOf}.`, 'The report is attached as a PDF file.', '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'), file: { filename: 'performance-report.pdf', buffer, source: 'generated' } };
+        return { subject: `Performance report: ${one.name}`.slice(0, 200), body: [`Performance report for ${one.name}, as of ${asOf}.`, 'The report is attached as a PDF file.', '', 'Sent from Sham PMIS.'].join('\n'), file: { filename: 'performance-report.pdf', buffer, source: 'generated' } };
       }
       return withFile({
         subject: `Performance report: ${one.name}`.slice(0, 200),
-        body: [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'),
+        body: [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Sham PMIS.'].join('\n'),
       });
     }
     throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/report', code: 'unknown_report', message: 'Not a report that can be sent.' }] });
