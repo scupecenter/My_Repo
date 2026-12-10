@@ -36,7 +36,16 @@ function ValueMapsEditor({ linkId, rev, current }: { linkId: string; rev: number
   const [rows, setRows] = useState<ValueMapRow[]>(current);
   const [reason, setReason] = useState('');
   const set = (i: number, p: Partial<ValueMapRow>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...p } : r)));
-  const valid = rows.length <= 2000 && rows.every((r) => /^[a-z][a-z0-9_]{0,40}$/.test(r.field_code) && r.from_value && r.to_value && (r.precision === null || (Number.isInteger(r.precision) && r.precision >= 0 && r.precision <= 6)));
+  const seen = new Set<string>();
+  let duplicate = false;
+  for (const r of rows) {
+    const key = JSON.stringify([r.field_code, r.map_kind, r.from_value]);
+    if (seen.has(key)) duplicate = true;
+    seen.add(key);
+  }
+  const valid = rows.length <= 2000 && !duplicate && rows.every((r) => /^[a-z][a-z0-9_]{0,40}$/.test(r.field_code) &&
+    KINDS.includes(r.map_kind) && r.from_value.length > 0 && r.from_value.length <= 200 && r.to_value.length > 0 && r.to_value.length <= 200 &&
+    (r.precision === null || (Number.isInteger(r.precision) && r.precision >= 0 && r.precision <= 6)));
   return (
     <div className="space-y-2" data-testid="mapping-value-maps">
       <p className="text-sm text-mute">{t('integration.vm_hint')}</p>
@@ -59,11 +68,12 @@ function ValueMapsEditor({ linkId, rev, current }: { linkId: string; rev: number
         </table></div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn" data-testid="vm-add" onClick={() => setRows([...rows, { ...emptyRow }])}>{t('integration.vm_add')}</button>
-        <input className="input min-w-0 flex-1" data-testid="vm-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
+        <button type="button" className="btn" data-testid="vm-add" disabled={rows.length >= 2000} onClick={() => setRows([...rows, { ...emptyRow }])}>{t('integration.vm_add')}</button>
+        <input className="input min-w-0 flex-1" data-testid="vm-reason" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
         <button type="button" className="btn btn-accent" data-testid="vm-save" disabled={reason.trim().length < 3 || !valid || save.isPending || JSON.stringify(rows) === JSON.stringify(current)}
           onClick={() => save.mutate({ id: linkId, rev, rows, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('integration.done')); }, onError: (e) => toast(e.message) })}>{t('common.save')}</button>
       </div>
+      {duplicate && <p className="text-xs text-badInk" role="alert">{t('integration.vm_duplicate')}</p>}
       <p className="text-xs text-mute">{t('integration.vm_replace_note')}</p>
     </div>
   );

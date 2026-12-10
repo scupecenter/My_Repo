@@ -506,7 +506,7 @@ export const useValueMaps = (linkId: string) => useQuery({
   queryKey: ['integration', 'value-maps', linkId], enabled: !!linkId,
   queryFn: async () => {
     const result = await api.get<{ rows: ValueMapRow[]; version: number }>(`/settings/integration/links/${linkId}/value-maps`);
-    if (!Array.isArray(result.rows) || !Number.isInteger(result.version)) throw new Error('No current value map version.');
+    if (!Array.isArray(result.rows) || !Number.isInteger(result.version) || result.version < 1) throw new Error('No current value map version.');
     return result;
   },
 });
@@ -515,7 +515,7 @@ export const useValueMaps = (linkId: string) => useQuery({
 export const useSaveValueMaps = () => {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { id: string; rev: number; rows: ValueMapRow[]; reason: string }>({
-    mutationFn: ({ id, rev, rows, reason }) => api.put(`/settings/integration/links/${id}/value-maps`, { body: { rows: rows.map((r, i) => ({ ...r, sort: i })), reason }, version: rev }),
+    mutationFn: ({ id, rev, rows, reason }) => api.put(`/settings/integration/links/${id}/value-maps`, { body: { rows: rows.map(({ field_code, map_kind, from_value, to_value, precision }, sort) => ({ field_code, map_kind, from_value, to_value, precision, sort })), reason }, version: rev }),
     onSuccess: (_result, { id }) => {
       void qc.invalidateQueries({ queryKey: ['integration', 'value-maps', id] });
       void qc.invalidateQueries({ queryKey: ['integration', 'links'] });

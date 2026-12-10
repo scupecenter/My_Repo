@@ -133,4 +133,38 @@ describe('Integration settings', () => {
     expect(await screen.findByText('Current matching settings are not available. No changes can be saved.')).toBeInTheDocument();
     expect(screen.queryByTestId('inbound-save')).not.toBeInTheDocument();
   });
+  it('mapping: a failed authoritative read never shows a replacement editor', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/settings/integration/links/lnk-1/value-maps`, () => HttpResponse.json({}, { status: 404 })));
+    page('/admin/settings/integration/mapping');
+    await screen.findByRole('option', { name: 'Finance ERP' });
+    await userEvent.selectOptions(screen.getByTestId('mapping-link'), 'lnk-1');
+    await screen.findByTestId('state-error-retry');
+    expect(screen.queryByTestId('vm-save')).toBeNull();
+    expect(screen.queryByTestId('vm-add')).toBeNull();
+  });
+
+  it('mapping: duplicates cannot be posted and replacement sends only allowed fields at the read version', async () => {
+    await signIn('pm');
+    const writes: { version: string | null; body: unknown }[] = [];
+    const url = `${API_BASE}/settings/integration/links/lnk-1/value-maps`;
+    const current = { field_code: 'total', map_kind: 'value', from_value: '100', to_value: 'One hundred', precision: null };
+    server.use(http.get(url, () => HttpResponse.json({ rows: [{ ...current, created_at: '2026-12-01' }], version: 13 })),
+      http.put(url, async ({ request }) => { writes.push({ version: request.headers.get('If-Match'), body: await request.json() }); return HttpResponse.json({ rev: 14 }); }));
+    page('/admin/settings/integration/mapping');
+    const u = userEvent.setup();
+    await screen.findByRole('option', { name: 'Finance ERP' });
+    await u.selectOptions(screen.getByTestId('mapping-link'), 'lnk-1');
+    await u.click(await screen.findByTestId('vm-add'));
+    fireEvent.change(screen.getByTestId('vm-field-1'), { target: { value: 'total' } });
+    fireEvent.change(screen.getByTestId('vm-from-1'), { target: { value: '100' } });
+    fireEvent.change(screen.getByTestId('vm-to-1'), { target: { value: 'Different label' } });
+    await u.type(screen.getByTestId('vm-reason'), 'Approved label change');
+    expect(screen.getByTestId('vm-save')).toBeDisabled();
+    expect(writes).toHaveLength(0);
+    fireEvent.change(screen.getByTestId('vm-from-1'), { target: { value: '200' } });
+    await u.click(screen.getByTestId('vm-save'));
+    await waitFor(() => expect(writes).toEqual([{ version: '"13"', body: { reason: 'Approved label change', rows: [{ ...current, sort: 0 }, { ...current, from_value: '200', to_value: 'Different label', sort: 1 }] } }]));
+  });
+
 });

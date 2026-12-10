@@ -13119,6 +13119,7 @@
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
   },
   "integration": {
+    "vm_duplicate": "Use each source value only once for the same field and mapping kind.",
     "mask_not_enforced": "Destination masks are read-only. Delivery does not apply them yet.",
     "conflict_value_not_applied": "The conflict was closed, but the ERP value was not applied.",
     "provenance_title": "Field provenance",
