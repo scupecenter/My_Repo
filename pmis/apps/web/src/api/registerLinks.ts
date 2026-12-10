@@ -6,7 +6,9 @@ import type { components } from './schema';
  * Contract 0.15.586 (migration 0713): Settings > Register links. The catalogue is the D60 table `register_links`: every declared link, switched-off ones included.
  * (The links of one register for the record form come from `useRegisterLinks` in p4c.ts; this is the settings view.)
  */
-export type RegisterLinkEntry = components['schemas']['RegisterLinkEntry'];
+type RegisterLinkEntryBase = components['schemas']['RegisterLinkEntry'];
+/** 4102: picker labels and filters (the generated schema lags the contract; kept as a manual extension like LinkRuleBody). */
+export type RegisterLinkEntry = RegisterLinkEntryBase & { label_fields?: string[] | null; data_in?: Record<string, string[]> | null; data_not_like?: Record<string, string[]> | null };
 export type RegisterLinkCatalogue = components['schemas']['RegisterLinkCatalogue'];
 const K = ['register-link-catalogue'] as const;
 

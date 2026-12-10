@@ -10,9 +10,13 @@ import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
+// 4102: the picker labels and filters of 0410, editable in Settings. A missing key keeps the value, a null clears it.
+const labelFields = z.array(z.string().regex(/^(@party|[a-z][a-z0-9_]{0,63}([>|][a-z][a-z0-9_]{0,63})*)$/)).max(8).nullable().optional();
+const linkFilter = z.record(key, z.array(z.string().min(1).max(200)).min(1).max(50)).nullable().optional();
 const linkBody = z.object({
   from_register: key, field: key, to_register: key,
   enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
+  label_fields: labelFields, data_in: linkFilter, data_not_like: linkFilter,
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.
