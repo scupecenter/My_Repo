@@ -7255,8 +7255,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The datasets of the BI feed (0.15.5070)
-         * @description 0.15.5070. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         * The datasets of the BI feed (0.15.1702)
+         * @description 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
          */
         get: operations["getBiDatasets"];
         put?: never;
@@ -7295,8 +7295,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One page of a BI dataset (0.15.5066)
-         * @description 0.15.5066. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+         * One page of a BI dataset (0.15.1702)
+         * @description 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
          */
         get: operations["getBiDatasetRows"];
         put?: never;
@@ -7395,13 +7395,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The BI feed setting (0.15.5065)
-         * @description 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+         * The BI feed setting (0.15.1702)
+         * @description 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
          */
         get: operations["getBiFeedSetting"];
         /**
-         * Change the BI feed setting (0.15.5065)
-         * @description 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+         * Change the BI feed setting (0.15.1702)
+         * @description 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
          */
         put: operations["putBiFeedSetting"];
         post?: never;
@@ -33162,6 +33162,18 @@ export interface components {
             last_error?: string | null;
             /** Format: date-time */
             sent_at?: string | null;
+            /** @description 0.15.4285. The register of the record the mail is about, when the caller named one. */
+            register_key?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.4285. The register_records.id row the mail is about (the id the record links use); never without register_key.
+             */
+            record_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.4285. The workflow task the mail is about, when the caller named one.
+             */
+            task_id?: string | null;
         };
         MailTestResult: {
             /** Format: uuid */
@@ -45121,6 +45133,12 @@ export interface operations {
             query?: {
                 status?: "queued" | "retrying" | "sending" | "sent" | "dead" | "logged" | "suppressed";
                 kind?: string;
+                /** @description 0.15.4285: only mails about a record of this register. */
+                register_key?: string;
+                /** @description 0.15.4285: only mails about this record. */
+                record_id?: string;
+                /** @description 0.15.4285: only mails about this task. */
+                task_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

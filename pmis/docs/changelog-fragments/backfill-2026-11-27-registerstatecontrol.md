@@ -1,0 +1,2 @@
+## 2026-11-27 (RegisterStateControl): تفعيل سجل كامل أو تعطيله أو قفله من الإعدادات (العقد 0.15.138، الترحيل 0381)
+**إضافة.** بند التدقيق 1: `register_definitions` تكسب `locked` و`state_reason` و`state_changed_at` و`state_changed_by`؛ والمساران `GET /settings/register-state` و`PUT /settings/register-state/{register_key}` (ETag، سبب إلزامي، مدقق، مدير نظام أو مفوض `fields.edit` لكل المناطق). التعطيل يخفي السجل ولا يحذف شيئًا (لا سجل ولا خطوة ولا قالب)، والقفل يبقيه مقروءًا، ولا اتساع في الصلاحيات.
