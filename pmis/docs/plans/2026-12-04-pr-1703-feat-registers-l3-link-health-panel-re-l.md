@@ -9,7 +9,7 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 4. Land through the final review only, in stacked order where the base is another branch (`main`).
 
 ## Rollback
-Revert the PR. The migration 1113_report_company_contacts.sql, 1114_report_contact_attachments.sql, 1654_link_health.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 1654_link_health.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.
