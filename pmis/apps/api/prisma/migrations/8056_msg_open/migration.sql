@@ -17,7 +17,7 @@ DECLARE v jsonb;
   b  CONSTANT text[] := ARRAY['enabled','allow_edit','allow_delete','allow_forward','allow_record_links','show_read_state'];
   d  CONSTANT jsonb := '{"enabled": false, "allow_edit": true, "edit_window_minutes": 15, "allow_delete": true, "delete_window_minutes": 60,
     "allow_forward": true, "max_body_length": 5000, "max_attachments_per_message": 5, "max_attachment_size_mb": 25,
-    "allowed_attachment_types": ["pdf","png","jpg","jpeg","webp","gif","docx","xlsx","pptx","csv","txt","zip"],
+    "allowed_attachment_types": ["pdf","png","jpg","jpeg","webp","gif","docx","xlsx","pptx","txt"],
     "allow_record_links": true, "max_record_links": 5, "show_read_state": true, "recipient_id_display": "employee_id"}'::jsonb;
   k text; out jsonb := d;
 BEGIN
@@ -156,9 +156,10 @@ BEGIN
   VALUES (tid, a, p_body, true, public.msg_mentions(tid, p_mentions)) RETURNING id INTO mid;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
-  PERFORM public.msg_notify_mentions(tid, p_body, p_mentions);
+  -- The message itself lands before its mention notification, so a newest-first read shows the mention (the 4256-era order; 8072 gate).
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   VALUES (p_to, 'in_app', 'message_received', btrim(p_subject), left(btrim(p_body), 140), '/messages/' || tid::text);
+  PERFORM public.msg_notify_mentions(tid, p_body, p_mentions);
   RETURN tid;
 END $$;
 
@@ -182,7 +183,7 @@ BEGIN
   UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = p_thread AND user_id = a;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
-  PERFORM public.msg_notify_mentions(p_thread, p_body, p_mentions);
+  -- The message itself lands before its mention notification, so a newest-first read shows the mention (the 4256-era order; 8072 gate).
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   SELECT p.user_id, 'in_app', 'message_received', subj, left(btrim(p_body), 140), '/messages/' || p_thread::text
   FROM public.message_participants p
@@ -190,6 +191,7 @@ BEGIN
     AND NOT EXISTS (SELECT 1 FROM public.message_thread_prefs pr
                     WHERE pr.thread_id = p_thread AND pr.user_id = p.user_id
                       AND pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()));
+  PERFORM public.msg_notify_mentions(p_thread, p_body, p_mentions);
   RETURN mid;
 END $$;
 

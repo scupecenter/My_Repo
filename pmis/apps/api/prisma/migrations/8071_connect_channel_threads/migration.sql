@@ -298,6 +298,14 @@ BEGIN
   UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = p_thread AND user_id = a;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
+  -- The message itself lands before its mention notification, so a newest-first read shows the mention (the 4256-era order; 8072 gate).
+  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+  SELECT p.user_id, 'in_app', 'message_received', subj, left(btrim(p_body), 140), '/messages/' || p_thread::text
+  FROM public.message_participants p
+  WHERE p.thread_id = p_thread AND p.user_id <> a AND p.left_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM public.message_thread_prefs pr
+                    WHERE pr.thread_id = p_thread AND pr.user_id = p.user_id
+                      AND pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()));
   PERFORM public.msg_notify_mentions(p_thread, p_body, p_mentions);
   -- 8071: the channel-thread auto-follows.
   IF t.parent_channel_id IS NOT NULL AND public.connect_channel_threads_open() THEN
@@ -311,13 +319,6 @@ BEGIN
       ON CONFLICT (thread_id, user_id) DO UPDATE SET followed_at = coalesce(message_thread_prefs.followed_at, now()), updated_at = now();
     END IF;
   END IF;
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-  SELECT p.user_id, 'in_app', 'message_received', subj, left(btrim(p_body), 140), '/messages/' || p_thread::text
-  FROM public.message_participants p
-  WHERE p.thread_id = p_thread AND p.user_id <> a AND p.left_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM public.message_thread_prefs pr
-                    WHERE pr.thread_id = p_thread AND pr.user_id = p.user_id
-                      AND pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()));
   RETURN mid;
 END $function$;
 

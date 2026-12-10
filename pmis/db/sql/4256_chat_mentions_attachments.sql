@@ -29,8 +29,10 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE m uuid;
 BEGIN
   FOR m IN SELECT unnest(public.msg_mentions(p_thread, p_mentions)) LOOP
-    INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link)
-    VALUES (m, 'in_app', 'mention', 'You were mentioned', left(p_body, 200), NULL, '/messages/' || p_thread::text);
+    -- clock_timestamp(), not the transaction start: the mention notification is strictly newer than the message_received
+    -- row the door inserted just before, so a newest-first list shows the mention (8072 gate; notification ids are random uuids).
+    INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link, created_at)
+    VALUES (m, 'in_app', 'mention', 'You were mentioned', left(p_body, 200), NULL, '/messages/' || p_thread::text, clock_timestamp());
   END LOOP;
 END $$;
 
