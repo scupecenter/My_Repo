@@ -287,12 +287,12 @@ export class ReportsService {
     const when = run.as_of.slice(0, 16).replace('T', ' ');
     const co = flat(company).slice(0, 80);
     const en = file
-      ? `Telecom Site Delivery Workspace: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
-      : `Telecom Site Delivery Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+      ? `Sham PMIS: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
+      : `Sham PMIS: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
     const ar = file
       ? `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co}: "${nmAr}"، كما في ${when} بالتوقيت العالمي. التقرير مرفق كملف.${note ? ` ملاحظة: ${flat(note)}` : ''}`
       : `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
-    return { subject: `Telecom Site Delivery Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}` };
+    return { subject: `Sham PMIS: report notice, ${nm}`, text: `${en}\n\n${ar}` };
   }
 
   /** The common start of a preview and a send: the right, the switch and the contacts are checked before anything is run. */
