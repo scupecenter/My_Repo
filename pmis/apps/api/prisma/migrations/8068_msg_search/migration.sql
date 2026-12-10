@@ -1,7 +1,7 @@
 -- 8068_msg_search: chat search in Connect (design docs/spec/connect-search.md, auto-adopted 2026-12-10).
 -- Mirror: db/sql/8068_msg_search.sql (kept identical to prisma/migrations/8068_msg_search/migration.sql).
 --
--- Follower of 2100_msg_open / 2110_msg_channels / 4256_chat_mentions_attachments / 8056_msg_open / 8067_msg_reactions: the base owns
+-- Follower of 8056_msg_open / 8057_msg_channels / 4256_chat_mentions_attachments / 8067_msg_reactions: the base owns
 -- the messaging store, the guarded settings doors, msg_is_participant and the notification pipeline; 0099 owns search_norm and the
 -- Arabic-aware folding. This file adds chat search and nothing else: the guarded setting connect.features.search (Settings >
 -- Connect > Search), and the one door msg_search_json. No new table: the door reads the existing message store under participation
@@ -241,7 +241,7 @@ BEGIN
   RETURN hits;
 END $$;
 
--- 3. EXECUTE on the doors, same shape as 2110/8056/8067. New functions lose the default PUBLIC execute (9403 canon).
+-- 3. EXECUTE on the doors, same shape as 8056/8057/8067. New functions lose the default PUBLIC execute (9403 canon).
 DO $$
 DECLARE f text;
 BEGIN

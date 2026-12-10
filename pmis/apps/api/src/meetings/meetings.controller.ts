@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { MeetingDto, MeetingsService, MeetingSummaryDto, PresenceMap, SiteMeetingSummary, SiteMeetingView } from './meetings.service';
 
-// M3 (2120): meetings in Connect.
+// M3 (8059): meetings in Connect.
 @Controller()
 export class MeetingsController {
   constructor(private readonly meetings: MeetingsService) {}
@@ -21,7 +21,7 @@ export class MeetingsController {
     return this.meetings.presenceOf(auth, ids);
   }
 
-  // 2121: the site-level minutes reads (declared before :id so "site" is not read as a meeting id). Any site viewer;
+  // 8063: the site-level minutes reads (declared before :id so "site" is not read as a meeting id). Any site viewer;
   // every read writes one audit row (owner decision 2026-12-03).
   @Get('meetings/site/:siteId/minutes')
   siteMinutes(@Param('siteId') siteId: string): Promise<{ items: SiteMeetingSummary[] }> {

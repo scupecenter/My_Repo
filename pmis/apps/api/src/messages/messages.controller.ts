@@ -152,7 +152,7 @@ export class MessagesController {
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
     return r.file;
   }
-  // ---------------------------------------------------------------- M2 (2110): channels
+  // ---------------------------------------------------------------- M2 (8057): channels
 
   @Get('channels/features')
   channelFeatures(): Promise<Record<string, unknown>> {

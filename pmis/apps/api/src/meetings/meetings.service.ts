@@ -12,7 +12,7 @@ import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
 import type { UserRef } from '../users/users.repo';
 
-// M3 (migration 2120, contract 0.15.2120): meetings in Connect, behind meetings.features (off by default).
+// M3 (migration 8059, contract 0.15.8059): meetings in Connect, behind meetings.features (off by default).
 
 const providerSchema = z.enum(['none', 'zoom', 'google_meet', 'teams', 'other']);
 const meetingBody = z.object({
@@ -60,10 +60,10 @@ export type PresenceMap = Record<string, { status: string; message: string | nul
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
-/** 2121: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
+/** 8063: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
 export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
 
-/** 2121: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
+/** 8063: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
 export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
 
 @Injectable()
@@ -110,9 +110,9 @@ export class MeetingsService {
   }
 
   /**
-   * 2121: the site-level read of meeting minutes (owner decision 2026-12-03). Any site viewer reads the headers of the
+   * 8063: the site-level read of meeting minutes (owner decision 2026-12-03). Any site viewer reads the headers of the
    * meetings of a site they can view, and one meeting's minutes at a time; each door writes one audit_log row per read.
-   * The caller-scoped reads above and the RLS of 2120 are unchanged.
+   * The caller-scoped reads above and the RLS of 8059 are unchanged.
    */
   async siteList(siteId: string): Promise<{ items: SiteMeetingSummary[] }> {
     if (!uuidSchema.safeParse(siteId).success) throw problems.notFound();
