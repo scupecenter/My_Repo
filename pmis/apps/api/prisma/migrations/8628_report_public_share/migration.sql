@@ -165,6 +165,14 @@ END $$;
 
 ALTER TABLE public.report_shares OWNER TO pmis_definer;
 REVOKE ALL ON public.report_shares FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.report_shares FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.report_shares FROM sham_app;
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON public.report_shares TO pmis_definer;
 GRANT SELECT, UPDATE ON public.report_shares TO pmis_reset_owner;
 GRANT SELECT ON public.users TO pmis_definer;
