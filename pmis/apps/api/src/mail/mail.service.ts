@@ -145,8 +145,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
       const attachment = m.kind === 'report_company_contact' ? await this.attachmentOf(m.id) : undefined;
-      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'pmis'}`, ...(attachment ? { attachment } : {}) });
-      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}`, ...(attachment ? { attachment } : {}) });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
