@@ -107,6 +107,7 @@ CREATE OR REPLACE FUNCTION admin_set_ai_write_config(p_body jsonb, p_reason text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb; sc text; scopes text[] := ARRAY['draft_records', 'comments', 'status_moves', 'documents'];
 BEGIN
+  -- grant-gate: admin only. app_actor() must be signed in and calc_require_admin('ai') passes before any write; a reason is required.
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -143,6 +144,7 @@ END $$;
 CREATE OR REPLACE FUNCTION admin_set_ai_write_key(p_scope text, p_enc text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: admin only. app_actor() must be signed in and calc_require_admin('ai') passes before the key is stored; a reason is required.
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -196,6 +198,7 @@ CREATE OR REPLACE FUNCTION ai_write_propose(p_client_id text, p_scope text, p_ki
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); g jsonb; r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: the caller gate. ai_write_gate() checks the signed-in actor, the AI write switch and the caller's right for the scope before any row is written; the row is owned by app_actor().
   g := public.ai_write_gate(p_scope, true);
   SELECT * INTO r FROM public.ai_write_requests WHERE user_id = a AND client_id = p_client_id;
   IF NOT FOUND THEN
@@ -213,6 +216,7 @@ CREATE OR REPLACE FUNCTION ai_write_decide(p_id uuid, p_approve boolean, p_reaso
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: owner decision. app_actor() must be signed in and the request row is read only where user_id is that actor.
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO r FROM public.ai_write_requests WHERE id = p_id AND user_id = a FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
@@ -236,6 +240,7 @@ CREATE OR REPLACE FUNCTION ai_write_second(p_id uuid, p_reason text) RETURNS jso
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: second approver. app_actor() must be signed in, the second-approver setting must be on, the actor must not be the requester, and ai_write_gate() checks the AI write right for the scope.
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT (public.ai_write_cfg() ->> 'second_approver')::boolean THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A second approval is not switched on.')); END IF;
   SELECT * INTO r FROM public.ai_write_requests WHERE id = p_id FOR UPDATE;
@@ -252,6 +257,7 @@ CREATE OR REPLACE FUNCTION ai_write_finish(p_id uuid, p_ok boolean, p_error text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: owner result. app_actor() must be signed in and only the request row of that actor can be finished.
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.ai_write_requests SET status = CASE WHEN p_ok THEN 'applied' ELSE 'failed' END, finished_at = clock_timestamp(),
          error_code = left(p_error, 120), result = p_result
@@ -284,6 +290,7 @@ CREATE OR REPLACE FUNCTION ai_retention_tick() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE days int; n int; m int;
 BEGIN
+  -- grant-gate: signed job context. The retention job is the only caller: app_ctx() must name job_name ai_retention.
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ai_retention' THEN RAISE EXCEPTION 'not the ai_retention job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
   days := coalesce((public.ai_cfg() ->> 'retention_days')::int, 365);
   days := greatest(7, least(3650, days));
