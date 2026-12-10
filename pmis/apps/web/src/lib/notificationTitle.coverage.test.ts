@@ -45,7 +45,7 @@ const CALLER_SUPPLIED = new Set([
   "coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en')",
   // 8056_msg_open: a new message notifies with the thread subject the sender just wrote (same caller-supplied class as p_title).
   'btrim(p_subject)', 'subj', 't.subject',
-  // 2120_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
+  // 8059_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
   'm.title',
 ]);
 
