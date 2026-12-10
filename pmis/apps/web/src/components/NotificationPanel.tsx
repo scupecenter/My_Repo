@@ -169,9 +169,9 @@ export function NotificationBell({ count }: { count: number }) {
     <Dialog.Root open={open} onOpenChange={setOpen}>
       {trigger}
       <Dialog.Portal>
-        <Dialog.Overlay className="motion-overlay fixed inset-0 z-40 bg-black/30" />
+        <Dialog.Overlay className="motion-overlay mo-overlay fixed inset-0 z-40 bg-black/30" />
         <Dialog.Content data-testid="bell-panel" data-mode="side_panel" aria-describedby={undefined}
-          className={`motion-slide-in card fixed inset-y-0 end-0 z-50 flex max-w-full flex-col gap-2 rounded-none p-3 ${WIDTH[ui.panel.width] ?? WIDTH.medium}`}>
+          className={`motion-slide-in mo-drawer card fixed inset-y-0 end-0 z-50 flex max-w-full flex-col gap-2 rounded-none p-3 ${WIDTH[ui.panel.width] ?? WIDTH.medium}`}>
           <div className="flex items-center gap-2">
             <Dialog.Title className="flex-1 font-bold">{t('top.notifications')}</Dialog.Title>
             <button className="btn" data-testid="bell-read-all" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
