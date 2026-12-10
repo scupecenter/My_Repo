@@ -196,7 +196,7 @@ open): `request_expiry_minutes` 5 to 240 (default 30), `backup_max_age_hours` 1 
 the screen says so: only the files in the quarantine can be put back): the database from the backup the run relied on, to the moment before the reset
 (`run_started_at`): `db-restore.sh --pgdata <scratch> --port <scratch port> --target-time '<run_started_at>' --keep-running` (infra/RUNBOOK.md, section
 8), then stop the API, replace the live database with a dump of the restored one (`pg_dump -Fc` from the scratch port, `dropdb`, `createdb`,
-`pg_restore --exit-on-error`), start the API; the files with `sudo -u gsdn-pmis cp -a -n <quarantine>/. <STORAGE_DIR>/`. A restore loses the reset's
+`pg_restore --exit-on-error`), start the API; the files with `sudo -u sham cp -a -n <quarantine>/. <STORAGE_DIR>/`. A restore loses the reset's
 audit row and anything written after the target time.
 
 ## How to run the operator script
@@ -214,15 +214,15 @@ requester or approver: the System Admins and the break-glass account are the acc
 `--execute` on a terminal asks for the phrase `RESET <database>` (for example `RESET pmis`). Without a terminal it refuses, unless both
 `--yes-i-have-a-backup <dump>` (an existing `pg_dump -Fc` file that `pg_restore --list` reads) and `--confirm "RESET <database>"` are given.
 The backup choice of migration 0154 is a Settings choice only: the operator script is unchanged and always takes its own `pg_dump` before it resets.
-The database name and port come from `DATABASE_URL` in `/etc/gsdn-pmis/pmis.env` (written by the installer; port 5433 when the URL has none),
-the documents directory from `STORAGE_DIR` (default `/var/lib/gsdn-pmis/files`). The superuser is reached with `sudo -u postgres psql`.
+The database name and port come from `DATABASE_URL` in `/etc/sham/sham.env` (written by the installer; port 5433 when the URL has none),
+the documents directory from `STORAGE_DIR` (default `/var/lib/sham/files`). The superuser is reached with `sudo -u postgres psql`.
 
 Steps of `--execute`, stopping at the first failure (nothing changes before step 4 succeeds):
 
 1. dry run (the plan is printed), reason check (at least 10 characters), confirmation;
-2. free space check in `/var/backups/gsdn-pmis`: database size + documents size + 10 % + 256 MiB;
-3. `systemctl stop gsdn-pmis-api`, then wait until no application connection is left (the service is started again on exit, whatever happens);
-4. full backup: `pg_dump -Fc` to `/var/backups/gsdn-pmis/pre-reset-<timestamp>.dump`, verified with `pg_restore --list` (the list must hold the
+2. free space check in `/var/backups/sham`: database size + documents size + 10 % + 256 MiB;
+3. `systemctl stop sham-api`, then wait until no application connection is left (the service is started again on exit, whatever happens);
+4. full backup: `pg_dump -Fc` to `/var/backups/sham/pre-reset-<timestamp>.dump`, verified with `pg_restore --list` (the list must hold the
    `audit_log` and `users` data), and `tar` of the documents directory to `pre-reset-<timestamp>-files.tar`, verified with `tar -t`;
 5. `reset-project-data.sql` in ONE transaction (`data_reset_core`, see below); its output is kept in `pre-reset-<timestamp>.log`;
 6. the stored files of the deleted rows are moved (`mv`, a rename on the same filesystem, never a delete) to
@@ -298,6 +298,13 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | Table | Decision | Reason |
 |---|---|---|
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
+| ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
+| esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
+| sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
+| sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
+| releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
+| release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -328,7 +335,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | staff_registry_visibility_state | KEEP | Staff registry visibility settings (0142); kept by the `staff` part too (they name roles, groups and users, never a registry row). |
 | staff_registry_visibility_fields | KEEP | Staff registry per-field defaults (0142). |
 | staff_registry_visibility_entries | KEEP | Staff registry allow/deny entries (0142). |
-| pmis_context_keys | KEEP | Session-context signing keys. |
+| sham_context_keys | KEEP | Session-context signing keys. |
 
 ### Optional parts (KEEP unless chosen)
 
@@ -354,6 +361,20 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
+| mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
+| mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
+| mail_messages | KEEP | Synced mail messages (2200): kept with mail_accounts. |
+| mail_message_attachments | KEEP | Attachments of synced mail (2200): kept with mail_accounts. |
+| mail_sync_log | KEEP | Mail sync history (2200): kept with mail_accounts. |
+| mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
+| mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
+| mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
+| goals | KEEP | Goals (I-7, migration 4245): company configuration. |
+| goal_key_results | KEEP | Key results of the goals. |
+| goal_links | KEEP | Links of the goals. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -366,6 +387,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rules | KEEP | SLA rules. |
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
+| approval_quorum_policies | KEEP | Approval quorum policies (N-of-M, parallel branches, value bands; migration 9120): configuration, like the SLA rules. |
+| vendor_sla_rules | KEEP | Contractor/vendor SLA rules (migration 9120): configuration; the parties they name are master data and stay. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
@@ -434,6 +457,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -453,7 +477,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
+| email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
+| intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
 | saved_view_targets | KEEP | Saved view sharing. |
@@ -496,6 +523,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
 | document_record_snapshots | of kept records | Snapshot of a record's documents. |
+| record_pages | pages of kept records | A record's page (migration 4245) is kept when its record is kept. |
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |
@@ -525,6 +553,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
 | site_gate_events | Gate events per site. |
+| gate_passed_events | Stored gate_passed emit events, one per site, gate and gate date (migration 8108); rederived from the gates after a reset. |
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
@@ -582,8 +611,15 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
+| approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
+| vendor_sla_deductions | Vendor SLA penalty/deduction rows (migration 9120), deleted with the kpi part; the rules and the parties stay. |
+| vendor_scorecards | Periodic vendor scorecards (migration 9120), deleted with the kpi part, like the frozen company scores. |
+| document_version_reviews | Document version comparisons/redlines (migration 9120), deleted with the documents part, before the files they point at. |
+| document_review_stamps | Multi-reviewer document stamps (migration 9120), deleted with the documents part, before the reviews and files they point at. |
+| incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
+| incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
 
-Outside the `public` schema nothing is touched (`pmis_admin.migrations`, the installer's record of applied migrations, stays).
+Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 
 ## After a reset: recreating the sites from the Master (0155)
 After a reset of the sites part, the owner's Master cannot be applied as it was ("No typed task column of this file belongs to a site of Workspace"): every Site ID is "Not in Workspace". Upload the Master again and apply it with **"Create the sites that are not in Workspace from the Master"** (a System Admin, or the holder of both levels of `site_creation`): the sites are created first by the New sites path, then their task dates and register rows are entered in the same apply (in the background for a big file). The New sites batch of the run is classified like any batch its site drafts point at (the sites part); `import_batches.master_run_id` and the new columns of `mi_apply_jobs` have no foreign key, so a partial reset that keeps one side never fails on the other. No table was added.
