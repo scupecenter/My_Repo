@@ -178,7 +178,7 @@ function EditDialog({ form, err, busy, onClose, onSave }: { form: IntakeForm | n
           <span className="text-xs text-mute">{t('intake.f_register_note')}</span>
         </label>
         <div className="text-sm">{t('intake.f_site')}
-          <input className="input mt-1 w-full" data-testid="intake-f-site-q" placeholder={t('intake.f_site_search')} value={siteQ} onChange={(e) => setSiteQ(e.target.value)} />
+          <input className="input mt-1 w-full" data-testid="intake-f-site-q" aria-label={t('intake.f_site_search')} placeholder={t('intake.f_site_search')} value={siteQ} onChange={(e) => setSiteQ(e.target.value)} />
           <select className="input mt-1 w-full" data-testid="intake-f-site" size={4} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label={t('intake.f_site')}>
             {siteRows.map((s) => <option key={s.id} value={s.id}>{s.site_code} {s.name}</option>)}
           </select>
