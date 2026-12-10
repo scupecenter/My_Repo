@@ -71,6 +71,7 @@ import {
   num,
   pct,
   signed,
+  DashStampProvider,
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
@@ -96,6 +97,7 @@ import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
+import { DashRefresh } from "./dashboardRefresh";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import {
@@ -161,7 +163,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const c = ex.counters;
   if (!c.available) {
     return (
-      <Card
+      <Card stampQuery="dashboard"
         title={t("dash.counters.title")}
         testid="dash-counters"
         className="print:break-inside-avoid"
@@ -184,7 +186,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
           ? `${k.value} ${t("dash.counters.days")}`
           : `${k.value}`;
   return (
-    <Card
+    <Card stampQuery="dashboard"
       title={t("dash.counters.title")}
       testid="dash-counters"
       className="xl:col-span-2 print:break-inside-avoid"
@@ -296,7 +298,7 @@ function F13Panel({
       className="grid grid-cols-1 gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
       data-testid="dash-f13"
     >
-      <Card
+      <Card stampQuery="dashboard"
         title={t("dash.f13.risk_title")}
         testid="dash-risk-matrix"
         className="min-w-0 xl:col-span-2 print:break-inside-avoid"
@@ -402,7 +404,7 @@ function F13Panel({
         )}
       </Card>
 
-      <Card
+      <Card stampQuery="dashboard"
         title={t("dash.f13.dq_title")}
         testid="dash-data-quality"
         className="print:break-inside-avoid"
@@ -466,7 +468,7 @@ function F13Panel({
         )}
       </Card>
 
-      <Card
+      <Card stampQuery="dashboard"
         title={t("dash.f13.decisions_title")}
         testid="dash-decisions"
         className="print:break-inside-avoid"
@@ -506,7 +508,7 @@ function F13Panel({
         )}
       </Card>
 
-      <Card
+      <Card stampQuery="dashboard"
         title={t("dash.f13.sw_title")}
         testid="dash-swap"
         className="min-w-0 xl:col-span-2 print:break-inside-avoid"
@@ -1152,6 +1154,14 @@ export function Dashboard() {
     );
   };
 
+  // DB-5: the last update of every query that feeds a card, for the per-card stamps (the switch is per device)
+  const cardStamps = {
+    dashboard: dash.dataUpdatedAt,
+    "dashboard-ops": ops.dataUpdatedAt,
+    "dashboard-extras": extras.dataUpdatedAt,
+    "project-status-by-phase": psByPhase.dataUpdatedAt,
+    "project-status-snapshots": snaps.dataUpdatedAt,
+  };
   const regionRow = d?.regions.items.find((r) => String(r.region_id) === q.region_id);
   const regionLabel = regionRow ? (ar && regionRow.region_name_ar ? regionRow.region_name_ar : regionRow.region_name) : "";
   const printFilter = filterSummary([
@@ -1166,9 +1176,9 @@ export function Dashboard() {
     { label: t("dash.print_advanced"), value: advTree ? t("dash.print_yes") : "" },
     { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
   ]);
-
   return (
     <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
+      <DashStampProvider value={cardStamps}>
       {dashPrint.filter_header && (
         <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
       )}
@@ -1190,7 +1200,10 @@ export function Dashboard() {
               {t("common.loading")}
             </span>
           )}
-          <span className="ms-auto print:hidden"><ScreenSettingsLink screen="dashboard" /></span>
+          <span className="ms-auto flex flex-wrap items-center gap-3 print:hidden">
+            <DashRefresh updatedAt={dash.dataUpdatedAt} fetching={dash.isFetching} />
+            <ScreenSettingsLink screen="dashboard" />
+          </span>
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
@@ -2016,7 +2029,7 @@ export function Dashboard() {
               pipeline: (
                 <>
                   {/* pipeline */}
-                  <Card
+                  <Card stampQuery="dashboard"
                     title={t("dash.pipeline.title")} basisNote={basisNote("headline")}
                     testid="dash-pipeline"
                     aside={
@@ -2149,7 +2162,7 @@ export function Dashboard() {
                 <>
                   {/* health + activities */}
                   <div className="grid gap-3 lg:grid-cols-2">
-                    <Card title={t("dash.health.title")} basisNote={basisNote("dated")} testid="dash-health">
+                    <Card stampQuery="dashboard" title={t("dash.health.title")} basisNote={basisNote("dated")} testid="dash-health">
                       <div className="grid items-center gap-3 sm:grid-cols-[180px_1fr]">
                         <div className="text-center">
                           <EChart
@@ -2230,7 +2243,7 @@ export function Dashboard() {
                         </p>
                       )}
                     </Card>
-                    <Card title={t("dash.ps.title")} basisNote={basisNote("headline")} testid="dash-ps">
+                    <Card stampQuery="dashboard" title={t("dash.ps.title")} basisNote={basisNote("headline")} testid="dash-ps">
                       <ul className="space-y-2">
                         {(ps?.activities ?? []).map((a) => (
                           <li key={a.code} data-testid={`dash-ps-${a.code}`}>
@@ -2296,7 +2309,7 @@ export function Dashboard() {
               streams: (
                 <>
                   {/* streams */}
-                  <Card
+                  <Card stampQuery="dashboard"
                     title={t("dash.streams.title")} basisNote={basisNote("headline")}
                     testid="dash-streams"
                     aside={
@@ -2445,7 +2458,7 @@ export function Dashboard() {
                 <>
                   {/* SLA */}
                   <div className="grid gap-3 lg:grid-cols-2">
-                    <Card
+                    <Card stampQuery="dashboard"
                       title={t("dash.sla.title")} basisNote={basisNote("dated")}
                       testid="dash-sla"
                       aside={
@@ -2513,7 +2526,7 @@ export function Dashboard() {
                         />
                       )}
                     </Card>
-                    <Card title={t("dash.sla.top_late")} testid="dash-top-late">
+                    <Card stampQuery="dashboard" title={t("dash.sla.top_late")} testid="dash-top-late">
                       {d.sla.top_late.length === 0 ? (
                         <p className="text-mute">{t("dash.sla.no_late")}</p>
                       ) : (
@@ -2549,7 +2562,7 @@ export function Dashboard() {
                 <>
                   {/* gates, issues, delay */}
                   <div className="grid gap-3 lg:grid-cols-3">
-                    <Card
+                    <Card stampQuery="dashboard"
                       title={t("dash.gates.title")}
                       testid="dash-gates"
                       aside={
@@ -2624,7 +2637,7 @@ export function Dashboard() {
                         </ul>
                       )}
                     </Card>
-                    <Card
+                    <Card stampQuery="dashboard"
                       title={t("dash.issues.title")} basisNote={basisNote("dated")}
                       testid="dash-issues"
                       aside={
@@ -2829,7 +2842,7 @@ export function Dashboard() {
                         </>
                       )}
                     </Card>
-                    <Card
+                    <Card stampQuery="dashboard"
                       title={t("dash.delay.title")} basisNote={basisNote("dated")}
                       testid="dash-delay"
                       aside={
@@ -2909,7 +2922,7 @@ export function Dashboard() {
               regions: (
                 <>
                   {/* regions */}
-                  <Card title={t("dash.regions.title")} testid="dash-regions">
+                  <Card stampQuery="dashboard" title={t("dash.regions.title")} testid="dash-regions">
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[640px] text-sm">
                         <thead>
@@ -3037,6 +3050,7 @@ export function Dashboard() {
           )}
         </>
       )}
+      </DashStampProvider>
     </div>
   );
 }
@@ -3053,6 +3067,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
   const name = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === "ar" && r?.name_ar) || r?.name_en || String(id); };
   return (
     <Card
+      stampQuery="dashboard"
       title={t("dash.region_health.title")}
       testid="dash-region-health"
       aside={

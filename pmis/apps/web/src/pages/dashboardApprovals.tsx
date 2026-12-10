@@ -23,7 +23,7 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
     );
   const a: Approvals = ops.approvals;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.approvals_title")}
       testid="dash-ops-approvals"
       className="print:break-inside-avoid"
