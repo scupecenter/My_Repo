@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS inbound_proposals (
 CREATE INDEX IF NOT EXISTS inbound_proposals_source_idx ON inbound_proposals (source_id, status, created_at DESC);
 REVOKE ALL ON inbound_proposals FROM PUBLIC;
 
+-- Row security forced, one definer-only policy (the standard of 9178): only the door-owner roles reach the rows; pmis_app sees and writes none.
+ALTER TABLE inbound_proposals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inbound_proposals FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON inbound_proposals;
+CREATE POLICY rls_definer ON inbound_proposals TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true);
+
 CREATE OR REPLACE FUNCTION inbound_map_body(p_source uuid, p_body jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s public.inbound_sources%ROWTYPE; m jsonb; v jsonb; f public.register_fields%ROWTYPE; out jsonb := '{}'::jsonb; errs jsonb := '[]'::jsonb; txt text;
