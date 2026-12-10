@@ -276,7 +276,12 @@ export class ImportService {
     const viaAlias = !extra && sum !== issued.header_checksum && (claimed === undefined || claimed === issued.header_checksum) && current.kind === 'register' && !!current.register_key
       && headersMatchWithAliases(cols, headers, await this.aliasesOf(current.register_key));
     if (!viaAlias && (extra || sum !== issued.header_checksum || (claimed !== undefined && claimed !== issued.header_checksum))) {
-      return this.reject(auth, requestId, 'checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.', ctx);
+      // G3: name the columns that differ (the file's header against the issued one), at most 6, each text cut short
+      const cut = (x: string): string => (x.length > 40 ? `${x.slice(0, 40)}...` : x);
+      const diffs: string[] = [];
+      for (let i = 0; i < cols.length; i++) if (headers[i] !== cols[i]!.header) diffs.push(`column ${i + 1} reads "${cut(headers[i] ?? '')}" but the template has "${cut(cols[i]!.header)}"`);
+      const named = diffs.length > 0 ? ` Changed: ${diffs.slice(0, 6).join('; ')}${diffs.length > 6 ? `; and ${diffs.length - 6} more` : ''}${extra ? '; extra columns were added after the last one' : ''}.` : extra ? ' Extra columns were added after the last one.' : '';
+      return this.reject(auth, requestId, 'checksum_mismatch', `The header row of the file was changed.${named} Use the template as it was issued, without adding, moving or renaming columns; download it again with the button below.`, { ...ctx, changed_columns: diffs.slice(0, 6) });
     }
 
     // 5. the rows (values only; a formula is refused)
