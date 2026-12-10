@@ -11726,7 +11726,7 @@ export interface paths {
         /**
          * Switch the site-complexity weighting on or off (reason, If-Match, audited)
          * @description 0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
-         *     on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+         *     on `/enabled`; `out_of_range` on `/min_coefficient` (0.05 to 1) and `/max_coefficient` (1 to 20, 0.15.9371). One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
          */
         put: operations["setSiteComplexityWeighting"];
         post?: never;
@@ -30512,9 +30512,17 @@ export interface components {
         SiteComplexityWeightingInput: {
             /** @description True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour. */
             enabled: boolean;
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). Left out on a save: the current bound stays. */
+            min_coefficient?: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). Left out on a save: the current bound stays. */
+            max_coefficient?: number;
         };
         /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
         SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). */
+            min_coefficient: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). */
+            max_coefficient: number;
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
