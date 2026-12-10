@@ -4,6 +4,10 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1663 (2026-12-03): Procurement order lines (migration 1663, mirror `db/sql/1663_order_lines.sql`). Additive. New table `order_lines` (one row per item: quantity and unit cost). New `GET /registers/procurement/{entity_id}/lines` (Procurement view) and `PUT /registers/procurement/{entity_id}/lines` (Procurement edit, reason, audited; replaces the set, kept rows bump their version). The Receive dialog pre-fills a receipt line's unit cost from these rows (editable). New 422 codes on the lines path: `order_not_active`, `unknown_item`, `duplicate`, `not_positive`, `invalid`.
+    - 0.15.2040 (2026-12-02): loading controls (LP2; migration 2040, mirror `db/sql/2040_loading_controls.sql`). Additive. The `ui.features` section `loading` gains the optional keys `count_up`, `skeleton`, `charts` (booleans, default true) and `count_up_ms` (integer 100 to 2000, default 600; level subtle uses half): each part of the loading polish can be switched on its own; the master `enabled` still turns all three off and the reduced-motion choice always wins. The ui.features seed and validator are patched in place. No endpoint, no table, no role, no permission key.
+    - 0.15.1940 (2026-12-02): loading polish (LP; migration 1940, mirror `db/sql/1940_loading_polish.sql`; plan `docs/plans/2026-12-02-loading-polish.md`). Additive. `ui.features` gains the section `loading` {enabled, level}: KPI and dashboard totals count up to their value (about 600 ms, once per value, never again on a refresh that brings the same figure) and text, tables and lists show a skeleton with a shimmer sweep while data arrives (the shared LoadingSkeleton/QueryFallback). `level` full (default) or subtle (static blocks, quicker count-up); the reduced-motion choice always wins. Migration 1940 patches the ui.features functions in place. No endpoint, no table, no permission change.
+    - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -701,6 +705,56 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /registers/procurement/{entity_id}/lines:
+    get:
+      tags: [registers]
+      operationId: listProcurementOrderLines
+      summary: The lines of a Procurement order (0.15.4985)
+      description: |
+        0.15.4985. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+        cannot see answers 422 `order_not_active`.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [registers]
+      operationId: saveProcurementOrderLines
+      summary: Replace the lines of a Procurement order (0.15.4985)
+      description: |
+        0.15.4985. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+        their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderLinesInput' }
+      responses:
+        '200':
+          description: The new line set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -7059,6 +7113,66 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ workflow (ADR 0010)
+  /warehouse/serials/{serial}:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseSerial
+      summary: One serial with its status, history and Tools & Equipment record (0.15.1497)
+      description: '0.15.1497. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.'
+      parameters:
+      - {name: serial, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 80}}
+      responses:
+        '200':
+          description: The serial.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SerialLookup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /warehouse/valuation:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseValuation
+      summary: Whether unit costs and the stock value are on (0.15.1497)
+      description: '0.15.1497. Needs `warehouse.view`. Off until a System Admin turns it on.'
+      x-db-path: wh_valuation_state
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseValuation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: setWarehouseValuation
+      summary: Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.1497)
+      description: '0.15.1497. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.'
+      x-db-path: admin_set_wh_valuation
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarehouseValuationInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseValuation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /workflow/versions:
     get:
       tags: [workflow]
@@ -29650,6 +29764,76 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    OrderLine:
+      type: object
+      description: '0.15.4985. One line of a Procurement order: the item, the quantity and the price of one unit.'
+      required: [id, order_id, item_id, qty, unit_cost, version]
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        qty: { type: number }
+        unit_cost: { type: [number, 'null'] }
+        version: { type: integer }
+    OrderLinesInput:
+      type: object
+      required: [lines, reason]
+      properties:
+        lines:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [item_id, qty]
+            properties:
+              item_id: { type: string, format: uuid }
+              qty: { type: number }
+              unit_cost: { type: [number, 'null'] }
+        reason: { type: string, minLength: 3, maxLength: 2000 }
+
+    SerialLookup:
+      type: object
+      description: '0.15.1497. One serial: its status, its history and its Tools & Equipment record.'
+      required: [serial_no, state, item, history]
+      properties:
+        serial_no: { type: string }
+        state: { type: string, enum: [in_stock, issued, faulty, scrapped, returned_to_supplier, other], description: 'The stored status in the words of the serial control: In Stock, Dispatched = issued, Returned = faulty (quarantine), Written Off = scrapped.' }
+        status: { type: [string, 'null'], description: 'The stored status text.' }
+        item: { type: object, required: [id, code, name], properties: { id: { type: string, format: uuid }, code: { type: string }, name: { type: string } } }
+        site_code: { type: [string, 'null'] }
+        pl_invoice_no: { type: [string, 'null'] }
+        dn_no: { type: [string, 'null'] }
+        rn_no: { type: [string, 'null'] }
+        return_condition: { type: [string, 'null'] }
+        dispatch_date: { type: [string, 'null'], format: date }
+        history:
+          type: array
+          description: 'Every document that is not cancelled and names the serial, oldest first. A pending document is listed with its pending status.'
+          items:
+            type: object
+            required: [movement_id, kind, status, at]
+            properties:
+              movement_id: { type: string, format: uuid }
+              record_type: { type: [string, 'null'] }
+              kind: { type: string }
+              status: { type: string, enum: [pending, posted] }
+              doc_no: { type: [string, 'null'] }
+              site_code: { type: [string, 'null'] }
+              condition: { type: [string, 'null'] }
+              at: { type: string, format: date-time }
+        equipment:
+          description: 'The current Tools & Equipment record with the same Serial No., null when none or when the caller cannot see that register.'
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [record_id]
+              properties:
+                record_id: { type: string, format: uuid }
+                equipment_no: { type: [string, 'null'] }
+                site_id: { type: [string, 'null'], format: uuid }
+                site_code: { type: [string, 'null'] }
+                next_due_date: { type: [string, 'null'], format: date }
+                custodian: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     StartChecklist:
       type: object
       required: [items, done, total]
@@ -29794,6 +29978,33 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    UiLoading:
+      type: object
+      description: '0.15.1940 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins.'
+      properties:
+        enabled: { type: boolean, description: 'Count-up and skeleton loading on (default) or off.' }
+        level: { type: string, enum: [full, subtle], description: 'full (default): shimmer sweep and a 600 ms count-up; subtle: static blocks and a 300 ms count-up.' }
+        count_up: { type: boolean, description: '0.15.2040: the count-up of totals on the first load (default true).' }
+        skeleton: { type: boolean, description: '0.15.2040: skeleton blocks while data arrives (default true; off: the plain loading line).' }
+        charts: { type: boolean, description: '0.15.2040: the chart entrance and slide animation (default true).' }
+        count_up_ms: { type: integer, minimum: 100, maximum: 2000, description: '0.15.2040: the length of the count-up in ms at level full (default 600; level subtle uses half).' }
+    WarehouseValuation:
+      type: object
+      description: '0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497).'
+      required: [enabled, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    WarehouseValuationInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
     WikiBlock:
       type: object
       description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).

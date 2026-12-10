@@ -2,17 +2,47 @@ import { Lock, SearchX, Inbox, CircleAlert, PlugZap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
+import { useLoadingPolish } from '@/lib/loadingPolish';
 import { errText } from './FormDialog';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
-/** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
-/** `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives. */
-export function LoadingSkeleton({ rows = 5, testid = 'state-loading', height }: { rows?: number; testid?: string; height?: number }) {
+export type SkeletonVariant = 'list' | 'table' | 'text' | 'chart';
+
+/**
+ * Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry.
+ * 0.15.1940 (LP): the loading skeleton has four shapes - `list` (the bars it always drew, default), `table` (a header
+ * row and grid rows), `text` (lines of mixed widths) and `chart` (a row of bars of mixed heights on a baseline, the shape
+ * of the chart that is coming) - and the shimmer sweep follows the loading polish level of
+ * Settings > Screens > Interface (level subtle, or the switch off: static blocks; reduced motion kills the sweep by CSS).
+ * `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives.
+ */
+export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
   const { t } = useTranslation();
+  const { shimmer } = useLoadingPolish();
+  const block = `motion-safe rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-8 motion-shimmer rounded-md bg-card2" />)}
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} style={height ? { minHeight: height } : undefined} className={variant === 'chart' ? 'h-full w-full p-4' : 'space-y-2 p-4'}>
+      {variant === 'chart' && (
+        <div className="flex h-full min-h-24 items-end gap-2">
+          {[46, 72, 58, 84, 64, 92, 76].map((h, i) => <div key={i} className={`${block} min-h-3 flex-1`} style={{ height: `${h}%` }} />)}
+        </div>
+      )}
+      {variant === 'text' &&
+        Array.from({ length: rows }, (_, i) => (
+          <div key={i} className={`${block} h-4`} style={{ width: `${[92, 100, 78, 88, 60][i % 5]}%` }} />
+        ))}
+      {variant === 'list' && Array.from({ length: rows }, (_, i) => <div key={i} className={`${block} h-8`} />)}
+      {variant === 'table' && (
+        <div className="space-y-2">
+          <div className={`${block} h-6 w-full`} />
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="grid grid-cols-4 gap-2">
+              {Array.from({ length: 4 }, (_, c) => <div key={c} className={`${block} h-7`} />)}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -88,8 +118,12 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  * W4 of the 2026-11-23 plan: what a screen shows while one of its reads has no data yet. A failed read shows QueryError (403, 501, other); otherwise "Loading...".
  * Before, screens returned "Loading..." whenever data was missing, so a 403 or a 501 left them on "Loading..." for ever.
  */
-export function QueryFallback({ queries, testid = 'state-loading' }: { queries: QueryLike[]; testid?: string }) {
+export function QueryFallback({ queries, testid = 'state-loading', variant = 'list', rows = 3 }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; rows?: number }) {
+  const { t } = useTranslation();
+  const { skeleton: enabled } = useLoadingPolish();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  return <LoadingSkeleton rows={3} testid={testid} />;
+  // 0.15.1940 (LP): with the loading polish on, a short skeleton in the shape of the content (list, table, text) stands in for the plain "Loading..." line.
+  if (enabled) return <LoadingSkeleton rows={rows} variant={variant} testid={testid} />;
+  return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
 }

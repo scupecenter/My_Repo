@@ -39,7 +39,7 @@ export function StructureByTemplate() {
   const [openId, setOpenId] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const ar = i18n.language.startsWith('ar');
-  if (!tpls.data || !props.data) return <section className="card p-4" data-testid="page-structure"><QueryFallback queries={[tpls, props]} testid="struct-loading" /></section>;
+  if (!tpls.data || !props.data) return <section className="card p-4" data-testid="page-structure"><QueryFallback queries={[tpls, props]} testid="struct-loading" variant="table" /></section>;
   const regs = tpls.data.filter((x) => x.template_kind === 'register');
   const pending = props.data.filter((p) => p.status === 'pending');
   const nameOf = (x: { name_en: string; name_ar?: string | null }) => (ar && x.name_ar ? x.name_ar : x.name_en);
@@ -185,7 +185,7 @@ export function StructureChangesTab({ register }: { register: string }) {
   return (
     <section className="space-y-3" data-testid="page-structure-changes">
       <p className="text-sm text-mute">{t('struct.tab_note')}</p>
-      {!props.data ? <div className="card p-4"><QueryFallback queries={[props]} testid="struct-tab-loading" /></div>
+      {!props.data ? <div className="card p-4"><QueryFallback queries={[props]} testid="struct-tab-loading" variant="table" /></div>
         : <StructureReviewPanel items={props.data.filter((p) => p.register_key === register)} openId={openId} setOpenId={setOpenId} />}
       <StructurePolicyCard />
     </section>

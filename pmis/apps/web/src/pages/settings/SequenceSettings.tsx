@@ -14,7 +14,7 @@ export function SequenceSettings() {
   const { t } = useTranslation();
   const q = useWorkflowVersions();
   const items = q.data?.items ?? [];
-  if (!q.data) return <section className="card p-4" data-testid="page-sequence"><QueryFallback queries={[q]} testid="seq-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-sequence"><QueryFallback queries={[q]} testid="seq-loading" variant="table" /></section>;
   const mode = (m: string | undefined) => (m === 'open' ? t('studio.lock_open') : t('studio.lock_strict'));
   return (
     <>
