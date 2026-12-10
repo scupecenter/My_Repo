@@ -21,6 +21,8 @@ import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { WarehouseBinsController } from './warehouse/warehouse-bins.controller';
 import { WarehouseBinsService } from './warehouse/warehouse-bins.service';
+import { WarehouseLocationsController } from './warehouse/warehouse-locations.controller';
+import { WarehouseLocationsService } from './warehouse/warehouse-locations.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
@@ -408,6 +410,7 @@ GuestAccessController,
       PartialCreditController, // 0.15.269 progress standards
       EntityLockSettingsController, // 0.15.1470 site and document locks
       WarehouseBinsController, // 0.15.1491 bin per item per store
+      WarehouseLocationsController, // 0.15.3490 aisle, rack and bin locations
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
@@ -497,6 +500,7 @@ GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
       EntityLockSettingsService, // 0.15.1470 site and document locks
       WarehouseBinsService, // 0.15.1491 bin per item per store
+      WarehouseLocationsService, // 0.15.3490 aisle, rack and bin locations
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
