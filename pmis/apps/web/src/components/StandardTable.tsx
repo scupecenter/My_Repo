@@ -108,6 +108,18 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       </select>
     </label>
   );
+  // TA-3: a summary row under the table, one chosen aggregate per numeric column (kept per screen on this device)
+  const aKey = `tbl-agg:${screen}`;
+  const [aggs, setAggs] = useState<Record<string, string>>(() => loadPref<Record<string, string>>(aKey, {}));
+  const numCols = tbl.cols.filter((v) => byId.get(v.id)?.num);
+  const setAgg = (id: string, a: string) => setAggs((cur) => { const n = { ...cur, [id]: a }; savePref(aKey, n); return n; });
+  const aggOf = (c: StdCol<T>, a: string): string => {
+    const v = shown.map((r) => c.num?.(r)).filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+    if (a === 'count') return String(v.length);
+    if (!v.length) return '—';
+    const r = a === 'avg' ? v.reduce((x, y) => x + y, 0) / v.length : a === 'min' ? Math.min(...v) : a === 'max' ? Math.max(...v) : v.reduce((x, y) => x + y, 0);
+    return String(Math.round(r * 100) / 100);
+  };
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -168,6 +180,24 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
           })}
         </div>
       </div>
+      {numCols.length > 0 && shown.length > 0 && (
+        <div role="row" data-testid={`${testid}-summary`} className="mt-1 grid items-center border-t border-line bg-card2 text-sm font-medium"
+          style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}>
+          {tbl.cols.map((v, i) => {
+            const c = byId.get(v.id);
+            if (!c?.num) return <div key={v.id} role="cell" className="px-2 py-1 text-mute">{i === 0 ? t('tstd.summary') : ''}</div>;
+            const a = aggs[v.id] ?? 'sum';
+            return (
+              <div key={v.id} role="cell" className="flex items-center gap-1 px-2 py-1">
+                <select className="rounded border border-line bg-card text-xs" data-testid={`${testid}-agg-${v.id}`} aria-label={`${c.label}: ${t('tstd.aggregate')}`} title={t('tstd.aggregate')} value={a} onChange={(e) => setAgg(v.id, e.target.value)}>
+                  {['sum', 'avg', 'min', 'max', 'count'].map((k) => <option key={k} value={k}>{t(`tstd.agg_${k}`)}</option>)}
+                </select>
+                <span className="mono" data-testid={`${testid}-agg-value-${v.id}`}>{aggOf(c, a)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {!shown.length && <EmptyState title={empty ?? t('tstd.empty')} testid={`${testid}-empty`} />}
       {hasMore && <div className="mt-3 text-center"><button className="btn" data-testid={`${testid}-more`} disabled={loadingMore} onClick={onMore}>{t('logs.load_more')}</button></div>}
     </div>
