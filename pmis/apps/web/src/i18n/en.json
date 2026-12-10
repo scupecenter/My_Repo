@@ -2186,6 +2186,8 @@
     "employee_id": "Employee ID"
   },
   "seclog": {
+    "export_archive_hint": "Download the archived prefix of the Audit Log as CSV.",
+    "export_archive": "Archive (CSV)",
     "subtitle": "Sign-in and security events. Unknown identifiers are shown masked, never as typed.",
     "log_audit": "Audit Log",
     "log_security": "Security log",
@@ -5504,6 +5506,8 @@
     "done_reject": "Request rejected."
   },
   "logs": {
+    "export_archive_hint": "Download the archived part of the audit log (System Admin only).",
+    "export_archive": "Export archive",
     "empty": "Nothing to show.",
     "load_more": "Load more",
     "views": "Saved views",

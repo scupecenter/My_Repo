@@ -144,6 +144,21 @@ describe('Audit Log screen', () => {
     await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Export downloaded'), { timeout: 5000 });
   });
 
+  it('a System Admin exports the archived prefix; the auditor sees no archive button (migration 1845)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<AuditLog />);
+    await u.click(await screen.findByTestId('audit-export-archive'));
+    await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Export downloaded'), { timeout: 5000 });
+  });
+
+  it('the auditor sees no archive export button', async () => {
+    await signIn('auditor');
+    renderApp(<AuditLog />);
+    await screen.findAllByTestId(/^audit-table-row-/);
+    expect(screen.queryByTestId('audit-export-archive')).toBeNull();
+  });
+
   it('is readable in Arabic and the auditor (view_audit) sees no integrity button', async () => {
     await signIn('auditor');
     renderApp(<AuditLog />, { locale: 'ar' });
