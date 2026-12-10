@@ -190,9 +190,23 @@ BEGIN
     IF position('(''team_scope_checks''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: team_scope_checks tuple anchor was not found'; END IF;
     def := replace(def, '(''team_scope_checks''',
       '(''integration_attachments'', ''mixed'', ''*'', ''(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.record_id)''), (''team_scope_checks''');
-    IF position('''integration_record_refs'', ''integration_field_provenance''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: delete-order anchor was not found'; END IF;
-    def := replace(def, '''integration_record_refs'', ''integration_field_provenance''',
-      '''integration_attachments'', ''integration_record_refs'', ''integration_field_provenance''');
     EXECUTE def;
   END IF;
+END $$;
+
+-- The delete order lives in the ord array of data_reset_core (0152), not in data_reset_plan; the anchor pair is inserted there by
+-- 9571, which applies first. Patched on the stored function text (3822 pattern): only the overload with the table list is edited.
+DO $$
+DECLARE r record; def text; marker text := '''integration_record_refs'', ''integration_field_provenance'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''integration_attachments''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''integration_attachments'', ''integration_record_refs'', ''integration_field_provenance'',');
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the integration_record_refs delete-order anchor was not found'; END IF;
 END $$;

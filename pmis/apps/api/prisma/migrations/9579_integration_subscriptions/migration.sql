@@ -73,6 +73,9 @@ BEGIN
 END $$;
 
 -- The claim (9574) now hands the worker the target and secret of the subscription.
+-- 9574's claim returns a narrower row and CREATE OR REPLACE cannot change a function's return type, so the
+-- old claim is dropped first; the grant battery below re-establishes its owner and grants. No dependents exist.
+DROP FUNCTION IF EXISTS public.integration_outbound_claim(integer);
 CREATE OR REPLACE FUNCTION public.integration_outbound_claim(p_limit integer) RETURNS TABLE (id uuid, link_id uuid, target text, secret_enc text, payload jsonb, attempts integer, retry jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN

@@ -129,9 +129,23 @@ BEGIN
     IF position('(''team_scope_checks''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: team_scope_checks tuple anchor was not found'; END IF;
     def := replace(def, '(''team_scope_checks''',
       '(''integration_record_refs'', ''mixed'', ''*'', ''(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.record_id)''), (''integration_field_provenance'', ''mixed'', ''*'', ''(SELECT r.parts FROM pg_temp.reset_rec r WHERE r.id = t.record_id)''), (''team_scope_checks''');
-    IF position('''register_record_locks'', ''register_records''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: delete-order anchor was not found'; END IF;
-    def := replace(def, '''register_record_locks'', ''register_records''',
-      '''register_record_locks'', ''integration_record_refs'', ''integration_field_provenance'', ''register_records''');
     EXECUTE def;
   END IF;
+END $$;
+
+-- The delete order lives in the ord array of data_reset_core (0152), not in data_reset_plan. Patched on the stored function text
+-- (3822 pattern): only the overload that carries the table list is edited, and the guard raises only when no overload has the anchor.
+DO $$
+DECLARE r record; def text; marker text := '''register_record_locks'', ''register_records'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''integration_record_refs''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''register_record_locks'', ''integration_record_refs'', ''integration_field_provenance'', ''register_records'',');
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the register_record_locks delete-order anchor was not found'; END IF;
 END $$;

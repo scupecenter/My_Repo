@@ -7,7 +7,7 @@ const reason = z.string().trim().min(3).max(1000);
 const channel = z.enum(["rest", "webhook", "file_sftp", "folder", "email"]);
 
 export const integrationGlobalPutSchema = z.object({
-  value: z.record(z.unknown()),
+  value: z.record(z.string(), z.unknown()),
   reason,
 }).strict();
 
@@ -42,8 +42,8 @@ export const integrationLinkSaveSchema = z.object({
     allowed_ops: z.array(z.enum(["constant", "format", "concat"])).max(10).optional(),
   }).strict().optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
-  entity_map: z.record(z.unknown()).optional(),
-  fiscal_periods: z.record(z.unknown()).optional(),
+  entity_map: z.record(z.string(), z.unknown()).optional(),
+  fiscal_periods: z.record(z.string(), z.unknown()).optional(),
   attach: z.object({ enabled: z.boolean().optional(), direction: z.enum(["in", "out", "both"]).optional() }).strict().optional(),
   edi_template: z.string().trim().min(1).max(40).nullable().optional(),
   mtls: z.object({ enabled: z.boolean().optional() }).strict().optional(),
@@ -92,7 +92,7 @@ export const integrationEdiTemplateSchema = z.object({
   label: z.string().trim().min(1).max(120),
   direction: z.enum(["in", "out", "both"]).optional(),
   format: z.enum(["json", "csv", "fixed", "xml", "edifact"]).optional(),
-  spec: z.record(z.unknown()).optional(),
+  spec: z.record(z.string(), z.unknown()).optional(),
   enabled: z.boolean().optional(),
   reason,
 }).strict();
@@ -147,7 +147,7 @@ export const integrationReconcileSchema = z.object({
   register_key: z.string().trim().min(1).max(120),
   rows: z.array(z.object({
     ref: z.string().min(1).max(200),
-    fields: z.record(z.unknown()).optional(),
+    fields: z.record(z.string(), z.unknown()).optional(),
   }).strict()).min(1).max(5000),
   reason,
 }).strict();
