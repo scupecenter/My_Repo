@@ -120,7 +120,7 @@ describe('scenario-aware Master columns (Q205)', () => {
       { 'Site ID': t.site.code, 'CW MOS / Actual Date': day('2026-02-06') },
     ], { sheet: 'Master' });
     const res = await uploadFile(only.entry.api, buf);
-    expect(res.status).toBe(202);
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
     const cw = (res.body.parts as Record<string, any>[]).find((p) => p.stream === 'CW')!;
     const rows = await rowsOf(only.entry.api, cw.id);
     const b9 = rows.find((r) => r.site_code === only.site.code)!;
