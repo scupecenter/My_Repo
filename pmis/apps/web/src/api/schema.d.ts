@@ -7875,6 +7875,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/log-retention-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The retention of the non-security logs in one place (0.15.3272)
+         * @description 0.15.3272 (Settings deep review item 27, migration 3272). System Admin only (403 `action_forbidden` otherwise). Read only. One window per
+         *     non-security log: `recycle_bin_days` (the recycle bin of voided records; edited in Settings > Registers > Recycle bin), `view_log_years`
+         *     (the who-viewed log lives in the Audit Log: 10 years, never purged, read-only), `inbox_days` (the notification inbox the browser pushes point
+         *     to; edited in Settings > Alerts > Policy), `mail_outbox_days` with `mail_outbox_version` (edited here, `PUT /settings/mail-outbox-retention`)
+         *     and `system_log_days` (edited in Security > Retention, shown read-only). `push_logged` is false: a browser push is a transient signal, not a
+         *     log; a subscription is dropped after `push_subscription_failures` failed sends.
+         */
+        get: operations["getLogRetentionOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/mail-outbox-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the mail outbox retention (System Admin, reason, If-Match, audited)
+         * @description 0.15.3272 (migration 3272). The first editor of the existing key `mail.retention_days`: days a sent, given-up, logged or suppressed mail is
+         *     kept in the outbox before the daily purge, 7 to 365. Closed schema. Field errors (422 `validation_failed`): `/retention_days` (`out_of_range`),
+         *     `/reason` (`required`). 409 `invalid_transition` when the value is unchanged. Audited as `mail_retention_update` with before and after.
+         */
+        put: operations["setMailOutboxRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notifications-module": {
         parameters: {
             query?: never;
@@ -20716,7 +20763,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -29479,6 +29526,42 @@ export interface components {
                 updated_at: string | null;
                 updated_by_name: string | null;
             }[];
+        };
+        /** @description 0.15.3272. The retention windows of the non-security logs (Settings deep review item 27), read only. */
+        LogRetentionOverview: {
+            /** @description Recycle bin of voided register records (30 to 730; edited in Settings > Registers > Recycle bin). */
+            recycle_bin_days: number;
+            /** @description Mail outbox (7 to 365; edited here, PUT /settings/mail-outbox-retention). */
+            mail_outbox_days: number;
+            /** @description The If-Match version of the mail outbox retention. */
+            mail_outbox_version: number;
+            /** @description Notification inbox (edited in Settings > Alerts > Policy, thresholds.retention_days). */
+            inbox_days: number;
+            /** @description System Log (edited in Security > Retention; read-only here). */
+            system_log_days: number;
+            /**
+             * @description The who-viewed log lives in the Audit Log: 10 years, never purged, not settable.
+             * @constant
+             */
+            view_log_years: 10;
+            /**
+             * @description A browser push is a transient signal; nothing is logged.
+             * @constant
+             */
+            push_logged: false;
+            /**
+             * @description A push subscription is dropped after this many failed sends.
+             * @constant
+             */
+            push_subscription_failures: 10;
+        };
+        MailOutboxRetention: {
+            retention_days: number;
+            version: number;
+        };
+        MailOutboxRetentionInput: {
+            reason: components["schemas"]["Reason"];
+            retention_days: number;
         };
         MailPolicyInput: {
             enabled: boolean;
@@ -49149,6 +49232,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getLogRetentionOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogRetentionOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMailOutboxRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailOutboxRetentionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailOutboxRetention"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getNotificationsModule: {
