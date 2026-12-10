@@ -50,24 +50,24 @@ END $f$;
 `;
 
 test('a REVOKE on a table renamed by a dynamic EXECUTE format RENAME block passes', () => {
-  const r = run({ ...CREATE, '0002_rename': MAP + DYNAMIC }, 'REVOKE ALL ON grid_power_records, optical_fiber_pr_links FROM pmis_app;\n');
+  const r = run({ ...CREATE, '0002_rename': MAP + DYNAMIC }, 'REVOKE ALL ON grid_power_records, optical_fiber_pr_links FROM sham_app, pmis_app;\n');
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /revoke_missing_table/);
 });
 
 test('the old name is no longer a table after the dynamic rename', () => {
-  const r = run({ ...CREATE, '0002_rename': MAP + DYNAMIC }, 'REVOKE ALL ON gecol_records FROM pmis_app;\n');
+  const r = run({ ...CREATE, '0002_rename': MAP + DYNAMIC }, 'REVOKE ALL ON gecol_records FROM sham_app, pmis_app;\n');
   assert.notEqual(r.code, 0);
   assert.match(r.out, /revoke_missing_table:gecol_records/);
 });
 
 test('without the rename block the new name is still unknown', () => {
-  const r = run(CREATE, 'REVOKE ALL ON grid_power_records FROM pmis_app;\n');
+  const r = run(CREATE, 'REVOKE ALL ON grid_power_records FROM sham_app, pmis_app;\n');
   assert.notEqual(r.code, 0);
   assert.match(r.out, /revoke_missing_table:grid_power_records/);
 });
 
 test('a table the rename pattern does not select keeps its name', () => {
-  const r = run({ ...CREATE, '0002_rename': MAP + DYNAMIC }, 'REVOKE ALL ON plain_t FROM pmis_app;\n');
+  const r = run({ ...CREATE, '0002_rename': MAP + DYNAMIC }, 'REVOKE ALL ON plain_t FROM sham_app, pmis_app;\n');
   assert.equal(r.code, 0, r.out);
 });

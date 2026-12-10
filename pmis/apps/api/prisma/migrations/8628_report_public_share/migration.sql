@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS report_shares (
 CREATE INDEX IF NOT EXISTS report_shares_by_creator ON report_shares (created_by, created_at DESC);
 COMMENT ON TABLE report_shares IS 'Report Center (8628): expiring read-only links to a saved report snapshot. Only the hash of the secret is stored. Door table.';
 ALTER TABLE report_shares ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_shares FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_shares' AND policyname = 'report_shares_door') THEN
     CREATE POLICY report_shares_door ON report_shares FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
