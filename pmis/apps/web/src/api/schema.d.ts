@@ -4,6 +4,30 @@
  */
 
 export interface paths {
+    "/settings/finance-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hourly rate per role (0.15.4956)
+         * @description 0.15.4956 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getFinanceRates"];
+        /**
+         * Save the hourly rates (reason, If-Match, audited)
+         * @description 0.15.4956 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
+         */
+        put: operations["setFinanceRates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -19202,6 +19226,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        FinanceRateRow: {
+            /** @description A role code (roles.code). */
+            role: string;
+            hourly: number;
+            active: boolean;
+        };
+        FinanceRates: {
+            rates: components["schemas"]["FinanceRateRow"][];
+        };
+        FinanceRatesSetting: {
+            rates: components["schemas"]["FinanceRateRow"][];
+            /** @description The currency of finance.budgets; rates are in it. */
+            currency: string;
+            version: number;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -25439,6 +25482,12 @@ export interface components {
             total: number;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.4956. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line. */
+            labor_hours?: number | null;
+            /** @description 0.15.4956. Site lines: hours x the hourly rate of the role of each person (finance.rates), in the budget currency. Shown beside the actual cost, not added to it. */
+            labor_cost?: number | null;
+            /** @description 0.15.4956. Hours of people whose role has no active rate; not priced. */
+            labor_unpriced_hours?: number | null;
             /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
             contract_value: number | null;
             /** @description 0.15.4955. The budget category code of the line (list BudgetCategory); null when none. */
@@ -25484,6 +25533,8 @@ export interface components {
             paid: number;
         };
         FinanceBudgetReport: {
+            /** @description 0.15.4956. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register). */
+            labor_included?: boolean;
             /** @description 0.15.4954. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise. */
             equipment: components["schemas"]["FinanceBudgetEquipment"][];
             /** @description 0.15.4955. Planned, actual and paid per budget category (lines without a category are grouped under an empty code). */
@@ -35272,6 +35323,62 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getFinanceRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rates. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceRatesSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setFinanceRates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rates: components["schemas"]["FinanceRates"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceRatesSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;
