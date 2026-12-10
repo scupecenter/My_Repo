@@ -1,12 +1,6 @@
-<<<<<<<< HEAD:sham/docs/spec/claude-md-decisions-preserved.md
-# Decisions preserved from the removed `sham/CLAUDE.md`
+<# Decisions preserved from the removed `sham/the decision file`
 
-Status: preserved text, nothing changed. `sham/CLAUDE.md` was removed from main in #2885 (history: `git show 70b9fe049^:sham/CLAUDE.md`). Every line of that file is either quoted below, word for word, or mapped to an exact file and line on main that states the same decision (`docs/spec/claude-md-line-map.csv`, a match needs 60% of the sentence's word groups on one line). Three lines the owner cancelled are left out on his instruction.
-========
-# Decisions preserved from the removed `pmis/the decision file`
-
-Status: preserved text, nothing changed. `pmis/the decision file` was removed from main in #2885 (history: `git show 70b9fe049^:pmis/the decision file`). Every line of that file is either quoted below, word for word, or mapped to an exact file and line on main that states the same decision (`docs/spec/project-decisions-line-map.csv`, a match needs 60% of the sentence's word groups on one line). Three lines the owner cancelled are left out on his instruction.
->>>>>>>> origin/main:sham/docs/spec/project-decisions-preserved.md
+Status: preserved text, nothing changed. `sham/the decision file` was removed from main in #2885 (history: `git show 70b9fe049^:sham/the decision file`). Every line of that file is either quoted below, word for word, or mapped to an exact file and line on main that states the same decision (`docs/spec/project-decisions-line-map.csv`, a match needs 60% of the sentence's word groups on one line). Three lines the owner cancelled are left out on his instruction.
 
 Items: 195 lines.
 
@@ -18,16 +12,10 @@ Items: 195 lines.
 This is a project management information system for telecom site delivery
 <!-- the decision file line 5 -->
 as the system of record, with a two-level approval workflow on every task: L1 Data Entry and L2 Data Reviewer & Approver (owner decision 2026-11-01).
-<<<<<<<< HEAD:sham/docs/spec/claude-md-decisions-preserved.md
-<!-- CLAUDE.md line 7 -->
+<<!-- the decision file line 7 -->
 All paths below are relative to `sham/` unless marked as repository root. The previous standalone dashboard is kept read-only in `docs/reference/legacy-dashboard/` as the reference for dashboard KPIs (P3) and the pipeline style: do not modify it.
-<!-- CLAUDE.md line 9 -->
-========
-<!-- the decision file line 7 -->
-All paths below are relative to `pmis/` unless marked as repository root. The previous standalone dashboard is kept read-only in `docs/reference/legacy-dashboard/` as the reference for dashboard KPIs (P3) and the pipeline style: do not modify it.
 <!-- the decision file line 9 -->
->>>>>>>> origin/main:sham/docs/spec/project-decisions-preserved.md
-Read before any work:
+=Read before any work:
 <!-- the decision file line 10 -->
 1. `docs/reference/PMIS_Workspace_Blueprint_v1.1.html`: the functional blueprint (sections 03, 06, 14, 17, 21).
 <!-- the decision file line 11 -->
