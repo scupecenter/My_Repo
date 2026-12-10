@@ -11,14 +11,18 @@ const needAdmin = () => guard() ?? (viewer()?.key === 'pm' ? null : problem(403,
 
 let status: MailStatus = {
   enabled: true, state: 'unverified', verified_at: null, last_sent_at: '2026-11-03T08:00:00.000000Z', last_error: '451 4.3.0 try later',
-  settings: { host: 'relay.aljeel.local', port: 587, tls: 'starttls', from: 'GSDN Workspace <pmis@aljeel.example>', auth: true, verify_certificate: true },
+  settings: { host: 'relay.sham.local', port: 587, tls: 'starttls', from: 'Sham PMIS <pmis@example.com>', auth: true, verify_certificate: true },
   counts: { queued: 1, retrying: 1, sending: 0, dead: 1, dead_24h: 1, sent_24h: 12, logged_24h: 0, suppressed_24h: 0 },
 };
 let outbox: MailOutboxItem[] = [
   { id: '9c000000-0000-4000-8000-000000000001', created_at: '2026-11-03T09:00:00.000000Z', kind: 'security_alert', to: 'sara.benali@example.test', to_user_id: null,
     subject: '[PMIS] HIGH security alert: The System Admins changed', sensitive: false, status: 'sent', attempts: 1, next_attempt_at: null, last_error: null, sent_at: '2026-11-03T09:00:02.000000Z' },
   { id: '9c000000-0000-4000-8000-000000000002', created_at: '2026-11-03T09:10:00.000000Z', kind: 'notification.task_assigned', to: 'omar.haddad@example.test', to_user_id: null,
-    subject: '[PMIS] Task B5 is yours', sensitive: false, status: 'retrying', attempts: 1, next_attempt_at: '2026-11-03T09:11:00.000000Z', last_error: 'RCPT TO refused: 451 4.3.0 try later', sent_at: null },
+    subject: '[PMIS] Task B5 is yours', sensitive: false, status: 'retrying', attempts: 1, next_attempt_at: '2026-11-03T09:11:00.000000Z', last_error: 'RCPT TO refused: 451 4.3.0 try later', sent_at: null,
+    register_key: null, record_id: null, task_id: '9e000000-0000-4000-8000-000000000002' },
+  { id: '9c000000-0000-4000-8000-000000000004', created_at: '2026-11-03T09:15:00.000000Z', kind: 'outbound.event', to: 'watch@example.test', to_user_id: null,
+    subject: 'issues: record_created', sensitive: false, status: 'sent', attempts: 1, next_attempt_at: null, last_error: null, sent_at: '2026-11-03T09:15:01.000000Z',
+    register_key: 'issues', record_id: '9e000000-0000-4000-8000-000000000004', task_id: null },
   { id: '9c000000-0000-4000-8000-000000000003', created_at: '2026-11-03T09:20:00.000000Z', kind: 'identity.email_verify', to: 'new.address@example.test', to_user_id: null,
     subject: '(hidden)', sensitive: true, status: 'dead', attempts: 1, next_attempt_at: null, last_error: 'RCPT TO refused: 550 5.1.1 no such user', sent_at: null },
 ];
