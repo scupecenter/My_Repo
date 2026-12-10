@@ -79,6 +79,14 @@ export class HandoverService {
    * Idempotent: an item that has a document is never listed again. Returns the number of documents generated; null when the run itself failed.
    */
   async runAutogen(): Promise<number | null> {
+    // Check the feature switch before opening a run-history row. The candidate query still checks it in the job transaction.
+    try {
+      const [cfg] = await this.db.client.$queryRaw<{ enabled: boolean }[]>`SELECT (handover_autogen_cfg()->'enabled') = 'true'::jsonb AS enabled`;
+      if (cfg?.enabled !== true) return 0;
+    } catch {
+      this.log.warn('handover auto-generation switch check failed');
+      return null;
+    }
     return this.runs.run('handover_autogen', async (tx) => {
       const due = await tx.$queryRaw<{ template_id: string; site_id: string; task_id: string }[]>(Prisma.sql`SELECT template_id, site_id, task_id FROM handover_autogen_candidates() LIMIT ${RUN_LIMIT}`);
       let made = 0;

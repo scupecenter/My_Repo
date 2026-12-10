@@ -234,11 +234,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
     // 3621 (G-14): the handover packages of tasks closed and movements posted since the switch went on (setting handover.autogen, OFF by default)
-    if (await this.jobEnabled('handover_autogen')) {
-      const made = await this.handover.runAutogen();
-      if (made === null) this.log.warn('handover auto-generation failed');
-      else if (made > 0) result.handoverDocs = made;
-    }
+    const made = await this.handover.runAutogen();
+    if (made === null) this.log.warn('handover auto-generation failed');
+    else if (made > 0) result.handoverDocs = made;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;

@@ -26,6 +26,7 @@ const setting = async (enabled: boolean, rules: unknown[]) => {
 };
 const docs = async () => (await db.query(`SELECT id, status, origin, edit_count, html FROM library_generated_docs WHERE site_id = $1 AND template_id = $2`, [site.id, tplId])).rows as { id: string; status: string; origin: string; edit_count: number; html: string | null }[];
 const run = () => app.get(HandoverService).runAutogen();
+const runCount = async (): Promise<number> => (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM job_runs WHERE name = 'handover_autogen'")).rows[0]!.n;
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DOCS as string });
@@ -47,14 +48,18 @@ afterAll(async () => {
 describe("handover runner (G-14)", () => {
   it("does nothing while the switch is off", async () => {
     await db.query(`UPDATE settings SET value = '{"enabled":false,"since":null,"rules":[]}'::jsonb WHERE key = 'handover.autogen'`);
-    await run();
+    const before = await runCount();
+    expect(await run()).toBe(0);
     expect(await docs()).toHaveLength(0);
+    expect(await runCount()).toBe(before);
   });
 
   it("skips a template that is not approved", async () => {
     expect((await setting(true, [{ template_code: CODE, on: "task_close", streams: ["CW", "TE"] }])).status).toBe(200);
-    await run();
+    const before = await runCount();
+    expect(await run()).toBe(0);
     expect(await docs()).toHaveLength(0);
+    expect(await runCount()).toBe(before + 1);
   });
 
   it("generates once for an approved template and a closed task, and a second run writes nothing", async () => {
