@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
+import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 
 // Item 4 / item 7 (contract 0.15.531): Profile > Notifications, EN and AR, against the mock door.
@@ -44,4 +45,28 @@ describe('Profile > Notifications (personal layer)', () => {
       expect(screen.getByTestId('npp-held-none')).toBeTruthy();
     }, 45_000);
   }
+
+  it('my phone: the opt-out shows only when the organisation sends to the recipient, and is saved for me', async () => {
+    await signIn('pm');
+    renderApp(<App />, { route: '/profile', locale: 'en' });
+    await screen.findByTestId('profile-notifications', {}, { timeout: 10000 });
+    // the organisation has not turned any recipient channel on: nothing to opt out of
+    expect(screen.queryByTestId('npp-phone')).toBeNull();
+  }, 30_000);
+
+  it('my phone: with WhatsApp sent to the recipient, the person can opt out and it is read back', async () => {
+    await signIn('pm');
+    await api.put('/settings/integrations/outbound/channels/whatsapp', { body: { reason: 'Activate for the test', enabled: true, provider: 'default', sender: '+218910000000', secret: 'provider-key-123', to_recipient: true, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30] } });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: '/profile', locale: 'en' });
+    const box = await screen.findByTestId('npp-optout-whatsapp', {}, { timeout: 10000 });
+    expect((box as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId('npp-optout-sms') as HTMLInputElement).disabled).toBe(true);
+    await user.click(box);
+    await user.click(screen.getByTestId('npp-save'));
+    await waitFor(() => expect((screen.getByTestId('npp-save') as HTMLButtonElement).disabled).toBe(true), { timeout: 10000 });
+    expect((screen.getByTestId('npp-optout-whatsapp') as HTMLInputElement).checked).toBe(false);
+    const prefs = await api.get<{ channel_optout: string[] }>('/me/notification-prefs');
+    expect(prefs.channel_optout).toEqual(['whatsapp']);
+  }, 45_000);
 });

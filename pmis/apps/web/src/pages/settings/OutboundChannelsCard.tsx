@@ -1,0 +1,202 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useOutboundChannels, useSaveOutboundChannel, type ChannelKey, type OutboundChannel } from "@/api/outbound";
+import { errText, FormDialog } from "@/components/FormDialog";
+import { useToast } from "@/components/Toast";
+
+/** The built-in text when a channel has no template (the same as the server: the title, then the link). */
+export const DEFAULT_TEMPLATE = "{title}\n{link}";
+const LIMIT: Record<ChannelKey, number> = { whatsapp: 1000, sms: 480, telegram: 1000, mock: 1000 };
+const SAMPLE = { title: "Task T-102 assigned", event: "task_assigned", link: "https://pmis.example/tasks/T-102", at: "2026-12-04 09:30" };
+const EVENTS = ["task_assigned", "task_rejected", "reassigned", "assignment_request", "followed_change", "site_draft_assigned", "site_draft_approved", "site_draft_returned", "absence_alert", "import_batch", "record_created", "record_status_changed", "record_approved", "record_deleted"];
+
+/** Preview of a template with sample values, cut to the channel limit. */
+export function previewTemplate(tpl: string, channel: ChannelKey): string {
+  const text = (tpl.trim() ? tpl : DEFAULT_TEMPLATE).replace(/\{(title|event|link|at)\}/g, (_m, k: keyof typeof SAMPLE) => SAMPLE[k]);
+  return text.slice(0, LIMIT[channel]);
+}
+
+const parseBackoff = (v: string): number[] => v.split(",").map((x) => Number(x.trim())).filter((x) => Number.isFinite(x) && x > 0);
+
+/**
+ * Settings, Alerts, Outbound: the messenger channels (N-063). Every channel is off by default and has no key. The provider key is write-only (has_key only). A channel
+ * sends only when the master switch is on, the channel is on and it has its key (the test channel needs none). Counts and the last error are shown per channel.
+ */
+export function OutboundChannelsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useOutboundChannels();
+  const save = useSaveOutboundChannel();
+  const [ch, setCh] = useState<OutboundChannel | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [sender, setSender] = useState("");
+  const [secret, setSecret] = useState("");
+  const [clearKey, setClearKey] = useState(false);
+  const [toRecipient, setToRecipient] = useState(false);
+  const [attempts, setAttempts] = useState("3");
+  const [backoff, setBackoff] = useState("1, 5, 30");
+  const [tplDefault, setTplDefault] = useState("");
+  const [tplKinds, setTplKinds] = useState<Record<string, string>>({});
+  const [addKind, setAddKind] = useState("");
+  const open = (c: OutboundChannel) => {
+    setCh(c);
+    setEnabled(c.enabled);
+    setSender(c.sender);
+    setSecret("");
+    setClearKey(false);
+    setToRecipient(c.to_recipient);
+    setAttempts(String(c.max_attempts));
+    setBackoff(c.backoff_minutes.join(", "));
+    setTplDefault(c.templates.default ?? "");
+    setTplKinds(Object.fromEntries(Object.entries(c.templates).filter(([k]) => k !== "default")));
+    setAddKind("");
+  };
+  const close = () => setCh(null);
+  const personal = ch?.channel === "whatsapp" || ch?.channel === "sms";
+  const keyAfter = ch ? (clearKey ? !!secret : ch.has_key || !!secret) : false;
+  const attemptsN = Number(attempts);
+  const backoffN = parseBackoff(backoff);
+  const bad = !Number.isInteger(attemptsN) || attemptsN < 1 || attemptsN > 8 || backoffN.length === 0 || backoffN.length > 8;
+  const needKey = !!ch && enabled && ch.channel !== "mock" && !keyAfter;
+  const needSender = !!ch && enabled && personal && !sender.trim();
+  const templates = (): Record<string, string> => ({
+    ...(tplDefault.trim() ? { default: tplDefault } : {}),
+    ...Object.fromEntries(Object.entries(tplKinds).filter(([, v]) => v.trim())),
+  });
+  return (
+    <section className="space-y-2 rounded-md border border-line p-3 text-sm" data-testid="outbound-channels">
+      <h3 className="font-semibold">{t("outbound.channels_title")}</h3>
+      <p className="text-xs text-mute">{t("outbound.channels_note")}</p>
+      {!q.data && <p className="text-xs text-mute" data-testid="outbound-channels-loading">{q.isError ? t("errors.generic") : t("common.loading")}</p>}
+      <ul className="space-y-2">
+        {(q.data?.channels ?? []).map((c) => (
+          <li key={c.channel} className="rounded border border-line p-2" data-testid={`outbound-channel-${c.channel}`}>
+            <div className="font-semibold">
+              {t(`outbound.channel_${c.channel}`)}{" "}
+              <span className="text-xs font-normal" data-testid={`outbound-channel-${c.channel}-state`}>
+                {c.enabled ? t("outbound.channel_on") : t("outbound.channel_off")} · {c.has_key || c.channel === "mock" ? t("outbound.channel_key_set") : t("outbound.channel_key_missing")}
+              </span>
+            </div>
+            <div className="text-xs text-mute" data-testid={`outbound-channel-${c.channel}-stats`}>
+              {t("outbound.channel_stats", { queued: c.queued, held: c.held, sent: c.sent_24h, dead: c.dead_24h })}
+            </div>
+            {c.last_error && <div className="text-xs text-danger" data-testid={`outbound-channel-${c.channel}-error`}>{t("outbound.channel_last_error", { text: c.last_error })}</div>}
+            <button className="btn mt-1" data-testid={`outbound-channel-edit-${c.channel}`} aria-label={`${t("outbound.channel_edit")}: ${t(`outbound.channel_${c.channel}`)}`} onClick={() => open(c)}>
+              {t("outbound.channel_edit")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {ch && (
+        <FormDialog
+          open
+          wide
+          onClose={close}
+          testid="outbound-channel-dialog"
+          title={t("outbound.channel_dialog", { name: t(`outbound.channel_${ch.channel}`) })}
+          busy={save.isPending}
+          disabled={bad || needKey || needSender}
+          error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) =>
+            save.mutate(
+              {
+                key: ch.channel,
+                body: {
+                  reason,
+                  enabled,
+                  provider: "default",
+                  sender: sender.trim(),
+                  ...(secret ? { secret } : {}),
+                  ...(clearKey && !secret ? { clear_key: true } : {}),
+                  ...(personal ? { to_recipient: toRecipient } : {}),
+                  templates: templates(),
+                  max_attempts: attemptsN,
+                  backoff_minutes: backoffN,
+                  version: ch.version,
+                },
+              },
+              { onSuccess: () => { toast(t("settings.audited")); close(); } },
+            )
+          }
+        >
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="outbound-channel-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+              {t("outbound.channel_enabled")}
+            </label>
+            {needKey && <p className="text-xs text-danger" data-testid="outbound-channel-needs-key">{t("outbound.channel_needs_key")}</p>}
+            {needSender && <p className="text-xs text-danger" data-testid="outbound-channel-needs-sender">{t("outbound.channel_needs_sender")}</p>}
+            <label className="block text-sm">
+              {t("outbound.channel_sender")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-channel-sender" value={sender} maxLength={120} onChange={(e) => setSender(e.target.value)} />
+            </label>
+            {ch.channel !== "mock" && (
+              <label className="block text-sm">
+                {t("outbound.channel_secret")}
+                <input className="input mt-1 w-full" dir="ltr" type="password" autoComplete="new-password" data-testid="outbound-channel-secret" value={secret} maxLength={500} onChange={(e) => setSecret(e.target.value)} />
+                <span className="text-xs text-mute">{t("outbound.channel_secret_hint")}</span>
+              </label>
+            )}
+            {ch.has_key && (
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" data-testid="outbound-channel-clear-key" checked={clearKey} onChange={(e) => setClearKey(e.target.checked)} />
+                {t("outbound.channel_clear_key")}
+              </label>
+            )}
+            {personal && (
+              <label className="block text-sm">
+                <span className="flex items-center gap-2">
+                  <input type="checkbox" data-testid="outbound-channel-to-recipient" checked={toRecipient} onChange={(e) => setToRecipient(e.target.checked)} />
+                  {t("outbound.channel_to_recipient")}
+                </span>
+                <span className="text-xs text-mute">{t("outbound.channel_to_recipient_hint")}</span>
+              </label>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-sm">
+                {t("outbound.channel_attempts")}
+                <input className="input mt-1 w-full" inputMode="numeric" data-testid="outbound-channel-attempts" value={attempts} onChange={(e) => setAttempts(e.target.value)} />
+              </label>
+              <label className="block text-sm">
+                {t("outbound.channel_backoff")}
+                <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-channel-backoff" value={backoff} onChange={(e) => setBackoff(e.target.value)} />
+              </label>
+            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold">{t("outbound.channel_templates")}</legend>
+              <p className="text-xs text-mute">{t("outbound.channel_template_hint", { limit: LIMIT[ch.channel] })}</p>
+              <label className="block text-sm">
+                {t("outbound.channel_template_default")}
+                <textarea className="input mt-1 w-full" dir="auto" rows={3} maxLength={1000} placeholder={DEFAULT_TEMPLATE} data-testid="outbound-channel-template-default" value={tplDefault} onChange={(e) => setTplDefault(e.target.value)} />
+              </label>
+              <p className="text-xs" data-testid="outbound-channel-preview">
+                <span className="text-mute">{t("outbound.channel_preview")}: </span>
+                <span className="whitespace-pre-wrap" dir="auto">{previewTemplate(tplDefault, ch.channel)}</span>
+              </p>
+              {Object.entries(tplKinds).map(([k, v]) => (
+                <div key={k} className="space-y-1" data-testid={`outbound-channel-template-row-${k}`}>
+                  <label className="block text-sm">
+                    {t("outbound.channel_template_for", { event: t(`outbound.event_${k}`, { defaultValue: k }) })}
+                    <textarea className="input mt-1 w-full" dir="auto" rows={2} maxLength={1000} data-testid={`outbound-channel-template-${k}`} value={v} onChange={(e) => setTplKinds({ ...tplKinds, [k]: e.target.value })} />
+                  </label>
+                  <button type="button" className="btn" data-testid={`outbound-channel-template-remove-${k}`} onClick={() => setTplKinds(Object.fromEntries(Object.entries(tplKinds).filter(([x]) => x !== k)))}>
+                    {t("outbound.channel_template_remove")}
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center gap-2">
+                <select className="input w-56" aria-label={t("outbound.channel_template_add")} data-testid="outbound-channel-template-kind" value={addKind} onChange={(e) => setAddKind(e.target.value)}>
+                  <option value="">{t("outbound.channel_template_add")}</option>
+                  {EVENTS.filter((e) => !(e in tplKinds)).map((e) => <option key={e} value={e}>{t(`outbound.event_${e}`)}</option>)}
+                </select>
+                <button type="button" className="btn" data-testid="outbound-channel-template-add" disabled={!addKind} onClick={() => { setTplKinds({ ...tplKinds, [addKind]: "" }); setAddKind(""); }}>
+                  {t("outbound.add")}
+                </button>
+              </div>
+            </fieldset>
+          </div>
+        </FormDialog>
+      )}
+    </section>
+  );
+}

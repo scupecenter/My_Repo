@@ -2,7 +2,7 @@ import { BellOff } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  type DigestFrequency, type NotificationPrefs, useMyNotificationDecisions, useMyNotificationPrefs, useSaveNotificationPrefs, useSnoozeNotifications, useTestNotification,
+  type DigestFrequency, type NotificationPrefs, type PersonalChannel, useMyNotificationDecisions, useMyNotificationPrefs, useSaveNotificationPrefs, useSnoozeNotifications, useTestNotification,
 } from '@/api/notificationPersonal';
 import { errText } from '@/components/FormDialog';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
@@ -15,8 +15,9 @@ const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0
 const minutes = (v: string): number => { const [h, m] = v.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
 
-type Draft = { types: Record<string, { in_app: boolean; email: boolean }>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
+type Draft = { optout: string[]; types: Record<string, { in_app: boolean; email: boolean }>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
 const fromPrefs = (p: NotificationPrefs): Draft => ({
+  optout: [...(p.channel_optout ?? [])].sort(),
   types: Object.fromEntries(p.types.map((x) => [x.code, { in_app: x.in_app, email: x.email }])),
   dnd: { enabled: p.dnd.enabled, start: hhmm(p.dnd.start), end: hhmm(p.dnd.end), days: p.dnd.days, timezone: p.dnd.timezone ?? '' },
 });
@@ -47,7 +48,9 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
   const off = !p.org.allow_personal;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const groups = [...new Set(p.types.map((x) => x.category))];
+  const recipientCh = p.recipient_channels ?? [];
   const body = () => ({
+    ...(recipientCh.length || (p.channel_optout ?? []).length ? { channel_optout: draft.optout.filter((c): c is PersonalChannel => c === 'whatsapp' || c === 'sms') } : {}),
     types: Object.fromEntries(p.types.filter((x) => !x.mandatory).map((x) => [x.code, draft.types[x.code] ?? { in_app: true, email: true }])),
     dnd: { enabled: draft.dnd.enabled, start: minutes(draft.dnd.start), end: minutes(draft.dnd.end), days: draft.dnd.days, timezone: draft.dnd.timezone === '' ? null : draft.dnd.timezone },
   });
@@ -105,6 +108,19 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
         </div>
         <p className="text-xs text-mute">{t('npp.crosses')}</p>
       </fieldset>
+
+      {(recipientCh.length > 0 || draft.optout.length > 0) && (
+        <fieldset className="space-y-1 rounded-md border border-line p-3" disabled={off} data-testid="npp-phone">
+          <legend className="px-1 text-sm font-semibold">{t('npp.phone')}</legend>
+          <p className="text-xs text-mute">{t('npp.phone_note')}</p>
+          {(['whatsapp', 'sms'] as const).map((c) => (
+            <label key={c} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid={`npp-optout-${c}`} disabled={!recipientCh.includes(c) && !draft.optout.includes(c)} checked={!draft.optout.includes(c)}
+                onChange={(e) => setDraft({ ...draft, optout: (e.target.checked ? draft.optout.filter((x) => x !== c) : [...draft.optout, c]).sort() })} />
+              {t(`npp.phone_${c}`)}{!recipientCh.includes(c) && <span className="text-xs text-mute">{t('npp.phone_org_off')}</span>}
+            </label>))}
+        </fieldset>
+      )}
 
       <fieldset className="space-y-1 rounded-md border border-line p-3" disabled={off || save.isPending} data-testid="npp-digest">
         <legend className="px-1 text-sm font-semibold">{t('npp.digest')}</legend>
