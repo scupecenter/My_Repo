@@ -382,9 +382,10 @@ describe('hybrid mode list', () => {
       'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
       // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
       'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/calendar/engine',
-      'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds',
-      'PUT /settings/mail-notification-kinds',
-      'GET /reports/company-contacts/options', 'GET /settings/report-contacts', 'POST /reports/company-contacts/preview', 'POST /reports/company-contacts/preview-file', 'POST /reports/company-contacts/send', 'PUT /settings/report-contacts',
+      'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy',
+      'GET /settings/report-contacts', 'PUT /settings/report-contacts', 'GET /reports/company-contacts/options',
+      'POST /reports/company-contacts/preview', 'POST /reports/company-contacts/preview-file', 'POST /reports/company-contacts/send',
+      'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
       // contract 0.14.3: the one-time historical-load document waiver (Q462)
       'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
       // contract 0.14.5: the site map of the dashboard (OV-12)
