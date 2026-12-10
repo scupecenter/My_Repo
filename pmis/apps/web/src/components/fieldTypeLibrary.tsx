@@ -7,6 +7,7 @@ import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
+import { RichNote, RICH_CODES } from './RichNote';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
 export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
@@ -134,5 +135,6 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
   const id = `reg-field-${field.code}`;
   const ro = disabled || field.read_only;
   const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
+  if (field.type === 'text' && RICH_CODES.includes(field.code)) return <RichNote id={id} value={(value as string) ?? ''} onChange={onChange} disabled={ro} invalid={invalid} />;
   return fieldInputFor(field.type)({ field, value, onChange, ctx, id, ro, common, t, i18n });
 }

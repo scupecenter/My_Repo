@@ -1,4 +1,5 @@
 import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/types';
+import { hiddenByRule, rulesOf } from './showIf';
 
 /**
  * Form layout and client-side checks of the registers built first (spec registers-and-streams.md §3.3, §3.5, §3.6, §3.7).
@@ -65,6 +66,8 @@ const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
 export const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
 
 export function isHidden(key: string, code: string, d: Data, def?: RegisterDefinition) {
+  // 0864 (N-084): the show-if rule of a column
+  if (def && hiddenByRule(code, rulesOf(def.fields), d)) return true;
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
   // 0181: PR No., PO / WO No. and the contractor of a receipt come from its Procurement order; shown only when there is one
   if (key === 'warehouse') return ['pr_no', 'po_wo_no', 'order_contractor'].includes(code) && (d[code] === undefined || d[code] === null || d[code] === '');
