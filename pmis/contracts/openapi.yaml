@@ -753,6 +753,8 @@ paths:
           content:
             application/xml:
               schema: {type: string}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /auth/saml/providers:
     get:
       tags: [auth]
@@ -766,6 +768,7 @@ paths:
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /auth/sso/callback:
     get:
       tags: [auth]
@@ -2395,8 +2398,8 @@ paths:
                 entity_id: {type: string, minLength: 1, maxLength: 512}
                 label: {type: string, minLength: 1, maxLength: 120}
                 sso_url: {type: string, pattern: '^https://'}
-                slo_url: {type: string, nullable: true}
-                certificate: {type: string, maxLength: 8192, nullable: true}
+                slo_url: {type: [string, 'null']}
+                certificate: {type: [string, 'null'], maxLength: 8192}
                 nameid_format: {type: string, enum: ['urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient', 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified']}
                 email_attribute: {type: string, minLength: 1, maxLength: 128}
                 first_name_attribute: {type: string, minLength: 1, maxLength: 128}

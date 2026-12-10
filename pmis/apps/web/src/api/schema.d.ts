@@ -35829,6 +35829,8 @@ export interface operations {
                     "application/xml": string;
                 };
             };
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getSamlProviders: {
@@ -35851,6 +35853,7 @@ export interface operations {
                     };
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     authSsoCallback: {
