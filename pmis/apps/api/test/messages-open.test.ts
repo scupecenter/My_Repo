@@ -129,7 +129,7 @@ describe('open messaging behaviors (module on)', () => {
     await featuresOn();
     const t = await trio();
     const th = await openThread(t.aApi, t.b, 'Worth passing on');
-    const fwd = await t.bApi.call('post', `/messages/${th.original.id}/forward`, { to_user_id: t.c.id });
+    const fwd = await t.bApi.call('post', `/messages/actions/${th.original.id}/forward`, { to_user_id: t.c.id });
     expect(fwd.status).toBe(201);
     expect(fwd.body.original.body).toBe('Worth passing on');
     expect(fwd.body.original.forwarded_from).toBe(th.original.id);
