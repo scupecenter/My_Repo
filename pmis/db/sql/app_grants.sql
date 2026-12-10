@@ -182,3 +182,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_provider, ai_calls FROM sham_app, 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_log_archive FROM sham_app, pmis_app;  -- 1844: append-only archive, written only by log_purge_audit_log (signed log_purge job); reads through audit_archive_read (System Admin, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_write_keys, ai_write_requests FROM sham_app, pmis_app;  -- 2020: only through the ai_write_* doors (owner pmis_definer)
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE ALL ON ai_governance_reviews FROM PUBLIC;  -- 9650: the review table belongs to the definer; the explicit grants below restore exactly what the migration grants
+GRANT SELECT, INSERT, UPDATE ON ai_governance_reviews TO pmis_definer;
+GRANT SELECT, UPDATE ON ai_governance_reviews TO pmis_reset_owner;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_governance_reviews FROM sham_app, pmis_app;  -- 9650: one row per monthly governance review, written only through governance_review_mark (owner pmis_definer); the app roles read the reviews through the ai_write_* doors
