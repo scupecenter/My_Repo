@@ -463,6 +463,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| order_lines | KEEP | The lines of a Procurement order (migration 9489): kept with the orders. |
 
 ### Master data of companies, between users, preferences (KEEP)
 

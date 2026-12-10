@@ -124,7 +124,6 @@ export function useSetValuation() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-valuation'] }); void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['dashboard-warehouse-stock'] }); },
   });
 }
-
 /** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
 export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
 export type NewMovementBody = {
