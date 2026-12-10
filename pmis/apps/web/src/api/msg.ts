@@ -1,13 +1,13 @@
 // Messages, announcements, departments and the direct manager (contract 0.4.0, ADR 0013).
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { api, ApiError, downloadFile } from './client';
+import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
-const LIVE = { 'X-PMIS-Live': '1' };
+const LIVE = { 'X-Sham-Live': '1' };
 /** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
 export const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
@@ -25,7 +25,7 @@ export const useMessageThreads = (unread: boolean) => {
   });
 };
 
-/** Unread badge of the sidebar. A timer-driven call, so it sends X-PMIS-Live. */
+/** Unread badge of the sidebar. A timer-driven call, so it sends X-Sham-Live. */
 export const useUnreadTotal = (enabled: boolean) => {
   const poll = usePollMs().menu;
   return useQuery({
@@ -45,16 +45,31 @@ export const useStartThread = () => {
   });
 };
 
+/** FT-10: one file into a thread (or staged, with a null thread, for a thread not yet started). */
+export function useUploadChatAttachment(threadId: string | null) {
+  return useMutation<MessageAttachment, ApiError, { file: File }>({
+    mutationFn: ({ file }) => {
+      const f = new FormData();
+      f.append('file', file);
+      return api.post<MessageAttachment>(threadId ? `/messages/threads/${threadId}/attachments` : '/messages/attachments', { body: f });
+    },
+  });
+}
+
+/** FT-10: open a linked attachment (a safe type shows in a tab, anything else downloads). */
+export const downloadChatAttachment = (threadId: string, a: MessageAttachment) =>
+  viewFile(`/messages/threads/${threadId}/attachments/${a.id}`, a.mime_type);
+
 /** The reply shows at once at the top of the replies; it is taken back when the server refuses. */
 export function useReply(threadId: string) {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { body: string; author: UserRef } & MessageExtras, Snap>({
-    mutationFn: ({ body, attachment_ids, links }) => api.post(`/messages/threads/${threadId}/replies`, { body: { body, attachment_ids, links } }),
+    mutationFn: ({ body, mention_user_ids, attachment_ids, links }) => api.post(`/messages/threads/${threadId}/replies`, { body: { body, mention_user_ids, attachment_ids, links } }),
     onMutate: async ({ body, author }) => {
       const k = ['thread', threadId];
       await qc.cancelQueries({ queryKey: k });
       const before = qc.getQueryData<MessageThread>(k);
-      if (before) qc.setQueryData<MessageThread>(k, { ...before, replies: [{ id: `pending-${Date.now()}`, author, body, created_at: new Date().toISOString() }, ...before.replies] });
+      if (before) qc.setQueryData<MessageThread>(k, { ...before, replies: [{ id: `pending-${Date.now()}`, author, body, created_at: new Date().toISOString(), mentions: [], attachments: [] }, ...before.replies] });
       return { rollback: () => qc.setQueryData(k, before) };
     },
     onError: (_e, _v, c) => c?.rollback(),
@@ -148,7 +163,7 @@ export function useUpdateDepartment() {
   });
 }
 
-// ------------------------------------------------------------------ M1 (0.15.2100): open messaging "Connect"
+// ------------------------------------------------------------------ M1 (0.15.8056): open messaging "Connect"
 
 /** The switch and the windows for the composer (any signed-in user). */
 export const useMessageFeatures = (enabled = true) => useQuery({ queryKey: ['msg-features'], enabled, queryFn: () => api.get<MessagingFeaturesState>('/messages/features') });
@@ -164,7 +179,7 @@ export const useUploadAttachment = () => useMutation<MessageAttachment, ApiError
   mutationFn: (file) => { const fd = new FormData(); fd.append('file', file); return api.post('/messages/uploads', { body: fd }); },
 });
 
-export type MessageExtras = { attachment_ids?: string[]; links?: MessageLinkInput[] };
+export type MessageExtras = { mention_user_ids?: string[]; attachment_ids?: string[]; links?: MessageLinkInput[] };
 
 export function useEditMessage(threadId: string) {
   const qc = useQueryClient();
@@ -191,7 +206,77 @@ export function useForwardMessage() {
   });
 }
 
-/** Settings > Connect (2100). */
+// ------------------------------------------------------------------ channels (M2, contract 0.15.8057)
+
+export const useChannelsFeatures = (enabled = true) => useQuery({ queryKey: ['channels-features'], enabled, queryFn: () => api.get<ChannelFeatures>('/messages/channels/features') });
+
+export const useStartChannel = () => {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { member_ids: string[]; subject: string; body: string; attachment_ids?: string[]; links?: MessageLinkInput[] }>({
+    mutationFn: (b) => api.post<MessageThread>('/messages/channels', { body: b }),
+    onSuccess: () => refreshLists(qc),
+  });
+};
+
+export const useChannelAddMember = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { user_id: string }>({
+    mutationFn: (b) => api.post<MessageThread>(`/messages/threads/${threadId}/members`, { body: b }),
+    onSuccess: (t) => { qc.setQueryData(['thread', threadId], t); refreshLists(qc); },
+  });
+};
+
+export const useChannelRemoveMember = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, string>({
+    mutationFn: (userId) => api.del<MessageThread>(`/messages/threads/${threadId}/members/${userId}`),
+    onSuccess: (t) => { qc.setQueryData(['thread', threadId], t); refreshLists(qc); },
+  });
+};
+
+export const useLeaveChannel = () => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (threadId) => api.post<void>(`/messages/threads/${threadId}/leave`),
+    onSuccess: () => refreshLists(qc),
+  });
+};
+
+export const useRenameChannel = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { subject: string }>({
+    mutationFn: (b) => api.patch<MessageThread>(`/messages/threads/${threadId}`, { body: b }),
+    onSuccess: (t) => { qc.setQueryData(['thread', threadId], t); refreshLists(qc); },
+  });
+};
+
+export const useArchiveChannel = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { archived: boolean }>({
+    mutationFn: (b) => api.post<MessageThread>(`/messages/threads/${threadId}/archive`, { body: b }),
+    onSuccess: (t) => { qc.setQueryData(['thread', threadId], t); refreshLists(qc); },
+  });
+};
+
+export const useSetThreadPrefs = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { muted: boolean; muted_until?: string | null }>({
+    mutationFn: (b) => api.put<MessageThread>(`/messages/threads/${threadId}/prefs`, { body: b }),
+    onSuccess: (t) => { qc.setQueryData(['thread', threadId], t); },
+  });
+};
+
+export const useChannelsSettings = (enabled = true) => useQuery({ queryKey: ['channels-settings'], enabled, queryFn: () => api.get<ChannelFeaturesState>('/settings/channels-features'), staleTime: 30_000 });
+
+export function useSetChannelsSettings() {
+  const qc = useQueryClient();
+  return useMutation<ChannelFeaturesState, ApiError, { version?: number; reason: string; value: Partial<ChannelFeatures> }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/channels-features', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['channels-settings'] }); void qc.invalidateQueries({ queryKey: ['channels-features'] }); },
+  });
+}
+
+/** Settings > Connect (8056). */
 export const useMessagingSettings = (enabled = true) => useQuery({ queryKey: ['messaging-settings'], enabled, queryFn: () => api.get<MessagingFeaturesState>('/settings/messaging-features'), staleTime: 30_000 });
 
 export function useSetMessagingSettings() {

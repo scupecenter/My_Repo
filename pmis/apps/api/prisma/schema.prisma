@@ -1,4 +1,4 @@
-// GSDN Workspace - Prisma schema (PostgreSQL 16)
+// Sham PMIS - Prisma schema (PostgreSQL 16)
 // Migrations only: never hand-edit the database. Raw SQL (append-only trigger, RLS) lives in db/sql/ and is
 // applied through a Prisma migration (prisma migrate dev --create-only, then paste the SQL file).
 // Field names are snake_case on purpose: they match db/sql, the importer mapping.csv and the API contract.
@@ -362,7 +362,7 @@ model RoleDefaultModule {
 
 model User {
   id                   String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  m365_object_id       String?     @unique // Entra ID oid claim; null for an account created in GSDN Workspace (local sign-in, migration 0010)
+  m365_object_id       String?     @unique // Entra ID oid claim; null for an account created in Sham PMIS (local sign-in, migration 0010)
   email                String      @unique // lower case (check constraint)
   phone                String?     @unique // E.164, a local sign-in identifier
   manager_id           String?     @db.Uuid // direct manager (migration 0011); set only through idm_set_user_org
@@ -380,7 +380,7 @@ model User {
   status               UserStatus  @default(pending_assignment)
   locale               String      @default("en")
   theme                String      @default("light")
-  ui_brand             String? // 0130: current | aljeel | executive | field | obsidian | sahara (0164); null = the organization default (setting ui.identity). Only through idm_update_own_profile
+  ui_brand             String? // 0130: current | sham | executive | field | obsidian | sahara (0164); null = the organization default (setting ui.identity). Only through idm_update_own_profile
   is_break_glass       Boolean     @default(false)
   totp_secret_enc      String? // break-glass admin only, encrypted
   last_login_at        DateTime?   @db.Timestamptz(6)
@@ -408,6 +408,7 @@ model User {
   threads_started  MessageThread[]
   thread_links     MessageParticipant[]
   messages_written Message[]
+  message_attachments MessageAttachment[]
   announcements    Announcement[]
   announcements_in AnnouncementRecipient[]
   deleter          User?                   @relation("UserDeletedBy", fields: [deleted_by], references: [id], onDelete: SetNull)
@@ -419,7 +420,7 @@ model User {
   @@map("users")
 }
 
-// Local sign-in (migration 0010, ADR 0012). Not readable by pmis_app: auth_local_* and idm_* functions only.
+// Local sign-in (migration 0010, ADR 0012). Not readable by sham_app: auth_local_* and idm_* functions only.
 model LocalCredential {
   user_id         String    @id @db.Uuid
   password_hash   String // argon2id PHC string, made by the API
@@ -462,7 +463,7 @@ model UserSession {
   @@map("user_sessions")
 }
 
-// Two-factor (TOTP) of a local account (migration 0033, ADR 0014). Not readable by pmis_app: auth_totp_*, auth_pending_* and idm_*_two_factor functions only.
+// Two-factor (TOTP) of a local account (migration 0033, ADR 0014). Not readable by sham_app: auth_totp_*, auth_pending_* and idm_*_two_factor functions only.
 model UserTotp {
   user_id            String    @id @db.Uuid
   required           Boolean   @default(false) // two-factor is on (set by an admin)
@@ -483,7 +484,7 @@ model UserTotp {
 }
 
 // Self-service email change (migration 0044): the user asks, an admin approves or rejects with a reason; only an approval changes users.email.
-// Not readable by pmis_app: idm_request_email_change, idm_cancel_email_change, idm_decide_email_change, idm_my_email_changes, idm_email_change_list.
+// Not readable by sham_app: idm_request_email_change, idm_cancel_email_change, idm_decide_email_change, idm_my_email_changes, idm_email_change_list.
 model EmailChangeRequest {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   user_id         String    @db.Uuid
@@ -1583,7 +1584,7 @@ model RegionAlias {
   @@map("region_aliases")
 }
 
-// Q8 (0060): a Master StaffRole value and GSDN Workspace role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
+// Q8 (0060): a Master StaffRole value and Sham PMIS role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
 model RoleAlias {
   alias      String   @id
   label      String
@@ -1671,7 +1672,7 @@ model MasterReconciliationDiff {
   header          String?
   field           String?
   master_value    String?
-  pmis_value      String?
+  sham_value      String?
   kind            String // diff, missing_in_pmis, missing_in_master, exception
   reason          String
   applicable      Boolean   @default(false)
@@ -1961,7 +1962,7 @@ model SiteScopeException {
   @@map("site_scope_exceptions")
 }
 
-// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and GSDN Workspace task that measures each.
+// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and Sham PMIS task that measures each.
 model SlaMasterColumn {
   seq            Int     @id
   master_column  String  @unique
@@ -2722,7 +2723,7 @@ model AuditLog {
   @@map("audit_log")
 }
 
-// Migration 0045: one row per changed field of an audit row (AFTER INSERT trigger on audit_log). Append-only; pmis_app reads it only
+// Migration 0045: one row per changed field of an audit row (AFTER INSERT trigger on audit_log). Append-only; sham_app reads it only
 // through log_field_changes_read (decision B4 scope).
 model AuditFieldChange {
   id             BigInt   @id @default(autoincrement())
@@ -2847,7 +2848,7 @@ model Setting {
   @@map("settings")
 }
 
-// Departments, messages and announcements (migration 0011, ADR 0013). pmis_app only reads these tables (row-level
+// Departments, messages and announcements (migration 0011, ADR 0013). sham_app only reads these tables (row-level
 // security); writes go through idm_department_save / idm_set_user_org, msg_* and ann_* functions.
 model Department {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -2873,6 +2874,7 @@ model MessageThread {
   creator      User                 @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   participants MessageParticipant[]
   messages     Message[]
+  attachments  MessageAttachment[]
 
   @@map("message_threads")
 }
@@ -2899,11 +2901,38 @@ model Message {
   is_original Boolean  @default(false)
   created_at  DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
 
+  /** FT-10 (0.15.4256): the participants this message mentions. */
+  mention_user_ids String[] @default([]) @db.Uuid
+
   thread MessageThread @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   author User          @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attachments MessageAttachment[]
 
   @@index([thread_id, created_at], map: "messages_thread_idx")
   @@map("messages")
+}
+
+// FT-10 (0.15.4256): files attached to a chat message. thread_id and message_id are null from upload until the message is sent.
+model MessageAttachment {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  thread_id     String?  @db.Uuid
+  message_id    String?  @db.Uuid
+  uploaded_by   String   @db.Uuid
+  storage_key   String
+  original_name String
+  mime_type     String
+  ext           String
+  size_bytes    Int
+  sha256        String
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  thread  MessageThread? @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  message Message?       @relation(fields: [message_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  uploader User          @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([thread_id, created_at], map: "message_attachments_thread_idx")
+  @@index([message_id], map: "message_attachments_message_idx")
+  @@map("message_attachments")
 }
 
 model Announcement {
@@ -3169,7 +3198,7 @@ model StatusUpdate {
 }
 
 /// 0074: the background run of the send or the approval of a big New sites batch (status processing, chunks of 25 rows). Written only by the
-/// imp_async_* functions (owner pmis_definer); pmis_app has no right on it and reads the progress through imp_batch_job_json.
+/// imp_async_* functions (owner sham_definer); sham_app has no right on it and reads the progress through imp_batch_job_json.
 model ImportBatchJob {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batch_id        String    @db.Uuid
@@ -3209,7 +3238,7 @@ model ImportBatchJob {
 }
 
 /// 0070 (G1, Q460): a proposed site (manual entry, or one row of a New sites file). It becomes a site only when L2 approves (site_create_apply).
-/// Written only by the site_draft_* and imp_*_site_batch functions; pmis_app reads it through row level security.
+/// Written only by the site_draft_* and imp_*_site_batch functions; sham_app reads it through row level security.
 model SiteDraft {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   site_code        String

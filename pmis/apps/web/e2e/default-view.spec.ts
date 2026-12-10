@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Default view per screen: save a view, make it my default with the star, leave and come back (the screen opens on it), see it in My profile > Default views and reset it. EN and AR.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`default view: star, reopen, profile list and reset (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/approvals');
     await page.getByTestId('views-save').click();
