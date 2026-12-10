@@ -32,6 +32,7 @@ END $$;
 -- One notice per (person, record, due date, overdue bucket) via the link anchor; repeats write nothing.
 CREATE OR REPLACE FUNCTION due_date_escalation_scan(p_now timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: no GRANT to pmis_app or sham_app, only the worker (the hourly notif_policy_tick, as pmis_definer) calls it.
 DECLARE pol jsonb := public.due_date_escalation_policy(); today date := public.cal_today();
   n integer := 0; k integer; esc_after integer;
 BEGIN
@@ -99,6 +100,9 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON FUNCTION %s FROM pmis_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM sham_app', f);
     END IF;
   END LOOP;
 END $$;
