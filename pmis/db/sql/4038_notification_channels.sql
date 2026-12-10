@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS outbound_channels (
 INSERT INTO outbound_channels (channel) VALUES ('whatsapp'), ('sms'), ('telegram'), ('mock') ON CONFLICT (channel) DO NOTHING;
 REVOKE ALL ON outbound_channels FROM PUBLIC;
 
+-- Row security forced, one definer-only policy (the standard of 9178): only the door-owner roles reach the rows; pmis_app sees and writes none (the doors read and write for it).
+ALTER TABLE outbound_channels ENABLE ROW LEVEL SECURITY;
+ALTER TABLE outbound_channels FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON outbound_channels;
+CREATE POLICY rls_definer ON outbound_channels TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true);
+
 ALTER TABLE outbound_deliveries ADD COLUMN IF NOT EXISTS channel text;
 ALTER TABLE outbound_deliveries ADD COLUMN IF NOT EXISTS recipient_id uuid;
 ALTER TABLE outbound_deliveries ADD COLUMN IF NOT EXISTS provider_message_id text;
