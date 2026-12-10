@@ -14,6 +14,9 @@
 #   {entity_id} is a uuid, never link-suggest/fields/sections/records.
 # - /site-master/{menu}/rows vs /site-master/columns/{ord}: {menu} is one of master, design_acq, sow, cw, te,
 #   hoto, dismantle, om (site-master.service.ts), never "columns"; {ord} is an integer, never "rows".
+# - /reports/{key}/run vs /reports/schedules/{id}: the only shared URL is /reports/schedules/run, and the two
+#   routes serve different HTTP methods (POST run vs DELETE schedule), so no request can match both; a report
+#   key is one of the fixed REPORTS catalogue (report-catalogue.ts), snake_case, never "schedules".
 # A new ambiguous pair is not covered by these entries and fails the contract job (rule is error in redocly.yaml).
 openapi.yaml:
   no-ambiguous-paths:
@@ -32,6 +35,7 @@ openapi.yaml:
     - '#/paths/~1registers~1{register_key}~1duplicate-check'
     - '#/paths/~1registers~1{register_key}~1records'
     - '#/paths/~1registers~1{register_key}~1records~1{record_id}'
+    - '#/paths/~1reports~1schedules~1{id}'
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'
