@@ -716,8 +716,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, enabled, providers]
                 properties:
+                  enabled: { type: boolean, description: 'False until an administrator turns the sync on (0.15.4259).' }
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      required: [provider, configured]
+                      properties:
+                        provider: { type: string, enum: [google, outlook] }
+                        configured: { type: boolean }
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/CalendarConnection' }
@@ -749,7 +758,7 @@ paths:
       tags: [notifications]
       operationId: callbackMyCalendarSync
       summary: The provider returns here after consent (no session; the single-use state names the person)
-      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection.
+      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. The state is random, single use and good for 10 minutes, and must arrive with the cookie `sham_calstate` set when the flow started (0.15.9156). A state that is not valid answers 401 `unauthorized`; more than 20 calls a minute from one address answer 429.
       security: []
       parameters:
         - { name: code, in: query, required: false, schema: { type: string } }
