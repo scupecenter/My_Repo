@@ -140,6 +140,8 @@ import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
+import { CalendarSyncAdminController, CalendarSyncMeController } from './integrations/calendar-sync.controller';
+import { CalendarSyncService } from './integrations/calendar-sync.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
@@ -425,6 +427,8 @@ GuestAccessController,
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      CalendarSyncAdminController, // 0.15.1620 (own line)
+      CalendarSyncMeController, // 0.15.1620 (own line)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
@@ -511,6 +515,7 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      CalendarSyncService, // 0.15.1620 (own line)
       InboundService, // 0.15.4084 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ExternalIntegrationsService, // 4296 (own line)

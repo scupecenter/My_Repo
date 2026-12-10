@@ -297,6 +297,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 
 | Table | Decision | Reason |
 |---|---|---|
+| calendar_sync_apps, calendar_sync_accounts, calendar_sync_links, calendar_external_events | KEEP | Calendar sync with Google and Outlook (migration 1620): the encrypted provider client, each person's encrypted connection, the task-to-event links and the person's own outside events. Access state and bookkeeping, never deleted by a reset; a disconnect is a status, not a delete. |
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
