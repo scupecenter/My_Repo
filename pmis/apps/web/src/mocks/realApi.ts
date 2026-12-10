@@ -819,6 +819,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
   ['put', '/settings/derive-rules'],
+  ['get', '/settings/ready-notify'],
+  ['put', '/settings/ready-notify'],
   ['get', '/qr-labels'],
   ['get', '/settings/qr-labels'],
   ['put', '/settings/qr-labels'],
