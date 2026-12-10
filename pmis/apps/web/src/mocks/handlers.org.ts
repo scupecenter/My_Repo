@@ -41,7 +41,7 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   pinned: !x.deleted_at && O().messagePins.some((p) => p.message_id === x.id),
   system_kind: x.system_kind ?? null, system_message_id: x.system_message_id ?? null,
 });
-/** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
+/** M2 (0.15.8057): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
 const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as 'creator_admin' | 'any_member', allow_rename: true, allow_archive: true };
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated!.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
@@ -422,7 +422,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M2 (0.15.2110): channels
+  // ---- M2 (0.15.8057): channels
   http.get(`${B}/messages/channels/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(channelsFeaturesState());
@@ -443,7 +443,7 @@ export const orgHandlers = [
     O().channelsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(channelsFeaturesState());
   }),
-  // ---- M3 (0.15.2120): meetings
+  // ---- M3 (0.15.8059): meetings
   http.get(`${B}/meetings/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(meetingsFeaturesState());
@@ -483,7 +483,7 @@ export const orgHandlers = [
     O().presence[meId()] = { status: b.status, message: b.message ?? null, until: b.until ?? null }; save();
     return new HttpResponse(null, { status: 204 });
   }),
-  // 2121: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
+  // 8063: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
   // site's region against the session and write one audit row per read.
   http.get(`${B}/meetings/site/:siteId/minutes`, ({ params }) => {
     const g = guard(); if (g) return g;

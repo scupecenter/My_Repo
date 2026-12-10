@@ -1,7 +1,7 @@
 -- 8069_msg_pins: pins in Connect (design docs/spec/connect-pins.md, auto-adopted 2026-12-10).
 -- Mirror: db/sql/8069_msg_pins.sql (kept identical to prisma/migrations/8069_msg_pins/migration.sql).
 --
--- Follower of 2100_msg_open / 2110_msg_channels / 4256_chat_mentions_attachments / 8056_msg_open / 8067_msg_reactions /
+-- Follower of 8056_msg_open / 8057_msg_channels / 4256_chat_mentions_attachments / 8067_msg_reactions /
 -- 8068_msg_search: the base owns the messaging store, the guarded settings doors, msg_is_participant, msg_channel_admin_of and
 -- the notification pipeline. This file adds pins and nothing else: the guarded setting connect.features.pins (Settings >
 -- Connect > Pins), the message_pins table (one row per pinned message), the message_thread_prefs.pinned_at column (a thread
