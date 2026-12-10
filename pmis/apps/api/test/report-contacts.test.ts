@@ -226,7 +226,7 @@ describe('m166 part 3: the weekly pack as a text report (summaryText, 1875)', ()
     expect(pv.status).toBe(200);
     expect(pv.body.subject).toMatch(/^Executive weekly pack, \d{4}-\d{2}-\d{2}$/);
     expect(pv.body.body).toMatch(/^Executive weekly pack, as of \d{4}-\d{2}-\d{2}/);
-    expect(pv.body.body).toContain('Sent from Telecom Site Delivery Workspace.');
+    expect(pv.body.body).toContain('Sent from Sham PMIS.');
   });
 
   it('refuses a sender without the dashboard right: the pack is built with the sender own rights', async () => {

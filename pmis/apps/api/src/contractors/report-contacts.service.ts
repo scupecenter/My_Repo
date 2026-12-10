@@ -133,13 +133,13 @@ export class ReportContactsService {
         const rows = f.map((x) => `<tr><td>${escapeHtml(x.label_en ?? x.factor)}</td><td>${x.value === null ? 'not enough data' : `${escapeHtml(x.value)} / 100`}</td></tr>`).join('');
         const html = `<style>body{font-family:sans-serif;font-size:11pt}h1{font-size:16pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 8px;text-align:start}th{background:#eee}</style><h1>Performance report: ${escapeHtml(one.name)}</h1><p>As of ${escapeHtml(asOf)}</p><p>Overall score: <b>${one.total === null ? 'not enough data yet' : `${escapeHtml(one.total)} / 100`}</b></p><table><thead><tr><th>Factor</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
         const buffer = await this.pdf.renderHtml(html, { orientation: 'portrait', title: `Performance report ${asOf}` });
-        return { subject: `Performance report: ${one.name}`.slice(0, 200), body: [`Performance report for ${one.name}, as of ${asOf}.`, 'The report is attached as a PDF file.', '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'), file: { filename: 'performance-report.pdf', buffer, source: 'generated' } };
+        return { subject: `Performance report: ${one.name}`.slice(0, 200), body: [`Performance report for ${one.name}, as of ${asOf}.`, 'The report is attached as a PDF file.', '', 'Sent from Sham PMIS.'].join('\n'), file: { filename: 'performance-report.pdf', buffer, source: 'generated' } };
       }
       return withFile({
         subject: `Performance report: ${one.name}`.slice(0, 200),
         body: s.figures_in_body
-          ? [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n')
-          : [`Performance report for ${one.name}, as of ${String(one.as_of).slice(0, 10)}.`, 'The score figures stay out of the mail (a System Admin can switch them on in Settings).', '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'),
+          ? [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Sham PMIS.'].join('\n')
+          : [`Performance report for ${one.name}, as of ${String(one.as_of).slice(0, 10)}.`, 'The score figures stay out of the mail (a System Admin can switch them on in Settings).', '', 'Sent from Sham PMIS.'].join('\n'),
       });
     }
     if (report === 'weekly_pack') {
@@ -148,12 +148,12 @@ export class ReportContactsService {
       if (format === 'pdf' || format === 'xlsx') {
         const r = await this.pack.build(auth, format);
         const asOf = new Date().toISOString().slice(0, 10);
-        return { subject, body: [`The executive weekly pack, as of ${asOf}.`, `The pack is attached as a ${format === 'pdf' ? 'PDF' : 'Excel'} file.`, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'), file: { filename: `weekly-pack-${asOf}.${format}`, buffer: r.buffer, source: 'generated' } };
+        return { subject, body: [`The executive weekly pack, as of ${asOf}.`, `The pack is attached as a ${format === 'pdf' ? 'PDF' : 'Excel'} file.`, '', 'Sent from Sham PMIS.'].join('\n'), file: { filename: `weekly-pack-${asOf}.${format}`, buffer: r.buffer, source: 'generated' } };
       }
       const t = await this.pack.summaryText(auth);
       return withFile({ subject: `${subject}, ${t.asOf}`, body: (s.figures_in_body
-        ? [`Executive weekly pack, as of ${t.asOf}`, '', t.text, '', 'Sent from Telecom Site Delivery Workspace.']
-        : [`Executive weekly pack, as of ${t.asOf}.`, 'The figures stay out of the mail (a System Admin can switch them on in Settings).', '', 'Sent from Telecom Site Delivery Workspace.']).join('\n').slice(0, 19000) });
+        ? [`Executive weekly pack, as of ${t.asOf}`, '', t.text, '', 'Sent from Sham PMIS.']
+        : [`Executive weekly pack, as of ${t.asOf}.`, 'The figures stay out of the mail (a System Admin can switch them on in Settings).', '', 'Sent from Sham PMIS.']).join('\n').slice(0, 19000) });
     }
     throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/report', code: 'unknown_report', message: 'Not a report that can be sent.' }] });
   }
