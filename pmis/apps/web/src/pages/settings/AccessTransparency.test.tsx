@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import type { ViewLogSettings } from '@/api/types';
+import type { IdentityCensusSettings, ViewLogSettings } from '@/api/types';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -54,4 +54,23 @@ describe('Access transparency', () => {
     await waitFor(async () => expect((await api.get<ViewLogSettings>('/settings/view-log-settings')).entity_types).toEqual(['staff']));
     expect(screen.getByTestId('viewlog-empty').textContent).toContain('Nothing recorded yet');
   });
+  it('a System Admin enables the identity census and sees people and dormant service tokens', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    page('/admin/settings/security/census');
+    await screen.findByTestId('page-identity-census');
+    await u.click(screen.getByTestId('idcensus-enabled'));
+    await u.click(screen.getByTestId('idcensus-export_enabled'));
+    await u.click(screen.getByTestId('idcensus-save'));
+    await screen.findByTestId('idcensus-dialog');
+    await u.type(screen.getByTestId('idcensus-dialog-reason'), 'Quarterly identity census');
+    await u.click(screen.getByTestId('idcensus-dialog-submit'));
+    const table = await screen.findByTestId('idcensus-table');
+    expect(table.textContent).toContain('Mona Fathi');
+    expect(table.textContent).toContain('Reporting token');
+    expect(table.textContent).toContain('Dormant');
+    await waitFor(async () => expect((await api.get<IdentityCensusSettings>('/settings/identity-census-settings')).enabled).toBe(true));
+  });
+
 });

@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/settings/identity-census": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified identity census in every status (System Admin only) (0.15.8051)
+         * @description People in every status, guests, break-glass accounts, API service tokens and support grants, with dormancy and permission summaries. Refused while the census is off in Settings. Read-only.
+         */
+        get: operations["getIdentityCensus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/identity-census-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Identity census settings (System Admin only) (0.15.8051)
+         * @description The guarded `security.identity_census` setting (migration 8051). Census and export are off by default.
+         */
+        get: operations["getIdentityCensusSettings"];
+        /**
+         * Change identity census settings (System Admin only) (0.15.8051)
+         * @description Reason, step-up and If-Match required; audited `identity_census_update`.
+         */
+        put: operations["setIdentityCensusSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/identity-census/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Audited identity census export (System Admin only) (0.15.8051)
+         * @description Reason and step-up required; refused unless census and export are both enabled. Audited `identity_census_export`.
+         */
+        post: operations["exportIdentityCensus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -19251,6 +19315,84 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 0.15.8051. Unified identity inventory with dormancy and permission summaries (migration 8051). */
+        IdentityCensus: {
+            /** Format: date-time */
+            generated_at: string;
+            dormancy_days: number;
+            /** @enum {string} */
+            export_format?: "json" | "csv";
+            exported_by?: components["schemas"]["UserRef"];
+            totals: {
+                all: number;
+                filtered: number;
+                dormant: number;
+                by_status: {
+                    [key: string]: number;
+                };
+                by_kind: {
+                    [key: string]: number;
+                };
+            };
+            identities: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "person" | "guest" | "break_glass" | "service_token" | "support_grant";
+                name: string;
+                email?: string | null;
+                employee_id?: string | null;
+                status: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                last_seen_at?: string | null;
+                dormant: boolean;
+                permissions: {
+                    system_admin: boolean;
+                    roles: string[];
+                    groups: string[];
+                    profiles: string[];
+                    permission_count: number;
+                    modules: string[];
+                    actions: string[];
+                    delegations: number;
+                };
+                detail: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
+        IdentityCensusExportInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            format: "json" | "csv";
+        };
+        /** @description 0.15.8051. Identity census settings (setting `security.identity_census`, migration 8051). Census and export off by default. */
+        IdentityCensusSettings: {
+            enabled: boolean;
+            export_enabled: boolean;
+            dormancy_days: number;
+            include_guests: boolean;
+            include_service_identities: boolean;
+            include_support_grants: boolean;
+            max_rows: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        IdentityCensusSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            export_enabled: boolean;
+            dormancy_days: number;
+            include_guests: boolean;
+            include_service_identities: boolean;
+            include_support_grants: boolean;
+            max_rows: number;
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -35384,6 +35526,118 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getIdentityCensus: {
+        parameters: {
+            query?: {
+                status?: string;
+                kind?: "person" | "guest" | "break_glass" | "service_token" | "support_grant";
+                dormant_only?: "true" | "false";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The census. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityCensus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getIdentityCensusSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityCensusSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setIdentityCensusSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityCensusSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityCensusSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    exportIdentityCensus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityCensusExportInput"];
+            };
+        };
+        responses: {
+            /** @description The census export. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityCensus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;

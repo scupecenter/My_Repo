@@ -1430,7 +1430,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | HOLD-ZAP | In progress |  |
 | I18N-ALL-HEADS | Carried by open PR | #2557 #2559 #2560 #2562 #2572 #2575 open |
 | I18N-ERRORS-ALL | Carried by open PR | #2708 open |
-| IDENTITY-CENSUS | In progress |  |
+| IDENTITY-CENSUS | In progress | Identity census carrier: unified all-status inventory, dormancy, permission summaries, audited export/settings (migration 8051) |
 | INSTALLER-CHECKSUM-APPLIED-MIGRATIONS | In progress |  |
 | INT-EXEC-ALL | In progress |  |
 | INT-EXEC-AUDITOR | In progress |  |
