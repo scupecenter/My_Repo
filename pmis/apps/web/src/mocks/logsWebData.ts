@@ -12,7 +12,7 @@ export const DEVICES: DeviceInfo[] = [
   { browser: 'Chrome 131', os: 'Windows 11', type: 'desktop' }, { browser: 'Safari 18', os: 'iOS 18', type: 'mobile' }, { browser: 'Edge 130', os: 'Windows 10', type: 'desktop' },
   { browser: 'Firefox 132', os: 'Ubuntu 24.04', type: 'desktop' }, { browser: 'Chrome 131', os: 'Android 15', type: 'mobile' }, { browser: 'Safari 18', os: 'iPadOS 18', type: 'tablet' },
 ];
-const SERVER: DeviceInfo = { browser: 'PMIS-API', os: 'server', type: 'other' };
+const SERVER: DeviceInfo = { browser: 'Sham-API', os: 'server', type: 'other' };
 const SCHED: DeviceInfo = { browser: 'scheduler', os: 'server', type: 'other' };
 const VIA_SEQ: Via[] = ['manual', 'manual', 'template', 'manual', 'bulk', 'api', 'job'];
 const SITES = [3, 5, 8, 12];
