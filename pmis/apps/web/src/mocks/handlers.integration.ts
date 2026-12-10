@@ -244,12 +244,12 @@ export const integrationHandlers = [
   }),
   http.post(`${B}/integration/conflicts/:id/resolve`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
-    const b = await request.json() as { resolution?: string; reason?: string; manual_value?: unknown };
+    const b = await request.json() as { resolution?: string; reason?: string };
     if (!reasoned(b)) return noReason();
-    if (!['erp_wins', 'system_wins', 'newest_wins', 'manual'].includes(b.resolution ?? '')) return problem(422, 'validation_failed', 'Invalid resolution');
+    if (Object.keys(b).some((k) => k !== 'reason' && k !== 'resolution') || !['erp_wins', 'system_wins', 'newest_wins', 'manual'].includes(b.resolution ?? '')) return problem(422, 'validation_failed', 'Invalid resolution');
     const c = db.conflicts.find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'Not found');
     c.state = 'resolved';
-    return HttpResponse.json({ ok: true });
+    return HttpResponse.json({ id: c.id, resolution: b.resolution, applied: false });
   }),
 ];

@@ -310,11 +310,18 @@ export const useRollbackRun = () => useIntegrationAction<{ id: string }>((a) => 
 /** Dead letter (10): re-queue or discard one delivery. */
 export const useRequeueDead = () => useIntegrationAction<{ id: string }>((a) => `/integration/deliveries/${a.id}/requeue`, ['dead-letter', 'health']);
 export const useDiscardDead = () => useIntegrationAction<{ id: string }>((a) => `/integration/deliveries/${a.id}/discard`, ['dead-letter', 'health']);
-/** Conflicts (18): which side wins this field. incoming = the ERP's value, current = this system's; manual carries a typed value. */
-export type Resolution = 'erp_wins' | 'system_wins' | 'newest_wins' | 'manual';
-export const RESOLUTIONS: readonly Resolution[] = ['erp_wins', 'system_wins', 'newest_wins', 'manual'];
-export const useResolveConflict = () => useIntegrationAction<{ id: string; resolution: Resolution; manual_value?: string }>((a) => `/integration/conflicts/${a.id}/resolve`, ['conflicts', 'health', 'journal'],
-  (a) => ({ resolution: a.resolution, ...(a.resolution === 'manual' ? { manual_value: a.manual_value ?? '' } : {}) }));
+/** Expose only the two choices the service can distinguish. */
+export type Resolution = 'erp_wins' | 'system_wins';
+export const RESOLUTIONS: readonly Resolution[] = ['erp_wins', 'system_wins'];
+export const useResolveConflict = () => {
+  const qc = useQueryClient();
+  return useMutation<{ applied?: boolean }, ApiError, { id: string; resolution: Resolution; reason: string }>({
+    mutationFn: ({ id, reason, resolution }) => api.post(`/integration/conflicts/${id}/resolve`, { body: { resolution, reason } }),
+    onSuccess: () => {
+      for (const key of ['conflicts', 'health', 'journal', 'reconciliation']) void qc.invalidateQueries({ queryKey: ['integration', key] });
+    },
+  });
+};
 /** Reconciliation (34): a reconciliation run now for a link. */
 export const useReconcileNow = () => useIntegrationAction<{ id: string }>((a) => `/integration/links/${a.id}/run-now`, ['reconciliation', 'runs'], () => ({ kind: 'reconciliation' }));
 /** Health (37): a silence window for the threshold alerts of a link. */
@@ -547,14 +554,15 @@ export const useSaveInboundMatch = () => {
 
 // ---------------------------------------------------------------- subscriptions (per-destination mask)
 
-export interface IntegrationSubscription { id: string; link_id: string; label: string; target: string; events: string[]; active: boolean; masked_fields: string[]; rev: number }
+export interface IntegrationSubscription { id: string; link_id: string; label: string; target: string; events: string[]; active: boolean; masked_fields: string[] | null; rev: number | null }
 export const useIntegrationSubscriptions = (link: string) =>
   useQuery({
     queryKey: ['integration', 'subscriptions', link], enabled: !!link,
     queryFn: async () => ({
       items: arr(await api.get<unknown>('/settings/integration/subscriptions', { query: { link } }), 'subscriptions').filter((s) => !s.archived_at).map((s): IntegrationSubscription => ({
         id: String(s.id), link_id: String(s.link_id ?? link), label: String(s.label), target: String(s.target), events: (s.events as string[] | null) ?? [], active: s.active !== false,
-        masked_fields: (s.masked_fields as string[] | null) ?? [], rev: num(s.rev ?? s.row_version, 1),
+        masked_fields: Array.isArray(s.masked_fields) && s.masked_fields.every((x) => typeof x === 'string') ? s.masked_fields : null,
+        rev: Number.isInteger(s.row_version) ? Number(s.row_version) : null,
       })),
     }),
   });
@@ -562,9 +570,12 @@ export const useIntegrationSubscriptions = (link: string) =>
 export const useSaveSubscriptionMask = () => {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { sub: IntegrationSubscription; masked_fields: string[]; reason: string }>({
-    mutationFn: ({ sub, masked_fields, reason }) => api.put(`/settings/integration/subscriptions/${sub.id}`, {
-      body: { link_id: sub.link_id, label: sub.label, target: sub.target, events: sub.events, active: sub.active, masked_fields, reason }, version: sub.rev,
-    }),
+    mutationFn: ({ sub, masked_fields, reason }) => {
+      if (sub.rev === null || sub.masked_fields === null) throw new Error('No current destination mask version.');
+      return api.put(`/settings/integration/subscriptions/${sub.id}`, {
+        body: { link_id: sub.link_id, label: sub.label, target: sub.target, events: sub.events, active: sub.active, masked_fields, reason }, version: sub.rev,
+      });
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['integration', 'subscriptions'] }),
   });
 };

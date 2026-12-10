@@ -13240,6 +13240,7 @@
     "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
   },
   "integration": {
+    "conflict_value_not_applied": "أُغلق التعارض، لكن لم تُطبّق قيمة النظام الخارجي.",
     "provenance_title": "مصدر قيم الحقول",
     "provenance_empty": "لم يُسجّل مصدر لقيم حقول هذا السجل.",
     "vm_remove": "إزالة التعيين",

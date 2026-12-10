@@ -61,10 +61,13 @@ describe('Integration ops screens', () => {
     const u = userEvent.setup();
     page('/integration/conflicts');
     await screen.findByTestId('conflict-c-1');
+    expect(screen.queryByTestId('pick-manual-c-1')).toBeNull();
+    expect(screen.queryByTestId('pick-newest_wins-c-1')).toBeNull();
     await u.click(screen.getByTestId('pick-erp_wins-c-1'));
     await u.type(await screen.findByTestId('reason-input'), 'ERP leads on totals');
     await u.click(screen.getByTestId('reason-confirm'));
     await waitFor(() => expect(screen.queryByTestId('pick-erp_wins-c-1')).toBeNull());
+    expect(await screen.findByTestId('toast')).toHaveTextContent('the ERP value was not applied');
   });
 
   it('reconciliation: run now queues a reconciliation run', async () => {

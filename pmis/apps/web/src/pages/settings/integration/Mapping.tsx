@@ -168,17 +168,18 @@ function MaskRow({ sub }: { sub: IntegrationSubscription }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveSubscriptionMask();
-  const [text, setText] = useState(sub.masked_fields.join('\n'));
+  const [text, setText] = useState(sub.masked_fields?.join('\n') ?? '');
   const [reason, setReason] = useState('');
   const fields = text.split('\n').map((s) => s.trim()).filter(Boolean);
-  const dirty = fields.join('\n') !== sub.masked_fields.join('\n');
+  const dirty = fields.join('\n') !== sub.masked_fields?.join('\n');
+  const writable = sub.rev !== null && sub.masked_fields !== null;
   return (
     <div className="space-y-1 border-t border-line pt-2" data-testid={`mask-${sub.id}`}>
       <div className="text-sm font-bold">{sub.label} <span className="font-mono text-xs font-normal text-mute">{sub.target}</span></div>
-      <textarea className="input h-20 w-full font-mono text-xs" data-testid={`mask-fields-${sub.id}`} value={text} onChange={(e) => setText(e.target.value)} aria-label={t('integration.mask_fields')} />
+      <textarea className="input h-20 w-full font-mono text-xs" data-testid={`mask-fields-${sub.id}`} value={text} disabled={!writable} onChange={(e) => setText(e.target.value)} aria-label={t('integration.mask_fields')} />
       <div className="flex flex-wrap items-center gap-2">
         <input className="input min-w-0 flex-1" data-testid={`mask-reason-${sub.id}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
-        <button type="button" className="btn btn-accent" data-testid={`mask-save-${sub.id}`} disabled={!dirty || !reason.trim() || save.isPending}
+        <button type="button" className="btn btn-accent" data-testid={`mask-save-${sub.id}`} disabled={!writable || !dirty || reason.trim().length < 3 || fields.length > 200 || fields.some((field) => field.length > 120) || save.isPending}
           onClick={() => save.mutate({ sub, masked_fields: fields, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('integration.done')); }, onError: (e) => toast(e.message) })}>{t('common.save')}</button>
       </div>
     </div>
