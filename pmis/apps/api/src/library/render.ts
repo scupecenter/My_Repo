@@ -25,154 +25,142 @@ export interface RenderResult {
 }
 
 /**
- * L-4: the template is read by indexOf scans, never by a lazy regex over the whole text: an unclosed `{{` used to make every start position scan to the end
- * of the line (quadratic on a 3 MB template). `occurrence` remembers its last answer, so a failed or far search is not repeated for the next start position.
+ * L-4: the tag scanners below walk the template with indexOf and remember the last answer, so a template full of unclosed `{{` costs time in
+ * proportion to its size. They replace three regular expressions (`(.+?)` and `[^}]*` tried again from every unclosed `{{`, which grew with the
+ * square of the size); the matches are the same ones those expressions gave.
  */
-function occurrence(src: string, token: string): (from: number) => number {
-  let lastFrom = -1;
-  let lastRes = -2;
-  return (from) => {
-    if (lastRes !== -2 && from >= lastFrom && (lastRes === -1 || lastRes >= from)) return lastRes;
-    lastFrom = from;
-    lastRes = src.indexOf(token, from);
-    return lastRes;
+function finder(find: (from: number) => number): (from: number) => number {
+  let from = -1;
+  let last = -2;
+  return (pos) => {
+    if (last !== -2 && from <= pos && (last === -1 || last >= pos)) return last;
+    from = pos;
+    last = find(pos);
+    return last;
   };
 }
-function nextMatch(src: string, re: RegExp): (from: number) => number {
-  let lastFrom = -1;
-  let lastRes = -2;
+const isTerm = (c: number): boolean => c === 10 || c === 13 || c === 0x2028 || c === 0x2029;
+
+interface Tag { index: number; end: number; g1?: string; g2?: string; g3?: string; g4?: string }
+
+/** The next `{{{x}}}`, `{{#each x}}` / `{{#if x}}` or `{{x}}` at or after `from` (a `.` never crosses a line break). */
+function makeTagScanner(src: string): (from: number) => Tag | null {
+  const term = finder((pos) => { for (let i = pos; i < src.length; i++) if (isTerm(src.charCodeAt(i))) return i; return -1; });
+  const close3 = finder((pos) => src.indexOf('}}}', pos));
+  const close2a = finder((pos) => src.indexOf('}}', pos));
+  const close2b = finder((pos) => src.indexOf('}}', pos));
   return (from) => {
-    if (lastRes !== -2 && from >= lastFrom && (lastRes === -1 || lastRes >= from)) return lastRes;
-    lastFrom = from;
-    re.lastIndex = from;
-    const m = re.exec(src);
-    lastRes = m ? m.index : -1;
-    return lastRes;
+    let s = src.indexOf('{{', from);
+    while (s >= 0) {
+      const t0 = term(s);
+      const lineEnd = t0 < 0 ? src.length : t0;
+      if (src[s + 2] === '{') {
+        const k = close3(s + 4);
+        if (k >= 0 && k <= lineEnd) return { index: s, end: k + 3, g1: src.slice(s + 3, k) };
+      }
+      const kind = src.startsWith('{{#each ', s) ? 'each' : src.startsWith('{{#if ', s) ? 'if' : '';
+      if (kind) {
+        const cs = s + (kind === 'each' ? 8 : 6);
+        const k = close2a(cs + 1);
+        if (k >= 0 && k <= lineEnd) return { index: s, end: k + 2, g2: kind, g3: src.slice(cs, k) };
+      }
+      const k = close2b(s + 3);
+      if (k >= 0 && k <= lineEnd) return { index: s, end: k + 2, g4: src.slice(s + 2, k) };
+      s = src.indexOf('{{', s + 1);
+    }
+    return null;
+  };
+}
+
+/** The next block tag (`{{#each`, `{{#if`, `{{/each`, `{{/if`, and `{{else` when asked) up to its `}}`, at or after `from`. */
+function makeBlockScanner(src: string, withElse: boolean): (from: number) => { index: number; end: number; tag: string } | null {
+  const brace = finder((pos) => src.indexOf('}', pos));
+  const word = /\w/;
+  return (from) => {
+    let s = src.indexOf('{{', from);
+    while (s >= 0) {
+      const a = s + 2;
+      let tag = '';
+      if (src[a] === '#') {
+        if (src.startsWith('each', a + 1) && !word.test(src[a + 5] ?? '')) tag = '#each';
+        else if (src.startsWith('if', a + 1) && !word.test(src[a + 3] ?? '')) tag = '#if';
+      } else if (src[a] === '/') {
+        if (src.startsWith('each', a + 1)) tag = '/each';
+        else if (src.startsWith('if', a + 1)) tag = '/if';
+      } else if (withElse && src.startsWith('else', a)) tag = 'else';
+      if (tag) {
+        const b = brace(a + tag.length);
+        if (b >= 0 && src[b + 1] === '}') return { index: s, end: b + 2, tag };
+      }
+      s = src.indexOf('{{', s + 1);
+    }
+    return null;
   };
 }
 
 export const MAX_BLOCK_DEPTH = 32;
-
-/** The next `{{#each x}}`, `{{#if x}}`, `{{/each}}`, `{{/if}}` (and `{{else...}}` when asked) at or after `from`; the same reading as the old pattern `\{\{(#(?:each|if)\b|\/(?:each|if)[|else])[^}]*\}\}`. */
-function tagScanner(src: string, withElse: boolean): (from: number) => { index: number; end: number; tag: string } | null {
-  const kw = withElse ? /(#(?:each|if)\b|\/(?:each|if)|else)/y : /(#(?:each|if)\b|\/(?:each|if))/y;
-  const brace = occurrence(src, '}');
-  const open = occurrence(src, '{{');
-  return (from) => {
-    let q = from;
-    for (;;) {
-      q = open(q);
-      if (q < 0) return null;
-      kw.lastIndex = q + 2;
-      const m = kw.exec(src);
-      if (m) {
-        const c = brace(q + 2 + m[0].length);
-        if (c >= 0 && src[c + 1] === '}') return { index: q, end: c + 2, tag: m[1] as string };
-      }
-      q += 1;
-    }
-  };
-}
 
 export function renderForm(tpl: string, data: Ctx): RenderResult {
   const missing = new Set<string>();
   const block = (src: string, ctx: unknown, depth: number): string => {
     let out = '';
     let i = 0;
-    let p = 0;
-    const open = occurrence(src, '{{');
-    const raw3 = occurrence(src, '}}}');
-    const raw2 = occurrence(src, '}}');
-    const term = nextMatch(src, /[\n\r\u2028\u2029]/g);
-    const lineOk = (a: number, b: number): boolean => {
-      const t = term(a);
-      return t < 0 || t >= b;
-    };
-    const blockTags = tagScanner(src, false);
-    const elseTags = (inner: string): ((from: number) => { index: number; end: number; tag: string } | null) => tagScanner(inner, true);
-    const OPEN_BLOCK = /\{\{#(each|if) /y;
-    for (;;) {
-      p = open(p);
-      if (p < 0) break;
-      // which of the three forms starts at p (the first that reads, as the old alternation did); X must be one or more characters of one line
-      let kind = 0;
-      let x0 = 0;
-      let xEnd = 0;
-      let end = 0;
-      let bk = '';
-      if (src.startsWith('{{{', p)) {
-        const c = raw3(p + 4);
-        if (c >= 0 && lineOk(p + 3, c)) { kind = 1; x0 = p + 3; xEnd = c; end = c + 3; }
-      }
-      if (!kind) {
-        OPEN_BLOCK.lastIndex = p;
-        const mo = OPEN_BLOCK.exec(src);
-        if (mo) {
-          const from = p + mo[0].length;
-          const c = raw2(from + 1);
-          if (c >= 0 && lineOk(from, c)) { kind = 2; x0 = from; xEnd = c; end = c + 2; bk = mo[1] as string; }
-        }
-      }
-      if (!kind) {
-        const c = raw2(p + 3);
-        if (c >= 0 && lineOk(p + 2, c)) { kind = 3; x0 = p + 2; xEnd = c; end = c + 2; }
-      }
-      if (!kind) { p += 1; continue; }
-      out += src.slice(i, p);
-      i = end;
-      p = end;
-      const x = src.slice(x0, xEnd);
-      if (kind === 1) {
-        const path = x.trim();
-        const v = getPath(ctx, path);
-        if (v === undefined || v === null || v === '') missing.add(path);
-        out += RAW_OK.has(path) ? String(v ?? '') : esc(v ?? '');
-      } else if (kind === 2) {
+    const nextTag = makeTagScanner(src);
+    let m: Tag | null;
+    while ((m = nextTag(i))) {
+      out += src.slice(i, m.index);
+      i = m.end;
+      if (m.g1 !== undefined) {
+        const p = m.g1.trim();
+        const v = getPath(ctx, p);
+        if (v === undefined || v === null || v === '') missing.add(p);
+        out += RAW_OK.has(p) ? String(v ?? '') : esc(v ?? '');
+      } else if (m.g2 !== undefined) {
         // the matching close, honouring nesting
-        let d = 1;
+        let nest = 1;
         let j = src.length;
-        let closeEnd = src.length;
-        let from = i;
-        for (;;) {
-          const e = blockTags(from);
-          if (!e) break;
-          d += e.tag[0] === '#' ? 1 : -1;
-          from = e.end;
-          if (!d) { j = e.index; closeEnd = e.end; break; }
-        }
-        const inner = src.slice(i, j);
-        i = closeEnd;
-        p = i;
-        let a = inner;
-        let b = '';
-        let dd = 0;
-        const es = elseTags(inner);
-        let pos = 0;
-        for (;;) {
-          const t = es(pos);
-          if (!t) break;
-          pos = t.end;
-          if (t.tag[0] === '#') dd++;
-          else if (t.tag[0] === '/') dd--;
-          else if (!dd) {
-            a = inner.slice(0, t.index);
-            b = inner.slice(t.end);
+        let end = src.length;
+        const nextBlock = makeBlockScanner(src, false);
+        let e = nextBlock(i);
+        while (e) {
+          nest += e.tag[0] === '#' ? 1 : -1;
+          if (!nest) {
+            j = e.index;
+            end = e.end;
             break;
           }
+          e = nextBlock(e.end);
         }
-        const v = getPath(ctx, x.trim());
-        if (depth >= MAX_BLOCK_DEPTH) {
-          missing.add(`(nesting deeper than ${MAX_BLOCK_DEPTH})`);
-        } else if (bk === 'if') out += block(truthy(v) ? a : b, ctx, depth + 1);
+        const inner = src.slice(i, j);
+        i = end;
+        let a = inner;
+        let b = '';
+        let d = 0;
+        const nextInner = makeBlockScanner(inner, true);
+        let x = nextInner(0);
+        while (x) {
+          const tag = x.tag;
+          if (tag[0] === '#') d++;
+          else if (tag[0] === '/') d--;
+          else if (!d) {
+            a = inner.slice(0, x.index);
+            b = inner.slice(x.end);
+            break;
+          }
+          x = nextInner(x.end);
+        }
+        const v = getPath(ctx, (m.g3 as string).trim());
+        if (depth >= MAX_BLOCK_DEPTH) missing.add(`(nesting deeper than ${MAX_BLOCK_DEPTH})`);
+        else if (m.g2 === 'if') out += block(truthy(v) ? a : b, ctx, depth + 1);
         else
           out += Array.isArray(v) && v.length
             ? v.map((it) => block(a, it !== null && typeof it === 'object' ? { ...(ctx as Ctx), ...(it as Ctx) } : it, depth + 1)).join('')
             : block(b, ctx, depth + 1);
       } else {
-        const path = x.trim();
-        if (path === 'else' || path.startsWith('/')) continue; // a stray close tag is dropped
-        const v = getPath(ctx, path);
-        if (v === undefined || v === null || v === '') missing.add(path);
+        const p = (m.g4 as string).trim();
+        if (p === 'else' || p.startsWith('/')) continue; // a stray close tag is dropped
+        const v = getPath(ctx, p);
+        if (v === undefined || v === null || v === '') missing.add(p);
         out += esc(v ?? '');
       }
     }
