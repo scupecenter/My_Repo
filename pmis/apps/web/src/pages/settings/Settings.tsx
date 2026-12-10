@@ -12,6 +12,7 @@ import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
 import { MessagingSettings } from './MessagingSettings';
 import { ChannelsSettings } from './ChannelsSettings';
+import { ReactionsSettings } from './ReactionsSettings';
 import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
@@ -369,6 +370,7 @@ export function SettingsRoutes() {
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="connect/messaging" element={<MessagingSettings />} />
           <Route path="connect/channels" element={<ChannelsSettings />} />
+          <Route path="connect/reactions" element={<ReactionsSettings />} />
           <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />

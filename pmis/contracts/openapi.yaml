@@ -17,6 +17,7 @@ info:
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
+    - 0.15.9861 (2026-12-10): emoji reactions in Connect (migration 8067, mirror `db/sql/8067_msg_reactions.sql`; spec `docs/spec/connect-reactions.md`). Additive and OFF by default: the guarded setting `messaging.reactions` (Settings > Connect > Reactions) turns it on; while off, no reaction can be added and the thread read carries none. New: `POST /messages/{message_id}/reactions` (`reactToMessage`, x-db-path `msg_react`: a participant of the thread while the module is on, the emoji from the allowed set, one emoji per person per message - a different one replaces, the same one is a no-op; an archived channel and a tombstoned message refuse; the per-message reactor cap refuses; the author is notified in-app unless they muted the thread or `notify_author` is off) and `DELETE /messages/{message_id}/reactions` (`removeMyReaction`, x-db-path `msg_unreact`: removes my reaction, always allowed for a participant, idempotent). `GET /messages/reactions/features` (`getReactionsFeatures`: the switch and the emoji set for the composer) and `GET`/`PUT /settings/messaging-reactions` (`getMessagingReactionsSettings`/`setMessagingReactionsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_reactions_update`; the PUT merges the sent keys). `MessageItem` gains `reactions` (`MessageReactionSummary`: emoji, count, mine, the reacting users; only while the module is on; a tombstone carries none). New table `message_reactions` (participant-only RLS, written only through the doors). `NotificationKind` gains `message_reaction` (in-app only). No new permission key, role or grant.
     - 0.15.4256 (2026-12-05): FT-10, @mentions and file attachments in Connect Chat (migration 4256, mirror `db/sql/4256_chat_mentions_attachments.sql`; plan `docs/plans/2026-12-05-ft10-chat-mentions-attachments.md`). Additive. A message carries `mention_user_ids` (at most 20) and `attachment_ids` (at most 10) on start and reply: `@1234` employee-ID tokens in the body plus explicit ids resolve through the comment mention machinery to the thread's participants only, are stored on the message row, and notify each mentioned participant with the existing kind `mention` and a link to the thread. Files upload first (`POST /messages/attachments` staged, or `POST /messages/threads/{thread_id}/attachments` for a thread) through the object store — clamd scan before storing, magic-bytes sniff, 25 MB per file — and are linked to the message atomically inside `msg_start` / `msg_reply`; `GET /messages/threads/{thread_id}/attachments/{attachment_id}` downloads a linked file for participants. Messages stay append-only; the old `msg_start` / `msg_reply` signatures stay as wrappers. Voice notes are NOT built here: open PR #2003 already covers them. New table `message_attachments` (participant-only RLS).
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -2347,6 +2348,108 @@ paths:
         '204': { description: 'Marked.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /messages/reactions/features:
+    get:
+      tags: [messages]
+      operationId: getReactionsFeatures
+      summary: The reactions switch and the emoji set
+      description: '0.15.9861. Any signed-in user reads it.'
+      x-db-path: messaging_reactions
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingReactions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/{message_id}/reactions:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: reactToMessage
+      summary: React to a message
+      description: '0.15.9861. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.'
+      x-db-path: msg_react
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [emoji]
+              properties:
+                emoji: { type: string, minLength: 1, maxLength: 16 }
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: removeMyReaction
+      summary: Remove my reaction from a message
+      description: '0.15.9861. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).'
+      x-db-path: msg_unreact
+      responses:
+        '200':
+          description: The thread with the reactions in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/messaging-reactions:
+    get:
+      tags: [settings]
+      operationId: getMessagingReactionsSettings
+      summary: The reactions switches (Settings > Connect > Reactions)
+      description: '0.15.9861. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: messaging_reactions_state
+      responses:
+        '200':
+          description: The reactions switches in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingReactionsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setMessagingReactionsSettings
+      summary: Change the reactions switches
+      description: '0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_messaging_reactions
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                value: { $ref: '#/components/schemas/MessagingReactions' }
+      responses:
+        '200':
+          description: The reactions switches in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingReactionsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/messaging-features:
     get:
       tags: [settings]
@@ -34114,6 +34217,7 @@ components:
         links: { type: array, items: { $ref: '#/components/schemas/MessageLink' }, description: '0.15.8056.' }
         read_by: { type: array, items: { $ref: '#/components/schemas/MessageRead' }, description: '0.15.8056; only when the show_read_state option is on.' }
         mentions: { type: array, description: 'The participants this message mentions, as user refs.', items: { $ref: '#/components/schemas/UserRef' } }
+        reactions: { type: array, description: '0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none.', items: { $ref: '#/components/schemas/MessageReactionSummary' } }
     MessagingFeatures:
       type: object
       additionalProperties: false
@@ -34156,6 +34260,34 @@ components:
       allOf:
         - $ref: '#/components/schemas/ChannelFeatures'
         - type: object
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    MessageReactionSummary:
+      type: object
+      required: [emoji, count, mine, users]
+      description: '0.15.9861. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only).'
+      properties:
+        emoji: { type: string }
+        count: { type: integer, minimum: 1 }
+        mine: { type: boolean, description: 'Whether the caller reacted with this emoji.' }
+        users: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
+    MessagingReactions:
+      type: object
+      additionalProperties: false
+      description: '0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read.'
+      properties:
+        enabled: { type: boolean }
+        allowed_emojis: { type: array, minItems: 1, maxItems: 40, items: { type: string, minLength: 1, maxLength: 16 } }
+        max_reactors_per_message: { type: integer, minimum: 1, maximum: 100 }
+        notify_author: { type: boolean, description: 'The message author is told in-app (kind message_reaction), unless they muted the thread.' }
+    MessagingReactionsState:
+      allOf:
+        - $ref: '#/components/schemas/MessagingReactions'
+        - type: object
+          required: [version, can_edit]
           properties:
             updated_at: { type: [string, 'null'], format: date-time }
             updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -43216,7 +43348,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp, message_reaction]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]

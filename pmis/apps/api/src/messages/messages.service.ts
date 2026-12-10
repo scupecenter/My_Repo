@@ -52,6 +52,7 @@ const memberSchema = z.object({ user_id: z.guid() }).strict();
 const renameSchema = z.object({ subject: z.string().trim().min(1).max(200) }).strict();
 const archiveSchema = z.object({ archived: z.boolean() }).strict();
 const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
+const reactSchema = z.object({ emoji: z.string().trim().min(1).max(16) }).strict();
 // Settings > Messaging (8056): the whole closed shape, every key optional (the door merges with what is in force).
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
@@ -62,6 +63,7 @@ export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[
 export interface MessageAttachmentDto { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number }
 export interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
 export interface MessageReadDto { user: UserRef; read_at: Date }
+export interface MessageReactionDto { emoji: string; count: number; mine: boolean; users: UserRef[] }
 export interface MessageItemDto {
   id: string;
   author: UserRef;
@@ -74,6 +76,7 @@ export interface MessageItemDto {
   attachments: MessageAttachmentDto[];
   links: MessageLinkDto[];
   read_by: MessageReadDto[];
+  reactions: MessageReactionDto[];
 }
 export interface MessageThreadDto {
   id: string;
@@ -235,6 +238,23 @@ export class MessagesService {
     const lnks = await this.db.tx.$queryRaw<{ message_id: string; link_kind: 'site' | 'register' | 'record'; site_id: string | null; register_key: string | null; entity_id: string | null; label: string }[]>`
       SELECT l.message_id::text, l.link_kind, l.site_id::text, l.register_key, l.entity_id, l.label FROM message_links l
       JOIN messages m ON m.id = l.message_id WHERE m.thread_id = ${id}::uuid ORDER BY l.position`;
+    const showReacts = await this.reactionsOpen();
+    const reacts = showReacts
+      ? await this.db.tx.$queryRaw<{ message_id: string; uid: string; uname: string; uemp: string | null; emoji: string; created_at: Date }[]>`
+          SELECT r.message_id::text, r.user_id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp, r.emoji, r.created_at
+          FROM message_reactions r JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id
+          WHERE m.thread_id = ${id}::uuid ORDER BY r.created_at, r.user_id::text`
+      : [];
+    const reactionsOf = (mid: string, deleted: boolean): MessageReactionDto[] => {
+      if (deleted) return [];
+      const mine = (r: (typeof reacts)[number]) => r.uid === auth.user.id;
+      const rows = reacts.filter((r) => r.message_id === mid);
+      const byEmoji = new Map<string, (typeof reacts)[number][]>();
+      for (const r of rows) { const g = byEmoji.get(r.emoji) ?? []; g.push(r); byEmoji.set(r.emoji, g); }
+      return [...byEmoji.entries()].map(([emoji, g]) => ({
+        emoji, count: g.length, mine: g.some(mine), users: g.map((r) => ref(r.uid, r.uname, r.uemp)),
+      }));
+    };
     const showReads = await this.showReadState();
     const reads = showReads
       ? await this.db.tx.$queryRaw<{ message_id: string; uid: string; uname: string; uemp: string | null; read_at: Date }[]>`
@@ -257,6 +277,7 @@ export class MessagesService {
           ? { kind: 'register', label: l.label, register_key: l.register_key ?? undefined }
           : { kind: 'record', label: l.label, register_key: l.register_key ?? undefined, entity_id: l.entity_id ?? undefined })),
       read_by: reads.filter((r) => r.message_id === m.id).map((r) => ({ user: ref(r.uid, r.uname, r.uemp), read_at: r.read_at })),
+      reactions: reactionsOf(m.id, m.deleted_at !== null),
     });
     const original = msgs.find((m) => m.is_original);
     if (!original) return null;
@@ -463,6 +484,76 @@ export class MessagesService {
   async remove(auth: AuthContext, id: string): Promise<void> {
     try {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_delete(${id}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  // ---------------------------------------------------------------- Reactions (8067)
+
+  /** The reactions switch and emoji set, for the composer (403-free: any signed-in user reads the closed shape). */
+  async reactionFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT messaging_reactions() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  private async reactionsOpen(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT messaging_reactions_open() AS open`;
+    return rows[0]?.open === true;
+  }
+
+  /** React to a message (the door enforces the switch, membership, the archived rule, the emoji set and the cap). */
+  async react(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(reactSchema, raw);
+    const tid = await this.threadIdOfMessage(id);
+    if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_react(${id}::uuid, ${b.emoji}::text)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return this.get(auth, tid);
+  }
+
+  /** Remove my reaction (always allowed for a participant, idempotent). */
+  async unreact(auth: AuthContext, id: string): Promise<MessageThreadDto> {
+    const tid = await this.threadIdOfMessage(id);
+    if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_unreact(${id}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return this.get(auth, tid);
+  }
+
+  private async threadIdOfMessage(id: string): Promise<string | null> {
+    const rows = await this.db.tx.$queryRaw<{ tid: string }[]>`SELECT thread_id::text AS tid FROM messages WHERE id = ${id}::uuid`;
+    return rows[0]?.tid ?? null;
+  }
+
+  /** Settings > Connect > Reactions (8067): the whole reactions shape with version, for admins. */
+  async reactionsSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_reactions_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setReactionsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_messaging_reactions(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;
     }

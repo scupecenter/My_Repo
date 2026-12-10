@@ -17,6 +17,21 @@ export class MessagingSettingsController {
     return r;
   }
 
+  /** Settings > Connect > Reactions (8067). */
+  @Get('settings/messaging-reactions')
+  async reactionsSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.reactionsSettingsState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/messaging-reactions')
+  async setReactionsSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.setReactionsSettings(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Put('settings/messaging-features')
   async setMessagingSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = (await this.messages.setSettings(auth, ifMatch, body)) as { version?: number };

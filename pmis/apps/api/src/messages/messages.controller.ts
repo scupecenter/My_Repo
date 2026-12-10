@@ -107,6 +107,28 @@ export class MessagesController {
     await this.messages.markMessageRead(auth, id);
   }
 
+  // ---------------------------------------------------------------- Reactions (8067)
+
+  /** The reactions switch and emoji set, for the composer. */
+  @Get('reactions/features')
+  reactionFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.reactionFeatures();
+  }
+
+  /** React to a message (one emoji per person; a different one replaces). */
+  @Post(':id/reactions')
+  @HttpCode(200)
+  react(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.react(auth, id, body);
+  }
+
+  /** Remove my reaction from a message. */
+  @Delete(':id/reactions')
+  @HttpCode(200)
+  unreact(@Auth() auth: AuthContext, @Param('id') id: string): Promise<MessageThreadDto> {
+    return this.messages.unreact(auth, id);
+  }
+
   /** FT-10: upload a file for this thread; the reply or the first message then links it with attachment_ids. */
   @Post('threads/:id/attachments')
   @HttpCode(201)

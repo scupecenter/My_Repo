@@ -4,7 +4,7 @@ import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import type {
   AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary,
-  MessagingFeatures, MessagingFeaturesState, Page, PendingAnnouncement, UserDetail, UserRef,
+  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
 const LIVE = { 'X-Sham-Live': '1' };
@@ -273,6 +273,42 @@ export function useSetChannelsSettings() {
   return useMutation<ChannelFeaturesState, ApiError, { version?: number; reason: string; value: Partial<ChannelFeatures> }>({
     mutationFn: ({ version, reason, value }) => api.put('/settings/channels-features', { version, body: { reason, value } }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['channels-settings'] }); void qc.invalidateQueries({ queryKey: ['channels-features'] }); },
+  });
+}
+
+// ------------------------------------------------------------------ reactions (8067)
+
+/** The reactions switch and emoji set, for the composer and the bubbles. */
+export const useReactionsFeatures = (enabled = true) => useQuery({ queryKey: ['reactions-features'], enabled, queryFn: () => api.get<MessagingReactions>('/messages/reactions/features'), staleTime: 30_000 });
+
+/** React to a message (one emoji per person; a different one replaces). The server answers the whole thread. */
+export function useReactToMessage(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { id: string; emoji: string }>({
+    mutationFn: ({ id, emoji }) => api.post(`/messages/${id}/reactions`, { body: { emoji } }),
+    onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
+    onSettled: () => refreshLists(qc),
+  });
+}
+
+/** Remove my reaction from a message. */
+export function useRemoveReaction(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { id: string }>({
+    mutationFn: ({ id }) => api.del(`/messages/${id}/reactions`),
+    onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
+    onSettled: () => refreshLists(qc),
+  });
+}
+
+/** Settings > Connect > Reactions (8067). */
+export const useReactionsSettings = (enabled = true) => useQuery({ queryKey: ['reactions-settings'], enabled, queryFn: () => api.get<MessagingReactionsState>('/settings/messaging-reactions'), staleTime: 30_000 });
+
+export function useSetReactionsSettings() {
+  const qc = useQueryClient();
+  return useMutation<MessagingReactionsState, ApiError, { version: number; reason: string; value: MessagingReactions }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/messaging-reactions', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['reactions-settings'] }); void qc.invalidateQueries({ queryKey: ['reactions-features'] }); },
   });
 }
 

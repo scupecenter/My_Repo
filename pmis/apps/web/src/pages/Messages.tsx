@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, BellOff, Forward, Hash, Link2, LogOut, Mic, Paperclip, Pencil, Send, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, BellOff, Forward, Hash, Link2, LogOut, Mic, Paperclip, Pencil, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
+  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
   type MessageExtras,
 } from '@/api/msg';
 import { useSites } from '@/api/sites';
@@ -344,12 +344,17 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   const [text, setText] = useState(m.body);
   const [forwarding, setForwarding] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const reactFx = useReactionsFeatures();
+  const react = useReactToMessage(threadId);
+  const unreact = useRemoveReaction(threadId);
+  const [picking, setPicking] = useState(false);
   const own = m.author.id === meId;
   const [openedAt] = useState(() => Date.now()); // when the bubble was drawn: a window that ends meanwhile closes on the next load
   const ageMin = (openedAt - new Date(m.created_at).getTime()) / 60000;
   const canEdit = own && !m.deleted && features?.enabled === true && features.allow_edit !== false && ageMin <= (features.edit_window_minutes ?? 15);
   const canDelete = own && !m.deleted && features?.enabled === true && features.allow_delete !== false && ageMin <= (features.delete_window_minutes ?? 60);
   const canForward = !m.deleted && features?.enabled === true && features.allow_forward !== false;
+  const canReact = !m.deleted && reactFx.data?.enabled === true;
   const err = edit.isError ? edit.error : del.isError ? del.error : null;
   return (
     <article data-testid={testid} className="card p-3">
@@ -389,6 +394,32 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
         </ul>
       )}
       <LinkChips links={m.links ?? []} testid={testid} />
+      {!m.deleted && (m.reactions?.length ?? 0) > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1" data-testid={`${testid}-reactions`}>
+          {m.reactions!.map((r) => (
+            <button key={r.emoji} type="button" aria-pressed={r.mine}
+              className={`chip gap-1 hover:bg-hover ${r.mine ? 'bg-openBg text-openInk' : 'bg-card2 text-ink'}`}
+              data-testid={`${testid}-reaction-${r.emoji}`}
+              title={r.users.map((u) => u.display_name).join(', ')}
+              onClick={() => (r.mine ? unreact.mutate({ id: m.id }) : react.mutate({ id: m.id, emoji: r.emoji }))}>
+              <span aria-hidden>{r.emoji}</span><span className="text-xs">{r.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {canReact && (
+        <div className="relative mt-1">
+          <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-react`} aria-label={t('messages.react')} aria-expanded={picking} onClick={() => setPicking((v) => !v)}><SmilePlus size={12} /></button>
+          {picking && (
+            <div role="menu" className="absolute z-10 mt-1 flex gap-1 rounded-md border border-line bg-card p-1 shadow-lg" data-testid={`${testid}-react-picker`}>
+              {(reactFx.data?.allowed_emojis ?? []).map((e) => (
+                <button key={e} type="button" role="menuitem" className="rounded px-1.5 py-1 hover:bg-hover" data-testid={`${testid}-react-${e}`}
+                  onClick={() => { setPicking(false); if (m.reactions?.some((r) => r.mine && r.emoji === e)) unreact.mutate({ id: m.id }); else react.mutate({ id: m.id, emoji: e }); }}>{e}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {confirming && (
         <div className="mt-2 flex items-center gap-2 rounded-md bg-lateBg p-2 text-sm" data-testid={`${testid}-confirm`}>
           <span>{t('messages.delete_confirm')}</span>
