@@ -12599,7 +12599,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The setting for reports to company contacts (m166)
+         * The setting for reports to company contacts (0.15.3012)
          * @description 0.15.3012. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.
          */
         get: operations["getReportContactsSetting"];
@@ -12623,7 +12623,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The contacts of a company that can receive a report (m166)
+         * The contacts of a company that can receive a report (0.15.3012)
          * @description 0.15.3012. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.
          */
         get: operations["listReportContactOptions"];
