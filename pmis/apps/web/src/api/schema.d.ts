@@ -673,7 +673,7 @@ export interface paths {
          *     code past its end is 401 `enrol_code_expired`; both count toward the same lock as wrong TOTP codes (5 in a row lock the account for 15
          *     minutes and end every pending sign-in). The code is not used up here (the QR code may be redrawn); it is used up at the confirm step.
          *     With the right code it makes a new secret, stores it encrypted (AES-256-GCM, key from the server environment) as the pending secret and
-         *     returns it once: the `otpauth_uri` (issuer "GSDN Workspace") for the QR code and the `secret` as the manual key. Calling it again replaces the
+         *     returns it once: the `otpauth_uri` (issuer "Sham PMIS") for the QR code and the `secret` as the manual key. Calling it again replaces the
          *     pending secret. The answer is never cached. A user who is already enrolled cannot start again; an admin reset is needed.
          */
         post: operations["startTwoFactorEnrolment"];
@@ -9139,6 +9139,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/email-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage one inbound mail as a review draft (mail gateway, token) (0.15.901)
+         * @description The public door the workspace's dedicated inbound address uses (migration 0901). No session: the gateway authenticates with the shared
+         *     token of the `mail.email_in` setting. The message is accepted only while inbound mail is enabled, the sender is on the allowlist, and
+         *     (while `require_auth_results`) SPF and DKIM both pass. A repeat `message_id` answers the existing draft (`dedup: true`).
+         *     Accepted mail lands in `email_in_drafts` for review, never as a register record. 403 `email_in_disabled`, `email_in_unauthorized`,
+         *     `email_in_sender_blocked` or `email_in_auth_failed`; rate limited per address.
+         */
+        post: operations["receiveEmailIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/email-in-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The inbound-mail setting (System Admin only) (0.15.901)
+         * @description The `mail.email_in` setting (migration 0901). Disabled by default. The token is write-only: `has_token` says whether one is set.
+         */
+        get: operations["getEmailInSettings"];
+        /**
+         * Set the inbound-mail door (System Admin, reason, step-up, If-Match, audited) (0.15.901)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. `token: null` keeps the token in force; enabling needs a token of at least 16 characters (422). Allowlist entries are full
+         *     addresses or `@domain` (422 `invalid`). Saving the setting already in force is 409 `invalid_transition`. Audited `email_in_settings_update`
+         *     (the token never enters the audit row).
+         */
+        put: operations["setEmailInSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/email-in-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The inbound-mail drafts for review (System Admin only) (0.15.901)
+         * @description The staged messages (newest first, at most 500), optionally one status. N-064 (migration 0901).
+         */
+        get: operations["getEmailInDrafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/email-in-drafts/{draft_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a draft or mark it converted (System Admin, note, audited) (0.15.901)
+         * @description System Admin only (403 `action_forbidden` otherwise). A note (3+ characters) is required. `converted` may name the issue record created
+         *     through the ordinary new-record form (`record_id`, checked to exist); `discarded` names none. A reviewed draft is 409 `invalid_transition`.
+         *     Audited `email_in_draft_review`.
+         */
+        post: operations["reviewEmailInDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/security-locks": {
         parameters: {
             query?: never;
@@ -16044,7 +16137,6 @@ export interface paths {
         trace?: never;
     };
     "/reports/library": {
-    "/knowledge/lessons": {
         parameters: {
             query?: never;
             header?: never;
@@ -16056,9 +16148,6 @@ export interface paths {
          * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
          */
         get: operations["getReportLibrary"];
-         * The knowledge base, the lessons of the project (0.15.8603)
-         * @description 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
-        get: operations["listKnowledgeLessons"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19014,6 +19103,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/{key}/send-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a text notice of a report to saved company contacts (0.15.1820)
+         * @description 0.15.1820. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+         */
+        post: operations["sendReportToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/reports/company-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch "send to company contacts" (0.15.1820)
+         * @description 0.15.1820. Any signed-in user reads it. OFF by default. The response carries an ETag.
+         */
+        get: operations["getReportsCompanyContacts"];
+        /**
+         * Switch sending to company contacts ON or OFF (0.15.1820)
+         * @description 0.15.1820. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+         */
+        put: operations["setReportsCompanyContacts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -19341,333 +19474,18 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
-        ReportRunInput: {
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** Format: uuid */
-            company_id?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-            /** @description 0.15.612. The columns the report shows, in order, with a width. Applied last (after join, calculated columns and colours), so every format follows it. */
-            canvas?: {
-                code: string;
-                /**
-                 * @default normal
-                 * @enum {string}
-                 */
-                width: "narrow" | "normal" | "wide";
-            }[];
-            /** @description 0.15.611. Join the report with a second register source: rows are matched in memory on one column of each side (equal text, ignoring case and spaces). Right columns are added as `r_<code>`. Both sides are read under the own access of the caller. */
-            join?: {
-                /** @description A report key that reads a register (a source `src_<register>` or a ready report; not the ranking). */
-                source: string;
-                left: string;
-                right: string;
-                /**
-                 * @default left
-                 * @enum {string}
-                 */
-                type: "inner" | "left";
-            };
-            /** @description 0.15.4931. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
-            calc?: {
-                label_en: string;
-                label_ar?: string;
-                /** @enum {string} */
-                op: "add" | "sub" | "mul" | "div" | "pct";
-                a: string;
-                b: string;
-            }[];
-            /** @description 0.15.4931. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
-            colours?: {
-                column: string;
-                /** @enum {string} */
-                op: "gt" | "gte" | "lt" | "lte" | "eq";
-                value: number;
-                /** @enum {string} */
-                colour: "red" | "amber" | "green";
-            }[];
-        };
-        ReportSendInput: {
-            recipients: string[];
-            note?: string;
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** Format: uuid */
-            company_id?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-        };
-        ReportSendResult: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            as_of: string;
-            recipients: number;
-        };
-        ReportDeliveries: {
-            items: {
-                /** Format: uuid */
-                id: string;
-                report_key: string;
-                params?: {
-                    [key: string]: unknown;
-                };
-                /** Format: date-time */
-                as_of: string;
-                row_count: number;
-                note?: string | null;
-                /** Format: uuid */
-                created_by: string;
-                created_by_name: string;
-                /** Format: date-time */
-                created_at: string;
-                recipients: {
-                    /** Format: uuid */
-                    user_id: string;
-                    name: string;
-                    /** @enum {string} */
-                    status: "queued" | "skipped" | "failed";
-                    error?: string | null;
-                }[];
-            }[];
-        };
-        ReportScheduleInput: {
-            /** Format: uuid */
-            id?: string;
-            name: string;
-            report_key: string;
-            params?: components["schemas"]["ReportRunInput"];
-            recipients: string[];
-            note?: string;
-            /** @enum {string} */
-            cadence: "daily" | "weekly" | "monthly";
-            weekday?: number;
-            day_of_month?: number;
-            enabled?: boolean;
-            alert?: components["schemas"]["ReportAlert"];
-        };
-        /** @description 0.15.607. Send the scheduled report only when the total of `metric` (`count` or a number column code of the report) meets the condition. Absent or null: always send. */
-        ReportAlert: {
-            metric: string;
-            /** @enum {string} */
-            op: "gt" | "gte" | "lt" | "lte";
-            value: number;
-        } | null;
-        ReportSchedule: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            report_key: string;
-            params?: {
-                [key: string]: unknown;
-            };
-            recipients: string[];
-            note?: string | null;
-            /** @enum {string} */
-            cadence: "daily" | "weekly" | "monthly";
-            weekday?: number | null;
-            day_of_month?: number | null;
-            enabled: boolean;
-            /** Format: uuid */
-            owner_id: string;
-            /** Format: date-time */
-            last_run_at?: string | null;
-            last_error?: string | null;
-            /** Format: uuid */
-            last_delivery_id?: string | null;
-            alert?: components["schemas"]["ReportAlert"];
-            last_alert_hit?: boolean | null;
-            last_alert_value?: number | null;
-            /** Format: date-time */
-            next_due_at: string;
-        };
-        ReportDesignOptions: {
-            /** @enum {string} */
-            view?: "table" | "cards" | "grouped" | "chart";
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-            canvas?: components["schemas"]["ReportRunInput"]["canvas"];
-            join?: components["schemas"]["ReportRunInput"]["join"];
-            calc?: components["schemas"]["ReportRunInput"]["calc"];
-            colours?: components["schemas"]["ReportRunInput"]["colours"];
-        };
-        ReportDesignInput: {
-            /** Format: uuid */
-            id?: string;
-            report_key: string;
-            name: string;
-            options?: components["schemas"]["ReportDesignOptions"];
-            shared?: boolean;
-        };
-        ReportDesign: {
-            /** Format: uuid */
-            id: string;
-            report_key: string;
-            name: string;
-            options: components["schemas"]["ReportDesignOptions"];
-            shared: boolean;
-            mine: boolean;
-            owner_name?: string | null;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        ReportDesigns: {
-            items: components["schemas"]["ReportDesign"][];
-        };
-        ReportSchedules: {
-            unattended: boolean;
-            items: components["schemas"]["ReportSchedule"][];
-        };
-        ReportsSettingsInput: {
-            reason: string;
-            logo: boolean;
-            header_en: string;
-            header_ar: string;
-            formats: {
-                [key: string]: ("csv" | "pdf" | "email")[];
-            };
-            row_limit: number;
-            hidden: string[];
-            retention_days: number;
-        };
-        ReportsSettings: {
-            logo: boolean;
-            header_en: string;
-            header_ar: string;
-            formats: {
-                [key: string]: ("csv" | "pdf" | "email")[];
-            };
-            row_limit: number;
-            hidden: string[];
-            retention_days: number;
-            roles: {
-                code: string;
-                name_en: string;
-                name_ar?: string | null;
-            }[];
-            reports: {
-                key: string;
-                title_en: string;
-                title_ar: string;
-            }[];
-            allowed_formats: ("csv" | "pdf" | "email")[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: {
-                /** Format: uuid */
-                id?: string;
-                display_name?: string;
-                employee_id?: string | null;
-            } | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ReportLibrary: {
-            groups: {
-                key: string;
-                label_en: string;
-                label_ar: string;
-            }[];
-            items: {
-                key: string;
-                group: string;
-                title_en: string;
-                title_ar: string;
-                /** @enum {string} */
-                group_by: "state" | "region" | "record_type" | "site_code";
-                /** @enum {string} */
-                default_view: "table" | "grouped" | "chart" | "cards";
-            }[];
-        };
-        ReportRun: {
-            key: string;
-            /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
-            register?: string | null;
-            title_en: string;
-            title_ar: string;
-            /** Format: date-time */
-            as_of: string;
-            /** @enum {string} */
-            freshness: "live";
-            params: {
-                region_id: number | null;
-                from: string | null;
-                to: string | null;
-                company_id: string | null;
-                group_by: string;
-            };
-            columns: {
-                code: string;
-                label_en: string;
-                label_ar: string;
-                /** @enum {string} */
-                kind: "text" | "number" | "date";
-                /** @enum {string} */
-                width?: "narrow" | "normal" | "wide";
-            }[];
-            rows: {
-                [key: string]: unknown;
-            }[];
-            /** @description 0.15.612. The full column list when a canvas hides or reorders columns. */
-            available_columns?: {
-                code: string;
-                label_en: string;
-                label_ar: string;
-                /** @enum {string} */
-                kind: "text" | "number" | "date";
-                /** @enum {string} */
-                width?: "narrow" | "normal" | "wide";
-            }[];
-            truncated: boolean;
-            /** @description 0.15.4931. Cells painted by the colour rules of the run. */
-            cell_colours?: {
-                row: number;
-                column: string;
-                /** @enum {string} */
-                colour: "red" | "amber" | "green";
-            }[];
-            groups: {
-                key: string;
-                label: string;
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            }[];
-            totals: {
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            };
-            chart: {
-                /** @enum {string} */
-                type: "bar";
-                series: {
-                    label: string;
-                    value: number;
-                }[];
-            };
-        };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
+            /** @enum {string} */
             type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
             text?: string;
             items?: string[];
             done?: boolean[];
+        };
         WikiPage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
             parent_id: string | null;
             team: string;
             title: string;
@@ -19675,122 +19493,68 @@ export interface components {
             body: components["schemas"]["WikiBlock"][];
             body_text: string;
             owner: null | {
+                /** Format: uuid */
                 id?: string;
                 display_name?: string;
+            };
+            /** Format: date-time */
             last_verified_at: string | null;
+            /** Format: uuid */
             verified_by: string | null;
             reverify_days: number;
+            /** @enum {string} */
             verification_state: "verified" | "due_soon" | "overdue" | "unverified";
+            /** Format: date-time */
             due_at: string;
             /** @description The ETag value. */
             version: number;
+            /** Format: uuid */
             created_by: string | null;
+            /** Format: date-time */
             created_at: string;
+            /** Format: date-time */
             updated_at: string;
             /** @description The linked sites the caller may see (0.15.8066). */
             sites: components["schemas"]["WikiSiteRef"][];
             /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
             history?: components["schemas"]["WikiHistoryRow"][];
+        };
         WikiSiteRef: {
+            /** Format: uuid */
+            id: string;
             site_code: string;
+            name: string;
+        };
         WikiHistoryRow: {
             version: number;
             title: string;
+            /** Format: uuid */
             changed_by: string | null;
+            /** Format: date-time */
             changed_at: string;
+        };
         /** @description The setting `wiki.pages` (0.15.8066). */
         WikiPagesSettings: {
+            enabled: boolean;
             max_body: number;
+            /** Format: date-time */
             updated_at: string | null;
             updated_by: null | {
                 /** Format: uuid */
                 id?: string;
                 display_name?: string;
                 employee_id?: string | null;
-            } | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ReportLibrary: {
-            groups: {
-                key: string;
-                label_en: string;
-                label_ar: string;
-            }[];
-            items: {
-                key: string;
-                group: string;
-                title_en: string;
-                title_ar: string;
-                /** @enum {string} */
-                group_by: "state" | "region" | "record_type" | "site_code";
-                /** @enum {string} */
-                default_view: "table" | "grouped" | "chart" | "cards";
-            }[];
-        };
-        ReportRun: {
-            key: string;
-            /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
-            register?: string | null;
-            title_en: string;
-            title_ar: string;
-            /** Format: date-time */
-            as_of: string;
-            /** @enum {string} */
-            freshness: "live";
-            params: {
-                region_id: number | null;
-                from: string | null;
-                to: string | null;
-                company_id: string | null;
-                group_by: string;
-            };
-            columns: {
-                code: string;
-                label_en: string;
-                label_ar: string;
-                /** @enum {string} */
-                kind: "text" | "number" | "date";
-            }[];
-            rows: {
-                [key: string]: unknown;
-            }[];
-            truncated: boolean;
-            /** @description 0.15.608. Cells painted by the colour rules of the run. */
-            cell_colours?: {
-                row: number;
-                column: string;
-                /** @enum {string} */
-                colour: "red" | "amber" | "green";
-            }[];
-            groups: {
-                key: string;
-                label: string;
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            }[];
-            totals: {
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            };
-            chart: {
-                /** @enum {string} */
-                type: "bar";
-                series: {
-                    label: string;
-                    value: number;
-                }[];
             };
             /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
             can_write: boolean;
+        };
         WikiPagesSettingsInput: {
             enabled: boolean;
             max_body: number;
             reason: string;
+        };
         WikiPageInput: {
             /** Format: uuid */
             parent_id?: string | null;
@@ -20925,7 +20689,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -21000,15 +20764,6 @@ export interface components {
             deadline_offset_days?: number;
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
-        };
-        /** @description GAP2-07: the contractor watchlist (Settings > Screens > Interface). */
-        UiContractorWatch: {
-            enabled?: boolean;
-            include_expiring?: boolean;
-            include_missing?: boolean;
-            min_score?: number;
-            min_late_tasks?: number;
-            show_ok?: boolean;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -21423,7 +21178,7 @@ export interface components {
             /** @description otpauth://totp/GSDN%20Workspace:<account>?secret=...&issuer=GSDN%20Workspace&algorithm=SHA1&digits=6&period=30, for the QR code. */
             otpauth_uri: string;
             /** @constant */
-            issuer: "GSDN Workspace";
+            issuer: "Sham PMIS";
             /** @description The user's email. */
             account: string;
             /** @constant */
@@ -25013,7 +24768,7 @@ export interface components {
             field?: string | null;
             /** @description The value of the file (the cached value of a formula cell). */
             master_value?: string | null;
-            pmis_value?: string | null;
+            sham_value?: string | null;
             /** @enum {string} */
             kind: "diff" | "missing_in_pmis" | "missing_in_master" | "exception";
             /** @description `value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`. */
@@ -29162,6 +28917,24 @@ export interface components {
             block_public_sharing: boolean;
             disable_export: boolean;
         };
+        /** @description 0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901). */
+        EmailInSettings: {
+            /** @description false until a System Admin turns it on. */
+            enabled: boolean;
+            /** @description Whether a shared token is set (the token itself is never returned). */
+            has_token: boolean;
+            /** @description Senders that may stage mail: full addresses or @domain entries. */
+            allowlist: string[];
+            /** @description SPF and DKIM must both pass (default true). */
+            require_auth_results: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
         SigninBlock: {
             /** @description True while new local sign-ins are paused for everyone except a System Admin. */
             enabled: boolean;
@@ -29219,6 +28992,78 @@ export interface components {
             version: number;
             /** @description A System Admin only. */
             can_edit: boolean;
+        };
+        EmailInSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            /** @description null keeps the token in force; a value replaces it (16+ characters while enabled). */
+            token?: string | null;
+            /** @description Full addresses or @domain entries. */
+            allowlist: string[];
+            require_auth_results: boolean;
+        };
+        /** @description 0.15.901. The inbound-mail drafts for review (migration 0901). */
+        EmailInDrafts: {
+            pending_count: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                received_at: string;
+                message_id?: string | null;
+                from: string;
+                to: string;
+                subject: string;
+                body: string;
+                /** @description The SPF result the gateway saw (pass while required). */
+                spf?: string | null;
+                /** @description The DKIM result the gateway saw (pass while required). */
+                dkim?: string | null;
+                /** @enum {string} */
+                status: "pending" | "converted" | "discarded";
+                review?: null | {
+                    /** Format: date-time */
+                    at: string;
+                    by?: components["schemas"]["UserRef"] | null;
+                    note?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The issue created from this draft.
+                     */
+                    record_id?: string | null;
+                };
+            }[];
+        };
+        /** @description 0.15.901. One inbound-mail review decision (migration 0901). */
+        EmailInReview: {
+            /** @enum {string} */
+            action: "converted" | "discarded";
+            note: string;
+            /**
+             * Format: uuid
+             * @description With `converted`: the issue created through the ordinary new-record form.
+             */
+            record_id?: string | null;
+        };
+        /** @description 0.15.901. One message of the mail gateway (migration 0901). */
+        EmailInReceive: {
+            token: string;
+            /** @description The Message-ID; a repeat answers the existing draft. */
+            message_id?: string | null;
+            from: string;
+            to: string;
+            subject?: string | null;
+            body?: string | null;
+            /** @description The SPF result (pass while required). */
+            spf?: string | null;
+            /** @description The DKIM result (pass while required). */
+            dkim?: string | null;
+        };
+        /** @description 0.15.901. The staged draft (migration 0901). */
+        EmailInReceived: {
+            /** Format: uuid */
+            id: string;
+            /** @description true when the Message-ID was already staged. */
+            dedup: boolean;
         };
         ViewLogSettingsInput: components["schemas"]["WithReason"] & {
             entity_types: ("staff" | "site" | "audit")[];
@@ -35099,6 +34944,369 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        ReportRunInput: {
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+            /** @description 0.15.612. The columns the report shows, in order, with a width. Applied last (after join, calculated columns and colours), so every format follows it. */
+            canvas?: {
+                code: string;
+                /**
+                 * @default normal
+                 * @enum {string}
+                 */
+                width: "narrow" | "normal" | "wide";
+            }[];
+            /** @description 0.15.611. Join the report with a second register source: rows are matched in memory on one column of each side (equal text, ignoring case and spaces). Right columns are added as `r_<code>`. Both sides are read under the own access of the caller. */
+            join?: {
+                /** @description A report key that reads a register (a source `src_<register>` or a ready report; not the ranking). */
+                source: string;
+                left: string;
+                right: string;
+                /**
+                 * @default left
+                 * @enum {string}
+                 */
+                type: "inner" | "left";
+            };
+            /** @description 0.15.4931. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
+            calc?: {
+                label_en: string;
+                label_ar?: string;
+                /** @enum {string} */
+                op: "add" | "sub" | "mul" | "div" | "pct";
+                a: string;
+                b: string;
+            }[];
+            /** @description 0.15.4931. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
+            colours?: {
+                column: string;
+                /** @enum {string} */
+                op: "gt" | "gte" | "lt" | "lte" | "eq";
+                value: number;
+                /** @enum {string} */
+                colour: "red" | "amber" | "green";
+            }[];
+        };
+        ReportSendInput: {
+            recipients: string[];
+            note?: string;
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendContactsInput: {
+            contact_ids: string[];
+            note?: string;
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendContactsResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            as_of: string;
+            contacts: number;
+        };
+        ReportsCompanyContacts: {
+            /** @description OFF by default. Nothing is sent to a company contact while OFF. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            can_edit: boolean;
+        };
+        ReportSendResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            as_of: string;
+            recipients: number;
+        };
+        ReportDeliveries: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                report_key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                as_of: string;
+                row_count: number;
+                note?: string | null;
+                /** Format: uuid */
+                created_by: string;
+                created_by_name: string;
+                /** Format: date-time */
+                created_at: string;
+                recipients: {
+                    /** Format: uuid */
+                    user_id: string;
+                    name: string;
+                    /** @enum {string} */
+                    status: "queued" | "skipped" | "failed";
+                    error?: string | null;
+                }[];
+                /** @description 0.15.1820. The company contacts that got a notice. */
+                contacts?: {
+                    /** Format: uuid */
+                    contact_id: string;
+                    name: string;
+                    company: string;
+                    /** @enum {string} */
+                    status: "queued" | "skipped" | "failed";
+                    error?: string | null;
+                }[];
+            }[];
+        };
+        ReportScheduleInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            report_key: string;
+            params?: components["schemas"]["ReportRunInput"];
+            recipients: string[];
+            /** @description 0.15.1820. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON. */
+            contact_ids?: string[];
+            note?: string;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number;
+            day_of_month?: number;
+            enabled?: boolean;
+            alert?: components["schemas"]["ReportAlert"];
+        };
+        /** @description 0.15.607. Send the scheduled report only when the total of `metric` (`count` or a number column code of the report) meets the condition. Absent or null: always send. */
+        ReportAlert: {
+            metric: string;
+            /** @enum {string} */
+            op: "gt" | "gte" | "lt" | "lte";
+            value: number;
+        } | null;
+        ReportSchedule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            report_key: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            recipients: string[];
+            contact_ids?: string[];
+            note?: string | null;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number | null;
+            day_of_month?: number | null;
+            enabled: boolean;
+            /** Format: uuid */
+            owner_id: string;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            last_error?: string | null;
+            /** Format: uuid */
+            last_delivery_id?: string | null;
+            alert?: components["schemas"]["ReportAlert"];
+            last_alert_hit?: boolean | null;
+            last_alert_value?: number | null;
+            /** Format: date-time */
+            next_due_at: string;
+        };
+        ReportDesignOptions: {
+            /** @enum {string} */
+            view?: "table" | "cards" | "grouped" | "chart";
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+            canvas?: components["schemas"]["ReportRunInput"]["canvas"];
+            join?: components["schemas"]["ReportRunInput"]["join"];
+            calc?: components["schemas"]["ReportRunInput"]["calc"];
+            colours?: components["schemas"]["ReportRunInput"]["colours"];
+        };
+        ReportDesignInput: {
+            /** Format: uuid */
+            id?: string;
+            report_key: string;
+            name: string;
+            options?: components["schemas"]["ReportDesignOptions"];
+            shared?: boolean;
+        };
+        ReportDesign: {
+            /** Format: uuid */
+            id: string;
+            report_key: string;
+            name: string;
+            options: components["schemas"]["ReportDesignOptions"];
+            shared: boolean;
+            mine: boolean;
+            owner_name?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ReportDesigns: {
+            items: components["schemas"]["ReportDesign"][];
+        };
+        ReportSchedules: {
+            unattended: boolean;
+            items: components["schemas"]["ReportSchedule"][];
+        };
+        ReportsSettingsInput: {
+            reason: string;
+            logo: boolean;
+            header_en: string;
+            header_ar: string;
+            formats: {
+                [key: string]: ("csv" | "pdf" | "email")[];
+            };
+            row_limit: number;
+            hidden: string[];
+            retention_days: number;
+        };
+        ReportsSettings: {
+            logo: boolean;
+            header_en: string;
+            header_ar: string;
+            formats: {
+                [key: string]: ("csv" | "pdf" | "email")[];
+            };
+            row_limit: number;
+            hidden: string[];
+            retention_days: number;
+            roles: {
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+            }[];
+            reports: {
+                key: string;
+                title_en: string;
+                title_ar: string;
+            }[];
+            allowed_formats: ("csv" | "pdf" | "email")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+                employee_id?: string | null;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
+        ReportLibrary: {
+            groups: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            items: {
+                key: string;
+                group: string;
+                title_en: string;
+                title_ar: string;
+                /** @enum {string} */
+                group_by: "state" | "region" | "record_type" | "site_code";
+                /** @enum {string} */
+                default_view: "table" | "grouped" | "chart" | "cards";
+            }[];
+        };
+        ReportRun: {
+            key: string;
+            /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
+            register?: string | null;
+            title_en: string;
+            title_ar: string;
+            /** Format: date-time */
+            as_of: string;
+            /** @enum {string} */
+            freshness: "live";
+            params: {
+                region_id: number | null;
+                from: string | null;
+                to: string | null;
+                company_id: string | null;
+                group_by: string;
+            };
+            columns: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                kind: "text" | "number" | "date";
+                /** @enum {string} */
+                width?: "narrow" | "normal" | "wide";
+            }[];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            /** @description 0.15.612. The full column list when a canvas hides or reorders columns. */
+            available_columns?: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                kind: "text" | "number" | "date";
+                /** @enum {string} */
+                width?: "narrow" | "normal" | "wide";
+            }[];
+            truncated: boolean;
+            /** @description 0.15.4931. Cells painted by the colour rules of the run. */
+            cell_colours?: {
+                row: number;
+                column: string;
+                /** @enum {string} */
+                colour: "red" | "amber" | "green";
+            }[];
+            groups: {
+                key: string;
+                label: string;
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            }[];
+            totals: {
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            };
+            chart: {
+                /** @enum {string} */
+                type: "bar";
+                series: {
+                    label: string;
+                    value: number;
+                }[];
+            };
         };
     };
     responses: {
@@ -51474,6 +51682,152 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    receiveEmailIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInReceive"];
+            };
+        };
+        responses: {
+            /** @description The draft (or the existing one on a repeat Message-ID). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInReceived"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getEmailInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setEmailInSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getEmailInDrafts: {
+        parameters: {
+            query?: {
+                status?: "pending" | "converted" | "discarded";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The drafts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInDrafts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reviewEmailInDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInReview"];
+            };
+        };
+        responses: {
+            /** @description Reviewed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "converted" | "discarded";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSecurityLocks: {
         parameters: {
             query?: never;
@@ -64292,13 +64646,6 @@ export interface operations {
     listReportDeliveries: {
         parameters: {
             query?: {
-    listKnowledgeLessons: {
-                q?: string;
-                /** @description A code of the list LessonCategory. */
-                category?: string;
-                site_id?: string;
-                offset?: number;
-                /** @description Default: the page size of Settings. */
                 limit?: number;
             };
             header?: never;
@@ -64308,7 +64655,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The log. */
-            /** @description One page of lessons. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -68038,9 +68384,9 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
         };
     };
     revokeApiToken: {
@@ -69021,6 +69367,90 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendReportToContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendContactsInput"];
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSendContactsResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportsCompanyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsCompanyContacts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setReportsCompanyContacts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsCompanyContacts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };

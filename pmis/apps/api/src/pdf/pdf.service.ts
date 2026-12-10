@@ -82,12 +82,23 @@ export class PdfService {
     }
   }
 
+  private readonly logger = new Logger('PdfService');
+
+  private noSandboxArgs(): string[] {
+    if (!pdfChromiumNoSandbox()) return [];
+    if (!this.warnedNoSandbox) {
+      this.warnedNoSandbox = true;
+      this.logger.warn(PDF_NO_SANDBOX_WARNING);
+    }
+    return ['--no-sandbox'];
+  }
+
   /** A PNG picture of the same page (the report sheet), made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
   async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
     const bin = this.binary();
     if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
     await this.slot();
-    const dir = await mkdtemp(join(tmpdir(), 'pmis-png-'));
+    const dir = await mkdtemp(join(tmpdir(), 'sham-png-'));
     try {
       const src = join(dir, 'in.html');
       const out = join(dir, 'out.png');
@@ -96,7 +107,7 @@ export class PdfService {
       const args = [
         '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
         '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--run-all-compositor-stages-before-draw',
-        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...this.noSandboxArgs(), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
@@ -110,16 +121,6 @@ export class PdfService {
       await rm(dir, { recursive: true, force: true });
       this.release();
     }
-  }
-
-  private readonly logger = new Logger('PdfService');
-
-  private noSandboxArgs(): string[] {
-    if (!pdfChromiumNoSandbox()) return [];
-    if (!this.warnedNoSandbox) {
-      this.warnedNoSandbox = true;
-      this.logger.warn(PDF_NO_SANDBOX_WARNING);
-    return ['--no-sandbox'];
   }
 
   private wrap(body: string, opts: PdfOptions): string {

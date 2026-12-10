@@ -71,9 +71,6 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
 | Daily plans, rows and columns | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565, used by 0566) | `entity_kind`, `target_id` | set with a reason; checked by `dp_for_change` |
 | Warehouse items and movements | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565) | `entity_kind`, `target_id` | set with a reason; System Admins exempt |
-| Company contacts, company documents | Contractor company (`external_parties`) | foreign key (0745) | `party_id` | chosen; hidden with `is_active`, never deleted |
-| Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
-| Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
 | Procurement | Contractor team (`external_teams`) | foreign key (0182, `_idfk`) | `team_id` | chosen |
 | Quality inspection | Snag | foreign key (0182, `_idfk`, ON DELETE SET NULL) | `quality_inspections.snag_id` | not checked in the catalogue. Same site: a row trigger refuses a snag of another site on insert or on a change of snag_id or site_id (0882, F5) |
 | Issues card (dashboard) | Issues register records of the caller regions | read only, computed | `issues_weekly_trend()`; Pareto from `by_category` and `by_reason` | derived from `raised_date` and `resolution_date` (0869) |
@@ -110,6 +107,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Page help bubble | The page title and its settings gear | derived display, nothing stored | a ? beside the title opens three lines made from the title; a page may pass its own | chosen, never sent
 | Dashboard share link | Users (creator, revoker) | foreign key | `created_by`, `revoked_by` (0561) | chosen |
 | Photo or document image file | Its location record (`media_geo`, 0477) | derived, one per file, removed with the file | `file_id`, `lat`, `lon`, `media_kind` | derived; distance to the site is computed when listed |
+| Report delivery (Report Center) | System users (sender and each recipient) | door table, many (`report_deliveries`, `report_delivery_recipients`, migration 1839) | `created_by`, `user_id`; the snapshot is the run as read, with its as-of time | typed |
+| Report delivery (Report Center) | System users (sender and each recipient) | door table, many (`report_deliveries`, `report_delivery_recipients`, migration 0895) | `created_by`, `user_id`; the snapshot is the run as read, with its as-of time | typed |
+| Report delivery to company contacts (Report Center) | Company contacts (`company_contacts`) | contact by id in `report_delivery_contacts` (name and company kept as text for the log) and as an id list `contact_ids` on a schedule, both checked on save; the switch `reports.company_contacts` gates every send (`db/sql/1871_report_company_contacts.sql`, migration 1871) |
 | Report delivery (Report Center) | System users (sender and each recipient) | door table, many (`report_deliveries`, `report_delivery_recipients`, migration 9422) | `created_by`, `user_id`; the snapshot is the run as read, with its as-of time | typed |
 
 **Declared links (0409, D60 phase 1).** Every register link field is declared once in `register_links` (register, field, target register, target record type, same site, label fields, `enforce`). `record_related()` reads the declaration, `GET /registers/{key}/links` and `GET /registers/{key}/link-options/{field}` serve the web (generic `RecordLinkSelect`, used for any declared field without a hand-coded picker), and a link with `enforce = true` is checked in entry (the id is a current approved record of the target that the caller can see, of the same site when `same_site`). The links above are declared with the check off (declared only, so no old row is refused); `register_link_orphans()` reports the ids that point nowhere, to decide when to switch a link on. A new link is one row. Phase 2 (0410) adds the filters `data_in` and `data_not_like` and the label tokens (`a|b`, `field>key`, `@party`), so the generic picker replaces the hand-coded order and advance pickers in the drawer (the Dismantle order and RN pickers, the risk picker and the supplier picker stay: they filter by part, by status or read another table).
@@ -251,13 +251,10 @@ SELECT cl.relname AS child, cf.relname AS parent, string_agg(a.attname, ',') AS 
 FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
 JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
-```
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 | Company score views (K6: ranking cards, per type tab, dashboard scorecard block) | Company score (K5), contractor performance report (company type) | read only, computed | none (web only) | derived; no setting of its own |
 **Plan-freeze variance by contractor (N-102, 0874).** `plan_freeze_report` derives each site's contractor from `procurement_records` + `external_parties` (the Site Master AJ "Contractor Name" rule: the party of the first active CW order) and adds a `contractors` aggregate plus `contractor_source`; no new table, endpoint or permission.
 
-```
-| SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
 **Project start checklist (0.15.660).** Settings > Data > Project start checklist (`GET /settings/start-checklist`, admin only) lists the standard set-up of a new project with its state read live from the calendar, holidays, SLA rule sets, published weights, mail kinds, alert rules, register links, `finance.budgets` and active users, and a link to each owning screen. Read only: no table, no grant, no write, no audit entry.
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
@@ -286,10 +283,14 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
-**Typo-tolerant search (N-090, 0.15.865).** `GET /search` falls back to pg_trgm similarity (`SearchGroup.fuzzy`) when a group has no exact match; the indexes are the existing trigram GIN ones, no table or setting.
-
 2026-11-28 (0.15.480, migration 0621): `plan_freezes` x `plan_freeze_rows` hold a named frozen copy of the approved baseline date of every active site's milestones (no foreign key to `sites`, so a later re-baseline never rewrites a freeze; the variance report joins `sites` and `task_instances` on read). Both tables are registered in the data reset plan as a sites delete. See `docs/customer/plan-baselines.md`.
 **Report Center drill-down.** No new relation; a report row (`id`) opens its register record at `/registers/{register}/records/{id}`, `register` comes from the report definition. The record page applies its own grants.
+
+
+**Typo-tolerant search (N-090, 0.15.865).** `GET /search` falls back to pg_trgm similarity (`SearchGroup.fuzzy`) when a group has no exact match; the indexes are the existing trigram GIN ones, no table or setting.
+
+
+
 
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 2026-11-29 (0.15.879, migration 0879): no new relations; `_dscf` is derived from `_dic` (the request's own applicability aggregation) instead of a separate pass, and the memoization is gone because the map is now scope-local.
@@ -356,7 +357,9 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
-**Report Center formats.** No new relation; `reports/{key}/xlsx|docx|png` run the same report as `/run` and the PDF route, follow Settings > Reports formats (csv for Excel, pdf for Word and picture) and the export lock.
+
+**Report Center alerts.** `report_schedules.alert` (1849) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 0896 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
+
 **Report Center alerts.** `report_schedules.alert` (9425) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 0896 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
 **Report Center calculated columns and colours.** No new relation; `applyLayout` runs on the finished run (after the register read and its grants, regions and row rules) so it only combines figures already shown. `calc` and `colours` are run options, so `/run`, the PDF, Word, Excel and picture routes, `send` and schedule `params` all apply them; export lock and format settings are unchanged.
 
@@ -367,14 +370,15 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Report Center join.** `ReportsService.joinRun` runs the right source with `runBase` (its own `RegistersService.listRecords` read: module grant, regions, row rules of the caller) and `joinRuns` matches rows in memory; no database join, no new read path. The result then takes the layout (calculated columns, colours) like any run.
 
 **Report Center canvas.** `applyCanvas` (report-layout.ts) runs after `joinRun` and `applyLayout` and only reorders, hides and sizes `ReportRun.columns` (`available_columns` keeps the full list); PDF/Word (`WIDTH_PX`), Excel (`WIDTH_CHARS`) and CSV read the placed columns. No read, grant or export-lock code is touched.
+
+
 **Report Center saved designs.** `report_designs` (9426, owner users.id) holds options only; its three functions are the only way in. A shared design is listed to every signed-in user, but opening one only fills the page's options in: the run (`/reports/{key}/run`) reads the register under the reader's own grants, regions and row rules. Data reset: KEEP.
-**Report Center data sources.** `register_definitions` (enabled, active, kind register) is read to build a source report `src_<register_key>` (the same list columns as a ready report); the run reads through `RegistersService.listRecords`, so the module view grant, regions and row rules apply as on the register screen. Registers that already have a ready report are not repeated.
-**Acceptance tests follow-ups (Settings > Registers > Acceptance tests, migration 1421).** No table, column, endpoint, grant or trigger. `ui.features.acceptance` holds three switches, off by default. A failed `acceptance_tests` record opens a snag through `qc_raise_snag` (rights of the saving person) and stores its id in `snag_record_id` (link to the Quality snag). `gate_eval` reads `register_records` of `acceptance_tests` (site, approved, current, result Pass) for the gates in `gate_codes`. The contractor performance report reads the same records through `contractor_record_id` (the contractors register entity, which is `external_parties.id`) and adds `acceptance` to each item.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
 
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.

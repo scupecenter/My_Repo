@@ -17,7 +17,7 @@ export function ReportDeliveryLog({ onOpenSnapshot }: { onOpenSnapshot: (id: str
           <tbody>{items.map((d) => (
             <tr key={d.id} className="border-t border-line align-top" data-testid={`rc-log-${d.id}`}>
               <td className="p-2">{d.report_key}</td><td className="p-2">{fmt(d.created_at)}<div className="text-xs text-mute">{d.created_by_name}</div></td><td className="p-2">{fmt(d.as_of)}</td>
-              <td className="p-2">{d.recipients.map((r) => <div key={r.user_id}>{r.name}: {t(`reportCenter.status.${r.status}`)}{r.error ? ` (${r.error})` : ''}</div>)}</td>
+              <td className="p-2">{d.recipients.map((r) => <div key={r.user_id}>{r.name}: {t(`reportCenter.status.${r.status}`)}{r.error ? ` (${r.error})` : ''}</div>)}{d.contacts?.map((c) => <div key={c.contact_id} data-testid={`rc-log-contact-${c.contact_id}`}>{c.company} / {c.name}: {t(`reportCenter.status.${c.status}`)}{c.error ? ` (${c.error})` : ''}</div>)}</td>
               <td className="p-2"><button type="button" className="btn" data-testid={`rc-log-open-${d.id}`} onClick={() => onOpenSnapshot(d.id)}>{t('reportCenter.saved_figures')}</button></td>
             </tr>))}
           </tbody>

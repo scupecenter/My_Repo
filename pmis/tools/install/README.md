@@ -120,10 +120,12 @@ describes how to rotate them.
 
 - `FILE_ENC_KEY` (the master key of the encrypted stored files) is generated on the first run and kept on every update, like `TOTP_ENC_KEY`.
   Keep a copy offline: without it the stored files cannot be read.
+- **PDF engine (Chromium)**, optional: `install-chromium.sh` installs Chromium and fonts so the Report Center can make PDF files on the server (`POST /reports/:key/pdf`).
+- **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `pmis.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
+- **PDF engine (Chromium)**, optional: `install-chromium.sh` installs Chromium and fonts so the Report Center can make PDF files on the server (`POST /reports/:key/pdf`). Without it the PDF button answers a clear error and the browser print (Save as PDF) still works. `PDF_CHROMIUM_PATH` names the binary if it is elsewhere; `PDF_CHROMIUM_NO_SANDBOX=1` only if the API runs as root.
+  `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `pmis.env`, and makes the API start after clamd.
 - **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
-- **PDF engine (Chromium)**, optional: `install-chromium.sh` installs Chromium and fonts so the Report Center can make PDF files on the server (`POST /reports/:key/pdf`). Without it the PDF button answers a clear error and the browser print (Save as PDF) still works. `PDF_CHROMIUM_PATH` names the binary if it is elsewhere; `PDF_CHROMIUM_NO_SANDBOX=1` only if the API runs as root.
   `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `sham.env`, and makes the API start after clamd.
-- **PDF engine (Chromium)**, optional: `install-chromium.sh` installs Chromium and fonts so the Report Center can make PDF files on the server (`POST /reports/:key/pdf`). Without it the PDF button answers a clear error and the browser print (Save as PDF) still works. `PDF_CHROMIUM_PATH` names the binary if it is elsewhere; `PDF_CHROMIUM_NO_SANDBOX=1` only if the API runs as root.
 - **Backup of the stored files** (optional; `install-file-backup.sh`): installs restic, asks for the repository (another building: an absolute
   path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `sham-files-backup` at 02:30
   (retention 14 daily, 8 weekly, 12 monthly).
@@ -132,9 +134,12 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 
 ## Session context key (migration 0069, ADR 0003 section 6, P1-DB-03)
 
+
 - `PMIS_CONTEXT_KEY` (32 random bytes as 64 hex characters) is generated on the first run, written to `/etc/sham/sham.env` (readable by root and the
-  service user only) and **loaded into the database** (`pmis_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
+  service user only) and **loaded into the database** (`sham_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
   context of every transaction with it; the database verifies the signature, so SQL that runs as `sham_app` without the key cannot name another user,
+
+  service user only) and **loaded into the database** (`pmis_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
   widen its regions or claim a step-up.
 - **An update keeps the key** and loads it again (the call is idempotent, so a database restored from a backup gets it back). The installer never prints
   it and never writes it to a log; it reaches `psql` on standard input only.
@@ -149,7 +154,6 @@ The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them
 never the body).
 
 | Setting | Meaning | Example |
-|---|---|---|
 | `SMTP_HOST` | The internal relay (empty = mail off) | `smtp.sham.local` |
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
