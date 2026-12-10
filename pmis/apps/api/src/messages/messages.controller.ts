@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
-import type { Query } from '../common/query';
+import type { Query as SearchQuery } from '../common/query';
 
 const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
 const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
@@ -67,7 +67,7 @@ export class MessagesController {
 
   @Get('search')
   search(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.messages.searchMessages(auth, query as Query);
+    return this.messages.searchMessages(auth, query as SearchQuery);
   }
 
   /** Connect chat search (8068): the switch and the paging options for the search boxes. */
