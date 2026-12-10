@@ -1755,7 +1755,7 @@
     "range": "Check the numbers: rows 100 to 5000, days 30 to 3650, header up to 120 characters.",
     "confirm": "Save the Report Center settings?"
   },
-  "reportCenter": {"canvas_title": "Page layout (drag columns)", "canvas_hint": "Drag a column from the pool onto the page, or drag the placed columns to reorder them. Use the arrows to move and the size button to change the width. All formats (PDF, Word, Excel, picture) follow this layout.", "canvas_pool": "Available columns", "canvas_page": "On the report", "canvas_empty": "Drop columns here", "canvas_up": "Move earlier", "canvas_down": "Move later", "canvas_hide": "Remove from the report", "canvas_add": "Add to the report", "canvas_width": "Width: {{w}}", "canvas_reset": "Show all columns", 
+  "reportCenter": {"w_narrow": "narrow", "w_normal": "normal", "w_wide": "wide", "canvas_title": "Page layout (drag columns)", "canvas_hint": "Drag a column from the pool onto the page, or drag the placed columns to reorder them. Use the arrows to move and the size button to change the width. All formats (PDF, Word, Excel, picture) follow this layout.", "canvas_pool": "Available columns", "canvas_page": "On the report", "canvas_empty": "Drop columns here", "canvas_up": "Move earlier", "canvas_down": "Move later", "canvas_hide": "Remove from the report", "canvas_add": "Add to the report", "canvas_width": "Width: {{w}}", "canvas_reset": "Show all columns", 
     "table": "Table",
     "cards": "Cards",
     "grouped": "Grouped with totals",
