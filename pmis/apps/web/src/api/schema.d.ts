@@ -6370,46 +6370,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/staff-registry/bulk-deactivate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Deactivate selected rows (admin only, one step-up)
-         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
-         */
-        post: operations["bulkDeactivateStaff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/staff-registry/import/template": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Download the issued TPL-STAFF template (admin only)
-         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
-         */
-        get: operations["downloadStaffTemplate"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -24630,53 +24590,6 @@ export interface components {
             notes?: string | null;
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
-        };
-        StaffBulkResult: {
-            /** Format: uuid */
-            bulk_action_id?: string;
-            summary?: {
-                requested?: number;
-                done?: number;
-                skipped?: number;
-                failed?: number;
-            };
-            done?: {
-                employee_id?: string;
-                version?: number;
-                already_inactive?: boolean;
-                sessions_revoked?: number;
-            }[];
-            skipped?: components["schemas"]["StaffBulkIssues"];
-            failed?: components["schemas"]["StaffBulkIssues"];
-        };
-        StaffBulkIssues: {
-            employee_id?: string;
-            code?: string;
-            message?: string;
-        }[];
-        StaffImportResult: {
-            /** Format: uuid */
-            batch_id?: string | null;
-            applied?: boolean;
-            template_id?: string;
-            template_version?: number;
-            summary?: {
-                new?: number;
-                changed?: number;
-                unchanged?: number;
-                error?: number;
-            };
-            rows?: {
-                row_no?: number;
-                employee_id?: string;
-                /** @enum {string} */
-                action?: "new" | "changed" | "unchanged" | "error";
-                errors?: {
-                    field?: string;
-                    code?: string;
-                    message?: string;
-                }[];
-            }[];
         };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
@@ -47022,59 +46935,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    bulkDeactivateStaff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    employee_ids: string[];
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done, skipped and failed rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffBulkResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    downloadStaffTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The TPL-STAFF workbook. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     importStaffRegistry: {
         parameters: {
             query?: never;
@@ -47089,12 +46949,6 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
-                    /**
-                     * @default preview
-                     * @enum {string}
-                     */
-                    mode?: "preview" | "apply";
-                    reason?: string;
                 };
             };
         };
