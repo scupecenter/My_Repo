@@ -5,6 +5,7 @@ import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
 import type { OpsCompare } from "./dashboardL4";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Changes = NonNullable<Ops>["changes_meetings"];
@@ -17,9 +18,7 @@ export function OpsChangesCard({ ops, compare }: { ops: Ops; compare?: OpsCompar
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-changes-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-changes-loading" height={276} />
     );
   const c: Changes = ops.changes_meetings;
   return (
