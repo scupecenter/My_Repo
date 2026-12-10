@@ -17,7 +17,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
-import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from './duplicate-numbers';
+import { normaliseNumber } from './duplicate-numbers';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
@@ -143,6 +143,9 @@ interface RecordRow {
   ball_since: Date | null;
   ball_held_wd: number | null;
   has_open: boolean;
+  /** 6021: the record this one recurs from (the previous occurrence), when the visible current version of it exists */
+  recurrence_of_id: string | null;
+  recurrence_of_state: string | null;
   locked: boolean;
   warnings: unknown[] | null;
   purchase_requests: Record<string, unknown> | null;
@@ -168,6 +171,7 @@ interface FieldRow {
   required_if?: unknown;
   default_from?: unknown;
   prefill_from_last?: boolean;
+  warn_duplicates?: boolean;
   register_key: string;
   code: string;
   label_en: string;
@@ -326,7 +330,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.show_if, rf.required_if, rf.default_from, rf.prefill_from_last
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.show_if, rf.required_if, rf.default_from, rf.prefill_from_last, rf.warn_duplicates
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -375,6 +379,7 @@ export class RegistersService {
         ...(f.required_if ? { required_if: f.required_if } : {}),
         ...(f.default_from ? { default_from: f.default_from } : {}),
         ...(f.prefill_from_last ? { prefill_from_last: true } : {}),
+        ...(f.warn_duplicates ? { warn_duplicates: true } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -421,6 +426,8 @@ export class RegistersService {
         reg_warnings(r.id) AS warnings,
         CASE WHEN r.register_key = 'hlc' THEN hlc_pr_view(r.id) END AS purchase_requests,
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
+        (SELECT ro.id::text FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_id,
+        (SELECT ro.state FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_state,
         EXISTS (SELECT 1 FROM entity_locks rl WHERE rl.target_kind = 'register_record' AND rl.target_id = r.id AND rl.unlocked_at IS NULL) AS locked,
         ${Prisma.raw(TS_TEXT('r.created_at'))} AS ts
       FROM register_records r
@@ -712,6 +719,7 @@ export class RegistersService {
       const dot = dc ? evidenceDot(dc) : undefined;
       if (dot) dto.docs = dot;
       if (r.task_id && r.task_code) dto.task = { id: r.task_id, task_code: r.task_code };
+      if (r.recurrence_of_id) dto.recurrence_of = { id: r.recurrence_of_id, state: r.recurrence_of_state };
       if (r.register_key === 'quality' && r.record_type === 'snag') {
         const qs = qcSnags.get(r.entity_id);
         dto.qc_snag = qs ? { id: qs.id, state: QC_STATE[qs.status] ?? qs.status, scope: qs.scope, link: 'linked' }
@@ -775,13 +783,14 @@ export class RegistersService {
   }
 
   /**
-   * B2: a warning (never an error) on a record whose PR No. or PO / WO No. is also held by another current record of the same register that the caller may see.
-   * One set-based query for the whole page. The message names the count only; the screens read the record list for the rest.
+   * B2: a warning (never an error) on a record whose flagged number column (register_fields.warn_duplicates, 8005) is also held by another current record of
+   * the same register that the caller may see. One set-based query for the whole page. The message names the count only; the screens read the record list for the rest.
    */
   private async attachDuplicateWarnings(out: Record<string, unknown>[]): Promise<void> {
     const checks: { entity: string; register: string; field: string; value: string }[] = [];
+    const warned = await this.warnedFields([...new Set(out.map((d) => d.register_key as string))]);
     for (const d of out) {
-      const fields = DUPLICATE_WARNED_FIELDS[d.register_key as string];
+      const fields = warned.get(d.register_key as string);
       if (!fields || typeof d.entity_id !== 'string') continue;
       const data = (d.data ?? {}) as Record<string, unknown>;
       for (const field of fields) {
@@ -803,9 +812,19 @@ export class RegistersService {
     }
   }
 
+  /** 8005: the active text columns of the registers that are flagged to warn about a duplicate (Settings > Register columns), by register. */
+  private async warnedFields(keys: string[]): Promise<Map<string, string[]>> {
+    const m = new Map<string, string[]>();
+    if (!keys.length) return m;
+    const rows = await this.db.tx.$queryRaw<{ register_key: string; code: string }[]>(Prisma.sql`
+      SELECT register_key, code FROM register_fields WHERE register_key = ANY(${keys}::text[]) AND warn_duplicates AND is_active AND field_type = 'text' ORDER BY sort_order, code COLLATE "C"`);
+    for (const r of rows) m.set(r.register_key, [...(m.get(r.register_key) ?? []), r.code]);
+    return m;
+  }
+
   /** GET /registers/{key}/duplicate-check?field=&value=&entity_id= : while typing, how many other records already hold this number (B2, warn only). */
   async duplicateCheck(_auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ field: string; count: number; sites: string[] }> {
-    const fields = DUPLICATE_WARNED_FIELDS[key];
+    const fields = (await this.warnedFields([key])).get(key);
     const field = oneParam(q, 'field');
     if (!fields || !field || !fields.includes(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'This register and field are not checked for duplicate numbers.' }]);
     await this.access.requireRegions(key, 'view');

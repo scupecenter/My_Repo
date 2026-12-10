@@ -9,7 +9,7 @@ import { beginAs, ensureRole, makeAdmin, makeUser, superDb, type TestUser } from
 /**
  * The helper that builds, signs and starts the verified session context (migration 0069), and what the database does with it.
  * The database-only attacks (forged settings, tampered MAC, replay) are in tests/db-security/cases/C3_session_context.sql; here the API helper itself
- * is exercised against the real database as pmis_app.
+ * is exercised against the real database as sham_app.
  */
 describe('session context helper (app_begin, migration 0069)', () => {
   let sup: Client;
@@ -41,7 +41,7 @@ describe('session context helper (app_begin, migration 0069)', () => {
     await sup.end();
   });
 
-  /** A transaction on the pmis_app connection; always rolled back. */
+  /** A transaction on the sham_app connection; always rolled back. */
   async function inTx<T>(fn: () => Promise<T>): Promise<T> {
     await app.query('BEGIN');
     try {
@@ -66,19 +66,25 @@ describe('session context helper (app_begin, migration 0069)', () => {
     expect(parseContextKey(randomBytes(32).toString('hex'))).not.toBeNull();
   });
 
-  it('the API refuses to start without a valid PMIS_CONTEXT_KEY, and never prints it', () => {
+  it('the API refuses to start without a valid SHAM_CONTEXT_KEY, and never prints it', () => {
     const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: '0123456789abcdef0123', TOTP_ENC_KEY: 'a'.repeat(64), FILE_ENC_KEY: 'b'.repeat(64) };
-    expect(() => loadConfig(env)).toThrow(/PMIS_CONTEXT_KEY/);
+    expect(() => loadConfig(env)).toThrow(/SHAM_CONTEXT_KEY/);
     const secret = 'z'.repeat(63);
     let message = '';
     try {
-      loadConfig({ ...env, PMIS_CONTEXT_KEY: secret });
+      loadConfig({ ...env, SHAM_CONTEXT_KEY: secret });
     } catch (e) {
       message = (e as Error).message;
     }
-    expect(message).toMatch(/PMIS_CONTEXT_KEY/);
+    expect(message).toMatch(/SHAM_CONTEXT_KEY/);
     expect(message).not.toContain(secret);
+    expect(loadConfig({ ...env, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY }).contextKey).toBe(TEST_CONTEXT_KEY);
+  });
+
+  it('reads the context key from the environment, with the primary name taking precedence', () => {
+    const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: '0123456789abcdef0123', TOTP_ENC_KEY: 'a'.repeat(64), FILE_ENC_KEY: 'b'.repeat(64) };
     expect(loadConfig({ ...env, PMIS_CONTEXT_KEY: TEST_CONTEXT_KEY }).contextKey).toBe(TEST_CONTEXT_KEY);
+    expect(loadConfig({ ...env, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY, PMIS_CONTEXT_KEY: 'a'.repeat(64) }).contextKey).toBe(TEST_CONTEXT_KEY);
   });
 
   it('the database matches the helper byte for byte: the canonical text it computes is the one the API signs', async () => {
