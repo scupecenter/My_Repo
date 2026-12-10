@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS warehouse_item_variants (
 );
 CREATE INDEX IF NOT EXISTS warehouse_item_variants_item_idx ON warehouse_item_variants (item_id);
 ALTER TABLE warehouse_item_variants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE warehouse_item_variants FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'warehouse_item_variants' AND policyname = 'warehouse_item_variants_door') THEN
     CREATE POLICY warehouse_item_variants_door ON warehouse_item_variants FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -90,6 +91,9 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT SELECT ON wh_line_packs TO pmis_app; END IF;
 END $$;
+-- Data reset coverage (0152): the packs go with the warehouse movement lines, the variants stay with the item master. The counts run as data_reset_core (owner pmis_reset_owner): it must read every table the plan keeps, and delete the ones the plan clears.
+GRANT SELECT, DELETE ON public.wh_line_packs TO pmis_reset_owner;
+GRANT SELECT ON public.warehouse_item_variants TO pmis_reset_owner;
 
 -- 3. Settings reader and writer.
 CREATE OR REPLACE FUNCTION wh_packing_cfg() RETURNS jsonb
