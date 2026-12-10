@@ -177,7 +177,7 @@ describe('answering', () => {
     const s = await setup();
     const first = (await send(s.admin, { department_ids: [s.dept] }, { title: 'First' })).body.id as string;
     const second = (await send(s.admin, { department_ids: [s.dept] }, { title: 'Second', body: 'Second text' })).body.id as string;
-    const res = await s.apis[0]!.call('get', '/me/announcements/pending', undefined, { 'X-PMIS-Live': '1' });
+    const res = await s.apis[0]!.call('get', '/me/announcements/pending', undefined, { 'X-Sham-Live': '1' });
     expect(res.status).toBe(200);
     expect(res.body.items.map((x: { id: string }) => x.id)).toEqual([first, second]);
     expect(res.body.items[1]).toMatchObject({ title: 'Second', body: 'Second text', created_by: { id: s.adminUser.id } });
