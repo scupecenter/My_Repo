@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9589 (2026-12-09): AI-INT-E, save an AI answer as a report (BUILD-AI-01 lane E, migration 9589, mirror `db/sql/9589_ai_saved_answers.sql`; spec `docs/spec/ai-saved-answers.md`). Additive. New table `ai_saved_answers` (definer-only, KEEP in the data reset). New `POST /ai/answers` (`postAiAnswer`), `GET /ai/answers` (`listAiAnswers`), `GET`/`DELETE /ai/answers/{id}` (`getAiAnswer`/`deleteAiAnswer`) and `GET /ai/answers/{id}/export` (`exportAiAnswer`, Markdown or CSV, the `disable_export` lock applies). Written as the caller, owner only (another person's id is 404); needs the `ai` view right and the AI mode `read_write`; each cited record is re-read as the caller (422 when not readable); audit rows `ai_answer_save`, `ai_answer_export`, `ai_answer_delete`. No new permission key.
     - 0.15.9588 (2026-12-09): the free-form ask (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). New `POST /ai/ask`: one free-form question over the records of the AI record reader - with anchor records (the Ask about this record button on every record page sends them) or with the question's significant words as a text filter across the five kinds. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`). The answer cites the records read (`AiAnswer.sources`); every call is an `ai_calls` row behind the new `ask` feature switch (`ai.config`, default off like every feature). The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change.
     - 0.15.9586 (2026-12-09): the AI record reader (BUILD-AI-01 lane B, no migration, no DB object; spec `docs/spec/ai-record-reader.md`). New `GET /ai/records/{kind}/{id}`: one read path for a register record, task, document, company or warehouse item by id, read as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes in `privacy.masked_fields` (scope ai or both, 1843) are omitted from the answer. Needs the ai view right and a mode that is not off. Additive; no table, grant or permission change.
@@ -14464,6 +14465,68 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: 'The record as the AI features may quote it: display label and the unmasked fields.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordView' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/answers:
+    post:
+      operationId: postAiAnswer
+      summary: Save an AI answer as a report (0.15.9589)
+      description: 'Saves the answer text, its question and the records it cited as the caller. Needs the ai view right and the AI mode read_write. Every cited record is read again as the caller; one the caller cannot read answers 422. Audited (ai_answer_save).'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswerInput' } } } }
+      responses:
+        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      operationId: listAiAnswers
+      summary: The caller's saved AI answers, newest first (0.15.9589)
+      tags: [AI]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: The page., content: { application/json: { schema: { type: object, required: [total, items], properties: { total: { type: integer }, items: { type: array, items: { $ref: '#/components/schemas/AiSavedAnswer' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/answers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAiAnswer
+      summary: One saved AI answer of the caller (0.15.9589)
+      description: 'Another person''s id answers 404, the same as an id that does not exist.'
+      tags: [AI]
+      responses:
+        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteAiAnswer
+      summary: Delete one saved AI answer of the caller (0.15.9589)
+      description: 'Audited (ai_answer_delete). Another person''s id answers 404.'
+      tags: [AI]
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /ai/answers/{id}/export:
+    get:
+      operationId: exportAiAnswer
+      summary: Export one saved AI answer as a file (0.15.9589)
+      description: 'Markdown (default) or CSV (one row per cited record; cells starting with = + - @ are prefixed with an apostrophe). A file export: the disable_export lock key applies. Audited (ai_answer_export).'
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [md, csv], default: md } }
+      responses:
+        '200': { description: The file., content: { text/markdown: { schema: { type: string } }, text/csv: { schema: { type: string } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -32312,6 +32375,28 @@ components:
         kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
         total: { type: integer }
         max_records: { type: integer }
+    AiSavedAnswerInput:
+      type: object
+      additionalProperties: false
+      required: [title, question, answer]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        question: { type: string, minLength: 1, maxLength: 2000 }
+        answer: { type: string, minLength: 1, maxLength: 50000 }
+        sources: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/AiSource' } }
+        ai_call_id: { type: string, format: uuid, nullable: true }
+    AiSavedAnswer:
+      type: object
+      required: [id, title, question, answer, sources, created_at]
+      description: 'A saved AI answer (0.15.9589): its owner''s report.'
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+        ai_call_id: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
     AiAnswer:
       type: object
       required: [id, text, sources]

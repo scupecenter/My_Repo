@@ -78,3 +78,25 @@ export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiErro
 export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[] }>({
   mutationFn: (body) => api.post('/ai/ask', { body }),
 });
+
+/** Contract 0.15.9589: save an AI answer as a report (owner only; needs the AI mode read_write), list, delete, export (Markdown or CSV). */
+export interface AiSavedAnswer { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }
+export const useAiSaveAnswer = () => {
+  const qc = useQueryClient();
+  return useMutation<AiSavedAnswer, ApiError, { title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id?: string | null }>({
+    mutationFn: (body) => api.post('/ai/answers', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ai-answers'] }); },
+  });
+};
+export const useAiAnswers = (enabled = true) => useQuery({
+  queryKey: ['ai-answers'],
+  enabled,
+  queryFn: () => api.get<{ total: number; items: AiSavedAnswer[] }>('/ai/answers'),
+});
+export const useAiDeleteAnswer = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, string>({
+    mutationFn: (id) => api.del(`/ai/answers/${id}`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ai-answers'] }); },
+  });
+};
