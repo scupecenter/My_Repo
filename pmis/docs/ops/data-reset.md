@@ -319,6 +319,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
 | entity_locks | KEEP | Locks on whole entities (0565); kept like the presence rows: a lock on a removed target is ignored by the screen. |
 | entity_column_locks | KEEP | Column locks of entities (0565); kept with the entity locks. |
+| record_locks | KEEP | Locks on records of the catalogue kinds (1116); kept like the entity locks: a lock on a removed target is ignored by the screen. |
+| record_column_locks | KEEP | Column locks of the catalogue kinds (1117); kept with the record locks. |
 | email_change_requests | KEEP | Identity requests. |
 | phone_change_requests | KEEP | Identity requests. |
 | user_invitations | KEEP | Invitations (owner: keep). |
