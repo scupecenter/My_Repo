@@ -19431,6 +19431,17 @@ export interface components {
                 is_active?: boolean;
             }[];
         };
+        /** @description 0.15.5083 (SET-DEEP-21). Unset key means page_size 100, version 1, no updated_at/updated_by. */
+        RegisterPageSize: components["schemas"]["RegisterPageSizeInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        RegisterPageSizeInput: {
+            /** @description Rows a page in a register records list. */
+            page_size: number;
+        };
         StartChecklist: {
             done: number;
             total: number;
