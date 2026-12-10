@@ -94,7 +94,7 @@ export class ReportContactsService {
       const lines = f.map((x) => `- ${x.label_en ?? x.factor}: ${x.value === null ? 'not enough data' : `${x.value} / 100`}`);
       return {
         subject: `Performance report: ${one.name}`.slice(0, 200),
-        body: [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'),
+        body: [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Sham PMIS.'].join('\n'),
       };
     }
     throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/report', code: 'unknown_report', message: 'Not a report that can be sent.' }] });
