@@ -112,6 +112,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
 
   'screens/map': { en: 'The site map: base layer, colours and pins, on the dashboard and the sites screen.', ar: 'خريطة المواقع: الطبقة الأساسية والألوان والدبابيس في لوحة المعلومات وشاشة المواقع.', to: '/dashboard' },
   'screens/weather': { en: 'The weather forecast per site on the site map and the Daily Plan: on or off, the free source, forecast days, refresh interval and the rain, wind and heat limits.', ar: 'توقعات الطقس لكل موقع على خريطة المواقع وفي الخطة اليومية: التشغيل أو الإيقاف والمصدر المجاني وأيام التوقع وفترة التحديث وحدود المطر والرياح والحرارة.', to: '/dashboard' },
+  'screens/whiteboard': { en: 'The personal whiteboard (Work menu): on or off for everyone. Off hides the menu entry and refuses saving; stored boards stay.', ar: 'السبورة الشخصية (قائمة العمل): تشغيل أو إيقاف للجميع. الإيقاف يخفي بند القائمة ويمنع الحفظ؛ وتبقى اللوحات المخزنة.' },
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
 };
