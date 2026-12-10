@@ -118,3 +118,21 @@ SELECT * FROM wh_site_need_lines('{{SITE_TRI}}');
 -- @expect output 1
 SELECT count(*) FROM (SELECT wh_site_dispatch('{{SITE_BEN}}') AS d) x WHERE x.d IS NULL;
 -- @end
+
+-- @case P7-14
+-- @title The batch need-lines door answers nothing for a site outside Alice's regions
+-- @category p7-warehouse
+-- @actor ALICE
+-- @region 1
+-- @expect output 0
+SELECT count(*) FROM wh_site_need_lines_batch(ARRAY['{{SITE_BEN}}'::uuid]);
+-- @end
+
+-- @case P7-15
+-- @title The batch need-lines door refuses more than 1000 sites in one call
+-- @category p7-warehouse
+-- @actor ALICE
+-- @region 1
+-- @expect error 22023 at most 1000 sites
+SELECT count(*) FROM wh_site_need_lines_batch(ARRAY(SELECT gen_random_uuid() FROM generate_series(1, 1001)));
+-- @end

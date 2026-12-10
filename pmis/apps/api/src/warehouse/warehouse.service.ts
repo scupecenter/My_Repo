@@ -680,9 +680,8 @@ export class WarehouseService {
   /**
    * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
    * aggregated per need group from the need lines (confirmed lines only count); the central stock sits beside it.
-   * 8932: the lines are read through wh_site_dispatch(site) -> 'lines', the only warehouse door pmis_app may call (P7-12).
-   * The door builds 'lines' with to_jsonb of the need-line rows, and jsonb_to_recordset with the row's own column list
-   * (0053's RETURNS TABLE) restores the same values: text, numeric and jsonb round-trip through jsonb without loss.
+   * 8079: the lines are read through wh_site_need_lines_batch(uuid[]), a definer door that wraps wh_site_need_lines (still revoked from pmis_app by 8932,
+   * P7-12), needs a signed-in actor and keeps the region check of each site.
    */
   async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -697,20 +696,17 @@ export class WarehouseService {
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    for (const site of sites) {
-      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`
-        SELECT r.* FROM (SELECT wh_site_dispatch(${site.id}::uuid) AS d) x,
-          LATERAL jsonb_to_recordset(x.d -> 'lines') AS r(need_unit text, need_group text, rule_status text, unit_source text,
-            units numeric, quantity numeric, need numeric, delivered numeric, short numeric, line_status text, missing text, items jsonb)`);
-      for (const l of lines) {
-        const key = `${l.need_unit}|${l.need_group}`;
-        const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
-        g.sites += 1;
-        if (l.need !== null) g.needed += Number(l.need);
-        if (l.short !== null) g.short += Number(l.short);
-        if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
-        byGroup.set(key, g);
-      }
+    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list; the batch door wraps wh_site_need_lines (8079) and keeps the region check
+    const lines = sites.length === 0 ? [] : await this.db.tx.$queryRaw<(NeedLine & { site_ord: number })[]>(Prisma.sql`
+      SELECT * FROM wh_site_need_lines_batch(${sites.map((x) => x.id)}::uuid[])`);
+    for (const l of lines) {
+      const key = `${l.need_unit}|${l.need_group}`;
+      const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
+      g.sites += 1;
+      if (l.need !== null) g.needed += Number(l.need);
+      if (l.short !== null) g.short += Number(l.short);
+      if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
+      byGroup.set(key, g);
     }
     const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
     return { days, planned_sites: sites.length, items };
