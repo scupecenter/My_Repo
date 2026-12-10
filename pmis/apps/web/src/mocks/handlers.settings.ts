@@ -77,6 +77,7 @@ const scoreOf = () => {
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
 const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
@@ -338,6 +339,7 @@ const locks: { block_public_sharing: boolean; disable_export: boolean; version: 
   { block_public_sharing: false, disable_export: false, version: 1, updated_at: null, updated_by: null };
 /** 0.15.312: the operational limits (catalogue and defaults as ops_limits_catalogue() in migration 0402); a limit that was never saved reads as its default. */
 const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
+  { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
@@ -391,6 +393,20 @@ const secPagesView = () => ({
   ],
   updated_at: secPages.updated_at, updated_by: secPagesBy, version: secPages.version, can_edit: isAdmin(),
 });
+/** 0.15.901 (migration 0901): the inbound-mail door (off by default) and its review drafts, in memory. */
+interface EmailInDraftMock { id: string; received_at: string; message_id: string | null; from: string; to: string; subject: string; body: string; spf: string | null; dkim: string | null;
+  status: 'pending' | 'converted' | 'discarded'; review: { at: string; by: { id: string; display_name: string; employee_id: string | null } | null; note: string; record_id: string | null } | null }
+const emailIn: { enabled: boolean; token: string; allowlist: string[]; require_auth_results: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, token: '', allowlist: [], require_auth_results: true, version: 1, updated_at: null, updated_by: null };
+const emailInView = () => ({ enabled: emailIn.enabled, has_token: emailIn.token !== '', allowlist: emailIn.allowlist, require_auth_results: emailIn.require_auth_results,
+  updated_at: emailIn.updated_at, updated_by: emailIn.updated_by, version: emailIn.version, can_edit: isAdmin() });
+const emailInDrafts: EmailInDraftMock[] = [
+  { id: uid('e1'), received_at: '2026-11-28T09:15:00.000Z', message_id: '<m1@gw>', from: 'site.agent@example.com', to: 'inbound@workspace.example.com',
+    subject: 'Pump station access blocked', body: 'The access road to the pump station is closed since Tuesday. The crew cannot reach the site.', spf: 'pass', dkim: 'pass', status: 'pending', review: null },
+  { id: uid('e2'), received_at: '2026-11-27T14:02:00.000Z', message_id: '<m2@gw>', from: 'unknown@elsewhere.example', to: 'inbound@workspace.example.com',
+    subject: 'Old note', body: 'An old note, already handled.', spf: 'pass', dkim: 'pass', status: 'discarded',
+    review: { at: '2026-11-27T15:00:00.000Z', by: { id: uid('9999'), display_name: 'Admin', employee_id: '9999' }, note: 'Handled outside the workspace.', record_id: null } },
+];
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
 export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
@@ -1817,6 +1833,52 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
+  // ------------------------------------------------------------------ 0.15.901 (migration 0901): inbound mail staged as review drafts (off by default)
+  http.get(`${B}/settings/email-in-settings`, () => { const g = needAdmin(); if (g) return g; const j = emailInView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/email-in-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; token?: unknown; allowlist?: unknown; require_auth_results?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'token', 'allowlist', 'require_auth_results', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (b.token !== null && typeof b.token !== 'string') errs.push({ path: '/token', code: 'invalid' });
+    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
+    if (typeof b.require_auth_results !== 'boolean') errs.push({ path: '/require_auth_results', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, emailIn.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const token = b.token === null || b.token === undefined ? emailIn.token : (b.token as string).trim();
+    if (b.enabled && token.length < 16) return fields({ path: '/token', code: 'invalid' });
+    const list = [...new Set((b.allowlist as string[]).map((x) => x.trim().toLowerCase()).filter(Boolean))].sort();
+    if (emailIn.enabled === b.enabled && emailIn.token === token && JSON.stringify(emailIn.allowlist) === JSON.stringify(list) && emailIn.require_auth_results === b.require_auth_results)
+      return problem(409, 'invalid_transition', 'This is already the inbound-mail setting in force.');
+    const v = viewer()!;
+    Object.assign(emailIn, { enabled: b.enabled, token, allowlist: list, require_auth_results: b.require_auth_results, version: emailIn.version + 1,
+      updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = emailInView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/email-in-drafts`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const st = new URL(request.url).searchParams.get('status');
+    if (st !== null && !['pending', 'converted', 'discarded'].includes(st)) return fields({ path: '/status', code: 'invalid' });
+    const items = emailInDrafts.filter((d) => st === null || d.status === st);
+    return HttpResponse.json({ pending_count: emailInDrafts.filter((d) => d.status === 'pending').length, items });
+  }),
+  http.post(`${B}/settings/email-in-drafts/:id/review`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ action?: unknown; note?: string; record_id?: unknown }>(request);
+    const d = emailInDrafts.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'No inbound-mail draft with this id.');
+    if (b.action !== 'converted' && b.action !== 'discarded') return fields({ path: '/action', code: 'invalid' });
+    if ((b.note ?? '').trim().length < 3) return fields({ path: '/note', code: 'required' });
+    if (d.status !== 'pending') return problem(409, 'invalid_transition', 'This draft is already reviewed.');
+    const v = viewer()!;
+    Object.assign(d, { status: b.action, review: { at: new Date().toISOString(), by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id }, note: (b.note ?? '').trim(), record_id: b.action === 'converted' ? (b.record_id as string | null ?? null) : null } });
+    return HttpResponse.json({ id: d.id, status: d.status });
+  }),
+
   // ------------------------------------------------------------------ 0.15.193: download lock categories (all off by default)
   http.get(`${B}/settings/download-locks`, () => { const g = guard(); if (g) return g; const j = dlocksView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/download-locks`, async ({ request }) => {
@@ -2195,6 +2257,23 @@ export const settingsHandlers = [
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
+  // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
+  http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
+  http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, mcState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const v = viewer()!;
+    mcState = { enabled: b.enabled as boolean, version: mcState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
+    return HttpResponse.json(mcState, tag(mcState.version));
+  }),
+  http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
+  http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
@@ -3290,14 +3369,93 @@ export const settingsHandlers = [
     Object.assign(C().visibility.fields, b.fields); C().visibility.version += 1; save();
     return HttpResponse.json(C().visibility, tag(C().visibility.version));
   }),
+  // -------------------------------------------------------------- staff registry list + create (9102)
+  http.get(`${B}/staff-registry`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url).searchParams;
+    const q = (u.get('q') ?? '').trim().toLowerCase(), team = u.get('team'), region = u.get('region'), status = u.get('status');
+    const limit = Math.min(Number(u.get('limit') ?? 50), 200), start = Number(u.get('cursor') ?? 0);
+    const all = STAFF.filter((s) =>
+      (!q || `${s.employee_id} ${s.name_en} ${s.name_ar} ${s.email} ${s.phone}`.toLowerCase().includes(q)) &&
+      (!team || s.team === team) && (!region || s.region === region) && (!status || s.status === status));
+    return HttpResponse.json({ items: all.slice(start, start + limit).map((s) => ({ ...s, version: 1 })), page: { limit, next_cursor: start + limit < all.length ? String(start + limit) : null, total: all.length } });
+  }),
+  http.post(`${B}/staff-registry`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ employee_id?: string; name_en?: string; name_ar?: string; email?: string; phone?: string; position?: string; team?: string; region?: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const eid = (b.employee_id ?? '').trim();
+    if (!/^[0-9]{4}$/.test(eid)) return fields({ path: '/employee_id', code: 'invalid' });
+    if (STAFF.some((s) => s.employee_id === eid) || STAFF.some((s) => s.email.toLowerCase() === (b.email ?? '').toLowerCase()) || STAFF.some((s) => s.phone === b.phone)) return problem(409, 'duplicate', 'Another registry row has this employee ID, email or phone.');
+    const row = { employee_id: eid, name_en: b.name_en ?? '', name_ar: b.name_ar ?? '', email: b.email ?? '', phone: b.phone ?? '', position: b.position ?? '', team: b.team ?? 'none', region: b.region ?? 'All', status: 'active', main_role: (b as Record<string, unknown>).main_role ?? null, notes: (b as Record<string, unknown>).notes ?? null, hidden_fields: (b as Record<string, unknown>).hidden_fields ?? [] };
+    STAFF.push(row);
+    return HttpResponse.json({ ...row, version: 1 }, { status: 201, headers: { ETag: '"1"' } });
+  }),
+  // -------------------------------------------------------------- staff status, bulk, import (9103)
+  http.post(`${B}/staff-registry/bulk-deactivate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ employee_ids?: string[]; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const done: unknown[] = []; const skipped: unknown[] = []; const failed: unknown[] = [];
+    for (const id of [...new Set(b.employee_ids ?? [])]) {
+      const row = STAFF.find((x) => x.employee_id === id);
+      if (!row) failed.push({ employee_id: id, code: 'not_found', message: 'This employee ID is not in the staff registry.' });
+      else if (row.status === 'inactive') skipped.push({ employee_id: id, code: 'invalid_transition', message: 'Already inactive.' });
+      else { row.status = 'inactive'; done.push({ employee_id: id, version: 2, already_inactive: false, sessions_revoked: 0 }); }
+    }
+    save();
+    return HttpResponse.json({ bulk_action_id: crypto.randomUUID(), summary: { requested: [...new Set(b.employee_ids ?? [])].length, done: done.length, skipped: skipped.length, failed: failed.length }, done, skipped, failed });
+  }),
+  http.get(`${B}/staff-registry/import/template`, () => {
+    const g = needAdmin(); if (g) return g;
+    return new HttpResponse('TPL-STAFF', { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="TPL-STAFF.xlsx"' } });
+  }),
+  http.post(`${B}/staff-registry/import`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const form = await request.formData().catch(() => null);
+    const mode = form?.get('mode') === 'apply' ? 'apply' : 'preview';
+    const rows = [{ row_no: 2, employee_id: '9098', action: 'new', errors: [] }];
+    if (mode === 'apply' && !STAFF.some((x) => x.employee_id === '9098')) {
+      STAFF.push({ employee_id: '9098', name_en: 'Imported Staff', name_ar: 'موظف مستورد', email: 'imported.staff@example.com', phone: '+218 91 234 5698', position: 'Site Engineer', team: 'cw', region: 'Tripoli', status: 'active' });
+      save();
+    }
+    return HttpResponse.json({ batch_id: mode === 'apply' ? crypto.randomUUID() : null, applied: mode === 'apply', template_id: 'TPL-STAFF', template_version: 1, summary: { new: 1, changed: 0, unchanged: 0, error: 0 }, rows });
+  }),
+  http.post(`${B}/staff-registry/:emp/deactivate`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const row = STAFF.find((x) => x.employee_id === params.emp);
+    if (!row) return problem(404, 'not_found', 'Not in the registry');
+    row.status = 'inactive'; save();
+    return HttpResponse.json({ ...row, hidden_fields: [], version: 2 }, tag(2));
+  }),
+  http.post(`${B}/staff-registry/:emp/reactivate`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const row = STAFF.find((x) => x.employee_id === params.emp);
+    if (!row) return problem(404, 'not_found', 'Not in the registry');
+    row.status = 'active'; save();
+    return HttpResponse.json({ ...row, hidden_fields: [], version: 3 }, tag(3));
+  }),
   http.patch(`${B}/staff-registry/:emp`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!byIdSafe(params.emp as string)) return problem(404, 'not_found', 'Not in the registry');
     if (!stepUpValid()) return stepUp();
-    const b = await body<{ hidden_fields?: string[]; reason?: string }>(request);
+    const b = await body<{ hidden_fields?: string[]; reason?: string } & Record<string, unknown>>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    C().hidden[params.emp as string] = b.hidden_fields ?? []; save();
-    return HttpResponse.json({ employee_id: params.emp, hidden_fields: C().hidden[params.emp as string], version: 2 });
+    if (b.hidden_fields) C().hidden[params.emp as string] = b.hidden_fields;
+    // 9102: the save door also takes the row fields; the mock applies them to the seeded row, as people_save_staff does.
+    const row = STAFF.find((s) => s.employee_id === params.emp);
+    if (row) { for (const k of ['name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'region'] as const) if (typeof b[k] === 'string') row[k] = b[k] as string; const extra = row as unknown as Record<string, unknown>; for (const k of ['main_role', 'notes', 'hidden_fields']) if (k in b) extra[k] = b[k]; }
+    save();
+    return HttpResponse.json({ ...(row ?? { employee_id: params.emp }), hidden_fields: C().hidden[params.emp as string] ?? [], version: 2 });
   }),
 
   // ------------------------------------------------------------------ security log, integrity, jobs
