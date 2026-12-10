@@ -29,6 +29,22 @@ describe('Contractor performance', () => {
     await waitFor(() => expect(screen.getByTestId('cperf-dialog')).toBeInTheDocument());
   });
 
+  it('G-7: the delay damages rate is a setting, the report column stays off while it is empty', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/reports/contractors" element={<ContractorsReports />} /></Routes>, { route: '/reports/contractors' });
+    expect(await screen.findByTestId('perf-Delta Build')).toBeInTheDocument();
+    expect(screen.queryByTestId('perf-damages-Delta Build')).toBeNull();
+  });
+
+  it('G-7: an admin sets the rate per day in Settings', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/contractors' });
+    const rate = await screen.findByTestId('cperf-damage-rate');
+    expect(rate).toHaveValue(null);
+    fireEvent.change(rate, { target: { value: '500' } });
+    expect(screen.getByTestId('cperf-save')).toBeEnabled();
+  });
+
   it('refuses a red below the amber before saving', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/contractors' });
