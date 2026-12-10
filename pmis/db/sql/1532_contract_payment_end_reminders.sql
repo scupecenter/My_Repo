@@ -90,21 +90,31 @@ UPDATE settings SET value = jsonb_set(value, '{delegation_ends}', '{"enabled": f
 
 -- Definer-only helpers.
 CREATE OR REPLACE FUNCTION ren_user_ok(p_user uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
+    RAISE EXCEPTION 'ren_user_ok: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass);
+END $$;
 
 -- Does the manager already have access to the person: shares a region with an active assignment of the person, or covers all regions.
 CREATE OR REPLACE FUNCTION ren_manager_covers(p_manager uuid, p_person uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.ren_user_ok(p_manager) AND EXISTS (
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
+    RAISE EXCEPTION 'ren_manager_covers: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN public.ren_user_ok(p_manager) AND EXISTS (
     SELECT 1 FROM public.user_role_assignments m
      WHERE m.user_id = p_manager AND m.valid_from <= now() AND (m.valid_to IS NULL OR m.valid_to > now())
        AND (m.all_regions OR EXISTS (
          SELECT 1 FROM public.user_role_assignments pa
           WHERE pa.user_id = p_person AND pa.valid_from <= now() AND (pa.valid_to IS NULL OR pa.valid_to > now())
-            AND (pa.all_regions = false) AND EXISTS (SELECT 1 FROM public.user_role_assignment_regions pr JOIN public.user_role_assignment_regions mr ON mr.region_id = pr.region_id AND mr.assignment_id = m.id WHERE pr.assignment_id = pa.id))))
-$$;
+            AND (pa.all_regions = false) AND EXISTS (SELECT 1 FROM public.user_role_assignment_regions pr JOIN public.user_role_assignment_regions mr ON mr.region_id = pr.region_id AND mr.assignment_id = m.id WHERE pr.assignment_id = pa.id))));
+END $$;
 
 -- The daily entry: R13 and R14. Returns the number of notices written.
 CREATE OR REPLACE FUNCTION contract_and_end_reminders(p_day date DEFAULT NULL) RETURNS integer
@@ -115,6 +125,10 @@ DECLARE
   rec record; u uuid; targets uuid[]; v_title text; v_body text; mgr uuid; module text := public.reg_module('contractors');
   lvl text; cell uuid; holder record; mark text;
 BEGIN
+  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
+    RAISE EXCEPTION 'contract_and_end_reminders: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.radar';
   IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE THEN RETURN 0; END IF;
 

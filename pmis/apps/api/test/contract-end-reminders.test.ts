@@ -1,16 +1,17 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { beginAs, superDb } from './helpers';
 
 /** Migration 1532: contract_and_end_reminders(). Off by default; the two keys sit inside expiry.radar. Needs a database. */
 let db: PgClient;
-let saved: unknown;
 beforeAll(async () => {
   db = await superDb();
-  saved = (await db.query(`SELECT value FROM settings WHERE key = 'expiry.radar'`)).rows[0]?.value;
+  // Migration 1532 doors contract_and_end_reminders behind a signed context: this suite calls it as the expiry_radar job.
+  await db.query('BEGIN');
+  await beginAs(db, null, { via: 'job', jobName: 'expiry_radar' });
 });
 afterAll(async () => {
-  if (saved) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'expiry.radar'`, [JSON.stringify(saved)]);
+  await db.query('ROLLBACK');
   await db.end();
 });
 
