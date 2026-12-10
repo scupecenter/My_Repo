@@ -139,6 +139,12 @@ BEGIN
   RETURN n;
 END $$;
 
+ALTER TABLE public.user_alert_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rules FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_definer ON public.user_alert_rules FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+ALTER TABLE public.user_alert_rule_fires ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rule_fires FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_definer ON public.user_alert_rule_fires FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 ALTER TABLE public.user_alert_rules OWNER TO pmis_definer;
 ALTER TABLE public.user_alert_rule_fires OWNER TO pmis_definer;
 REVOKE ALL ON public.user_alert_rules, public.user_alert_rule_fires FROM PUBLIC;
