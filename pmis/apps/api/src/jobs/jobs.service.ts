@@ -42,6 +42,8 @@ export interface DailyJobResult {
   templateNotices?: number;
   /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
   aiRetentionDeleted?: number;
+  /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
+  aiAskMemoryDeleted?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -171,6 +173,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (changed > 0) result.templateNotices = changed;
         const aiRetained = await this.aiRetention();
         if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
+        const askMemory = await this.aiAskMemory();
+        if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -420,6 +424,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('ai retention sweep failed');
       await this.syslog.write('error', 'ai retention sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */
+  private async aiAskMemory(): Promise<number> {
+    if (!(await this.jobEnabled('ai_ask_memory'))) return 0;
+    const n = await this.runs.run('ai_ask_memory', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_ask_memory_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('ai ask memory sweep failed');
+      await this.syslog.write('error', 'ai ask memory sweep failed', {});
       return 0;
     }
     return n;

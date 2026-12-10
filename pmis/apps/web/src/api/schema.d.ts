@@ -9101,6 +9101,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/ask/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my ask sessions (0.15.9734, ask memory)
+         * @description The caller's own live sessions, newest first, at most 20; the expired are excluded. No region scope: a session is the caller's, region-independent; the records read inside each turn still pass the reader's own gates at read time.
+         */
+        get: operations["listAskSessions"];
+        put?: never;
+        /**
+         * Open an ask session (0.15.9734, ask memory)
+         * @description Opens a short multi-turn session for the free-form ask (ITEM-ASK-MEMORY, migration 9734). The session belongs to its owner alone - nobody else lists, reads, continues or deletes it, a System Admin included - and expires 24 hours after its last turn (the daily ai_ask_memory sweep removes the expired; a data reset wipes them). At most 20 live sessions per user: the 21st create expires the caller's own oldest, so starting a conversation never fails. Needs the ai view right, a mode that is not off, and the ask and ask_memory feature switches on (both default off; ask_memory needs ask - saving one without the other is refused at the config door).
+         */
+        post: operations["createAskSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of my ask sessions with its turns (0.15.9734, ask memory)
+         * @description The session and its turns in seq order. Owner only: anyone else - and an expired session - answers 404, the same shape as a session that does not exist, so existence is never leaked.
+         */
+        get: operations["getAskSession"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of my ask sessions (0.15.9734, ask memory)
+         * @description Deletes the caller's own session, one click, no reason - personal working data, like a draft. The turns go with it. Owner only, 404-shaped refusal otherwise.
+         */
+        delete: operations["deleteAskSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/ask": {
         parameters: {
             query?: never;
@@ -21984,6 +22032,34 @@ export interface components {
             kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
             total: number;
             max_records: number;
+        };
+        /** @description One turn of an ask session (0.15.9734). */
+        AiAskTurn: {
+            seq: number;
+            question: string;
+            answer: string;
+            sources: components["schemas"]["AiSource"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description An ask session without its turns (0.15.9734). */
+        AiAskSessionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The first question, trimmed to 120 characters. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description 24 hours after the last turn.
+             */
+            expires_at: string;
+        };
+        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
+            turns: components["schemas"]["AiAskTurn"][];
         };
         /** @description A feature answer: the audit row id, the draft text and the records it read. */
         AiAnswer: {
@@ -52179,6 +52255,102 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listAskSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's live sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new session (untitled until its first turn). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session with its turns. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     postAiAsk: {
         parameters: {
             query?: never;
@@ -52190,6 +52362,11 @@ export interface operations {
             content: {
                 "application/json": {
                     question: string;
+                    /**
+                     * Format: uuid
+                     * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
+                     */
+                    session_id?: string;
                     /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
                     records?: {
                         /** @enum {string} */

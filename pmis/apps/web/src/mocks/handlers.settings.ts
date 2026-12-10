@@ -10,7 +10,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, type AiAskSessionRec } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -1805,9 +1805,15 @@ export const settingsHandlers = [
     const c = aiConfig();
     if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
     if (!(c as { features?: Record<string, boolean> }).features?.ask) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
-    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[] };
+    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[]; session_id?: string };
     const cap = 20;
     if (b.records && b.records.length > cap) return problem(422, 'validation_failed', `One call reads at most ${cap} records.`);
+    let session: AiAskSessionRec | undefined;
+    if (b.session_id) {
+      if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+      session = aiAskSessions().find((s) => s.id === b.session_id && s.expires_at > new Date().toISOString());
+      if (!session) return problem(404, 'not_found', 'No such session.');
+    }
     const sources = (b.records ?? [])
       .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
       .map((it) => { const m = siteMeta(siteIndex(it.id)); return { entity: it.kind, id: it.id, display: `${m.code} ${m.name}` }; });
@@ -1815,7 +1821,49 @@ export const settingsHandlers = [
     const text = sources.length ? 'From the records: all in order.' : 'General wording, no records used.';
     const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'ask', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.question.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
     aiCalls().push(rec);
+    if (session) {
+      session.turns.push({ seq: session.turns.length + 1, question: b.question, answer: text, sources, created_at: now });
+      if (session.title === '') session.title = b.question.slice(0, 120);
+      session.updated_at = now;
+      session.expires_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+      save();
+    }
     return HttpResponse.json({ id: rec.id, text, sources });
+  }),
+  // ------------------------------------------------------------------ 0.15.9734: ask memory sessions (ITEM-ASK-MEMORY; owner-only, 24-hour expiry, switch off by default)
+  http.post(`${B}/ai/ask/sessions`, () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    if (!(c as { features?: Record<string, boolean> }).features?.ask || !(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const now = new Date().toISOString();
+    const live = aiAskSessions().filter((s) => s.expires_at > now);
+    if (live.length >= 20) { const oldest = live[0]; if (oldest) oldest.expires_at = now; }
+    const s: AiAskSessionRec = { id: `a2000000-0000-4000-8000-${String(aiAskSessions().length + 1).padStart(12, '0')}`, title: '', created_at: now, updated_at: now, expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), turns: [] };
+    aiAskSessions().push(s); save();
+    const { turns: _t, ...pub } = s;
+    return HttpResponse.json(pub);
+  }),
+  http.get(`${B}/ai/ask/sessions`, () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const now = new Date().toISOString();
+    return HttpResponse.json(aiAskSessions().filter((s) => s.expires_at > now).sort((a, b2) => b2.updated_at.localeCompare(a.updated_at)).slice(0, 20).map(({ turns: _t, ...pub }) => pub));
+  }),
+  http.get(`${B}/ai/ask/sessions/:session_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const now = new Date().toISOString();
+    const s = aiAskSessions().find((x) => x.id === params.session_id && x.expires_at > now);
+    if (!s) return problem(404, 'not_found', 'No such session.');
+    return HttpResponse.json(s);
+  }),
+  http.delete(`${B}/ai/ask/sessions/:session_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = aiAskSessions().findIndex((x) => x.id === params.session_id);
+    if (i < 0) return problem(404, 'not_found', 'No such session.');
+    aiAskSessions().splice(i, 1); save();
+    return HttpResponse.json({ ok: true });
   }),
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
   http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),

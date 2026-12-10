@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9734 (2026-12-10): ask memory, short multi-turn sessions for the free-form ask (ITEM-ASK-MEMORY, adopted by Ahmed 01:51; migration 9734, mirror `db/sql/9734_ai_ask_memory.sql`; design `docs/plans/2026-12-10-design-ask-memory.md`). `POST /ai/ask` gains an optional `session_id`: with it the last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt and the turn is stored; without it the ask is exactly the stateless 0.15.9588. New `POST /ai/ask/sessions`, `GET /ai/ask/sessions`, `GET /ai/ask/sessions/{session_id}` and `DELETE /ai/ask/sessions/{session_id}`: a session belongs to its owner alone (anyone else gets 404, existence never leaked; no region scope - the records read inside each turn still pass the reader's own gates), holds at most 50 turns and 20 live sessions per user (the 21st create expires the caller's own oldest), and expires 24 hours after its last turn (the daily `ai_ask_memory` sweep; wiped on any data reset). Behind the new `ask_memory` feature switch (`ai.config`, default off like every feature; it needs `ask` - saving one without the other is refused at the config door). New door tables `ai_ask_sessions` and `ai_ask_turns` (RLS forced, definer-only policy, no app grant, dual REVOKE). Every turn stays an `ai_calls` row (feature `ask`, the citations spec unchanged); the redact[] list is applied before storage. The same rebuild restores `retention_days` (1662) to `ai_cfg`/`admin_set_ai_config`, which the 9588 rebuild had dropped.
     - 0.15.9588 (2026-12-09): the free-form ask (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). New `POST /ai/ask`: one free-form question over the records of the AI record reader - with anchor records (the Ask about this record button on every record page sends them) or with the question's significant words as a text filter across the five kinds. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`). The answer cites the records read (`AiAnswer.sources`); every call is an `ai_calls` row behind the new `ask` feature switch (`ai.config`, default off like every feature). The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change.
     - 0.15.9586 (2026-12-09): the AI record reader (BUILD-AI-01 lane B, no migration, no DB object; spec `docs/spec/ai-record-reader.md`). New `GET /ai/records/{kind}/{id}`: one read path for a register record, task, document, company or warehouse item by id, read as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes in `privacy.masked_fields` (scope ai or both, 1843) are omitted from the answer. Needs the ai view right and a mode that is not off. Additive; no table, grant or permission change.
@@ -711,12 +712,56 @@ paths:
       summary: Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
       description: 'The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question''s significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.'
       tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, session_id: { type: string, format: uuid, description: '0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.' }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
       responses:
         '200': { description: 'The answer and the records it read.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/ask/sessions:
+    post:
+      operationId: createAskSession
+      summary: Open an ask session (0.15.9734, ask memory)
+      description: 'Opens a short multi-turn session for the free-form ask (ITEM-ASK-MEMORY, migration 9734). The session belongs to its owner alone - nobody else lists, reads, continues or deletes it, a System Admin included - and expires 24 hours after its last turn (the daily ai_ask_memory sweep removes the expired; a data reset wipes them). At most 20 live sessions per user: the 21st create expires the caller''s own oldest, so starting a conversation never fails. Needs the ai view right, a mode that is not off, and the ask and ask_memory feature switches on (both default off; ask_memory needs ask - saving one without the other is refused at the config door).'
+      tags: [AI]
+      responses:
+        '200': { description: 'The new session (untitled until its first turn).', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskSessionSummary' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      operationId: listAskSessions
+      summary: List my ask sessions (0.15.9734, ask memory)
+      description: 'The caller''s own live sessions, newest first, at most 20; the expired are excluded. No region scope: a session is the caller''s, region-independent; the records read inside each turn still pass the reader''s own gates at read time.'
+      tags: [AI]
+      responses:
+        '200': { description: 'The caller''s live sessions.', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AiAskSessionSummary' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/ask/sessions/{session_id}:
+    get:
+      operationId: getAskSession
+      summary: Read one of my ask sessions with its turns (0.15.9734, ask memory)
+      description: 'The session and its turns in seq order. Owner only: anyone else - and an expired session - answers 404, the same shape as a session that does not exist, so existence is never leaked.'
+      tags: [AI]
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'The session with its turns.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskSession' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteAskSession
+      summary: Delete one of my ask sessions (0.15.9734, ask memory)
+      description: 'Deletes the caller''s own session, one click, no reason - personal working data, like a draft. The turns go with it. Owner only, 404-shaped refusal otherwise.'
+      tags: [AI]
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'Deleted.', content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /ai/data-quality:
     post:
       operationId: postAiDataQuality
@@ -29839,6 +29884,33 @@ components:
         id: { type: string, format: uuid }
         text: { type: string }
         sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+    AiAskSession:
+      allOf:
+        - $ref: '#/components/schemas/AiAskSessionSummary'
+        - type: object
+          required: [turns]
+          properties:
+            turns: { type: array, items: { $ref: '#/components/schemas/AiAskTurn' } }
+    AiAskSessionSummary:
+      type: object
+      required: [id, title, created_at, updated_at, expires_at]
+      description: 'An ask session without its turns (0.15.9734).'
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, description: 'The first question, trimmed to 120 characters.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: '24 hours after the last turn.' }
+    AiAskTurn:
+      type: object
+      required: [seq, question, answer, sources, created_at]
+      description: 'One turn of an ask session (0.15.9734).'
+      properties:
+        seq: { type: integer, minimum: 1, maximum: 50 }
+        question: { type: string }
+        answer: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+        created_at: { type: string, format: date-time }
     AiCallRow:
       type: object
       properties:

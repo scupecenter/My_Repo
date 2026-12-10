@@ -1,0 +1,162 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { q } from './calc-helpers';
+import { startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { Actor, actor, plainAdmin } from './wf-helpers';
+
+/**
+ * Ask memory (contract 0.15.9734, migration 9734): short multi-turn sessions for the free-form ask. A session belongs
+ * to its owner alone (404 for anyone else, existence never leaked), holds at most 50 turns, lives 24 hours from its
+ * last turn, and needs the ask and ask_memory switches on (both default off; the config door refuses one without the
+ * other). Every turn stays an ai_calls row (feature ask); redact[] is applied before storage. The suite puts every
+ * setting back at the end.
+ */
+let app: NestExpressApplication;
+let db: PgClient;
+let aiUser: Actor;
+let otherAi: Actor;
+let admin: Actor;
+let server: Server;
+
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+
+interface SessionBody { id: string; title: string; expires_at: string; turns?: { seq: number; question: string; answer: string }[] }
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  otherAi = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  admin = await plainAdmin(app, db);
+  server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.setHeader('content-type', 'text/event-stream');
+      res.end('data: {"choices":[{"delta":{"content":"generated answer"}}]}\n\ndata: [DONE]\n\n');
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, ask: true, ask_memory: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
+});
+
+afterAll(async () => {
+  await db.query(`DELETE FROM ai_ask_turns`).catch(() => undefined);
+  await db.query(`DELETE FROM ai_ask_sessions`).catch(() => undefined);
+  await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
+  await new Promise((r) => server.close(r));
+  await db.end();
+  await app.close();
+});
+
+const newSession = (who: Actor) => who.api.call('post', '/ai/ask/sessions', {});
+const listSessions = (who: Actor) => who.api.call('get', '/ai/ask/sessions');
+const getSession = (who: Actor, id: string) => who.api.call('get', `/ai/ask/sessions/${id}`);
+const delSession = (who: Actor, id: string) => who.api.call('delete', `/ai/ask/sessions/${id}`);
+const ask = (who: Actor, body: unknown) => who.api.call('post', '/ai/ask', body);
+
+describe('ask sessions (0.15.9734)', () => {
+  it('create, ask with the session, the turn is stored and audited; the list shows it', async () => {
+    const s = await newSession(aiUser);
+    expect(s.status).toBe(200);
+    const id = (s.body as SessionBody).id;
+    const callsBefore = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ai_calls WHERE feature = 'ask'`);
+    const r = await ask(aiUser, { question: 'First question here', session_id: id });
+    expect(r.status).toBe(200);
+    const g = await getSession(aiUser, id);
+    expect(g.status).toBe(200);
+    const body = g.body as SessionBody;
+    expect(body.title).toBe('First question here');
+    expect(body.turns?.length).toBe(1);
+    expect(body.turns?.[0]).toMatchObject({ seq: 1, question: 'First question here', answer: 'generated answer' });
+    const callsAfter = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ai_calls WHERE feature = 'ask'`);
+    expect(callsAfter[0]!.n).toBe(callsBefore[0]!.n + 1);
+    const l = await listSessions(aiUser);
+    expect((l.body as SessionBody[]).some((x) => x.id === id)).toBe(true);
+  });
+
+  it('a second user cannot read, continue or delete the session: 404, existence never leaked', async () => {
+    const s = await newSession(aiUser);
+    const id = (s.body as SessionBody).id;
+    expect((await getSession(otherAi, id)).status).toBe(404);
+    expect((await ask(otherAi, { question: 'hijack?', session_id: id })).status).toBe(404);
+    expect((await delSession(otherAi, id)).status).toBe(404);
+    expect((await listSessions(otherAi)).body).toEqual([]);
+  });
+
+  it('an expired session is refused as not found, and the owner can still delete it', async () => {
+    const s = await newSession(aiUser);
+    const id = (s.body as SessionBody).id;
+    await db.query(`UPDATE ai_ask_sessions SET expires_at = now() - interval '1 hour' WHERE id = $1`, [id]);
+    expect((await getSession(aiUser, id)).status).toBe(404);
+    expect((await ask(aiUser, { question: 'too late?', session_id: id })).status).toBe(404);
+    expect((await delSession(aiUser, id)).status).toBe(200);
+  });
+
+  it('the 51st turn is a 422 too_many', async () => {
+    const s = await newSession(aiUser);
+    const id = (s.body as SessionBody).id;
+    await db.query(
+      `INSERT INTO ai_ask_turns (session_id, seq, question, answer) SELECT $1, g, 'q', 'a' FROM generate_series(1, 50) g`,
+      [id],
+    );
+    const r = await ask(aiUser, { question: 'one more?', session_id: id });
+    expect(r.status).toBe(422);
+    expect(JSON.stringify(r.body)).toContain('too_many');
+  });
+
+  it('the 21st live session expires the caller’s own oldest; creating never fails', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 21; i++) {
+      const s = await newSession(aiUser);
+      expect(s.status).toBe(200);
+      ids.push((s.body as SessionBody).id);
+    }
+    const expired = await q<{ expires_at: string }>(db, `SELECT expires_at::text FROM ai_ask_sessions WHERE id = $1`, [ids[0]]);
+    expect(new Date(expired[0]!.expires_at).getTime()).toBeLessThanOrEqual(Date.now());
+    const live = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ai_ask_sessions WHERE user_id = $1 AND expires_at > now()`, [aiUser.user.id]);
+    expect(live[0]!.n).toBe(20);
+  });
+
+  it('the config door refuses ask_memory without ask, and ask off while ask_memory stays on', async () => {
+    const cur = await admin.api.call('get', '/settings/ai');
+    expect(cur.status).toBe(200);
+    const tag = String(cur.headers.etag);
+    const cfg = cur.body as Record<string, unknown>;
+    const noAsk = { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' };
+    const r1 = await admin.api.call('put', '/settings/ai', noAsk, { 'If-Match': tag });
+    expect(r1.status).toBe(422);
+    expect(JSON.stringify(r1.body)).toContain('/features/ask_memory');
+    const r2 = await admin.api.call('put', '/settings/ai', { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' }, { 'If-Match': String(r1.headers.etag ?? tag) });
+    expect(r2.status).toBe(422);
+  });
+
+  it('the redact list is applied to the stored question and answer', async () => {
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{redact}', '["topsecret"]'::jsonb) WHERE key = 'ai.config'`);
+    try {
+      const s = await newSession(aiUser);
+      const id = (s.body as SessionBody).id;
+      await ask(aiUser, { question: 'is topsecret in scope?', session_id: id });
+      const row = await q<{ question: string }>(db, `SELECT question FROM ai_ask_turns WHERE session_id = $1 ORDER BY seq DESC LIMIT 1`, [id]);
+      expect(row[0]!.question).toBe('is … in scope?');
+    } finally {
+      await db.query(`UPDATE settings SET value = jsonb_set(value, '{redact}', '[]'::jsonb) WHERE key = 'ai.config'`);
+    }
+  });
+
+  it('a switched-off ask_memory refuses the session doors', async () => {
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask_memory}', 'false'::jsonb) WHERE key = 'ai.config'`);
+    try {
+      expect((await newSession(aiUser)).status).toBe(403);
+      expect((await listSessions(aiUser)).status).toBe(403);
+    } finally {
+      await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask_memory}', 'true'::jsonb) WHERE key = 'ai.config'`);
+    }
+  });
+});
