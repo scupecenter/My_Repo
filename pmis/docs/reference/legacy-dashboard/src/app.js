@@ -46,7 +46,7 @@ const SCHEMA = {
   g_precw: ["phase gate", "pre-cw readiness", ""],
   phase: ["pre-cw", "project phase", ""], batch: ["pre-cw", "delivery batch", ""], scen: ["pre-cw", "delivery scenario", ""],
   sowTower: ["pre-cw", "cw sow", "tower erection"], sowAdp: ["pre-cw", "cw sow", "site adaption"],
-  sowGecol: ["pre-cw", "cw sow", "gecol power"], sowHlc: ["pre-cw", "cw sow", "hlc fiber"],
+  sowGridPower: ["pre-cw", "cw sow", "grid_power power"], sowOpticalFiber: ["pre-cw", "cw sow", "optical_fiber fiber"],
   teFull: ["pre-cw", "te sow", "full scope"], teRouter: ["pre-cw", "te sow", "ip router only"],
   dmodel: ["pre-cw", "cw procurement", "cw delivery model"], prStatus: ["pre-cw", "cw procurement", "pr status"],
   poStatus: ["pre-cw", "cw procurement", "po / wo status"], contractor: ["pre-cw", "cw procurement", "contractor name"],
@@ -62,7 +62,7 @@ const SCHEMA = {
   pacPlan: ["rfi", "cw preliminary acceptance", "cw pac planned date"], snagF: ["rfi", "cw preliminary acceptance", "snags found"],
   snagC: ["rfi", "cw preliminary acceptance", "snags cleared"], cwAsb: ["rfi", "cw preliminary acceptance", "cw as-built submitted"],
   pacA: ["rfi", "cw preliminary acceptance", "cw pac actual date"],
-  gecol: ["rfi", "gecol status", ""], hlc: ["rfi", "hlc fiber status", ""],
+  grid_power: ["rfi", "grid_power status", ""], optical_fiber: ["rfi", "optical_fiber fiber status", ""],
   rfiB: ["rfi", "baseline", "site rfi date"], rfiA: ["rfi", "milestone", "site rfi date"],
   g_te: ["phase gate", "te installation readiness", ""],
   teAccess: ["te installation", "te access", "te access date"], teSurvey: ["te installation", "te survey", "survey date"],
@@ -126,7 +126,7 @@ const STAGE_COL = { none: "#61757f", rel: "#8e7cc3", precw: "#c58a5c", cw: "#e3a
 const GATE_HINT = {
   precw: "Pre-CW readiness: procurement (PR / PO), CW access and survey",
   cw: "CW readiness: CW access and PTW permits, PO / WO, report approval",
-  rfi: "RFI readiness: CW PAC, GECOL power and HLC fiber where in scope",
+  rfi: "RFI readiness: CW PAC, Grid power and Optical fiber where in scope",
   te: "TE readiness: TE access and PTW, DN approval, material dispatch",
   onair: "On-Air readiness: commissioning, MW alignment and integration",
   tepac: "TE PAC readiness: SSV, HWID, EIR, PAT and As-Built",
@@ -293,7 +293,7 @@ function readTable(sheet, keyHeader) {
 function buildSite(o) {
   const s = Object.assign({}, o);
   s.cwApp = yes(o.sowTower) || yes(o.sowAdp);
-  s.rfiApp = s.cwApp || yes(o.sowGecol) || yes(o.sowHlc);
+  s.rfiApp = s.cwApp || yes(o.sowGridPower) || yes(o.sowOpticalFiber);
   s.teApp = yes(o.teFull) || yes(o.teRouter) || (!("teFull" in o) && !("teRouter" in o));
   s.cancel = norm(o.status) === "cancelled";
   s.hold = norm(o.status) === "on hold";
@@ -637,7 +637,7 @@ function whereText(s, v) {
   if (v.state === "due") why = `Ready for ${m.n} since ${dstr(v.since)}${v.age != null ? ` · ${fmt(v.age)} days in this step` : ""}.`;
   else {
     const extra = [];
-    if (m.k === "rfi") { if (norm(s.gecol) === "pending") extra.push("GECOL power pending"); if (norm(s.hlc) === "pending") extra.push("HLC fiber pending"); if (!(s.pacA instanceof Date) && s.cwApp) extra.push("CW PAC not dated"); }
+    if (m.k === "rfi") { if (norm(s.grid_power) === "pending") extra.push("Grid power pending"); if (norm(s.optical_fiber) === "pending") extra.push("Optical fiber pending"); if (!(s.pacA instanceof Date) && s.cwApp) extra.push("CW PAC not dated"); }
     why = `Waiting for readiness · ${GATE_HINT[m.k] || ""}${extra.length ? `. Open now: ${extra.join(", ")}` : ""}.`;
   }
   const head = v.cur >= 0 ? `${MS[v.cur].n} done · next ${m.n}` : `Next ${m.n}`;
@@ -650,7 +650,7 @@ function openSite(id) {
   const kv = [["Region", s.region], ["Sub region", s.sub], ["Cluster", s.cluster], ["Site type", s.type], ["Delivery scenario", s.scen],
     ["Tower owner", s.owner], ["Phase · batch", [s.phase, s.batch].filter(Boolean).join(" · ")], ["Uplink site", s.uplink],
     ["CW contractor", s.contractor], ["TE vendor", s.vendor], ["CW AAT SE", s.cwSE], ["TE AAT SE", s.teSE],
-    ["CW scope", [yes(s.sowTower) && "Tower", yes(s.sowAdp) && "Adaption", yes(s.sowGecol) && "GECOL", yes(s.sowHlc) && "HLC"].filter(Boolean).join(", ") || "—"],
+    ["CW scope", [yes(s.sowTower) && "Tower", yes(s.sowAdp) && "Adaption", yes(s.sowGridPower) && "GRID_POWER", yes(s.sowOpticalFiber) && "OPTICAL_FIBER"].filter(Boolean).join(", ") || "—"],
     ["Coordinates", s.lat && s.lng ? `${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)}` : "—"]]
     .map(([k, x]) => `<div>${k}<b>${esc(txt(x) || "—")}</b></div>`).join("");
   const tl = MS.map((m, j) => {
@@ -918,7 +918,7 @@ const SEC = {
   cw: { name: "Civil Works", short: "CW", color: "var(--cw)", ms: [0, 1, 2, 3], prime: 3, sub: 2, acts: [/civil/i], who: "contractor", whoL: "Contractor",
     steps: [["RF survey", "S_rf"], ["CW access", "cwAccess", "relA"], ["CW survey", "cwSurvey", "cwAccess"], ["Report submitted", "repSub", "cwSurvey"],
       ["Report approved", "repApp", "repSub"], ["CW DN approved", "cwDnApp", "repApp"], ["CW MOS", "cwMos", "g_cw"], ["CW start", "cwStart", "cwMos"],
-      ["CW completion", "cwA", "cwStart"], ["CW PAC", "pacA", "cwA"], ["GECOL power", "#gecol", "cwA"], ["HLC fiber", "#hlc", "cwA"], ["Site RFI", "rfiA", "g_rfi"]],
+      ["CW completion", "cwA", "cwStart"], ["CW PAC", "pacA", "cwA"], ["Grid power", "#grid_power", "cwA"], ["Optical fiber", "#optical_fiber", "cwA"], ["Site RFI", "rfiA", "g_rfi"]],
     sla: c => /^(B-|C-|RFI|E2E-B)/.test(c) },
   te: { name: "Telecom Equipment", short: "TE", color: "var(--te)", ms: [4, 5, 6, 7, 8, 9], prime: 5, sub: 4, acts: [/te install/i, /integration/i, /testing/i], who: "vendor", whoL: "Vendor",
     steps: [["TE access", "teAccess", "g_te"], ["TE survey", "teSurvey", "teAccess"], ["DN submitted", "teDnSub", "teSurvey"], ["DN approved", "teDnApp", "teDnSub"],
@@ -1006,7 +1006,7 @@ function checkpoint(rows, sec, Tn) {
     const d = s[key]; if (d === "N/A") return "na"; return d instanceof Date && d <= Tn ? "done" : null;
   };
   const appl = (s, key) => {
-    if (key === "#gecol") return yes(s.sowGecol); if (key === "#hlc") return yes(s.sowHlc);
+    if (key === "#grid_power") return yes(s.sowGridPower); if (key === "#optical_fiber") return yes(s.sowOpticalFiber);
     if (sec === "cw" && key !== "rfiA") return s.cwApp; if (key === "rfiA") return s.rfiApp; return s.teApp;
   };
   const out = [];
@@ -1122,11 +1122,11 @@ function tabConstraints(el, sec) {
   let extra = "";
   if (sec === "cw") {
     const waitRfi = vs.filter(x => x.v.next === 3);
-    const g = waitRfi.filter(x => norm(x.s.gecol) === "pending"), h = waitRfi.filter(x => norm(x.s.hlc) === "pending"), p = waitRfi.filter(x => x.s.cwApp && !(x.s.pacA instanceof Date));
+    const g = waitRfi.filter(x => norm(x.s.grid_power) === "pending"), h = waitRfi.filter(x => norm(x.s.optical_fiber) === "pending"), p = waitRfi.filter(x => x.s.cwApp && !(x.s.pacA instanceof Date));
     extra = `<div class="panel c5"><div class="ph"><h3>What holds RFI</h3><span class="sub">${fmt(waitRfi.length)} sites with CW done and no RFI</span></div>
       ${barList([{ l: "CW PAC not dated", v: p.length, c: "var(--cw)", go: { list: "ids", title: "RFI pending · CW PAC not dated", ids: p.map(x => x.s.id) } },
-        { l: "GECOL power pending", v: g.length, c: "var(--watch)", go: { list: "ids", title: "RFI pending · GECOL power", ids: g.map(x => x.s.id) } },
-        { l: "HLC fiber pending", v: h.length, c: "var(--info)", go: { list: "ids", title: "RFI pending · HLC fiber", ids: h.map(x => x.s.id) } }], { max: Math.max(1, waitRfi.length) })}</div>`;
+        { l: "Grid power pending", v: g.length, c: "var(--watch)", go: { list: "ids", title: "RFI pending · Grid power", ids: g.map(x => x.s.id) } },
+        { l: "Optical fiber pending", v: h.length, c: "var(--info)", go: { list: "ids", title: "RFI pending · Optical fiber", ids: h.map(x => x.s.id) } }], { max: Math.max(1, waitRfi.length) })}</div>`;
   } else {
     const live = new Set(rows.filter(s => msState(s, 5, Tn) === "done").map(s => s.id));
     const dep = vs.filter(x => x.v.next === 5 && txt(x.s.uplink) && x.s.uplink !== x.s.id && !live.has(txt(x.s.uplink)) && S.sites.some(y => y.id === txt(x.s.uplink)));
@@ -1197,16 +1197,16 @@ function tabQuality(el, sec) {
     const asb = cwDone.filter(s => yes(s.cwAsb));
     const dlp = pac.filter(s => s.dlpEnd instanceof Date && s.dlpEnd > Tn), fac = rows.filter(s => s.cwFac instanceof Date && s.cwFac <= Tn);
     const fdue = pac.filter(s => s.dlpEnd instanceof Date && s.dlpEnd <= Tn && !(s.cwFac instanceof Date));
-    const gec = { done: rows.filter(s => norm(s.gecol) === "done").length, pend: rows.filter(s => norm(s.gecol) === "pending").length };
-    const hlc = { done: rows.filter(s => norm(s.hlc) === "done").length, pend: rows.filter(s => norm(s.hlc) === "pending").length };
+    const gec = { done: rows.filter(s => norm(s.grid_power) === "done").length, pend: rows.filter(s => norm(s.grid_power) === "pending").length };
+    const optical_fiber = { done: rows.filter(s => norm(s.optical_fiber) === "done").length, pend: rows.filter(s => norm(s.optical_fiber) === "pending").length };
     body = `<div class="panel c8"><div class="ph"><h3>From CW completion to FAC</h3><span class="sub">acceptance and warranty</span></div>
       ${barList([{ l: "CW complete", v: cwDone.length, c: STAGE_COL.cw }, { l: "CW PAC dated", v: pac.length, c: STAGE_COL.rfi, go: { list: "ids", title: "CW PAC dated", ids: pac.map(s => s.id) } },
         { l: "As-Built submitted", v: asb.length, c: "var(--info)" }, { l: "In DLP (warranty)", v: dlp.length, c: "var(--watch)" },
         { l: "DLP ended, FAC due", v: fdue.length, c: "var(--crit)", go: { list: "ids", title: "DLP ended · CW FAC not dated", ids: fdue.map(s => s.id) } }, { l: "CW FAC", v: fac.length, c: "var(--ok)" }], { max: Math.max(1, cwDone.length) })}
       <div class="note">First-time pass at PAC: <b>${P(pct(cwDone.length - snag.length, cwDone.length))}</b> of completed sites had no snag · ${fmt(snag.length)} with snags, ${fmt(snagC.length)} cleared.</div></div>
       ${qiPanel}
-      <div class="panel c6"><div class="ph"><h3>GECOL power</h3><span class="sub">sites with GECOL in scope</span></div>${stackBar([{ l: "Done", v: gec.done, c: "var(--ok)" }, { l: "Pending", v: gec.pend, c: "var(--watch)" }])}</div>
-      <div class="panel c6"><div class="ph"><h3>HLC fiber</h3><span class="sub">sites with HLC in scope</span></div>${stackBar([{ l: "Done", v: hlc.done, c: "var(--ok)" }, { l: "Pending", v: hlc.pend, c: "var(--watch)" }])}</div>`;
+      <div class="panel c6"><div class="ph"><h3>GRID_POWER</h3><span class="sub">sites with GRID_POWER in scope</span></div>${stackBar([{ l: "Done", v: gec.done, c: "var(--ok)" }, { l: "Pending", v: gec.pend, c: "var(--watch)" }])}</div>
+      <div class="panel c6"><div class="ph"><h3>OPTICAL_FIBER</h3><span class="sub">sites with OPTICAL_FIBER in scope</span></div>${stackBar([{ l: "Done", v: optical_fiber.done, c: "var(--ok)" }, { l: "Pending", v: optical_fiber.pend, c: "var(--watch)" }])}</div>`;
   } else {
     const live = rows.filter(s => msState(s, 5, Tn) === "done");
     const ssv = live.filter(s => txt(s.ssvRes)), ssvOk = ssv.filter(s => /pass/i.test(txt(s.ssvRes)));

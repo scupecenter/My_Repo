@@ -45,7 +45,7 @@ describe('outbound links (4146)', () => {
   it('sets same_site on the five site-scoped procurement links (G-B08)', async () => {
     const r = await db.query(
       `SELECT register_key, same_site FROM register_links
-       WHERE target_register = 'procurement' AND register_key IN ('dismantle','car_dispatcher','gecol','contract_boq','meetings')`,
+       WHERE target_register = 'procurement' AND register_key IN ('dismantle','car_dispatcher','grid_power','contract_boq','meetings')`,
     );
     expect(r.rows.length).toBeGreaterThanOrEqual(5);
     for (const row of r.rows) expect(row.same_site).toBe(true);

@@ -65,8 +65,8 @@ const CODE = /^[a-z][a-z0-9_]{0,60}$/;
 /** The custom-field entity of each register (the same map as sv_hidden_column, migration 0065). */
 const REGISTER_ENTITY: Record<string, string> = {
   procurement: 'procurement',
-  gecol: 'gecol',
-  hlc: 'hlc',
+  grid_power: 'grid_power',
+  optical_fiber: 'optical_fiber',
   permits_hse: 'permit',
   quality: 'quality',
   issues: 'issue',
@@ -146,8 +146,8 @@ const VIEW_REGISTER_ORDS: Record<number, string> = {
   83: 'procurement',
   38: 'permits_hse',
   80: 'permits_hse',
-  75: 'gecol',
-  76: 'hlc',
+  75: 'grid_power',
+  76: 'optical_fiber',
   113: 'change_control',
   153: 'readiness_handover',
   167: 'readiness_handover',
@@ -304,8 +304,8 @@ export class FilterCatalogService {
       field('acquisition_date', 'Acquisition date', 'تاريخ الاستحواذ', 'date', Prisma.sql`s.acquisition_date`, undefined, G.tower),
       field('scope_tower_erection', 'Scope: tower erection', 'النطاق: إقامة البرج', 'enum', Prisma.sql`s.scope_tower_erection::text`, YES_NA, G.scope),
       field('scope_site_adaption', 'Scope: site adaption', 'النطاق: تهيئة الموقع', 'enum', Prisma.sql`s.scope_site_adaption::text`, YES_NA, G.scope),
-      field('scope_gecol_power', 'Scope: GECOL power', 'النطاق: طاقة الشركة العامة للكهرباء', 'enum', Prisma.sql`s.scope_gecol_power::text`, YES_NA, G.scope),
-      field('scope_hlc_fiber', 'Scope: HLC fiber', 'النطاق: ألياف HLC', 'enum', Prisma.sql`s.scope_hlc_fiber::text`, YES_NA, G.scope),
+      field('scope_grid_power', 'Scope: الشبكة الكهربائية', 'النطاق: طاقة الشركة العامة للكهرباء', 'enum', Prisma.sql`s.scope_grid_power::text`, YES_NA, G.scope),
+      field('scope_optical_fiber', 'Scope: الألياف الضوئية', 'النطاق: الألياف الضوئية', 'enum', Prisma.sql`s.scope_optical_fiber::text`, YES_NA, G.scope),
       field('scope_te_full', 'Scope: TE full scope', 'النطاق: نطاق التركيبات الكامل', 'enum', Prisma.sql`s.scope_te_full::text`, YES_NA, G.scope),
       field('scope_te_ip_router_only', 'Scope: TE IP router only', 'النطاق: راوتر IP فقط', 'enum', Prisma.sql`s.scope_te_ip_router_only::text`, YES_NA, G.scope),
     ];

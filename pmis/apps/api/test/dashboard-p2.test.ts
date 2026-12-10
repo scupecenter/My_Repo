@@ -337,7 +337,7 @@ describe('Q182, Q184: a period is proposed, then decided by somebody else', () =
     expect((await periods(l1, t1b8)).body).toMatchObject({ can_propose: true, can_decide: false, can_edit: false });
     expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_propose: true, can_decide: true });
     expect((await periods(tripoli, t1b8)).body).toMatchObject({ can_propose: false, can_decide: false });
-    expect((await propose(tripoli, t1b8, { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'not my task' })).status).toBe(403);
+    expect((await propose(tripoli, t1b8, { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'grid_power', reason: 'not my task' })).status).toBe(403);
     // 20 to 11 days ago: the days 20 to 16 are under the T1 suspension, so the period can cover the days 15 to 11 only
     const r = await propose(l1, t1b8, { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'contractor', reason: 'crew not on site', evidence: 'site diary p. 12' });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
@@ -394,14 +394,14 @@ describe('Q182, Q184: a period is proposed, then decided by somebody else', () =
   });
 
   it('a rejection needs a note, has no effect and stays in the history; the proposer may withdraw an open proposal', async () => {
-    const r = await propose(l1, t1b8, { from_date: await ago(db, 8), to_date: await ago(db, 5), party: 'hlc', reason: 'no fiber' });
+    const r = await propose(l1, t1b8, { from_date: await ago(db, 8), to_date: await ago(db, 5), party: 'optical_fiber', reason: 'no fiber' });
     expect(r.status).toBe(201);
     expect((await decide(reviewer, t1b8, r.body.id, { decision: 'reject' })).status).toBe(422);
     const rej = await decide(reviewer, t1b8, r.body.id, { decision: 'reject', note: 'the link was ready' });
     expect(rej.status).toBe(200);
     expect(rej.body).toMatchObject({ status: 'rejected', decision_note: 'the link was ready', counts: false });
     expect((await reviewer.api.call('post', `/tasks/${t1b8}/delay-periods/${r.body.id}/void`).send({ reason: 'tidy up' })).status).toBe(409);
-    const w = await propose(l1, t1b8, { from_date: await ago(db, 3), to_date: await ago(db, 2), party: 'gecol', reason: 'no power' });
+    const w = await propose(l1, t1b8, { from_date: await ago(db, 3), to_date: await ago(db, 2), party: 'grid_power', reason: 'no power' });
     expect(w.status).toBe(201);
     const v = await l1.api.call('post', `/tasks/${t1b8}/delay-periods/${w.body.id}/void`).send({ reason: 'proposed by mistake' });
     expect(v.status, JSON.stringify(v.body)).toBe(200);

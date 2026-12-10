@@ -14,6 +14,7 @@ const rule = z.object({
   source_register: code,
   when: z.object({ field: code, equals: z.string().max(100) }).strict().nullable(),
   target_register: code,
+  // 0.15.9898: 'hlc_ready' is the deprecated alias of 'generic'; both stay accepted.
   message_key: z.enum(['hlc_ready', 'generic']),
 }).strict();
 const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), rules: z.array(rule).max(40) }).strict();

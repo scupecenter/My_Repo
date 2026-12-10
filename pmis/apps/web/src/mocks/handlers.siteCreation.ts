@@ -15,8 +15,8 @@ const B = API_BASE;
 const REGIONS: Record<string, number> = { tripoli: 1, 'tripoli area': 1, middle: 2, 'middle area': 2, wm: 3, zawia: 4, 'zawia area': 4, benghazi: 5, 'benghazi area': 5, gm: 6, sebha: 7, 'sebha area': 7, 'سبها': 7, 'طرابلس': 1 };
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const ALLOWED = new Set(['site_code', 'region', 'region_id', 'name', 'name_ar', 'owner_site_id', 'cluster_code', 'delivery_scenario', 'site_scenario', 'site_type', 'project_phase', 'delivery_batch',
-  'cw_delivery_model', 'scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber', 'scope_te_full', 'scope_te_ip_router_only', 'overall_status', 'sub_region', 'latitude', 'longitude', 'address', 'rf_survey_date', 'workflow_locks']);
-const FLAGS = ['scope_tower_erection', 'scope_site_adaption', 'scope_gecol_power', 'scope_hlc_fiber', 'scope_te_full', 'scope_te_ip_router_only'];
+  'cw_delivery_model', 'scope_tower_erection', 'scope_site_adaption', 'scope_grid_power', 'scope_optical_fiber', 'scope_te_full', 'scope_te_ip_router_only', 'overall_status', 'sub_region', 'latitude', 'longitude', 'address', 'rf_survey_date', 'workflow_locks']);
+const FLAGS = ['scope_tower_erection', 'scope_site_adaption', 'scope_grid_power', 'scope_optical_fiber', 'scope_te_full', 'scope_te_ip_router_only'];
 type Stored = SiteDraft & { by: string };
 type Err = { path: string; code: string; message: string };
 

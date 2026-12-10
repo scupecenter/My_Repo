@@ -188,19 +188,19 @@ function scopedChecks() {
     check('scope: procurement takes the bookings and the advances along (they depend on it)', scope === 'car_dispatcher,financial_advances,procurement'
       && added === 'car_dispatcher,financial_advances', `${scope} / ${added}`);
     const allowed = ['procurement_records', 'assignment_readiness', 'vehicle_reservations', 'register_records', 'register_steps', 'register_level_actors',
-      'register_record_locks', 'hlc_pr_links', 'user_drafts', 'document_record_snapshots'];
+      'register_record_locks', 'optical_fiber_pr_links', 'user_drafts', 'document_record_snapshots'];
     check('scope: only the rows of procurement, bookings and advances went', only(changed, allowed).length === 0, only(changed, allowed).join(', '));
-    check('scope: the kept company, the vehicle, the risk and the HLC record stay; the order, the booking and the advance went',
+    check('scope: the kept company, the vehicle, the risk and the Optical fiber record stay; the order, the booking and the advance went',
       qq(`SELECT string_agg(register_key || '/' || coalesce(record_type, '-'), ',' ORDER BY register_key, record_type) FROM register_records;`)
-        === 'car_dispatcher/vehicle,contractors/company,hlc/-,risks/-');
-    check('scope: the HLC link to the deleted order went, the HLC record stays', after.get('hlc_pr_links').n === 0 && after.get('hlc_records').n === 1);
+        === 'car_dispatcher/vehicle,contractors/company,optical_fiber/-,risks/-');
+    check('scope: the Optical fiber link to the deleted order went, the Optical fiber record stays', after.get('optical_fiber_pr_links').n === 0 && after.get('optical_fiber_records').n === 1);
     check('scope: the draft of the order went; the company, form and task drafts stay',
       qq(`SELECT string_agg(split_part(draft_key, '.', 1) || '.' || split_part(draft_key, '.', 2), ',' ORDER BY draft_key) FROM user_drafts WHERE draft_key NOT LIKE 'task.%';`) === 'form.profile,record.contractors'
       && qq(`SELECT count(*) FROM user_drafts WHERE draft_key LIKE 'task.%';`) === '1');
   });
   onCopy('sites', ({ run, added, after, before }) => {
     check('scope: sites commits', run.status === 0, run.err.trim().split('\n')[0]);
-    const want = 'acquisition,as_built,car_dispatcher,change_control,daily_plan,deliverables,dismantle,documents,financial_advances,gecol,hlc,imports,issues,kpi,meetings,permits,procurement,quality,readiness,rf_design,risks,warehouse';
+    const want = 'acquisition,as_built,car_dispatcher,change_control,daily_plan,deliverables,dismantle,documents,financial_advances,grid_power,optical_fiber,imports,issues,kpi,meetings,permits,procurement,quality,readiness,rf_design,risks,warehouse';
     check('scope: sites takes every site-scoped part along (tasks, documents, registers, imports, Daily Plan, KPI)', added === want, added);
     check('scope: sites leaves the inbox (its own part) and every account', after.get('notifications').n === 1 && before.get('users').h === after.get('users').h, String(after.get('notifications').n));
     check('scope: sites empties the project tables (the kept company batch stays)', after.get('sites').n === 0 && after.get('task_instances').n === 0 && after.get('import_batches').n === 1);

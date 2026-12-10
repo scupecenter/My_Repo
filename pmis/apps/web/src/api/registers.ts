@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { api, ApiError, downloadFile } from './client';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
-export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
+export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 7501: Grid power / Optical fiber rows with (true) or without (false) a Procurement request */ has_procurement_request?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
 export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
 
 /** `GET /registers`: the catalogue with the fields the caller may see (the form is built from it, never hard-coded). */
@@ -320,7 +320,7 @@ export function useColumnLock(key: string) {
   });
 }
 
-/** 0.15.88: the companies a Procurement / GECOL / HLC record can name as its Contractor (record column external_party_id). */
+/** 0.15.88: the companies a Procurement / Grid power / Optical fiber record can name as its Contractor (record column external_party_id). */
 export type ContractorCompany = { id: string; name: string; type: string; scopes: string[] | null };
 export const useContractorCompanies = (enabled = true) =>
   useQuery({ queryKey: ['contractor-companies'], enabled, staleTime: 60_000, queryFn: () => api.get<{ items: ContractorCompany[] }>('/registers/contractor-companies').then((r) => r.items) });

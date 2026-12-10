@@ -154,8 +154,8 @@ describe('The import progress bar follows the batch status', () => {
 
   it('checked: one bar split into valid and invalid with counts and percentages, and the split by action', async () => {
     await signIn('pm');
-    serve(() => batch({ template_id: 'TPL-GECOL', entity: null, register_key: 'gecol', counts: { create: 300, update: 50, unchanged: 50, error: 69 } }));
-    renderApp(<Routed />, { route: `/registers/gecol/batches/${ID}` });
+    serve(() => batch({ template_id: 'TPL-GRID-POWER', entity: null, register_key: 'grid_power', counts: { create: 300, update: 50, unchanged: 50, error: 69 } }));
+    renderApp(<Routed />, { route: `/registers/grid_power/batches/${ID}` });
     expect(await screen.findByTestId('batch-progress-checked-label')).toHaveTextContent('469 rows · 400 valid (85%) · 69 invalid (15%)');
     expect(bar('batch-progress-checked')).toHaveAttribute('aria-valuenow', '85');
     expect(screen.getByTestId('batch-progress-checked-legend-valid')).toHaveTextContent('Valid 400 (85%)');
@@ -177,8 +177,8 @@ describe('The import progress bar follows the batch status', () => {
   const sent = { create: 469, update: 0, unchanged: 0, error: 0, pending: 300, approved: 100, rejected: 50, held: 19 };
   it('sent to L2: headline and stacked bar of approved, returned, held and waiting', async () => {
     await signIn('pm');
-    serve(() => batch({ status: 'partially_approved', template_id: 'TPL-GECOL', entity: null, register_key: 'gecol', counts: sent }));
-    renderApp(<Routed />, { route: `/registers/gecol/batches/${ID}` });
+    serve(() => batch({ status: 'partially_approved', template_id: 'TPL-GRID-POWER', entity: null, register_key: 'grid_power', counts: sent }));
+    renderApp(<Routed />, { route: `/registers/grid_power/batches/${ID}` });
     expect(await screen.findByTestId('batch-progress-sent-label')).toHaveTextContent('Done 32% (approved + returned of sent)');
     expect(bar('batch-progress-sent')).toHaveAttribute('aria-valuenow', '32');
     expect(screen.getByTestId('batch-progress-sent-legend-approved')).toHaveTextContent('Approved 100 (21%)');
@@ -199,8 +199,8 @@ describe('The import progress bar follows the batch status', () => {
 
   it('sent to L2 in Arabic for a register batch: the headline of approved + returned', async () => {
     await signIn('pm');
-    serve(() => batch({ status: 'partially_approved', template_id: 'TPL-GECOL', entity: null, register_key: 'gecol', counts: sent }));
-    renderApp(<Routed />, { route: `/registers/gecol/batches/${ID}`, locale: 'ar' });
+    serve(() => batch({ status: 'partially_approved', template_id: 'TPL-GRID-POWER', entity: null, register_key: 'grid_power', counts: sent }));
+    renderApp(<Routed />, { route: `/registers/grid_power/batches/${ID}`, locale: 'ar' });
     expect(await screen.findByTestId('batch-progress-sent-label')).toHaveTextContent('تم 32% (المعتمد + المُعاد من المُرسَل)');
   });
 

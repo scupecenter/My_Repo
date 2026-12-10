@@ -122,15 +122,15 @@ const ACT={
  tpldl2:el=>dlTemplate(TEMPLATES.find(q=>q.id===el.dataset.a)),
  upnext:()=>{S.up.step=2;S.up.err='';render()},upback:()=>{S.up.step=Math.max(1,S.up.step-1);render()},upreset:()=>{S.up={step:1,tpl:S.up.tpl};render()},upchoose:()=>{$('#upfile').click()},
  upsubmit:()=>{const w=S.up;const b=submitBatch(w.diff,w.fname,w.tplFound);if(!b)return;w.batch=b.id;w.step=4;render()},
- gecsv:()=>{dl('GECOL_register.csv',new Blob([csv([['Site','Contractor','PR','Survey','Install','PowerOn'],...GECOL.map(g=>[g.site,g.contractor,g.pr,g.survey,g.install,g.powerOn])])],{type:'text/csv'}));audit('Exported register','GECOL','CSV')},
- gst:el=>{S.f.gecol.st=el.dataset.a;render()},gfollow:el=>follow(el.dataset.a),
- fuadd:el=>{const v=$('#fu').value.trim();if(!v)return;GECOL.find(q=>q.site===el.dataset.a).follow.push({at:TODAY,by:S.uid,text:v});audit('Follow-up added','GECOL '+el.dataset.a,v);follow(el.dataset.a);render()},
+ gecsv:()=>{dl('GRID_POWER_register.csv',new Blob([csv([['Site','Contractor','PR','Survey','Install','PowerOn'],...GRID_POWER.map(g=>[g.site,g.contractor,g.pr,g.survey,g.install,g.powerOn])])],{type:'text/csv'}));audit('Exported register','GRID_POWER','CSV')},
+ gst:el=>{S.f.grid_power.st=el.dataset.a;render()},gfollow:el=>follow(el.dataset.a),
+ fuadd:el=>{const v=$('#fu').value.trim();if(!v)return;GRID_POWER.find(q=>q.site===el.dataset.a).follow.push({at:TODAY,by:S.uid,text:v});audit('Follow-up added','Grid power '+el.dataset.a,v);follow(el.dataset.a);render()},
  auditcsv:()=>{dl('audit_log.csv',new Blob([csv([['Time','User','Action','Target','Detail','Before','After'],...AUDIT.map(a=>[a.at,(U2[a.user]||{}).name,a.action,a.target,a.detail,a.before,a.after])])],{type:'text/csv'}));audit('Exported audit log','Audit','CSV')},
  aumore:()=>{S.f.audit.n+=40;render()},syslv:el=>{S.f.sys.lv=el.dataset.a;render()},
  gotosites:()=>go('sites'),gotolate:()=>{S.f.sites=Object.assign(S.f.sites||{},{status:'late',q:'',region:'',stage:'',scen:'',n:40});go('sites')},gotoappr:()=>go('approvals'),gotostage:el=>{S.f.sites=Object.assign(S.f.sites||{},{stage:el.dataset.a,status:'',q:'',region:'',scen:'',n:40});go('sites')}
 };
 /* ---------- input handlers (text, re-render and restore focus) */
-const INP={sq:(v)=>S.f.sites.q=v,dfq:v=>S.f.docs.q=v,aq:v=>S.f.appr.q=v,mxs:v=>{S.mxq=S.mxq||{tab:'u',s:''};S.mxq.s=v},uq:v=>UF().q=v,pq:v=>UF().pq=v,libq:v=>S.f.lib.q=v,gq:v=>S.f.gecol.q=v,sq2:v=>S.f.sys.q=v,auq:v=>S.f.audit.q=v};
+const INP={sq:(v)=>S.f.sites.q=v,dfq:v=>S.f.docs.q=v,aq:v=>S.f.appr.q=v,mxs:v=>{S.mxq=S.mxq||{tab:'u',s:''};S.mxq.s=v},uq:v=>UF().q=v,pq:v=>UF().pq=v,libq:v=>S.f.lib.q=v,gq:v=>S.f.grid_power.q=v,sq2:v=>S.f.sys.q=v,auq:v=>S.f.audit.q=v};
 const CH={
  sfsel:el=>{S.f.sites[el.dataset.k]=el.value;S.f.sites.n=40;render()},dflt:el=>{S.f.docs=S.f.docs||{};S.f.docs[el.dataset.k]=el.value;render()},
  docsel:el=>{el.checked?S.dsel.add(el.dataset.k):S.dsel.delete(el.dataset.k);const n=$('#nsel');n&&(n.textContent=S.dsel.size)},drdate:el=>{S.draft=S.draft||{};S.draft[S.drawer.sid+':'+S.drawer.i]=el.value;renderDrawer()},
@@ -149,7 +149,7 @@ const CH={
  libplace:el=>{const d=S.libD&&S.libD.id===S.f.lib.sel?S.libD:(S.libD=JSON.parse(JSON.stringify(DOC(S.f.lib.sel))));const k=el.dataset.k;el.checked?d.place.push(k):d.place.splice(d.place.indexOf(k),1);render()},
  bulkf:el=>{const b=S.bulkD,k=el.dataset.k;b[k]=el.type==='checkbox'?el.checked:el.value;bulkModal()},
  uptpl:el=>{S.up.tpl=el.value;render()},diffinc:el=>{const d=S.tmpDiff&&$('#tmpdiff')?S.tmpDiff.d:S.up.diff;d[+el.dataset.k].include=el.checked;if(!($('#tmpdiff')))render()},
- gf:el=>{S.f.gecol[el.dataset.k]=el.value;render()},gdate:el=>{const[sid,f]=el.dataset.k.split(':');const g=GECOL.find(q=>q.site===sid);const b=g[f];g[f]=el.value;audit('Register date changed','GECOL '+sid,f,b||'—',el.value||'—');toast(t('Saved.'))},
+ gf:el=>{S.f.grid_power[el.dataset.k]=el.value;render()},gdate:el=>{const[sid,f]=el.dataset.k.split(':');const g=GRID_POWER.find(q=>q.site===sid);const b=g[f];g[f]=el.value;audit('Register date changed','Grid power '+sid,f,b||'—',el.value||'—');toast(t('Saved.'))},
  auf:el=>{S.f.audit[el.dataset.k]=el.value;render()}};
 document.addEventListener('click',e=>{
  if(!e.target.closest('#umenu,[data-act=umenu]')){const m=$('#umenu');m&&(m.innerHTML='')}if(!e.target.closest('#bellm,[data-act=bell]')){const m=$('#bellm');m&&(m.innerHTML='')}

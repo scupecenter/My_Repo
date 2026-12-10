@@ -210,8 +210,8 @@ enum FieldEntityType {
   rf_design
   acquisition
   procurement
-  gecol
-  hlc
+  grid_power
+  optical_fiber
   permit
   warehouse_item
   warehouse_serial
@@ -285,8 +285,8 @@ enum RegisterStatus {
 enum ExternalPartyType {
   cw_contractor
   te_vendor
-  gecol
-  hlc
+  grid_power
+  optical_fiber
   supplier
   landlord
   other
@@ -573,7 +573,7 @@ model UserRoleAssignmentRegion {
 // Rows here, or all_modules = true on the assignment; otherwise no modules.
 model UserRoleAssignmentModule {
   assignment_id String             @db.Uuid
-  module_key    String // sites, procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings, templates, reports
+  module_key    String // sites, procurement, contractors, grid_power, optical_fiber, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings, templates, reports
   assignment    UserRoleAssignment @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
 
   @@id([assignment_id, module_key])
@@ -711,8 +711,8 @@ model Site {
   // Scope flags (Master AA:AF)
   scope_tower_erection    ScopeFlag         @default(na)
   scope_site_adaption     ScopeFlag         @default(na)
-  scope_gecol_power       ScopeFlag         @default(na)
-  scope_hlc_fiber         ScopeFlag         @default(na)
+  scope_grid_power       ScopeFlag         @default(na)
+  scope_optical_fiber         ScopeFlag         @default(na)
   scope_te_full           ScopeFlag         @default(na)
   scope_te_ip_router_only ScopeFlag         @default(na)
   overall_status          OverallStatus     @default(not_started)
@@ -733,8 +733,8 @@ model Site {
   RfDesignRecord       RfDesignRecord[]
   AcquisitionCandidate AcquisitionCandidate[]
   ProcurementRecord    ProcurementRecord[]
-  GecolRecord          GecolRecord[]
-  HlcRecord            HlcRecord[]
+  GridPowerRecord          GridPowerRecord[]
+  OpticalFiberRecord            OpticalFiberRecord[]
   PermitRecord         PermitRecord[]
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
@@ -1032,7 +1032,7 @@ model TaskLevelVoter {
 model MatrixCell {
   id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   stage_id    String?    @db.Uuid // NULL on the matrix row of a register (register_key set instead), migration 0019
-  register_key String?   // B11: the register this row belongs to (procurement, gecol, hlc, permits_hse ...)
+  register_key String?   // B11: the register this row belongs to (procurement, grid_power, optical_fiber, permits_hse ...)
   task_def_id String?    @db.Uuid
   level       Int // 1 entry, 2 review, 3 approve
   rule        MatrixRule @default(any_one)
@@ -1073,7 +1073,7 @@ model MatrixCellAssignee {
   @@map("matrix_cell_assignees")
 }
 
-// Vendors, contractors, GECOL, HLC, suppliers: never log in, shown on tasks for delay attribution.
+// Vendors, contractors, Grid power, Optical fiber, suppliers: never log in, shown on tasks for delay attribution.
 model ExternalParty {
   id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name           String            @unique
@@ -1925,7 +1925,7 @@ model ScenarioTaskRule {
   task_code   String
   scenario    DeliveryScenario?
   rule        String
-  flag_expr   String? // cw | tower | adaption_only | gecol | hlc | rfi | te
+  flag_expr   String? // cw | tower | adaption_only | grid_power | optical_fiber | rfi | te
   reason      String
   version     Int               @default(1)
   is_active   Boolean           @default(true)
@@ -2381,7 +2381,7 @@ model ProcurementRecord {
   custom       Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
   register_record_id String? @db.Uuid // 0019: the approved version that produced this row
   record_version     Int?
-  hlc_approval_date  DateTime? @db.Date // 0042: scope HLC only, closes C3
+  optical_fiber_approval_date  DateTime? @db.Date // 0042: scope Optical fiber only, closes C3
 
   @@index([site_id])
   @@index([region_id, order_status])
@@ -2389,7 +2389,7 @@ model ProcurementRecord {
   @@map("procurement_records")
 }
 
-model GecolRecord {
+model GridPowerRecord {
   id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   site_id                 String    @unique @db.Uuid
   region_id               Int
@@ -2410,21 +2410,21 @@ model GecolRecord {
   status                  String?
   remark                  String?
   custom                  Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  request_date            DateTime? @db.Date // Q56: the GECOL request is entered in the GECOL register
+  request_date            DateTime? @db.Date // Q56: the Grid power request is entered in the Grid power register
   register_record_id      String?   @db.Uuid // 0019
   record_version          Int?
 
   @@index([region_id, status])
   @@index([custom], type: Gin)
-  @@map("gecol_records")
+  @@map("grid_power_records")
 }
 
-model HlcRecord {
+model OpticalFiberRecord {
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   site_id             String    @unique @db.Uuid
   region_id           Int
   site                Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  request_no          String? // legacy since 0042: the HLC request is a Procurement record of scope HLC
+  request_no          String? // legacy since 0042: the Optical fiber request is a Procurement record of scope Optical fiber
   request_date        DateTime? @db.Date // legacy since 0042
   fiber_uplink        String?
   fiber_status        String?
@@ -2436,13 +2436,13 @@ model HlcRecord {
   custom              Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
   register_record_id  String?   @db.Uuid // 0019
   record_version      Int?
-  link_received_date  DateTime? @db.Date // 0042: handover from HLC
+  link_received_date  DateTime? @db.Date // 0042: handover from Optical fiber
   in_service_date     DateTime? @db.Date // 0042: operation, closes C4
-  procurement_record_id String? @db.Uuid // 0042: the approved scope-HLC Procurement version
+  procurement_record_id String? @db.Uuid // 0042: the approved scope-OPTICAL-FIBER Procurement version
 
   @@index([region_id, status])
   @@index([custom], type: Gin)
-  @@map("hlc_records")
+  @@map("optical_fiber_records")
 }
 
 model PermitRecord {

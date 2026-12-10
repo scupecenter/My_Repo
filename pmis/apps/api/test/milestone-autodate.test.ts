@@ -96,7 +96,7 @@ describe('the milestone auto-date on v2+ sites', () => {
     });
   });
 
-  it('dates Site RFI (MS4) by its last linked task: civil works, GECOL and HLC when the site requires them, latest wins', async () => {
+  it('dates Site RFI (MS4) by its last linked task: civil works, Grid power and Optical fiber when the site requires them, latest wins', async () => {
     await withAdmin(async () => {
       await makeSite('ZZ-AUTO-4', 2);
       // MS3 chain: civil works done 2026-11-22
@@ -105,7 +105,7 @@ describe('the milestone auto-date on v2+ sites', () => {
         `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, actual_date, approved_date, updated_at)
          SELECT s.id, 1, td.id, 'approved', 2, 2, '2026-11-22', '2026-11-22', now()
          FROM sites s JOIN task_definitions td ON td.workflow_id = s.workflow_version_id AND td.code = 'MS3' WHERE s.site_code = 'ZZ-AUTO-4'`);
-      // CW PAC and GECOL done; the site does not require HLC, so C4 is skipped and must not count
+      // CW PAC and Grid power done; the site does not require Optical fiber, so C4 is skipped and must not count
       await approve('ZZ-AUTO-4', 'B13', '2026-11-25');
       await approve('ZZ-AUTO-4', 'C2', '2026-11-24');
       await db.query(

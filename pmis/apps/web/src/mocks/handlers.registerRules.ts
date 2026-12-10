@@ -11,11 +11,11 @@ const CATALOGUE = [
   { register_key: 'financial_advances', key: 'currency', type: 'text', default: 'LYD', label_en: 'Currency of the advances', label_ar: 'عملة العهد' },
   { register_key: 'financial_advances', key: 'master_export', type: 'boolean', default: true, label_en: 'Include this register in the Master workbook (the Master template changes: download it again)', label_ar: 'تضمين هذا السجل في ملف الماستر (يتغير قالب الماستر: نزّله من جديد)' },
 ] as const;
-const OTHER: Record<string, Record<string, unknown>> = { procurement: { scope_rows: { HLC: 'procurement_hlc' }, refused_scopes: { GECOL: 'gecol' } } };
+const OTHER: Record<string, Record<string, unknown>> = { procurement: { scope_rows: { OPTICAL_FIBER: 'procurement_optical_fiber' }, refused_scopes: { GRID_POWER: 'grid_power' } } };
 const fresh = (): Record<string, { rules: Record<string, unknown>; version: number }> => ({
   invoices: { rules: { currency: 'LYD', order_required: false, supplier_required: false }, version: 1 },
   financial_advances: { rules: { currency: 'LYD', master_export: false }, version: 1 },
-  procurement: { rules: { scope_rows: { HLC: 'procurement_hlc' }, refused_scopes: { GECOL: 'gecol' } }, version: 1 },
+  procurement: { rules: { scope_rows: { OPTICAL_FIBER: 'procurement_optical_fiber' }, refused_scopes: { GRID_POWER: 'grid_power' } }, version: 1 },
 });
 const RULES = fresh();
 const NAMES: Record<string, [string, string]> = { invoices: ['Invoices', 'الفواتير'], financial_advances: ['Financial Advances', 'العهد المالية'], procurement: ['Procurement', 'المشتريات'] };

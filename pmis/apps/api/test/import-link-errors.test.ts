@@ -24,11 +24,11 @@ const check = async (key: string, data: Record<string, string>, seed: [string, s
 };
 
 describe('imp_link_errors (0642)', () => {
-  it('a Procurement link of HLC: a real record passes, a blank passes, text is invalid, an unknown id is link_not_found', async () => {
-    expect(await check('hlc', { procurement_record_id: '$0' }, [['procurement', null]])).toEqual([]);
-    expect(await check('hlc', { procurement_record_id: '' }, [])).toEqual([]);
-    expect(await check('hlc', { procurement_record_id: 'nope' }, [])).toMatchObject([{ path: '/data/procurement_record_id', code: 'invalid' }]);
-    expect(await check('hlc', { procurement_record_id: '11111111-1111-4111-8111-111111111111' }, [])).toMatchObject([{ code: 'link_not_found' }]);
+  it('a Procurement link of Optical fiber: a real record passes, a blank passes, text is invalid, an unknown id is link_not_found', async () => {
+    expect(await check('optical_fiber', { procurement_record_id: '$0' }, [['procurement', null]])).toEqual([]);
+    expect(await check('optical_fiber', { procurement_record_id: '' }, [])).toEqual([]);
+    expect(await check('optical_fiber', { procurement_record_id: 'nope' }, [])).toMatchObject([{ path: '/data/procurement_record_id', code: 'invalid' }]);
+    expect(await check('optical_fiber', { procurement_record_id: '11111111-1111-4111-8111-111111111111' }, [])).toMatchObject([{ code: 'link_not_found' }]);
   });
   it('vehicle, booking to extend and advance to extend must be of the right kind; links with a rule of their own are not checked here', async () => {
     const seed: [string, string | null][] = [['car_dispatcher', 'vehicle'], ['car_dispatcher', 'booking'], ['financial_advances', 'advance']];

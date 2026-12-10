@@ -586,7 +586,7 @@ export class TemplatesService {
     if (codes.length === 0) return [];
     const sites = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.site_code, s.name, s.region_id, r.name_en AS region, s.delivery_scenario::text AS scenario, s.project_phase, s.delivery_batch, s.cw_delivery_model,
-        s.scope_tower_erection::text AS sc_aa, s.scope_site_adaption::text AS sc_ab, s.scope_gecol_power::text AS sc_ac, s.scope_hlc_fiber::text AS sc_ad,
+        s.scope_tower_erection::text AS sc_aa, s.scope_site_adaption::text AS sc_ab, s.scope_grid_power::text AS sc_ac, s.scope_optical_fiber::text AS sc_ad,
         s.scope_te_full::text AS sc_ae, s.scope_te_ip_router_only::text AS sc_af
       FROM sites s JOIN regions r ON r.id = s.region_id
       WHERE s.is_active

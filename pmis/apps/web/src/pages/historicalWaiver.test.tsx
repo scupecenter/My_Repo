@@ -117,7 +117,7 @@ describe('the option "historical load: accept without documents" on the batch sc
     await waitFor(() => expect(screen.queryByTestId('hl-option')).not.toBeInTheDocument());
     second.unmount();
 
-    renderApp(<TemplateUploadDialog open onClose={() => undefined} templateId="TPL-GECOL" templateName="GECOL" kind="register" onDone={() => undefined} />);
+    renderApp(<TemplateUploadDialog open onClose={() => undefined} templateId="TPL-GRID-POWER" templateName="GRID_POWER" kind="register" onDone={() => undefined} />);
     expect(screen.queryByTestId('hl-option')).not.toBeInTheDocument();                       // a register template
   });
 

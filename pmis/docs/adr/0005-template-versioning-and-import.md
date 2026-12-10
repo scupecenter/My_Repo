@@ -10,7 +10,7 @@ Every upload must be a template the system issued, with its ID and version embed
 
 ## Decision
 1. **Identity.**
-   - `template_definitions.template_id` (for example `TPL-SITE`, `TPL-GECOL`, `TPL-ROLES`) is stable.
+   - `template_definitions.template_id` (for example `TPL-SITE`, `TPL-GRID-POWER`, `TPL-ROLES`) is stable.
    - `template_versions.version` is an integer, shown as "v3". The prototype's "v1.0" strings are display only.
    - Exactly one version per template is `is_current`.
 2. **The `_tpl` sheet.**

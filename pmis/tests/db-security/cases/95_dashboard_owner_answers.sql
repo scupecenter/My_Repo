@@ -64,7 +64,7 @@ SELECT ps_manual_set('4.1', 50, cal_today(), 'a reason');
 -- @region 1
 -- @expect error 42501 permission denied
 INSERT INTO task_delay_periods (task_id, site_id, region_id, from_date, to_date, party, reason, created_by)
-SELECT t.id, t.site_id, t.region_id, cal_today() - 5, cal_today(), 'gecol', 'planted', '{{ALICE}}' FROM task_instances t LIMIT 1;
+SELECT t.id, t.site_id, t.region_id, cal_today() - 5, cal_today(), 'grid_power', 'planted', '{{ALICE}}' FROM task_instances t LIMIT 1;
 -- @end
 
 -- @case DA-08
@@ -91,7 +91,7 @@ DELETE FROM task_delay_periods;
 -- @actor none
 -- @region 1
 -- @expect error 42501 sign in first
-SELECT delay_period_add(gen_random_uuid(), cal_today() - 3, cal_today(), 'gecol', NULL, 'a reason');
+SELECT delay_period_add(gen_random_uuid(), cal_today() - 3, cal_today(), 'grid_power', NULL, 'a reason');
 -- @end
 
 -- @case DA-11

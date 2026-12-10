@@ -162,12 +162,12 @@ describe('Q260: the Severity list is the snag severities; Q291: external attende
     expect(within(field.closest('div')!.parentElement!).getByText('External attendees')).toBeInTheDocument();
     await u.type(screen.getByTestId('reg-field-title'), 'Weekly with the vendor');
     await u.type(screen.getByTestId('reg-field-meeting_date'), '2026-11-03');
-    await u.type(field, 'A&T Global; GECOL power team');
+    await u.type(field, 'A&T Global; Grid power team');
     const prompt = vi.spyOn(window, 'prompt');
     await u.click(screen.getByTestId('reg-save'));
     await waitFor(async () => {
       const list = await api.get<{ items: RegisterRecord[] }>('/registers/meetings/records', { query: { limit: 50 } });
-      expect(list.items.some((r) => r.data.external_attendees === 'A&T Global; GECOL power team')).toBe(true);
+      expect(list.items.some((r) => r.data.external_attendees === 'A&T Global; Grid power team')).toBe(true);
     });
     prompt.mockRestore();
   });
