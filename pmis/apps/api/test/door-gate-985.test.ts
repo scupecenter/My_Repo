@@ -21,6 +21,7 @@ const codeOf = async (
   await db.query("BEGIN");
   try {
     await beginAs(db, userId, over as never);
+    await db.query("SET LOCAL ROLE sham_app");
     await db.query(sql);
     return "ok";
   } catch (e) {

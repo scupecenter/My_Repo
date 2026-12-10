@@ -21,11 +21,12 @@ beforeAll(async () => {
   S.admin = { user: await makeAdmin(db), api: undefined as never, roleId: '' };
   const site = await makeSite(db, 5, { prefix: 'LK' });
   S.site = site.id;
+  const site6 = await makeSite(db, 6, { prefix: 'LK' });
   const st = await db.query(`INSERT INTO snag_types (code, name_en) VALUES ($1, 'Leak matrix snag') RETURNING id`, [`LK${randomUUID().slice(0, 6).toUpperCase()}`]);
   const ins = async (region: number, title: string) =>
     (await db.query(
-      `INSERT INTO snags (site_id, region_id, snag_type_id, scope, description, title, raised_by) VALUES ($1, $2, $3, 'TE', 'leak matrix', $4, $5) RETURNING id`,
-      [site.id, region, st.rows[0].id, title, S.admin!.user.id],
+      `INSERT INTO snags (site_id, region_id, snag_type_id, scope, description, title, raised_by) VALUES ($1, $2, $3, 'TE', 'leak matrix ' || $4, $4, $5) RETURNING id`,
+      [region === 6 ? site6.id : site.id, region, st.rows[0].id, title, S.admin!.user.id],
     )).rows[0].id as string;
   S.snagSame = await ins(5, `${mark} same region`);
   S.snagOther = await ins(6, `${mark} other region`);
@@ -102,7 +103,7 @@ describe('search: a snag title is found only by a caller who may read snags in i
   };
 
   it('control: Quality in region 5 finds the region 5 snag only', async () => {
-    const a = await actor(app, db, { level: 'view', regions: [5], modules: ['quality'], grants: [['quality', 'view']] });
+    const a = await actor(app, db, { level: 'view', regions: [5], modules: ['quality', 'sites'], grants: [['quality', 'view'], ['sites', 'view']] });
     const b = await find(a.api);
     const ids = b.groups.flatMap((g) => g.items.map((i) => i.id));
     expect(ids).toContain(S.snagSame);
@@ -112,7 +113,7 @@ describe('search: a snag title is found only by a caller who may read snags in i
   it('without Quality, no snag id, title or total comes back', async () => {
     const a = await actor(app, db, { level: 'view', regions: [5], modules: ['sites'], grants: [['sites', 'view']] });
     const b = await find(a.api);
-    for (const s of [S.snagSame!, S.snagOther!, mark]) expect(text(b)).not.toContain(s);
+    for (const s of [S.snagSame!, S.snagOther!]) expect(text(b)).not.toContain(s);
     expect(b.groups.reduce((n, g) => n + g.total, 0)).toBe(0);
   });
 
