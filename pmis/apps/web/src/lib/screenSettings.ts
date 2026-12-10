@@ -26,8 +26,13 @@ export const SCREEN_SETTINGS = {
   library_archive: { tab: 'documents', section: 'archive' },
   library_templates: { tab: 'documents', section: 'types' },
   data_hub: { tab: 'screens', section: 'data-hub' },
+  field_forms: { tab: 'screens', section: 'field-forms' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
+
   capacity: { tab: 'screens', section: 'capacity' },
+
+  time_tracking: { tab: 'screens', section: 'time-tracking' },
+
   site_map: { tab: 'screens', section: 'map' },
   finance_hub: { tab: 'screens', section: 'finance-hub' },
   audit_log: { tab: 'security', section: 'retention' },
@@ -38,6 +43,11 @@ export const SCREEN_SETTINGS = {
   warehouse: { tab: 'screens', section: 'tables' },
   my_work: { tab: 'workflow', section: 'board' },
   site: { tab: 'workflow', section: 'freeze' },
+  system_log: { tab: 'security', section: 'retention' },
+  field_changes: { tab: 'security', section: 'retention' },
+  job_runs: { tab: 'security', section: 'retention' },
+  mail_delivery: { tab: 'security', section: 'retention' },
+  integrity_runs: { tab: 'security', section: 'retention' },
   profile: { tab: 'security', section: 'newdevice' },
 } as const satisfies Record<string, ScreenSettingsTarget>;
 

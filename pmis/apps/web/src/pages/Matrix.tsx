@@ -11,7 +11,7 @@ import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { useToast } from '@/components/Toast';
 import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
 import { Select } from '@/components/Select';
-
+import { LoadingSkeleton } from '@/components/States';
 type Row = MatrixT['stages'][number];
 /** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
 const key = (code: string, level: number) => `${code}:${level}`;
@@ -40,7 +40,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-1.5 text-start hover:bg-hover" data-testid={`matrix-opt-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAdd(o)}>
                   <span className="chip bg-card2">{t(`holder.${o.kind}`)}</span>{o.label}{o.employee_id && <span className="mono text-xs text-mute">{o.employee_id}</span>}
                 </button>
-                {/* the explicit option of CLAUDE.md: grant L1 and L2 together to one holder (a submission is then the final approval, B5) */}
+                {/* the explicit option of owner-answers-2026-11-04.md: grant L1 and L2 together to one holder (a submission is then the final approval, B5) */}
                 <button type="button" className="btn px-1.5 py-0.5 text-xs" title={t('matrix.grant_both_hint')} aria-label={t('matrix.grant_both_for', { name: o.label })}
                   data-testid={`matrix-both-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAddBoth(o)}>{t('matrix.grant_both', { other: otherLevel })}</button>
               </li>
@@ -254,7 +254,7 @@ export function MatrixPage() {
             ])}
           </tbody>
         </table>
-        {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
+        {q.isLoading && <LoadingSkeleton rows={3} />}
       </div>
       <Overrides />
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}

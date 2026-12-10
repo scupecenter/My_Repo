@@ -1,5 +1,7 @@
 # Security settings pages hidden from view-only roles (N-050)
 
+Status (checked against main 2026-12-04): built, code found: `db/sql/893_security_settings_role_access.sql`.
+
 Part of the security section. Migration 0893 (mirror `db/sql/893_security_settings_role_access.sql`), contract 0.15.893.
 
 ## What a view-only role sees
