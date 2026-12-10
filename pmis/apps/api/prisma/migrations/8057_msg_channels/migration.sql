@@ -1,10 +1,10 @@
--- 2110_msg_channels: group channels on the messaging store, step M2 of the 2026-12-02 communication program (owner decision of 2026-12-02).
--- Mirror: db/sql/2110_msg_channels.sql (kept identical to prisma/migrations/2110_msg_channels/migration.sql).
+-- 8057_msg_channels: group channels on the messaging store, step M2 of the 2026-12-02 communication program (owner decision of 2026-12-02).
+-- Mirror: db/sql/8057_msg_channels.sql (kept identical to prisma/migrations/8057_msg_channels/migration.sql).
 --
 -- Additive. A channel is a message thread of kind 'channel' with 3+ participants; it reuses the messages store, the scan
--- quarantine, record links, edit/delete/forward, read state and the notification pipeline of 0011/2100 (no parallel store).
+-- quarantine, record links, edit/delete/forward, read state and the notification pipeline of 0011/8056 (no parallel store).
 -- Everything new is OFF until the guarded setting channels.features is turned on (Settings > Connect > Channels); while it
--- is off, no channel can be created or changed and existing threads behave exactly as 2100 left them.
+-- is off, no channel can be created or changed and existing threads behave exactly as 8056 left them.
 -- Membership: leaving or being removed ends access (msg_is_participant now requires left_at IS NULL); the messages a former
 -- member saw stay in the record but are no longer readable by them. The creator and any holder of the approved
 -- channels.admin grant administer membership, rename and archive; an archived channel is read-only.
@@ -12,7 +12,7 @@
 -- 1. The guarded setting.
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('channels.features', '{"enabled": false}'::jsonb,
-  'M2 (2110): group channels and their options. Changed only through admin_set_channels_features.', now())
+  'M2 (8057): group channels and their options. Changed only through admin_set_channels_features.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_channels_features ON public.settings;
@@ -32,7 +32,7 @@ DECLARE v jsonb;
   d CONSTANT jsonb := '{"enabled": false, "max_members": 50, "member_add": "creator_admin", "allow_rename": true, "allow_archive": true}'::jsonb;
   k text; out jsonb := d;
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT value INTO v FROM public.settings WHERE key = 'channels.features';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
   FOREACH k IN ARRAY ARRAY['enabled','allow_rename','allow_archive'] LOOP
@@ -47,8 +47,8 @@ END $$;
 CREATE OR REPLACE FUNCTION public.channels_open() RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN (public.channels_features() ->> 'enabled')::boolean;
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT (public.channels_features() ->> 'enabled')::boolean);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.channels_features_state() RETURNS jsonb
@@ -98,7 +98,7 @@ BEGIN
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('channels.features', '{"enabled": false}'::jsonb,
-    'M2 (2110): group channels and their options. Changed only through admin_set_channels_features.', now())
+    'M2 (8057): group channels and their options. Changed only through admin_set_channels_features.', now())
   ON CONFLICT (key) DO NOTHING;
   SELECT value INTO before FROM public.settings WHERE key = 'channels.features';
   cur := public.channels_features();
@@ -129,11 +129,12 @@ CREATE TABLE public.message_thread_prefs (
   PRIMARY KEY (thread_id, user_id)
 );
 ALTER TABLE public.message_thread_prefs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.message_thread_prefs FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.message_thread_prefs FOR SELECT USING (public.app_is_seeding() OR user_id = public.app_actor());
 CREATE POLICY rls_seed_write ON public.message_thread_prefs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.message_thread_prefs TO pmis_definer;
 
--- 4. Leaving ends participation everywhere at once (every policy of 0011/2100 reads through this one function).
+-- 4. Leaving ends participation everywhere at once (every policy of 0011/8056 reads through this one function).
 CREATE OR REPLACE FUNCTION public.msg_is_participant(p_thread uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT EXISTS (SELECT 1 FROM public.message_participants WHERE thread_id = p_thread AND user_id = public.app_actor() AND left_at IS NULL)
@@ -300,7 +301,7 @@ SELECT p.id, 'channels', 'administer'::"PermissionAction"
 FROM public.permission_profiles p WHERE p.code = 'system_admin'
 ON CONFLICT DO NOTHING;
 
--- 7. EXECUTE on the messaging door, same shape as 0011/2100.
+-- 7. EXECUTE on the messaging door, same shape as 0011/8056.
 GRANT EXECUTE ON FUNCTION public.channels_features() TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.channels_features_state() TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.channels_open() TO pmis_app;
@@ -316,15 +317,25 @@ GRANT EXECUTE ON FUNCTION public.msg_channel_archive(uuid, boolean) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_set_thread_pref(uuid, boolean, timestamptz) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_app;
 
--- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+-- Data reset plan (house pattern 0370): message_thread_prefs are KEEP like their messages siblings (0011). Without a row in data_reset_plan() the
+-- coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text is patched in place, idempotent;
+-- the anchor must be found exactly once.
 DO $$
-DECLARE def text;
+DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''message_thread_prefs''' IN def) = 0 THEN
-    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
-    def := replace(def, '''register_links''', '''register_links'', ''message_thread_prefs''');
+  IF position('message_thread_prefs' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'message_thread_prefs',$q$);
+    EXECUTE def;
   END IF;
-  EXECUTE def;
 END $$;
-GRANT SELECT, UPDATE ON public.message_thread_prefs TO pmis_reset_owner;
+
+-- The reset owner reads and marks the KEEP tables (0152 pattern).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.message_thread_prefs TO pmis_reset_owner;
+  END IF;
+END $$;

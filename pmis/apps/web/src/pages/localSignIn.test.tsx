@@ -247,7 +247,10 @@ describe('hybrid mode list', () => {
       // contract 0.4.0
       'DELETE /groups/:id/members/:userId', 'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
       'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
-      'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses',
+      'POST /messages/threads/:id/read', 
+      // m1 open messaging, channels, meetings, presence
+      'DELETE /messages/:id', 'DELETE /messages/threads/:id/members/:sub', 'GET /meetings', 'GET /meetings/:id', 'GET /meetings/:id/site-view', 'GET /meetings/features', 'GET /meetings/presence', 'GET /meetings/site/:id/minutes', 'GET /messages/attachments/:id/download', 'GET /messages/channels/features', 'GET /messages/features', 'GET /messages/search', 'GET /messages/threads/:id/attachments/:sub', 'GET /settings/channels-features', 'GET /settings/meetings-features', 'GET /settings/messaging-features', 'PATCH /meetings/:id', 'PATCH /messages/:id', 'PATCH /messages/threads/:id', 'POST /meetings', 'POST /meetings/:id/cancel', 'POST /meetings/:id/decisions', 'POST /meetings/:id/respond', 'POST /meetings/decisions/:id/task', 'POST /messages/:id/forward', 'POST /messages/:id/read', 'POST /messages/attachments', 'POST /messages/channels', 'POST /messages/threads/:id/archive', 'POST /messages/threads/:id/attachments', 'POST /messages/threads/:id/leave', 'POST /messages/threads/:id/members', 'POST /messages/uploads', 'PUT /me/presence', 'PUT /meetings/:id/minutes', 'PUT /messages/threads/:id/prefs', 'PUT /settings/channels-features', 'PUT /settings/meetings-features', 'PUT /settings/messaging-features',
+      'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses',
       // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
       'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond', 'GET /me/announcements/pending', 'GET /regions', 'GET /roles',
       'POST /roles', 'GET /roles/:id', 'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests',
@@ -447,7 +450,9 @@ describe('hybrid mode list', () => {
       'GET /settings/integrations/inbound', 'PUT /settings/integrations/inbound/sources/:id', 'POST /settings/integrations/inbound/sources',
       'POST /settings/integrations/inbound/sources/:id/archive', 'POST /settings/integrations/inbound/sources/:id/keys', 'POST /settings/integrations/inbound/sources/:id/preview',
       'GET /settings/integrations/inbound/sources/:id/requests', 'POST /settings/integrations/inbound/requests/:id/retry', 'POST /settings/integrations/inbound/keys/:keyId/revoke',
-      'POST /inbound/:code', 'GET /settings/dashboard/forecast-window', 'PUT /settings/dashboard/forecast-window',
+      'POST /inbound/:code',
+      'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind', 'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id', 'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id', 'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes', 'GET /integrations/esign/envelopes/:id', 'POST /integrations/esign/envelopes/:id/send', 'POST /integrations/esign/callback', 'POST /integrations/sync/:kind/webhook', 'GET /releases', 'GET /releases/hub', 'POST /releases', 'PUT /releases/:id', 'POST /releases/:id/items',
+      'GET /settings/dashboard/forecast-window', 'PUT /settings/dashboard/forecast-window',
       'GET /settings/warranty-default-months', 'PUT /settings/warranty-default-months', 'GET /settings/weather', 'PUT /settings/weather', 'GET /weather/forecast', 'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source', 'PUT /settings/dashboard/curve-source',
       'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method', 'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands',
       'GET /dashboard/flow', 'GET /settings/dashboard/flow', 'PUT /settings/dashboard/flow', 'GET /settings/change-log', 'GET /settings/goals',

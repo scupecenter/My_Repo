@@ -1,11 +1,11 @@
--- 2121: site-level reading of meeting minutes, with an audit row per read (owner decision 2026-12-03: any site viewer reads
+-- 8063: site-level reading of meeting minutes, with an audit row per read (owner decision 2026-12-03: any site viewer reads
 -- the minutes of the meetings of a site they can view, and every such read is audited).
--- The RLS of 2120 is unchanged (participants and the organizer only): every site-level read goes through the doors below,
+-- The RLS of 8059 is unchanged (participants and the organizer only): every site-level read goes through the doors below,
 -- each SECURITY DEFINER and each writing one audit_log row per read. "Site viewer" is the same rule the site page itself
 -- uses: the session regions cover the site's region (app_region_check on sites.region_id).
 
 -- Can the current actor read this meeting at site level? True when the meeting is linked to a site whose region the
--- session covers. Participants keep the ordinary caller-scoped read of 2120; this door path is the site-level one.
+-- session covers. Participants keep the ordinary caller-scoped read of 8059; this door path is the site-level one.
 CREATE OR REPLACE FUNCTION public.meeting_site_can_view(p_meeting uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT EXISTS (
@@ -72,7 +72,7 @@ GRANT EXECUTE ON FUNCTION public.meeting_site_can_view(uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.meeting_site_minutes_list(uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.meeting_site_minutes_read(uuid) TO pmis_app;
 
--- Ownership: the doors belong to the definer role (0166 pattern, as 2100 and 2120).
+-- Ownership: the doors belong to the definer role (0166 pattern, as 8056 and 8059).
 DO $$
 DECLARE f text;
 BEGIN

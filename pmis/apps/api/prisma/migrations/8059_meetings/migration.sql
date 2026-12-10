@@ -1,5 +1,5 @@
--- 2120_meetings (contract 0.15.2120): M3 of the communication program - meetings in Connect, OFF by default behind the guarded
--- setting meetings.features (Settings > Connect > Meetings). Mirror: db/sql/2120_meetings.sql (kept byte-identical).
+-- 8059_meetings (contract 0.15.8059): M3 of the communication program - meetings in Connect, OFF by default behind the guarded
+-- setting meetings.features (Settings > Connect > Meetings). Mirror: db/sql/8059_meetings.sql (kept byte-identical).
 --
 -- Additive; nothing changes while the switch is off. A meeting has a time, an optional site, an optional provider join link
 -- (Zoom / Google Meet / Teams / other, https only), participants with a yes/no/maybe answer, minutes linked to the site, and
@@ -14,11 +14,11 @@
 -- doors goes to the application role, as for the msg_* doors (owner decision 2026-12-02).
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 1. The guarded setting (the 2100/2110 shape: safe reader, state, admin writer with reason + If-Match + audit)
+-- 1. The guarded setting (the 8056/8057 shape: safe reader, state, admin writer with reason + If-Match + audit)
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('meetings.features', '{"enabled": false}'::jsonb,
-        'M3 (2120): meetings and their options. Changed only through admin_set_meetings_features.', now())
+        'M3 (8059): meetings and their options. Changed only through admin_set_meetings_features.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.meetings_features() RETURNS jsonb
@@ -464,7 +464,7 @@ GRANT EXECUTE ON FUNCTION public.presence_set(text, text, timestamptz) TO pmis_a
 GRANT EXECUTE ON FUNCTION public.presence_of(uuid[]) TO pmis_app;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 7. Ownership: the doors belong to the definer role, the definer reaches the tables, nobody else does (0166 pattern, as 2100)
+-- 7. Ownership: the doors belong to the definer role, the definer reaches the tables, nobody else does (0166 pattern, as 8056)
 -- ---------------------------------------------------------------------------------------------------------------------
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.connect_meetings, public.connect_meeting_participants, public.connect_meeting_decisions, public.user_presence TO pmis_definer;
 DO $$
@@ -481,54 +481,25 @@ BEGIN
   END LOOP;
 END $$;
 
--- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+-- Data reset plan (house pattern 0370): connect_meetings, connect_meeting_participants, connect_meeting_decisions, user_presence are KEEP like their messages siblings (0011). Without a row in data_reset_plan() the
+-- coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text is patched in place, idempotent;
+-- the anchor must be found exactly once.
 DO $$
-DECLARE def text;
+DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''connect_meetings''' IN def) = 0 THEN
-    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
-    def := replace(def, '''register_links''', '''register_links'', ''connect_meetings''');
+  IF position('connect_meetings' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'connect_meetings', 'connect_meeting_participants', 'connect_meeting_decisions', 'user_presence',$q$);
+    EXECUTE def;
   END IF;
-  EXECUTE def;
 END $$;
-GRANT SELECT, UPDATE ON public.connect_meetings TO pmis_reset_owner;
 
--- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+-- The reset owner reads and marks the KEEP tables (0152 pattern).
 DO $$
-DECLARE def text;
 BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''connect_meeting_participants''' IN def) = 0 THEN
-    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
-    def := replace(def, '''register_links''', '''register_links'', ''connect_meeting_participants''');
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.connect_meetings, public.connect_meeting_participants, public.connect_meeting_decisions, public.user_presence TO pmis_reset_owner;
   END IF;
-  EXECUTE def;
 END $$;
-GRANT SELECT, UPDATE ON public.connect_meeting_participants TO pmis_reset_owner;
-
--- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''connect_meeting_decisions''' IN def) = 0 THEN
-    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
-    def := replace(def, '''register_links''', '''register_links'', ''connect_meeting_decisions''');
-  END IF;
-  EXECUTE def;
-END $$;
-GRANT SELECT, UPDATE ON public.connect_meeting_decisions TO pmis_reset_owner;
-
--- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''user_presence''' IN def) = 0 THEN
-    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
-    def := replace(def, '''register_links''', '''register_links'', ''user_presence''');
-  END IF;
-  EXECUTE def;
-END $$;
-GRANT SELECT, UPDATE ON public.user_presence TO pmis_reset_owner;

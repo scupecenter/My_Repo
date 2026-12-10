@@ -6,6 +6,9 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'connect/messaging': { en: 'Open messaging on the Connect screen: who can start a thread, the attachment types and sizes, mentions and voice notes.', ar: 'المراسلة المفتوحة في شاشة التواصل: من يبدأ محادثة وأنواع المرفقات وأحجامها والإشارات والرسائل الصوتية.', to: '/connect/chat' },
+  'connect/channels': { en: 'The channels of the Connect screen: how many people a channel holds, who creates one and who joins.', ar: 'قنوات شاشة التواصل: عدد الأعضاء في القناة ومن ينشئها ومن ينضم إليها.', to: '/connect/chat' },
+  'connect/meetings': { en: 'The Meetings screen: invitations, answers, who edits the minutes and the site minutes carried to the next meeting.', ar: 'شاشة الاجتماعات: الدعوات والردود ومن يحرر المحضر ومحاضر المواقع المنقولة للاجتماع التالي.', to: '/connect/meetings' },
   'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },
