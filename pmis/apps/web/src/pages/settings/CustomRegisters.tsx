@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateCustomRegister, useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister, type CustomRegister } from '@/api/customRegisters';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { LoadingSkeleton } from '@/components/States';
 
 type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable'; r: CustomRegister } | { k: 'hide'; r: CustomRegister };
 
@@ -83,7 +84,7 @@ export function CustomRegisters() {
           <Plus size={14} aria-hidden /> {t('custreg.new')}
         </button>
       </div>
-      {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
+      {q.isLoading ? <LoadingSkeleton rows={3} /> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
         <StandardTable<(typeof items)[number]> screen="custom-registers" testid="custreg-table" cols={crCols} rows={items} rowId={(r) => r.register_key} rowTestId={(r) => `custreg-row-${r.register_key}`} noun="items" exportName="custom-registers" />
