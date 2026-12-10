@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type RequestHandler } from 'msw';
 import { API_BASE as B } from '@/api/client';
 import { stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
@@ -17,7 +17,7 @@ const setting = () => ({ enabled: st.enabled, excluded_kinds: st.excluded, kinds
 const reasonOk = (r: unknown) => typeof r === 'string' && r.trim().length >= 3;
 const noReason = () => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason of at least 3 characters.' }] });
 
-export const recordLocksHandlers = [
+export const recordLocksHandlers: RequestHandler[] = [
   http.get(`${B}/settings/record-locks`, () => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'System Admin only.');
