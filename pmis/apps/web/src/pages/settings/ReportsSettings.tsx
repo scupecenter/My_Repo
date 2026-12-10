@@ -14,7 +14,7 @@ const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) &
 
 /**
  * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1848): the logo and header of a report, the formats each role may use (a role not
- * The switch "send to company contacts" (contract 0.15.1820, migration 1871). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
+ * The switch "send to company contacts" (contract 0.15.1820, migration 1820). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
  * notice (text only, no figures) go to the saved contacts of a company, by hand or from a schedule. Only a System Admin (or an all-regions Settings delegate) changes it,
  * with a reason, and the change is audited.
  */
@@ -46,7 +46,7 @@ function CompanyContactsSwitch() {
 }
 
 /**
- * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 9424): the logo and header of a report, the formats each role may use (a role not * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 0897): the logo and header of a report, the formats each role may use (a role not * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
  * signed in sees the values; a System Admin or an all-regions delegate of settings edit changes them with a reason (audited). The defaults are today's behaviour.
  */
 export function ReportsSettingsScreen() {

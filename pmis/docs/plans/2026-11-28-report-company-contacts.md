@@ -1,6 +1,6 @@
 # Report Center step 7: notice to company contacts
 
-Status: built, draft. Contract 0.15.1820, db/sql 907 (prisma 1871). Depends on the company contacts (K3) and the Report Center chain.
+Status: built, draft. Contract 0.15.1820, db/sql 907 (prisma 1820). Depends on the company contacts (K3) and the Report Center chain.
 
 ## Behaviour
 Reports can also reach saved company contacts. Nothing external is sent unless the switch is on. The switch is OFF by default.
