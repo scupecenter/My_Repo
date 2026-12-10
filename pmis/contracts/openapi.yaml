@@ -35829,13 +35829,22 @@ components:
             expr: { $ref: '#/components/schemas/RegisterColumnExpr' }
     RegisterColumnExpr:
       type: object
-      description: 'One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6).'
+      description: 'One part of a formula: `{field}` (a number, date, text or list column of the register), `{const}` (a number or a text of at most 200 characters), `{date}` (YYYY-MM-DD), `{link}` (a declared link: the link field of this register and the field of the linked register), or `{op, args}`. add, mul, min, max, concat, and, or take 2 to 8 arguments; sub, div, days_between, date_diff, add_days, date_add, left, right and the tests eq, ne, gt, ge, lt, le take 2; round, abs, date_part, len, length, lower, upper, trim, year, month, day and not take 1; substr and if take 3; today takes none. round takes an optional `digits` 0 to 6, date_part a `part` (year, month, day, dow), a test an `as` naming the type of its parts. The database checks the types, the arity and the columns again.'
       properties:
         field: { type: string }
-        const: { type: number }
-        op: { type: string, enum: [add, sub, mul, div, min, max, round] }
+        const: { anyOf: [{ type: number }, { type: string, maxLength: 200 }] }
+        date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        link:
+          type: object
+          required: [field, source]
+          properties:
+            field: { type: string }
+            source: { type: string }
+        op: { type: string, enum: [add, sub, mul, div, min, max, round, abs, days_between, date_part, len, length, add_days, date_add, date_diff, concat, lower, upper, trim, left, right, substr, today, year, month, day, eq, ne, gt, ge, lt, le, and, or, not, if] }
         args: { type: array, maxItems: 8, items: { $ref: '#/components/schemas/RegisterColumnExpr' } }
         digits: { type: integer, minimum: 0, maximum: 6 }
+        part: { type: string, enum: [year, month, day, dow] }
+        as: { type: string, enum: [number, text, date, bool] }
     RegisterColumnUsage:
       type: object
       properties:
