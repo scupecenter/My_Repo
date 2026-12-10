@@ -4,6 +4,331 @@
  */
 
 export interface paths {
+    "/settings/integrations/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external integrations, their config and on/off
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["getExternalIntegrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable and configure one external integration (reason, audited)
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
+         *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+         */
+        put: operations["saveExternalIntegration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/sync/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sync links of one integration
+         * @description 0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listExternalSyncLinks"];
+        put?: never;
+        /**
+         * Link a local entity to an external one (reason, audited)
+         * @description 0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `entity_type` task, record, site, contractor, invoice or document; the
+         *     local and external ids; direction two_way, inbound or outbound. `reason` 3 to 1000 characters.
+         */
+        post: operations["saveExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/sync/links/{link_id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push one linked entity out now (reason, audited)
+         * @description 0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown link. Optional `payload`; `reason` 3 to
+         *     1000 characters.
+         */
+        post: operations["pushExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/Users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SCIM 2.0 - list users (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Optional `filter`.
+         */
+        get: operations["scimListUsers"];
+        put?: never;
+        /**
+         * SCIM 2.0 - create or upsert a user (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Creates or upserts by `externalId`.
+         *     Runs only as the signed job context of the door.
+         */
+        post: operations["scimCreateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/Groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SCIM 2.0 - the groups (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+         */
+        get: operations["scimListGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The e-signature envelopes
+         * @description 0.15.4296. FT-39. `Cache-Control: no-store`.
+         */
+        get: operations["listEsignEnvelopes"];
+        put?: never;
+        /**
+         * Create an e-signature envelope (reason, audited)
+         * @description 0.15.4296. FT-39. Subject, a document reference, an optional register record (`record_register` + `record_id`) and 1 to 20 signers (name,
+         *     email, optional role). `reason` 3 to 1000 characters.
+         */
+        post: operations["createEsignEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One e-signature envelope
+         * @description 0.15.4296. FT-39. 404 `not_found` for an unknown id. `Cache-Control: no-store`.
+         */
+        get: operations["getEsignEnvelope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an e-signature envelope to its signers
+         * @description 0.15.4296. FT-39. 404 `not_found` for an unknown id.
+         */
+        post: operations["sendEsignEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The e-signature provider callback (public, HMAC-signed)
+         * @description 0.15.4296. FT-39. Public. The provider signs the raw body with the configured secret (`X-Signature`); 401 on a bad signature.
+         */
+        post: operations["esignCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/sync/{kind}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound ERP/tracker sync webhook (public, HMAC-signed)
+         * @description 0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
+         *     redelivery safe.
+         */
+        post: operations["syncWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The releases
+         * @description 0.15.4296. FT-43. `Cache-Control: no-store`.
+         */
+        get: operations["listReleases"];
+        put?: never;
+        /**
+         * Create a release (reason, audited)
+         * @description 0.15.4296. FT-43. Name, version label, status (planned, in_progress, released, archived), optional target date and notes. `reason` 3 to 1000
+         *     characters.
+         */
+        post: operations["createRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The release hub
+         * @description 0.15.4296. FT-43. `Cache-Control: no-store`.
+         */
+        get: operations["getReleaseHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/{release_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a release (reason, audited)
+         * @description 0.15.4296. FT-43. 404 `not_found` for an unknown id. The same body as the create; `reason` 3 to 1000 characters.
+         */
+        put: operations["updateRelease"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/{release_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or update one item of a release (reason, audited)
+         * @description 0.15.4296. FT-43. 404 `not_found` for an unknown release. `item_type` task, record, site or manual; `item_ref`; optional title and status
+         *     (included, done, deferred, removed). `reason` 3 to 1000 characters.
+         */
+        post: operations["saveReleaseItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-prefs": {
         parameters: {
             query?: never;
@@ -2672,6 +2997,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scim/v2/Users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SCIM 2.0 - one user (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). 404 `not_found` for an unknown id.
+         */
+        get: operations["scimGetUser"];
+        /**
+         * SCIM 2.0 - replace a user (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Replaces the user whose `externalId`
+         *     is the id.
+         */
+        put: operations["scimReplaceUser"];
+        post?: never;
+        /**
+         * SCIM 2.0 - deactivate a user (bearer token, public; never deletes)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Deactivates the user, never deletes.
+         *     404 `not_found` for an unknown id.
+         */
+        delete: operations["scimDeactivateUser"];
+        options?: never;
+        head?: never;
+        /**
+         * SCIM 2.0 PATCH of one provisioned user (deprovision or reactivate, migration 8109)
+         * @description The form Microsoft Entra ID sends: `Operations` with `replace` or `add` on `active`,
+         *     `displayName`, `userName` or `emails` (with or without a `path`). No session: the
+         *     `Authorization: Bearer` value is the configured SCIM secret, and the answer is 401 while
+         *     SCIM is off or the secret does not match. Setting `active` to false deprovisions the
+         *     account and revokes its live sessions. The other SCIM doors (POST/GET Users, GET/PUT/DELETE Users/{id}, GET Groups) are documented in this contract under their own entries (0.15.8109).
+         */
+        patch: operations["scimPatchUser"];
+        trace?: never;
+    };
     "/search": {
         parameters: {
             query?: never;
@@ -3032,6 +3395,28 @@ export interface paths {
          * @description 0.12.0. Needs `sites` view in the site's region. At most 500 rows.
          */
         get: operations["listSiteGateEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/sla-e2e": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The end-to-end CW evaluation of the site (D40)
+         * @description 0.15.5080. Needs `sites` view in the site's region. `code` is null (and `applies` false) for a site with no CW or a tower with no RT / GF value. `elapsed_wd` is null while the start date is missing; it runs to today until the CW PAC is approved (`complete` false).
+         */
+        get: operations["getSiteSlaE2e"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6704,6 +7089,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/sla-e2e-bounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40)
+         * @description 0.15.5080. Needs `admin.settings` view. Working days, the same for every site. The bound never includes a B-5 (STA / ST) share, with or without an analysis.
+         */
+        get: operations["getSlaE2eBounds"];
+        /**
+         * Save the three end-to-end CW bounds (step-up, reason, If-Match, audited)
+         * @description 0.15.5080. System Admin, or a delegation of `task_definitions` edit for all regions. The three codes are sent together; the new bounds apply to every site at once.
+         */
+        put: operations["setSlaE2eBounds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/sla-master-columns": {
         parameters: {
             query?: never;
@@ -9139,6 +9548,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/email-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage one inbound mail as a review draft (mail gateway, token) (0.15.901)
+         * @description The public door the workspace's dedicated inbound address uses (migration 0901). No session: the gateway authenticates with the shared
+         *     token of the `mail.email_in` setting. The message is accepted only while inbound mail is enabled, the sender is on the allowlist, and
+         *     (while `require_auth_results`) SPF and DKIM both pass. A repeat `message_id` answers the existing draft (`dedup: true`).
+         *     Accepted mail lands in `email_in_drafts` for review, never as a register record. 403 `email_in_disabled`, `email_in_unauthorized`,
+         *     `email_in_sender_blocked` or `email_in_auth_failed`; rate limited per address.
+         */
+        post: operations["receiveEmailIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/email-in-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The inbound-mail setting (System Admin only) (0.15.901)
+         * @description The `mail.email_in` setting (migration 0901). Disabled by default. The token is write-only: `has_token` says whether one is set.
+         */
+        get: operations["getEmailInSettings"];
+        /**
+         * Set the inbound-mail door (System Admin, reason, step-up, If-Match, audited) (0.15.901)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. `token: null` keeps the token in force; enabling needs a token of at least 16 characters (422). Allowlist entries are full
+         *     addresses or `@domain` (422 `invalid`). Saving the setting already in force is 409 `invalid_transition`. Audited `email_in_settings_update`
+         *     (the token never enters the audit row).
+         */
+        put: operations["setEmailInSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/email-in-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The inbound-mail drafts for review (System Admin only) (0.15.901)
+         * @description The staged messages (newest first, at most 500), optionally one status. N-064 (migration 0901).
+         */
+        get: operations["getEmailInDrafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/email-in-drafts/{draft_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a draft or mark it converted (System Admin, note, audited) (0.15.901)
+         * @description System Admin only (403 `action_forbidden` otherwise). A note (3+ characters) is required. `converted` may name the issue record created
+         *     through the ordinary new-record form (`record_id`, checked to exist); `discarded` names none. A reviewed draft is 409 `invalid_transition`.
+         *     Audited `email_in_draft_review`.
+         */
+        post: operations["reviewEmailInDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/security-locks": {
         parameters: {
             query?: never;
@@ -9769,6 +10271,76 @@ export interface paths {
          *     Logs > Job runs like any other. `code` is one of `daily`, `notification_policy`, `storage_purge`, `malware_rescan`, `integrity`. A job already running is not started twice.
          */
         post: operations["runScheduleNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/meeting-carry-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch for carrying open meeting actions (0.15.6021)
+         * @description 0.15.6021. The setting `meetings.carry_over`: `enabled` (default false). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getMeetingCarryOver"];
+        /**
+         * Switch the carry-over of open meeting actions on or off (reason, If-Match, audited)
+         * @description 0.15.6021. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `meeting_carry_over_update` with before and after values and the reason.
+         */
+        put: operations["setMeetingCarryOver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/meetings/records/{record_id}/carry-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What carrying open actions would do for this meeting (0.15.6021)
+         * @description 0.15.6021. The previous meeting of the same title and region, how many of its open actions are still to carry and how many are carried, and where the actions of this meeting were carried to. `can_carry` is true only when the switch is on, the meeting is in entry, the caller may edit it and there is something to carry.
+         */
+        get: operations["getMeetingCarryState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/meetings/records/{record_id}/carry-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy the open actions of the previous meeting into this one (0.15.6021)
+         * @description 0.15.6021. Works only while the switch is on (409 `invalid_transition` otherwise) and the meeting is in entry. Saves through the register's own edit, so a normal edit's rights, region, lock and field rules apply (403, 409, 422 as for an edit). A row already carried is not copied again. 403 `action_forbidden` while the database EXECUTE of `meeting_carry_actions` is not given.
+         */
+        post: operations["carryMeetingActions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10956,6 +11528,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ready-notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is told when an approved record lets the next register start (0.15.4997)
+         * @description 0.15.4997. The setting `registers.ready_notify`: each rule names a source register, an optional condition on one field of the source record, and the target register whose
+         *     entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope HLC to HLC (on, as before) and proposals for warehouse, quality,
+         *     dismantle and issues (off). Reading needs the Settings screen. `registers` lists the registers and fields a rule may name.
+         */
+        get: operations["getReadyNotify"];
+        /**
+         * Save the ready-notice rules (reason, If-Match, audited)
+         * @description 0.15.4997. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_register`, `same_register`, `unknown_field`,
+         *     `duplicate`, `invalid`, `too_long`, `too_many`, `required`.
+         */
+        put: operations["setReadyNotify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard": {
         parameters: {
             query?: never;
@@ -11134,7 +11733,7 @@ export interface paths {
         /**
          * Switch the site-complexity weighting on or off (reason, If-Match, audited)
          * @description 0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
-         *     on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+         *     on `/enabled`; `out_of_range` on `/min_coefficient` (0.05 to 1) and `/max_coefficient` (1 to 20, 0.15.9371). One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
          */
         put: operations["setSiteComplexityWeighting"];
         post?: never;
@@ -11408,6 +12007,158 @@ export interface paths {
          */
         get: operations["getOutbound"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval settings of the App Marketplace (0.15.5073)
+         * @description 0.15.5073. `admin.settings` view.
+         */
+        get: operations["getMarketplaceApprovals"];
+        /**
+         * Save the approval settings (System Admin; reason, If-Match, audited)
+         * @description 0.15.5073. System Admin only. Audited as `marketplace_approvals_update`.
+         */
+        put: operations["putMarketplaceApprovals"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The change requests of the App Marketplace (0.15.5073)
+         * @description 0.15.5073. `admin.settings` view. Open requests past their lifetime are marked `expired` when read. `status` filters.
+         */
+        get: operations["listMarketplaceRequests"];
+        put?: never;
+        /**
+         * Ask for a part to be installed, removed, suspended, resumed or rolled back
+         * @description 0.15.5073. Any signed-in user. One open request per person, part and action (a repeat returns the open one). Approvers are told through the existing notice kind; audited as `marketplace_requested`.
+         */
+        post: operations["createMarketplaceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The requester withdraws an open request
+         * @description 0.15.5073. Only the requester, only while open. Audited as `marketplace_withdrawn`.
+         */
+        post: operations["withdrawMarketplaceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Approve or decline an open request (System Admin, not the requester; reason, If-Match, audited)
+         * @description 0.15.5073. Audited as `marketplace_decided`. The requester is told through the existing notice kind.
+         */
+        put: operations["decideMarketplaceRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an approved request (System Admin, not the requester; If-Match, audited)
+         * @description 0.15.5073. The flip of the part stays with the owning route's own door. A rollback restores the target release's settings snapshot by update only and needs the compatibility check to pass. Audited as `marketplace_applied`.
+         */
+        post: operations["applyMarketplaceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The release records of the App Marketplace parts (0.15.5073)
+         * @description 0.15.5073. `admin.settings` view. Each row carries the scan record and the live compatibility check. `card` filters by part key.
+         */
+        get: operations["listMarketplaceReleases"];
+        put?: never;
+        /**
+         * Record a release with its fingerprint and scan result (System Admin; reason, audited)
+         * @description 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
+         */
+        post: operations["recordMarketplaceRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/releases/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable a release (System Admin; reason, If-Match, compatibility-checked, audited)
+         * @description 0.15.5073. Enabling needs the compatibility check to pass (contract range, dependencies, conflicts); a release whose scan failed can never be enabled. Audited as `marketplace_release_enabled`.
+         */
+        put: operations["setMarketplaceReleaseEnabled"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16439,7 +17190,7 @@ export interface paths {
          * The sites of the dashboard map (OV-12, SC-10; 0.14.5)
          * @description 0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
          *     One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
-         *     from a bundled outline of Libya; nothing is fetched from outside the internal server (no map tiles).
+         *     from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
          *     **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
          *     are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
          *     `cancelled` (the map hides them unless the status filter asks for them). No custom field, no landlord or contact data is returned. Not audited (a read, like `GET /dashboard`).
@@ -17933,7 +18684,6 @@ export interface paths {
         trace?: never;
     };
     "/reports/library": {
-    "/settings/advanced-ops": {
         parameters: {
             query?: never;
             header?: never;
@@ -17945,9 +18695,242 @@ export interface paths {
          * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
          */
         get: operations["getReportLibrary"];
-        /** The advanced operations setting (GAP2-06..09, 9120) */
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a ready report (0.15.598)
+         * @description 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+         */
+        post: operations["runReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A ready report as an A4 PDF (0.15.599)
+         * @description 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+         */
+        post: operations["getReportPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a report to system users by email (0.15.601)
+         * @description 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         */
+        post: operations["sendReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/send-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a text notice of a report to saved company contacts (0.15.854)
+         * @description 0.15.854. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+         */
+        post: operations["sendReportToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delivery log (0.15.601)
+         * @description 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+         */
+        get: operations["listReportDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/deliveries/{id}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved figures of a delivery (0.15.601)
+         * @description 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+         */
+        get: operations["getReportSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report schedules (0.15.602)
+         * @description 0.15.602. The caller's own live schedules, with the state of the unattended switch.
+         */
+        get: operations["listReportSchedules"];
+        /**
+         * Create or change a report schedule (0.15.602)
+         * @description 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+         */
+        put: operations["saveReportSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove (hide) a report schedule (0.15.602)
+         * @description 0.15.602. The row stays, hidden.
+         */
+        delete: operations["removeReportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Center settings (0.15.603)
+         * @description 0.15.603. Any signed-in user reads it. The response carries an ETag.
+         */
+        get: operations["getReportsSettings"];
+        /**
+         * Change the Report Center settings (0.15.603)
+         * @description 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+         */
+        put: operations["setReportsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/reports/company-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch "send to company contacts" (0.15.854)
+         * @description 0.15.854. Any signed-in user reads it. OFF by default. The response carries an ETag.
+         */
+        get: operations["getReportsCompanyContacts"];
+        /**
+         * Switch sending to company contacts ON or OFF (0.15.854)
+         * @description 0.15.854. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+         */
+        put: operations["setReportsCompanyContacts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/advanced-ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The advanced operations setting (GAP2-06..09, 9120)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["getAdvancedOpsSettings"];
-        /** Save the advanced operations setting (reason, If-Match, audited) */
+        /**
+         * Save the advanced operations setting (reason, If-Match, audited)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         put: operations["setAdvancedOpsSettings"];
         post?: never;
         delete?: never;
@@ -17965,7 +18948,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save an N-of-M approval quorum policy (GAP2-06) */
+        /**
+         * Save an N-of-M approval quorum policy (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["saveApprovalQuorumPolicy"];
         delete?: never;
         options?: never;
@@ -17982,7 +18968,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Evaluate approval quorum state (GAP2-06) */
+        /**
+         * Evaluate approval quorum state (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["evaluateApprovalQuorum"];
         delete?: never;
         options?: never;
@@ -17999,7 +18988,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cast an append-only approval quorum vote (GAP2-06) */
+        /**
+         * Cast an append-only approval quorum vote (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["castApprovalQuorumVote"];
         delete?: never;
         options?: never;
@@ -18016,7 +19008,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a contractor/vendor SLA rule (GAP2-07) */
+        /**
+         * Save a contractor/vendor SLA rule (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["saveVendorSlaRule"];
         delete?: never;
         options?: never;
@@ -18033,7 +19028,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Assess vendor SLA penalties/deductions (GAP2-07) */
+        /**
+         * Assess vendor SLA penalties/deductions (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["assessVendorSla"];
         delete?: never;
         options?: never;
@@ -18050,7 +19048,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate a periodic vendor scorecard (GAP2-07) */
+        /**
+         * Generate a periodic vendor scorecard (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["generateVendorScorecard"];
         delete?: never;
         options?: never;
@@ -18065,7 +19066,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List vendor scorecards (GAP2-07) */
+        /**
+         * List vendor scorecards (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["listVendorScorecards"];
         put?: never;
         post?: never;
@@ -18075,7 +19079,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/{key}/run": {
     "/document-review/compare": {
         parameters: {
             query?: never;
@@ -18086,11 +19089,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Run a ready report (0.15.598)
-         * @description 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+         * Compare document versions / redline (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
-        post: operations["runReport"];
-        /** Compare document versions / redline (GAP2-08) */
         post: operations["compareDocumentVersions"];
         delete?: never;
         options?: never;
@@ -18098,7 +19099,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/{key}/pdf": {
     "/document-review/stamps": {
         parameters: {
             query?: never;
@@ -18109,11 +19109,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A ready report as an A4 PDF (0.15.599)
-         * @description 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+         * Add a multi-reviewer document stamp (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
-        post: operations["getReportPdf"];
-        /** Add a multi-reviewer document stamp (GAP2-08) */
         post: operations["stampDocumentReview"];
         delete?: never;
         options?: never;
@@ -18121,7 +19119,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/{key}/send": {
     "/document-review/files/{file_id}/stamps": {
         parameters: {
             query?: never;
@@ -18129,7 +19126,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List document review stamps for a file (GAP2-08) */
+        /**
+         * List document review stamps for a file (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["listDocumentReviewStamps"];
         put?: never;
         post?: never;
@@ -18149,11 +19149,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a report to system users by email (0.15.601)
-         * @description 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         * Save a structured incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
-        post: operations["sendReport"];
-        /** Save a structured incident investigation (GAP2-09) */
         post: operations["saveIncidentInvestigation"];
         delete?: never;
         options?: never;
@@ -18170,7 +19168,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save an incident CAPA action (GAP2-09) */
+        /**
+         * Save an incident CAPA action (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["saveIncidentCapa"];
         delete?: never;
         options?: never;
@@ -18187,7 +19188,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close an incident investigation (GAP2-09) */
+        /**
+         * Close an incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["closeIncidentInvestigation"];
         delete?: never;
         options?: never;
@@ -18202,7 +19206,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Incident safety indicators (GAP2-09) */
+        /**
+         * Incident safety indicators (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["getIncidentSafetyIndicators"];
         put?: never;
         post?: never;
@@ -18236,7 +19243,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/{key}/send-contacts": {
     "/mailbox/account": {
         parameters: {
             query?: never;
@@ -18275,10 +19281,6 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a text notice of a report to saved company contacts (0.15.854)
-         * @description 0.15.854. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
-         */
-        post: operations["sendReportToContacts"];
          * Fetch new mail from the provider now (on demand)
          * @description 0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
          */
@@ -18289,7 +19291,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/deliveries": {
     "/mailbox/messages": {
         parameters: {
             query?: never;
@@ -18298,10 +19299,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The delivery log (0.15.601)
-         * @description 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
-         */
-        get: operations["listReportDeliveries"];
          * The caller's stored mail (list, newest first)
          * @description 0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
          */
@@ -18314,7 +19311,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/deliveries/{id}/snapshot": {
     "/mailbox/messages/{id}": {
         parameters: {
             query?: never;
@@ -18323,10 +19319,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The saved figures of a delivery (0.15.601)
-         * @description 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
-         */
-        get: operations["getReportSnapshot"];
          * One stored message with its sanitized body
          * @description 0.15.2200 (migration 2200). The full row of one message of the caller: text body and the sanitized HTML body (Library allow-list), plus the attachment descriptors (bytes in the document store, same scan pipeline). A message of someone else is a 404.
          */
@@ -18339,7 +19331,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/schedules": {
     "/mailbox/messages/{id}/read": {
         parameters: {
             query?: never;
@@ -18347,17 +19338,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Report schedules (0.15.602)
-         * @description 0.15.602. The caller's own live schedules, with the state of the unattended switch.
-         */
-        get: operations["listReportSchedules"];
-        /**
-         * Create or change a report schedule (0.15.602)
-         * @description 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
-         */
-        put: operations["saveReportSchedule"];
-        post?: never;
         get?: never;
         put?: never;
         /**
@@ -18391,7 +19371,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/schedules/{id}": {
     "/mailbox/sync-log": {
         parameters: {
             query?: never;
@@ -18399,14 +19378,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove (hide) a report schedule (0.15.602)
-         * @description 0.15.602. The row stays, hidden.
-         */
-        delete: operations["removeReportSchedule"];
         /**
          * The caller's own sync and send log
          * @description 0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
@@ -18444,7 +19415,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/reports": {
     "/mailbox/shared/{id}/items": {
         parameters: {
             query?: never;
@@ -18453,16 +19423,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Report Center settings (0.15.603)
-         * @description 0.15.603. Any signed-in user reads it. The response carries an ETag.
-         */
-        get: operations["getReportsSettings"];
-        /**
-         * Change the Report Center settings (0.15.603)
-         * @description 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
-         */
-        put: operations["setReportsSettings"];
-        post?: never;
          * The queue items of one shared inbox
          * @description 0.15.2200 (migration 2200). The items of one shared inbox the caller belongs to; `state` (`open`, `claimed`, `done`) narrows the list.
          */
@@ -18479,7 +19439,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/reports/company-contacts": {
     "/mailbox/shared/items/{id}/claim": {
         parameters: {
             query?: never;
@@ -18487,17 +19446,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The switch "send to company contacts" (0.15.854)
-         * @description 0.15.854. Any signed-in user reads it. OFF by default. The response carries an ETag.
-         */
-        get: operations["getReportsCompanyContacts"];
-        /**
-         * Switch sending to company contacts ON or OFF (0.15.854)
-         * @description 0.15.854. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
-         */
-        put: operations["setReportsCompanyContacts"];
-        post?: never;
         get?: never;
         put?: never;
         /**
@@ -18672,7 +19620,6 @@ export interface components {
             from: string;
             body_text: string;
         };
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -19039,72 +19986,6 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: {
-        /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
-        WikiBlock: {
-            /** @enum {string} */
-            type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
-            text?: string;
-            items?: string[];
-            done?: boolean[];
-        };
-        WikiPage: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            parent_id: string | null;
-            team: string;
-            title: string;
-            slug: string;
-            body: components["schemas"]["WikiBlock"][];
-            body_text: string;
-            owner: null | {
-                /** Format: uuid */
-                id?: string;
-                display_name?: string;
-            };
-            /** Format: date-time */
-            last_verified_at: string | null;
-            /** Format: uuid */
-            verified_by: string | null;
-            reverify_days: number;
-            /** @enum {string} */
-            verification_state: "verified" | "due_soon" | "overdue" | "unverified";
-            /** Format: date-time */
-            due_at: string;
-            /** @description The ETag value. */
-            version: number;
-            /** Format: uuid */
-            created_by: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            /** @description The linked sites the caller may see (0.15.8066). */
-            sites: components["schemas"]["WikiSiteRef"][];
-            /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
-            history?: components["schemas"]["WikiHistoryRow"][];
-        };
-        WikiSiteRef: {
-            /** Format: uuid */
-            id: string;
-            site_code: string;
-            name: string;
-        };
-        WikiHistoryRow: {
-            version: number;
-            title: string;
-            /** Format: uuid */
-            changed_by: string | null;
-            /** Format: date-time */
-            changed_at: string;
-        };
-        /** @description The setting `wiki.pages` (0.15.8066). */
-        WikiPagesSettings: {
-            enabled: boolean;
-            max_body: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: null | {
                 /** Format: uuid */
                 id?: string;
                 display_name?: string;
@@ -19178,6 +20059,77 @@ export interface components {
                     value: number;
                 }[];
             };
+        };
+        /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
+        WikiBlock: {
+            /** @enum {string} */
+            type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
+            text?: string;
+            items?: string[];
+            done?: boolean[];
+        };
+        WikiPage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            team: string;
+            title: string;
+            slug: string;
+            body: components["schemas"]["WikiBlock"][];
+            body_text: string;
+            owner: null | {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            };
+            /** Format: date-time */
+            last_verified_at: string | null;
+            /** Format: uuid */
+            verified_by: string | null;
+            reverify_days: number;
+            /** @enum {string} */
+            verification_state: "verified" | "due_soon" | "overdue" | "unverified";
+            /** Format: date-time */
+            due_at: string;
+            /** @description The ETag value. */
+            version: number;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The linked sites the caller may see (0.15.8066). */
+            sites: components["schemas"]["WikiSiteRef"][];
+            /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
+            history?: components["schemas"]["WikiHistoryRow"][];
+        };
+        WikiSiteRef: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+        };
+        WikiHistoryRow: {
+            version: number;
+            title: string;
+            /** Format: uuid */
+            changed_by: string | null;
+            /** Format: date-time */
+            changed_at: string;
+        };
+        /** @description The setting `wiki.pages` (0.15.8066). */
+        WikiPagesSettings: {
+            enabled: boolean;
+            max_body: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: null | {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+                employee_id?: string | null;
             };
             /** @description The ETag value. */
             version: number;
@@ -19636,11 +20588,17 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
         };
-        /** @description The fields of a form template (the multipart upload of `POST /library/form-templates` sends them as text, with the HTML as the file). */
+        /** @description The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text). */
         LibraryFormTemplateInput: {
+            /**
+             * Format: binary
+             * @description The HTML template (.html, UTF-8, 3 MB at most).
+             */
+            file: string;
+            reason: string;
             code: string;
             name_en: string;
-            name_ar?: string | null;
+            name_ar?: string;
             /** @description The Document Library type the form produces. */
             doc_code: string;
             /** @description The task that triggers the document: it is due when this task opens. */
@@ -19652,11 +20610,8 @@ export interface components {
              * @enum {string}
              */
             numbering_reset: "never" | "yearly";
-            html: string;
-            /** @description Extra placeholders `fields.<name>`: name to a data path such as `site.tower_owner`. */
-            bindings?: {
-                [key: string]: string;
-            };
+            /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
+            bindings?: string;
         };
         LibraryFormTemplate: {
             /** Format: uuid */
@@ -20250,7 +21205,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.aljeel.internal/problems/note_required
+             * @example https://pmis.sham.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -20323,7 +21278,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -20350,16 +21305,6 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
-        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
-        UiCpm: {
-            enabled?: boolean;
-            show_float?: boolean;
-            near_days?: number;
-            /** @enum {string} */
-            deadline?: "baseline" | "none";
-            deadline_offset_days?: number;
-            min_duration_days?: number;
-        };
         /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         UiTriage: {
             /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
@@ -20377,14 +21322,37 @@ export interface components {
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
         };
-        /** @description GAP2-07: the contractor watchlist (Settings > Screens > Interface). */
+        /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
         UiContractorWatch: {
             enabled?: boolean;
+            /** @description Flag companies with documents that expire soon. */
             include_expiring?: boolean;
+            /** @description Flag companies with missing documents. */
             include_missing?: boolean;
+            /** @description A company score below this is flagged (0 turns it off). */
             min_score?: number;
+            /** @description Late tasks at or above this are flagged (0 turns it off). */
             min_late_tasks?: number;
+            /** @description Also list companies with no flag. */
             show_ok?: boolean;
+        };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            /** @description Compute float and mark near critical stages (default true). */
+            enabled?: boolean;
+            /** @description Show the float in days on each open stage (default true). */
+            show_float?: boolean;
+            /** @description A stage with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /**
+             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
+             * @enum {string}
+             */
+            deadline?: "baseline" | "none";
+            /** @description Days added to the baseline finish (default 0). */
+            deadline_offset_days?: number;
+            /** @description No stage counts as shorter than this many days (default 0). */
+            min_duration_days?: number;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -21829,6 +22797,10 @@ export interface components {
             capture_date?: string | null;
             /** @description A photo without an EXIF date: accepted and flagged for the reviewer. */
             unknown_capture_date?: boolean;
+            /** @description MB-02: the stamp of the in-app camera stored with the photo, plus burned_in. */
+            stamp?: {
+                [key: string]: unknown;
+            };
             /**
              * Format: uuid
              * @description The file that replaced this version; null for the current version (and for a withdrawn file).
@@ -22807,6 +23779,64 @@ export interface components {
             inherited: boolean;
             note?: string | null;
         };
+        SlaE2eBound: {
+            /** @enum {string} */
+            sla_code: "E2E-B1" | "E2E-B2" | "E2E-B3";
+            name_en: string;
+            from_to: string;
+            applies_when: string;
+            min_working_days: number;
+            max_working_days: number;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        /** @description 0.15.5080 (D40). The three fixed end-to-end CW bounds, in working days. */
+        SlaE2eBounds: {
+            version: number;
+            items: components["schemas"]["SlaE2eBound"][];
+        };
+        SlaE2eBoundsInput: {
+            reason: components["schemas"]["Reason"];
+            /** @description All three codes exactly once. Errors: `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`. */
+            items: {
+                /** @enum {string} */
+                sla_code: "E2E-B1" | "E2E-B2" | "E2E-B3";
+                min_working_days: number;
+                max_working_days: number;
+            }[];
+        };
+        /** @description 0.15.5080 (D40). The end-to-end CW evaluation of one site. */
+        SlaE2eSite: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * @description E2E-B1 for adaption only; E2E-B2 / E2E-B3 for a tower by the Master O value RT / GF; null when none applies.
+             * @enum {string|null}
+             */
+            code: "E2E-B1" | "E2E-B2" | "E2E-B3" | null;
+            applies: boolean;
+            /**
+             * Format: date
+             * @description The PR date (task B1) when the CW is outsourced, else the PO / WO date (task B2).
+             */
+            start_date: string | null;
+            /** @enum {string|null} */
+            start_source: "pr_date" | "po_wo_date" | null;
+            /**
+             * Format: date
+             * @description The CW PAC (task B13), once approved.
+             */
+            end_date: string | null;
+            complete: boolean;
+            /** @description Working days from the start (start day not counted) to the PAC, or to today while it is open. Null while the start date is missing. */
+            elapsed_wd: number | null;
+            min_working_days: number | null;
+            max_working_days: number | null;
+            /** @enum {string} */
+            colour: "none" | "green" | "amber" | "red";
+            /** @description Always false: no B-5 bound is added for a site with an analysis (D40). */
+            b5_bound_added: boolean;
+        };
         ScenarioRule: {
             /** Format: uuid */
             id?: string;
@@ -23725,7 +24755,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Aljeel employee sees the field (default). */
+            /** @description true = every signed-in Sham employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -24389,7 +25419,7 @@ export interface components {
             field?: string | null;
             /** @description The value of the file (the cached value of a formula cell). */
             master_value?: string | null;
-            pmis_value?: string | null;
+            sham_value?: string | null;
             /** @enum {string} */
             kind: "diff" | "missing_in_pmis" | "missing_in_master" | "exception";
             /** @description `value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`. */
@@ -24733,7 +25763,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -26123,7 +27153,7 @@ export interface components {
             next_year: number;
             /** @description Drives the empty-table banner. */
             next_year_table_empty: boolean;
-            /** @description 0.12.0 (Q4). True until the official Libyan calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed. */
+            /** @description 0.12.0 (Q4). True until the official national calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed. */
             official_calendar_pending?: boolean;
             /** @description 0.12.0 (D4b). Tentative dates count as holidays now; the affected due dates carry a "tentative date" badge. */
             tentative_counted?: boolean;
@@ -27036,6 +28066,12 @@ export interface components {
             is_current?: boolean;
             /** @description 0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state. */
             historical_direct_approved?: boolean;
+            /** @description 0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller. */
+            recurrence_of?: {
+                /** Format: uuid */
+                id: string;
+                state: string;
+            };
             /** @description Q43: the task this record is the source of (set at the first submission). Review and approval then follow the task's Matrix row, and the final approval fills the task's date and approves it. */
             task?: {
                 /** Format: uuid */
@@ -27640,7 +28676,7 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
-        /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
+        /** @description 0.15.935. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
             default: boolean;
@@ -28532,6 +29568,24 @@ export interface components {
             block_public_sharing: boolean;
             disable_export: boolean;
         };
+        /** @description 0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901). */
+        EmailInSettings: {
+            /** @description false until a System Admin turns it on. */
+            enabled: boolean;
+            /** @description Whether a shared token is set (the token itself is never returned). */
+            has_token: boolean;
+            /** @description Senders that may stage mail: full addresses or @domain entries. */
+            allowlist: string[];
+            /** @description SPF and DKIM must both pass (default true). */
+            require_auth_results: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
         SigninBlock: {
             /** @description True while new local sign-ins are paused for everyone except a System Admin. */
             enabled: boolean;
@@ -28589,6 +29643,78 @@ export interface components {
             version: number;
             /** @description A System Admin only. */
             can_edit: boolean;
+        };
+        EmailInSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            /** @description null keeps the token in force; a value replaces it (16+ characters while enabled). */
+            token?: string | null;
+            /** @description Full addresses or @domain entries. */
+            allowlist: string[];
+            require_auth_results: boolean;
+        };
+        /** @description 0.15.901. The inbound-mail drafts for review (migration 0901). */
+        EmailInDrafts: {
+            pending_count: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                received_at: string;
+                message_id?: string | null;
+                from: string;
+                to: string;
+                subject: string;
+                body: string;
+                /** @description The SPF result the gateway saw (pass while required). */
+                spf?: string | null;
+                /** @description The DKIM result the gateway saw (pass while required). */
+                dkim?: string | null;
+                /** @enum {string} */
+                status: "pending" | "converted" | "discarded";
+                review?: null | {
+                    /** Format: date-time */
+                    at: string;
+                    by?: components["schemas"]["UserRef"] | null;
+                    note?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The issue created from this draft.
+                     */
+                    record_id?: string | null;
+                };
+            }[];
+        };
+        /** @description 0.15.901. One inbound-mail review decision (migration 0901). */
+        EmailInReview: {
+            /** @enum {string} */
+            action: "converted" | "discarded";
+            note: string;
+            /**
+             * Format: uuid
+             * @description With `converted`: the issue created through the ordinary new-record form.
+             */
+            record_id?: string | null;
+        };
+        /** @description 0.15.901. One message of the mail gateway (migration 0901). */
+        EmailInReceive: {
+            token: string;
+            /** @description The Message-ID; a repeat answers the existing draft. */
+            message_id?: string | null;
+            from: string;
+            to: string;
+            subject?: string | null;
+            body?: string | null;
+            /** @description The SPF result (pass while required). */
+            spf?: string | null;
+            /** @description The DKIM result (pass while required). */
+            dkim?: string | null;
+        };
+        /** @description 0.15.901. The staged draft (migration 0901). */
+        EmailInReceived: {
+            /** Format: uuid */
+            id: string;
+            /** @description true when the Message-ID was already staged. */
+            dedup: boolean;
         };
         ViewLogSettingsInput: components["schemas"]["WithReason"] & {
             entity_types: ("staff" | "site" | "audit")[];
@@ -28774,6 +29900,40 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
+        MeetingCarryOver: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+        };
+        MeetingCarryState: {
+            enabled: boolean;
+            can_carry: boolean;
+            previous: {
+                /** Format: uuid */
+                id: string;
+                title: string | null;
+                /** Format: date */
+                meeting_date: string | null;
+            } | null;
+            open_count: number;
+            carried_count: number;
+            carried_to: {
+                row: number;
+                /** Format: uuid */
+                record_id: string;
+                title: string | null;
+                /** Format: date */
+                meeting_date: string | null;
+            }[];
+        };
+        MeetingCarryResult: {
+            carried: number;
+            skipped: number;
+            /** Format: uuid */
+            previous_entity_id: string | null;
+        };
         FileLimitsInput: {
             company_file_max_mb: number;
             media_export_max_items: number;
@@ -28807,11 +29967,11 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
             /** @enum {string} */
             group: "sessions" | "rows" | "exports" | "media";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch";
             default: number;
             min: number;
             max: number;
@@ -29514,6 +30674,121 @@ export interface components {
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
         };
+        MarketplaceApprovals: {
+            /** @description 0.15.5073. Days an open request stays open before it expires. */
+            request_ttl_days: number;
+            /** @description 0.15.5073. Approvers are told when a request arrives. */
+            alerts: boolean;
+            /** @description 0.15.5073. How long request records are kept (informational: records are never deleted). */
+            retention_days: number;
+            /** @description 0.15.5073. The If-Match counter. */
+            version: number;
+        };
+        MarketplaceApprovalsInput: components["schemas"]["WithReason"] & {
+            request_ttl_days: number;
+            alerts: boolean;
+            retention_days: number;
+        };
+        MarketplaceRequestInput: {
+            /** @description 0.15.5073. A catalogue key such as switch:weather. */
+            card_key: string;
+            /** @enum {string} */
+            action: "install" | "remove" | "suspend" | "resume" | "rollback";
+            note?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.5073. Required for a rollback: the release to return to.
+             */
+            release_id?: string | null;
+        };
+        MarketplaceRequest: {
+            /** Format: uuid */
+            id: string;
+            card_key: string;
+            /** @enum {string} */
+            action: "install" | "remove" | "suspend" | "resume" | "rollback";
+            /** Format: uuid */
+            release_id: string | null;
+            /** Format: uuid */
+            requested_by: string;
+            requester_name: string;
+            note: string | null;
+            /** @enum {string} */
+            status: "open" | "approved" | "declined" | "withdrawn" | "expired" | "applied";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            decided_by: string | null;
+            decider_name: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decision_reason: string | null;
+            /** Format: uuid */
+            applied_by: string | null;
+            applier_name: string | null;
+            /** Format: date-time */
+            applied_at: string | null;
+            row_version: number;
+        };
+        MarketplaceRequestResult: {
+            /** Format: uuid */
+            id: string;
+            status?: string;
+            enabled?: boolean;
+            row_version: number;
+        } & {
+            [key: string]: unknown;
+        };
+        MarketplaceReleaseInput: components["schemas"]["WithReason"] & {
+            card_key: string;
+            version: string;
+            /** @description 0.15.5073. The release fingerprint (a content hash). */
+            fingerprint?: string | null;
+            compat_min?: string | null;
+            compat_max?: string | null;
+            changelog_en?: string | null;
+            changelog_ar?: string | null;
+            /** @enum {string} */
+            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
+            scan_result?: string | null;
+            /** Format: date-time */
+            scanned_at?: string | null;
+            depends_on?: string[] | null;
+            conflicts?: string[] | null;
+            /** @description 0.15.5073. Settings keys and values a rollback to this release restores (update only). */
+            settings_snapshot?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        MarketplaceRelease: {
+            /** Format: uuid */
+            id: string;
+            card_key: string;
+            version: string;
+            fingerprint: string | null;
+            compat_min: string | null;
+            compat_max: string | null;
+            changelog_en: string | null;
+            changelog_ar: string | null;
+            /** @enum {string} */
+            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
+            scan_result: string | null;
+            /** Format: date-time */
+            scanned_at: string | null;
+            depends_on: string[];
+            conflicts: string[];
+            enabled: boolean;
+            released_by_name: string | null;
+            /** Format: date-time */
+            released_at: string;
+            row_version: number;
+            /** @description 0.15.5073. The live compatibility check passes. */
+            compatible: boolean;
+            /** @description 0.15.5073. Why the check fails or is unverified; empty when compatible. */
+            compat_reasons: string[];
+        };
         /** @description 0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on. */
         OutboundOverview: {
             enabled: boolean;
@@ -29714,9 +30989,17 @@ export interface components {
         SiteComplexityWeightingInput: {
             /** @description True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour. */
             enabled: boolean;
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). Left out on a save: the current bound stays. */
+            min_coefficient?: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). Left out on a save: the current bound stays. */
+            max_coefficient?: number;
         };
         /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
         SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). */
+            min_coefficient: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). */
+            max_coefficient: number;
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
@@ -29819,30 +31102,23 @@ export interface components {
                 days: components["schemas"]["WeatherDay"][];
             }[];
         };
+        /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
         ResolvedSetting: {
-            /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
             key: string;
             found: boolean;
-            value?: unknown;
+            value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
         };
-        ScopedSettingDeleteInput: {
-            reason: string;
-            key: string;
-            scope: "system" | "project" | "user" | "device";
-            project?: string;
-            user?: string;
-            device?: string;
-        };
-        ScopedSettingDeleteResult: {
-            key: string;
-            scope: "system" | "project" | "user" | "device";
-            deleted: boolean;
+        /** @description 0.15.9152 (P-18). The rows of one settings list. */
+        ScopedSettingsList: {
+            /** @enum {string} */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
         };
         ScopedSettingItem: {
             key: string;
-            value?: unknown;
+            value: unknown;
             scope_project?: string | null;
             /** Format: uuid */
             scope_user?: string | null;
@@ -29855,21 +31131,35 @@ export interface components {
         ScopedSettingSaveInput: {
             reason: string;
             key: string;
+            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
             project?: string;
+            /** Format: uuid */
             user?: string;
             device?: string;
-            value?: unknown;
+            value: unknown;
         };
         ScopedSettingSaveResult: {
             key: string;
+            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
-            value?: unknown;
+            value: unknown;
         };
-        ScopedSettingsList: {
-            /** @description 0.15.9152 (P-18). The rows of one settings list. */
-            scope: "system" | "global" | "project" | "user" | "device";
-            items: components["schemas"]["ScopedSettingItem"][];
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            /** Format: uuid */
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
         };
         SystemValuesInput: {
             values: {
@@ -30077,6 +31367,41 @@ export interface components {
             link_field: string | null;
             /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it). */
             site_fallback?: boolean;
+        };
+        ReadyNotifyRule: {
+            key: string;
+            enabled: boolean;
+            /** @description The register whose approved record sends the notice. */
+            source_register: string;
+            /** @description Optional condition: the source record is only matched when this field equals this text. null = every approved record of the source register. */
+            when: {
+                field: string;
+                equals: string;
+            } | null;
+            /** @description Another register; its entry holders (Matrix) are told. */
+            target_register: string;
+            /** @enum {string} */
+            message_key: "hlc_ready" | "generic";
+        };
+        ReadyNotifyInput: {
+            rules: components["schemas"]["ReadyNotifyRule"][];
+        };
+        /** @description 0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off). */
+        ReadyNotify: components["schemas"]["ReadyNotifyInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                }[];
+            }[];
         };
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
@@ -30501,11 +31826,8 @@ export interface components {
              * @enum {string}
              */
             per?: "te_site" | "rf_sector" | "mw_half_link";
-            /**
-             * @description rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).
-             * @enum {string}
-             */
-            wl_vendor?: "Cambium" | "Intracom";
+            /** @description rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor). */
+            wl_vendor?: string;
             /** @description Items of one group are alternatives (for example the three router models); default the item code. */
             group?: string;
         } | null;
@@ -30732,8 +32054,7 @@ export interface components {
         RegionVendor: {
             region_id: components["schemas"]["RegionId"];
             region_name?: string;
-            /** @enum {string|null} */
-            wl_vendor: "Cambium" | "Intracom" | null;
+            wl_vendor: string | null;
             /** @description 0 = never set. */
             version: number;
         };
@@ -31058,6 +32379,10 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            stamp?: {
+                [key: string]: unknown;
+            } | null;
             distance_m?: number | null;
             /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
@@ -33082,7 +34407,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Aljeel CW). */
+            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
@@ -34533,369 +35858,207 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    claimMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Claimed (no body). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    connectMailAccount: {
+    getExternalIntegrations: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailConnectInput"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The saved mailbox. */
+            /** @description The integrations. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailAccount"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
         };
     };
-    disconnectMailAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Disconnected. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    doneMailSharedItem: {
+    saveExternalIntegration: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    note: string;
+                    enabled: boolean;
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    clear_secret?: boolean;
+                    reason: string;
                 };
             };
         };
         responses: {
-            /** @description Done (no body). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMailAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The mailbox, or null. */
+            /** @description Saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailAccount"] | null;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getMailMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The message, or null. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailMessage"] | null;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getMailMessages: {
-        parameters: {
-            query?: {
-                folder?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The messages. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailMessageRow"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getMailModule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switch. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailModule"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getMailSharedInboxes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The inboxes. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSharedInbox"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getMailSharedItems: {
-        parameters: {
-            query?: {
-                state?: "open" | "claimed" | "done";
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The items. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSharedItem"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getMailSyncLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The log rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSyncLogRow"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    markMailMessageRead: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    read: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Marked. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailSharedPostInput"];
-            };
-        };
-        responses: {
-            /** @description Posted. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
-    saveMailSharedInbox: {
+    listExternalSyncLinks: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailSharedInboxInput"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The inboxes after the change. */
+            /** @description The links. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailSharedInbox"][];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveExternalSyncLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity_type: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id: string;
+                    external_id: string;
+                    external_key?: string;
+                    /** @enum {string} */
+                    direction?: "two_way" | "inbound" | "outbound";
+                    local_version?: string;
+                    external_version?: string;
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
-    sendMailMessage: {
+    pushExternalSyncLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pushed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimListUsers: {
+        parameters: {
+            query?: {
+                filter?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The users. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimCreateUser: {
         parameters: {
             query?: never;
             header?: never;
@@ -34904,9 +36067,151 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MailSendInput"];
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
+        responses: {
+            /** @description The user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimListGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listEsignEnvelopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The envelopes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    document_ref: string;
+                    record_register?: string;
+                    /** Format: uuid */
+                    record_id?: string;
+                    signers: {
+                        name: string;
+                        /** Format: email */
+                        email: string;
+                        role?: string;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Sent. */
             200: {
@@ -34915,49 +36220,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        sent: boolean;
+                        [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
+            404: components["responses"]["NotFound"];
         };
     };
-    setMailModule: {
+    esignCallback: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
+            header?: {
+                "X-Signature"?: string;
             };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MailModuleInput"];
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
-            /** @description The new switch state. */
+            /** @description Processed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailModule"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
-    syncMailAccount: {
+    syncWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Signature"?: string;
+                "X-Delivery-Id"?: string;
+            };
+            path: {
+                kind: "erp" | "jira";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReleases: {
         parameters: {
             query?: never;
             header?: never;
@@ -34966,18 +36303,157 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The sync outcome. */
+            /** @description The releases. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailSyncResult"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    version_label: string;
+                    /** @enum {string} */
+                    status?: "planned" | "in_progress" | "released" | "archived";
+                    target_date?: string;
+                    notes?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReleaseHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hub. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    version_label: string;
+                    /** @enum {string} */
+                    status?: "planned" | "in_progress" | "released" | "archived";
+                    target_date?: string;
+                    notes?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReleaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    item_type: "task" | "record" | "site" | "manual";
+                    item_ref: string;
+                    title?: string;
+                    /** @enum {string} */
+                    status?: "included" | "done" | "deferred" | "removed";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -35625,84 +37101,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    getImportsMerge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setImportsMerge: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportsMergeInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getSiteMergeLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The latest 50 merges. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteMergeLog"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     linkEmployeeId: {
@@ -39382,6 +40780,163 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    scimGetUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    scimReplaceUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimDeactivateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    scimPatchUser: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Bearer value of the configured SCIM secret. */
+                Authorization: string;
+            };
+            path: {
+                /** @description The SCIM user id (the external id the provider holds). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": {
+                    /**
+                     * @example [
+                     *       "urn:ietf:params:scim:api:messages:2.0:PatchOp"
+                     *     ]
+                     */
+                    schemas?: string[];
+                    Operations: {
+                        /** @example replace */
+                        op: string;
+                        /** @example active */
+                        path?: string;
+                        /** @description The new value; for `active` a boolean, for `emails` a list of `{ value, primary }`. */
+                        value?: unknown;
+                    }[];
+                };
+                "application/json": {
+                    Operations: {
+                        op: string;
+                        path?: string;
+                        value?: unknown;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The SCIM user after the patch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": {
+                        schemas?: string[];
+                        id?: string;
+                        externalId?: string;
+                        userName?: string;
+                        displayName?: string;
+                        active?: boolean;
+                        emails?: {
+                            value?: string;
+                            primary?: boolean;
+                        }[];
+                        meta?: {
+                            /** @example User */
+                            resourceType?: string;
+                            /** Format: date-time */
+                            created?: string;
+                            /** Format: date-time */
+                            lastModified?: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     globalSearch: {
         parameters: {
             query: {
@@ -40061,6 +41616,31 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteSlaE2e: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The evaluation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eSite"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     proposeSiteChange: {
         parameters: {
             query?: never;
@@ -40637,6 +42217,8 @@ export interface operations {
                      * @description Set to upload a new version of an existing file.
                      */
                     replaces_file_group_id?: string;
+                    /** @description MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload). */
+                    stamp?: string;
                 };
             };
         };
@@ -40723,6 +42305,8 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /** @description MB-02: JSON of the photo stamp, stored with the photo and drawn on the image. */
+                    stamp?: string;
                     /** Format: uuid */
                     site_id: string;
                     region_id: number;
@@ -40814,6 +42398,8 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /** @description MB-02: JSON of the photo stamp, stored with the photo and drawn on the image. */
+                    stamp?: string;
                     /** Format: uuid */
                     site_id: string;
                     /** Format: uuid */
@@ -44061,6 +45647,84 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getImportsMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getLinkFills: {
         parameters: {
             query?: never;
@@ -46750,6 +48414,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSlaE2eBounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bounds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eBounds"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSlaE2eBounds: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaE2eBoundsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eBounds"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -51140,6 +52860,152 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    receiveEmailIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInReceive"];
+            };
+        };
+        responses: {
+            /** @description The draft (or the existing one on a repeat Message-ID). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInReceived"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getEmailInSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setEmailInSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getEmailInDrafts: {
+        parameters: {
+            query?: {
+                status?: "pending" | "converted" | "discarded";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The drafts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInDrafts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reviewEmailInDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInReview"];
+            };
+        };
+        responses: {
+            /** @description Reviewed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "converted" | "discarded";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSecurityLocks: {
         parameters: {
             query?: never;
@@ -52252,6 +54118,118 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMeetingCarryOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryOver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMeetingCarryOver: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryOver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMeetingCarryState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    carryMeetingActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Carried. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -54109,6 +56087,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getReadyNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyNotify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setReadyNotify: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["ReadyNotifyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyNotify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getDashboardSettings: {
         parameters: {
             query?: never;
@@ -55025,6 +57059,312 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getMarketplaceApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceApprovals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putMarketplaceApprovals: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceApprovalsInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceApprovals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listMarketplaceRequests: {
+        parameters: {
+            query?: {
+                status?: "open" | "approved" | "declined" | "withdrawn" | "expired" | "applied";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The request id. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    applyMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listMarketplaceReleases: {
+        parameters: {
+            query?: {
+                card?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRelease"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordMarketplaceRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceReleaseInput"];
+            };
+        };
+        responses: {
+            /** @description The release id. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMarketplaceReleaseEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     setOutboundEnabled: {
@@ -59771,30 +62111,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description The HTML template (.html, UTF-8, 3 MB at most).
-                     */
-                    file: string;
-                    reason: string;
-                    code: string;
-                    name_en: string;
-                    name_ar?: string;
-                    /** @description The Document Library type the form produces. */
-                    doc_code: string;
-                    /** @description The task that triggers the document: it is due when this task opens. */
-                    trigger_task_code: string;
-                    /** @example SSR-{YYYY}-{SEQ:4} */
-                    numbering_pattern: string;
-                    /**
-                     * @default yearly
-                     * @enum {string}
-                     */
-                    numbering_reset?: "never" | "yearly";
-                    /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
-                    bindings?: string;
-                };
+                "multipart/form-data": components["schemas"]["LibraryFormTemplateInput"];
             };
         };
         responses: {
@@ -60126,8 +62443,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
-                    /** @enum {string|null} */
-                    wl_vendor: "Cambium" | "Intracom" | null;
+                    wl_vendor: string | null;
                 };
             };
         };
@@ -62163,6 +64479,8 @@ export interface operations {
                     device_lat?: number;
                     device_lon?: number;
                     in_app_camera?: boolean;
+                    /** @description MB-02: JSON of the photo stamp (site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task). Stored with the photo and drawn on the bottom of the image. */
+                    stamp?: string;
                 };
             };
         };
@@ -67231,7 +69549,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67241,13 +69568,23 @@ export interface operations {
     setAdvancedOpsSettings: {
         parameters: {
             query?: never;
-            header: { "If-Match": components["parameters"]["IfMatch"] };
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": { config?: { [key: string]: unknown }; reason?: string; [key: string]: unknown };
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    reason?: string;
+                } & {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67258,13 +69595,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
     };
@@ -67277,7 +69623,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67287,7 +69635,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67304,7 +69654,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67314,7 +69666,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67331,7 +69685,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67341,7 +69697,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67358,7 +69716,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67368,7 +69728,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67385,7 +69747,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67395,7 +69759,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67412,7 +69778,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67422,7 +69790,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67432,7 +69802,10 @@ export interface operations {
     };
     listVendorScorecards: {
         parameters: {
-            query?: { party_id?: string; period?: string };
+            query?: {
+                party_id?: string;
+                period?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -67445,7 +69818,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67461,7 +69836,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67471,7 +69848,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67488,7 +69867,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67498,7 +69879,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67510,7 +69893,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { file_id: string };
+            path: {
+                file_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -67521,7 +69906,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67538,7 +69925,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67548,7 +69937,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67565,7 +69956,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67575,7 +69968,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67592,7 +69987,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67602,7 +69999,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67612,7 +70011,10 @@ export interface operations {
     };
     getIncidentSafetyIndicators: {
         parameters: {
-            query?: { from?: string; to?: string };
+            query?: {
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -67625,11 +70027,461 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getMailModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMailModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailModuleInput"];
+            };
+        };
+        responses: {
+            /** @description The new switch state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccount"] | null;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    connectMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailConnectInput"];
+            };
+        };
+        responses: {
+            /** @description The saved mailbox. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    disconnectMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    syncMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSyncResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailMessages: {
+        parameters: {
+            query?: {
+                folder?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMessageRow"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMailMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The message, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMessage"] | null;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    markMailMessageRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    read: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendMailMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSendInput"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailSyncLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSyncLogRow"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMailSharedInboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The inboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSharedInbox"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    saveMailSharedInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSharedInboxInput"];
+            };
+        };
+        responses: {
+            /** @description The inboxes after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSharedInbox"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailSharedItems: {
+        parameters: {
+            query?: {
+                state?: "open" | "claimed" | "done";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSharedItem"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    postMailSharedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSharedPostInput"];
+            };
+        };
+        responses: {
+            /** @description Posted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    claimMailSharedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Claimed (no body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    doneMailSharedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (no body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

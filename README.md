@@ -1,6 +1,6 @@
-# Sham PMIS
+# Telecom Site Delivery Workspace
 
-A full-stack workspace for managing telecom site delivery — towers, telecom equipment, and civil works — covering the complete lifecycle of a site from acquisition and design through construction, integration, acceptance, and handover.
+A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
 
 ## Overview
 
@@ -12,8 +12,8 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 The system models the standard telecom site-delivery pipeline:
 
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Design** — RF design and detailed design deliverables.
+- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Civil works (CW)** — foundations, towers, shelters, and site construction.
 - **Telecom equipment (TE)** — installation, integration, and on-air readiness.
 - **Power and utilities** — utility coordination and power-on evidence.
@@ -39,8 +39,6 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
-- **Report Center**: a library of ready reports (by region, company and period, with grouping, totals and an as-of stamp) that reads through the same grants as the register screens. Settings > Reports sets the header and logo, the formats per role, the row limit, hidden reports and the delivery log retention.
-- **Report notice to company contacts**: a text notice (no figures, no file) to the saved contacts of a company, by hand or from a schedule. Off by default; a System Admin switches it on in Settings > Data > Reports, with a reason.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
 - **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
@@ -116,7 +114,7 @@ Prerequisites: Node.js 24 and PostgreSQL 16.
 # API (from the repository root)
 cd pmis/apps/api && npm ci
 export TEST_PG_ADMIN_URL=postgresql://postgres:<password>@127.0.0.1:5432/postgres
-export TEST_PG_APP_PASSWORD=<pmis_app-password>
+export TEST_PG_APP_PASSWORD=<sham_app-password>
 npm run typecheck && npm run lint && npm run build && npm test
 
 # Web (runs against an in-browser mock layer; no API needed)
