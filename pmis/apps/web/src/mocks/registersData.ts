@@ -301,6 +301,22 @@ export const acceptanceTests: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+
+// G-9 (migration 1134): Stakeholder Directory.
+export const stakeholderDirectory: RegisterDefinition = {
+  register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل الجهات', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('org_name', 'Organisation', 'الجهة', 'text', 'Party', { required: true, in_list: true }),
+    F('category', 'Category', 'الفئة', 'list', 'Party', { required: true, in_list: true, options: ['Electricity', 'Municipality', 'Security', 'Aviation', 'Regulator', 'Environment', 'Community', 'Other'] }),
+    F('contact_name', 'Contact Person', 'جهة الاتصال', 'text', 'Contact', { in_list: true }),
+    F('role_title', 'Role', 'الوظيفة', 'text', 'Contact'),
+    F('phone', 'Phone', 'الهاتف', 'text', 'Contact', { in_list: true }),
+    F('email', 'Email', 'البريد', 'text', 'Contact'),
+    F('region_note', 'Region / Area', 'المنطقة', 'text', 'Contact', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -353,6 +369,25 @@ export const invoices: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// Migration 0551 (C6): Site Contacts, the people a site depends on; linked to the acquisition, permit, GECOL and HLC records of the site.
+export const siteContacts: RegisterDefinition = {
+  register_key: 'site_contacts', name_en: 'Site Contacts', name_ar: 'جهات اتصال المواقع', module_key: 'site_contacts', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('contact_name', 'Contact name', 'اسم جهة الاتصال', 'text', 'Contact', { required: true, in_list: true }),
+    F('contact_role', 'Role', 'الدور', 'list', 'Contact', { required: true, in_list: true, options: ['Landlord', 'Municipality', 'Security', 'GECOL', 'HLC', 'Contractor', 'Access', 'Other'] }),
+    F('organization', 'Organization', 'الجهة', 'text', 'Contact', { in_list: true }),
+    F('phone', 'Phone', 'الهاتف', 'text', 'Contact', { in_list: true }),
+    F('phone_alt', 'Second phone', 'هاتف ثانٍ', 'text', 'Contact'),
+    F('email', 'E-mail', 'البريد الإلكتروني', 'text', 'Contact', { in_list: true }),
+    F('acquisition_record_id', 'Acquisition record', 'سجل الاستحواذ', 'text', 'Links'),
+    F('permit_record_id', 'Permit record', 'سجل التصريح', 'text', 'Links'),
+    F('gecol_record_id', 'GECOL record', 'سجل GECOL', 'text', 'Links'),
+    F('hlc_record_id', 'HLC record', 'سجل HLC', 'text', 'Links'),
+    F('access_note', 'Access note', 'ملاحظة الدخول', 'text', 'Remark'),
+    F('valid_to', 'Valid to', 'صالح حتى', 'date', 'Remark', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 export const REGISTER_DEFS: RegisterDefinition[] = [
   procurement, contractors, gecol, hlc, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
@@ -360,6 +395,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, stakeholderDirectory, invoices, deliverables, toolsEquipment, siteContacts,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -378,12 +414,14 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   lessons_learned: 'TPL-LESSONS-LEARNED',
   invoices: 'TPL-INVOICES',
   deliverables: 'TPL-DELIVERABLES',
+  site_contacts: 'TPL-SITE-CONTACTS',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
   tenders: 'TPL-TENDERS',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
+  stakeholder_directory: 'TPL-STAKEHOLDER-DIRECTORY',
 };
 
 export type MockRecord = {
