@@ -364,9 +364,6 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Inbox triage (0945, UX-2).** No new table and no new link: the section `triage` {keys, later, group} of the setting `ui.features` sets the Inbox keys, the Later preset and the default grouping; Done calls `POST /notifications/{id}/read` and Later `POST /notifications/{id}/snooze`, both unchanged.
 **My Work bulk actions (UX-2).** No new table or link: ticked tasks call `POST /tasks/{id}/{claim|release|start|submit}`, `PATCH /tasks/{id}` and `POST /tasks/reassign` one by one; the confirmation limit is `ui.features` triage.bulk_confirm.
-**On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
-
-
 **Acceptance tests follow-ups (Settings > Registers > Acceptance tests, migration 1421).** No table, column, endpoint, grant or trigger. `ui.features.acceptance` holds three switches, off by default. A failed `acceptance_tests` record opens a snag through `qc_raise_snag` (rights of the saving person) and stores its id in `snag_record_id` (link to the Quality snag). `gate_eval` reads `register_records` of `acceptance_tests` (site, approved, current, result Pass) for the gates in `gate_codes`. The contractor performance report reads the same records through `contractor_record_id` (the contractors register entity, which is `external_parties.id`) and adds `acceptance` to each item.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
