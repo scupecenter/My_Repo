@@ -4,7 +4,7 @@ import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -406,6 +406,30 @@ export function useSetConnectPresenceSettings() {
   return useMutation<ConnectPresenceState, ApiError, { version: number; reason: string; value: ConnectPresence }>({
     mutationFn: ({ version, reason, value }) => api.put('/settings/connect-presence', { version, body: { reason, value } }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-presence-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-presence-features'] }); },
+  });
+}
+
+/** The link-previews switch, caps and lists (8074); while off, links render as plain links and nothing shows. */
+export const useLinkPreviewFeatures = (enabled = true) => useQuery({ queryKey: ['connect-link-previews-features'], enabled, queryFn: () => api.get<ConnectLinkPreviews>('/messages/link-previews/features'), staleTime: 30_000 });
+
+/** Settings > Connect > Link previews (8074). */
+export const useConnectLinkPreviewsSettings = (enabled = true) => useQuery({ queryKey: ['connect-link-previews-settings'], enabled, queryFn: () => api.get<ConnectLinkPreviewsState>('/settings/connect-link-previews'), staleTime: 30_000 });
+
+export function useSetConnectLinkPreviewsSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectLinkPreviewsState, ApiError, { version: number; reason: string; value: ConnectLinkPreviews }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-link-previews', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-link-previews-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-link-previews-features'] }); },
+  });
+}
+
+/** 8074: the sender removes a card from their message for everyone, or brings it back (hidden: false). The server answers the whole thread. */
+export function useHideLinkPreview(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { id: string; url_hash: string; hidden: boolean }>({
+    mutationFn: ({ id, url_hash, hidden }) => api.post(`/messages/${id}/link-previews/hide`, { body: { url_hash, hidden } }),
+    onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
+    onSettled: () => refreshLists(qc),
   });
 }
 

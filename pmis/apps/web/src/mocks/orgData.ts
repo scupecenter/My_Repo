@@ -97,6 +97,9 @@ export function initOrg() {
     meetingsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     meetings: [] as MockMeetingRow[], presence: {} as Record<string, { status: string; message: string | null; until: string | null; last_active?: string }>,
     presenceFeatures: undefined as Record<string, unknown> | undefined, presenceFeaturesVersion: undefined as number | undefined,
+    linkPreviewFeatures: undefined as Record<string, unknown> | undefined, linkPreviewFeaturesVersion: undefined as number | undefined,
+    linkPreviewFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    linkPreviewHides: {} as Record<string, string[]>, // 8074: message_id -> the url hashes the sender removed
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
 }

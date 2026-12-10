@@ -17,6 +17,7 @@ import { ConnectSearchSettings } from './ConnectSearchSettings';
 import { ConnectPinsSettings } from './ConnectPinsSettings';
 import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
 import { ConnectPresenceSettings } from './ConnectPresenceSettings';
+import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
 import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
@@ -379,6 +380,7 @@ export function SettingsRoutes() {
           <Route path="connect/pins" element={<ConnectPinsSettings />} />
           <Route path="connect/channel-threads" element={<ConnectChannelThreadsSettings />} />
           <Route path="connect/presence" element={<ConnectPresenceSettings />} />
+          <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />
           <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />

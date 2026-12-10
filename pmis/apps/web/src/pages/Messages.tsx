@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, Forward, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,9 @@ import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, usePresenceFeatures } from '@/api/msg';
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useHideLinkPreview, useLinkPreviewFeatures, usePresenceFeatures } from '@/api/msg';
+import { LinkPreviewCards } from '@/components/LinkPreviewCard';
+import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
 import { usePicker } from '@/api/admin';
@@ -361,6 +363,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   const react = useReactToMessage(threadId);
   const unreact = useRemoveReaction(threadId);
   const pinsFx = usePinsFeatures();
+  const lpFx = useLinkPreviewFeatures();
   const pin = usePinMessage(threadId);
   const [picking, setPicking] = useState(false);
   const own = m.author.id === meId;
@@ -430,6 +433,9 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
         </ul>
       )}
       <LinkChips links={m.links ?? []} testid={testid} />
+      {!m.deleted && lpFx.data?.enabled === true && (m.link_previews?.length ?? 0) > 0 && (
+        <LinkPreviewCards cards={m.link_previews!} threadId={threadId} messageId={m.id} meId={meId} own={own} testid={testid} />
+      )}
       {!m.deleted && (m.reactions?.length ?? 0) > 0 && (
         <div className="mt-1 flex flex-wrap gap-1" data-testid={`${testid}-reactions`}>
           {m.reactions!.map((r) => (
@@ -692,7 +698,10 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const [panelThread, setPanelThread] = useState<string | null>(null);
   const [panel, setPanel] = useState(false);
   const reply = useReply(id);
+  const lpFx = useLinkPreviewFeatures();
+  const hidePreview = useHideLinkPreview(id);
   const [body, setBody] = useState('');
+  const [suppressedPreviews, setSuppressedPreviews] = useState<string[]>([]);
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   const chatUpload = useUploadChatAttachment(id); // FT-10's own upload door, kept alongside M1's ComposerExtras path
   const [chatFiles, setChatFiles] = useState<File[]>([]);
@@ -741,7 +750,18 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       setChatFiles([]);
       setExtras({ files: [], links: [] });
       const mention_user_ids = undefined; // the server resolves @1234 tokens in the text; explicit ids are for other clients
-      reply.mutate({ body: text, author, mention_user_ids, ...ex }, { onError: () => setBody(text) }); // the text comes back with the error
+      // 8074: the links I crossed out in the composer are hidden on the sent message for everyone (the sender hide).
+      const suppressed = suppressedPreviews;
+      setSuppressedPreviews([]);
+      reply.mutate({ body: text, author, mention_user_ids, ...ex }, {
+        onError: () => setBody(text), // the text comes back with the error
+        onSuccess: (t2) => {
+          if (!suppressed.length) return;
+          const mine = [t2.original, ...t2.replies].filter((m) => m.author.id === author.id && m.body === text).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+          if (!mine) return;
+          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch(() => undefined);
+        },
+      });
     } finally {
       setUploading(false);
     }
@@ -814,6 +834,26 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
+        {lpFx.data?.enabled === true && (() => {
+          const cap = lpFx.data?.max_previews_per_message ?? 3;
+          const staged = [...new Set(extractPreviewUrls(body).map(normalizePreviewUrl))].slice(0, cap);
+          const live = staged.filter((u) => !suppressedPreviews.includes(u));
+          if (!live.length && !suppressedPreviews.length) return null;
+          return (
+            <div className="mt-1 flex flex-wrap items-center gap-1" data-testid="reply-staged-previews">
+              {live.map((u) => (
+                <span key={u} className="chip bg-card2 text-mute" data-testid={`reply-staged-${previewDomain(u)}`}>
+                  <ExternalLink size={10} aria-hidden />{previewDomain(u)}
+                  <button type="button" className="ms-1" aria-label={t('lp.suppress')} title={t('lp.suppress')} data-testid={`reply-staged-x-${previewDomain(u)}`}
+                    onClick={() => setSuppressedPreviews((prev) => [...prev, u])}><X size={10} /></button>
+                </span>
+              ))}
+              {suppressedPreviews.length > 0 && (
+                <button type="button" className="text-xs text-accent" data-testid="reply-staged-restore" onClick={() => setSuppressedPreviews([])}>{t('lp.staged_restore', { count: suppressedPreviews.length })}</button>
+              )}
+            </div>
+          );
+        })()}
         <div className="mt-1 flex flex-wrap items-center gap-2"><MentionSuggest text={body} other={other} onPick={setBody} />
           <input ref={fileRef} type="file" multiple className="hidden" data-testid="reply-file" aria-label={t('messages.attach')} onChange={(e) => { setChatFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])].slice(0, 10)); e.target.value = ''; }} />
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="reply-attach" disabled={uploading || chatFiles.length >= 10} onClick={() => fileRef.current?.click()}><Paperclip size={14} aria-hidden />{t('messages.attach')}</button>

@@ -45,6 +45,7 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   attachments: x.atts ?? [], links: x.links ?? [],
   read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
   pinned: !x.deleted_at && O().messagePins.some((p) => p.message_id === x.id),
+  link_previews: linkPreviewsOf(x),
   thread_mark: cthMarkOf(t, x),
   system_kind: x.system_kind ?? null, system_message_id: x.system_message_id ?? null,
 });
@@ -65,6 +66,32 @@ const cthOn = () => cthFeaturesState().enabled === true;
 const presenceFeaturesDefault = { enabled: false, away_after_minutes: 10, offline_grace_seconds: 60, default_visibility: 'organization' as 'everyone' | 'organization' | 'nobody', show_last_seen: false };
 const presenceFeaturesState = () => ({ ...presenceFeaturesDefault, ...(O().presenceFeatures ?? {}), version: O().presenceFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().presenceFeaturesUpdated?.at ?? null, updated_by: O().presenceFeaturesUpdated ? refBare(O().presenceFeaturesUpdated!.by) : null });
 const presOn = () => presenceFeaturesState().enabled === true;
+/** 8074 default: link previews are OFF until a System Admin turns them on; while off nothing is fetched and no payload carries a card. */
+const linkPreviewFeaturesDefault = { enabled: false, max_previews_per_message: 3, fetch_timeout_ms: 3000, cache_ttl_hours: 24, allowed_schemes: ['https'], blocked_domains: [] as string[], allowed_domains: [] as string[], show_images: true, previews_in_e2e_threads: false };
+const linkPreviewFeaturesState = () => ({ ...linkPreviewFeaturesDefault, ...(O().linkPreviewFeatures ?? {}), version: O().linkPreviewFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().linkPreviewFeaturesUpdated?.at ?? null, updated_by: O().linkPreviewFeaturesUpdated ? refBare(O().linkPreviewFeaturesUpdated!.by) : null });
+const lpOn = () => linkPreviewFeaturesState().enabled === true;
+/** A deterministic stand-in for the door's sha256 url_hash on the cards the mock serves: stable per URL. The hide
+ * handler matches the client's real sha256 (async) and stores the URL, so the round-trip works either way. */
+const mockUrlHash = (u: string) => { let h1 = 0x811c9dc5, h2 = 0x01000193; for (let i = 0; i < u.length; i++) { h1 = Math.imul(h1 ^ u.charCodeAt(i), 0x01000193); h2 = Math.imul(h2 ^ u.charCodeAt(i), 0x811c9dc5); } return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).repeat(4); };
+const realUrlHash = async (u: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** 8074: the cards of a message, from its body's URLs, capped, the sender-hidden ones filtered (the mock never fetches: every card is ready). */
+const linkPreviewsOf = (x: MockMsg) => {
+  if (!lpOn() || x.deleted_at) return [];
+  const f = linkPreviewFeaturesState();
+  const urls = [...new Set((x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, '')))];
+  const hidden = O().linkPreviewHides[x.id] ?? [];
+  return urls.filter((u) => {
+    let host: string; try { host = new URL(u).hostname; } catch { return false; }
+    if (!f.allowed_schemes.includes(u.split(':')[0] ?? '')) return false;
+    if (f.blocked_domains.includes(host)) return false;
+    if (f.allowed_domains.length && !f.allowed_domains.includes(host)) return false;
+    return true;
+  }).slice(0, f.max_previews_per_message).filter((u) => !hidden.includes(u)).map((u) => {
+    let host = u;
+    try { host = new URL(u).hostname; } catch { /* an unparseable URL keeps itself as the label */ }
+    return { url: u, url_hash: mockUrlHash(u), state: 'ready' as const, title: `Preview of ${host}`, description: 'A fetched description line', image_url: null, site_name: host, fetched_at: x.created_at, source: 'web' as const, internal_kind: null, no_access: false };
+  });
+};
 /** 8072: the snapshot a caller sees of a user, or null (door off, or the user hides with `nobody` - reads as absence, never as hidden). */
 const presenceOfUser = (id: string) => {
   if (!presOn() || (O().presenceVisibility[id] ?? presenceFeaturesState().default_visibility) === 'nobody') return null;
@@ -625,6 +652,44 @@ export const orgHandlers = [
     O().presenceFeaturesVersion = (O().presenceFeaturesVersion ?? 1) + 1;
     O().presenceFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(presenceFeaturesState());
+  }),
+  http.get(`${B}/messages/link-previews/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, max_previews_per_message, fetch_timeout_ms, cache_ttl_hours, allowed_schemes, blocked_domains, allowed_domains, show_images, previews_in_e2e_threads } = linkPreviewFeaturesState();
+    return HttpResponse.json({ enabled, max_previews_per_message, fetch_timeout_ms, cache_ttl_hours, allowed_schemes, blocked_domains, allowed_domains, show_images, previews_in_e2e_threads });
+  }),
+  http.get(`${B}/settings/connect-link-previews`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(linkPreviewFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-link-previews`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().linkPreviewFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().linkPreviewFeatures = { ...linkPreviewFeaturesDefault, ...(O().linkPreviewFeatures ?? {}), ...(b.value ?? {}) };
+    O().linkPreviewFeaturesVersion = (O().linkPreviewFeaturesVersion ?? 1) + 1;
+    O().linkPreviewFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(linkPreviewFeaturesState());
+  }),
+  http.post(`${B}/messages/:id/link-previews/hide`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!lpOn()) return problem(403, 'action_forbidden', 'Link previews are off');
+    const me = meId(), found = findMsg(me, params.id as string);
+    if (!found) return problem(404, 'not_found', 'The message is not available');
+    if (found.x.author !== me) return problem(403, 'action_forbidden', 'Only the author hides a card');
+    const b = (await request.json()) as { url_hash?: string; hidden?: boolean };
+    if (typeof b.url_hash !== 'string' || typeof b.hidden !== 'boolean') return bad('/url_hash', 'required');
+    const urls = (found.x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, ''));
+    let hit: string | undefined;
+    for (const u of urls) { if (mockUrlHash(u) === b.url_hash || (await realUrlHash(u)) === b.url_hash) { hit = u; break; } }
+    if (!hit) return bad('/url_hash', 'invalid', 'The link is not in this message');
+    const cur = new Set(O().linkPreviewHides[found.x.id] ?? []);
+    if (b.hidden) cur.add(hit); else cur.delete(hit);
+    O().linkPreviewHides[found.x.id] = [...cur]; save();
+    return HttpResponse.json(threadBody(found.t, me));
   }),
   // 2121: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
   // site's region against the session and write one audit row per read.
