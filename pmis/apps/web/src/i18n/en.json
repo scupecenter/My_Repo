@@ -12697,6 +12697,7 @@
     "recurrence_title": "The previous occurrence of this record"
   },
   "recordfiles": {
+    "download": "Download",
     "title": "Files",
     "open": "Files",
     "empty": "No files are stored on this record.",
