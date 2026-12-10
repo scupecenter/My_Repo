@@ -314,6 +314,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -399,10 +400,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_ask_turns | DELETE | Ask memory (9734): the turns of a session (question, answer, sources; redact[] applied before storage). Goes with its session (cascade). |
 | ai_semantic_chunks | DELETE | Semantic index (9735): the embeddings chunks (derived data; masked fields omitted and redact[] applied at ingest) - wiped on every reset, rebuilt by the ingestion ticks. Door table, no app grant. |
 | ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
-| audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
+| sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
+| sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
@@ -465,6 +467,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
+| inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
@@ -517,6 +521,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
 
