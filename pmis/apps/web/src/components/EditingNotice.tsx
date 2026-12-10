@@ -1,5 +1,7 @@
 import { Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useMe } from '@/api/hooks';
+import { useChangedByOthers } from '@/api/live';
 import { useEditPresence } from '@/api/presence';
 
 /**
@@ -10,10 +12,20 @@ import { useEditPresence } from '@/api/presence';
 export function EditingNotice({ kind, id, editing, testid }: { kind: 'record' | 'task'; id: string; editing: boolean; testid: string }) {
   const { t } = useTranslation();
   const editors = useEditPresence(kind, id, editing).data ?? [];
-  if (!editors.length) return null;
+  const me = useMe(true);
+  const conflict = useChangedByOthers(kind, id, me.data?.user.id, editing);
+  if (!editors.length && !conflict.changed) return null;
   return (
-    <p className="flex items-center gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid={testid} role="note">
+    <>
+    {conflict.changed && (
+      <p className="flex items-center gap-2 rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid={`${testid}-changed`} role="alert">
+        <span className="flex-1">{t(`presence.changed_${kind}`)}</span>
+        <button type="button" className="btn" data-testid={`${testid}-changed-dismiss`} onClick={conflict.dismiss}>{t('presence.changed_dismiss')}</button>
+      </p>
+    )}
+    {editors.length > 0 && <p className="flex items-center gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid={testid} role="note">
       <Users size={14} aria-hidden />{t(`presence.editing_${kind}`, { names: editors.map((e) => e.display_name).join(t('presence.editing_join')), count: editors.length })}
-    </p>
+    </p>}
+    </>
   );
 }

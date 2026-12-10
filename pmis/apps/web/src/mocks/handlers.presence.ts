@@ -17,6 +17,8 @@ const FRESH = 2 * 60_000;
 const invalid = (path: string) => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code: 'invalid', message: 'invalid' }] });
 
 export const presenceHandlers = [
+  // UX-7: the live stream. The mock database has one browser, so there is nobody else to hear: it answers "full" and the screens keep their normal refresh.
+  http.get(`${B}/live/stream`, () => { const g = guard(); if (g) return g; return new HttpResponse('retry: 5000\n\nevent: full\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } }); }),
   http.post(`${B}/presence/editing`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as { kind?: string; entity_id?: string };
