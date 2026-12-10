@@ -4983,7 +4983,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The archived prefix of the Audit Log (migration 1844)
+         * The archived prefix of the Audit Log (0.15.9913)
          * @description The rows the retention purge moved out of the Audit Log, newest first. System Admin only; every read is itself audited. Filter by `from`, `to`, `action`, `q` (entity id, request id or module) and a cursor.
          */
         get: operations["listAuditArchive"];
@@ -5005,7 +5005,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Export the archived prefix of the Audit Log as CSV (migration 1845)
+         * Export the archived prefix of the Audit Log as CSV (0.15.9913)
          * @description System Admin only (403 `action_forbidden` otherwise). Above the row cap the export is refused with the exact count (`too_many_rows`), never cut. Start, refusal, completion and every download ride the Audit Log. Filter by `from`, `to`, `action`, `q`.
          */
         post: operations["exportAuditArchive"];
@@ -5022,7 +5022,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download an archive export (the requester's own, before it expires) */
+        /** Download an archive export (the requester's own, before it expires; 0.15.9913) */
         get: operations["downloadAuditArchiveExport"];
         put?: never;
         post?: never;
@@ -8166,7 +8166,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The masking list (migration 1843)
+         * The masking list (0.15.9914)
          * @description The one masking list the AI context and the BI feed share: a field whose scope covers a consumer is omitted from everything that consumer receives - never replaced by a placeholder. The known sensitive fields ship on this list. System Admin only.
          */
         get: {
@@ -8192,7 +8192,7 @@ export interface paths {
             };
         };
         /**
-         * Replace the masking list (audited, ETag + step-up)
+         * Replace the masking list (0.15.9914, audited, ETag + step-up)
          * @description System Admin only; a fresh step-up and a reason apply; the change rides the append-only audit log (action masked_fields_update) and an ETag refuses a stale write. Replaying the list already in force is refused.
          */
         put: {
@@ -8253,8 +8253,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Retention of the System Log, the security log and the Audit Log
-         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
+         * Retention of the System Log, the security log and the Audit Log (0.15.9915)
+         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (0.15.9915).
          */
         get: operations["getLogRetention"];
         /**
