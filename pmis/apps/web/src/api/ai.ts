@@ -46,8 +46,8 @@ export const useAiDataQuality = () => useMutation<AiAnswer, ApiError, { scope: '
   mutationFn: (body) => api.post('/ai/data-quality', { body }),
 });
 
-/** POST /ai/doc-reading (one image, vision model, fields out; the upload is the source; nothing is stored). */
-export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string; instruction?: string }>({
+/** POST /ai/doc-reading (one image or, with doc_pdf on, one PDF of up to 50 pages with file and page citations; vision model, fields out; the upload is the source; nothing is stored). */
+export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'; content_base64: string; instruction?: string }>({
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
 

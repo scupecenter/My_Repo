@@ -57,10 +57,11 @@ export function ocrWorkerFactoryReset(): void { ocrWorkerFactory = ocrWorkerCrea
  * the index), which renders with pdfjs and its bundled canvas: no new dependency. A PDF that cannot be rendered throws;
  * the caller marks the attempt empty.
  */
-export async function pdfPageRenders(bytes: Buffer, maxPages = OCR_PDF_MAX_PAGES): Promise<Buffer[]> {
+export async function pdfPageRenders(bytes: Buffer, maxPages = OCR_PDF_MAX_PAGES, pages?: number[]): Promise<Buffer[]> {
   const parser = new PDFParse({ data: new Uint8Array(bytes) });
   try {
-    const shots = await parser.getScreenshot({ scale: 2, first: maxPages });
+    // `pages` (1-based page numbers) renders just those pages, in page order; the AI document reader uses it for the scanned pages of a PDF.
+    const shots = await parser.getScreenshot(pages ? { scale: 2, partial: pages } : { scale: 2, first: maxPages });
     return shots.pages.map((p) => Buffer.from(p.data));
   } finally {
     await parser.destroy().catch(() => undefined);

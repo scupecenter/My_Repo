@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "doc_pdf"] as const;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
@@ -112,6 +112,19 @@ export class AiService {
       keys[kind] = enc[0]?.r ? decryptSecret(this.encKey(), "ai_provider", enc[0].r).toString("utf8") : null;
     }
     return { cfg, keys };
+  }
+
+  /**
+   * The cheap door check before any heavy work (a PDF is parsed only after it): the same refusals as ai_call_begin, which stays the
+   * authority and checks again when the call is audited. doc_pdf needs doc_reading on as well. Throws the door's problem on a refusal.
+   */
+  async assertFeatureOn(feature: AiFeature): Promise<void> {
+    const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    if (cfg.access === "off") throw problems.forbidden("action_forbidden", "AI is switched off.");
+    const on = (f: string) => cfg.features?.[f] === true;
+    if (!on(feature) || (feature === "doc_pdf" && !on("doc_reading"))) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+    const can = await this.one<boolean>(Prisma.sql`SELECT app_can('ai', 'view') AS r`);
+    if (!can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
   }
 
   /**

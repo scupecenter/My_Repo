@@ -19,7 +19,7 @@ One isolated connection from the workspace to a model that speaks the provider-c
 The link's read path uses the existing **personal API tokens** (`docs/spec/personal-api-tokens.md`, migration 0890, off by default): a read-only, scoped token that reads as its owner, with row security still the gate. The AI link needs no new token kind and no new table for reads: an admin creates a token with only the read scopes the feed needs and stores it as the provider key of Settings > AI (encrypted, write-only). Read-only is the default working state of the whole link; the write design is a separate spec (`docs/spec/ai-write-link.md`) and works only in mode `read_write`, which stays off unless the owner answers its questions.
 
 ## Feature switches
-draft_text, summarize, nl_search, data_quality, doc_reading. The switches ship with the foundation; each feature's own UI and endpoint lands in its own PR and works only while its switch is on and the mode is not off.
+draft_text, summarize, nl_search, data_quality, doc_reading, ask, doc_pdf. The switches ship with the foundation; each feature's own UI and endpoint lands in its own PR and works only while its switch is on and the mode is not off.
 
 ## Data reset
 `ai_provider` and `ai_calls` are KEEP (configuration and audit), with the pmis_reset_owner grant.
@@ -28,3 +28,8 @@ draft_text, summarize, nl_search, data_quality, doc_reading. The switches ship w
 - New permission module `ai` (view = use the features, edit = Settings > AI); default: no role has either.
 - New guarded setting `ai.config`: the access mode (off/read/read_write), the provider abstraction (active provider, per-provider endpoint, model list, default model, timeout), the external_allowed lock and the fallback switch live in this one setting; no second key.
 - New tables `ai_provider` (one row per provider: local, external; the encrypted keys) and `ai_calls` (the per-use audit, with the provider and model actually used) as RLS door tables.
+
+## PDF reading (doc_pdf, migration 9733)
+`POST /ai/doc-reading` also takes `application/pdf`, behind the new switch `doc_pdf` (default off). It works only while `doc_pdf` and `doc_reading` are both on and the mode is not off; the door refuses otherwise with the same 403 as every switched-off feature. Limits: the 10 MB upload cap of images (`content_base64` up to 14M characters) and at most 50 pages. Pages with a text layer go to the model as page-tagged text; pages without one (scans) are rendered to images and go through the same vision path as a photo. Every call is an `ai_calls` row with feature `doc_pdf`, the bytes and the provider; with `keep_text` off nothing of the prompt or the answer is stored. Daily counters and the redaction and masking rules are the same as for every feature; the upload is never stored.
+
+Decisions (2026-12-10): the 50-page cap is fixed in code (not a setting); scanned pages are rendered at scale 2 and re-encoded as JPEG at most 1600 px wide; audio, video and spreadsheets are not read.

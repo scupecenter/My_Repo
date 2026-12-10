@@ -166,14 +166,15 @@ function QualityTab() {
 function DocTab() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [file, setFile] = useState<{ filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string } | null>(null);
+  const [file, setFile] = useState<{ filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'; content_base64: string } | null>(null);
   const [instruction, setInstruction] = useState('');
   const [answer, setAnswer] = useState<AiAnswer | null>(null);
   const run = useAiDocReading();
   const onFile = (f: File | undefined) => {
     if (!f) return;
-    const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) ? (f.type as 'image/jpeg' | 'image/png' | 'image/webp') : null;
+    const mime = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(f.type) ? (f.type as 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf') : null;
     if (!mime) { toast(t('ai.doc.bad_type'), 'error'); return; }
+    if (f.size > 10 * 1024 * 1024) { toast(t('ai.doc.too_big'), 'error'); return; }
     const rd = new FileReader();
     rd.onload = () => setFile({ filename: f.name, mime, content_base64: String(rd.result).split(',')[1] ?? '' });
     rd.readAsDataURL(f);
@@ -181,7 +182,7 @@ function DocTab() {
   return (
     <section className="card space-y-3 p-3" data-testid="ai-doc">
       <p className="text-sm text-mute">{t('ai.doc.note')}</p>
-      <input type="file" accept="image/jpeg,image/png,image/webp" data-testid="ai-doc-file" onChange={(e) => onFile(e.target.files?.[0])} />
+      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-testid="ai-doc-file" onChange={(e) => onFile(e.target.files?.[0])} />
       {file && <p className="text-sm" data-testid="ai-doc-picked">{file.filename}</p>}
       <textarea className="input w-full" rows={2} data-testid="ai-doc-instruction" placeholder={t('ai.doc.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
       <button className="btn" data-testid="ai-doc-run" disabled={!file || run.isPending}

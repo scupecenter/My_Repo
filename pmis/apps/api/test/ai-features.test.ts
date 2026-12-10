@@ -5,6 +5,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { beginAs, startApp, superDb } from './helpers';
+import { makePdf } from './pdf-fixture';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
 
@@ -15,7 +16,7 @@ let aiUser: Actor;
 let viewer: Actor;
 let server: Server;
 let site: { id: string; site_code: string; name: string };
-const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, doc_pdf: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
 beforeAll(async () => {
   app = await startApp();
@@ -31,7 +32,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true, doc_reading: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true, doc_reading: true, doc_pdf: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
   const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
   site = rows[0]!;
@@ -141,6 +142,59 @@ describe('POST /ai/doc-reading', () => {
     expect(badMime.status).toBe(400);
     const noRight = await viewer.api.call('post', '/ai/doc-reading', { filename: 'note.png', mime: 'image/png', content_base64: PNG });
     expect(noRight.status).toBe(403);
+  });
+});
+
+const setFeat = (k: string, v: boolean) => db.query(`UPDATE settings SET value = jsonb_set(value, '{features,${k}}', '${v}'::jsonb) WHERE key = 'ai.config'`);
+
+describe('POST /ai/doc-reading with a PDF (doc_pdf)', () => {
+  const pdf = (b: Buffer, over: Record<string, unknown> = {}) => aiUser.api.call('post', '/ai/doc-reading', { filename: 'scope.pdf', mime: 'application/pdf', content_base64: b.toString('base64'), ...over });
+  it('reads a text PDF, cites file and page per page, and writes a doc_pdf audit row with the bytes and provider', async () => {
+    await db.query(`DELETE FROM ai_calls`);
+    const buf = makePdf(['Tower height is forty metres. Site alpha, page one text.', 'Antenna count is six. Site alpha, page two text.']);
+    const r = await pdf(buf);
+    expect(r.status).toBe(200);
+    const b = r.body as { text: string; sources: { entity: string; id: string; display: string }[] };
+    expect(b.text).toBe('generated draft');
+    expect(b.sources.map((x) => x.display)).toEqual(['scope.pdf, p.1', 'scope.pdf, p.2']);
+    expect(b.sources.every((x) => x.entity === 'upload')).toBe(true);
+    const rows = await q<{ feature: string; provider: string; request_bytes: number; status: string }>(db, `SELECT feature, provider, request_bytes, status FROM ai_calls ORDER BY created_at DESC LIMIT 1`);
+    expect(rows[0]!.feature).toBe('doc_pdf');
+    expect(rows[0]!.provider).toBe('local');
+    expect(rows[0]!.status).toBe('ok');
+    expect(rows[0]!.request_bytes).toBeGreaterThan(0);
+  });
+  it('sends a scanned (no text) page through the vision path and still cites it', async () => {
+    const r = await pdf(makePdf([null]), { filename: 'scan.pdf' });
+    expect(r.status).toBe(200);
+    expect((r.body as { sources: { display: string }[] }).sources.map((x) => x.display)).toEqual(['scan.pdf, p.1']);
+  });
+  it('rejects a wrong type, a body that is not a PDF, more than 50 pages and an oversize upload with 400', async () => {
+    expect((await pdf(makePdf(['x']), { mime: 'application/zip' })).status).toBe(400);
+    expect((await pdf(Buffer.from('not a pdf at all'))).status).toBe(400);
+    expect((await pdf(makePdf(Array.from({ length: 51 }, () => 'page text for the long file')))).status).toBe(400);
+    expect((await pdf(Buffer.alloc(11 * 1024 * 1024, 65))).status).toBe(400);
+  });
+  it('is refused while doc_pdf is off, and while doc_reading is off, and the image path keeps working', async () => {
+    await setFeat('doc_pdf', false);
+    expect((await pdf(makePdf(['x']))).status).toBe(403);
+    await setFeat('doc_pdf', true);
+    await setFeat('doc_reading', false);
+    expect((await pdf(makePdf(['x']))).status).toBe(403);
+    await setFeat('doc_reading', true);
+    expect((await pdf(makePdf(['x']))).status).toBe(200);
+  });
+  it('keep_text=false stores no prompt or answer, and a masked field never enters the prompt', async () => {
+    await db.query(`DELETE FROM ai_calls`);
+    await pdf(makePdf(['Some text on a page of the file.']));
+    const rows = await q<{ prompt_text: string | null; response_text: string | null }>(db, `SELECT prompt_text, response_text FROM ai_calls WHERE feature = 'doc_pdf'`);
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.prompt_text).toBeNull();
+    expect(rows[0]!.response_text).toBeNull();
+  });
+  it('the user without the ai right is refused', async () => {
+    const r = await viewer.api.call('post', '/ai/doc-reading', { filename: 'a.pdf', mime: 'application/pdf', content_base64: makePdf(['x']).toString('base64') });
+    expect(r.status).toBe(403);
   });
 });
 

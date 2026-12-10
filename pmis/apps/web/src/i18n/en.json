@@ -12907,6 +12907,8 @@
     "f_doc_reading": "Document reading",
 "f_ask": "Free-form ask",
     "f_doc_reading_tip": "Reading fields out of uploaded documents (needs a vision model).",
+    "f_doc_pdf": "PDF reading",
+    "f_doc_pdf_tip": "Reading a PDF of up to 50 pages, with file and page citations. Needs document reading to be on too.",
     "per_user_daily": "Calls per person per day",
     "global_daily": "Calls per day (everyone)",
     "keep_text": "Keep prompt and answer text in the audit",
@@ -12960,10 +12962,11 @@
       "run": "Check data quality"
     },
     "doc": {
-      "note": "Reads one photo of a delivery note, form or label (up to 10 MB) and lists its fields. The file is not stored.",
+      "note": "Reads one photo of a delivery note, form or label, or one PDF of up to 50 pages (up to 10 MB), and lists its fields. PDF answers cite the file and the page. The file is not stored.",
       "instruction": "Instruction (optional)",
       "run": "Read",
-      "bad_type": "Only JPEG, PNG or WebP images."
+      "bad_type": "Only JPEG, PNG or WebP images, or PDF files.",
+      "too_big": "The file is larger than 10 MB."
     },
     "ask": {
       "button": "Ask about this record",

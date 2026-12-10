@@ -5,6 +5,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { AiService } from "./ai.service";
+import { PdfReadError, pageTextBlock, readPdfPages, renderPdfPages } from "./ai-pdf";
 
 /** One record an answer used, per the citations spec (docs/spec/ai-answer-citations.md): every feature answer names the records it read. */
 export interface AiSource {
@@ -26,7 +27,7 @@ const searchBody = z.object({ question: z.string().trim().min(1).max(500) }).str
 
 const dataQualityBody = z.object({ scope: z.literal("sites") }).strict();
 
-const DOC_MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
+const DOC_MIMES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
 /** 10 MB decoded; base64 carries about 4/3 of that. */
 const DOC_MAX_BYTES = 10 * 1024 * 1024;
 const docBody = z
@@ -225,14 +226,16 @@ export class AiFeaturesService {
   }
 
   /**
-   * POST /ai/doc-reading: reads one uploaded photo or scanned note with a vision-capable model and extracts its fields
-   * as key: value lines. The image never leaves the network unless the external provider is allowed; it is not stored
-   * (only its byte count lands in the audit row). The upload itself is the source.
+   * POST /ai/doc-reading: reads one uploaded photo, scanned note or PDF with a vision-capable model and extracts its fields
+   * as key: value lines (or the summary the instruction asks for). The file never leaves the network unless the external
+   * provider is allowed; it is not stored (only its byte count lands in the audit row). The upload itself is the source;
+   * for a PDF every fact is cited with the file name and page number. A PDF works only while the doc_pdf switch is on (and doc_reading).
    */
   async docReading(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
     const b = parse(docBody, body);
     const decoded = Buffer.from(b.content_base64, "base64");
     if (decoded.length < 8 || decoded.length > DOC_MAX_BYTES) throw problems.badRequest("The file is empty or over 10 MB.");
+    if (b.mime === "application/pdf") return this.pdfReading(b.filename, b.instruction, decoded);
     const prompt = [
       "Read the attached image (a delivery note, form or label) and extract its fields, one `key: value` per line. Use only what is visible; write `unclear` for anything unreadable.",
       `File name: ${b.filename}`,
@@ -240,6 +243,38 @@ export class AiFeaturesService {
     ].filter(Boolean).join("\n");
     const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }]);
     return { id: r.id, text: r.text, sources: [{ entity: "upload", id: b.filename, display: b.filename }] };
+  }
+
+  /**
+   * One PDF (feature doc_pdf, migration 9733): the text of each page goes into the prompt tagged [Page N]; a page with no text (a scan) is
+   * rendered and sent as an image through the same vision path, in page order. Door first (nothing is parsed while the switch is off),
+   * then the file is checked (a real PDF, at most 50 pages), then one audited model call. The sources name the file and each page read.
+   */
+  private async pdfReading(filename: string, instruction: string | undefined, bytes: Buffer): Promise<{ id: string; text: string; sources: AiSource[] }> {
+    await this.ai.assertFeatureOn("doc_pdf");
+    let pdf: Awaited<ReturnType<typeof readPdfPages>>;
+    let images: Awaited<ReturnType<typeof renderPdfPages>>;
+    try {
+      pdf = await readPdfPages(bytes);
+      images = await renderPdfPages(bytes, pdf.scanned);
+    } catch (e) {
+      if (e instanceof PdfReadError) throw problems.badRequest(e.message);
+      throw e;
+    }
+    const block = pageTextBlock(pdf.pages);
+    if (!block.text && !images.length) throw problems.badRequest("The PDF has no readable text or pages.");
+    const prompt = [
+      `Read the attached PDF "${filename}" (${pdf.total} page${pdf.total === 1 ? "" : "s"}) and extract its fields, one \`key: value\` per line, unless the instruction below asks for something else (for example a summary).`,
+      "Use only what the file says; write `unclear` for anything unreadable. After every fact add its source in square brackets with the file name and the page number, for example [" + filename + ", p.2]. Never name a page that was not given.",
+      images.length ? `These pages are scans and come as the attached images, in this order: ${images.map((im, i) => `image ${i + 1} is page ${im.page}`).join("; ")}.` : "",
+      block.text ? `Text of the pages:\n${block.text}` : "",
+      block.cut ? "The text of the last pages was cut because the file is long; say so if a fact may be on a page that was left out." : "",
+      instruction ? `Instruction: ${instruction}` : "",
+    ].filter(Boolean).join("\n");
+    const r = await this.ai.runFeature("doc_pdf", prompt, images.map((im) => ({ mime: im.mime, data_base64: im.data_base64 })));
+    const withText = new Set(pdf.pages.filter((p) => p.text && !pdf.scanned.includes(p.num)).map((p) => p.num));
+    const read = [...withText, ...images.map((im) => im.page)].sort((a, c) => a - c);
+    return { id: r.id, text: r.text, sources: read.map((n) => ({ entity: "upload", id: `${filename}#${n}`, display: `${filename}, p.${n}` })) };
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). Masked means the field never enters a prompt. */

@@ -18,7 +18,7 @@ export function kindOf(name: string, mime: string): ExtractKind | null {
   return null;
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let t: NodeJS.Timeout;
   const timer = new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('extract timeout')), ms); t.unref(); });
   return Promise.race([p, timer]).finally(() => clearTimeout(t));
