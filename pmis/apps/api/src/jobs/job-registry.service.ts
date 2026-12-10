@@ -7,7 +7,11 @@ import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
+import { StepUpService } from '../auth/step-up.service';
 import { DbService } from '../db/db.service';
+
+/** The loops that watch security: switching one off needs the step-up (9131). */
+export const SECURITY_LOOPS = ['security_alerts', 'integrity_chain', 'malware_rescan', 'log_purge'];
 
 type Json = Record<string, unknown>;
 const saveBody = z.object({
@@ -22,7 +26,7 @@ const saveBody = z.object({
  */
 @Injectable()
 export class JobRegistryService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT job_registry`;
@@ -43,9 +47,10 @@ export class JobRegistryService {
     return this.door(Prisma.sql`SELECT job_registry_json() AS r`);
   }
 
-  async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+  async save(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
     await this.access.requireAdmin('settings', 'edit');
+    if (b.jobs.some((j) => !j.is_active && SECURITY_LOOPS.includes(j.code))) await this.stepUp.require(auth);
     const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
     return this.door(Prisma.sql`SELECT admin_save_job_registry(${JSON.stringify(b.jobs)}::jsonb, ${b.reason}::text, ${v}::int) AS r`);
   }

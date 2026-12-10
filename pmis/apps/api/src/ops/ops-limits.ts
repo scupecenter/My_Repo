@@ -4,6 +4,7 @@
  * the default applies. Only safety limits are here (sessions, sign-in, rate limits, idempotency): there is no limit on the volume of data (migration 9585). The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
  */
 export const OPS_LIMIT_DEFAULTS = {
+  'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
   'session.absolute_hours': 12,
   'stepup.seconds': 300,
