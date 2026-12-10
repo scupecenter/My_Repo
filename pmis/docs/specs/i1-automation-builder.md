@@ -3,7 +3,7 @@
 Status: spec only (docs PR). Source: registers best-practice review 2026-12-05, gap I-1 (and G-C10, folded in here). Nothing in this PR changes code or data.
 
 ## 1. The gap
-Monday, ClickUp, Asana, Jira and Airtable let an admin build "when X happens, if Y, do Z" rules without code. Here the pieces exist but are separate and mostly opt-in or empty:
+Other project tools let an admin build "when X happens, if Y, do Z" rules without code. Here the pieces exist but are separate and mostly opt-in or empty:
 - `link_triggers` (migration 0629): per declared register link, copy a date or list field to the linked record. It only PROPOSES (`link_trigger_proposals`); a holder makes the new version. Off by default, no seeded rows.
 - `alert_rules` (341): two kinds (`weekly_status_missing`, `record_idle`), audience, EN/AR templates, in-app only. No seeded rows.
 - `pm.schedules` (261): create DRAFTS only, a person presses "Create draft".
