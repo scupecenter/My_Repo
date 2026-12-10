@@ -14,7 +14,7 @@ import { parseMasterKeys } from '../src/documents/file-crypto';
 
 export const API = '/api/v1';
 /** Local-disk document storage of the test run (one directory per process; the object keys are random). */
-export const TEST_STORAGE_DIR = join(tmpdir(), `pmis-test-storage-${process.pid}`);
+export const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
 /** 32 bytes, test only. */
 export const TEST_TOTP_ENC_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 /** 32 bytes, test only (the envelope master key of stored files). */
@@ -25,7 +25,7 @@ export const NEW_PASSWORD = 'Another-Strong-Phrase-42';
 export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
   return {
     nodeEnv: 'test',
-    databaseUrl: process.env.TEST_DATABASE_URL as string, // connects as pmis_app
+    databaseUrl: process.env.TEST_DATABASE_URL as string, // connects as sham_app
     port: 0,
     host: '127.0.0.1',
     cookieSecure: false,
@@ -49,7 +49,7 @@ export async function startApp(over: Partial<AppConfig> = {}): Promise<NestExpre
   return app;
 }
 
-/** Superuser connection to the test database, for fixtures and for reading what pmis_app cannot read. */
+/** Superuser connection to the test database, for fixtures and for reading what sham_app cannot read. */
 export async function superDb(solo = false): Promise<PgClient> {
   const c = new PgClient({ connectionString: solo ? process.env.TEST_SUPER_URL_SOLO : process.env.TEST_SUPER_URL });
   await c.connect();
@@ -143,6 +143,13 @@ export async function superDbHns(): Promise<PgClient> {
 /** Superuser connection to the historical gates and dates database (migration 0127; see global-setup). */
 export async function superDbHgd(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_HGD });
+  await c.connect();
+  return c;
+}
+
+/** Superuser connection to the shared calendar engine database (migration 3150, ENG-28; see global-setup). */
+export async function superDbCale(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_CALE });
   await c.connect();
   return c;
 }
@@ -422,7 +429,7 @@ let ipSeq = randomInt(1, 200);
 export class Api {
   token: string | undefined;
   csrf: string | undefined;
-  /** Pending sign-in cookie (pmis_2fa): the password was right, the code or the enrolment is still to do. */
+  /** Pending sign-in cookie (sham_2fa): the password was right, the code or the enrolment is still to do. */
   pending: string | undefined;
   readonly ip: string;
 
@@ -432,7 +439,7 @@ export class Api {
 
   raw(method: 'get' | 'post' | 'patch' | 'delete' | 'put', path: string): request.Test {
     const t = request(this.app.getHttpServer())[method](`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (this.token) t.set('Cookie', `pmis_session=${this.token}`);
+    if (this.token) t.set('Cookie', `sham_session=${this.token}`);
     return t;
   }
 
@@ -453,8 +460,8 @@ export class Api {
     if (res.status === 200) {
       this.token = tokenFromSetCookie(res);
       this.csrf = res.body.csrf_token;
-      const p = setCookies(res).find((x) => x.startsWith('pmis_2fa='));
-      if (p) this.pending = p.split(';')[0]!.slice('pmis_2fa='.length);
+      const p = setCookies(res).find((x) => x.startsWith('sham_2fa='));
+      if (p) this.pending = p.split(';')[0]!.slice('sham_2fa='.length);
     }
     return res;
   }
@@ -462,7 +469,7 @@ export class Api {
   /** A call that carries the pending sign-in cookie instead of a session. */
   pendingCall(path: string, body?: unknown, cookie: string | undefined = this.pending): request.Test {
     const t = request(this.app.getHttpServer()).post(`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (cookie) t.set('Cookie', `pmis_2fa=${cookie}`);
+    if (cookie) t.set('Cookie', `sham_2fa=${cookie}`);
     return t.send((body ?? {}) as object);
   }
 
@@ -483,11 +490,41 @@ export function setCookies(res: request.Response): string[] {
 }
 
 export function tokenFromSetCookie(res: request.Response): string | undefined {
-  const c = setCookies(res).find((x) => x.startsWith('pmis_session='));
-  return c ? c.split(';')[0]!.slice('pmis_session='.length) : undefined;
+  const c = setCookies(res).find((x) => x.startsWith('sham_session='));
+  return c ? c.split(';')[0]!.slice('sham_session='.length) : undefined;
 }
 
+/** The latest new-device code mailed to the account (0292), for the parallel-suite fallback in loggedIn. */
+const latestNewDeviceCode = async (userId: string): Promise<string> => {
+  const db = await superDb();
+  try {
+    const r = await db.query(
+      `SELECT body_text FROM mail_outbox WHERE to_user_id = $1 AND kind = 'identity.new_device_code' ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    );
+    const code = r.rows[0] && /code is: ([0-9]{6})/.exec(r.rows[0].body_text as string)?.[1];
+    if (!code) throw new Error('the sign-in was asked for a new-device code but none was mailed');
+    return code;
+  } finally {
+    await db.end();
+  }
+};
+
 export async function loggedIn(app: NestExpressApplication, u: TestUser, by: 'email' | 'employeeId' | 'phone' = 'email'): Promise<Api> {
+  const api = new Api(app);
+  let res = await api.login(u[by], u.password);
+  // Suites run in parallel on one database: while new-device.test.ts has security.new_device_code switched on, a
+  // setup sign-in here meets the device gate, and the setting can even flip between the gate check and the session
+  // write of one sign-in, which answers a bare 403 (user-purge caught one). Retry a 403 once; when the gate asks
+  // for the mailed code, finish the step like a browser would so the setup gets its session anyway.
+  if (res.status === 403) res = await api.login(u[by], u.password);
+  if (res.status === 200 && (res.body as { next?: string }).next === 'device_code') {
+    const done = await api.pendingCall('/auth/local/2fa/device-code', { code: await latestNewDeviceCode(u.id) });
+    if (done.status === 200) api.adopt(done, done.body as { csrf_token: string });
+    res = done;
+  }
+  if (res.status !== 200) throw new Error(`login failed in test setup: ${res.status} ${JSON.stringify(res.body)}`);
+  return api;
   // new-device.test.ts switches the global new-device code setting on for a few seconds in the shared database. A sign-in of another test
   // file that straddles the switch gets 403 action_forbidden ("no recent new-device check") once. That answer is retried, a wrong password
   // or any other status is not.
@@ -506,7 +543,7 @@ export async function loggedIn(app: NestExpressApplication, u: TestUser, by: 'em
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Starts the verified session context (app_begin, migration 0069) on a raw pmis_app connection that is inside a transaction (BEGIN ... COMMIT). The tests that
+ * Starts the verified session context (app_begin, migration 0069) on a raw sham_app connection that is inside a transaction (BEGIN ... COMMIT). The tests that
  * used to set_config('app.user_id', ...) and set_config('app.region_ids', ...) use this: the user is signed with the test key and the database derives the
  * regions and the admin status from its data.
  */
