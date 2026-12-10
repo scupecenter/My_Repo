@@ -365,6 +365,23 @@ describe('Job runs and deployments', () => {
     expect(row).toHaveTextContent('0.12.0');
     expect(row).toHaveTextContent('_logs_field_changes.sql');
   });
+
+  it('groups the job runs by a column, folds a group and remembers the choice', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<JobRuns />);
+    await screen.findByTestId('job-job-1');
+    await u.selectOptions(screen.getByTestId('jobs-group'), 'outcome');
+    const toggles = await screen.findAllByTestId(/^jobs-group-toggle-/);
+    expect(toggles.length).toBeGreaterThan(1);
+    const first = toggles[0]!;
+    const before = screen.getAllByTestId(/^job-job-/).length;
+    await u.click(first);
+    expect(screen.getAllByTestId(/^job-job-/).length).toBeLessThan(before);
+    expect(localStorage.getItem('tbl-group:log-job-runs')).toBe('"outcome"');
+    await u.selectOptions(screen.getByTestId('jobs-group'), '');
+    expect(screen.queryAllByTestId(/^jobs-group-toggle-/)).toHaveLength(0);
+  });
 });
 
 describe('Monthly activity report', () => {

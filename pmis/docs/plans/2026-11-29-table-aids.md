@@ -17,3 +17,6 @@ Any permission, visibility or export logic. The later aids (TA-2 to TA-8) are se
 
 ## Batch 1 (conversion to StandardTable)
 JobRuns and Deployments moved onto StandardTable (column chooser, saved per user, export). Testids kept. Converted 2 of about 94 raw tables.
+
+## TA-2 group-by with subtotals
+StandardTable: a "Group by" choice over any column (saved per screen on the device), collapsible group headers with the row count and the sum of columns that declare `num`. Applies to every table on StandardTable (JobRuns, Deployments so far; each batch of converted tables gets it for free). Register board/pivot keep their own grouping (not duplicated).
