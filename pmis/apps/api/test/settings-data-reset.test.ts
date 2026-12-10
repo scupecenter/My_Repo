@@ -59,12 +59,12 @@ const settle = async () => {
 };
 const backupRow = (ageHours = 0) => db.query(
   `INSERT INTO system_log (at, level, source, message, context) VALUES (now() - make_interval(hours => $1), 'info', 'backup', 'Database backup completed',
-     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"gsdn-pmis"}'::jsonb)`, [ageHours]);
+     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`, [ageHours]);
 const post = (who: Actor, path: string, body: unknown, ifMatch?: string) =>
   who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
 
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), 'pmis-drst-'));
+  root = mkdtempSync(join(tmpdir(), 'sham-drst-'));
   store = join(root, 'files');
   outside = join(root, 'outside');
   mkdirSync(outside, { recursive: true });
@@ -815,7 +815,7 @@ describe('one System Admin', () => {
 
 describe('the quarantine move (no database)', () => {
   it('moves regular files only, refuses links, "..", absolute and odd keys, counts a key already in the quarantine as moved', async () => {
-    const r = mkdtempSync(join(tmpdir(), 'pmis-drst-q-'));
+    const r = mkdtempSync(join(tmpdir(), 'sham-drst-q-'));
     try {
       const s = join(r, 'files');
       mkdirSync(join(s, 'docs', 'a'), { recursive: true });

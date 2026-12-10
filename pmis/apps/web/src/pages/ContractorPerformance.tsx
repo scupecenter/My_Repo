@@ -22,6 +22,7 @@ export function ContractorPerformance() {
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   const days = (c: ContractorPerformanceRow['contract']) =>
     c.days_left === null ? t('contractorPerf.no_contract') : c.days_left < 0 ? t('contractorPerf.expired', { n: -c.days_left }) : t('contractorPerf.days_left', { n: c.days_left });
+  const showAcc = !!q.data?.items.some((r) => r.acceptance);
   return (
     <section className="card space-y-2 p-4" data-testid="cr-performance">
       <h2 className="font-bold">{t('contractorPerf.title')}</h2>
@@ -35,7 +36,7 @@ export function ContractorPerformance() {
               <th className="p-2 text-start">{t('contractorPerf.contractor')}</th><th className="p-2 text-start">{t('contractorPerf.overall')}</th>
               <th className="p-2 text-start">{t('contractorPerf.delay_days')}</th><th className="p-2 text-start">{t('contractorPerf.overdue')}</th>
               <th className="p-2 text-start">{t('contractorPerf.returned')}</th><th className="p-2 text-start">{t('contractorPerf.quality')}</th>
-              <th className="p-2 text-start">{t('contractorPerf.orders')}</th><th className="p-2 text-start">{t('contractorPerf.contract')}</th>
+              {showAcc && <th className="p-2 text-start">{t('contractorPerf.first_pass')}</th>}<th className="p-2 text-start">{t('contractorPerf.orders')}</th><th className="p-2 text-start">{t('contractorPerf.contract')}</th>
             </tr></thead>
             <tbody>
               {q.data.items.map((r) => (
@@ -46,6 +47,11 @@ export function ContractorPerformance() {
                   <td className="p-2"><Chip level={r.snags.overdue_level} label={pctText(r.snags.overdue_pct)} /><span className="block text-xs text-mute">{t('contractorPerf.open_note', { open: r.snags.open, total: r.snags.total })}</span></td>
                   <td className="p-2"><Chip level={r.snags.returned_level} label={pctText(r.snags.returned_pct)} /></td>
                   <td className="p-2"><Chip level={r.quality.fail_level} label={pctText(r.quality.fail_pct)} /><span className="block text-xs text-mute">{r.quality.failed} / {r.quality.total}</span></td>
+                  {showAcc && (
+                    <td className="p-2" data-testid={`perf-first-pass-${r.name}`}>
+                      {r.acceptance ? <><Chip level={r.acceptance.first_pass_level} label={pctText(r.acceptance.first_pass_pct)} /><span className="block text-xs text-mute">{r.acceptance.passed} / {r.acceptance.total}</span></> : '—'}
+                    </td>
+                  )}
                   <td className="p-2">{r.orders.open} / {r.orders.total}</td>
                   <td className="p-2"><Chip level={r.contract.level} label={days(r.contract)} /></td>
                 </tr>

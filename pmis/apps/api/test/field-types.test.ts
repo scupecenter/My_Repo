@@ -318,7 +318,7 @@ describe('Q12 and Q111: Meetings with structured fields', () => {
     expect(rows[0].errors[0]).toMatchObject({ field: expect.stringMatching(/^attendee_users/), code: 'unknown_user' });
   });
 
-  it('Q291: external attendees are an optional free text beside the Aljeel attendees; they travel in the approved template', async () => {
+  it('Q291: external attendees are an optional free text beside the Sham attendees; they travel in the approved template', async () => {
     const defs = (await admin.api.call('get', '/registers')).body.items;
     const m = defs.find((d: { register_key: string }) => d.register_key === 'meetings');
     expect(m.fields.find((x: { code: string }) => x.code === 'external_attendees')).toMatchObject({ type: 'text', required: false, label_en: 'External attendees', section: 'Attendees and sites' });

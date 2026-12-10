@@ -18,7 +18,7 @@ What it does, in order (`pmis/tools/install/update.sh`, then `install-ubuntu.sh 
 4. Runs the installer in update mode: applies every migration that is not recorded yet, refreshes the application role grants (`pmis/db/sql/app_grants.sql`), rebuilds the API and the web app, restarts the API service and reloads nginx.
 5. Writes a row in the deployment log (version, git commit, the migrations of this run, who ran it and where). Admins read it at `GET /admin/deployments`.
 
-Data and settings (`/etc/gsdn-pmis/pmis.env`, `install.conf`) are kept. The installer needs no answers on update.
+Data and settings (`/etc/sham/sham.env`, `install.conf`) are kept. The installer needs no answers on update.
 
 Before you run it: take a database backup (`pmis/infra/RUNBOOK.md` section 8) and read the newest CHANGELOG entries for anything marked as needing a manual step.
 
