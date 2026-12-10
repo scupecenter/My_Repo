@@ -96,7 +96,7 @@ describe('Integration settings', () => {
     await waitFor(async () => expect((await api.get<{ items: { owner: string }[] }>('/integration/ownership')).items[0]?.owner).toBe('shared'));
   });
 
-  it('mapping: reads existing rows and version before replacement, and saves a separate destination mask', async () => {
+  it('mapping: reads existing rows and version before replacement, and leaves destination masks read-only without delivery enforcement', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     page('/admin/settings/integration/mapping');
@@ -115,10 +115,9 @@ describe('Integration settings', () => {
     await waitFor(async () => expect((await api.get<{ rows: { to_value: string }[]; version: number }>('/settings/integration/links/lnk-1/value-maps')).rows[0]?.to_value).toBe('US dollars'));
     const mask = await screen.findByTestId('mask-fields-sub-1');
     expect(mask).toHaveValue('record.cost');
-    await u.type(mask, '{enter}record.notes');
-    await u.type(screen.getByTestId('mask-reason-sub-1'), 'Remove notes from this destination');
-    await u.click(screen.getByTestId('mask-save-sub-1'));
-    await waitFor(async () => expect((await api.get<{ subscriptions: { masked_fields: string[] }[] }>('/settings/integration/subscriptions', { query: { link: 'lnk-1' } })).subscriptions[0]?.masked_fields).toEqual(['record.cost', 'record.notes']));
+    expect(mask).toBeDisabled();
+    expect(screen.getByTestId('mask-save-sub-1')).toBeDisabled();
+    expect(screen.getByText('Destination masks are read-only. Delivery does not apply them yet.')).toBeInTheDocument();
     await screen.findByRole('option', { name: 'Incoming invoices' });
     await u.selectOptions(screen.getByTestId('inbound-source'), 'src-1');
     expect(await screen.findByText('Current matching settings are not available. No changes can be saved.')).toBeInTheDocument();

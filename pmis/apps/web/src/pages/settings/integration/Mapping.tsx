@@ -15,6 +15,8 @@ import { useToast } from '@/components/Toast';
 const KINDS = ['value', 'currency', 'uom'] as const;
 const MODES = ['create', 'match', 'upsert'] as const;
 // Keep matching read-only until the binding route enforces the source revision.
+// Storing masks alone does not protect outbound payloads.
+const DESTINATION_MASKS_ENFORCED: boolean = false;
 const INBOUND_BINDING_HAS_PRECONDITION: boolean = false;
 const emptyRow: ValueMapRow = { field_code: '', map_kind: 'value', from_value: '', to_value: '', precision: null };
 
@@ -172,13 +174,13 @@ function MaskRow({ sub }: { sub: IntegrationSubscription }) {
   const [reason, setReason] = useState('');
   const fields = text.split('\n').map((s) => s.trim()).filter(Boolean);
   const dirty = fields.join('\n') !== sub.masked_fields?.join('\n');
-  const writable = sub.rev !== null && sub.masked_fields !== null;
+  const writable = DESTINATION_MASKS_ENFORCED && sub.rev !== null && sub.masked_fields !== null;
   return (
     <div className="space-y-1 border-t border-line pt-2" data-testid={`mask-${sub.id}`}>
       <div className="text-sm font-bold">{sub.label} <span className="font-mono text-xs font-normal text-mute">{sub.target}</span></div>
       <textarea className="input h-20 w-full font-mono text-xs" data-testid={`mask-fields-${sub.id}`} value={text} disabled={!writable} onChange={(e) => setText(e.target.value)} aria-label={t('integration.mask_fields')} />
       <div className="flex flex-wrap items-center gap-2">
-        <input className="input min-w-0 flex-1" data-testid={`mask-reason-${sub.id}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
+        <input className="input min-w-0 flex-1" data-testid={`mask-reason-${sub.id}`} value={reason} disabled={!writable} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
         <button type="button" className="btn btn-accent" data-testid={`mask-save-${sub.id}`} disabled={!writable || !dirty || reason.trim().length < 3 || fields.length > 200 || fields.some((field) => field.length > 120) || save.isPending}
           onClick={() => save.mutate({ sub, masked_fields: fields, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('integration.done')); }, onError: (e) => toast(e.message) })}>{t('common.save')}</button>
       </div>
@@ -192,7 +194,7 @@ function Masks({ linkId, linkMask }: { linkId: string; linkMask: string[] }) {
   return (
     <div className="card space-y-2 p-4" data-testid="mapping-masks">
       <h2 className="font-bold">{t('integration.mask_title')}</h2>
-      <p className="text-sm text-mute">{t('integration.mask_hint')}</p>
+      <p className="text-sm text-mute">{t(DESTINATION_MASKS_ENFORCED ? 'integration.mask_hint' : 'integration.mask_not_enforced')}</p>
       {linkMask.length > 0 && <p className="text-xs text-mute" data-testid="mask-link-list">{t('integration.mask_link_list', { fields: linkMask.join(', ') })}</p>}
       {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !q.data?.items.length ? (
         <EmptyState title={t('integration.mask_empty')} hint={t('integration.mask_empty_body')} />
