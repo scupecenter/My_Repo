@@ -63,7 +63,8 @@ export const UI_LOGO_MAX_BYTES = 262144;
 /** 0920: the product name of the browser tab and the app manifest (setting ui.product_name). Public read: an organization label only. */
 export interface UiProductNameDto { name: string; is_default: boolean; version: number }
 const productNameBody = z.object({
-  name: z.string().trim().min(2).max(60),
+  // Letters of any script (Arabic included), digits, spaces and . & ( ) -; it starts with a letter or digit. No markup characters (ported from the earlier #1773 validation).
+  name: z.string().trim().min(2).max(60).regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&()-]*$/u),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 

@@ -194,7 +194,7 @@ export function gridOf(i: number, stream?: string, view?: string): SiteTasks {
   };
 }
 
-// ---------------------------------------------------------------- 0.14.5: the site map (synthetic coordinates spread over the mapped country, fictional tower owners)
+// ---------------------------------------------------------------- 0.14.5: the site map (synthetic coordinates spread over the country, fictional tower owners)
 /** Synthetic centres per region (around the main city of each region) and a fixed scatter, so the map looks like a real spread without any real site. */
 const CENTRE: [number, number][] = [[32.82, 13.15], [31.55, 15.6], [31.95, 11.4], [32.68, 12.45], [32.0, 20.25], [32.6, 21.7], [26.9, 14.4]];
 const SPREAD: [number, number][] = [[0.35, 0.6], [0.9, 1.6], [0.5, 1.0], [0.25, 0.5], [0.45, 0.9], [0.35, 0.9], [1.4, 1.8]];

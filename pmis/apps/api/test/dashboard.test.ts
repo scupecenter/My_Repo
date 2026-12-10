@@ -533,7 +533,7 @@ describe('the database', () => {
 
 /**
  * The site map (OV-12, SC-10; contract 0.14.5): one row per visible site with the current stream and milestone of its own workflow version, On-Air reached,
- * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in Tripoli, B1 in Benghazi, T2 outside Libya, the others empty.
+ * late tasks and the baseline signal. Coordinates are set here (synthetic points): T1 in Tripoli, B1 in Benghazi, T2 outside the country, the others empty.
  */
 describe('site map (OV-12, 0.14.5)', () => {
   const MAP = '/dashboard/site-map';

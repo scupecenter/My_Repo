@@ -311,7 +311,7 @@ describe('0129: a Site RFI the site moved past is approved directly with its pre
         }
         await db.query(`SET LOCAL ROLE ${role}`);
         await expect(db.query(`UPDATE task_instances SET state = 'approved', historical_manual_ms = true, historical_manual_ms_at = now() WHERE id = '${ms4}'`))
-          .rejects.toThrow(/written only through wf_\* functions|written only by GSDN Workspace/);
+          .rejects.toThrow(/written only through wf_\* functions|written only by PMIS/);
       } finally {
         await db.query('ROLLBACK');
       }

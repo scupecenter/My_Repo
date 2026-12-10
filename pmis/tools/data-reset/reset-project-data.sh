@@ -5,7 +5,7 @@
 #
 # Run as root on the server:
 #   sudo bash pmis/tools/data-reset/reset-project-data.sh                       dry run (the default): counts per table, changes nothing
-#   sudo bash pmis/tools/data-reset/reset-project-data.sh --execute --reason "Owner request 2026-11-23: start the real data load"
+#   sudo bash pmis/tools/data-reset/reset-project-data.sh --execute --reason "Start the real data load"
 #   sudo bash pmis/tools/data-reset/reset-project-data.sh --parts issues,risks        dry run of a chosen scope (migration 0152)
 #
 # --parts a,b,c resets only the chosen parts (codes of data_reset_parts(), docs/ops/data-reset.md "Parts"); the database adds every part that depends

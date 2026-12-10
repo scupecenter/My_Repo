@@ -1,4 +1,4 @@
-/* GSDN Site Delivery Dashboard · reads the GSDN Master workbook in the browser.
+/* Site Delivery Dashboard · reads the Master workbook in the browser.
    The Master computes milestones, phase gates and status; this page only reads and presents them. */
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
@@ -181,10 +181,10 @@ function locate(rows) {
 }
 function readMaster() {
   const rows = sheetRows("Master");
-  if (!rows) throw new Error("The workbook has no sheet named Master. Load the GSDN Master workbook.");
+  if (!rows) throw new Error("The workbook has no sheet named Master. Load the Master workbook.");
   const { map, miss } = locate(rows);
   const req = miss.filter(k => REQUIRED.includes(k));
-  if (req.length) throw new Error("This is not the new GSDN Master template. Columns not found:\n" +
+  if (req.length) throw new Error("This is not the new Master template. Columns not found:\n" +
     req.map(k => "· " + SCHEMA[k].filter(Boolean).join(" › ")).join("\n"));
   if (miss.length) S.warn.push(`${miss.length} optional Master column(s) not found; the views that use them are left out.`);
   const out = [];
@@ -1250,7 +1250,7 @@ function printSheet() {
   const Tn = T(), from = FROM(), sec = S.page === "ov" ? null : S.page;
   const rows = sec ? sectionRows(sec) : scope("ov");
   const fl = FILTERS.filter(([k, , , pg]) => S.F[k] && (!pg || pg === S.page)).map(([k, l]) => `${l}: ${S.F[k]}`).join(" · ") || "All sites";
-  const head = (t) => `<div class="ps-h"><h1>${t}</h1><div class="meta">GSDN Site Delivery · as of ${dstr(Tn)}${from ? ` · period from ${dstr(from)}` : ""} · ${esc(fl)}</div><div class="sp"></div><div class="meta">Source: ${esc(S.file)}</div></div>`;
+  const head = (t) => `<div class="ps-h"><h1>${t}</h1><div class="meta">Site Delivery · as of ${dstr(Tn)}${from ? ` · period from ${dstr(from)}` : ""} · ${esc(fl)}</div><div class="sp"></div><div class="meta">Source: ${esc(S.file)}</div></div>`;
   const kbox = items => `<div class="ps-k">${items.map(i => `<div><div class="l">${i[0]}</div><div class="v">${i[1]}${i[2] ? `<small> ${i[2]}</small>` : ""}</div><div class="m">${i[3] || ""}</div></div>`).join("")}</div>`;
   let html;
   if (!sec) {
@@ -1288,7 +1288,7 @@ function printSheet() {
       <div class="ps-g"><div class="ps-box" style="grid-column:span 6"><h3>Regions by milestone (% done)</h3>${heat(rows, C.ms.filter(j => j > 0), Tn)}</div>
         <div class="ps-box" style="grid-column:span 6"><h3>${C.whoL}s</h3>${partnerMini(rows, sec, Tn)}</div></div>`;
   }
-  html += `<div class="ps-f"><span>GSDN Site Delivery Dashboard · computed from the Master workbook</span><span>Printed ${dstr(new Date())}</span></div>`;
+  html += `<div class="ps-f"><span>Site Delivery Dashboard · computed from the Master workbook</span><span>Printed ${dstr(new Date())}</span></div>`;
   $("#printSheet").innerHTML = `<div class="ps"><div class="ps-in">${html}</div></div>`;
   fitPrint();
   setTimeout(() => window.print(), 60);
@@ -1343,7 +1343,7 @@ function render() {
   if (S.page === "ov") pageOverview(root); else pageSection(root, S.page);
   $$("[data-tab]", root).forEach(b => b.onclick = () => { S.tab[S.page] = b.dataset.tab; render(); });
   wireCommon(root);
-  $("#foot").innerHTML = `<div class="foot-in"><span>${esc(S.file)}</span><span>${fmt(S.sites.length)} Master rows · ${fmt(S.sites.filter(s => s.cancel).length)} cancelled</span>${S.warn.map(w => `<span class="watch">${esc(w)}</span>`).join("")}<span style="margin-left:auto">GSDN Site Delivery Dashboard</span></div>`;
+  $("#foot").innerHTML = `<div class="foot-in"><span>${esc(S.file)}</span><span>${fmt(S.sites.length)} Master rows · ${fmt(S.sites.filter(s => s.cancel).length)} cancelled</span>${S.warn.map(w => `<span class="watch">${esc(w)}</span>`).join("")}<span style="margin-left:auto">Site Delivery Dashboard</span></div>`;
 }
 function wireCommon(root) {
   $$("[data-site]", root).forEach(el => el.addEventListener("click", e => { e.stopPropagation(); openSite(el.dataset.site); }));

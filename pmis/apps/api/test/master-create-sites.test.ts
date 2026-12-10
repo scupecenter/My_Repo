@@ -184,9 +184,9 @@ describe('0155: create the sites that are not in Sham PMIS from the Master', () 
     expect(run.status, JSON.stringify(run.body)).toBe(201);
     const r = await admin.api.call('post', `/master-import/runs/${run.body.id}/apply`, { mode: 'submit', reason: 'Load after the reset' }, { 'If-Match': `"${run.body.version}"` });
     expect(r.status).toBe(422);
-    expect(r.body.detail).toContain('No typed task column of this file belongs to a site of GSDN Workspace');
-    expect(r.body.detail).toContain('2 site(s) of the file are not in GSDN Workspace');
-    expect(r.body.detail).toContain('Create the sites that are not in GSDN Workspace from the Master');
+    expect(r.body.detail).toContain('No typed task column of this file belongs to a site of PMIS');
+    expect(r.body.detail).toContain('2 site(s) of the file are not in PMIS');
+    expect(r.body.detail).toContain('Create the sites that are not in PMIS from the Master');
   });
 
   it('rights: refused without them (403, nothing created); the holder of both L1 and L2 creates in that region only (self-approval); a System Admin who holds neither creates as an admin override', async () => {

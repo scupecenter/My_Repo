@@ -1,5 +1,5 @@
 /**
- * The outline of Libya for the dashboard map (OV-12), bundled with the app: the browser fetches no map tiles or shapes from anywhere (technical decision
+ * The outline of the country for the dashboard map (OV-12), bundled with the app: the browser fetches no map tiles or shapes from anywhere (technical decision
  * "site map", 2026-11-05: the server is internal, site locations are private, and the map must work offline).
  * Source: the `LIBYA_RING` polygon of the legacy dashboard (docs/reference/legacy-dashboard/src/libya.js, the KPI reference), copied point for point as
  * [longitude, latitude]. The legacy file does not record where the outline came from; it is a coarse land outline (about 200 points) that is used

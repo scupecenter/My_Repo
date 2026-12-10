@@ -38,13 +38,25 @@ function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** The product name goes into iCalendar header lines: control characters would start a new line, so they are removed. */
+function icsName(n: string): string {
+  const c = n.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+  return c === '' ? 'Sham PMIS' : c;
+}
+
+/** The calendar display name uses the short name by default ('Sham My Work', 'Sham My dates'); a custom product name is used as it is. The PRODID keeps the full product name either way. */
+function icsCalPrefix(productName: string): string {
+  return productName === 'Sham PMIS' ? 'Sham' : productName;
+}
+
 /** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
 export const TASK_UID_SUFFIX = '@gsdn-workspace';
 export const FEED_UID_SUFFIX = '@gsdn-feed';
 
-export function buildIcs(tasks: IcsTask[], stamp: Date): string {
+export function buildIcs(tasks: IcsTask[], stamp: Date, rawName = 'Sham PMIS'): string {
+  const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham PMIS//My Work//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham My Work'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//My Work//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsCalPrefix(productName)} My Work`];
   for (const t of tasks) {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
@@ -75,9 +87,10 @@ export interface FeedEvent {
 }
 
 /** The personal feed as an iCalendar body: all-day events, no attendees, no links, no record text beyond site code, title and code. */
-export function buildFeedIcs(events: FeedEvent[], stamp: Date): string {
+export function buildFeedIcs(events: FeedEvent[], stamp: Date, rawName = 'Sham PMIS'): string {
+  const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham PMIS//Personal feed//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham My dates', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//Personal feed//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsCalPrefix(productName)} My dates`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
   for (const e of events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(

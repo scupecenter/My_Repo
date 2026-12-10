@@ -547,10 +547,25 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     expect((await putName(admin, { name: 'Y'.repeat(61), reason: 'Too long' }, tag)).status).toBe(422);
     expect((await putName(admin, { name: 'Acme Two', reason: 'ab' }, tag)).status).toBe(422);
     expect((await putName(admin, { name: 'Acme Two', reason: 'Extra field', extra: 1 }, tag)).status).toBe(422);
+    expect((await putName(admin, { name: '<b>Acme</b>', reason: 'Markup in the name' }, tag)).status).toBe(422);
+    expect((await putName(admin, { name: '-Acme Two', reason: 'Starts with a dash' }, tag)).status).toBe(422);
+    expect((await putName(admin, { name: 'Acme;Two', reason: 'Semicolon in the name' }, tag)).status).toBe(422);
     expect((await putName(noStep, { name: 'Acme Two', reason: 'No step up' }, tag)).status).toBe(401);
     expect((await putName(plain, { name: 'Acme Two', reason: 'Not mine to change' }, tag)).status).toBe(403);
     expect((await putName(regDelegate, { name: 'Acme Two', reason: 'One region only' }, tag)).status).toBe(403);
     expect((await pub()).body.name).toBe('Acme Delivery');
+  });
+
+  it('accepts the default name, an Arabic name and the allowed punctuation; the name goes back to the default after', async () => {
+    for (const n of ['شركة التسليم', 'Acme & Co. (North) - Delivery 2']) {
+      const tag = String((await pub()).body.version);
+      const res = await putName(admin, { name: n, reason: 'Name character check' }, tag);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ name: n });
+    }
+    const back = await putName(admin, { name: NAME, reason: 'Back to the default' }, String((await pub()).body.version));
+    expect(back.status).toBe(200);
+    expect(back.body).toMatchObject({ name: NAME, is_default: true });
   });
 
   it('an all-regions delegate of settings edit may change it', async () => {
