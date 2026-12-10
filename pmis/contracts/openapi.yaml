@@ -11,6 +11,7 @@ info:
     - 0.15.603 (2026-11-28): Report Center, step 5, Settings > Reports (migration 9424, db/sql 9424_report_settings). Additive. `GET /settings/reports` (`getReportsSettings`, ETag): logo on or off, header text EN and AR, formats per role, row limit 100 to 5000 (default 5000), hidden reports, delivery log retention 30 to 3650 days (default 365), the roles and reports to pick from, and the formats the caller may use. `PUT /settings/reports` (`setReportsSettings`, If-Match, a reason): System Admin or an all-regions delegate of settings edit, audited. A hidden report leaves the library and its run answers 404; a role with formats listed may use only those for PDF and email (403 otherwise); a run carries `brand`; the delivery log shows the last retention days (rows stay). The defaults keep today's behaviour.
     - 0.15.602 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 9423, db/sql 9423_report_schedules). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.601, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
     - 0.15.601 (2026-11-28): Report Center, step 4a, send by email with a delivery log and a saved snapshot (migration 9422, db/sql 9422_report_deliveries). Additive. `POST /reports/{key}/send` (`sendReport`): runs the report as the caller (same body as a run, plus `recipients`, 1 to 20 active system users, and an optional `note`), saves the figures as a snapshot with the as-of time, logs each recipient and queues one plain text mail (kind `report_ready`) with a link and no data; the recipient opens the report under their own grants and regions, so nothing is widened. `GET /reports/deliveries` (`listReportDeliveries`): the caller's own sends, all of them for a System Admin with Settings view. `GET /reports/deliveries/{id}/snapshot` (`getReportSnapshot`): the saved run, for its sender or such an admin; anyone else gets 404. New tables are door tables (RLS, KEEP in the data reset).
+    - 0.15.612 (2026-11-29): Report Center, canvas layout (R3, no migration). Additive. `ReportRunInput.canvas` (up to 40 `{code, width}`: the columns the report shows, in order, `narrow`, `normal` or `wide`; also in schedule params and saved design options) is applied last, after the join, calculated columns and colour rules, so the page, CSV, PDF, Word, Excel and picture show the same placement. `ReportRun.columns` then holds the placed columns (each with its `width`) and `ReportRun.available_columns` the full list. Rows keep every value. A code the report does not have is skipped. No path, table or permission change.
     - 0.15.611 (2026-11-29): Report Center, join between two sources (no migration). Additive. `ReportRunInput.join` `{source, left, right, type}` (also in schedule params and saved design options): the report is joined with a second register report (a `src_<register>` source or a ready report that reads a register, not the ranking). Each side is read through its own register list service under the caller's own grants, regions and row rules, then rows are matched in memory on one column of each side (text, ignoring case and spaces); `type` `left` (default) keeps every left row, `inner` keeps matches only. Right columns are added as `r_<code>`; the row limit of Settings > Reports caps the result. A missing key column or a same or ranking source is 422. No new path, table, RLS or permission change.
     - 0.15.609 (2026-11-29): Report Center, saved report designs (R3, migration 9426, db/sql 9426_report_designs). Additive. `GET /reports/designs` (`listReportDesigns`, optional `report_key`), `PUT /reports/designs` (`saveReportDesign`, create or change one of the caller's own; at most 30 per person), `DELETE /reports/designs/{id}` (`removeReportDesign`, hides it). A design is the options of one report (display, period, grouping, calculated columns and colour rules of 0.15.4931), private or shared read only with every signed-in user. It holds no figures, so a shared design never widens access: the run still reads under the reader's own grants, regions and row rules. No permission logic changed.
     - 0.15.606 (2026-11-29): Report Center, more formats (R7, no migration). Additive. `POST /reports/{key}/xlsx` (`getReportXlsx`), `/docx` (`getReportDoc`), `/png` (`getReportPng`): the same body as a run, answered as an Excel workbook, a Word document or a PNG picture. Each follows the existing format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock; no permission or setting changed.
@@ -30047,6 +30048,8 @@ components:
         from: {type: string, format: date}
         to: {type: string, format: date}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
+        canvas: {$ref: '#/components/schemas/ReportRunInput/properties/canvas'}
+        join: {$ref: '#/components/schemas/ReportRunInput/properties/join'}
         calc: {$ref: '#/components/schemas/ReportRunInput/properties/calc'}
         colours: {$ref: '#/components/schemas/ReportRunInput/properties/colours'}
     ReportDesigns:
@@ -30112,9 +30115,23 @@ components:
               label_en: {type: string}
               label_ar: {type: string}
               kind: {type: string, enum: [text, number, date]}
+              width: {type: string, enum: [narrow, normal, wide]}
         rows:
           type: array
           items: {type: object, additionalProperties: true}
+        available_columns:
+          type: array
+          description: '0.15.612. The full column list when a canvas hides or reorders columns.'
+          items:
+            type: object
+            required: [code, label_en, label_ar, kind]
+            additionalProperties: false
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string}
+              kind: {type: string, enum: [text, number, date]}
+              width: {type: string, enum: [narrow, normal, wide]}
         truncated: {type: boolean}
         cell_colours:
           type: array
@@ -30167,6 +30184,27 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
+        canvas:
+          type: array
+          maxItems: 40
+          description: '0.15.612. The columns the report shows, in order, with a width. Applied last (after join, calculated columns and colours), so every format follows it.'
+          items:
+            type: object
+            required: [code]
+            additionalProperties: false
+            properties:
+              code: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+              width: {type: string, enum: [narrow, normal, wide], default: normal}
+        join:
+          type: object
+          description: '0.15.611. Join the report with a second register source: rows are matched in memory on one column of each side (equal text, ignoring case and spaces). Right columns are added as `r_<code>`. Both sides are read under the own access of the caller.'
+          required: [source, left, right]
+          additionalProperties: false
+          properties:
+            source: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$', description: 'A report key that reads a register (a source `src_<register>` or a ready report; not the ranking).'}
+            left: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+            right: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
+            type: {type: string, enum: [inner, left], default: left}
         calc:
           type: array
           maxItems: 5
