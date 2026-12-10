@@ -24,6 +24,10 @@ CREATE OR REPLACE FUNCTION site_health_weights_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; v jsonb;
 BEGIN
+  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'site_health_weights_json: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'dashboard.site_health_weights';
   v := coalesce(s.value, '{"tasks":40,"docs":20,"snags":25,"delay":15}'::jsonb);
   RETURN jsonb_build_object(
@@ -127,6 +131,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE out_ jsonb; lim integer := least(greatest(coalesce(p_limit, 50), 1), 200); off_ integer := greatest(coalesce(p_offset, 0), 0);
   b jsonb := public.calc_setting('dashboard.health_bands', '{"green":85,"amber":70}'::jsonb);
 BEGIN
+  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'site_health_scores: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_band IS NOT NULL AND p_band NOT IN ('green', 'amber', 'red') THEN
     PERFORM public.sv_fail('validation_failed', 'Unknown band.', '{"errors":[{"path":"/band","code":"invalid"}]}');
   END IF;
@@ -153,6 +161,10 @@ CREATE OR REPLACE FUNCTION site_health_detail(p_site uuid, p_regions integer[]) 
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r record; b jsonb := public.calc_setting('dashboard.health_bands', '{"green":85,"amber":70}'::jsonb); w jsonb := public.site_health_weights_json();
 BEGIN
+  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'site_health_detail: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.site_health_rows(p_regions, NULL, p_site);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object(
