@@ -5909,6 +5909,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/issues/stage-causes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every in-delivery site with its current stage cause, counted by category (computed, never stored)
+         * @description 0.15.980 (dashboard card "Issues by cause"). One row per in-delivery site (not completed or cancelled, On-Air milestone MS6 not approved) that has an open task.
+         *     The cause is the stopped task (the latest late or blocked task, as `/issues/stopped-rows`) with `cause_state` late or blocked, or, when nothing is late or blocked,
+         *     the current task (first open task in workflow order) with `cause_state` on_track. `category` and `blocker_reason` come from `/settings/issue-task-map`, whose values are
+         *     the Settings lists IssueCategory and BlockerReason that the manual Issues register uses too. `by_category` counts the computed rows and, beside them, the open manual
+         *     Issues register records of the same category (`manual`), with the site codes of the computed rows for click-through. Read only; the caller's regions of `issues` apply.
+         */
+        get: operations["getIssueStageCauses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/issue-task-map": {
         parameters: {
             query?: never;
@@ -19974,6 +19998,44 @@ export interface components {
             counts: {
                 total: number;
                 not_classified: number;
+            };
+        };
+        IssueStageCauses: {
+            items: {
+                site_code: string;
+                task_code: string;
+                task_name_en?: string;
+                task_name_ar?: string | null;
+                stage_code: string;
+                stage_name?: string;
+                /** @enum {string} */
+                cause_state: "blocked" | "late" | "on_track";
+                category: string;
+                blocker_reason?: string | null;
+            }[];
+            by_category: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                computed: number;
+                blocked: number;
+                late: number;
+                on_track: number;
+                manual: number;
+                site_codes: string[];
+            }[];
+            by_reason: {
+                code?: string | null;
+                label_en?: string | null;
+                label_ar?: string | null;
+                count: number;
+            }[];
+            counts: {
+                total: number;
+                blocked: number;
+                late: number;
+                on_track: number;
+                manual_open: number;
                 uplink_not_ready?: number;
             };
         };
@@ -20716,7 +20778,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -45389,6 +45451,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssueStoppedRowList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getIssueStageCauses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows and the counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueStageCauses"];
                 };
             };
             401: components["responses"]["Unauthorized"];

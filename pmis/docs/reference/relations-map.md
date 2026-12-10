@@ -359,6 +359,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
+**Issues by cause dashboard card (0980).** Reads `task_instances`, `task_definitions`, `stage_definitions`, `sites` (the stopped-rows rule), the map `issue_task_map` (task code to category and reason), the Settings lists IssueCategory and BlockerReason (labels), and the manual Issues register records (`register_records`, `register_key = 'issues'`, open ones counted per `issue_category`). Nothing is written. The card code `ops_issue_causes` is in `dashboard_settings_catalogue()`.
 
 **Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
