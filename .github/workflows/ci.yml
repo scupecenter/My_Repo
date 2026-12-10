@@ -106,6 +106,7 @@ jobs:
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
         run: npx vitest run --exclude test/dashboard-perf.test.ts
       - name: Test (dashboard perf, serial)
+        if: github.event_name == 'push'
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
