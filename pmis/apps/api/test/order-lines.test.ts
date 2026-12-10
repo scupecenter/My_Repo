@@ -17,6 +17,8 @@ let admin: Actor;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  // the seed covers regions 1 to 7; this suite's region 8 is its own (same insert as plan-freezes.test.ts)
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (8, 'TEST8', 'Test 8') ON CONFLICT (id) DO NOTHING`);
   admin = await plainAdmin(app, db);
 });
 beforeEach(async () => {
