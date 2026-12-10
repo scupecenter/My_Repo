@@ -6285,7 +6285,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6370,6 +6370,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6380,8 +6420,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (creates an import batch)
-         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+         * Upload the TPL-STAFF template (preview, then apply)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -11521,6 +11561,33 @@ export interface paths {
          *     `duplicate`, `invalid`, `too_many`, `required`.
          */
         put: operations["setDeriveRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ready-notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is told when an approved record lets the next register start (0.15.4997)
+         * @description 0.15.4997. The setting `registers.ready_notify`: each rule names a source register, an optional condition on one field of the source record, and the target register whose
+         *     entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope HLC to HLC (on, as before) and proposals for warehouse, quality,
+         *     dismantle and issues (off). Reading needs the Settings screen. `registers` lists the registers and fields a rule may name.
+         */
+        get: operations["getReadyNotify"];
+        /**
+         * Save the ready-notice rules (reason, If-Match, audited)
+         * @description 0.15.4997. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_register`, `same_register`, `unknown_field`,
+         *     `duplicate`, `invalid`, `too_long`, `too_many`, `required`.
+         */
+        put: operations["setReadyNotify"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24205,6 +24272,53 @@ export interface components {
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
         };
+        StaffBulkResult: {
+            /** Format: uuid */
+            bulk_action_id?: string;
+            summary?: {
+                requested?: number;
+                done?: number;
+                skipped?: number;
+                failed?: number;
+            };
+            done?: {
+                employee_id?: string;
+                version?: number;
+                already_inactive?: boolean;
+                sessions_revoked?: number;
+            }[];
+            skipped?: components["schemas"]["StaffBulkIssues"];
+            failed?: components["schemas"]["StaffBulkIssues"];
+        };
+        StaffBulkIssues: {
+            employee_id?: string;
+            code?: string;
+            message?: string;
+        }[];
+        StaffImportResult: {
+            /** Format: uuid */
+            batch_id?: string | null;
+            applied?: boolean;
+            template_id?: string;
+            template_version?: number;
+            summary?: {
+                new?: number;
+                changed?: number;
+                unchanged?: number;
+                error?: number;
+            };
+            rows?: {
+                row_no?: number;
+                employee_id?: string;
+                /** @enum {string} */
+                action?: "new" | "changed" | "unchanged" | "error";
+                errors?: {
+                    field?: string;
+                    code?: string;
+                    message?: string;
+                }[];
+            }[];
+        };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
@@ -30862,6 +30976,41 @@ export interface components {
             /** @description 0.15.4217. Required for `store`: an active field of the target register that people can type in (not derived, not auto-numbered), text for a company value or the type of the source field. */
             target_field?: string | null;
         };
+        ReadyNotifyRule: {
+            key: string;
+            enabled: boolean;
+            /** @description The register whose approved record sends the notice. */
+            source_register: string;
+            /** @description Optional condition: the source record is only matched when this field equals this text. null = every approved record of the source register. */
+            when: {
+                field: string;
+                equals: string;
+            } | null;
+            /** @description Another register; its entry holders (Matrix) are told. */
+            target_register: string;
+            /** @enum {string} */
+            message_key: "hlc_ready" | "generic";
+        };
+        ReadyNotifyInput: {
+            rules: components["schemas"]["ReadyNotifyRule"][];
+        };
+        /** @description 0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off). */
+        ReadyNotify: components["schemas"]["ReadyNotifyInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                }[];
+            }[];
+        };
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
         };
@@ -31838,7 +31987,7 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
-            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp. */
             stamp?: {
                 [key: string]: unknown;
             } | null;
@@ -46358,12 +46507,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    bulkDeactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    employee_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, skipped and failed rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadStaffTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The TPL-STAFF workbook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -46372,22 +46572,23 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /**
+                     * @default preview
+                     * @enum {string}
+                     */
+                    mode?: "preview" | "apply";
+                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description Batch accepted; parsing runs as a job. */
-            202: {
+            /** @description The preview diff, or the applied batch with its counts. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"] & {
-                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
-                        parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
-                        warnings?: components["schemas"]["UploadWarning"][];
-                    };
+                    "application/json": components["schemas"]["StaffImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -55537,6 +55738,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeriveRules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getReadyNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyNotify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setReadyNotify: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["ReadyNotifyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyNotify"];
                 };
             };
             401: components["responses"]["Unauthorized"];
