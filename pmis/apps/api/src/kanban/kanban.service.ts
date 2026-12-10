@@ -339,7 +339,7 @@ export class KanbanService {
       return n;
     });
 
-    const conds: Prisma.Sql[] = [Prisma.sql`s.is_active`, Prisma.sql`t.state IN ('open', 'entry', 'in_review', 'in_approval', 'rejected', 'approved')`];
+    const conds: Prisma.Sql[] = [Prisma.sql`s.is_active`, Prisma.sql`t.state IN ('open', 'entry', 'in_review', 'in_approval', 'rejected', 'approved')`, Prisma.sql`s.overall_status <> 'cancelled'`]; // SC-2: the board is one of the engineers' lists (derived live)
     if (regions !== null) conds.push(Prisma.sql`t.region_id = ANY(${regions}::int[])`);
     if (regionIds.length) conds.push(Prisma.sql`t.region_id = ANY(${regionIds}::int[])`);
     if (siteId) conds.push(Prisma.sql`t.site_id = ${siteId}::uuid`);

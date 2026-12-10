@@ -93,7 +93,7 @@ function genTask(i: number, k: number): MockTask {
   const locks = s > m.p ? [{ kind: 'gate_closed' as const, ref_code: STAGE_CODES[s - 1], message: `Milestone ${STAGE_EN[s - 1]} is not complete yet.` }]
     : [{ kind: 'predecessor_not_approved' as const, ref_code: DEFS[k - 1]?.[1], message: `${DEFS[k - 1]?.[1] ?? 'Previous task'} must be approved first.` }];
   return {
-    id: taskIdOf(i, k), site_id: m.id, site_code: m.code, region_id: m.region_id as MockTask['region_id'], task_code: code, name_en: en, name_ar: ar, stage_code: STAGE_CODES[s], stream_code: STREAM_OF[s], state,
+    id: taskIdOf(i, k), site_id: m.id, site_code: m.code, site_cancelled: false, region_id: m.region_id as MockTask['region_id'], task_code: code, name_en: en, name_ar: ar, stage_code: STAGE_CODES[s], stream_code: STREAM_OF[s], state,
     current_level: state === 'approved' ? levels : 1, levels_required: levels, planned_date: planned, actual_date: actual,
     sla: { colour, min_wd: sla?.[0] ?? null, max_wd: max, elapsed_wd: sla && state !== 'locked' ? elapsed : null, due_date: sla ? addDays(planned, max ?? 0) : null,
       // contract 0.12.0 (P1): Q135 C-3 Pending SLA Confirmation; Q2 D-1 not measured on Swap sites; D4b a tentative holiday inside every 11th open period

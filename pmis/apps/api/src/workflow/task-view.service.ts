@@ -45,6 +45,7 @@ export interface TaskSummaryDto {
   id: string;
   site_id: string;
   site_code: string;
+  site_cancelled: boolean;
   region_id: number;
   task_code: string;
   name_en: string;
@@ -123,6 +124,7 @@ export interface TaskRow {
   id: string;
   site_id: string;
   site_code: string;
+  site_cancelled: boolean;
   region_id: number;
   task_def_id: string;
   task_code: string;
@@ -245,7 +247,7 @@ const ACTIVE_STATES = ['open', 'entry', 'in_review', 'in_approval'];
 /** The columns every task read needs. `${where}` must filter on alias t (task_instances); s, td, st and lv are joined here. */
 export function taskSelect(extraWhere: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Prisma.Sql {
   return Prisma.sql`
-    SELECT t.id::text AS id, t.site_id::text AS site_id, s.site_code, t.region_id, t.task_def_id::text AS task_def_id,
+    SELECT t.id::text AS id, t.site_id::text AS site_id, s.site_code, (s.overall_status = 'cancelled') AS site_cancelled, t.region_id, t.task_def_id::text AS task_def_id,
       td.code AS task_code, td.name_en, td.name_ar, st.code AS stage_code, st.stream_code, td.is_milestone_task,
       t.state::text AS state, t.current_level, lv.n AS n_levels, (t.path_frozen_at IS NOT NULL) AS frozen,
       t.planned_date::text AS planned_date, t.actual_date::text AS actual_date, t.due_date::text AS due_date,
@@ -373,6 +375,7 @@ export class TaskViewService {
         id: r.id,
         site_id: r.site_id,
         site_code: r.site_code,
+        site_cancelled: r.site_cancelled,
         region_id: r.region_id,
         task_code: r.task_code,
         name_en: r.name_en,

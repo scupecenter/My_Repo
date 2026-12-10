@@ -4,6 +4,10 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.5082 (2026-12-01): the 'site cancelled' marker on open tasks (SC-2; no migration, derived live). Additive. `TaskSummary.site_cancelled` (true when the task's site is cancelled, read from the site on every call, never stored): `GET /me/tasks`, `GET /me/day` and `GET /boards/tasks` leave out the tasks of a cancelled site, so they drop out of the engineers' lists and return by themselves when a cancellation is withdrawn; the Approvals inbox and the task detail keep showing them with the marker.
+    - 0.15.5084 (2026-12-01): site cancellation follow-up - same Site ID after a cancellation and the change-Site-ID door. `GET /sites/{site_id}/cancel-impact` (SC-1): open tasks, open snags and the caller-visible register counts, for the warning on the Cancellation approval screen. `POST /sites/{site_id}/change-code` changes the Site ID of a site (System Admin with the right `sites.edit_site_code`, seeded granted to nobody; reason and step-up; audited `site_code_changed`; admin override kind `site_code_change`). New error `duplicate_active_site` (409): an active site holds the Site ID - on change-code, and on restoring a cancelled site whose Site ID an active site took. Migration 1591: the Site ID unique index becomes partial (cancelled sites release their Site ID; merged, hidden sites keep it). The create paths (manual draft, New sites template, bulk, Master creation) warn `duplicate_cancelled` in `warnings[]` (`{"field": "site_code", "code": "duplicate_cancelled", "message": ...}`) when only cancelled sites hold the Site ID - never a block. If-Match on `POST /sites/{site_id}/change-code` is the site `version` of `SiteDetail` (the ETag of `GET /sites/{site_id}` carries the same value). `DelegableRight` gains `sites.edit_site_code`, so Settings, Delegations can grant (and take back) the right to change a Site ID; it stays granted to nobody until then.
+    - 0.15.1503 (2026-12-01): the 'site cancelled' marker on open tasks (SC-2, owner decision 2026-12-01; no migration, derived live). Additive. `TaskSummary.site_cancelled` (true when the task's site is cancelled, read from the site on every call, never stored): `GET /me/tasks` and `GET /me/day` leave out the tasks of a cancelled site, so they drop out of the engineers' lists and return by themselves when a cancellation is withdrawn; the tasks board, the Approvals inbox and the task detail keep showing them with the marker.
+    - 0.15.1504 (2026-12-01): site cancellation follow-up - same Site ID after a cancellation and the change-Site-ID door. `GET /sites/{site_id}/cancel-impact` (SC-1): open tasks, open snags and the caller-visible register counts, for the warning on the Cancellation approval screen. `POST /sites/{site_id}/change-code` changes the Site ID of a site (System Admin with the right `sites.edit_site_code`, seeded granted to nobody; reason and step-up; audited `site_code_changed`; admin override kind `site_code_change`). New error `duplicate_active_site` (409): an active site holds the Site ID - on change-code, and on restoring a cancelled site whose Site ID an active site took. Migration 1591: the Site ID unique index becomes partial (cancelled sites release their Site ID; merged, hidden sites keep it). The create paths (manual draft, New sites template, bulk, Master creation) warn `duplicate_cancelled` in `warnings[]` (`{"field": "site_code", "code": "duplicate_cancelled", "message": ...}`) when only cancelled sites hold the Site ID - never a block. If-Match on `POST /sites/{site_id}/change-code` is the site `version` of `SiteDetail` (the ETag of `GET /sites/{site_id}` carries the same value).
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -2239,6 +2243,61 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/{site_id}/cancel-impact:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSiteCancelImpact
+      summary: What cancelling the site touches (SC-1, 0.15.5084)
+      description: |
+        Read-only counts for the warning on the Cancellation approval screen: the site's open tasks and open snags, and the record count
+        of every register the caller can see (the same visibility as the Linked records view). Display only; no side effects.
+      responses:
+        '200':
+          description: The impact counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteCancelImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sites/{site_id}/change-code:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: changeSiteCode
+      summary: Change the Site ID (0.15.5084)
+      description: |
+        System Admin only, and only with the right `sites.edit_site_code` (administer), which is seeded granted to nobody; plus a reason and a
+        step-up (403 `action_forbidden` / `step_up_required`). Audited `site_code_changed` with before and after and flagged as an admin override
+        (kind `site_code_change`); reversing it is a second change. Records and tasks link by the site's id and are untouched. 409
+        `duplicate_active_site` when an active site holds the new Site ID (a Site ID held only by cancelled sites is allowed), with the active
+        site's id, code and names in `extra`. Restoring a cancelled site whose Site ID an active site took fails with the same error.
+      x-db-path: site_admin_change_code
+      x-step-up: true
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteChangeCodeRequest' }
+      responses:
+        '200':
+          description: The site after the change.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -29644,6 +29703,35 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    SiteCancelImpact:
+      type: object
+      required: [site_id, site_code, overall_status, open_tasks, open_snags, registers]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        overall_status: { $ref: '#/components/schemas/OverallStatus' }
+        open_tasks: { type: integer, description: 'Open tasks of the site.' }
+        open_snags: { type: integer, description: 'Open snags of the site.' }
+        registers:
+          type: array
+          description: 'Record count of every register the caller can see (the Linked records visibility).'
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, count]
+            properties:
+              register_key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: string }
+              count: { type: integer }
+    SiteChangeCodeRequest:
+      type: object
+      required: [new_code, reason]
+      additionalProperties: false
+      properties:
+        new_code: { type: string, minLength: 1, description: 'The new Site ID. 409 `duplicate_active_site` when an active site holds it; a Site ID held only by cancelled sites is allowed.' }
+        reason: { type: string, minLength: 3, maxLength: 2000 }
+
+    # ---------------------------------------------------------- approvals
     StartChecklist:
       type: object
       required: [items, done, total]
@@ -31462,7 +31550,7 @@ components:
     DelegableRight:
       type: string
       description: Closed list for partial delegation (ADR 0003 §5).
-      enum: [unlock, skip, mark_na, accept_without_document, accept_without_workflow, reopen, edit_date, reassign, users.edit, assignments.edit, groups.edit, matrix.edit, roles.edit, profiles.edit, settings.edit, documents.edit, templates.edit, fields.edit, workflow.edit, workflow.publish, workflow.migrate, warehouse.items.edit, users.two_factor, views.share, views.manage]
+      enum: [unlock, skip, mark_na, accept_without_document, accept_without_workflow, reopen, edit_date, reassign, users.edit, assignments.edit, groups.edit, matrix.edit, roles.edit, profiles.edit, settings.edit, documents.edit, templates.edit, fields.edit, workflow.edit, workflow.publish, workflow.migrate, warehouse.items.edit, users.two_factor, views.share, views.manage, sites.edit_site_code]
     RegionId:
       type: integer
       minimum: 1
@@ -32467,11 +32555,12 @@ components:
         left_wd: { type: [integer, 'null'], minimum: 0, description: '0.15.30 (F2). Working days left to the SLA maximum of a running task ("N wd left"); 0 when late; null once approved or without a measured clock.' }
     TaskSummary:
       type: object
-      required: [id, site_id, site_code, task_code, name_en, stage_code, state, version]
+      required: [id, site_id, site_code, site_cancelled, task_code, name_en, stage_code, state, version]
       properties:
         id: { type: string, format: uuid }
         site_id: { type: string, format: uuid }
         site_code: { type: string }
+        site_cancelled: { type: boolean }
         region_id: { $ref: '#/components/schemas/RegionId' }
         task_code: { type: string }
         name_en: { type: string }
