@@ -92,6 +92,23 @@ describe('Integration settings', () => {
     await waitFor(() => expect(screen.getByTestId('integration-identities-table').textContent).toContain('middleware-staging'));
   });
 
+  it('identities: shows expiry timing from existing data without treating revoked or invalid identities as active', async () => {
+    await signIn('pm');
+    const now = Date.now();
+    const when = (hours: number) => new Date(now + hours * 3_600_000).toISOString();
+    const row = (id: string, expires_at: string, revoked_at: string | null = null) => ({ id, expires_at, revoked_at, label: id, link_id: 'lnk-1', prefixes: [], ip_allowlist: [], last_used_at: null });
+    server.use(http.get(`${API_BASE}/settings/integration/identities`, () => HttpResponse.json({ identities: [
+      row('time-left', when(60)), row('expires-soon', when(4)), row('expired', when(-1)), row('revoked', when(60), when(-1)), row('unknown', ''),
+    ] })));
+    page('/admin/settings/integration/identities');
+    expect(await screen.findByTestId('identity-expiry-time-left')).toHaveTextContent('2 full days left');
+    expect(screen.getByTestId('identity-expiry-expires-soon')).toHaveTextContent('Less than 24 hours left');
+    expect(screen.getByTestId('identity-expiry-expired')).toHaveTextContent('Expired');
+    expect(screen.getByTestId('identity-revoked')).toHaveTextContent('Revoked');
+    expect(screen.getByTestId('identity-expiry-revoked')).not.toHaveTextContent('left');
+    expect(screen.getByTestId('identity-expiry-unknown')).toHaveTextContent('Expiry unknown');
+  });
+
   it('ownership: a field owner changes with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();

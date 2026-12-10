@@ -6,6 +6,21 @@ import { useToast } from '@/components/Toast';
 import { ReasonDialog } from '@/pages/integration/shared';
 import { fmtTs } from '@/pages/integration/shared';
 
+const DAY_MS = 86_400_000;
+
+function IdentityExpiry({ at, revoked, now }: { at: string; revoked: boolean; now: number }) {
+  const { t } = useTranslation();
+  const expires = Date.parse(at);
+  if (!Number.isFinite(expires)) return <span className="text-mute">{t('integration.identity_expiry_unknown')}</span>;
+  const remaining = expires - now;
+  return <div className="space-y-1">
+    <time dateTime={at} title={at}>{fmtTs(at)}</time>
+    {!revoked && <span className={`block w-fit rounded px-1.5 ${remaining <= 0 ? 'bg-badBg text-badInk' : remaining < DAY_MS ? 'bg-waitBg text-waitInk' : 'bg-surface text-mute'}`}>
+      {remaining <= 0 ? t('integration.identity_expired') : remaining < DAY_MS ? t('integration.identity_expiry_under_day') : t('integration.identity_expiry_days', { count: Math.floor(remaining / DAY_MS) })}
+    </span>}
+  </div>;
+}
+
 /**
  * Settings > Integration > Identities (28-30): scoped, expiring, IP-restricted machine identities. The secret shows exactly
  * once on create; rotation is a new identity plus revoke of the old. An identity never widens the permission catalogue.
@@ -22,6 +37,7 @@ export function IntegrationIdentities() {
   const [reason, setReason] = useState('');
   const [secret, setSecret] = useState<IdentityCreated | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
+  const now = Date.now();
 
   return (
     <section className="space-y-3" data-testid="integration-identities">
@@ -61,21 +77,21 @@ export function IntegrationIdentities() {
       {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !q.data?.items.length ? (
         <EmptyState title={t('integration.identities_empty')} hint={t('integration.identities_empty_body')} />
       ) : (
-        <table className="table" data-testid="integration-identities-table">
+        <div className="overflow-x-auto" data-testid="integration-identities-scroll"><table className="table" data-testid="integration-identities-table">
           <thead><tr><th>{t('integration.col_label')}</th><th>{t('integration.identity_prefixes')}</th><th>{t('integration.identity_expiry')}</th><th>{t('integration.identity_ips')}</th><th>{t('integration.col_last_used')}</th><th></th></tr></thead>
           <tbody>
             {q.data.items.map((i) => (
               <tr key={i.id} data-testid={`identity-${i.id}`}>
                 <td>{i.label}{i.revoked_at && <span className="ms-1 rounded bg-badBg px-1.5 text-xs text-badInk">{t('integration.identity_revoked')}</span>}</td>
                 <td className="font-mono text-xs">{i.prefixes.join(', ') || '-'}</td>
-                <td className="text-xs">{i.expires_at.slice(0, 10)}</td>
+                <td className="text-xs" data-testid={`identity-expiry-${i.id}`}><IdentityExpiry at={i.expires_at} revoked={!!i.revoked_at} now={now} /></td>
                 <td className="font-mono text-xs">{i.ip_allowlist.join(', ') || t('integration.identity_any_ip')}</td>
                 <td className="text-xs">{fmtTs(i.last_used_at)}</td>
                 <td>{!i.revoked_at && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`identity-revoke-${i.id}`} onClick={() => setRevoking(i.id)}>{t('integration.identity_revoke')}</button>}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       <ReasonDialog open={!!revoking} title={t('integration.identity_revoke')} busy={revoke.isPending}
         onConfirm={(r) => { if (!revoking) return; revoke.mutate({ id: revoking, reason: r }, { onSuccess: () => toast(t('integration.done')), onError: (e) => toast(e.message) }); setRevoking(null); }}
