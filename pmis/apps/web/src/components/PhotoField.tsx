@@ -6,6 +6,7 @@ import { api } from '@/api/client';
 import { dailyPlanPhotoTarget, statusPhotoTarget, useDailyPlanPhotos, useNewPhoto, useStatusPhotos, type ScreenPhotos, type SlotTarget } from '@/api/documents';
 import { SlotList, uploadMessage } from './DocSlots';
 import { useToast } from './Toast';
+import { PlainFile } from '@/components/fieldTypeLibrary';
 
 /**
  * The photo field of a screen (decision 32, 0473): the Daily Plan (one photo set per site and day) and Status Updates (per update, with a site of its region).
@@ -44,11 +45,10 @@ export function PhotoField({ data, target, sites, testid }: { data: ScreenPhotos
           </label>
           <label className="btn cursor-pointer" data-testid={`${testid}-add`}>
             <Camera size={16} aria-hidden />{t('photoField.add')}
-            <input type="file" accept="image/*" className="sr-only" data-testid={`${testid}-file`} aria-label={t('photoField.add')}
-              onChange={(e) => {
-                const file = e.target.files?.[0]; e.target.value = '';
+            <PlainFile onFile={(f, reset) => {
+                const file = f; reset();
                 if (file && pick) add.mutate({ site_id: pick, file }, { onSuccess: () => toast(t('photoField.added', { site: label(pick) })), onError: (er) => toast(uploadMessage(t, er), 'err') });
-              }} />
+              }} extra={{ accept: "image/*", className: "sr-only", testid: `${testid}-file`, 'aria-label': t('photoField.add') }} />
           </label>
         </div>
       )}

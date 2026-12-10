@@ -14,6 +14,8 @@ import { Holders } from './HolderChip';
 import { OverrideBadge } from './OverrideBadge';
 import { MoreMenu } from './PageHeader';
 import { EmptyState, NoResults } from './States';
+import { FieldHistory } from '@/components/logs/FieldHistory';
+import { useExtra } from '@/lib/uiExtras';
 import { ActiveChips, BulkBar, ColumnMenu, Empty, HEADER_H, HeaderRow, NotApplicable, pin, QuickFilter, SelectBox, totalWidth, tracks, Trunc, useTablePrefs } from './TableKit';
 import { displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WRAP_EXTRA } from './TableStandard';
 import { SavedViews } from './SavedViews';
@@ -24,6 +26,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -110,6 +113,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const patch = useDatePatch(siteId);
   const [sp, setSp] = useSearchParams();
   const api2 = useTablePrefs('task-grid', DEFS);
+  const histOn = useExtra('cell_history');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState({ row: 0, col: 0 });
   const [edit, setEdit] = useState<{ id: string; field: DateCol } | null>(null);
@@ -160,7 +164,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const kcols = ['code', ...cols.map((c) => c.id).filter((c): c is DateCol => c in DATE_FIELD)]; // keyboard columns: the row (opens the drawer), then the visible date columns
 
   useLayoutEffect(() => { // scroll position is restored when coming back to the site (plan F9)
-    const el = box.current, y = Number(sessionStorage.getItem(`pmis.scroll.grid.${siteId}`) ?? 0);
+    const el = box.current, y = Number(sessionStorage.getItem(`sham.scroll.grid.${siteId}`) ?? 0);
     if (el && y) el.scrollTop = y;
   }, [siteId]);
   useEffect(() => { // keep the active row inside the window when moving by keyboard
@@ -211,18 +215,18 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
     const isActive = active.row === rowIx && kcols[active.col] === field;
     if (edit?.id === task.id && edit.field === field) {
       return (
-        <input autoFocus className={`input mono px-1 py-1 ${bad ? 'border-late' : ''}`} dir="ltr" inputMode="numeric" placeholder="YYYY-MM-DD" aria-label={t(`grid.${name}`)} aria-invalid={bad} data-testid={`grid-input-${task.id}-${name}`}
-          value={draft} onChange={(e) => { setDraft(e.target.value); setBad(false); }} onBlur={() => commit(task)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(task); } else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; stop(); } }} />
+        <PlainInput type="text" code="field" value={draft} onChange={(nv) => { setDraft(nv); setBad(false); }} extra={{ autoFocus: true, className: `input mono px-1 py-1 ${bad ? 'border-late' : ''}`, dir: "ltr", inputMode: "numeric", placeholder: "YYYY-MM-DD", 'aria-label': t(`grid.${name}`), 'aria-invalid': bad, testid: `grid-input-${task.id}-${name}`, onBlur: () => commit(task), onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(task); } else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; stop(); } } }} />
       );
     }
-    return (
+    const btn = (
       <button type="button" tabIndex={-1} data-testid={`grid-cell-${task.id}-${name}`} dir="ltr"
         className={`mono rounded px-1 py-1 text-start text-sm ${editable(task) ? 'hover:bg-hover' : ''} ${isActive ? 'outline outline-2 outline-accent' : ''}`}
         onClick={() => { setActive({ row: rowIx, col: Math.max(0, kcols.indexOf(field)) }); if (editable(task)) startEdit(task, field); }}>
         {task[key] ?? (task.state === 'na' ? <NotApplicable /> : <Empty />)}
       </button>
     );
+    // R3-37: the history popover of the date, when the person switched it on (Settings > On this device)
+    return histOn ? <span className="flex items-center gap-1">{btn}<FieldHistory entityType="task" entityId={task.id} field={key} label={t(`grid.${name}`)} /></span> : btn;
   };
 
   const cell = (id: string, task: TaskSummary, ix: number, name: string) => {
@@ -286,7 +290,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       <ActiveChips chips={chips} onClear={clearAll} />
       <div className="card overflow-hidden" data-testid="task-grid" {...displayAttrs(api2.display)}>
         <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
-          onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`pmis.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
+          onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`sham.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
           <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
             {rows.slice(v.start, v.end).map((r, k) => {

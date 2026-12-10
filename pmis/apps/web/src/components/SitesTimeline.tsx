@@ -7,6 +7,7 @@ import { useChartTones } from '@/lib/chartTones';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const MAX_COLS = 8;
 const DEFAULT_COLS = 4;
@@ -55,7 +56,7 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
           const i = chosen.indexOf(c.ord);
           return (
             <label key={c.ord} className="inline-flex items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={on} disabled={!on && chosen.length >= MAX_COLS} onChange={() => toggle(c.ord)} data-testid={`timeline-col-${c.ord}`} className="accent-[var(--accent)]" />
+              <PlainInput type="yes_no" code="field" value={(on) ? 'true' : ''} onChange={() => toggle(c.ord)} disabled={!on && chosen.length >= MAX_COLS} extra={{ testid: `timeline-col-${c.ord}`, className: "accent-[var(--accent)]" }} />
               {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
               {(ar && c.name_ar) || c.header}
             </label>

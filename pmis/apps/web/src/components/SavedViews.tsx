@@ -14,6 +14,7 @@ import type { Prefs } from '@/lib/tablePrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
@@ -35,6 +36,8 @@ export const columnsApply = (v: { filters?: Record<string, unknown>; columns?: u
 const withoutStamp = (f: Record<string, unknown> | undefined) => { const { [COLUMNS_FOR]: _drop, [FOLDER_KEY]: _folder, ...rest } = f ?? {}; void _drop; void _folder; return rest; };
 
 /** The browser key of the old local views (before P10); they are imported to the server on first use and then removed. */
+// legacyKey uses the 'pmis.logviews.*' prefix: it imports views a user saved in this browser before P10.
+// The key stays as it is.
 export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
 
 /**
@@ -62,9 +65,14 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const [name, setName] = useState('');
   // N-089: view folders (a text kept in the view's filters), the folder shown in the tabs, and the filters used lately on this screen (this browser only)
   const foldersOn = useExtra('filter_folders');
+  // R3-39: views the person pinned as one-tap chips of this screen (this browser only, off until switched on in Settings)
+  const chipsOn = useExtra('view_chips');
+  const chipKey = `pmis.viewchips.${screen}`;
+  const [chipIds, setChipIds] = useState<string[]>(() => loadPref<string[]>(chipKey, []));
+  const toggleChip = (id: string) => setChipIds((c) => { const next = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; savePref(chipKey, next); return next; });
   const [newFolder, setNewFolder] = useState('');
   const [folder, setFolder] = useState('');
-  const recentKey = `pmis.recentfilters.${screen}`;
+  const recentKey = `sham.recentfilters.${screen}`;
   const [recent, setRecent] = useState<F[]>(() => loadPref<F[]>(recentKey, []));
   const [sharing, setSharing] = useState<SavedView | null>(null);
   const [handing, setHanding] = useState<SavedView | null>(null);
@@ -132,8 +140,17 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   };
   const update = (v: SavedView) => ops.update.mutate({ view: v, patch: content() }, { onSuccess: () => toast(t('savedViews.updated')), onError: fail });
 
+  const chips = chipsOn ? items.filter((v) => chipIds.includes(v.id)) : [];
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
+      {chips.length > 0 && (
+        <div className="flex w-full flex-wrap items-center gap-1" role="group" aria-label={t('savedViews.chips')} data-testid="views-chips">
+          {chips.map((v) => (
+            <button key={v.id} type="button" className={`chip ${cur === v.id ? 'bg-accentBg text-accentText' : ''}`} aria-pressed={cur === v.id} data-testid={`views-chip-${v.id}`}
+              onClick={() => { const next = cur === v.id ? '' : v.id; setCur(next); apply(next ? v : undefined); }}>{v.name}</button>
+          ))}
+        </div>
+      )}
       <Bookmark size={14} aria-hidden className="text-mute" />
       {foldersOn && foldersOf(items).length > 0 && (
         <select className="input w-auto" aria-label={t('savedViews.folder')} title={t('savedViews.folder_hint')} data-testid="views-folder" value={folder} onChange={(e) => { setFolder(e.target.value); if (cur && e.target.value && folderOf(view) !== e.target.value) { setCur(''); apply(undefined); } }}>
@@ -160,6 +177,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view && <button type="button" className="btn px-2" data-testid="views-pin-home" aria-label={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} title={(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? t('savedViews.unpin_home') : t('savedViews.pin_home')} aria-pressed={(pinsQ.data ?? []).some((p) => p.view_id === view.id)} disabled={pinOps.pin.isPending || pinOps.unpin.isPending}
         onClick={() => { const pinned = (pinsQ.data ?? []).some((p) => p.view_id === view.id); (pinned ? pinOps.unpin : pinOps.pin).mutate(view.id, { onSuccess: () => toast(t(pinned ? 'savedViews.unpinned_home' : 'savedViews.pinned_home'), 'ok', { ms: UNDO_MS, action: { label: t('common.undo'), onClick: () => (pinned ? pinOps.pin : pinOps.unpin).mutate(view.id, { onError: fail }) } }), onError: fail }); }}>
         {(pinsQ.data ?? []).some((p) => p.view_id === view.id) ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}</button>}
+      {chipsOn && view && <button type="button" className="btn px-2" data-testid="views-chip-toggle" aria-pressed={chipIds.includes(view.id)} aria-label={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} title={t(chipIds.includes(view.id) ? 'savedViews.chip_unpin' : 'savedViews.chip_pin')} onClick={() => toggleChip(view.id)}><Bookmark size={14} aria-hidden fill={chipIds.includes(view.id) ? 'currentColor' : 'none'} /></button>}
       {view && (() => { const isDef = myDefault?.view_id === view.id; const label = t(isDef ? 'savedViews.clear_default' : 'savedViews.set_default');
         return <button type="button" className="btn px-2" data-testid="views-default" aria-pressed={isDef} aria-label={label} title={label} disabled={defOps.set.isPending || defOps.clear.isPending}
           onClick={() => (isDef ? defOps.clear : defOps.set).mutate(view.id, { onSuccess: () => toast(t(isDef ? 'savedViews.default_cleared' : 'savedViews.default_set')), onError: fail })}>
@@ -173,9 +191,9 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-delete" aria-label={t('savedViews.deactivate')} title={t('savedViews.deactivate')}
         onClick={() => ops.deactivate.mutate({ view, reason: view.is_owner ? undefined : t('savedViews.deactivate') }, { onSuccess: () => { setCur(''); toast(t('savedViews.deactivated')); }, onError: fail })}><Trash2 size={14} aria-hidden /></button>}
       {naming
-        ? <>{foldersOn && <input className="input w-32" data-testid="views-folder-name" aria-label={t('savedViews.folder')} placeholder={t('savedViews.folder')} maxLength={60} list={`views-folders-${screen}`} value={newFolder} onChange={(e) => setNewFolder(e.target.value)} />}
+        ? <>{foldersOn && <PlainInput type="text" code="views-folder-name" value={newFolder} onChange={(nv) => setNewFolder(nv)} extra={{ className: "input w-32", testid: "views-folder-name", 'aria-label': t('savedViews.folder'), placeholder: t('savedViews.folder'), maxLength: 60, list: `views-folders-${screen}` }} />}
           {foldersOn && <datalist id={`views-folders-${screen}`}>{foldersOf(items).map((f) => <option key={f} value={f} />)}</datalist>}
-          <input className="input w-40" data-testid="views-name" aria-label={t('savedViews.name')} placeholder={t('savedViews.name')} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
+          <PlainInput type="text" code="views-name" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input w-40", testid: "views-name", 'aria-label': t('savedViews.name'), placeholder: t('savedViews.name'), maxLength: 120, onKeyDown: (e) => { if (e.key === 'Enter') save(); } }} />
           <button type="button" className="btn btn-accent" data-testid="views-name-ok" disabled={ops.create.isPending} onClick={save}>{t('common.save')}</button></>
         : <button type="button" className="btn" data-testid="views-save" onClick={() => setNaming(true)}>{t('savedViews.save')}</button>}
       {sharing && <ShareDialog view={sharing} scope={q.data?.can_share ?? 'none'} manager={!!q.data?.can_manage} onClose={() => setSharing(null)}
@@ -237,27 +255,27 @@ function ShareDialog({ view, scope, manager, onClose, onSave, busy }: {
       onSubmit={(reason) => onSave({ everyone, user_ids: people.map((p) => p.id), role_ids: [...roles], group_ids: [...groups], region_ids: [...regions].sort((x, y) => x - y) }, reason)}>
       <p className="text-sm text-mute">{t('savedViews.share_hint')}</p>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" data-testid="views-share-everyone" checked={everyone} disabled={scope !== 'all' && !manager} onChange={(e) => setEveryone(e.target.checked)} />
+        <PlainInput type="yes_no" code="views-share-everyone" value={(everyone) ? 'true' : ''} onChange={(nv) => setEveryone((nv === 'true'))} disabled={scope !== 'all' && !manager} extra={{ testid: "views-share-everyone" }} />
         {t('savedViews.everyone')}
       </label>
       {scope !== 'all' && !manager && <p className="text-xs text-mute" data-testid="views-share-limited">{t('savedViews.limited_hint')}</p>}
       <div><div className="mb-1 text-sm font-semibold">{t('savedViews.people')}</div><PeoplePicker id="views-share-people" value={people} onChange={setPeople} /></div>
       {rolesQ.isSuccess && !!rolesQ.data.length && (
         <fieldset className="max-h-32 overflow-y-auto text-sm" data-testid="views-share-roles"><legend className="font-semibold">{t('savedViews.roles')}</legend>
-          {rolesQ.data.filter((r) => r.is_active).map((r) => <label key={r.id} className="flex items-center gap-2"><input type="checkbox" checked={roles.has(r.id)} onChange={() => setRoles((s) => flip(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
+          {rolesQ.data.filter((r) => r.is_active).map((r) => <label key={r.id} className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(roles.has(r.id)) ? 'true' : ''} onChange={() => setRoles((s) => flip(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
         </fieldset>
       )}
       {regionsQ.isSuccess && !!regionsQ.data.length && (
         <fieldset className="text-sm" data-testid="views-share-regions"><legend className="font-semibold">{t('savedViews.regions')}</legend>
           <p className="text-xs text-mute">{t('savedViews.regions_hint')}</p>
           <div className="flex flex-wrap gap-x-4">
-            {regionsQ.data.map((r) => <label key={r.id} className="flex items-center gap-2"><input type="checkbox" data-testid={`views-share-region-${r.id}`} checked={regions.has(r.id)} onChange={() => setRegions((s) => flipN(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
+            {regionsQ.data.map((r) => <label key={r.id} className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(regions.has(r.id)) ? 'true' : ''} onChange={() => setRegions((s) => flipN(s, r.id))} extra={{ testid: `views-share-region-${r.id}` }} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
           </div>
         </fieldset>
       )}
       {groupsQ.isSuccess && !!groupsQ.data.length && (
         <fieldset className="max-h-32 overflow-y-auto text-sm" data-testid="views-share-groups"><legend className="font-semibold">{t('savedViews.groups')}</legend>
-          {groupsQ.data.map((g) => <label key={g.id} className="flex items-center gap-2"><input type="checkbox" checked={groups.has(g.id)} onChange={() => setGroups((s) => flip(s, g.id))} />{g.name}</label>)}
+          {groupsQ.data.map((g) => <label key={g.id} className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(groups.has(g.id)) ? 'true' : ''} onChange={() => setGroups((s) => flip(s, g.id))} />{g.name}</label>)}
         </fieldset>
       )}
     </FormDialog>

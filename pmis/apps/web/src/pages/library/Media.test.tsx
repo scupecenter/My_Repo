@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
 import type { MediaItem, MediaSettings } from '@/api/media';
 import { server } from '@/mocks/server';
@@ -18,7 +18,7 @@ const item = (id: string, over: Partial<MediaItem> = {}): MediaItem => ({
 });
 const settings = (): MediaSettings => ({
   enabled: true, snag_photos: true, document_kinds: ['photo'], register_keys: [], include_site_documents: true, exclude_doc_codes: [], image_only: true, show_withdrawn: false, page_size: 60, export_max_mb: 500, notify_new_photo: true, notify_min_photos: true, notify_export_ready: true, min_photos_after_hours: 24, min_photos_repeat_days: 7,
-  thumbnails: { enabled: true, small_px: 320, medium_px: 960, quality: 78, format: 'webp', max_source_mb: 25 }, version: 3, can_edit: true, thumbnails_available: true,
+  thumbnails: { enabled: true, small_px: 320, medium_px: 960, quality: 78, format: 'webp', max_source_mb: 25, rate_per_min: 0 }, version: 3, can_edit: true, thumbnails_available: true,
 });
 
 describe('Library > Media', () => {
@@ -59,6 +59,31 @@ describe('Library > Media', () => {
     expect(screen.getByTestId('media-compare-before')).toBeInTheDocument();
     await u.click(screen.getByTestId('media-compare-mode-slider'));
     expect(await screen.findByTestId('media-compare-nopreview')).toBeInTheDocument();
+  });
+
+  it('the compare slider reveals the newer photo through the library range control (N-074, R3-1)', async () => {
+    await signIn('pm');
+    URL.createObjectURL = vi.fn(() => 'blob:thumb') as never; // jsdom has none
+    server.use(
+      http.get(`${API_BASE}/media/items`, () => HttpResponse.json({ enabled: true, items: [item('a1', { uploaded_at: '2026-11-22T10:00:00Z', has_thumbnail: true }), item('a2', { uploaded_at: '2026-11-10T10:00:00Z', has_thumbnail: true })], page: { limit: 60, next_cursor: null } })),
+      http.get(`${API_BASE}/media/facets`, () => HttpResponse.json({ document_types: [], snag_types: [], registers: [] })),
+      http.get(`${API_BASE}/media/items/:kind/:id/thumbnail`, () => HttpResponse.arrayBuffer(new ArrayBuffer(4), { headers: { 'Content-Type': 'image/png' } })),
+    );
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/library/media" element={<LibraryMedia />} /></Routes>, { route: '/library/media' });
+    await screen.findByTestId('media-card-a1');
+    await u.click(screen.getByTestId('media-pick-a1'));
+    await u.click(screen.getByTestId('media-pick-a2'));
+    await u.click(screen.getByTestId('media-compare'));
+    expect(await screen.findByTestId('media-compare-dialog')).toBeInTheDocument();
+    await u.click(screen.getByTestId('media-compare-mode-slider'));
+    const slider = await screen.findByTestId('media-compare-slider');
+    const range = within(slider).getByTestId('media-compare-range') as HTMLInputElement;
+    expect(range.type).toBe('range');
+    const after = slider.querySelectorAll('img')[1]!;
+    expect(after.style.clipPath).toBe('inset(0 50% 0 0)');
+    fireEvent.change(range, { target: { value: '80' } });
+    expect(after.style.clipPath).toBe('inset(0 20% 0 0)');
   });
 
   it('tells the user when a download fails instead of staying silent (N-011)', async () => {

@@ -11,6 +11,7 @@ import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
 import { PeopleAdminLayout } from '@/components/PeopleAdmin';
+import { StaffRegistry } from '@/pages/StaffRegistry';
 import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
@@ -23,6 +24,7 @@ import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
+import { PublicIntake } from '@/pages/PublicIntake';
 import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
@@ -31,6 +33,7 @@ import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
 import { DailyPlan } from '@/pages/DailyPlan';
+import { Mail } from '@/pages/mail/MailPage';
 import { Timesheet } from '@/pages/Timesheet';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
 import { Companies } from '@/pages/Companies';
@@ -154,6 +157,7 @@ function staffRoutes() {
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
@@ -204,6 +208,7 @@ function staffRoutes() {
           <Route path="admin/users/:userId" element={<UserDetailPage />} />
           <Route path="admin/online" element={<Users />} />
           <Route path="admin/assignments" element={<Assignments />} />
+          <Route path="admin/staff-registry" element={<StaffRegistry />} />
           <Route path="admin/roles" element={<Roles />} />
           <Route path="admin/profiles" element={<Profiles />} />
           <Route path="admin/groups" element={<Groups />} />
@@ -245,6 +250,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}
       {USE_MOCKS && <Route path="/mock-m365/step-up" element={<MockStepUp />} />}

@@ -44,6 +44,7 @@ import {
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
 import { KIND_TONE, type StateKind } from "@/lib/stateKind";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const SEL_W = 36;
 export const HEADER_H = 37;
@@ -520,13 +521,7 @@ export function ColumnMenu({
                   onDrop={(e) => { e.preventDefault(); if (drag && drag !== d.id && !d.pinned) api.drop(drag, d.id); setDrag(null); }}
                 >
                   <label className="flex flex-1 items-center gap-2 truncate">
-                    <input
-                      type="checkbox"
-                      checked={shown}
-                      disabled={d.pinned}
-                      data-testid={`col-toggle-${d.id}`}
-                      onChange={() => api.toggle(d.id)}
-                    />
+                    <PlainInput type="yes_no" code="field" value={(shown) ? 'true' : ''} onChange={() => api.toggle(d.id)} disabled={d.pinned} extra={{ testid: `col-toggle-${d.id}` }} />
                     {label(d.id)}
                   </label>
                   {!d.pinned && (

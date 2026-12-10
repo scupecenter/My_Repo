@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useCatalogue } from '@/api/admin';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type Scope = 'all' | string[];
 /** "All" or a set of values (regions as numbers, modules as keys). Used by assignment dialogs. */
@@ -10,10 +11,10 @@ export function ScopePicker<T extends string | number>({ id, label, options, val
     <fieldset data-testid={id}>
       <legend className="text-sm font-semibold">{label}</legend>
       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-        <label className="flex items-center gap-1"><input type="checkbox" data-testid={`${id}-all`} checked={all} onChange={(e) => onChange(e.target.checked ? 'all' : [])} />{t('common.all')}</label>
+        <label className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(all) ? 'true' : ''} onChange={(nv) => onChange((nv === 'true') ? 'all' : [])} extra={{ testid: `${id}-all` }} />{t('common.all')}</label>
         {options.map(([v, l]) => (
           <label key={String(v)} className="flex items-center gap-1">
-            <input type="checkbox" data-testid={`${id}-${v}`} disabled={all} checked={all || set.has(v)} onChange={(e) => onChange(e.target.checked ? [...set, v] : [...set].filter((x) => x !== v))} />{l}
+            <PlainInput type="yes_no" code="field" value={(all || set.has(v)) ? 'true' : ''} onChange={(nv) => onChange((nv === 'true') ? [...set, v] : [...set].filter((x) => x !== v))} disabled={all} extra={{ testid: `${id}-${v}` }} />{l}
           </label>
         ))}
       </div>

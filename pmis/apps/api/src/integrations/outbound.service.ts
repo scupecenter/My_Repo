@@ -14,6 +14,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
+import { gated } from "../jobs/job-gate";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
@@ -239,7 +240,7 @@ export function requestPinnedHttps(
         lookup: pinnedLookup(addresses) as unknown as LookupFunction,
         signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
         headers: {
-          "user-agent": "gsdn-pmis-outbound/1.0",
+          "user-agent": "sham-outbound/1.0",
           ...opts.headers,
           host: hostHeader,
           "content-length": String(Buffer.byteLength(body)),
@@ -286,7 +287,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, "outbound_send", () => this.processQueue()), EVERY_MS);
     this.timer.unref();
   }
 
@@ -419,9 +420,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
       const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
+      const signature = `sha256=${signPayload(secret, ts, body)}`;
       const status = await requestPinnedHttps(resolved.target, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
+        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature, "x-gsdn-timestamp": ts, "x-gsdn-signature": signature },
         body,
       });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };

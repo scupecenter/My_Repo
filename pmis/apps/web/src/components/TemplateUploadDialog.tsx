@@ -13,6 +13,7 @@ import { UploadResult } from './UploadResult';
 import { TemplateVersionNotice } from './TemplateChanges';
 import { Tip } from './Tip';
 import { pct } from './BatchProgress';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 /** P4: the four stages of an upload, shown above the dialog body (file, check, review, in the flow). */
 function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
@@ -34,7 +35,7 @@ function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
  * Upload dialog (contract 0.7.0, 0.11.5): pick the filled template and send it. The server checks the hidden `_tpl` sheet, the version and the header row,
  * so a refusal comes back with its reason (an old version, a changed header, macros, too large) and is shown here, in the dialog, with the server's own words.
  * On success the caller opens the batch review. A TPL-MASTER file is split into one batch per part: the dialog lists the parts and the warnings first
- * (columns and sheets GSDN Workspace does not own are ignored), then the caller opens the first batch.
+ * (columns and sheets Sham PMIS does not own are ignored), then the caller opens the first batch.
  * 0.15.3: a big file is staged in the background: the answer is the upload in status `parsing`, so the dialog closes at once into the batch page, which shows
  * "Checking the file" with the real progress and then the batch (or the parts) the file produced. The same file while it is checked answers 409
  * `upload_processing`: the dialog offers to open the check in progress.
@@ -99,7 +100,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                   <legend className="font-semibold">{t('tpl.mode')}</legend>
                   {(['submit', 'draft'] as const).map((m) => (
                     <label key={m} className="flex items-start gap-2">
-                      <input type="radio" name="tpl-mode" value={m} data-testid={`template-upload-mode-${m}`} checked={mode === m} onChange={() => setMode(m)} />
+                      <PlainInput type="radio" code="field" value={(mode === m) ? 'true' : ''} onChange={() => setMode(m)} extra={{ name: "tpl-mode", testid: `template-upload-mode-${m}` }} />
                       <span><span className="font-semibold">{t(`tpl.mode_${m}`)}</span><span className="block text-mute">{t(`tpl.mode_${m}_hint`)}</span></span>
                     </label>
                   ))}
@@ -116,7 +117,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                     ? <><span className="font-semibold" data-testid="template-upload-file-name">{file.name}</span><span className="text-xs text-mute">{t('tpl.up_size', { kb: Math.max(1, Math.round(file.size / 1024)) })} · {t('tpl.up_replace')}</span></>
                     : <><span className="font-semibold">{t('tpl.up_drop')}</span><span className="text-xs text-mute">{t('tpl.up_or_browse')}</span></>}
                 </label>
-                <input ref={input} id="tpl-file" type="file" accept=".xlsx" data-testid="template-upload-file" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+                <PlainFile onFile={(f) => pick((f ?? undefined))} inputRef={input} extra={{ id: "tpl-file", accept: ".xlsx", testid: "template-upload-file", className: "sr-only" }} />
               </div>
               {error && (
                 <div role="alert" data-testid="template-upload-error" data-reason={error.reason ?? ''} className="rounded-md bg-lateBg p-3 text-sm text-lateInk">

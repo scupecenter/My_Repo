@@ -69,8 +69,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ admin doors
   /** GET /settings/integrations/inbound */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async overview(_auth: AuthContext) {
-    void _auth; // the request context already carries the caller; kept for a uniform service signature
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: J }[]>`SELECT admin_inbound_overview() AS j`;
     return r[0]!.j;
@@ -160,10 +160,11 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    const keyId = h("x-gsdn-key");
-    const ts = h("x-gsdn-timestamp");
-    const nonce = h("x-gsdn-nonce");
-    const sig = h("x-gsdn-signature");
+    // The `x-sham-*` headers are read first; when one is missing, the alternate header of the same name is read.
+    const keyId = h("x-sham-key") ?? h("x-gsdn-key");
+    const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
+    const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
+    const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
     const src = await this.lookup(code);
     if (!src || !src.enabled) return unauthorised;
     if (!(await this.ipAllowed(src.ip_allowlist, ip))) {

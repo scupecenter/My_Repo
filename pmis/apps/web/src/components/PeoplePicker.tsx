@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEligible, usePicker } from '@/api/admin';
 import type { UserPickerItem } from '@/api/types';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Searchable multi-select of registered people (name or ID, 2+ characters). `single` keeps one; `blockId` greys out a person (for example yourself). */
 export function PeoplePicker({ value, onChange, single, blockId, blockHint, id = 'picker', eligible }: {
@@ -25,7 +26,7 @@ export function PeoplePicker({ value, onChange, single, blockId, blockHint, id =
           </span>
         ))}
       </div>
-      <input className="input" data-testid={`${id}-search`} aria-label={t('picker.search')} placeholder={t('picker.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <PlainInput type="text" code="field" value={q} onChange={(nv) => setQ(nv)} extra={{ className: "input", testid: `${id}-search`, 'aria-label': t('picker.search'), placeholder: t('picker.search') }} />
       {(eligible || q.trim().length >= 2) && (
         <>
         {!single && found.filter((u) => !picked.has(u.id) && u.id !== blockId).length > 1 && (

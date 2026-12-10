@@ -8,6 +8,7 @@ import type { ScreenKey } from '@/lib/screenSettings';
 import { ICONS } from '@/lib/icons';
 import { ScreenSettingsLink, useScreenSettings } from './ScreenSettingsLink';
 import { Tip } from './Tip';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * "What is this page" bubble (N-116): a small ? beside the page title opens three short lines made from the title: what the page is, how to find
@@ -85,7 +86,7 @@ export function MoreMenu({ items, settings }: { items: MoreItem[]; settings?: Sc
         <Popover.Content align="end" sideOffset={6} role="menu" className={`card z-50 p-1 shadow-lg ${grid ? 'w-[min(22rem,92vw)]' : 'min-w-48'}`} data-testid="more-panel" data-mode={grid ? 'grid' : 'list'}>
           {grid ? (
             <>
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('table.more_search')} aria-label={t('table.more_search')} className="input mb-1 w-full" data-testid="more-search" />
+              <PlainInput type="search" code="more-search" value={q} onChange={(nv) => setQ(nv)} extra={{ placeholder: t('table.more_search'), 'aria-label': t('table.more_search'), className: "input mb-1 w-full", testid: "more-search" }} />
               <div className="grid grid-cols-3 gap-1">
                 {all.filter((i) => i.label.toLowerCase().includes(q.trim().toLowerCase())).map((i) => (
                   <button key={i.id} type="button" role="menuitem" disabled={i.disabled} data-testid={i.testid} title={i.label} className="flex flex-col items-center gap-1 rounded px-1 py-2 text-center text-xs hover:bg-hover disabled:opacity-50" onClick={() => { setOpen(false); setQ(''); i.onSelect(); }}>
