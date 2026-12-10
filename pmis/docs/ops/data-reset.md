@@ -365,6 +365,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
+| report_schedules | KEEP | Report Center schedules (0896): who gets which report and when; configuration, not project data. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
 | mail_messages | KEEP | Synced mail messages (2200): kept with mail_accounts. |
 | mail_message_attachments | KEEP | Attachments of synced mail (2200): kept with mail_accounts. |
@@ -509,6 +510,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| report_deliveries | KEEP | Report Center deliveries (0895): what was sent, when, and the snapshot. A delivery log; evidence, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each Report Center delivery (0895). Part of the delivery log; evidence, never deleted. |
 
 ### MIXED
 
