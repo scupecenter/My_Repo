@@ -45,8 +45,8 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
 REVOKE ALL ON entity_kinds FROM PUBLIC;
 GRANT SELECT ON entity_kinds TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.entity_kinds FROM sham_app, pmis_app; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT SELECT ON public.entity_kinds TO pmis_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.entity_kinds FROM sham_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON public.entity_kinds FROM pmis_app; END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.entity_kinds TO pmis_reset_owner; END IF;
 END $$;
 
@@ -70,11 +70,13 @@ END $$;
 
 -- Settings write: name, Arabic name, active flag and order of a kind. The table, expressions and module are code, never edited here.
 CREATE OR REPLACE FUNCTION entity_kinds_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('kind', e.kind, 'name_en', e.name_en, 'name_ar', e.name_ar, 'module_key', e.module_key, 'has_related', e.has_related,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('kind', e.kind, 'name_en', e.name_en, 'name_ar', e.name_ar, 'module_key', e.module_key, 'has_related', e.has_related,
     'is_active', e.is_active, 'sort_order', e.sort_order, 'version', e.version, 'href_template', e.href_template) ORDER BY e.sort_order, e.kind), '[]'::jsonb)
-  FROM public.entity_kinds e
-$$;
+  FROM public.entity_kinds e);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_entity_kind(p_kind text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
