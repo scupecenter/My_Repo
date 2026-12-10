@@ -100,6 +100,9 @@ export function initOrg() {
     linkPreviewFeatures: undefined as Record<string, unknown> | undefined, linkPreviewFeaturesVersion: undefined as number | undefined,
     linkPreviewFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     linkPreviewHides: {} as Record<string, string[]>, // 8074: message_id -> the url hashes the sender removed
+    draftsFeatures: undefined as Record<string, unknown> | undefined, draftsFeaturesVersion: undefined as number | undefined,
+    draftsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    messageDrafts: {} as Record<string, Record<string, { body: string; attachment_ids: string[]; updated_at: string }>>, // 8077: thread_id -> user_id -> the draft
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
 }

@@ -17,6 +17,7 @@ info:
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
+    - 0.15.9878 (2026-12-10): message drafts in Connect (migration 8077, mirror `db/sql/8077_msg_drafts.sql`; spec `docs/spec/connect-external-drafts.md`). Additive and OFF by default: the guarded setting `connect.features.drafts` (Settings > Connect > Drafts) turns it on. An unsent composer text saves itself per thread - one draft per thread per author, capped at `max_draft_chars` (100-50000), the client debouncing by `save_debounce_ms` (250-10000): `PUT /messages/threads/{thread_id}/draft` (`putMessageDraft`, x-db-path `msg_draft_put`; an empty body clears the draft, a send clears it inside `msg_reply`). A draft is personal and private - the row's only reader is its author (RLS `user_id = app_actor`, no read door) and it is never an audit row. `MessageThread` gains `my_draft` (`MessageDraft`) for the composer restore; `MessageThreadSummary` gains `draft` (`MessageDraftMark`) for the list mark. New: `GET /messages/drafts/features` (`getDraftFeatures`) and `GET`/`PUT /settings/connect-drafts` (`getConnectDraftsSettings`/`setConnectDraftsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_drafts_update`; the PUT merges the sent keys). New table `message_drafts` (author-only RLS, written through `msg_draft_put`), KEEP in the data reset. An archived channel or a muted thread keeps its draft read-only - a non-empty put refuses 422, an empty body still clears; a left thread refuses 403; over the character cap 422; off 403. E2E threads carry no schema marking yet (the 0.15.9863 note): drafts ship device-local for them once the E2E build lands its marking. No new permission key, role or grant.
     - 0.15.9876 (2026-12-10): link previews in Connect (migration 8074, mirror `db/sql/8074_msg_link_previews.sql`; spec `docs/spec/connect-link-previews.md`). Additive and OFF by default: the guarded setting `connect.features.link_previews` (Settings > Connect > Link previews) turns it on; while off, links render as plain links and nothing is fetched or stored. A message carrying a link shows a card under it (site name, title, a short description, a thumbnail, the domain), one card per link, `max_previews_per_message` (1-10) per message. The server fetches metadata only (Open Graph / `<title>`), never the reader's browser: the fetch worker runs after a send, never on a read path, with an SSRF guard (the `allowed_schemes` list, no private/internal/own addresses, a DNS re-check), a robots.txt pass, `fetch_timeout_ms` (500-10000) and the `cache_ttl_hours` (1-168) cache - one fetch serves every reader, a failed fetch is retried once after the TTL, and a failed or refused link renders as a plain link. The sender removes a card from their message for everyone with Undo (`POST /messages/{message_id}/link-previews/hide`, `hideLinkPreview`, x-db-path `msg_link_preview_hide`, keyed by the link's hash; only the author, 422 for a hash the body does not carry); the reader's choices are personal and silent (`UiPrefsSelf` `connect` gains `preview_images` and `dismissed_previews`). `MessageItem` gains `link_previews` (`LinkPreview`: state pending/ready/failed/refused; sender-hidden and domain-filtered cards never reach the payload). New: `GET /messages/link-previews/features` (`getLinkPreviewFeatures`) and `GET`/`PUT /settings/connect-link-previews` (`getConnectLinkPreviewsSettings`/`setConnectLinkPreviewsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_link_previews_update`; the PUT merges the sent keys). A link into the PMIS itself (`source: internal` on the card: a thread, a register record, a dashboard, a shared dashboard) resolves from the app's own data at read with the recipient's View checked per render - no View, a generic `no_access` card, never a leak; own-host links are never fetched. New tables `link_previews` (the global cache; definer-only RLS, written through `msg_link_preview_store`) and `message_link_hides` (participant RLS). Deviations from the design: the design's `message_links.preview_state` column does not exist - `message_links` holds record chips, not pasted URLs, so the read door `msg_link_previews_of` extracts a body's URLs itself and the cache key is the URL hash; E2E threads carry no schema marking yet (the 0.15.9863 note), so `previews_in_e2e_threads` ships validated but gates nothing until the E2E build lands. 403 while off or by a non-author hide; 422 for an over-wide read (50 messages). No new permission key, role or grant.
     - 0.15.9875 (2026-12-10): presence in Connect (migration 8072, mirror `db/sql/8072_connect_presence.sql`; spec `docs/spec/connect-presence.md`). Additive and OFF by default: the guarded setting `connect.features.presence` (Settings > Connect > Presence) turns it on; while off, no presence is collected (the heartbeat is a no-op and writes no row) and no payload carries it. Reuses the 0.15.2120 `user_presence` (it gains `last_active_at`; its RLS tightens to definer-only, reads go through `presence_of`). A user shows Available, Away, Busy or DND: Busy and DND are held until they expire or are replaced, with an optional status note (at most 140 characters) and an optional clear-after time; Available and Away derive from the heartbeat (`POST /me/presence/touch`, `touchMyPresence`, x-db-path `presence_touch`): active inside the away window (`away_after_minutes`, 1-60) reads Available, silent past it reads Away, and the offline grace (`offline_grace_seconds`, 10-300) floors the window. A never-active user reads Away. Visibility: the organization default (`default_visibility`: everyone, organization or nobody) unless the user overrides it in My profile (`UiPrefsSelf` gains `connect.presence_visibility`; self-editable even while `identity.allow_user_choice` is false; `nobody` reads as absence); `show_last_seen` gates the `last_active_at` timestamp on reads. Presence rides the user refs of the messaging payloads (`UserRef.presence`: the thread list partner, the thread participants, the composer contacts) and `GET /meetings/presence` answers it for pickers; one read names at most 200 users. New: `GET /messages/presence/features` (`getConnectPresenceFeatures`) and `GET`/`PUT /settings/connect-presence` (`getConnectPresenceSettings`/`setConnectPresenceSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_presence_update`; the PUT merges the sent keys). 403 while off; 422 for an over-long status note, a past clear-after or an over-wide read. No new permission key, role or grant; no new table (the 2120 one evolves), no data-reset change.
     - 0.15.9861 (2026-12-10): emoji reactions in Connect (migration 8067, mirror `db/sql/8067_msg_reactions.sql`; spec `docs/spec/connect-reactions.md`). Additive and OFF by default: the guarded setting `messaging.reactions` (Settings > Connect > Reactions) turns it on; while off, no reaction can be added and the thread read carries none. New: `POST /messages/{message_id}/reactions` (`reactToMessage`, x-db-path `msg_react`: a participant of the thread while the module is on, the emoji from the allowed set, one emoji per person per message - a different one replaces, the same one is a no-op; an archived channel and a tombstoned message refuse; the per-message reactor cap refuses; the author is notified in-app unless they muted the thread or `notify_author` is off) and `DELETE /messages/{message_id}/reactions` (`removeMyReaction`, x-db-path `msg_unreact`: removes my reaction, always allowed for a participant, idempotent). `GET /messages/reactions/features` (`getReactionsFeatures`: the switch and the emoji set for the composer) and `GET`/`PUT /settings/messaging-reactions` (`getMessagingReactionsSettings`/`setMessagingReactionsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_reactions_update`; the PUT merges the sent keys). `MessageItem` gains `reactions` (`MessageReactionSummary`: emoji, count, mine, the reacting users; only while the module is on; a tombstone carries none). New table `message_reactions` (participant-only RLS, written only through the doors). `NotificationKind` gains `message_reaction` (in-app only). No new permission key, role or grant.
@@ -2276,6 +2277,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/draft:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: putMessageDraft
+      summary: Save (or, an empty body, clear) my draft of a thread
+      description: '0.15.9878. Only while `connect.features.drafts` is on, only for a participant; an archived channel or a muted thread keeps its draft read-only (a non-empty body refuses 422, an empty body still clears). A send clears the draft. Not an audit row.'
+      x-db-path: msg_draft_put
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 50000, description: 'The draft text; an empty string clears the draft.' }
+                attachment_ids: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: 'Files staged for the draft (FT-10 uploads).' }
+      responses:
+        '200':
+          description: The thread with my draft state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   # ------------------------------------------------------------------ open messaging "Connect" (0.15.2100, M1)
   /messages/features:
     get:
@@ -2385,6 +2416,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectLinkPreviews' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/drafts/features:
+    get:
+      tags: [messages]
+      operationId: getDraftFeatures
+      summary: The drafts switch, the character cap and the save debounce
+      description: '0.15.9878. Any signed-in user reads it; while `enabled` is false the composer keeps no drafts.'
+      x-db-path: connect_drafts
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectDrafts' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /messages/uploads:
     post:
@@ -2820,6 +2865,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectLinkPreviewsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/connect-drafts:
+    get:
+      tags: [settings]
+      operationId: getConnectDraftsSettings
+      summary: Read the drafts settings
+      description: '0.15.9878. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: connect_drafts_state
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectDraftsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setConnectDraftsSettings
+      summary: Change the drafts settings
+      description: '0.15.9878. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_drafts_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_connect_drafts
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 1 }
+                value: { $ref: '#/components/schemas/ConnectDrafts' }
+      responses:
+        '200':
+          description: The new state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectDraftsState' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
@@ -34649,6 +34737,7 @@ components:
         member_count: { type: integer, description: 'The members of the thread (0.15.2110).' }
         last_deleted: { type: boolean, description: '0.15.8056: the newest message was deleted (tombstone); the preview is empty.' }
         pinned: { type: boolean, description: '0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on.' }
+        draft: { oneOf: [{ $ref: '#/components/schemas/MessageDraftMark' }, { type: 'null' }], description: '0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off.' }
     MessageAttachment:
       type: object
       required: [id, original_name, ext, mime_type, size_bytes]
@@ -34830,6 +34919,39 @@ components:
             updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
             version: { type: integer }
             can_edit: { type: boolean }
+    ConnectDrafts:
+      type: object
+      additionalProperties: false
+      description: '0.15.9878. The guarded setting `connect.features.drafts` (Settings > Connect > Drafts). Off by default. Every key optional in a write (merged); all present in a read.'
+      properties:
+        enabled: { type: boolean }
+        max_draft_chars: { type: integer, minimum: 100, maximum: 50000 }
+        save_debounce_ms: { type: integer, minimum: 250, maximum: 10000, description: 'How long the composer waits after the last keystroke before it saves.' }
+    ConnectDraftsState:
+      allOf:
+        - $ref: '#/components/schemas/ConnectDrafts'
+        - type: object
+          required: [version, can_edit]
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    MessageDraft:
+      type: object
+      required: [body, attachment_ids, updated_at]
+      description: '0.15.9878. My own unsent draft of a thread: personal and private, restored into the composer on open; a send clears it.'
+      properties:
+        body: { type: string }
+        attachment_ids: { type: array, items: { type: string, format: uuid }, description: 'Files staged for the draft (FT-10 uploads).' }
+        updated_at: { type: string, format: date-time }
+    MessageDraftMark:
+      type: object
+      required: [body, updated_at]
+      description: '0.15.9878. The list-row mark of my draft: the web prefixes the row''s preview with the draft label.'
+      properties:
+        body: { type: string }
+        updated_at: { type: string, format: date-time }
     ConnectLinkPreviews:
       type: object
       additionalProperties: false
@@ -35096,6 +35218,7 @@ components:
         following: { type: boolean, description: '0.15.9866: I follow this channel thread; false on a direct thread or a top channel.' }
         parent_channel_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: its channel. Participation, archive state and admin rights inherit from it.' }
         root_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.' }
+        my_draft: { oneOf: [{ $ref: '#/components/schemas/MessageDraft' }, { type: 'null' }], description: '0.15.9878: my own unsent draft, for the composer restore; null when there is none or while connect.features.drafts is off.' }
     AnnouncementAudience:
       type: object
       additionalProperties: false

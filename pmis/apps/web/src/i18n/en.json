@@ -2691,6 +2691,18 @@
     "suppress": "No preview for this link",
     "staged_restore": "Show the crossed-out previews ({{count}})"
   },
+  "dr_set": {
+    "title": "Drafts",
+    "note": "An unsent message saves itself per thread and waits for you when you come back. While off, the composer keeps no drafts.",
+    "enabled": "Enable drafts",
+    "enabled_note": "Off by default. A draft is personal and private: only its author ever reads it.",
+    "options": "Options",
+    "cap": "Draft length (characters)",
+    "cap_note": "At most this many characters per draft (100-50000).",
+    "debounce": "Save after (ms)",
+    "debounce_note": "The composer saves this long after the last keystroke (250-10000).",
+    "confirm": "The change is audited with who, when and the reason."
+  },
   "lp_set": {
     "title": "Link previews",
     "note": "The cards under a message that carries a link. While off, nothing is fetched and links render as plain links.",
@@ -2871,6 +2883,8 @@
     "choose_register": "Choose a register",
     "link_record_hint": "The record key, as shown on its page (for example SNAG-0007).",
     "deleted": "This message was deleted.",
+    "draft_mark": "Draft:",
+    "draft_attachments": "Files in the draft: {{count}}",
     "edit": "Edit message",
     "edited": "edited",
     "forwarded": "forwarded",

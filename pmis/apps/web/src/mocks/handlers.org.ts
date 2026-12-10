@@ -70,6 +70,12 @@ const presOn = () => presenceFeaturesState().enabled === true;
 const linkPreviewFeaturesDefault = { enabled: false, max_previews_per_message: 3, fetch_timeout_ms: 3000, cache_ttl_hours: 24, allowed_schemes: ['https'], blocked_domains: [] as string[], allowed_domains: [] as string[], show_images: true, previews_in_e2e_threads: false };
 const linkPreviewFeaturesState = () => ({ ...linkPreviewFeaturesDefault, ...(O().linkPreviewFeatures ?? {}), version: O().linkPreviewFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().linkPreviewFeaturesUpdated?.at ?? null, updated_by: O().linkPreviewFeaturesUpdated ? refBare(O().linkPreviewFeaturesUpdated!.by) : null });
 const lpOn = () => linkPreviewFeaturesState().enabled === true;
+/** 8077 default: drafts are OFF until a System Admin turns them on; while off the composer keeps no drafts. */
+const draftsFeaturesDefault = { enabled: false, max_draft_chars: 10000, save_debounce_ms: 1500 };
+const draftsFeaturesState = () => ({ ...draftsFeaturesDefault, ...(O().draftsFeatures ?? {}), version: O().draftsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().draftsFeaturesUpdated?.at ?? null, updated_by: O().draftsFeaturesUpdated ? refBare(O().draftsFeaturesUpdated!.by) : null });
+const drOn = () => draftsFeaturesState().enabled === true;
+/** 8077: my own draft of the thread, while the door is on; the row's only reader is its author. */
+const draftOf = (t: MockThreadRow, me: string) => (drOn() ? O().messageDrafts[t.id]?.[me] ?? null : null);
 /** A deterministic stand-in for the door's sha256 url_hash on the cards the mock serves: stable per URL. The hide
  * handler matches the client's real sha256 (async) and stores the URL, so the round-trip works either way. */
 const mockUrlHash = (u: string) => { let h1 = 0x811c9dc5, h2 = 0x01000193; for (let i = 0; i < u.length; i++) { h1 = Math.imul(h1 ^ u.charCodeAt(i), 0x01000193); h2 = Math.imul(h2 ^ u.charCodeAt(i), 0x811c9dc5); } return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).repeat(4); };
@@ -142,12 +148,13 @@ const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? 
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id) } as MessageThread;
+  return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id), my_draft: draftOf(t, me) } as MessageThread;
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
   const last = lastOf(t), other = t.kind === 'channel' ? t.started_by : t.a === me ? t.b : t.a;
-  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at, pinned: (O().threadPins[me] ?? []).includes(t.id) };
+  const d = draftOf(t, me);
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at, pinned: (O().threadPins[me] ?? []).includes(t.id), draft: d ? { body: d.body, updated_at: d.updated_at } : null };
 }
 const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me || (t.members ?? []).includes(me));
 const thread = (id: string, me: string) => mine(me).find((t) => t.id === id);
@@ -299,6 +306,7 @@ export const orgHandlers = [
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     const at = now();
     t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }); t.read[me] = at;
+    if (O().messageDrafts[t.id]?.[me]) delete O().messageDrafts[t.id]![me]; // 8077: a send clears the draft (msg_reply)
     if (t.parent_channel_id && cthOn() && cthFeaturesState().follow_on_reply !== false) followAdd(me, t.id); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
   }),
@@ -652,6 +660,46 @@ export const orgHandlers = [
     O().presenceFeaturesVersion = (O().presenceFeaturesVersion ?? 1) + 1;
     O().presenceFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(presenceFeaturesState());
+  }),
+  http.get(`${B}/messages/drafts/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, max_draft_chars, save_debounce_ms } = draftsFeaturesState();
+    return HttpResponse.json({ enabled, max_draft_chars, save_debounce_ms });
+  }),
+  http.get(`${B}/settings/connect-drafts`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(draftsFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-drafts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().draftsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().draftsFeatures = { ...draftsFeaturesDefault, ...(O().draftsFeatures ?? {}), ...(b.value ?? {}) };
+    O().draftsFeaturesVersion = (O().draftsFeaturesVersion ?? 1) + 1;
+    O().draftsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(draftsFeaturesState());
+  }),
+  // 8077: save (or, an empty body, clear) my draft. Mirrors the door: off 403, a stranger 404, archived/muted read-only
+  // (a non-empty body 422; an empty still clears), over the character cap 422.
+  http.put(`${B}/messages/threads/:id/draft`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!drOn()) return problem(403, 'action_forbidden', 'Drafts are off');
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    const b = (await request.json()) as { body?: string; attachment_ids?: string[] };
+    if (typeof b.body !== 'string') return bad('/body', 'required');
+    if (b.body.trim() === '') {
+      if (O().messageDrafts[t.id]?.[me]) { delete O().messageDrafts[t.id]![me]; save(); }
+      return HttpResponse.json(threadBody(t, me));
+    }
+    if (t.archived) return problem(422, 'validation_failed', 'The channel is archived');
+    if ((t.mutedBy ?? []).includes(me)) return problem(422, 'validation_failed', 'The thread is muted');
+    if (b.body.length > draftsFeaturesState().max_draft_chars) return problem(422, 'validation_failed', 'The draft is longer than the character limit');
+    (O().messageDrafts[t.id] ??= {})[me] = { body: b.body, attachment_ids: b.attachment_ids ?? [], updated_at: now() }; save();
+    return HttpResponse.json(threadBody(t, me));
   }),
   http.get(`${B}/messages/link-previews/features`, () => {
     const g = guard(); if (g) return g;

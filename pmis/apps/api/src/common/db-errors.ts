@@ -342,6 +342,12 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/the channel is archived/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The channel is archived.' });
       }
+      if (/the thread is muted/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The thread is muted.' });
+      }
+      if (/the draft is longer than the character limit/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The draft is longer than the character limit.' });
+      }
       if (/a removed message cannot be pinned/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });
       }

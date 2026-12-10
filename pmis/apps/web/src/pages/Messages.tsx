@@ -8,7 +8,7 @@ import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useHideLinkPreview, useLinkPreviewFeatures, usePresenceFeatures } from '@/api/msg';
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useHideLinkPreview, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft } from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
 import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
 import { useSites } from '@/api/sites';
@@ -320,7 +320,9 @@ function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: b
         </div>
         {th.last_deleted
           ? <p className="mt-0.5 truncate text-sm italic text-mute" data-testid={`thread-deleted-${th.id}`}>{t('messages.deleted')}</p>
-          : th.last_message_preview && <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-preview-${th.id}`}>{th.last_message_preview}</p>}
+          : th.draft
+            ? <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-draft-${th.id}`}><span className="font-semibold text-accent">{t('messages.draft_mark')}</span> {th.draft.body}</p>
+            : th.last_message_preview && <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-preview-${th.id}`}>{th.last_message_preview}</p>}
       </Link>
       {pinsOn && (
         <button type="button" className="shrink-0 px-2 text-mute hover:bg-hover hover:text-ink" data-testid={`thread-pin-${th.id}`} aria-pressed={th.pinned === true}
@@ -707,6 +709,64 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const [chatFiles, setChatFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // 8077: drafts. The composer autosaves per thread (the door's debounce), restores my draft on open with the cursor at
+  // the end, and carries the draft's staged attachment ids through to the send. Offline the text waits in localStorage
+  // and syncs on the next save or reconnect; last write wins. An archived or muted thread keeps its draft read-only
+  // (the door refuses), so the autosave does not even try there.
+  const draftsFx = useDraftFeatures();
+  const putDraft = usePutDraft(id);
+  const putDraftRef = useRef(putDraft.mutate);
+  useEffect(() => { putDraftRef.current = putDraft.mutate; });
+  const draftsOn = draftsFx.data?.enabled === true;
+  const draftDebounce = draftsFx.data?.save_debounce_ms ?? 1500;
+  const draftRestoredRef = useRef<string | null>(null); // the thread whose draft was restored; no render needed for it
+  const [restoredAttIds, setRestoredAttIds] = useState<string[]>([]);
+  const lastSavedRef = useRef('');
+  useEffect(() => {
+    if (!q.data || q.data.id !== id || draftRestoredRef.current === id) return;
+    draftRestoredRef.current = id;
+    const d = q.data.my_draft;
+    lastSavedRef.current = d?.body ?? '';
+    const raf = requestAnimationFrame(() => {
+      setRestoredAttIds(d?.attachment_ids ?? []);
+      if (d?.body) {
+        setBody(d.body);
+        const el = document.querySelector<HTMLTextAreaElement>('[data-testid="reply-body"]');
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [q.data, id]);
+  useEffect(() => {
+    if (!draftsOn || !q.data || q.data.id !== id || draftRestoredRef.current !== id) return;
+    if (q.data.archived || q.data.muted) return;
+    const text = body;
+    if (text === lastSavedRef.current) return;
+    const key = `connect-draft-${id}`;
+    const atts = restoredAttIds;
+    const timer = setTimeout(() => {
+      lastSavedRef.current = text;
+      putDraftRef.current({ body: text, attachment_ids: atts }, {
+        onError: () => { try { localStorage.setItem(key, JSON.stringify({ body: text })); } catch { /* storage full or blocked: the draft stays in the composer */ } },
+        onSuccess: () => { try { localStorage.removeItem(key); } catch { /* ignore */ } },
+      });
+    }, draftDebounce);
+    return () => clearTimeout(timer);
+  }, [body, draftsOn, draftDebounce, id, q.data, restoredAttIds]);
+  useEffect(() => {
+    if (!draftsOn) return;
+    const key = `connect-draft-${id}`;
+    const sync = () => {
+      let stashed: { body?: unknown } | null;
+      try { stashed = JSON.parse(localStorage.getItem(key) ?? 'null') as { body?: unknown } | null; } catch { stashed = null; }
+      if (stashed && typeof stashed.body === 'string' && stashed.body !== lastSavedRef.current) {
+        lastSavedRef.current = stashed.body;
+        putDraftRef.current({ body: stashed.body, attachment_ids: restoredAttIds }, { onSuccess: () => { try { localStorage.removeItem(key); } catch { /* ignore */ } } });
+      }
+    };
+    window.addEventListener('online', sync);
+    return () => window.removeEventListener('online', sync);
+  }, [draftsOn, id, restoredAttIds]);
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
@@ -744,11 +804,15 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     try {
       const chatIds: string[] = [];
       for (const f of chatFiles) chatIds.push((await chatUpload.mutateAsync({ file: f })).id);
-      const ids = [...chatIds, ...(open ? extras.files.map((f) => f.id) : [])];
+      const ids = [...chatIds, ...restoredAttIds, ...(open ? extras.files.map((f) => f.id) : [])];
       const ex: MessageExtras = open ? { attachment_ids: ids.length ? ids : undefined, links: extras.links } : (ids.length ? { attachment_ids: ids } : {});
       setBody('');
       setChatFiles([]);
       setExtras({ files: [], links: [] });
+      // 8077: the send clears the draft server-side (msg_reply); reset the local baseline with it.
+      lastSavedRef.current = '';
+      setRestoredAttIds([]);
+      try { localStorage.removeItem(`connect-draft-${id}`); } catch { /* ignore */ }
       const mention_user_ids = undefined; // the server resolves @1234 tokens in the text; explicit ids are for other clients
       // 8074: the links I crossed out in the composer are hidden on the sent message for everyone (the sender hide).
       const suppressed = suppressedPreviews;
@@ -831,7 +895,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
       {!th.archived && <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
-        <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
+        <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={draftsOn && draftsFx.data?.max_draft_chars ? Math.min(BODY_MAX, draftsFx.data.max_draft_chars) : BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
         {lpFx.data?.enabled === true && (() => {
@@ -859,6 +923,9 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="reply-attach" disabled={uploading || chatFiles.length >= 10} onClick={() => fileRef.current?.click()}><Paperclip size={14} aria-hidden />{t('messages.attach')}</button>
           <span className="text-xs text-mute">{t('messages.attach_hint')}</span>
         </div>
+        {restoredAttIds.length > 0 && (
+          <p className="mt-1 text-xs text-mute" data-testid="draft-attachments">{t('messages.draft_attachments', { count: restoredAttIds.length })}</p>
+        )}
         {chatFiles.length > 0 && (
           <ul className="mt-2 space-y-1" data-testid="reply-files">
             {chatFiles.map((f, i) => (

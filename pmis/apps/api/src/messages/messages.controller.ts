@@ -161,6 +161,12 @@ export class MessagesController {
     return this.messages.linkPreviewFeatures();
   }
 
+  /** The drafts switch, the character cap and the save debounce for the composer (8077). */
+  @Get('drafts/features')
+  draftsFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.draftsFeatures();
+  }
+
   /** Start (or open) the thread of a channel flow message, optionally landing the first reply (8071). */
   @Post(':id/thread')
   @HttpCode(200)
@@ -258,6 +264,13 @@ export class MessagesController {
   @HttpCode(200)
   archive(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
     return this.messages.archive(auth, id, body);
+  }
+
+  /** Save (or, an empty body, clear) my draft of this thread (8077). */
+  @Put('threads/:id/draft')
+  @HttpCode(200)
+  putDraft(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.putDraft(auth, id, body);
   }
 
   @Put('threads/:id/prefs')

@@ -26,6 +26,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_reactions FROM sham_app, pmis
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_pins FROM sham_app, pmis_app;  -- 8069: only through msg_pin
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_previews FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_store
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_link_hides FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_hide
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_drafts FROM sham_app, pmis_app;  -- 8077: only through msg_draft_put
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM sham_app, pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM sham_app, pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove

@@ -1237,6 +1237,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/threads/{thread_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save (or, an empty body, clear) my draft of a thread
+         * @description 0.15.9878. Only while `connect.features.drafts` is on, only for a participant; an archived channel or a muted thread keeps its draft read-only (a non-empty body refuses 422, an empty body still clears). A send clears the draft. Not an audit row.
+         */
+        put: operations["putMessageDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/features": {
         parameters: {
             query?: never;
@@ -1369,6 +1391,26 @@ export interface paths {
          * @description 0.15.9876. Any signed-in user reads it; while `enabled` is false links render as plain links and no card or composer staging shows.
          */
         get: operations["getLinkPreviewFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/drafts/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drafts switch, the character cap and the save debounce
+         * @description 0.15.9878. Any signed-in user reads it; while `enabled` is false the composer keeps no drafts.
+         */
+        get: operations["getDraftFeatures"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1687,6 +1729,30 @@ export interface paths {
          * @description 0.15.9876. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_link_previews_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectLinkPreviewsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the drafts settings
+         * @description 0.15.9878. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectDraftsSettings"];
+        /**
+         * Change the drafts settings
+         * @description 0.15.9878. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_drafts_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectDraftsSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24436,6 +24502,8 @@ export interface components {
             last_deleted?: boolean;
             /** @description 0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on. */
             pinned?: boolean;
+            /** @description 0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off. */
+            draft?: components["schemas"]["MessageDraftMark"] | null;
         };
         MessageAttachment: {
             /** Format: uuid */
@@ -24649,6 +24717,34 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.9878. The guarded setting `connect.features.drafts` (Settings > Connect > Drafts). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectDrafts: {
+            enabled?: boolean;
+            max_draft_chars?: number;
+            /** @description How long the composer waits after the last keystroke before it saves. */
+            save_debounce_ms?: number;
+        };
+        ConnectDraftsState: components["schemas"]["ConnectDrafts"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9878. My own unsent draft of a thread: personal and private, restored into the composer on open; a send clears it. */
+        MessageDraft: {
+            body: string;
+            /** @description Files staged for the draft (FT-10 uploads). */
+            attachment_ids: string[];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description 0.15.9878. The list-row mark of my draft: the web prefixes the row's preview with the draft label. */
+        MessageDraftMark: {
+            body: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         /** @description 0.15.9876. The guarded setting `connect.features.link_previews` (Settings > Connect > Link previews). Off by default. Every key optional in a write (merged); all present in a read. */
         ConnectLinkPreviews: {
@@ -24967,6 +25063,8 @@ export interface components {
              * @description 0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.
              */
             root_message_id?: string | null;
+            /** @description 0.15.9878: my own unsent draft, for the composer restore; null when there is none or while connect.features.drafts is off. */
+            my_draft?: components["schemas"]["MessageDraft"] | null;
         };
         AnnouncementAudience: {
             /** @default false */
@@ -38359,6 +38457,41 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    putMessageDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The draft text; an empty string clears the draft. */
+                    body: string;
+                    /** @description Files staged for the draft (FT-10 uploads). */
+                    attachment_ids?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with my draft state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getMessagingFeatures: {
         parameters: {
             query?: never;
@@ -38512,6 +38645,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectLinkPreviews"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getDraftFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectDrafts"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -39069,6 +39223,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectLinkPreviewsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectDraftsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectDraftsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectDraftsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectDrafts"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectDraftsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -4,7 +4,7 @@ import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -430,6 +430,30 @@ export function useHideLinkPreview(threadId: string) {
     mutationFn: ({ id, url_hash, hidden }) => api.post(`/messages/${id}/link-previews/hide`, { body: { url_hash, hidden } }),
     onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
     onSettled: () => refreshLists(qc),
+  });
+}
+
+/** The drafts switch, the character cap and the save debounce (8077); while off the composer keeps no drafts. */
+export const useDraftFeatures = (enabled = true) => useQuery({ queryKey: ['connect-drafts-features'], enabled, queryFn: () => api.get<ConnectDrafts>('/messages/drafts/features'), staleTime: 30_000 });
+
+/** Settings > Connect > Drafts (8077). */
+export const useConnectDraftsSettings = (enabled = true) => useQuery({ queryKey: ['connect-drafts-settings'], enabled, queryFn: () => api.get<ConnectDraftsState>('/settings/connect-drafts'), staleTime: 30_000 });
+
+export function useSetConnectDraftsSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectDraftsState, ApiError, { version: number; reason: string; value: ConnectDrafts }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-drafts', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-drafts-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-drafts-features'] }); },
+  });
+}
+
+/** 8077: save my draft of a thread; an empty body clears it. Silent by design (the composer autosaves): the thread
+ * cache updates but no list invalidation rides every keystroke save - the list refetches on its own cadence. */
+export function usePutDraft(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { body: string; attachment_ids?: string[] }>({
+    mutationFn: (b) => api.put<MessageThread>(`/messages/threads/${threadId}/draft`, { body: b }),
+    onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
   });
 }
 

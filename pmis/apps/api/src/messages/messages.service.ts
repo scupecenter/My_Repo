@@ -61,6 +61,9 @@ const reactSchema = z.object({ emoji: z.string().trim().min(1).max(16) }).strict
 const pinSchema = z.object({ on: z.boolean() }).strict();
 // Link previews (8074): the sender's per-link removal, keyed by the link's hash (the door checks it against the body).
 const hidePreviewSchema = z.object({ url_hash: z.string().regex(/^[0-9a-f]{64}$/), hidden: z.boolean() }).strict();
+// Drafts (8077): the composer's autosave. An empty body clears the draft (the door deletes the row); the per-draft
+// character cap lives in the guarded setting and the door enforces it, the 50000 here is the setting's own ceiling.
+const draftPutSchema = z.object({ body: z.string().max(50000), attachment_ids: z.array(z.guid()).max(50).optional() }).strict();
 const followSchema = z.object({ on: z.boolean() }).strict();
 // Channel threads (8071): start from a flow message; the body is optional (an empty start only opens the panel).
 const channelThreadStartSchema = z.object({ body: z.string().trim().min(1).max(5000).optional(), ...extrasSchema }).strict();
@@ -145,6 +148,11 @@ export interface ChannelThreadRootDto {
   started_by: UserRef;
   following: boolean;
 }
+/** The caller's own unsent draft of a thread (8077): the composer's autosave, personal and private (the row's only
+ * reader is its author). Restored into the composer on open; a send clears it. */
+export interface MessageDraftDto { body: string; attachment_ids: string[]; updated_at: Date }
+/** The list-row mark of a draft (8077): the web prefixes the row's preview with "Draft:". */
+export interface MessageDraftMarkDto { body: string; updated_at: Date }
 export interface MessageThreadDto {
   id: string;
   kind: 'direct' | 'channel';
@@ -159,6 +167,7 @@ export interface MessageThreadDto {
   following: boolean;
   parent_channel_id: string | null;
   root_message_id: string | null;
+  my_draft: MessageDraftDto | null;
 }
 export interface MessageThreadSummaryDto {
   id: string;
@@ -175,6 +184,7 @@ export interface MessageThreadSummaryDto {
   unread: boolean;
   last_deleted: boolean;
   pinned: boolean;
+  draft: MessageDraftMarkDto | null;
 }
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
@@ -203,6 +213,8 @@ interface SummaryRow {
   author_id: string;
   author_name: string;
   author_emp: string | null;
+  draft_body: string | null;
+  draft_updated_at: Date | null;
 }
 
 @Injectable()
@@ -243,6 +255,8 @@ export class MessagesService {
       AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at))`;
     if (cursor && !uuidSchema.safeParse(cursor[1]).success) throw problems.badRequest('The cursor is not valid.');
     const pinsOpen = await this.pinsOpen();
+    // 8077: the caller's own drafts mark their rows (one LEFT JOIN; the door's RLS already scopes the rows to the caller).
+    const draftsOpen = await this.draftsOpen();
     // With pins on the list is two groups (pinned first, each group by latest activity), so the cursor gains the group flag.
     const page = cursor
       ? pinsOpen && cursor.length === 3
@@ -258,7 +272,9 @@ export class MessagesService {
              ${unreadSql} AS unread,
              coalesce(o.id, cu.id)::text AS other_id, coalesce(o.display_name, cu.display_name) AS other_name, trim(coalesce(o.employee_id, cu.employee_id)) AS other_emp,
              lm.body AS last_body, (lm.deleted_at IS NOT NULL) AS last_deleted, la.id::text AS author_id, la.display_name AS author_name, trim(la.employee_id) AS author_emp,
-             ${pinsOpen ? Prisma.sql`coalesce(pr.pinned_at IS NOT NULL, false)` : Prisma.sql`false`} AS pinned
+             ${pinsOpen ? Prisma.sql`coalesce(pr.pinned_at IS NOT NULL, false)` : Prisma.sql`false`} AS pinned,
+             ${draftsOpen ? Prisma.sql`d.body` : Prisma.sql`NULL`} AS draft_body,
+             ${draftsOpen ? Prisma.sql`d.updated_at` : Prisma.sql`NULL::timestamptz`} AS draft_updated_at
       FROM message_threads t
       JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid AND p.left_at IS NULL
       LEFT JOIN message_thread_prefs pr ON pr.thread_id = t.id AND pr.user_id = ${me}::uuid
@@ -267,6 +283,7 @@ export class MessagesService {
       JOIN users cu ON cu.id = t.created_by
       JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id AND m.system_kind IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
       JOIN users la ON la.id = lm.author_id
+      ${draftsOpen ? Prisma.sql`LEFT JOIN message_drafts d ON d.thread_id = t.id AND d.user_id = ${me}::uuid` : Prisma.empty}
       WHERE ${unreadOnly ? unreadSql : Prisma.sql`true`} ${page}
       ORDER BY ${pinsOpen ? Prisma.sql`(pr.pinned_at IS NOT NULL) DESC, ` : Prisma.empty}t.last_message_at DESC, t.id DESC LIMIT ${limit + 1}`);
     const total = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
@@ -289,6 +306,7 @@ export class MessagesService {
       unread: r.unread,
       last_deleted: r.last_deleted,
       pinned: r.pinned === true,
+      draft: r.draft_body != null && r.draft_updated_at != null ? { body: r.draft_body, updated_at: r.draft_updated_at } : null,
     }));
     const last = rows[limit - 1];
     return {
@@ -419,6 +437,11 @@ export class MessagesService {
     if (rootId && replyRows.length > panelCap) replyRows = replyRows.slice(0, panelCap);
     // 8072: one door call for the participant strip.
     const participantPresence = await this.presenceMap(people.map((p) => p.id));
+    // 8077: the caller's own draft for the composer restore; none while the door is off (the composer hides then anyway).
+    const draftRows = (await this.draftsOpen())
+      ? await this.db.tx.$queryRaw<{ body: string; attachment_ids: string[]; updated_at: Date }[]>`
+          SELECT body, attachment_ids, updated_at FROM message_drafts WHERE thread_id = ${id}::uuid AND user_id = ${auth.user.id}::uuid`
+      : [];
     return {
       id: head.id,
       kind: head.kind,
@@ -433,6 +456,7 @@ export class MessagesService {
       following: head.following,
       parent_channel_id: head.parent_channel_id,
       root_message_id: head.root_message_id,
+      my_draft: draftRows[0] ?? null,
     };
   }
 
@@ -639,6 +663,58 @@ export class MessagesService {
   private async pinsOpen(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_pins_open() AS ok`;
     return rows[0]?.ok === true;
+  }
+
+  private async draftsOpen(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_drafts_open() AS ok`;
+    return rows[0]?.ok === true;
+  }
+
+  /** The drafts switch, the character cap and the save debounce, for the composer (8077; 403-free). */
+  async draftsFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_drafts() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > Drafts (8077): the whole shape with version, for admins. */
+  async draftsSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_drafts_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setDraftsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_connect_drafts(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** 8077: save the caller's draft of a thread; an empty body clears it. Returns the thread (the list mark and the
+   * composer's restore read the same payload). */
+  async putDraft(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(draftPutSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(
+        Prisma.sql`SELECT msg_draft_put(${id}::uuid, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[])`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return this.get(auth, id);
   }
 
   /** 8074: preview cards for the messages a payload shows, batched 50 a call (the door's cap). Empty while off. */
