@@ -12969,7 +12969,12 @@
       "button": "Ask about this record",
       "placeholder": "Ask a question about this record",
       "run": "Ask",
-      "close": "Close"
+      "close": "Close",
+      "save": "Save as report",
+      "saved": "Saved as a report.",
+      "save_title": "Report title",
+      "export_md": "Download Markdown",
+      "export_csv": "Download CSV"
     }
   }
 }
