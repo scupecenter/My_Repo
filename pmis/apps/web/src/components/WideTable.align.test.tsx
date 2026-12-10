@@ -8,4 +8,10 @@ describe('header alignment rule', () => {
     expect(css).toMatch(/\[data-talign='center'\] table th:not\(\[data-col='rowno'\]\)[^{]*\{text-align:center\}/);
     expect(css).toContain("[data-testid='wide-col-site']");
   });
+  it('moves the data cells and the header rows to the end edge under data-talign=end, and keeps the # column', () => {
+    expect(css).toMatch(/\[data-talign='end'\] \[data-col\]:not\(\[data-col='rowno'\]\),\[data-talign='end'\] td\[data-col\]\{text-align:end\}/);
+    expect(css).toMatch(/\[data-talign='end'\] \[role='columnheader'\]:not\(\[data-col='rowno'\]\)[^{]*\{text-align:end\}/);
+    expect(css).toMatch(/\[data-talign='end'\] table th:not\(\[data-col='rowno'\]\)[^{]*\{text-align:end\}/);
+    expect(css).toContain('justify-content:flex-end');
+  });
 });

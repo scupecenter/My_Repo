@@ -34,7 +34,7 @@ function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
  * Upload dialog (contract 0.7.0, 0.11.5): pick the filled template and send it. The server checks the hidden `_tpl` sheet, the version and the header row,
  * so a refusal comes back with its reason (an old version, a changed header, macros, too large) and is shown here, in the dialog, with the server's own words.
  * On success the caller opens the batch review. A TPL-MASTER file is split into one batch per part: the dialog lists the parts and the warnings first
- * (columns and sheets GSDN Workspace does not own are ignored), then the caller opens the first batch.
+ * (columns and sheets Sham PMIS does not own are ignored), then the caller opens the first batch.
  * 0.15.3: a big file is staged in the background: the answer is the upload in status `parsing`, so the dialog closes at once into the batch page, which shows
  * "Checking the file" with the real progress and then the batch (or the parts) the file produced. The same file while it is checked answers 409
  * `upload_processing`: the dialog offers to open the check in progress.
