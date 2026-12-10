@@ -29,7 +29,7 @@ export type AdminSession = {
   session_id: string; user: { id: string; display_name: string; employee_id: string | null }; started_at: string; last_activity_at: string;
   ip: string | null; device: DeviceInfo; current_screen: string | null; auth_method: 'local' | 'oidc'; mfa: boolean;
 };
-export type JobRun = { id: string; name: string; started_at: string; finished_at: string | null; outcome: 'ok' | 'failed' | 'running'; rows: number | null; error: string | null };
+export type JobRun = { id: string; name: string; started_at: string; finished_at: string | null; outcome: 'ok' | 'failed' | 'running'; rows: number | null; error: string | null; detail?: Record<string, unknown> | null; host?: string | null };
 export type Deployment = { id: string; at: string; version: string; git_sha: string; migrations: string[]; by: string };
 export type SecurityAlert = { id: string; at: string; rule: string; severity: 'info' | 'low' | 'medium' | 'high' | 'critical'; summary: string; detail: string | null; status: 'open' | 'acknowledged'; ack_by: string | null; ack_at: string | null };
 export type ActivityReport = {
