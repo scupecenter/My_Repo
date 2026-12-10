@@ -23,7 +23,7 @@ export function FaviconSync() {
   const url = f ? publicLogoUrl('favicon', f.version) : null;
   const mime = f?.mime ?? null;
   useEffect(() => {
-    const ID = 'pmis-logo-favicon';
+    const ID = 'sham-logo-favicon';
     const old = document.getElementById(ID);
     if (!url) { old?.remove(); return; }
     const link = (old as HTMLLinkElement | null) ?? document.createElement('link');
