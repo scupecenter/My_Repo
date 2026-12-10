@@ -896,3 +896,23 @@ describe('the seed of the register rows', () => {
     }
   });
 });
+
+describe('G-8 (b): the training check on a Matrix save', () => {
+  it('warns (409 training_warning) for a new assignee once the check is saved, goes on with training_ack, and checks nobody before it is saved', async () => {
+    const { api } = await adminApi(app, db);
+    try {
+      const u = await person();
+      const m0 = await getMatrix(api);
+      const body = { reason: 'Change Control holder with the training check', cells: [{ stage_code: 'change_control', level: 3, rule: 'any_one', assignees: holders(u.id) }] };
+      const saved = await api.call('put', '/settings/training-assignment', { reason: 'turn the check on', warn: true, block: false, required_types: ['Induction'] }, { 'If-Match': '"0"' });
+      expect([200, 204]).toContain(saved.status);
+      const warned = await patchMatrix(api, etag(m0), body);
+      expect(warned.status).toBe(409);
+      expect(warned.body.code).toBe('training_warning');
+      const acked = await patchMatrix(api, etag(m0), { ...body, training_ack: true });
+      expect(acked.status).toBe(200);
+    } finally {
+      await db.query("UPDATE settings SET updated_by = NULL, value = '{\"warn\": true, \"block\": false, \"required_types\": [\"Induction\"]}'::jsonb WHERE key = 'training.assignment'");
+    }
+  });
+});

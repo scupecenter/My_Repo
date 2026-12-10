@@ -642,6 +642,10 @@ const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+/** The training check before a task is handed to a person (contract 0.15.2001): the setting training.assignment, warn on, block OFF, Induction, version 0 until the first save. */
+const TA_TYPES = [{ code: 'Induction', label_en: 'Site induction', label_ar: 'تعريف بالموقع' }, { code: 'Height', label_en: 'Work at height', label_ar: 'العمل على المرتفعات' }, { code: 'Electrical', label_en: 'Electrical safety', label_ar: 'السلامة الكهربائية' }];
+let taState = { version: 0, warn: true, block: false, required_types: ['Induction'] as string[], updated_at: null as string | null, updated_by: null as null };
+const taView = () => ({ ...taState, available_types: TA_TYPES });
 /** The weather overlay (contract 0.15.2770, N-136): the setting weather.config, OFF until an admin saves it. */
 type WxCfg = { enabled: boolean; provider: 'open_meteo' | 'met_no'; days: number; refresh_minutes: number; rain_mm: number; wind_kmh: number; heat_c: number };
 let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };
@@ -651,10 +655,6 @@ const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
   const rainy = i % 7 === 0 && k === 1, hot = i % 11 === 0 && k === 0;
   return { date: d.toISOString().slice(0, 10), cond: rainy ? 'rain' : hot ? 'clear' : k % 2 ? 'partly' : 'clear', tmax: hot ? 44 : 24 + (i % 5), tmin: 14 + (i % 4), rain_mm: rainy ? 18.5 : 0, rain_prob: wxState.provider === 'met_no' ? null : rainy ? 85 : 5, wind_kmh: rainy ? 52 : 14 + (i % 9), gust_kmh: rainy ? 70 : 22 };
 });
-/** The training check before a task is handed to a person (contract 0.15.2001): the setting training.assignment, warn on, block OFF, Induction, version 0 until the first save. */
-const TA_TYPES = [{ code: 'Induction', label_en: 'Site induction', label_ar: 'تعريف بالموقع' }, { code: 'Height', label_en: 'Work at height', label_ar: 'العمل على المرتفعات' }, { code: 'Electrical', label_en: 'Electrical safety', label_ar: 'السلامة الكهربائية' }];
-let taState = { version: 0, warn: true, block: false, required_types: ['Induction'] as string[], updated_at: null as string | null, updated_by: null as null };
-const taView = () => ({ ...taState, available_types: TA_TYPES });
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };

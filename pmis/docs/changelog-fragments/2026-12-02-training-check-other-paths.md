@@ -1,0 +1,1 @@
+G-8 (b): the training check (setting `training.assignment`) now also runs on bulk role assignment, assignment copy and Matrix saves, once the Settings screen was saved. Warn first (409 `training_warning`, `training_ack` to go on), block only when switched on. Unchanged until configured. No migration or grant.

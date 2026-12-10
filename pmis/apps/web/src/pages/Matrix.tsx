@@ -140,6 +140,7 @@ export function MatrixPage() {
   const coverage = useMatrixCoverage();
   const [cells, setCells] = useState<Record<string, MatrixCell>>({});
   const [asking, setAsking] = useState(false);
+  const [trainingWarn, setTrainingWarn] = useState(false); // G-8 (b): the first answer 409 training_warning; the same button then publishes with the acknowledgement
   const [reason, setReason] = useState('');
   const [refused, setRefused] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -187,11 +188,14 @@ export function MatrixPage() {
     if (!m || !draft) return;
     const patch: MatrixPatch = {
       reason: reason.trim(),
+      ...(trainingWarn ? { training_ack: true } : {}),
       cells: Object.values(cells).map((c) => ({ stage_code: c.stage_code, task_code: null, level: c.level, region_id: null, rule: c.rule, assignees: c.assignees.map((a) => ({ kind: a.kind, ref_id: a.ref_id })) })),
     };
     publish.mutate({ matrix: m, patch, draft }, {
-      onSuccess: () => { toast(t('matrix.published')); setCells({}); setAsking(false); setReason(''); setRefused([]); setError(''); },
+      onSuccess: () => { toast(t('matrix.published')); setCells({}); setTrainingWarn(false); setAsking(false); setReason(''); setRefused([]); setError(''); },
       onError: (e) => {
+        if (e instanceof ApiError && e.code === 'training_warning') { setTrainingWarn(true); const w = e.problem.detail ?? t('errors.generic'); setError(w); toast(w, 'err'); return; }
+        setTrainingWarn(false);
         setAsking(false);
         if (e instanceof ApiError && e.code === 'step_up_required') return; // the step-up dialog already said it
         // empty_cell (422): `Problem.cells` lists the levels in use that have no holder (stage_code = the row, level = cell level); keep the edits so they can be fixed
@@ -257,7 +261,7 @@ export function MatrixPage() {
       </div>
       <Overrides />
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
-        submitTestid="matrix-publish-confirm" submitLabel={t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
+        submitTestid="matrix-publish-confirm" submitLabel={trainingWarn ? t('matrix.publish_anyway') : t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
         <label htmlFor="mx-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
         <textarea id="mx-reason" data-testid="matrix-reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormDialog>
