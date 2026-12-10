@@ -61,7 +61,7 @@ describe('channel threads (8071)', () => {
     const q = await quad();
     expect((await q.aApi.call('get', '/messages/channel-threads/features')).body.enabled).toBe(false);
     const ch = await makeChannel(q.aApi, [q.b, q.c]);
-    expect((await q.bApi.call('post', `/messages/${ch.original.id}/thread`, {})).status).toBe(403);
+    expect((await q.bApi.call('post', `/messages/actions/${ch.original.id}/thread`, {})).status).toBe(403);
     expect((await q.bApi.call('get', `/messages/channels/${ch.id}/threads`)).status).toBe(403);
     expect((await q.bApi.call('post', `/messages/threads/${ch.id}/follow`, { on: true })).status).toBe(403);
     const read = await readThread(q.aApi, ch.id);
@@ -74,7 +74,7 @@ describe('channel threads (8071)', () => {
     await channelsOn();
     const q = await quad();
     const ch = await makeChannel(q.aApi, [q.b, q.c]);
-    const r = await q.bApi.call('post', `/messages/${ch.original.id}/thread`, { body: 'first threaded answer' });
+    const r = await q.bApi.call('post', `/messages/actions/${ch.original.id}/thread`, { body: 'first threaded answer' });
     expect(r.status).toBe(200);
     const th = r.body as Thread;
     expect(th.parent_channel_id).toBe(ch.id);
@@ -82,13 +82,13 @@ describe('channel threads (8071)', () => {
     expect(th.following).toBe(true); // follow_on_start
     expect(th.original.body).toBe('first post in the channel'); // the root sits on top of the panel
     expect(th.replies.some((m) => m.body === 'first threaded answer')).toBe(true);
-    const again = await q.bApi.call('post', `/messages/${ch.original.id}/thread`, {});
+    const again = await q.bApi.call('post', `/messages/actions/${ch.original.id}/thread`, {});
     expect(again.status).toBe(200);
     expect((again.body as Thread).id).toBe(th.id);
     // a direct-thread message and a non-member are refused
     const direct = await q.aApi.call('post', '/messages/threads', { to_user_id: q.b.id, subject: 'Direct', body: 'hello' });
-    expect((await q.aApi.call('post', `/messages/${(direct.body as Thread).original.id}/thread`, {})).status).toBe(422);
-    expect((await q.dApi.call('post', `/messages/${ch.original.id}/thread`, {})).status).toBe(404); // RLS hides the message: a non-member cannot tell it exists
+    expect((await q.aApi.call('post', `/messages/actions/${(direct.body as Thread).original.id}/thread`, {})).status).toBe(422);
+    expect((await q.dApi.call('post', `/messages/actions/${ch.original.id}/thread`, {})).status).toBe(404); // RLS hides the message: a non-member cannot tell it exists
   });
 
   it('a reply follows the replier (follow_on_reply), a mention follows the mentioned (follow_on_mention), the flow mark counts', async () => {
@@ -96,7 +96,7 @@ describe('channel threads (8071)', () => {
     await channelsOn();
     const q = await quad();
     const ch = await makeChannel(q.aApi, [q.b, q.c]);
-    const th = (await q.bApi.call('post', `/messages/${ch.original.id}/thread`, {})).body as Thread;
+    const th = (await q.bApi.call('post', `/messages/actions/${ch.original.id}/thread`, {})).body as Thread;
     expect((await q.cApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'an answer from c' })).status).toBe(201);
     expect((await readThread(q.cApi, th.id)).following).toBe(true); // follow_on_reply
     // a mention of a in the thread follows a without a reply of their own
@@ -117,7 +117,7 @@ describe('channel threads (8071)', () => {
     await channelsOn();
     const q = await quad();
     const ch = await makeChannel(q.aApi, [q.b, q.c]);
-    const th = (await q.bApi.call('post', `/messages/${ch.original.id}/thread`, {})).body as Thread;
+    const th = (await q.bApi.call('post', `/messages/actions/${ch.original.id}/thread`, {})).body as Thread;
     const off = await q.bApi.call('post', `/messages/threads/${th.id}/follow`, { on: false });
     expect(off.status).toBe(200);
     expect((off.body as Thread).following).toBe(false);
@@ -133,10 +133,10 @@ describe('channel threads (8071)', () => {
     await channelsOn();
     const q = await quad();
     const ch = await makeChannel(q.aApi, [q.b, q.c]);
-    const th1 = (await q.bApi.call('post', `/messages/${ch.original.id}/thread`, {})).body as Thread;
+    const th1 = (await q.bApi.call('post', `/messages/actions/${ch.original.id}/thread`, {})).body as Thread;
     const r2 = await q.aApi.call('post', `/messages/threads/${ch.id}/replies`, { body: 'second flow message' });
     const flow2 = (r2.body as Thread).replies[0]!;
-    const th2 = (await q.aApi.call('post', `/messages/${flow2.id}/thread`, {})).body as Thread;
+    const th2 = (await q.aApi.call('post', `/messages/actions/${flow2.id}/thread`, {})).body as Thread;
     const all = (await q.aApi.call('get', `/messages/channels/${ch.id}/threads`)).body as { items: Root[]; next_cursor: string | null };
     expect(all.items.map((x) => x.thread_id)).toEqual([th2.id, th1.id]); // newest activity first
     expect(all.items[0]).toMatchObject({ root_message_id: flow2.id, reply_count: 0, following: true });
@@ -156,10 +156,10 @@ describe('channel threads (8071)', () => {
     await channelsOn();
     const q = await quad();
     const ch = await makeChannel(q.aApi, [q.b, q.c]);
-    const th = (await q.bApi.call('post', `/messages/${ch.original.id}/thread`, {})).body as Thread;
+    const th = (await q.bApi.call('post', `/messages/actions/${ch.original.id}/thread`, {})).body as Thread;
     expect((await q.aApi.call('post', `/messages/threads/${ch.id}/archive`, { archived: true })).status).toBe(200);
     expect((await q.cApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'no' })).status).toBe(422);
-    expect((await q.cApi.call('post', `/messages/${ch.original.id}/thread`, {})).status).toBe(422);
+    expect((await q.cApi.call('post', `/messages/actions/${ch.original.id}/thread`, {})).status).toBe(422);
     expect((await q.cApi.call('get', `/messages/threads/${th.id}`)).status).toBe(200); // reads stay allowed
     expect((await q.cApi.call('get', `/messages/channels/${ch.id}/threads`)).status).toBe(200);
     expect((await q.bApi.call('post', `/messages/threads/${th.id}/follow`, { on: false })).status).toBe(200); // unfollow stays allowed
@@ -174,9 +174,9 @@ describe('channel threads (8071)', () => {
     const ch = await makeChannel(q.aApi, [q.b, q.c]);
     const r2 = await q.aApi.call('post', `/messages/threads/${ch.id}/replies`, { body: 'a flow message to delete' });
     const flow2 = (r2.body as Thread).replies[0]!;
-    const th = (await q.bApi.call('post', `/messages/${flow2.id}/thread`, {})).body as Thread;
+    const th = (await q.bApi.call('post', `/messages/actions/${flow2.id}/thread`, {})).body as Thread;
     expect((await q.aApi.call('delete', `/messages/${flow2.id}`)).status).toBe(204);
-    expect((await q.bApi.call('post', `/messages/${flow2.id}/thread`, {})).status).toBe(422);
+    expect((await q.bApi.call('post', `/messages/actions/${flow2.id}/thread`, {})).status).toBe(422);
     const flow = await readThread(q.aApi, ch.id);
     const tomb = flow.replies.find((m) => m.id === flow2.id);
     expect(tomb!.thread_mark ?? null).toBeNull();
