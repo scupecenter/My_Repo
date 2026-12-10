@@ -74,30 +74,6 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('ui_assets'),
     ('workflow_version_archive'),
     ('secsuite_ids'),
-    -- kept in step with tools/rls-allowlist.txt (the CI guard); secsuite_ids is the harness table of this suite
-    ('alert_rule_fires'),
-    ('alert_rule_runs'),
-    ('alert_rules'),
-    ('api_tokens'),
-    ('auth_device_bypass'),
-    ('auth_device_challenge'),
-    ('auth_device_pass'),
-    ('auth_known_device'),
-    ('auth_passkey'),
-    ('auth_passkey_challenge'),
-    ('company_score_adjustments'),
-    ('company_score_config'),
-    ('company_score_custom'),
-    ('entity_column_locks'),
-    ('entity_locks'),
-    ('guest_accounts'),
-    ('outbound_deliveries'),
-    ('outbound_destinations'),
-    ('register_links'),
-    ('register_table_links'),
-    ('ui_assets'),
-    ('workflow_version_archive'),
-    ('secsuite_ids'),
   -- global reference, identity and log tables: read-only for sham_app (SELECT only), no regional scope to enforce
     ('audit_log'),
     ('contractor_rules'),
@@ -285,28 +261,6 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND (has_any_column_privilege('sham_app', c.oid, 'INSERT') OR has_any_column_privilege('sham_app', c.oid, 'UPDATE'))
   AND NOT (has_table_privilege('sham_app', c.oid, 'INSERT') OR has_table_privilege('sham_app', c.oid, 'UPDATE'))
   AND c.relname NOT IN ('notifications', 'sites', 'user_sessions', 'users');
--- @end
-
--- @case RL-INV-08
--- @title The inbound integration tables (no RLS: sources, keys and the request log) hold no grant at all for pmis_app, table or column level, every privilege: the absence of the grant is the protection, writes and reads only through the inbound_* / admin_inbound_* doors
--- @category grants-rls
--- @expect output none
-SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
-FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
-WHERE n.nspname = 'public' AND c.relname IN ('inbound_sources', 'inbound_keys', 'inbound_requests')
-  AND (has_table_privilege('pmis_app', c.oid, p) OR (p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') AND has_any_column_privilege('pmis_app', c.oid, p)));
--- @end
-
--- @case RL-INV-09
--- @title The wiki tables hold no INSERT, UPDATE, DELETE or TRUNCATE for pmis_app (table or column level): writes only through the wiki_* doors; SELECT stays for the page list
--- @category grants-rls
--- @expect output none
-SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
-FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) AS pr(p)
-WHERE n.nspname = 'public' AND c.relname IN ('wiki_pages', 'wiki_page_versions', 'wiki_page_sites')
-  AND (has_table_privilege('pmis_app', c.oid, p) OR (p IN ('INSERT', 'UPDATE') AND has_any_column_privilege('pmis_app', c.oid, p)));
 -- @end
 
 -- @case RL-INV-08
