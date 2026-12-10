@@ -18,7 +18,7 @@ const thresholdsSchema = z.object({
   }).strict(),
 }).strict();
 
-export type Level = 'ok' | 'amber' | 'red' | 'insufficient';
+export type Level = 'green' | 'amber' | 'red' | 'none';
 interface Pair { amber: number; red: number }
 export interface Thresholds {
   min_sample: number; snag_overdue_pct: Pair; snag_return_pct: Pair; quality_fail_pct: Pair; contract_expiry_days: Pair;
@@ -35,25 +35,25 @@ interface Row {
   acc_total: number; acc_passed: number;
 }
 
-const RANK: Record<Level, number> = { insufficient: 0, ok: 1, amber: 2, red: 3 };
+const RANK: Record<Level, number> = { none: 0, green: 1, amber: 2, red: 3 };
 
-/** A percentage measure: the share of `part` in `total`; "insufficient" below the least sample, else amber at or above amber and red at or above red. */
+/** A percentage measure: the share of `part` in `total`; "none" below the least sample, else amber at or above amber and red at or above red. */
 export function pctLevel(part: number, total: number, t: Pair, minSample: number): { pct: number | null; level: Level } {
-  if (total <= 0) return { pct: null, level: 'insufficient' };
+  if (total <= 0) return { pct: null, level: 'none' };
   const p = Math.round((part * 1000) / total) / 10;
-  if (total < minSample) return { pct: p, level: 'insufficient' };
-  return { pct: p, level: p >= t.red ? 'red' : p >= t.amber ? 'amber' : 'ok' };
+  if (total < minSample) return { pct: p, level: 'none' };
+  return { pct: p, level: p >= t.red ? 'red' : p >= t.amber ? 'amber' : 'green' };
 }
 
 /** Days left to the end of the nearest active contract: amber at or below amber, red at or below red (an ended contract is red). */
 export function expiryLevel(daysLeft: number | null, t: Pair): Level {
-  if (daysLeft === null) return 'insufficient';
-  return daysLeft <= t.red ? 'red' : daysLeft <= t.amber ? 'amber' : 'ok';
+  if (daysLeft === null) return 'none';
+  return daysLeft <= t.red ? 'red' : daysLeft <= t.amber ? 'amber' : 'green';
 }
 
 export function overall(levels: Level[]): Level {
-  const known = levels.filter((l) => l !== 'insufficient');
-  if (!known.length) return 'insufficient';
+  const known = levels.filter((l) => l !== 'none');
+  if (!known.length) return 'none';
   return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
 }
 
