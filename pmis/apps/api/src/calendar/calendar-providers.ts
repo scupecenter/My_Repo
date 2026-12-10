@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { CalendarOAuthClient } from '../config/config';
 
 /** Two-way calendar sync (FT-17, contract 0.15.4252): the Google Calendar and Outlook Calendar REST clients, and the pure planning. */
@@ -103,6 +103,45 @@ export function fromGoogleEvent(ev: Record<string, unknown>): ExternalEvent | nu
   return { external_id: id, task_id: taskId, date, updated_at: typeof ev.updated === 'string' ? ev.updated : null, deleted };
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}/;
+const prevDay = (iso: string): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const clip = (t: unknown): string => (typeof t === 'string' && t.trim() !== '' ? t.trim().slice(0, 200) : '(no title)');
+
+/** A Google event of the person's own, for the read only overlay. Our own copies (they carry the task marker) and cancelled events are left out. */
+export function upcomingFromGoogle(ev: Record<string, unknown>): UpcomingEvent | null {
+  if (typeof ev.id !== 'string' || ev.id === '' || ev.status === 'cancelled') return null;
+  const props = (ev.extendedProperties as { private?: Record<string, unknown> } | undefined)?.private;
+  if (typeof props?.pmis_task_id === 'string') return null;
+  const st = ev.start as { date?: unknown; dateTime?: unknown } | undefined;
+  const en = ev.end as { date?: unknown; dateTime?: unknown } | undefined;
+  const a = typeof st?.date === 'string' ? st.date : typeof st?.dateTime === 'string' ? st.dateTime : '';
+  if (!DAY.test(a)) return null;
+  const starts = a.slice(0, 10);
+  let ends = starts;
+  if (typeof en?.date === 'string' && DAY.test(en.date)) ends = prevDay(en.date.slice(0, 10)); // an all-day end is exclusive
+  else if (typeof en?.dateTime === 'string' && DAY.test(en.dateTime)) ends = en.dateTime.slice(0, 10);
+  if (ends < starts) ends = starts;
+  return { id: ev.id, title: clip(ev.summary), starts_on: starts, ends_on: ends };
+}
+
+/** An Outlook event of the person's own, for the read only overlay (times asked in UTC). Our own copies are left out. */
+export function upcomingFromOutlook(ev: Record<string, unknown>): UpcomingEvent | null {
+  if (typeof ev.id !== 'string' || ev.id === '' || ev.isCancelled === true) return null;
+  const props = ev.singleValueExtendedProperties as { id?: unknown; value?: unknown }[] | undefined;
+  if (Array.isArray(props) && props.some((p) => p.id === OUTLOOK_TASK_PROP && typeof p.value === 'string')) return null;
+  const st = ev.start as { dateTime?: unknown } | undefined;
+  const en = ev.end as { dateTime?: unknown } | undefined;
+  if (typeof st?.dateTime !== 'string' || !DAY.test(st.dateTime)) return null;
+  const starts = st.dateTime.slice(0, 10);
+  let ends = starts;
+  if (typeof en?.dateTime === 'string' && DAY.test(en.dateTime)) {
+    ends = en.dateTime.slice(0, 10);
+    if (ev.isAllDay === true || en.dateTime.slice(11, 19) === '00:00:00') ends = prevDay(ends); // an end at midnight is exclusive
+  }
+  if (ends < starts) ends = starts;
+  return { id: ev.id, title: clip(ev.subject), starts_on: starts, ends_on: ends };
+}
+
 const OUTLOOK_TASK_PROP = 'String {7b5e2c11-4252-4d17-8000-000000000001} Name pmis_task_id';
 
 /** The all-day event body for a task (Microsoft Graph). The task id rides in a single-value extended property. */
@@ -130,7 +169,16 @@ export function fromOutlookEvent(ev: Record<string, unknown>): ExternalEvent | n
   return { external_id: id, task_id: taskId, date, updated_at: typeof ev.lastModifiedDateTime === 'string' ? ev.lastModifiedDateTime : null, deleted };
 }
 
+/** One of the person's own events, shown read only in My Work (never written, never stored). */
+export interface UpcomingEvent {
+  id: string;
+  title: string;
+  starts_on: string; // YYYY-MM-DD
+  ends_on: string; // YYYY-MM-DD, inclusive
+}
+
 export interface ProviderClient {
+  listUpcoming(accessToken: string, days: number): Promise<UpcomingEvent[]>;
   exchangeCode(code: string): Promise<Tokens>;
   refreshTokens(refreshToken: string): Promise<Tokens>;
   listEvents(accessToken: string, syncToken: string | null): Promise<{ events: ExternalEvent[]; nextSyncToken: string | null }>;
@@ -203,6 +251,17 @@ export class GoogleCalendarClient implements ProviderClient {
     return { events: out, nextSyncToken: next };
   }
 
+  async listUpcoming(accessToken: string, days: number): Promise<UpcomingEvent[]> {
+    const q = new URLSearchParams({ timeMin: new Date().toISOString(), timeMax: new Date(Date.now() + days * 86_400_000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+    const r = await callJson(this.fetchImpl, `${this.url('/events')}?${q.toString()}`, { headers: this.headers(accessToken) }, 'Google upcoming events');
+    const out: UpcomingEvent[] = [];
+    for (const item of (r.items as Record<string, unknown>[] | undefined) ?? []) {
+      const ev = upcomingFromGoogle(item);
+      if (ev) out.push(ev);
+    }
+    return out;
+  }
+
   async createEvent(accessToken: string, task: SyncTask): Promise<{ id: string; updatedAt: string }> {
     const r = await callJson(this.fetchImpl, this.url('/events'), { method: 'POST', headers: this.headers(accessToken), body: JSON.stringify(toGoogleEvent(task)) }, 'Google event create');
     if (typeof r.id !== 'string') throw new ProviderError('Google event create: unexpected answer', null, false);
@@ -265,7 +324,9 @@ export class OutlookCalendarClient implements ProviderClient {
 
   async listEvents(accessToken: string, syncToken: string | null): Promise<{ events: ExternalEvent[]; nextSyncToken: string | null }> {
     const out: ExternalEvent[] = [];
-    let url = syncToken && isProviderUrl(syncToken, GRAPH_HOSTS) ? syncToken : `${this.base()}/events/delta?$select=id,subject,start,end,isAllDay,lastModifiedDateTime,singleValueExtendedProperties`;
+    // the stored delta link is a URL: it is used with the Bearer token only when it points to Graph; anything else starts a full read again
+    const first = `${this.base()}/events/delta?$select=id,subject,start,end,isAllDay,lastModifiedDateTime,singleValueExtendedProperties`;
+    let url = syncToken && isProviderUrl(syncToken, GRAPH_HOSTS) ? syncToken : first;
     let next: string | null = null;
     for (let pages = 0; pages < 20; pages++) {
       const r = await callJson(this.fetchImpl, url, { headers: this.headers(accessToken) }, 'Outlook events delta');
@@ -278,6 +339,18 @@ export class OutlookCalendarClient implements ProviderClient {
       break;
     }
     return { events: out, nextSyncToken: next };
+  }
+
+  async listUpcoming(accessToken: string, days: number): Promise<UpcomingEvent[]> {
+    const q = new URLSearchParams({ startDateTime: new Date().toISOString(), endDateTime: new Date(Date.now() + days * 86_400_000).toISOString(), $top: '250', $select: 'id,subject,start,end,isAllDay,isCancelled' });
+    q.set('$expand', `singleValueExtendedProperties($filter=id eq '${OUTLOOK_TASK_PROP}')`);
+    const r = await callJson(this.fetchImpl, `${this.base()}/calendarView?${q.toString()}`, { headers: { ...this.headers(accessToken), prefer: 'outlook.timezone="UTC"' } }, 'Outlook upcoming events');
+    const out: UpcomingEvent[] = [];
+    for (const item of (r.value as Record<string, unknown>[] | undefined) ?? []) {
+      const ev = upcomingFromOutlook(item);
+      if (ev) out.push(ev);
+    }
+    return out;
   }
 
   async createEvent(accessToken: string, task: SyncTask): Promise<{ id: string; updatedAt: string }> {
@@ -359,28 +432,22 @@ export function planPull(external: ExternalEvent[], links: SyncLink[], tasks: Sy
 
 // ------------------------------------------------------------------ OAuth state
 
-/** The OAuth state: base64url({user_id, provider, nonce}) + HMAC with the context key, so the callback can trust the user id without a session. */
-export function signState(secret: string, userId: string, provider: string, nonce: string): string {
-  const payload = Buffer.from(JSON.stringify({ u: userId, p: provider, n: nonce }), 'utf8').toString('base64url');
-  const sig = createHmac('sha256', secret).update(payload).digest('base64url');
-  return `${payload}.${sig}`;
-}
+/** How long a started connect flow stays good (migration 9162 enforces it in the database, this is the same number for the docs and the cookie). */
+export const OAUTH_STATE_MINUTES = 10;
+/** The shape of the state and of the binding cookie: 32 random bytes in base64url. */
+export const OAUTH_SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
 
-export function verifyState(secret: string, state: string): { userId: string; provider: 'google' | 'outlook' } | null {
-  const [payload, sig] = state.split('.');
-  if (!payload || !sig) return null;
-  const expect = createHmac('sha256', secret).update(payload).digest('base64url');
-  if (sig.length !== expect.length) return null;
-  if (!timingSafeEqual(Buffer.from(sig, 'utf8'), Buffer.from(expect, 'utf8'))) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { u?: unknown; p?: unknown };
-    if (typeof parsed.u !== 'string' || (parsed.p !== 'google' && parsed.p !== 'outlook')) return null;
-    return { userId: parsed.u, provider: parsed.p };
-  } catch {
-    return null;
-  }
-}
+export const sha256Hex = (v: string): string => createHash('sha256').update(v, 'utf8').digest('hex');
 
+/**
+ * The secrets of one connect flow. `state` goes to the provider and back in the callback URL; `binding` stays in an HttpOnly cookie of the
+ * browser that started the flow. Only the two hashes are stored (calendar_oauth_states), so a copy of the table opens nothing.
+ */
+export function newOAuthSecrets(): { state: string; binding: string; stateHash: string; bindingHash: string } {
+  const state = randomBytes(32).toString('base64url');
+  const binding = randomBytes(32).toString('base64url');
+  return { state, binding, stateHash: sha256Hex(state), bindingHash: sha256Hex(binding) };
+}
 
 // ------------------------------------------------------------------ links the provider hands back
 
