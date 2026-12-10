@@ -168,8 +168,19 @@ export class LibraryMenuService {
   // ----------------------------------------------------------------------------------------------------------------- Forms
 
   /** GET /library/forms: the approved forms (one per code) and the uploaded blank forms of the Document Library (download only). */
-  async forms() {
+  async forms(q: Record<string, unknown> = {}) {
     await this.access.requireRegions(SITE_DOCS, 'view');
+    // the + Filter tree of the screen library-forms: the list is narrowed to the ids it selects over the same two sources (it never adds a form the caller could not list)
+    const adv = await this.filters.fromQuery('library-forms', q);
+    const keep = adv
+      ? new Set((await this.db.tx.$queryRaw<{ k: string }[]>(Prisma.sql`
+          SELECT f.kind || ':' || f.id AS k FROM (
+            SELECT 'html' AS kind, t.id::text AS id, t.code, t.name_en AS name_en, d.code AS doc_code, t.trigger_task_code AS trigger_task_code, t.version AS version
+              FROM library_form_templates t LEFT JOIN document_types d ON d.id = t.doc_type_id WHERE t.status = 'approved'
+            UNION ALL
+            SELECT 'blank_form', dt.id::text, dt.code, dt.name_en, dt.code, NULL, NULL FROM document_types dt WHERE dt.is_active AND dt.blank_form_file_id IS NOT NULL
+          ) f WHERE (${adv})`)).map((r) => r.k))
+      : null;
     const tpl = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT lib_form_template_json(t.id) AS j FROM library_form_templates t WHERE t.status = 'approved' ORDER BY t.code`);
     const blanks = await this.db.tx.$queryRaw<{ id: string; code: string; name_en: string; name_ar: string | null; blank: string; uploaded_at: Date | null }[]>(Prisma.sql`
@@ -189,7 +200,7 @@ export class LibraryMenuService {
         updated_at: b.uploaded_at ? b.uploaded_at.toISOString() : null,
       })),
     ];
-    return { items, can_configure: await this.canConfigure() };
+    return { items: keep ? items.filter((x) => keep.has(`${x.kind}:${x.id}`)) : items, can_configure: await this.canConfigure() };
   }
 
   private templateId(id: string): string {

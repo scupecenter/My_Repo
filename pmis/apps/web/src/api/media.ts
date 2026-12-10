@@ -58,10 +58,10 @@ export const useMediaFacets = () => useQuery({ queryKey: ['media-facets'], query
 
 const clean = (f: MediaFilter) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''));
 /** Newest first, a page at a time (keyset cursor). */
-export const useMediaItems = (f: MediaFilter) =>
+export const useMediaItems = (f: MediaFilter, adv?: string) =>
   useInfiniteQuery({
-    queryKey: ['media-items', f], initialPageParam: '' as string,
-    queryFn: ({ pageParam }) => api.get<{ enabled: boolean; items: MediaItem[]; page: { limit: number; next_cursor: string | null } }>('/media/items', { query: { ...clean(f), ...(pageParam ? { cursor: pageParam } : {}) } }),
+    queryKey: ['media-items', f, adv ?? ''], initialPageParam: '' as string,
+    queryFn: ({ pageParam }) => api.get<{ enabled: boolean; items: MediaItem[]; page: { limit: number; next_cursor: string | null } }>('/media/items', { query: { ...clean(f), ...(adv ? { filter: adv } : {}), ...(pageParam ? { cursor: pageParam } : {}) } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 

@@ -12,6 +12,8 @@ import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
+import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
 
@@ -129,7 +131,8 @@ export function LibraryForms() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
-  const forms = useLibraryForms();
+  const adv = sp.get('adv') ?? '', advTree = decodeFilter(adv);
+  const forms = useLibraryForms(adv);
   const q = sp.get('q') ?? '';
   const ar = i18n.language === 'ar';
   const all = forms.data?.items ?? [];
@@ -149,9 +152,10 @@ export function LibraryForms() {
         </span>) : undefined} />
       <LibraryTabs />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <SavedViews<Record<string, unknown>> screen="library-forms" value={{ q }} empty={{ q: '' }} onApply={(v) => setParam({ q: String(v.q ?? '') })} />
+        <SavedViews<Record<string, unknown>> screen="library-forms" value={{ q, ...(advTree ? { advanced: advTree } : {}) }} empty={{ q: '' }} onApply={(v) => setParam({ q: String(v.q ?? ''), adv: encodeFilter((v as { advanced?: FilterTree }).advanced) })} />
         <SearchBox testid="lib-forms-search" value={q} onChange={(v) => setParam({ q: v })} placeholder={t('lib.search_forms')} />
-        <span className="ms-auto"><TableCount testid="lib-forms-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setParam({ q: '' })} /></span>
+        <UnifiedFilter screen="library-forms" value={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} onClearAll={() => setParam({ adv: '' })} />
+        <span className="ms-auto"><TableCount testid="lib-forms-count" noun="items" total={all.length} filtered={items.length} active={!!needle || !!adv} onClear={() => setParam({ q: '', adv: '' })} /></span>
       </div>
       {!forms.data ? <QueryFallback queries={[forms]} /> : !all.length ? <EmptyState testid="lib-forms-empty" title={t('lib.no_forms')} hint={forms.data.can_configure ? t('lib.settings_note') : undefined} /> : (
         <div className="card overflow-x-auto">
