@@ -12,8 +12,8 @@ afterAll(async () => {
 });
 
 describe('reader doors (4226_hlc_declared_link.sql)', () => {
-  it('hlc_declared_link_cfg: pmis_app without a signed-in actor is refused', async () => {
-    await db.query('SET ROLE pmis_app');
+  it('hlc_declared_link_cfg: sham_app without a signed-in actor is refused', async () => {
+    await db.query('SET ROLE sham_app');
     try {
       await expect(db.query(`SELECT hlc_declared_link_cfg()`)).rejects.toThrow(/no signed-in actor/);
     } finally {
