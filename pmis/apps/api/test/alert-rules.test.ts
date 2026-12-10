@@ -218,6 +218,79 @@ describe('alert rules (0342)', () => {
     expect(row?.examples).toHaveLength(1);
     await db.query('ROLLBACK');
   });
+
+  it('company_doc_expiry (8035) checks its params, fires once per document and expiry date, honours days and type, skips a renewed document', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => save(rule(`${PREFIX}-cd1`, { kind: 'company_doc_expiry', params: { type_code: 'nope' } }), 'bad'), /type_code/);
+    await fails(() => save(rule(`${PREFIX}-cd2`, { kind: 'company_doc_expiry', params: { days: 366 } }), 'bad'), /days/);
+    await fails(() => save(rule(`${PREFIX}-cd3`, { kind: 'company_doc_expiry', params: { region: 1 } }), 'bad'), /params/);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor'::"ExternalPartyType", true) RETURNING id`, [`CD ${PREFIX}`])).rows[0].id as string;
+    const doc = async (type: string, exp: string) => (await db.query(`INSERT INTO company_documents (party_id, type_code, expires_on) VALUES ($1, $2, $3::date) RETURNING id`, [party, type, exp])).rows[0].id as string;
+    const soon = await doc('insurance', '2031-04-10');       // 20 days after the run day, inside the 30 lead days of the type
+    const late = await doc('tax', '2031-06-30');             // far outside the window
+    const old = await doc('safety', '2031-03-01');           // already expired
+    const renewedOld = await doc('iso', '2031-04-05');       // renewed by the later copy below
+    await doc('iso', '2032-04-05');
+    const r = await save(rule(`${PREFIX}-cd`, { kind: 'company_doc_expiry', params: {}, title_en: '{{company}} {{type}} {{date}} {{days}}', body_en: 'x' }), 'add the company document rule');
+    const id = r.rows[0].j.id as string;
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(id, 'exp:2031-04-10', soon)).toBe(1);
+    expect(await targetFires(id, 'exp:2031-03-01', old)).toBe(1);
+    expect(await targetFires(id, 'exp:2031-06-30', late)).toBe(0);
+    expect(await targetFires(id, 'exp:2031-04-05', renewedOld)).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    expect(await targetFires(id, 'exp:2031-04-10', soon)).toBe(1);
+    // a rule of its own days and type: 110 days reaches the tax certificate, the type filter drops the others
+    const r2 = await save(rule(`${PREFIX}-cd-t`, { kind: 'company_doc_expiry', params: { type_code: 'tax', days: 110 } }), 'add the typed rule');
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    expect(await targetFires(r2.rows[0].j.id, 'exp:2031-06-30', late)).toBe(1);
+    expect(await targetFires(r2.rows[0].j.id, 'exp:2031-04-10', soon)).toBe(0);
+    await db.query('ROLLBACK');
+  });
+
+  it('company_doc_expiry repeat_weekly (8855) re-fires an expired document once per full week, never before expiry, and is off by default', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => save(rule(`${PREFIX}-cw1`, { kind: 'company_doc_expiry', params: { repeat_weekly: 'yes' } }), 'bad'), /repeat_weekly/);
+    await fails(() => save(rule(`${PREFIX}-cw2`, { kind: 'company_doc_expiry', params: { repeat: true } }), 'bad'), /params/);
+    // 8855 patched only the company_doc_expiry branch: invoice_due_soon and advance_unsettled still take only days, and keep their own messages
+    const errs = async (kind: string, params: Record<string, unknown>) => (await db.query('SELECT alert_rule_params_errs($1, $2::jsonb) AS e', [kind, JSON.stringify(params)])).rows[0].e as Array<{ path: string; message: string }>;
+    expect(await errs('invoice_due_soon', { days: 5 })).toEqual([]);
+    expect((await errs('invoice_due_soon', { repeat_weekly: true })).map((e) => e.path)).toEqual(['/params']);
+    expect((await errs('invoice_due_soon', { repeat_weekly: true }))[0]?.message).toBe('This kind takes only days.');
+    expect((await errs('invoice_due_soon', { days: 366 })).map((e) => e.path)).toEqual(['/params/days']);
+    expect((await errs('company_doc_expiry', { repeat_weekly: true, days: 366 })).map((e) => e.path)).toEqual(['/params/days']);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor'::"ExternalPartyType", true) RETURNING id`, [`CW ${PREFIX}`])).rows[0].id as string;
+    const doc = async (type: string, exp: string) => (await db.query(`INSERT INTO company_documents (party_id, type_code, expires_on) VALUES ($1, $2, $3::date) RETURNING id`, [party, type, exp])).rows[0].id as string;
+    const expired = await doc('safety', '2031-03-01');
+    const soon = await doc('insurance', '2031-04-10');
+    const renewedOld = await doc('iso', '2031-03-02');
+    await doc('iso', '2032-04-05');
+    const weekly = (await save(rule(`${PREFIX}-cw`, { kind: 'company_doc_expiry', params: { repeat_weekly: true } }), 'weekly rule')).rows[0].j.id as string;
+    const once = (await save(rule(`${PREFIX}-co`, { kind: 'company_doc_expiry', params: {} }), 'default rule')).rows[0].j.id as string;
+    const fires = async (rid: string, did: string) => Number((await db.query(`SELECT count(*) AS n FROM alert_rule_fires WHERE rule_id = $1 AND target = $2`, [rid, did])).rows[0].n);
+    await db.query(`SELECT alert_rules_run('2031-03-05'::date)`);     // 4 days past expiry: the first fire only
+    expect(await fires(weekly, expired)).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-07'::date)`);     // still the first week
+    expect(await fires(weekly, expired)).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-08'::date)`);     // 7 days past: week 1
+    expect(await targetFires(weekly, 'exp:2031-03-01:w1', expired)).toBe(1);
+    await db.query(`SELECT alert_rules_run('2031-03-09'::date)`);     // same week, no repeat
+    expect(await fires(weekly, expired)).toBe(2);
+    await db.query(`SELECT alert_rules_run('2031-03-15'::date)`);     // 14 days past: week 2
+    expect(await targetFires(weekly, 'exp:2031-03-01:w2', expired)).toBe(1);
+    expect(await fires(weekly, expired)).toBe(3);
+    // not yet expired: one fire, nothing repeats; a renewed document never fires
+    expect(await fires(weekly, soon)).toBe(1);
+    expect(await fires(weekly, renewedOld)).toBe(0);
+    // the default rule keeps one fire per document and expiry date
+    expect(await fires(once, expired)).toBe(1);
+    expect(await targetFires(once, 'exp:2031-03-01', expired)).toBe(1);
+    await db.query('ROLLBACK');
+  });
 });
 
 describe('link_empty alert rule (1083)', () => {
@@ -320,6 +393,33 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
     const kept = (await db.query(`SELECT data FROM register_records WHERE id = $1`, [bad])).rows[0].data as Record<string, unknown>;
     expect(kept).toMatchObject({ issue_status: 'AUTO-FAIL' });
     expect(kept['remark']).toBeUndefined();
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('warranty_dlp preset: result_failed with auto_snag on a rejected claim', () => {
+  it('the documented payload passes the params check, is off until saved, and raises one snag per rejected claim', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const st = (await db.query(`SELECT code, stream FROM snag_types WHERE is_active ORDER BY code LIMIT 1`)).rows[0] as { code: string; stream: string | null };
+    const sev = (await db.query(`SELECT code FROM snag_severities WHERE is_active ORDER BY code LIMIT 1`)).rows[0].code as string;
+    const scope = st.stream ?? 'CW';
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const ins = async (data: Record<string, string>) => (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'warranty_dlp', NULL, $1, $2, false, true, 'entry', 1, 2, 0, $3, $4::jsonb) RETURNING id`, [site.id, REGION, adminId, JSON.stringify(data)])).rows[0].id as string;
+    await ins({ warranty_kind: 'Defects', start_basis: 'PAC', start_date: '2031-01-01', months: '12', claim_status: 'Rejected' });
+    await ins({ warranty_kind: 'Defects', start_basis: 'PAC', start_date: '2031-01-01', months: '12', claim_status: 'Raised' });
+    const count = async (): Promise<number> => (await db.query(`SELECT count(*)::int AS n FROM snags WHERE site_id = $1`, [site.id])).rows[0].n as number;
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    expect(await count()).toBe(0);                                          // nothing is seeded: no rule, no snag
+    // the payload documented in docs/ops/warranty-dlp.md
+    const preset = { kind: 'result_failed', params: { register_key: 'warranty_dlp', field_code: 'claim_status', fail_values: ['Rejected'], snag_field: 'snag_record_id', auto_snag: { snag_type: st.code, severity: sev, scope } } };
+    await save(rule(`${PREFIX}-wdlp`, preset), 'add the warranty claim rule');
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    expect(await count()).toBe(1);                                          // only the rejected claim
+    await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
+    expect(await count()).toBe(1);                                          // once per record
     await db.query('ROLLBACK');
   });
 });
