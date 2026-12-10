@@ -5,6 +5,7 @@ import { Card } from "./dashboardBits";
 import { approvalsLink, useDashLinkFilters } from "./dashboardLinks";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Approvals = NonNullable<NonNullable<Ops>["approvals"]>;
@@ -20,9 +21,7 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
   const dashFilters = useDashLinkFilters();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-approvals-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-approvals-loading" height={468} />
     );
   const a: Approvals = ops.approvals;
   return (
