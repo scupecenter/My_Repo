@@ -301,10 +301,9 @@ BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN; END IF;
   IF array_length(p_ids, 1) > (f ->> 'max_attachments_per_message')::int THEN
     RAISE EXCEPTION 'a message carries at most % files', (f ->> 'max_attachments_per_message') USING ERRCODE = 'check_violation'; END IF;
-  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL)
-     <> array_length(p_ids, 1) THEN
-    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.message_attachments SET message_id = p_message, thread_id = (SELECT m.thread_id FROM public.messages m WHERE m.id = p_message) WHERE id = ANY (p_ids);
+  -- A reply skips a file that is not claimable (already sent or not mine); the start doors refuse it up front.
+  UPDATE public.message_attachments SET message_id = p_message, thread_id = (SELECT m.thread_id FROM public.messages m WHERE m.id = p_message)
+  WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL;
 END $$;
 
 DROP FUNCTION public.msg_start(uuid, text, text);
@@ -323,6 +322,9 @@ BEGIN
   INSERT INTO public.message_threads (subject, created_by) VALUES (btrim(p_subject), a) RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   INSERT INTO public.messages (thread_id, author_id, body, is_original) VALUES (tid, a, p_body, true) RETURNING id INTO mid;
+  IF p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0
+     AND (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_attachments) AND uploaded_by = a AND message_id IS NULL) <> array_length(p_attachments, 1) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
@@ -374,6 +376,9 @@ BEGIN
   ment := public.msg_mentions(tid, p_mentions);
   INSERT INTO public.messages (thread_id, author_id, body, is_original, mention_user_ids)
   VALUES (tid, a, p_body, true, ment) RETURNING id INTO mid;
+  IF p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0
+     AND (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_attachments) AND uploaded_by = a AND message_id IS NULL) <> array_length(p_attachments, 1) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
   -- A mentioned recipient is told by the mention (the mention links to the thread); message_received is only for an unmentioned recipient.

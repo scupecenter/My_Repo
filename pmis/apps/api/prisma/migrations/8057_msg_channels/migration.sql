@@ -162,6 +162,9 @@ BEGIN
   SELECT DISTINCT tid, u.m, a FROM unnest(coalesce(p_members, '{}'::uuid[])) AS u(m)
   WHERE u.m IS DISTINCT FROM a AND EXISTS (SELECT 1 FROM public.users x WHERE x.id = u.m AND x.status = 'active' AND NOT x.is_break_glass);
   INSERT INTO public.messages (thread_id, author_id, body, is_original) VALUES (tid, a, p_body, true) RETURNING id INTO mid;
+  IF p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0
+     AND (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_attachments) AND uploaded_by = a AND message_id IS NULL) <> array_length(p_attachments, 1) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
@@ -317,6 +320,13 @@ GRANT EXECUTE ON FUNCTION public.msg_channel_archive(uuid, boolean) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_set_thread_pref(uuid, boolean, timestamptz) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], uuid[], jsonb) TO pmis_app;
+
+-- The pre-8056 two-argument reply keeps working for the db-security cases (FT-10): it replies without attachments or links.
+CREATE FUNCTION public.msg_reply(p_thread uuid, p_body text) RETURNS uuid
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.msg_reply(p_thread, p_body, NULL::uuid[], NULL::uuid[], NULL::jsonb)
+$$;
+GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text) TO pmis_app;
 
 -- The API replies through the mention-aware shape (8056): one door now serves direct threads and channels.
 -- The channel rules (archived is read-only, a muted member is skipped) and the open-messaging mention rule
