@@ -19957,7 +19957,7 @@ export interface paths {
         };
         /**
          * The reactions switch and the emoji set
-         * @description 0.15.9861. Any signed-in user reads it.
+         * @description 0.15.8067. Any signed-in user reads it.
          */
         get: operations["getReactionsFeatures"];
         put?: never;
@@ -19981,12 +19981,12 @@ export interface paths {
         put?: never;
         /**
          * React to a message
-         * @description 0.15.9861. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.
+         * @description 0.15.8067. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.
          */
         post: operations["reactToMessage"];
         /**
          * Remove my reaction from a message
-         * @description 0.15.9861. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).
+         * @description 0.15.8067. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).
          */
         delete: operations["removeMyReaction"];
         options?: never;
@@ -20003,12 +20003,12 @@ export interface paths {
         };
         /**
          * The reactions switches (Settings > Connect > Reactions)
-         * @description 0.15.9861. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8067. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getMessagingReactionsSettings"];
         /**
          * Change the reactions switches
-         * @description 0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8067. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setMessagingReactionsSettings"];
         post?: never;
@@ -24590,7 +24590,7 @@ export interface components {
             read_by?: components["schemas"]["MessageRead"][];
             /** @description The participants this message mentions, as user refs. */
             mentions?: components["schemas"]["UserRef"][];
-            /** @description 0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none. */
+            /** @description 0.15.8067; only while the messaging.reactions switch is on; a tombstone carries none. */
             reactions?: components["schemas"]["MessageReactionSummary"][];
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
@@ -36253,7 +36253,7 @@ export interface components {
             mine: boolean;
             users: components["schemas"]["UserRef"][];
         };
-        /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
+        /** @description 0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
         MessageRead: {
             user: components["schemas"]["UserRef"];
             /** Format: date-time */

@@ -10,7 +10,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Connect > Reactions (migration 8067, contract 0.15.9861; design docs/spec/connect-reactions.md). OFF by default: while off, no reaction can
+ * Settings > Connect > Reactions (migration 8067, contract 0.15.8067; design docs/spec/connect-reactions.md). OFF by default: while off, no reaction can
  * be added and the thread read carries none. Every option of the shape is editable here; a change takes a reason and a step-up and is audited
  * (who, when, old and new value). Read-only without the admin.settings right.
  */
