@@ -35,15 +35,19 @@ CREATE TABLE oidc_states (
 COMMENT ON TABLE oidc_states IS 'N-065 (0906): the server-side state of one OIDC sign-in attempt (10 minutes, single use). Only the SHA-256 of the state is stored.';
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON oidc_states TO pmis_identity_owner;
--- Closed to every role but its owner: RLS is on with NO policy on purpose. The table belongs to pmis_identity_owner (like the
--- auth_pending family) and is reached only through oidc_state_* and auth_session_create, which that role owns; the owner bypasses RLS.
+-- Closed to every role but the two door owners. The table belongs to pmis_identity_owner (like the auth_pending family) and is reached
+-- only through oidc_state_* and auth_session_create. RLS is ENABLED and FORCED, so the owner role is bound by it too (a bypass by
+-- ownership is gone); the one policy below lets exactly the two door-owner roles through, and nobody else has a policy, so every
+-- other role (sham_app, pmis_app) sees no row. pmis_reset_owner is the role of the session door and holds SELECT, UPDATE below.
 ALTER TABLE oidc_states OWNER TO pmis_identity_owner;
-ALTER TABLE oidc_states ENABLE ROW LEVEL SECURITY;  -- no policy: reads and writes go through the identity-owner doors (oidc_state_*, auth_session_create)
-ALTER TABLE oidc_states FORCE ROW LEVEL SECURITY;   -- A6: forced, so even the table owner passes the (empty) policy set; the doors are definer-owned
+ALTER TABLE oidc_states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oidc_states FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_door_owner ON oidc_states;
+CREATE POLICY rls_door_owner ON oidc_states FOR ALL TO pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON oidc_states FROM pmis_app;
+    REVOKE ALL ON oidc_states FROM sham_app, pmis_app;
   END IF;
 END $$;
 
@@ -238,7 +242,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION sso_state(), sso_public(), admin_set_sso(boolean, text, text, text, text, text, text, text, integer),
       oidc_state_create(text, text, text, text, inet), oidc_state_load(text), oidc_state_consume(text), oidc_state_finish(text, text, boolean) TO pmis_app;
-    REVOKE ALL ON FUNCTION sso_value() FROM pmis_app;
+    REVOKE ALL ON FUNCTION sso_value() FROM sham_app, pmis_app;
   END IF;
 END $$;
 
