@@ -23,6 +23,10 @@ for (const c of [{ locale: 'en', theme: 'light', title: 'Preventive maintenance'
 
     await page.getByTestId('pm-open-schedule').click();
     await expect(page.getByTestId('pm-due')).toBeVisible();
+    // The register above the panel still settles (tabs, column lock, saved views, rows): screenshotting on visibility alone
+    // races that settle and the screenshot's stability wait times out on a slow runner. Wait for the page to go quiet first
+    // (the settle pattern of a11y/logs); the 30 s test timeout and the assertions do not change.
+    await page.waitForLoadState('networkidle');
     await page.getByTestId('pm-due').screenshot({ path: `test-results/pm-due-${c.locale}.png` });
     await page.getByTestId('pm-create-schedule').click();
     await expect(page.getByTestId('pm-due')).toHaveCount(0);

@@ -12437,6 +12437,12 @@
     "none": "\u2014",
     "footer": "Sham PMIS \u00b7 Printed {{date}} \u00b7 {{code}}"
   },
+  "crash": {
+    "title": "Something went wrong",
+    "note": "The screen hit an unexpected error. It was reported; you can reload or go back to the portal.",
+    "reload": "Reload",
+    "home": "Back to the portal"
+  },
   "sreg": {
     "note": "Every employee of the registry. Adding or changing a row is audited and asks for the step-up; the card visibility rules decide what everyone else sees.",
     "q": "Search the registry",
