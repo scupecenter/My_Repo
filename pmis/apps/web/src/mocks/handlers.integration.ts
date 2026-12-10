@@ -63,6 +63,7 @@ export const integrationHandlers = [
     maps.version += 1;
     return HttpResponse.json({ version: maps.version });
   }),
+  http.get(`${B}/integration/records/:id/provenance`, ({ params }) => guard() ?? HttpResponse.json({ fields: params.id === 'rec-102' ? [{ field_code: 'total', source: 'inbound:finance', request_id: 'req-102', at: '2026-12-08T20:00:00Z' }] : [] })),
   http.get(`${B}/integration/record-refs`, () => guard() ?? HttpResponse.json({ refs: [{ record_id: 'rec-102', external_ref: 'PO-102', created_at: '2026-12-08T20:00:00Z' }] })),
   http.get(`${B}/settings/integrations/inbound`, () => guard() ?? HttpResponse.json({ sources: [{ id: 'src-1', label: 'Incoming invoices', rev: 1 }] })),
   http.get(`${B}/settings/integration/subscriptions`, ({ request }) => {

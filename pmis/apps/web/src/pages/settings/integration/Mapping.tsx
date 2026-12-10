@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useInboundSources, useIntegrationLinks, useIntegrationSubscriptions, useRecordRefs, useValueMaps, useSaveInboundMatch, useSaveSubscriptionMask, useSaveValueMaps,
+  useInboundSources, useIntegrationLinks, useIntegrationSubscriptions, useIntegrationProvenance, useRecordRefs, useValueMaps, useSaveInboundMatch, useSaveSubscriptionMask, useSaveValueMaps,
   type InboundMatch, type IntegrationSubscription, type ValueMapRow,
 } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -72,6 +72,7 @@ function RecordRefs({ linkId, registers }: { linkId: string; registers: string[]
   const [selected, setRegister] = useState('');
   const register = selected || registers[0] || '';
   const [ref, setRef] = useState('');
+  const [record, setRecord] = useState('');
   const q = useRecordRefs(register ? linkId : '', register);
   const rows = q.data?.items.filter((r) => !ref.trim() || r.external_ref.includes(ref.trim())) ?? [];
   return (
@@ -89,13 +90,28 @@ function RecordRefs({ linkId, registers }: { linkId: string; registers: string[]
           <thead><tr><th>{t('integration.col_register')}</th><th>{t('integration.col_record')}</th><th>{t('integration.refs_external')}</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={`${r.register_key}-${r.record_id}`} data-testid={`ref-${r.record_id}`}>
-              <td>{t(`register.${r.register_key}`, r.register_key)}</td><td className="font-mono text-xs">{r.record_id.slice(0, 8)}</td><td className="font-mono text-xs">{r.external_ref}</td>
+              <td>{t(`register.${r.register_key}`, r.register_key)}</td><td><button type="button" className="text-link font-mono text-xs" title={r.record_id} aria-expanded={record === r.record_id} onClick={() => setRecord(record === r.record_id ? '' : r.record_id)}>{r.record_id.slice(0, 8)}</button></td><td className="font-mono text-xs">{r.external_ref}</td>
             </tr>
           ))}</tbody>
         </table>
       )}
+      {record && rows.some((r) => r.record_id === record) && <RecordProvenance recordId={record} />}
     </div>
   );
+}
+
+function RecordProvenance({ recordId }: { recordId: string }) {
+  const { t } = useTranslation();
+  const q = useIntegrationProvenance(recordId);
+  return <section className="border-t border-line pt-2" data-testid="mapping-record-provenance">
+    <h3 className="font-bold">{t('integration.provenance_title')}</h3>
+    {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !q.data?.fields.length ?
+      <p className="text-sm text-mute">{t('integration.provenance_empty')}</p> :
+      <dl className="space-y-2">{q.data.fields.map((row) => <div key={row.field_code} className="text-sm">
+        <dt className="font-mono">{row.field_code}</dt>
+        <dd className="text-mute"><bdi>{row.source}</bdi> · <bdi>{row.at}</bdi>{row.request_id && <> · <bdi>{row.request_id}</bdi></>}</dd>
+      </div>)}</dl>}
+  </section>;
 }
 
 function InboundMatchForm({ linkId }: { linkId: string }) {

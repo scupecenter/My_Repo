@@ -523,6 +523,12 @@ export const useRecordRefs = (link: string, register: string) =>
     }),
   });
 
+export interface ProvenanceField { field_code: string; source: string; request_id: string | null; at: string }
+export const useIntegrationProvenance = (recordId: string) => useQuery({
+  queryKey: ['integration', 'provenance', recordId], enabled: !!recordId,
+  queryFn: () => api.get<{ fields: ProvenanceField[] }>(`/integration/records/${encodeURIComponent(recordId)}/provenance`),
+});
+
 /** How an inbound source matches records (ERP-22, FM-15, FM-16): create only, match on a key, or upsert. */
 export interface InboundMatch { link_id: string | null; match_mode: 'create' | 'match' | 'upsert'; match_key: string | null; ops_enabled: boolean }
 export interface InboundSource { id: string; label: string; archived?: boolean; rev: number; link_id?: string | null; match_mode?: InboundMatch['match_mode']; match_key?: string | null; ops_enabled?: boolean }

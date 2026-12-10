@@ -105,6 +105,9 @@ describe('Integration settings', () => {
     await u.selectOptions(picker, 'lnk-1');
     expect(await screen.findByTestId('vm-from-0')).toHaveValue('USD');
     expect(await screen.findByTestId('refs-table')).toHaveTextContent('PO-102');
+    await u.click(screen.getByRole('button', { name: 'rec-102' }));
+    await waitFor(() => expect(screen.getByTestId('mapping-record-provenance')).toHaveTextContent('inbound:finance'));
+    expect(screen.getByTestId('mapping-record-provenance')).toHaveTextContent('req-102');
     await u.clear(screen.getByTestId('vm-to-0'));
     await u.type(screen.getByTestId('vm-to-0'), 'US dollars');
     await u.type(screen.getByTestId('vm-reason'), 'Use the approved currency label');

@@ -13119,6 +13119,8 @@
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
   },
   "integration": {
+    "provenance_title": "Field provenance",
+    "provenance_empty": "No provenance recorded for this record.",
     "vm_remove": "Remove mapping",
     "enable_link": "Enable link",
     "run_queued": "Queued",
