@@ -17,6 +17,7 @@ info:
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
+    - 0.15.9876 (2026-12-10): link previews in Connect (migration 8074, mirror `db/sql/8074_msg_link_previews.sql`; spec `docs/spec/connect-link-previews.md`). Additive and OFF by default: the guarded setting `connect.features.link_previews` (Settings > Connect > Link previews) turns it on; while off, links render as plain links and nothing is fetched or stored. A message carrying a link shows a card under it (site name, title, a short description, a thumbnail, the domain), one card per link, `max_previews_per_message` (1-10) per message. The server fetches metadata only (Open Graph / `<title>`), never the reader's browser: the fetch worker runs after a send, never on a read path, with an SSRF guard (the `allowed_schemes` list, no private/internal/own addresses, a DNS re-check), a robots.txt pass, `fetch_timeout_ms` (500-10000) and the `cache_ttl_hours` (1-168) cache - one fetch serves every reader, a failed fetch is retried once after the TTL, and a failed or refused link renders as a plain link. The sender removes a card from their message for everyone with Undo (`POST /messages/{message_id}/link-previews/hide`, `hideLinkPreview`, x-db-path `msg_link_preview_hide`, keyed by the link's hash; only the author, 422 for a hash the body does not carry); the reader's choices are personal and silent (`UiPrefsSelf` `connect` gains `preview_images` and `dismissed_previews`). `MessageItem` gains `link_previews` (`LinkPreview`: state pending/ready/failed/refused; sender-hidden and domain-filtered cards never reach the payload). New: `GET /messages/link-previews/features` (`getLinkPreviewFeatures`) and `GET`/`PUT /settings/connect-link-previews` (`getConnectLinkPreviewsSettings`/`setConnectLinkPreviewsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_link_previews_update`; the PUT merges the sent keys). New tables `link_previews` (the global cache; definer-only RLS, written through `msg_link_preview_store`) and `message_link_hides` (participant RLS). Deviations from the design: the design's `message_links.preview_state` column does not exist - `message_links` holds record chips, not pasted URLs, so the read door `msg_link_previews_of` extracts a body's URLs itself and the cache key is the URL hash; E2E threads carry no schema marking yet (the 0.15.9863 note), so `previews_in_e2e_threads` ships validated but gates nothing until the E2E build lands. 403 while off or by a non-author hide; 422 for an over-wide read (50 messages). No new permission key, role or grant.
     - 0.15.9875 (2026-12-10): presence in Connect (migration 8072, mirror `db/sql/8072_connect_presence.sql`; spec `docs/spec/connect-presence.md`). Additive and OFF by default: the guarded setting `connect.features.presence` (Settings > Connect > Presence) turns it on; while off, no presence is collected (the heartbeat is a no-op and writes no row) and no payload carries it. Reuses the 0.15.2120 `user_presence` (it gains `last_active_at`; its RLS tightens to definer-only, reads go through `presence_of`). A user shows Available, Away, Busy or DND: Busy and DND are held until they expire or are replaced, with an optional status note (at most 140 characters) and an optional clear-after time; Available and Away derive from the heartbeat (`POST /me/presence/touch`, `touchMyPresence`, x-db-path `presence_touch`): active inside the away window (`away_after_minutes`, 1-60) reads Available, silent past it reads Away, and the offline grace (`offline_grace_seconds`, 10-300) floors the window. A never-active user reads Away. Visibility: the organization default (`default_visibility`: everyone, organization or nobody) unless the user overrides it in My profile (`UiPrefsSelf` gains `connect.presence_visibility`; self-editable even while `identity.allow_user_choice` is false; `nobody` reads as absence); `show_last_seen` gates the `last_active_at` timestamp on reads. Presence rides the user refs of the messaging payloads (`UserRef.presence`: the thread list partner, the thread participants, the composer contacts) and `GET /meetings/presence` answers it for pickers; one read names at most 200 users. New: `GET /messages/presence/features` (`getConnectPresenceFeatures`) and `GET`/`PUT /settings/connect-presence` (`getConnectPresenceSettings`/`setConnectPresenceSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_presence_update`; the PUT merges the sent keys). 403 while off; 422 for an over-long status note, a past clear-after or an over-wide read. No new permission key, role or grant; no new table (the 2120 one evolves), no data-reset change.
     - 0.15.9861 (2026-12-10): emoji reactions in Connect (migration 8067, mirror `db/sql/8067_msg_reactions.sql`; spec `docs/spec/connect-reactions.md`). Additive and OFF by default: the guarded setting `messaging.reactions` (Settings > Connect > Reactions) turns it on; while off, no reaction can be added and the thread read carries none. New: `POST /messages/{message_id}/reactions` (`reactToMessage`, x-db-path `msg_react`: a participant of the thread while the module is on, the emoji from the allowed set, one emoji per person per message - a different one replaces, the same one is a no-op; an archived channel and a tombstoned message refuse; the per-message reactor cap refuses; the author is notified in-app unless they muted the thread or `notify_author` is off) and `DELETE /messages/{message_id}/reactions` (`removeMyReaction`, x-db-path `msg_unreact`: removes my reaction, always allowed for a participant, idempotent). `GET /messages/reactions/features` (`getReactionsFeatures`: the switch and the emoji set for the composer) and `GET`/`PUT /settings/messaging-reactions` (`getMessagingReactionsSettings`/`setMessagingReactionsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_reactions_update`; the PUT merges the sent keys). `MessageItem` gains `reactions` (`MessageReactionSummary`: emoji, count, mine, the reacting users; only while the module is on; a tombstone carries none). New table `message_reactions` (participant-only RLS, written only through the doors). `NotificationKind` gains `message_reaction` (in-app only). No new permission key, role or grant.
     - 0.15.9866 (2026-12-10): channel threads in Connect (migration 8071, mirror `db/sql/8071_connect_channel_threads.sql`; spec `docs/spec/connect-channel-threads.md`). Additive and OFF by default: the guarded setting `connect.features.channel_threads` (Settings > Connect > Channel threads) turns it on; while off, no thread action or mark shows and the doors refuse. A channel thread is a `message_threads` row linked to its channel (`parent_channel_id`) and to the flow message it sprang from (`root_message_id`): no new table; participation, RLS and channel admin rights inherit from the parent channel (`msg_is_participant` / `msg_channel_admin_of` resolve through the parent), and archiving a channel cascades onto its threads. `POST /messages/{message_id}/thread` (`startChannelThread`, x-db-path `msg_channel_thread_start`): a member of the channel, while the module is on and the channel is not archived, starts the thread of a flow message (a tombstone or a system line refuses) and optionally lands the first reply; starting twice opens the same thread. The panel is the existing thread read: `MessageThread` gains `parent_channel_id`, `root_message_id` and `following`, the root message sits on top and the replies page at `max_thread_panel_messages`. The follow is private per person (`message_thread_prefs.followed_at`): automatic on start / reply / mention (`follow_on_start` / `follow_on_reply` / `follow_on_mention`, each switchable) and by hand with `POST /messages/threads/{thread_id}/follow` (`followMessageThread`, x-db-path `msg_thread_follow`). With `show_reply_marks_in_flow` on, a channel flow message that has a thread carries `thread_mark` on `MessageItem` (reply count, last reply, the latest three repliers); `GET /messages/channels/{channel_id}/threads` (`listChannelThreads`, x-db-path `msg_thread_roots`) lists a channel's thread roots newest activity first with the `all` / `started` / `following` filters and a keyset cursor, and reads stay allowed on an archived channel. New: `GET /messages/channel-threads/features` (`getConnectChannelThreadsFeatures`) and `GET`/`PUT /settings/connect-channel-threads` (`getConnectChannelThreadsSettings`/`setConnectChannelThreadsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_channel_threads_update`; the PUT merges the sent keys). Channel threads send no reply notifications of their own (the notifications surface's decision); a mention in one still notifies. 403 while off or by a non-member; 404 for an unknown message or thread; 422 for a tombstoned or system root message, an unknown filter or a bad cursor. No new permission key, role or grant; no data-reset change (no new table).
@@ -2371,6 +2372,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectPresence' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/link-previews/features:
+    get:
+      tags: [messages]
+      operationId: getLinkPreviewFeatures
+      summary: The link-previews switch, the caps and the lists
+      description: '0.15.9876. Any signed-in user reads it; while `enabled` is false links render as plain links and no card or composer staging shows.'
+      x-db-path: connect_link_previews
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectLinkPreviews' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /messages/uploads:
     post:
       tags: [messages]
@@ -2503,6 +2518,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MessagingReactions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/{message_id}/link-previews/hide:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: hideLinkPreview
+      summary: Remove a preview card from my message for everyone, or bring it back
+      description: '0.15.9876. Only the message author, while `connect.features.link_previews` is on; `url_hash` must match a link the body carries (422 otherwise). `hidden: false` is the Undo. Not an audit row.'
+      x-db-path: msg_link_preview_hide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [url_hash, hidden]
+              properties:
+                url_hash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'The sha256 of the normalized URL, as the card carries it.' }
+                hidden: { type: boolean }
+      responses:
+        '200':
+          description: The thread with the cards in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/{message_id}/pin:
     parameters:
       - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2732,6 +2777,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectChannelThreadsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/connect-link-previews:
+    get:
+      tags: [settings]
+      operationId: getConnectLinkPreviewsSettings
+      summary: Read the link-previews settings
+      description: '0.15.9876. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: connect_link_previews_state
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectLinkPreviewsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setConnectLinkPreviewsSettings
+      summary: Change the link-previews settings
+      description: '0.15.9876. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_link_previews_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_connect_link_previews
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 1 }
+                value: { $ref: '#/components/schemas/ConnectLinkPreviews' }
+      responses:
+        '200':
+          description: The new state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectLinkPreviewsState' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
@@ -34614,6 +34702,7 @@ components:
         system_kind: { type: [string, 'null'], enum: [pin, unpin, null], description: '0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.' }
         system_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9864: the message the system line is about.' }
         thread_mark: { oneOf: [{ $ref: '#/components/schemas/ChannelThreadMark' }, { type: 'null' }], description: '0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off.' }
+        link_previews: { type: array, description: '0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload.', items: { $ref: '#/components/schemas/LinkPreview' } }
     MessagingFeatures:
       type: object
       additionalProperties: false
@@ -34741,6 +34830,43 @@ components:
             updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
             version: { type: integer }
             can_edit: { type: boolean }
+    ConnectLinkPreviews:
+      type: object
+      additionalProperties: false
+      description: '0.15.9876. The guarded setting `connect.features.link_previews` (Settings > Connect > Link previews). Off by default. Every key optional in a write (merged); all present in a read.'
+      properties:
+        enabled: { type: boolean }
+        max_previews_per_message: { type: integer, minimum: 1, maximum: 10 }
+        fetch_timeout_ms: { type: integer, minimum: 500, maximum: 10000 }
+        cache_ttl_hours: { type: integer, minimum: 1, maximum: 168 }
+        allowed_schemes: { type: array, items: { type: string, enum: [https, http] }, description: 'A link of another scheme never fetches.' }
+        blocked_domains: { type: array, items: { type: string }, description: 'Lower-case host names; a blocked link renders as a plain link.' }
+        allowed_domains: { type: array, items: { type: string }, description: 'Empty: every public host is allowed. Non-empty: only these hosts fetch.' }
+        show_images: { type: boolean, description: 'The organization default for card thumbnails; the personal switch is ui_prefs `connect.preview_images`.' }
+        previews_in_e2e_threads: { type: boolean, description: 'Whether the server fetches previews inside E2E threads at all. Ships OFF (the owner privacy rule); gates nothing until E2E threads carry their marking.' }
+    ConnectLinkPreviewsState:
+      allOf:
+        - $ref: '#/components/schemas/ConnectLinkPreviews'
+        - type: object
+          required: [version, can_edit]
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    LinkPreview:
+      type: object
+      required: [url, url_hash, state]
+      description: '0.15.9876. One preview card under a message. `pending` shows a skeleton (the fetch worker is on it), `ready` shows the card, `failed` and `refused` render as a plain link.'
+      properties:
+        url: { type: string, description: 'The normalized URL (lower-case scheme and host, default port and fragment dropped).' }
+        url_hash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'The cache key: sha256 of the normalized URL. The sender hide names it.' }
+        state: { type: string, enum: [pending, ready, failed, refused] }
+        title: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        image_url: { type: [string, 'null'], description: 'Hotlinked from the source host when the reader shows images.' }
+        site_name: { type: [string, 'null'] }
+        fetched_at: { type: [string, 'null'], format: date-time }
     ConnectPresence:
       type: object
       additionalProperties: false
@@ -39381,6 +39507,8 @@ components:
       description: '0.15.9875. The personal connect preferences (`ui_prefs` key `connect`; ui_connect_check).'
       properties:
         presence_visibility: { type: string, enum: [everyone, organization, nobody], description: 'Who sees my presence; overrides the organization default. `nobody` reads as absence.' }
+        preview_images: { type: boolean, description: '0.15.9876: my own card-image switch; absent: the organization `show_images` default.' }
+        dismissed_previews: { type: array, maxItems: 200, items: { type: string, pattern: '^[0-9a-f]{64}$' }, description: '0.15.9876: the cards I dismissed for myself (personal and silent).' }
     UiIdentity:
       type: object
       description: '0.15.41. Settings, Identity & themes (setting `ui.identity`, migration 0130).'

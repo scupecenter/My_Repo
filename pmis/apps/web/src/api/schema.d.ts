@@ -1357,6 +1357,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/link-previews/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The link-previews switch, the caps and the lists
+         * @description 0.15.9876. Any signed-in user reads it; while `enabled` is false links render as plain links and no card or composer staging shows.
+         */
+        get: operations["getLinkPreviewFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/uploads": {
         parameters: {
             query?: never;
@@ -1480,6 +1500,28 @@ export interface paths {
         get: operations["getReactionsFeatures"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{message_id}/link-previews/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a preview card from my message for everyone, or bring it back
+         * @description 0.15.9876. Only the message author, while `connect.features.link_previews` is on; `url_hash` must match a link the body carries (422 otherwise). `hidden: false` is the Undo. Not an audit row.
+         */
+        post: operations["hideLinkPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1621,6 +1663,30 @@ export interface paths {
          * @description 0.15.9866. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_channel_threads_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectChannelThreadsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-link-previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the link-previews settings
+         * @description 0.15.9876. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectLinkPreviewsSettings"];
+        /**
+         * Change the link-previews settings
+         * @description 0.15.9876. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_link_previews_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectLinkPreviewsSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24451,6 +24517,8 @@ export interface components {
             system_message_id?: string | null;
             /** @description 0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off. */
             thread_mark?: components["schemas"]["ChannelThreadMark"] | null;
+            /** @description 0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload. */
+            link_previews?: components["schemas"]["LinkPreview"][];
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
@@ -24581,6 +24649,46 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.9876. The guarded setting `connect.features.link_previews` (Settings > Connect > Link previews). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectLinkPreviews: {
+            enabled?: boolean;
+            max_previews_per_message?: number;
+            fetch_timeout_ms?: number;
+            cache_ttl_hours?: number;
+            /** @description A link of another scheme never fetches. */
+            allowed_schemes?: ("https" | "http")[];
+            /** @description Lower-case host names; a blocked link renders as a plain link. */
+            blocked_domains?: string[];
+            /** @description Empty: every public host is allowed. Non-empty: only these hosts fetch. */
+            allowed_domains?: string[];
+            /** @description The organization default for card thumbnails; the personal switch is ui_prefs `connect.preview_images`. */
+            show_images?: boolean;
+            /** @description Whether the server fetches previews inside E2E threads at all. Ships OFF (the owner privacy rule); gates nothing until E2E threads carry their marking. */
+            previews_in_e2e_threads?: boolean;
+        };
+        ConnectLinkPreviewsState: components["schemas"]["ConnectLinkPreviews"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9876. One preview card under a message. `pending` shows a skeleton (the fetch worker is on it), `ready` shows the card, `failed` and `refused` render as a plain link. */
+        LinkPreview: {
+            /** @description The normalized URL (lower-case scheme and host, default port and fragment dropped). */
+            url: string;
+            /** @description The cache key: sha256 of the normalized URL. The sender hide names it. */
+            url_hash: string;
+            /** @enum {string} */
+            state: "pending" | "ready" | "failed" | "refused";
+            title?: string | null;
+            description?: string | null;
+            /** @description Hotlinked from the source host when the reader shows images. */
+            image_url?: string | null;
+            site_name?: string | null;
+            /** Format: date-time */
+            fetched_at?: string | null;
         };
         /** @description 0.15.9875. The guarded setting `connect.features.presence` (Settings > Connect > Presence). Off by default. Every key optional in a write (merged); all present in a read. */
         ConnectPresence: {
@@ -29443,6 +29551,10 @@ export interface components {
              * @enum {string}
              */
             presence_visibility?: "everyone" | "organization" | "nobody";
+            /** @description 0.15.9876: my own card-image switch; absent: the organization `show_images` default. */
+            preview_images?: boolean;
+            /** @description 0.15.9876: the cards I dismissed for myself (personal and silent). */
+            dismissed_previews?: string[];
         };
         /** @description 0.15.41. Settings, Identity & themes (setting `ui.identity`, migration 0130). */
         UiIdentity: {
@@ -38379,6 +38491,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getLinkPreviewFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectLinkPreviews"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     uploadMessageAttachment: {
         parameters: {
             query?: never;
@@ -38559,6 +38692,40 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    hideLinkPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The sha256 of the normalized URL, as the card carries it. */
+                    url_hash: string;
+                    hidden: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the cards in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     pinMessage: {
@@ -38842,6 +39009,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectChannelThreadsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectLinkPreviewsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectLinkPreviewsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectLinkPreviewsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectLinkPreviews"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectLinkPreviewsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
