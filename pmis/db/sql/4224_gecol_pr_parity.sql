@@ -44,7 +44,7 @@ DROP POLICY IF EXISTS rls_select ON gecol_pr_links;
 DROP POLICY IF EXISTS rls_seed_write ON gecol_pr_links;
 CREATE POLICY rls_select ON gecol_pr_links FOR SELECT USING (app_region_read(false, region_id));
 CREATE POLICY rls_seed_write ON gecol_pr_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-GRANT SELECT, INSERT, UPDATE, DELETE ON gecol_pr_links TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON gecol_pr_links TO pmis_definer;
 ALTER TABLE gecol_pr_links OWNER TO pmis_definer;
 REVOKE ALL ON gecol_pr_links FROM PUBLIC;
 DO $$
@@ -61,7 +61,7 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''gecol_pr_links''' IN def) = 0 THEN
     hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one keep-list anchor to patch, found %', hits; END IF;
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one anchor in the keep-list to patch, found %', hits; END IF;
     EXECUTE replace(def, anchor, '    ''gecol_pr_links'',' || chr(10) || anchor);
   END IF;
 END $$;

@@ -12,8 +12,8 @@ afterAll(async () => {
 });
 
 describe('reader doors (4224_gecol_pr_parity.sql)', () => {
-  it('gecol_parity_cfg: pmis_app without a signed-in actor is refused', async () => {
-    await db.query('SET ROLE pmis_app');
+  it('gecol_parity_cfg: sham_app without a signed-in actor is refused', async () => {
+    await db.query('SET ROLE sham_app');
     try {
       await expect(db.query(`SELECT gecol_parity_cfg()`)).rejects.toThrow(/no signed-in actor/);
     } finally {

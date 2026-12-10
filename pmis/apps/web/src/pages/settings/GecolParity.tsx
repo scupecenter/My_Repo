@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGecolParity, useSetGecolParity } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
@@ -31,6 +32,7 @@ export function GecolParityScreen() {
       </label>
       <p className="ps-6 text-xs text-mute">{t('gecolParity.guard_hint')}</p>
       <button className="btn btn-accent" data-testid="gecol-parity-save" disabled={!draft} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data?.version ?? 0, body: { ...cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="gecol-parity-dialog" title={t('gecolParity.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: q.data!.version, body: { ...cur, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
