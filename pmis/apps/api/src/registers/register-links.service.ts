@@ -12,7 +12,7 @@ type Json = Record<string, unknown>;
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 const linkBody = z.object({
   from_register: key, field: key, to_register: key,
-  enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
+  enforce: z.boolean().optional(), same_site: z.boolean().optional(), required_before_submit: z.boolean().optional(), enabled: z.boolean().optional(),
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.

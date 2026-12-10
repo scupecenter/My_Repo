@@ -20,6 +20,8 @@ slowest five.
 save may spend in triggers. The test fails when a migration adds a trigger past the cap. To add one, fold its rule into an existing trigger function (the links and the
 state rules are the usual homes), or raise the cap in the same PR and say why. The cap only goes down by itself: when a PR removes triggers, lower the numbers.
 
+Raised by one (R-b, migration 2090): `b_register_links_required` (BEFORE UPDATE OF state) refuses a submit while a required link is empty. It acts only on the move out of Entry, so it cannot be folded into a trigger that runs on every data save; total 49 to 50, update 43 to 44, the other kinds unchanged.
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)
