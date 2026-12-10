@@ -227,6 +227,74 @@ describe('report to company contacts', () => {
     expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [c.id] })).status).toBe(201);
   });
 
+  it('a malformed (non-uuid) contact id is 422, and the options of one company never list the contacts of another', async () => {
+    await resetSetting({ enabled: true });
+    await policy({ report_company_contact: { enabled: true, mode: 'internal_external' } });
+    const sender = await actor(app, db, { grants: SENDER });
+    const cA = await contact('opts-a@example.test');
+    const cB = await contact('opts-b@example.test');
+    expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: ['not-a-uuid'] })).status).toBe(422);
+    const o = await sender.api.call('get', `/reports/company-contacts/options?party_id=${cA.party}`);
+    expect(o.status).toBe(200);
+    const ids = (o.body.contacts as { id: string }[]).map((x) => x.id);
+    expect(ids).toContain(cA.id);
+    expect(ids).not.toContain(cB.id);
+  });
+
+  it('8409: figures_in_text, OFF by default; when ON the notice of the company ranking carries the score of that one company only (no rank, no other company), other reports stay figure-free', async () => {
+    await resetSetting({ enabled: true });
+    await policy({ report_company_contact: { enabled: true, mode: 'internal_external' } });
+    const sender = await actor(app, db, { grants: SENDER });
+    const a = await plainAdmin(app, db);
+    const put = async (body: object) => {
+      const got = await a.api.call('get', '/settings/reports/company-contacts');
+      return a.api.call('put', '/settings/reports/company-contacts', { enabled: true, reason: 'Figures option', ...body }, { 'If-Match': `"${got.body.version}"` });
+    };
+    expect((await a.api.call('get', '/settings/reports/company-contacts')).body.figures_in_text).toBe(false);
+    const run = await sender.api.call('post', '/reports/contractor_ranking/run', {});
+    expect(run.status).toBe(200);
+    const rows = run.body.rows as { name: string; total: string }[];
+    expect(rows.length).toBeGreaterThan(0);
+    const scored = rows.filter((r) => r.total !== '');
+    const target = scored[0] ?? rows[0]!;
+    const scoreLine = target.total === '' ? 'Overall score: Not enough data' : `Overall score: ${target.total} / 100`;
+    const other = scored.find((r) => r.name !== target.name && r.total !== target.total);
+    const partyOf = async (name: string) => (await db.query(`SELECT id FROM external_parties WHERE name = $1 LIMIT 1`, [name])).rows[0].id as string;
+    const contactOf = async (name: string, email: string) =>
+      (await db.query(`INSERT INTO company_contacts (party_id, name, email) VALUES ($1, 'Contact F', $2) RETURNING id`, [await partyOf(name), email])).rows[0].id as string;
+    // OFF (the default): no figures, as before
+    const offContact = await contactOf(target.name, 'notice-fig-off@example.test');
+    expect((await sender.api.call('post', '/reports/contractor_ranking/send-contacts', { contact_ids: [offContact] })).status).toBe(201);
+    const offMail = await db.query(`SELECT body_text FROM mail_outbox WHERE to_address = 'notice-fig-off@example.test'`);
+    expect(offMail.rows[0].body_text).toContain('holds no figures');
+    expect(offMail.rows[0].body_text).not.toContain('Overall score:');
+    // ON: only the company's own score, no rank and no other company
+    expect((await put({ figures_in_text: true })).status).toBe(200);
+    expect((await a.api.call('get', '/settings/reports/company-contacts')).body.figures_in_text).toBe(true);
+    const onContact = await contactOf(target.name, 'notice-fig-on@example.test');
+    const sent = await sender.api.call('post', '/reports/contractor_ranking/send-contacts', { contact_ids: [onContact] });
+    expect(sent.status).toBe(201);
+    const onMail = await db.query(`SELECT body_text FROM mail_outbox WHERE to_address = 'notice-fig-on@example.test'`);
+    expect(onMail.rows[0].body_text).toContain(scoreLine);
+    expect(onMail.rows[0].body_text).not.toContain('holds no figures');
+    expect(onMail.rows[0].body_text).not.toMatch(/Rank:/);
+    if (other) {
+      expect(onMail.rows[0].body_text).not.toContain(other.name);
+      expect(onMail.rows[0].body_text).not.toContain(`Overall score: ${other.total}`);
+    }
+    // a preview shows the same text, and a non-ranking report stays figure-free even with the option ON
+    const pvContact = await contactOf(target.name, 'notice-fig-pv@example.test');
+    const pv = await sender.api.call('post', '/reports/contractor_ranking/send-contacts/preview', { contact_ids: [pvContact] });
+    expect(pv.status).toBe(201);
+    expect(pv.body.body).toContain(scoreLine);
+    const plain = await contact('notice-fig-plain@example.test');
+    expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [plain.id] })).status).toBe(201);
+    const plainMail = await db.query(`SELECT body_text FROM mail_outbox WHERE to_address = 'notice-fig-plain@example.test'`);
+    expect(plainMail.rows[0].body_text).toContain('holds no figures');
+    // the key is validated like every option key
+    expect((await put({ figures_in_text: 'yes' })).status).toBe(422);
+  });
+
   it('the door reads addresses only from company_contacts by id: an unknown id, an inactive contact or company, and a typed address are all refused and nothing is queued', async () => {
     await resetSetting({ enabled: true });
     await policy({ report_company_contact: { enabled: true, mode: 'internal_external' } });

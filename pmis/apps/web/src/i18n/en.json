@@ -7618,6 +7618,7 @@
     "contacts_attachments_enabled": "Allow a file on the notice (off by default)",
     "contacts_allow_upload": "Allow a file uploaded by the sender",
     "contacts_allow_executables": "Allow program file types (not advised)",
+    "contacts_figures_in_text": "Show the company's own score figures in the text of the notice (company ranking report only)",
     "contacts_allowed_types": "File types that may be attached",
     "contacts_max_kb": "Largest file in KB (100 to 10240)",
     "contacts_kb_range": "The size must be a whole number from 100 to 10240.",

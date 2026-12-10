@@ -19890,6 +19890,8 @@ export interface components {
             allow_upload: boolean;
             allow_executables: boolean;
             max_attachment_kb: number;
+            /** @description OFF by default. When ON, a notice for the company ranking report carries the score of that one company in its text (0.15.8409). */
+            figures_in_text: boolean;
             /** @description The report codes a System Admin allows to go to contacts; null = every report (0.15.8408). */
             reports?: string[] | null;
             file_types: {
@@ -70051,11 +70053,10 @@ export interface operations {
                     allow_upload?: boolean;
                     allow_executables?: boolean;
                     max_attachment_kb?: number;
-<<<<<<< HEAD
+                    /** @description Put the score of the contact's own company in the text of the notice, company ranking report only (0.15.8409). Default false. */
+                    figures_in_text?: boolean;
                     /** @description The report codes that may go to contacts (0.15.8408). null or not sent = every report. */
                     reports?: string[] | null;
-=======
->>>>>>> edc4625343effe0215b2f49f7831a3d077499b08
                 };
             };
         };

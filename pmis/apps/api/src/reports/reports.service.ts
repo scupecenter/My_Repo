@@ -48,6 +48,8 @@ const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string()
 const companySwitchBody = z.object({
   reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), text_enabled: z.boolean().optional(), attachments_enabled: z.boolean().optional(), allowed_types: z.array(z.string().max(10)).max(30).optional(),
   allow_upload: z.boolean().optional(), allow_executables: z.boolean().optional(), max_attachment_kb: z.number().int().min(100).max(10240).optional(),
+  /** 8409: put the score of the contact's own company in the text of the notice (company ranking report only); default off. */
+  figures_in_text: z.boolean().optional(),
   /** 8408: the report codes that may go to contacts; null = every report (the default). */
   reports: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/)).max(20).nullable().optional(),
 }).strict();
@@ -62,7 +64,7 @@ function fromForm(raw: unknown): unknown {
 }
 export interface UploadedBlob { originalname: string; buffer: Buffer; size: number }
 interface ContactFile { filename: string; buffer: Buffer; source: 'generated' | 'upload' }
-interface CompanyContactsCfg { enabled: boolean; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; reports: string[] | null; file_types: Record<string, string>; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
+interface CompanyContactsCfg { enabled: boolean; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; figures_in_text: boolean; reports: string[] | null; file_types: Record<string, string>; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Item = Record<string, unknown>;
@@ -261,20 +263,41 @@ export class ReportsService {
     return f;
   }
 
-  /** The notice for one contact: no figures, no link. The file, when there is one, is named but its content is never put in the text. */
-  private notice(run: ReportRun, company: string, note: string | undefined, file: ContactFile | null) {
+  /**
+   * 8409: the score lines of ONE company from a company ranking run, only when the option is on and the report is that ranking. Never the figures of another company, no rank (a rank tells how
+   * the others did). Null when the option is off, the report is another one or the company has no row, so the notice then stays figure-free.
+   */
+  private figuresOf(run: ReportRun, company: string, on: boolean): { en: string; ar: string } | null {
+    if (!on || run.key !== 'contractor_ranking') return null;
+    const row = run.rows.find((r) => r.name === company);
+    if (!row) return null;
+    const flat = (v: unknown): string => String(v ?? '').replace(/[\r\n]+/g, ' ');
+    const lines = (ar: boolean) => run.columns
+      .filter((c) => c.code !== 'rank' && c.code !== 'name' && row[c.code] !== undefined && row[c.code] !== '')
+      .map((c) => `${flat(ar ? c.label_ar : c.label_en)}: ${flat(row[c.code])}`);
+    const none = { en: 'Not enough data', ar: 'لا توجد بيانات كافية' };
+    const total = row.total === '' || row.total === undefined ? null : flat(row.total);
+    return {
+      en: [`Overall score: ${total === null ? none.en : `${total} / 100`}`, ...lines(false).filter((l) => !/^Score:/.test(l))].join('\n'),
+      ar: [`التقييم العام: ${total === null ? none.ar : `${total} / 100`}`, ...lines(true).filter((l) => !l.startsWith('التقييم:'))].join('\n'),
+    };
+  }
+
+  /** The notice for one contact: no link. No figures either, unless a System Admin switched figures_in_text on and the report is the company ranking (then only that company's own score). The file, when there is one, is named but its content is never put in the text. */
+  private notice(run: ReportRun, company: string, note: string | undefined, file: ContactFile | null, figures: boolean = false) {
     const flat = (v: string): string => v.replace(/[\r\n]+/g, ' ');
     const nm = flat(run.title_en).slice(0, 80);
     const nmAr = flat(run.title_ar).slice(0, 80);
     const when = run.as_of.slice(0, 16).replace('T', ' ');
     const co = flat(company).slice(0, 80);
+    const fig = this.figuresOf(run, company, figures);
     const en = file
       ? `Sham PMIS: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
-      : `Sham PMIS: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+      : `Sham PMIS: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''}${fig ? '' : ' This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.'}`;
     const ar = file
       ? `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co}: "${nmAr}"، كما في ${when} بالتوقيت العالمي. التقرير مرفق كملف.${note ? ` ملاحظة: ${flat(note)}` : ''}`
-      : `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
-    return { subject: `Sham PMIS: report notice, ${nm}`, text: `${en}\n\n${ar}` };
+      : `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''}${fig ? '' : ' هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.'}`;
+    return { subject: `Sham PMIS: report notice, ${nm}`, text: fig ? `${en}\n\n${fig.en}\n\n${ar}\n\n${fig.ar}` : `${en}\n\n${ar}` };
   }
 
   /** The common start of a preview and a send: the right, the switch and the contacts are checked before anything is run. */
@@ -286,10 +309,11 @@ export class ReportsService {
     await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_require_sender()::text`);
     await this.requireFormat('email');
     const prep = await this.db.tx.$queryRaw<{ j: { id: string; name: string; email: string; company: string }[] }[]>(Prisma.sql`SELECT report_company_prepare(${contact_ids}::uuid[]) AS j`); // refuses while the switch is OFF, before anything is run
-    const allowed = (await this.getCompanyContactsSwitch()).reports;
+    const sw = await this.getCompanyContactsSwitch();
+    const allowed = sw.reports;
     if (Array.isArray(allowed) && !allowed.includes(key)) throw this.bad('/report', 'not_allowed', 'This report may not be sent to contacts.'); // the list of Settings (8408); the database checks it again at send
     const run = await this.run(auth, key, params);
-    return { contact_ids, note, format, run, contacts: prep[0]!.j };
+    return { contact_ids, note, format, run, contacts: prep[0]!.j, figures: sw.figures_in_text === true };
   }
 
   /** POST /reports/:key/send-contacts/preview: the exact subject, text, addresses and file a send would use. Sends and saves nothing. */
@@ -297,7 +321,7 @@ export class ReportsService {
     const p = await this.prepareContacts(auth, key, raw);
     const file = await this.contactFile(p.run, p.format, upload);
     const first = p.contacts[0]!;
-    const n = this.notice(p.run, first.company, p.note, file);
+    const n = this.notice(p.run, first.company, p.note, file, p.figures);
     return { subject: n.subject, body: n.text, format: p.format, attachment: file ? { filename: file.filename, size_bytes: file.buffer.length, source: file.source } : null, recipients: p.contacts.map((c) => ({ id: c.id, name: c.name, email: c.email })) };
   }
 
@@ -323,7 +347,7 @@ export class ReportsService {
       SELECT report_company_delivery_send(${key}::text, ${JSON.stringify(p.run.params)}::jsonb, ${JSON.stringify(p.run)}::jsonb, ${p.run.as_of}::timestamptz, ${p.run.totals.count}::int, ${p.contact_ids}::uuid[], ${p.note ?? null}::text) AS r`);
     const { id, contacts } = sent[0]!.r;
     for (const c of contacts) {
-      const n = this.notice(p.run, c.company, p.note, file);
+      const n = this.notice(p.run, c.company, p.note, file, p.figures);
       await this.db.tx.$executeRaw`SAVEPOINT pmis_report_company_mail`;
       try {
         const mailId = await this.mail.sendToAddress(c.email, { kind: 'report_company_contact', subject: n.subject, text: n.text, dedupKey: `report_company:${id}:${c.id}` });
