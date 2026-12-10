@@ -10,7 +10,10 @@ export interface PickerItem {
   employee_id: string | null;
 }
 
-export interface UserRef { id: string; display_name: string; employee_id: string | null }
+/** 8072: a presence snapshot attached to user refs in connect surfaces while the door is on (absent while it is off). */
+export interface PresenceRef { status: string; message: string | null; last_active_at?: string | null }
+
+export interface UserRef { id: string; display_name: string; employee_id: string | null; presence?: PresenceRef }
 export interface DepartmentRef { id: string; code: string; name_en: string; name_ar: string | null }
 export interface GroupRef { id: string; name: string; is_system_admins: boolean }
 

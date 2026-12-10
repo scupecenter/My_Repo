@@ -56,7 +56,7 @@ export interface MeetingSummaryDto {
   provider: string; has_join: boolean; organizer: UserRef; mine_role: string; mine_rsvp: string;
   counts: { yes: number; no: number; maybe: number; pending: number }; has_minutes: boolean; version: number;
 }
-export type PresenceMap = Record<string, { status: string; message: string | null }>;
+export type PresenceMap = Record<string, { status: string; message: string | null; last_active_at?: string | null }>;
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
@@ -284,6 +284,11 @@ export class MeetingsService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+  }
+
+  /** 8072: the client heartbeat, rate-limited by the client itself. No row is created while the door is off. */
+  async touchPresence(auth: AuthContext): Promise<void> {
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT presence_touch()`);
   }
 
   async presenceOf(auth: AuthContext, userIds: string[]): Promise<PresenceMap> {

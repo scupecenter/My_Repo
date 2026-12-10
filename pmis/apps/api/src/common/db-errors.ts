@@ -354,6 +354,15 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/a system message cannot start a thread/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'A system message cannot start a thread.' });
       }
+      if (/a status note is 140 characters at most/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A status note is 140 characters at most.' });
+      }
+      if (/the clear-after time is in the past/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The clear-after time is in the past.' });
+      }
+      if (/presence reads at most 200 users/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'Presence reads at most 200 users.' });
+      }
       if (/unknown filter/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The filter is not valid.' });
       }

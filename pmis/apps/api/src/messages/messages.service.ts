@@ -154,6 +154,10 @@ export interface MessageThreadSummaryDto {
 }
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
+/** 8072: the door's per-user snapshots, keyed by user id (empty while the door is off). */
+type PresenceRow = Record<string, { status: string; message: string | null; last_active_at?: string | null }>;
+/** 8072: attach the presence snapshot when the door knows the user; the ref stays untouched otherwise. */
+const withPresence = (u: UserRef, map: PresenceRow): UserRef => (map[u.id] ? { ...u, presence: map[u.id] } : u);
 
 interface SummaryRow {
   id: string;
@@ -194,9 +198,11 @@ export class MessagesService {
       WHERE r.manager_id = ${auth.user.id}::uuid AND r.status = 'active' ORDER BY r.display_name, r.id::text`;
     const m = mgr[0];
     const openRows = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT messaging_open() AS open`;
+    // 8072: presence rides each contact ref (one door call for the manager and the reports).
+    const presence = await this.presenceMap([m?.id, ...reports.map((r) => r.id)]);
     return {
-      manager: m ? ref(m.id, m.display_name, m.emp) : null,
-      reports: reports.map((r) => ref(r.id, r.display_name, r.emp)),
+      manager: m ? withPresence(ref(m.id, m.display_name, m.emp), presence) : null,
+      reports: reports.map((r) => withPresence(ref(r.id, r.display_name, r.emp), presence)),
       can_message_anyone: auth.state.isAdmin,
       open: openRows[0]?.open === true,
     };
@@ -240,13 +246,15 @@ export class MessagesService {
     const total = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM message_threads t JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid
       WHERE ${unreadSql}`);
+    // 8072: one door call for every person the page shows (the direct partner on each row).
+    const presence = await this.presenceMap(rows.map((r) => r.other_id));
     const items = rows.slice(0, limit).map((r): MessageThreadSummaryDto => ({
       id: r.id,
       kind: r.kind,
       archived: r.archived,
       member_count: Number(r.member_count),
       subject: r.subject,
-      other: ref(r.other_id, r.other_name, r.other_emp),
+      other: withPresence(ref(r.other_id, r.other_name, r.other_emp), presence),
       started_by_me: r.started_by_me,
       last_message_at: r.last_message_at,
       last_message_preview: r.last_deleted ? '' : r.last_body.length > 140 ? r.last_body.slice(0, 139) + '…' : r.last_body,
@@ -380,13 +388,15 @@ export class MessagesService {
     if (!original) return null;
     let replyRows = rootId ? msgs.filter((m) => m.id !== rootId) : msgs.filter((m) => !m.is_original);
     if (rootId && replyRows.length > panelCap) replyRows = replyRows.slice(0, panelCap);
+    // 8072: one door call for the participant strip.
+    const participantPresence = await this.presenceMap(people.map((p) => p.id));
     return {
       id: head.id,
       kind: head.kind,
       archived: head.archived,
       muted: head.muted,
       subject: head.subject,
-      participants: people.map((p) => ref(p.id, p.display_name, p.emp)),
+      participants: people.map((p) => withPresence(ref(p.id, p.display_name, p.emp), participantPresence)),
       original: item(original),
       replies: replyRows.map(item),
       last_read_at: head.last_read_at,
@@ -597,6 +607,14 @@ export class MessagesService {
   private async pinsOpen(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_pins_open() AS ok`;
     return rows[0]?.ok === true;
+  }
+
+  /** 8072: presence snapshots for the users a payload shows, one door call per request. Empty while the door is off. */
+  private async presenceMap(ids: readonly (string | null | undefined)[]): Promise<PresenceRow> {
+    const uniq = [...new Set(ids.filter((x): x is string => typeof x === 'string' && uuidSchema.safeParse(x).success))].slice(0, 200);
+    if (!uniq.length) return {};
+    const rows = await this.db.tx.$queryRaw<{ r: PresenceRow | null }[]>(Prisma.sql`SELECT presence_of(${uniq}::uuid[]) AS r`);
+    return rows[0]?.r ?? {};
   }
 
   /** The reactions switch and emoji set, for the composer (403-free: any signed-in user reads the closed shape). */
