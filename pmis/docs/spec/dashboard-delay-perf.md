@@ -1,6 +1,6 @@
 # perf(dashboard): the delay card looks its periods up once per call (migration 1365)
 
-Status: BUILT in this PR (DB-P10c, part 2 of the dashboard time work after #1403). Product: Telecom Site Delivery Workspace. Non-AI, additive.
+Status: BUILT in this PR (DB-P10c, part 2 of the dashboard time work after #1403). Product: Sham PMIS. Non-AI, additive.
 
 ## Why
 After #1403 (partial credit read once), the diagnostic of PR #1401 (CI run 46568585092) still showed `dash_sec_delay` at about 340 ms self time per call on 1000 synthetic sites. Its statement makes one row per late working day of each late task (CTE `dy`), and three small lookups ran again for each of those rows.
