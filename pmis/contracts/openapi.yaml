@@ -41102,7 +41102,6 @@ components:
         source: { type: string, description: '`external_party` (the company of the source record) or a field code of the source register.' }
         link_field: { type: [string, 'null'], description: 'A field of the target register that holds the record id or entity id of the source record; null = match by site only.' }
         site_fallback: { type: boolean, description: 'With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; Optical fiber keeps it).' }
-        site_fallback: { type: boolean, description: 'With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it).' }
     ReadyNotifyRule:
       type: object
       required: [key, enabled, source_register, when, target_register, message_key]
