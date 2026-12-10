@@ -54,6 +54,9 @@
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |
 | [login-screen.md](login-screen.md) | Set the layout, panel, background images and frozen notice of the sign-in screen |
 | [row-quick.md](row-quick.md) | Quick actions on a hovered row, key C for a new row |
+| [inbox-triage.md](inbox-triage.md) | Clear the Inbox fast: Done, Later, grouping, bulk actions and keys |
+| [my-work-bulk.md](my-work-bulk.md) | Change several tasks at once on My Work |
+| [inbox-pattern.md](inbox-pattern.md) | Preview a notification beside the list and choose the automatic selection |
 | [dash_number_format.md](dash_number_format.md) | Dashboard number format |
 | [dash_empty_state.md](dash_empty_state.md) | Dashboard empty state |
 | [table-kit-grids.md](table-kit-grids.md) | Wide table and Documents grid on the shared table kit |

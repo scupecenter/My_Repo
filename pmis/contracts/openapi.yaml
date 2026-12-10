@@ -68,6 +68,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1048 (2026-11-29): Inbox pattern for the notification inbox and the approvals (migration 1048, mirror `db/sql/1048_inbox_pattern.sql`). Additive. `ui.features` gains the section `inbox_pattern` {preview, auto_select, tasks, requests} (default true, false, false, true). No endpoint change, no permission change.
+    - 0.15.4949 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/0945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group, bulk_confirm} (defaults true, tomorrow, none, 20): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -36223,6 +36225,15 @@ components:
         mode: { type: string, enum: [popover, side_panel] }
         width: { type: string, enum: [narrow, medium, wide] }
         show_tabs: { type: boolean }
+    UiInboxPattern:
+      type: object
+      description: '0.15.1048: the inbox pattern (Settings > Screens > Inbox pattern). Whether the notification inbox shows the preview pane, whether the first item is selected when a list opens, and whether My Work (tasks) and the change requests show a preview pane.'
+      additionalProperties: false
+      properties:
+        preview: { type: boolean }
+        auto_select: { type: boolean }
+        tasks: { type: boolean }
+        requests: { type: boolean }
     UiFieldRegisters:
       type: object
       description: '0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default.'
@@ -36351,7 +36362,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, inbox_pattern, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -36368,6 +36379,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        inbox_pattern: { $ref: '#/components/schemas/UiInboxPattern' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -36400,6 +36412,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        inbox_pattern: { $ref: '#/components/schemas/UiInboxPattern' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }

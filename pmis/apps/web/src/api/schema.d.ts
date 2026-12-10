@@ -26068,6 +26068,13 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1048: the inbox pattern (Settings > Screens > Inbox pattern). Whether the notification inbox shows the preview pane, whether the first item is selected when a list opens, and whether My Work (tasks) and the change requests show a preview pane. */
+        UiInboxPattern: {
+            preview?: boolean;
+            auto_select?: boolean;
+            tasks?: boolean;
+            requests?: boolean;
+        };
         /** @description 0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default. */
         UiFieldRegisters: {
             keys?: string[];
@@ -26194,6 +26201,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            inbox_pattern: components["schemas"]["UiInboxPattern"];
             field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -26224,6 +26232,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            inbox_pattern?: components["schemas"]["UiInboxPattern"];
             field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];

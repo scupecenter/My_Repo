@@ -117,6 +117,21 @@ describe('email change', () => {
     expect(db().emailChanges[0].status).toBe('cancelled');
   });
 
+  it('inbox pattern: a click on a request shows its preview with the same Approve and Reject', async () => {
+    await localSignIn();
+    await api.post('/me/email-change', { body: { new_email: 'sami.preview@example.com', password: DEMO_PASSWORDS.engineer } });
+    await api.post('/auth/logout');
+    await localSignIn('1001', DEMO_PASSWORDS.pm);
+    freshStepUp();
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/users" element={<Users />} /></Routes>, { route: '/admin/users?email_changes=pending' });
+    expect(await screen.findByTestId('email-change-preview-empty')).toBeInTheDocument();
+    await u.click(await screen.findByTestId('email-change-row-1204'));
+    expect(await screen.findByTestId('email-change-preview-approve')).toBeInTheDocument();
+    await u.click(screen.getByTestId('email-change-preview-reject'));
+    expect(await screen.findByTestId('email-change-dialog')).toBeInTheDocument();
+  });
+
   it('an admin approves it from Users & Roles with a reason; the user sees the new email', async () => {
     await localSignIn();
     await api.post('/me/email-change', { body: { new_email: 'sami.approved@example.com', password: DEMO_PASSWORDS.engineer } });
