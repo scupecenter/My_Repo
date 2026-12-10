@@ -24,6 +24,8 @@ const siteBody = z.object({ site_id: z.string().uuid() }).strict();
 
 const searchBody = z.object({ question: z.string().trim().min(1).max(500) }).strict();
 
+const dataQualityBody = z.object({ scope: z.literal("sites") }).strict();
+
 /** The closed filter a question may map to; anything outside it never reaches SQL. */
 const filterSchema = z
   .object({
@@ -165,6 +167,42 @@ export class AiFeaturesService {
     const r = await this.ai.runFeature("summarize", prompt);
     const sources: AiSource[] = [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` },
       ...recent.map((t) => ({ entity: "task", id: t.id, display: t.name }))];
+    return { id: r.id, text: r.text, sources };
+  }
+
+  /**
+   * POST /ai/data-quality: candidate data issues among the sites the caller can see (duplicate names, missing
+   * coordinates, missing sub-region), found by the server with deterministic queries; the model only writes the
+   * human-readable suggestions. The flagged sites are the sources.
+   */
+  async dataQuality(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
+    parse(dataQualityBody, body);
+    const dupes = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string; norm: string }[]>(Prisma.sql`
+      SELECT id::text, site_code, name, lower(btrim(name)) AS norm FROM sites
+      WHERE lower(btrim(name)) IN (SELECT lower(btrim(name)) FROM sites GROUP BY 1 HAVING count(*) > 1)
+      ORDER BY norm, site_code LIMIT 6`);
+    const noCoords = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string }[]>(Prisma.sql`
+      SELECT id::text, site_code, name FROM sites WHERE latitude IS NULL OR longitude IS NULL ORDER BY site_code LIMIT 5`);
+    const noSub = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string }[]>(Prisma.sql`
+      SELECT id::text, site_code, name FROM sites WHERE sub_region IS NULL OR btrim(sub_region) = '' ORDER BY site_code LIMIT 5`);
+    const lines: string[] = [];
+    if (dupes.length) lines.push(`Possible duplicate names: ${dupes.map((d) => `${d.site_code} "${d.name}"`).join("; ")}`);
+    if (noCoords.length) lines.push(`Missing coordinates: ${noCoords.map((d) => `${d.site_code} ${d.name}`).join("; ")}${noCoords.length === 5 ? " (and possibly more)" : ""}`);
+    if (noSub.length) lines.push(`Missing sub-region: ${noSub.map((d) => `${d.site_code} ${d.name}`).join("; ")}${noSub.length === 5 ? " (and possibly more)" : ""}`);
+    const sources: AiSource[] = [];
+    const seen = new Set<string>();
+    for (const d of [...dupes, ...noCoords, ...noSub]) {
+      if (!seen.has(d.id) && sources.length < 10) { seen.add(d.id); sources.push({ entity: "site", id: d.id, display: `${d.site_code} ${d.name}` }); }
+    }
+    if (!lines.length) {
+      const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.");
+      return { id: r0.id, text: r0.text, sources };
+    }
+    const prompt = [
+      "You review data quality of a telecoms site register. For each finding below write one short suggestion (check, confirm or fill). Use only the findings; do not invent facts.",
+      ...lines,
+    ].join("\n");
+    const r = await this.ai.runFeature("data_quality", prompt);
     return { id: r.id, text: r.text, sources };
   }
 
