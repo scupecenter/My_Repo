@@ -61,6 +61,31 @@ test('published Dashboard reads reach the real Ops and Settings endpoints', asyn
   await expect(page.getByTestId('policies-save')).toBeDisabled();
 });
 
+test('real Catalogue and Journal render the selected fixture link without writes', async ({ page }) => {
+  const catalogueResponse = realRead(page, '/settings/integration/links');
+  await page.goto(`${new URL(base!).origin}/integration/links`);
+  const catalogue = await payload<{ links: { id: string; code: string; label: string }[] }>(catalogueResponse);
+  const picked = catalogue.links.find((row) => row.id === link);
+  expect(picked, 'The catalogue includes the fixture link under the scratch actor').toBeDefined();
+  await expect(page.getByTestId(`integration-link-${picked!.code}`)).toContainText(picked!.label);
+
+  await page.goto(`${new URL(base!).origin}/integration/journal`);
+  const filtered = realRead(page, '/integration/journal', (q) => q.get('link') === link);
+  await page.getByTestId('integration-filter-link').selectOption(link!);
+  const journal = await payload<{ entries: { id: string; kind: string; at: string }[] }>(filtered);
+  expect(Array.isArray(journal.entries)).toBe(true);
+  const section = page.getByTestId('integration-journal');
+  if (journal.entries.length) {
+    for (const { id, kind, at } of journal.entries.slice(0, 3)) {
+      expect(typeof kind).toBe('string');
+      expect(Number.isFinite(Date.parse(at))).toBe(true);
+      await expect(section.getByTestId(`journal-${id}`)).toBeVisible();
+    }
+  } else {
+    await expect(section.getByTestId('state-empty')).toBeVisible();
+  }
+});
+
 // This separate acceptance check needs >200 mismatch rows for the same synthetic link.
 // Do not skip on null cursor after enabling it: absence of the fixture is not a pass.
 test('real reconciliation continues with the exact opaque cursor', async ({ page }) => {
