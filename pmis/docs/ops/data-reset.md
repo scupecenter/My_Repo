@@ -473,6 +473,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
 | message_reactions | KEEP | One emoji reaction per person per message (8067): kept with their messages. |
 | message_pins | KEEP | A message pin in a thread's Pinned panel (8069): kept with its message. |
+| link_previews | KEEP | The global link-preview cache (8074): one row per URL, kept like the messages it serves. |
+| message_link_hides | KEEP | A sender's per-link preview removal (8074): kept with its message. |
 | connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
 | connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
 | connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
