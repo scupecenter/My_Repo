@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { approvalsLink, useDashLinkFilters } from "./dashboardLinks";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
 import { LoadingSkeleton } from '@/components/States';
@@ -17,6 +18,7 @@ type Approvals = NonNullable<NonNullable<Ops>["approvals"]>;
  */
 export function OpsApprovalsCard({ ops }: { ops: Ops }) {
   const { t, i18n } = useTranslation();
+  const dashFilters = useDashLinkFilters();
   if (!ops)
     return (
       <LoadingSkeleton rows={3} testid="dash-approvals-loading" height={468} />
@@ -28,7 +30,7 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
       testid="dash-ops-approvals"
       className="print:break-inside-avoid"
       aside={
-        <Link to="/approvals" className="text-sm text-accent underline">
+        <Link to={approvalsLink(dashFilters)} className="text-sm text-accent underline">
           {t("dash.ops.open_approvals")}
         </Link>
       }

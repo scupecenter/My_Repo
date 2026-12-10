@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { fmtNum } from "@/lib/dashFormat";
 import { Card } from "./dashboardBits";
+import { RegLink } from "./dashboardLinks";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
 
@@ -32,7 +33,21 @@ export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boo
     </span>
   );
   return (
-    <Card title={t("dash.ops.finance_title")} testid="dash-ops-finance" className="print:break-inside-avoid">
+    <Card
+      title={t("dash.ops.finance_title")}
+      testid="dash-ops-finance"
+      className="print:break-inside-avoid"
+      aside={
+        <span className="flex gap-3">
+          <RegLink to="/registers/financial_advances" className="text-sm text-accent underline" data-testid="dash-finance-open-advances">
+            {t("dash.ops.finance_open_advances")}
+          </RegLink>
+          <RegLink to="/registers/invoices" className="text-sm text-accent underline" data-testid="dash-finance-open-invoices">
+            {t("dash.ops.finance_open_invoices")}
+          </RegLink>
+        </span>
+      }
+    >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.finance_hint")}</p>
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-label={t("dash.ops.finance_advances")}>
