@@ -5,4 +5,9 @@ extends:
 rules:
   operation-4xx-response: error
   operation-operationId: error
+  # Error, not warn: the known runtime-resolved pairs are listed with their proof in .redocly.lint-ignore.yaml,
+  # so a new ambiguous pair fails the contract job instead of adding another warning nobody reads.
+  no-ambiguous-paths: error
+  # Still warn: ImportsSettings is used by GET/PUT /settings/imports, whose path entry is carried by an open
+  # contract PR; raising this to error before that merges would fail every contract run. Raise it after.
   no-unused-components: warn
