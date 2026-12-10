@@ -6,6 +6,12 @@ import { renderApp } from '@/test/utils';
 import type { TableApi } from './TableKit';
 import { LayoutPanel, type ViewOption } from './LayoutPanel';
 
+const sw = { style: 'icons' as 'icons' | 'menu', max: 4 };
+vi.mock('@/api/uiFeatures', async (orig) => {
+  const m = await orig<typeof import('@/api/uiFeatures')>();
+  return { ...m, useUiFeatures: () => ({ ...m.useUiFeatures(), layout_switch: { style: sw.style, max_inline: sw.max } }) };
+});
+
 const OPTIONS: ViewOption[] = ['list', 'wide', 'board'].map((id) => ({ id, label: id.toUpperCase(), hint: `${id} hint`, icon: <span />, testid: `opt-${id}` }));
 
 function tableStub(): TableApi {
@@ -44,6 +50,7 @@ describe('LayoutPanel', () => {
 
   it('works from the keyboard: Enter opens on the current view, arrows move, Enter picks, Escape closes and returns the focus', async () => {
     const u = userEvent.setup();
+    sw.style = 'menu';
     renderApp(<Host />);
     screen.getByTestId('lp').focus();
     await u.keyboard('{Enter}');
@@ -115,5 +122,34 @@ describe('LayoutPanel', () => {
     await userEvent.click(screen.getByTestId('lp'));
     expect(await screen.findByTestId('lp-display')).toBeInTheDocument();
     expect(screen.queryByTestId('lp-views')).toBeNull();
+  });
+
+  it('LI-8: with the icon style the modes are icon buttons beside the panel button, and one click picks', async () => {
+    sw.style = 'icons'; sw.max = 4;
+    renderApp(<Host />);
+    expect(screen.getByTestId('lp-seg')).toBeInTheDocument();
+    expect(screen.queryByTestId('lp-views')).toBeNull();
+    expect(screen.getByTestId('opt-list')).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByTestId('opt-board'));
+    await waitFor(() => expect(screen.getByTestId('picked')).toHaveTextContent('board'));
+    expect(screen.getByTestId('opt-board')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('LI-8: modes beyond the limit are listed in the panel under More views', async () => {
+    sw.style = 'icons'; sw.max = 2;
+    renderApp(<Host />);
+    expect(screen.queryByTestId('opt-board')).toBeNull();
+    await userEvent.click(screen.getByTestId('lp'));
+    await userEvent.click(await screen.findByTestId('opt-board'));
+    await waitFor(() => expect(screen.getByTestId('picked')).toHaveTextContent('board'));
+    expect(screen.getByTestId('opt-list')).toBeInTheDocument();
+  });
+
+  it('LI-8: the menu style keeps the list inside the panel', async () => {
+    sw.style = 'menu';
+    renderApp(<Host />);
+    expect(screen.queryByTestId('lp-views')).toBeNull();
+    await userEvent.click(screen.getByTestId('lp'));
+    expect(await screen.findByTestId('lp-views')).toBeInTheDocument();
   });
 });

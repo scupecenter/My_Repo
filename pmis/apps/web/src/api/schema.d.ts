@@ -19574,6 +19574,16 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
+        /** @description 0.15.1042 (LI-8): the layout switcher as icon buttons (Settings > Screens > Interface). */
+        UiLayoutSwitch: {
+            /**
+             * @description icons (default) or the old list in the Layout panel.
+             * @enum {string}
+             */
+            style?: "icons" | "menu";
+            /** @description The most view modes shown as icon buttons; the rest go under More. */
+            max_inline?: number;
+        };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
             /** @enum {string} */
