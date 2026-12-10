@@ -396,6 +396,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
+| sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
+| sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
@@ -457,6 +459,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
+| inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
@@ -512,6 +516,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_deliveries | KEEP | The Report Center delivery log (1839): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
 | report_delivery_recipients | KEEP | One row per recipient of a delivery (1839), with the outcome of its mail; kept with the delivery. |
 | report_schedules | KEEP | The Report Center schedules (1847): removing one hides it (removed_at), the row stays. |
+| inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
 
