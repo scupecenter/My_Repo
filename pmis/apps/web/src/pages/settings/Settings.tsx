@@ -409,9 +409,9 @@ export function SettingsRoutes() {
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
-          <Route path="meeting-carry" element={<MeetingCarrySettings />} />
           <Route path="warehouse-bins" element={<WarehouseBinsSettings />} />
           <Route path="warehouse-locations" element={<WarehouseLocationsSettings />} />
+          <Route path="meeting-carry" element={<MeetingCarrySettings />} />
         </Route>
         <Route path="documents" element={<TabFrame tab="documents" />}>
           <Route index element={<Navigate to="types" replace />} />
