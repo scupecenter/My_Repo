@@ -11,6 +11,7 @@ info:
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
+    - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
@@ -25,6 +26,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -168,7 +170,7 @@ info:
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
     - 0.15.892 (2026-11-29): OCR of scanned documents (review backlog N-090, second half; migration 0892, mirror `db/sql/892_ocr_scanned_documents.sql`). Additive. When the System Admin switch `documents.ocr_enabled` is on (default off), the background indexing pass also reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer, with OCR (English and Arabic) and the found text joins the document contents search of 0.15.155; a file is OCRed once (`ocr_at` on the text row). New path `PUT /admin/document-search-index/ocr-enabled` (`setDocumentSearchOcrEnabled`; System Admin, a reason and If-Match, audited `document_ocr_update`); `DocumentSearchIndex` gains `ocr_enabled`, `ocr_version`, `ocr_done` and `ocr_pending`. Scanned PDF files without a text layer (`empty`) are read through their rendered pages, the first 20 pages of each file. No permission or visibility change: the search rules of 0.15.155 apply to the OCR text unchanged.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
-    - 0.15.1172 (2026-11-30): FR-7 phase 1, one read model of the approval levels (migration 1167, mirror `db/sql/1166_level_engine_overview.sql`). Additive. `GET /matrix/levels` (`getLevelOverview`): the two fixed levels (Data Entry, Data Reviewer and Approver) and, for the workflow tasks and for each register, how many active Responsibility Matrix cells use the rule `any_one` or `all_members` at each level. Same gate as `GET /matrix/simulate` (System Admin or a delegate of the Responsibility Matrix, 403 otherwise). Reads only: no table, no function that decides who may act and no grant changes. Later phases (one engine behind the task, register and snag paths; editing the rule, claim, delegate and cover) change who may approve and wait for the owner's explicit go.
+    - 0.15.9669 (2026-11-30): FR-7 phase 1, one read model of the approval levels (migration 1167, mirror `db/sql/1167_level_engine_overview.sql`). Additive. `GET /matrix/levels` (`getLevelOverview`): the two fixed levels (Data Entry, Data Reviewer and Approver) and, for the workflow tasks and for each register, how many active Responsibility Matrix cells use the rule `any_one` or `all_members` at each level. Same gate as `GET /matrix/simulate` (System Admin or a delegate of the Responsibility Matrix, 403 otherwise). Reads only: no table, no function that decides who may act and no grant changes. Later phases (one engine behind the task, register and snag paths; editing the rule, claim, delegate and cover) change who may approve and wait for the owner's explicit go.
     - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
     - 0.15.530 (2026-11-28): the More menu joins the appearance profile as one dimension, `more_menu` (`list` default, `grid` = icon tiles with a search box), in `UiPrefs` (migration 0581, mirror `db/sql/580_more_menu_mode.sql`). Additive: the same personal door, organization default, personal-choice lock and audit as every other dimension; no table, column or permission change.
     - 0.15.531 (2026-11-28): personal notification settings on top of the applied policy (migration 0583, mirror `db/sql/582`): `GET/PUT /me/notification-prefs` (per type bell and e-mail choices, scheduled do-not-disturb, ETag), `POST /me/notification-prefs/snooze`, `POST /me/notification-prefs/test`, `GET /me/notification-prefs/decisions`, and the org switches `GET/PUT /admin/notification-personal` (System Admin). Quiet time holds e-mail and push, never the bell; a mandatory type is never held. Additive.
@@ -297,6 +299,7 @@ info:
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
+    - 0.15.9655 (2026-12-05): AU-09, a deactivated user's open claimed tasks return to the group or cell, with an audit entry (migration 5087, mirror `db/sql/5087_return_claims_on_deactivation.sql`). Additive. The system setting key `users.return_claims_on_deactivation` is added to the settings key enum and the unit `switch` to the settings unit enum. No path change, no permission change.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
@@ -543,6 +546,7 @@ info:
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
+    - 0.15.5080 (2026-12-05): the end-to-end CW bounds E2E-B1 / B2 / B3 as data (decision D40; migration 5080, mirror `db/sql/5080_sla_e2e_bounds.sql`). Additive. `GET /settings/sla-e2e-bounds` (`SlaE2eBounds`, ETag) lists the three bounds, fixed for every site, seeded 11-23 (adaption only), 22-38 (tower, rooftop), 38-62 (tower, greenfield) in working days; `PUT /settings/sla-e2e-bounds` (step-up, reason, If-Match; System Admin or a delegate of `task_definitions` edit for all regions, the gate of `PUT /settings/scenario-rules`; audited `sla_e2e_bounds_update`) saves the three together (422 `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`). `GET /sites/{site_id}/sla-e2e` (`SlaE2eSite`) evaluates one site: the variant by scope (adaption only, or a tower by the Master O value RT / GF), the start (the PR date when the CW is outsourced, else the PO / WO date), the end (the CW PAC), the elapsed working days (to today until the PAC), the bound and the colour. No B-5 bound is added when the site has an analysis: the E2E bound is the same with or without one (`b5_bound_added` is always false).
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     - 0.15.9509 (2026-12-09): tighten only (migration 9509, mirror `db/sql/9509_dashboard_share_resolve_limits.sql`). Opening a share link (`GET /dashboard/shared/{token}`) is now limited per client address and per link per minute (defaults 30 and 10; Settings > Security > Limits, keys `dashboard_share.resolve_per_ip_per_min` and `dashboard_share.resolve_per_token_per_min`, 0 = no limit). Over the limit the API answers 429 with `Retry-After` and writes no audit row. `dashboard_share_opened` is audited at most once per link per 5 minutes and `dashboard_share_refused` once per link per minute; `open_count` still counts every open. Additive, no permission change.
@@ -5660,6 +5664,23 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/{site_id}/sla-e2e:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSiteSlaE2e
+      summary: The end-to-end CW evaluation of the site (D40)
+      description: '0.15.5080. Needs `sites` view in the site''s region. `code` is null (and `applies` false) for a site with no CW or a tower with no RT / GF value. `elapsed_wd` is null while the start date is missing; it runs to today until the CW PAC is approved (`complete` false).'
+      responses:
+        '200':
+          description: The evaluation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaE2eSite' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /sites/{site_id}/change-proposals:
     parameters:
       - $ref: '#/components/parameters/SiteId'
@@ -9883,7 +9904,7 @@ paths:
       tags: [staff-registry]
       operationId: listStaffRegistry
       summary: List and search the staff registry (admin view, full rows)
-      description: Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+      description: Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
       parameters:
       - name: q
         in: query
@@ -9923,7 +9944,7 @@ paths:
       x-step-up: true
       summary: Add a staff member (admin or delegate)
       description: Employee ID must be 4 digits and unique across all rows. Duplicate ID, email or phone gives 409 `duplicate`.
-      x-db-path: people_save_staff
+      x-db-path: people_create_staff
       requestBody:
         required: true
         content:
@@ -10054,15 +10075,56 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /staff-registry/bulk-deactivate:
+    post:
+      tags: [staff-registry]
+      operationId: bulkDeactivateStaff
+      x-step-up: true
+      summary: Deactivate selected rows (admin only, one step-up)
+      description: 'Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.'
+      x-db-path: people_set_staff_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employee_ids, reason]
+              properties:
+                employee_ids: {type: array, items: {type: string}, minItems: 1, maxItems: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Done, skipped and failed rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffBulkResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /staff-registry/import/template:
+    get:
+      tags: [staff-registry]
+      operationId: downloadStaffTemplate
+      summary: Download the issued TPL-STAFF template (admin only)
+      description: Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+      responses:
+        '200':
+          description: The TPL-STAFF workbook.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /staff-registry/import:
     post:
       tags: [staff-registry]
       operationId: importStaffRegistry
       x-step-up: true
-      summary: Upload the TPL-STAFF template (creates an import batch)
-      description: Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
-      parameters:
-      - {$ref: '#/components/parameters/IdempotencyKey'}
+      summary: Upload the TPL-STAFF template (preview, then apply)
+      description: 'Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.'
+      x-db-path: people_import_staff
       requestBody:
         required: true
         content:
@@ -10072,24 +10134,14 @@ paths:
               required: [file]
               properties:
                 file: {type: string, format: binary}
+                mode: {type: string, enum: [preview, apply], default: preview}
+                reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
-        '202':
-          description: Batch accepted; parsing runs as a job.
+        '200':
+          description: The preview diff, or the applied batch with its counts.
           content:
             application/json:
-              schema:
-                allOf:
-                - {$ref: '#/components/schemas/ImportBatch'}
-                - type: object
-                  properties:
-                    parts:
-                      type: array
-                      description: 'TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows).'
-                      items: {$ref: '#/components/schemas/ImportBatch'}
-                    warnings:
-                      type: array
-                      description: 'TPL-MASTER only: what Sham PMIS ignored or skipped.'
-                      items: {$ref: '#/components/schemas/UploadWarning'}
+              schema: {$ref: '#/components/schemas/StaffImportResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
@@ -11340,6 +11392,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ScenarioRuleList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/sla-e2e-bounds:
+    get:
+      tags: [settings]
+      operationId: getSlaE2eBounds
+      summary: The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40)
+      description: '0.15.5080. Needs `admin.settings` view. Working days, the same for every site. The bound never includes a B-5 (STA / ST) share, with or without an analysis.'
+      responses:
+        '200':
+          description: The bounds.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaE2eBounds' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setSlaE2eBounds
+      summary: Save the three end-to-end CW bounds (step-up, reason, If-Match, audited)
+      description: '0.15.5080. System Admin, or a delegation of `task_definitions` edit for all regions. The three codes are sent together; the new bounds apply to every site at once.'
+      x-step-up: true
+      x-db-path: admin_save_sla_e2e_bounds
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlaE2eBoundsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaE2eBounds' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
@@ -33344,6 +33439,60 @@ components:
         flag_condition: { type: [string, 'null'], description: 'An extra site condition, for example `rt_or_gf=RT` (B-10a and B-10b split B10 by the Master O value).' }
         inherited: { type: boolean, description: 'The Master value is kept for compatibility only and does not measure a real cycle (B-6, Q13).' }
         note: { type: [string, 'null'] }
+    SlaE2eBound:
+      type: object
+      required: [sla_code, name_en, from_to, applies_when, min_working_days, max_working_days]
+      properties:
+        sla_code: { type: string, enum: [E2E-B1, E2E-B2, E2E-B3] }
+        name_en: { type: string }
+        from_to: { type: string }
+        applies_when: { type: string }
+        min_working_days: { type: integer, minimum: 0, maximum: 365 }
+        max_working_days: { type: integer, minimum: 0, maximum: 365 }
+        updated_at: { type: string, format: date-time }
+    SlaE2eBounds:
+      type: object
+      required: [version, items]
+      description: '0.15.5080 (D40). The three fixed end-to-end CW bounds, in working days.'
+      properties:
+        version: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/SlaE2eBound' } }
+    SlaE2eBoundsInput:
+      type: object
+      additionalProperties: false
+      required: [reason, items]
+      properties:
+        reason: { $ref: '#/components/schemas/Reason' }
+        items:
+          type: array
+          minItems: 3
+          maxItems: 3
+          description: 'All three codes exactly once. Errors: `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`.'
+          items:
+            type: object
+            additionalProperties: false
+            required: [sla_code, min_working_days, max_working_days]
+            properties:
+              sla_code: { type: string, enum: [E2E-B1, E2E-B2, E2E-B3] }
+              min_working_days: { type: integer, minimum: 0, maximum: 365 }
+              max_working_days: { type: integer, minimum: 0, maximum: 365 }
+    SlaE2eSite:
+      type: object
+      required: [site_id, code, applies, start_date, start_source, end_date, complete, elapsed_wd, min_working_days, max_working_days, colour, b5_bound_added]
+      description: '0.15.5080 (D40). The end-to-end CW evaluation of one site.'
+      properties:
+        site_id: { type: string, format: uuid }
+        code: { type: [string, 'null'], enum: [E2E-B1, E2E-B2, E2E-B3, null], description: 'E2E-B1 for adaption only; E2E-B2 / E2E-B3 for a tower by the Master O value RT / GF; null when none applies.' }
+        applies: { type: boolean }
+        start_date: { type: [string, 'null'], format: date, description: 'The PR date (task B1) when the CW is outsourced, else the PO / WO date (task B2).' }
+        start_source: { type: [string, 'null'], enum: [pr_date, po_wo_date, null] }
+        end_date: { type: [string, 'null'], format: date, description: 'The CW PAC (task B13), once approved.' }
+        complete: { type: boolean }
+        elapsed_wd: { type: [integer, 'null'], description: 'Working days from the start (start day not counted) to the PAC, or to today while it is open. Null while the start date is missing.' }
+        min_working_days: { type: [integer, 'null'] }
+        max_working_days: { type: [integer, 'null'] }
+        colour: { type: string, enum: [none, green, amber, red] }
+        b5_bound_added: { type: boolean, description: 'Always false: no B-5 bound is added for a site with an analysis (D40).' }
     ScenarioRule:
       type: object
       required: [task_code, scenario, rule, flag_expr, reason]
@@ -34157,6 +34306,66 @@ components:
           type: array
           items: { $ref: '#/components/schemas/StaffField' }
           description: Fields hidden for this one employee from everyone except admins.
+    StaffBulkResult:
+      type: object
+      properties:
+        bulk_action_id: {type: string, format: uuid}
+        summary:
+          type: object
+          properties:
+            requested: {type: integer}
+            done: {type: integer}
+            skipped: {type: integer}
+            failed: {type: integer}
+        done:
+          type: array
+          items:
+            type: object
+            properties:
+              employee_id: {type: string}
+              version: {type: integer}
+              already_inactive: {type: boolean}
+              sessions_revoked: {type: integer}
+        skipped: {$ref: '#/components/schemas/StaffBulkIssues'}
+        failed: {$ref: '#/components/schemas/StaffBulkIssues'}
+    StaffBulkIssues:
+      type: array
+      items:
+        type: object
+        properties:
+          employee_id: {type: string}
+          code: {type: string}
+          message: {type: string}
+    StaffImportResult:
+      type: object
+      properties:
+        batch_id: {type: [string, 'null'], format: uuid}
+        applied: {type: boolean}
+        template_id: {type: string}
+        template_version: {type: integer}
+        summary:
+          type: object
+          properties:
+            new: {type: integer}
+            changed: {type: integer}
+            unchanged: {type: integer}
+            error: {type: integer}
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              row_no: {type: integer}
+              employee_id: {type: string}
+              action: {type: string, enum: [new, changed, unchanged, error]}
+              errors:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    field: {type: string}
+                    code: {type: string}
+                    message: {type: string}
     StaffMember:
       description: Full registry row. Returned only to callers allowed to administer the registry.
       allOf:
@@ -39327,9 +39536,9 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
         group: { type: string, enum: [sessions, rows, exports, media] }
-        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute] }
+        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }
