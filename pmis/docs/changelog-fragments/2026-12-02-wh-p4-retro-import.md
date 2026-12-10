@@ -1,0 +1,1 @@
+WH-P4: Bulk retro import of receipts (Warehouse > Receive from file, POST /warehouse/inbound/import) with check-first dry run, and a variants panel in the item dialog. No migration. Contract 0.15.3380.
