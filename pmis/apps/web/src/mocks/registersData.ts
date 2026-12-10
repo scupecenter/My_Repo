@@ -424,6 +424,7 @@ export type MockRecord = {
   external_party?: { id: string; name: string; type: 'cw_contractor' | 'te_vendor' | 'gecol' | 'hlc' | 'supplier' | 'landlord' | 'other' } | null;
   /** 0063 (Q150): the HLC purchase requests (Procurement entity ids) an HLC record names. */
   pr_links?: string[];
+  daily_equipment?: import('@/api/siteDailyEquipment').EquipmentLine[];
   /** 0.15.240: the intake triage of a record of a triage-enabled register (Issue Log, Change Control). */
   triage?: RegisterRecord['triage'];
 };

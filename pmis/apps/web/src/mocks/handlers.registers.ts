@@ -4,6 +4,7 @@
 // staged at upload, sent into the flow by the uploader, decided row by row or all at once by L2, held rows listed.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
+import type { EquipmentInput } from '@/api/siteDailyEquipment';
 import type { BallInCourt, ImportBatch, ImportRow, RegisterDefinition, RegisterKey, RegisterRecord, RegisterRecordStep, UploadWarning } from '@/api/types';
 import { DATE_MAX, DATE_MIN, hasExpiry, validateRecord, visibleData } from '@/lib/registerForms';
 import { db, save, stepUpValid, viewer, accountStatus } from './db';
@@ -308,6 +309,32 @@ export const registerHandlers = [
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
     return r ? tag(r) : problem(404, 'not_found', 'Record not found');
   }),
+  http.get(`${B}/registers/site_daily_reports/records/:id/equipment`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === 'site_daily_reports');
+    return r ? HttpResponse.json({ version: r.version, state: r.state, items: r.daily_equipment ?? [] }, { headers: { ETag: `"${r.version}"` } }) : problem(404, 'not_found', 'Record not found');
+  }),
+  http.put(`${B}/registers/site_daily_reports/records/:id/equipment`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === 'site_daily_reports');
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const bad = noMatch(request, r); if (bad) return bad;
+    if (r.state !== 'entry') return problem(409, 'invalid_transition', 'Only a record in entry can be edited');
+    if (!actions(r)?.includes('edit')) return problem(403, 'not_eligible_holder', 'You do not hold this level');
+    const { lines } = await request.json() as { lines: EquipmentInput[] };
+    const found = (id: string | null | undefined) => R().records.find((e) => e.register_key === 'tools_equipment' && e.entity_id === id && isCurrent(e));
+    if (!Array.isArray(lines) || lines.length > 100 || lines.some((l) => (!l.equipment_record_id && !l.equipment_name?.trim()) || (l.equipment_record_id && !found(l.equipment_record_id)) || !l.status || !Number.isInteger(l.qty) || l.qty < 1 || l.qty > 999)) {
+      return problem(422, 'validation_failed', 'Invalid equipment lines');
+    }
+    r.daily_equipment = lines.map((l, i) => {
+      const e = found(l.equipment_record_id);
+      return { id: crypto.randomUUID(), line_no: i + 1, qty: l.qty, status: l.status, hours_used: l.hours_used ?? null, note: l.note ?? null,
+        equipment_record_id: l.equipment_record_id ?? null, equipment_name: l.equipment_name?.trim() || null,
+        equipment_label: e ? [e.data.equipment_no, e.data.name].filter(Boolean).join(' ') : null };
+    });
+    step(r, 'edit', 1); touch(r); save();
+    return HttpResponse.json({ version: r.version, state: r.state, items: r.daily_equipment }, { headers: { ETag: `"${r.version}"` } });
+  }),
   http.patch(`${B}/registers/:key/records/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key), def = defOf(params.key as string);
@@ -494,6 +521,7 @@ export const registerHandlers = [
     const ro = new Set(def.fields.filter((f) => f.read_only).map((f) => f.code));
     const v: MockRecord = { ...r, id, version_no: r.version_no + 1, supersedes_id: r.id, state: 'entry', current_level: 1, levels_required: levelsOf(r.register_key), version: 1, return_count: 0, last_return_note: null, task: null,
       data: Object.fromEntries(Object.entries(r.data).filter(([c]) => !ro.has(c))), created_at: now, updated_at: now, created_by: viewer()!.employee_id ?? '9999', steps: [], claimed_by: undefined, triage: TRIAGE_KEYS.includes(r.register_key) ? { state: 'pending', note: null, at: null, duplicate_of: null } : undefined };
+    if (r.daily_equipment) v.daily_equipment = r.daily_equipment.map((l) => ({ ...l, id: crypto.randomUUID() }));
     step(v, 'new_version', 1);
     linkHlc(v);
     R().records.unshift(v); save();

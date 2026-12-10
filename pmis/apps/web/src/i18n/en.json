@@ -1,4 +1,25 @@
 {
+  "sdrEquipment": {
+    "title": "Equipment on site",
+    "edit": "Edit equipment",
+    "loading": "Loading equipment…",
+    "empty": "No equipment recorded.",
+    "unavailableLink": "Linked equipment unavailable",
+    "qty": "Quantity",
+    "hours": "Hours used",
+    "status": "Status",
+    "add": "Add a line",
+    "remove": "Remove line",
+    "search": "Search Tools & Equipment",
+    "more": "Load more equipment",
+    "link": "Tools & Equipment record",
+    "noLink": "No linked record",
+    "name": "Equipment name",
+    "chooseStatus": "Choose status",
+    "note": "Note",
+    "hint": "Choose a Tools & Equipment record or enter a name. Save equipment here before submitting the report.",
+    "stale": "This report changed. Reopen the equipment editor and try again."
+  },
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",

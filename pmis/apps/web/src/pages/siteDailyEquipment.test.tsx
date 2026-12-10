@@ -1,0 +1,34 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router-dom';
+import { expect, it } from 'vitest';
+import { API_BASE, api } from '@/api/client';
+import type { RegisterRecord } from '@/api/types';
+import { server } from '@/mocks/server';
+import { siteIdOf } from '@/mocks/sites';
+import { renderApp, signIn } from '@/test/utils';
+import { RegisterPage } from './Register';
+
+it('edits Site Daily Report equipment and keeps the saved list read-only after submit', async () => {
+  server.use(http.get(`${API_BASE}/registers/site_daily_reports/:entity_id/related`, () => HttpResponse.json({ groups: [] })));
+  await signIn('pm');
+  const key = 'site_daily_reports';
+  const record = await api.post<RegisterRecord>(`/registers/${key}/records`, { body: { site_id: siteIdOf(0), data: { report_date: '2026-01-10', work_done: 'Foundation poured' } } });
+  renderApp(<Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>, { route: `/registers/${key}?record=${record.id}` });
+  const u = userEvent.setup();
+  const panel = within(await screen.findByTestId('sdr-equipment'));
+  expect(await panel.findByText('No equipment recorded.')).toBeInTheDocument();
+  await u.click(await panel.findByRole('button', { name: 'Edit equipment' }));
+  await u.click(screen.getByRole('button', { name: 'Add a line' }));
+  await u.type(screen.getByLabelText('Equipment name'), 'Hired lift');
+  await screen.findByRole('option', { name: 'Working' });
+  await u.selectOptions(screen.getByLabelText('Status'), 'Working');
+  await u.click(screen.getByTestId('sdr-equipment-save'));
+  expect(await panel.findByText('Hired lift')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByTestId('sdr-equipment-save')).not.toBeInTheDocument());
+  await u.click(screen.getByTestId('reg-submit'));
+  await waitFor(() => expect(screen.getByTestId('reg-state')).toHaveTextContent('In approval'));
+  expect(await panel.findByText('Hired lift')).toBeInTheDocument();
+  expect(panel.queryByRole('button', { name: 'Edit equipment' })).not.toBeInTheDocument();
+});

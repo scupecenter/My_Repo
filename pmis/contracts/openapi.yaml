@@ -555,6 +555,7 @@ info:
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     - 0.15.3706 (2026-12-09): docs only, no migration, no behaviour or data shape change. The descriptions of the site map route and of the `official_calendar_pending` field now say "the bundled outline of the country" and "the official national calendar"; `schema.d.ts` is regenerated from them.
+    - 0.15.9793 (2026-12-10): add GET and PUT for Site Daily Report equipment lines (GR-1, migration 9793). Saving lines requires the report's current ETag and bumps its version.
     - 0.15.1770 (2026-12-09): the site daily reports register joins the export and register key lists (migration 1770, mirror `db/sql/1770_site_daily_reports_register.sql`). Additive. `ExportPartKey` and `RegisterKey` gain `site_daily_reports`, so the register's rows can be exported as a part and addressed by its key like every other register.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -20550,6 +20551,40 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/site_daily_reports/records/{record_id}/equipment:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getSiteDailyEquipment
+      summary: Read the equipment lines of a Site Daily Report version
+      responses:
+        '200': {$ref: '#/components/responses/SiteDailyEquipmentResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: putSiteDailyEquipment
+      summary: Replace all equipment lines while the report is in entry
+      description: Needs the register edit grant and eligibility for its entry level. Send the report version in If-Match, not a wildcard. An empty array clears all lines. The save advances the report version and is audited.
+      x-db-path: site_daily_report_equipment_save
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteDailyEquipmentWrite'}
+      responses:
+        '200': {$ref: '#/components/responses/SiteDailyEquipmentResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /registers/{register_key}/records/{record_id}/submit:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -29353,6 +29388,13 @@ components:
       schema: {type: string, format: uuid}
 
   responses:
+    SiteDailyEquipmentResponse:
+      description: Equipment lines in report order.
+      headers:
+        ETag: {$ref: '#/components/headers/ETag'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/SiteDailyEquipment'}
     BadRequest:
       description: Malformed request.
       content:
@@ -37633,6 +37675,44 @@ components:
     RegisterRecordState:
       type: string
       enum: [entry, in_review, in_approval, approved, voided]
+    SiteDailyEquipmentInput:
+      type: object
+      additionalProperties: false
+      required: [qty, status]
+      description: Supply a linked Tools & Equipment entity (approved, current and visible), an equipment name, or both.
+      properties:
+        equipment_record_id: {type: [string, 'null'], format: uuid}
+        equipment_name: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        qty: {type: integer, minimum: 1, maximum: 999}
+        hours_used: {type: [number, 'null'], minimum: 0, maximum: 24, multipleOf: 0.1}
+        status: {type: string, minLength: 1, maxLength: 80, description: Active DailyEquipmentStatus code.}
+        note: {type: [string, 'null'], maxLength: 500}
+    SiteDailyEquipmentWrite:
+      type: object
+      additionalProperties: false
+      required: [lines]
+      properties:
+        lines: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteDailyEquipmentInput'}}
+    SiteDailyEquipmentLine:
+      type: object
+      required: [id, line_no, equipment_record_id, equipment_name, equipment_label, qty, hours_used, status, note]
+      properties:
+        id: {type: string, format: uuid}
+        line_no: {type: integer, minimum: 1, maximum: 100}
+        equipment_record_id: {type: [string, 'null'], format: uuid}
+        equipment_name: {type: [string, 'null']}
+        equipment_label: {type: [string, 'null'], description: Label from the Tools & Equipment register if visible to the caller.}
+        qty: {type: integer, minimum: 1, maximum: 999}
+        hours_used: {type: [number, 'null'], minimum: 0, maximum: 24, multipleOf: 0.1}
+        status: {type: string}
+        note: {type: [string, 'null']}
+    SiteDailyEquipment:
+      type: object
+      required: [version, state, items]
+      properties:
+        version: {type: integer, minimum: 1}
+        state: {$ref: '#/components/schemas/RegisterRecordState'}
+        items: {type: array, items: {$ref: '#/components/schemas/SiteDailyEquipmentLine'}}
     RegisterRecord:
       type: object
       required: [id, register_key, state, data, version]

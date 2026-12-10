@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -45,6 +45,17 @@ export class RegistersController {
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));
+  }
+
+  @Get('site_daily_reports/records/:id/equipment')
+  async dailyEquipment(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.dailyEquipment(auth, id));
+  }
+
+  @Put('site_daily_reports/records/:id/equipment')
+  async saveDailyEquipment(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.saveDailyEquipment(auth, id, ifMatch, body));
   }
 
   @Patch(':key/records/:id')
