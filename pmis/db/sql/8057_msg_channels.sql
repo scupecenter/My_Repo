@@ -159,8 +159,8 @@ BEGIN
   INSERT INTO public.message_threads (subject, created_by, kind) VALUES (btrim(p_subject), a, 'channel') RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at, added_by) VALUES (tid, a, now(), a);
   INSERT INTO public.message_participants (thread_id, user_id, added_by)
-  SELECT DISTINCT tid, mem, a FROM unnest(coalesce(p_members, '{}'::uuid[])) AS mem
-  WHERE mem IS DISTINCT FROM a AND EXISTS (SELECT 1 FROM public.users WHERE id = mem AND status = 'active' AND NOT is_break_glass);
+  SELECT DISTINCT tid, u.m, a FROM unnest(coalesce(p_members, '{}'::uuid[])) AS u(m)
+  WHERE u.m IS DISTINCT FROM a AND EXISTS (SELECT 1 FROM public.users x WHERE x.id = u.m AND x.status = 'active' AND NOT x.is_break_glass);
   INSERT INTO public.messages (thread_id, author_id, body, is_original) VALUES (tid, a, p_body, true) RETURNING id INTO mid;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
