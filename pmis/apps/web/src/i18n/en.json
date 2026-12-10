@@ -475,6 +475,7 @@
     "admin_note": "These open the existing Settings screens."
   },
   "nav": {
+      "variation_orders": "Variation / Change Orders",
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",

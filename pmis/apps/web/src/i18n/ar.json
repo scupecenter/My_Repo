@@ -475,6 +475,7 @@
     "admin_note": "تفتح شاشات الإعدادات الحالية."
   },
   "nav": {
+      "variation_orders": "أوامر التغيير",
     "group_home": "لوحة المؤشرات",
     "group_work": "العمل",
     "group_data": "مركز البيانات",
