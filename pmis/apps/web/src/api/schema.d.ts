@@ -19574,6 +19574,14 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
+        /** @description 0.15.1108 (migration 1108). Table features: one switch per key. */
+        UiTableFeatures: {
+            cond_format: boolean;
+            summary_row: boolean;
+            group_by: boolean;
+            export_selected: boolean;
+            copy_table: boolean;
+        };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
             /** @enum {string} */

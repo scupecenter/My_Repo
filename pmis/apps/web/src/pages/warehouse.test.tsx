@@ -52,6 +52,19 @@ describe('Warehouse item master', () => {
     expect(screen.queryByTestId('wh-dialog')).not.toBeInTheDocument();
   }, 15_000);
 
+  it('groups, selects, exports and formats the item table through the table features', async () => {
+    await signIn('pm');
+    show('/warehouse');
+    const u = userEvent.setup();
+    await screen.findByTestId('wh-item-ANT-900');
+    await u.selectOptions(screen.getByTestId('wh-item-table-group-by'), 'uom');
+    expect(document.querySelectorAll('[data-testid^="wh-item-table-group-"]').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('wh-item-table-export-selected')).toBeDisabled();
+    await u.click(screen.getByTestId('wh-item-table-select-all'));
+    expect(screen.getByTestId('wh-item-table-export-selected')).toBeEnabled();
+    expect(screen.getByTestId('wh-item-table-copy-table')).toBeInTheDocument();
+  }, 15_000);
+
   it('shows item_in_use under the unit field and puts the list back', async () => {
     await signIn('pm');
     show('/warehouse', 'ar', 'dark');

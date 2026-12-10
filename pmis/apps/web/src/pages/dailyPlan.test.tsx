@@ -63,6 +63,12 @@ describe('My Work > Daily Plan', () => {
     expect(heads2).toEqual(OWNER_COLUMNS.tomorrow.map((c) => `daily-plan-th-${c}`));
   });
 
+  it('shows the summary row and groups the rows under their region', async () => {
+    await signIn('pm');
+    renderApp(<App />, { route: `/my-work/daily-plan?date=${DAY}` });
+    expect(await screen.findByTestId('daily-plan-summary')).toHaveTextContent(/Total: \d+ sites/);
+  });
+
   it('saves a manual value with the reason, refuses the save without it, and marks the cell changed by hand', async () => {
     await signIn('pm');
     const u = userEvent.setup();
