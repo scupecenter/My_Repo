@@ -1,8 +1,27 @@
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
+import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useCalendarEngine, useSetCalendarEngine, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
 import type { Holiday } from '@/api/types';
+
+/** SET-PROP-10: the working calendar at a glance, read only. A holiday on a weekend day counts once, as a weekend day. */
+export interface MonthRow { month: number; days: number; weekend: number; holidays: number; working: number }
+
+/** Working days of a month: days, minus weekend days, minus holidays that fall on a working day (a holiday on a weekend counts once). */
+export function monthRows(year: number, weekend: number[], dates: string[]): MonthRow[] {
+  const hol = new Set(dates);
+  return Array.from({ length: 12 }, (_, m) => {
+    const days = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+    let we = 0, ho = 0;
+    for (let d = 1; d <= days; d++) {
+      const dow = new Date(Date.UTC(year, m, d)).getUTCDay();
+      const iso = `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (weekend.includes(dow)) we++;
+      else if (hol.has(iso)) ho++;
+    }
+    return { month: m, days, weekend: we, holidays: ho, working: days - we - ho };
+  });
+}
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { InlineCell } from '@/components/InlineCell';
@@ -111,6 +130,30 @@ function ReminderDays() {
   );
 }
 
+/** 0.15.3150 (ENG-28): the switch of the one shared calendar engine (setting calendar.engine, off by default; audited with a reason). */
+function CalendarEngineSwitch() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useCalendarEngine(), set = useSetCalendarEngine();
+  const [open, setOpen] = useState(false);
+  if (!q.data) return null;
+  const next = !q.data.enabled;
+  return (
+    <section className="card space-y-2 p-4" data-testid="cal-engine">
+      <h2 className="font-bold">{t('cal.engine_title')}</h2>
+      <p className="text-sm text-mute" data-testid="cal-engine-state">{t(q.data.enabled ? 'cal.engine_on' : 'cal.engine_off')}</p>
+      <p className="text-sm text-mute">{t('cal.engine_note')}</p>
+      {q.data.can_edit && <button className="btn" data-testid="cal-engine-edit" onClick={() => setOpen(true)}>{t(next ? 'cal.engine_turn_on' : 'cal.engine_turn_off')}</button>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="cal-engine-dialog" title={t('cal.engine_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: q.data.version, enabled: next, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          <p className="text-sm">{t(next ? 'cal.engine_confirm_on' : 'cal.engine_confirm_off')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
 export function Calendar() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -135,6 +178,10 @@ export function Calendar() {
   const ar = i18n.language === 'ar';
   const sum = list.data?.summary;
   const wk = days ?? cal.data?.weekend_days ?? [5, 6];
+  // SET-PROP-10: the summary table counts with the saved weekend days, not an unsaved editor choice.
+  const mRows = monthRows(year, cal.data?.weekend_days ?? [5, 6], (list.data?.items ?? []).map((h) => h.date));
+  const mTotal = mRows.reduce((a, r) => ({ days: a.days + r.days, weekend: a.weekend + r.weekend, holidays: a.holidays + r.holidays, working: a.working + r.working }), { days: 0, weekend: 0, holidays: 0, working: 0 });
+  const monthName = (m: number) => new Intl.DateTimeFormat(ar ? 'ar' : 'en', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, m, 1)));
   const bad = !wk.length || wk.length > 6;
   // Settings, edit in place: the form of a holiday (add, edit, confirm, delete) opens in the table, at its row (the add form above the table)
   const dlgPanel = (
@@ -160,6 +207,7 @@ export function Calendar() {
       {sum?.official_calendar_pending && <div role="status" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="cal-banner-official"><AlertTriangle size={16} />{t('cal.banner_official')}</div>}
       <Confirmation />
       <ReminderDays />
+      <CalendarEngineSwitch />
       <section className="card p-4" data-testid="cal-weekend">
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
@@ -203,6 +251,19 @@ export function Calendar() {
             {list.isSuccess && !list.data.items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="cal-empty">{t('cal.empty')}</td></tr>}
           </tbody>
         </table></div>
+      </section>
+      <section className="card p-4" data-testid="cal-working">
+        <h2 className="mb-2 font-bold">{t('holSum.title')}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" data-testid="hol-months">
+            <thead><tr className="text-start"><th className="text-start">{t('holSum.month')}</th><th>{t('holSum.days')}</th><th>{t('holSum.weekend')}</th><th>{t('holSum.holidays')}</th><th>{t('holSum.working')}</th></tr></thead>
+            <tbody>
+              {mRows.map((r) => <tr key={r.month} data-testid={`hol-month-${r.month + 1}`}><td>{monthName(r.month)}</td><td className="text-center">{r.days}</td><td className="text-center">{r.weekend}</td><td className="text-center">{r.holidays}</td><td className="text-center font-semibold">{r.working}</td></tr>)}
+              <tr className="font-bold" data-testid="hol-total"><td>{t('holSum.total')}</td><td className="text-center">{mTotal.days}</td><td className="text-center">{mTotal.weekend}</td><td className="text-center">{mTotal.holidays}</td><td className="text-center">{mTotal.working}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-mute">{t('holSum.note')}</p>
       </section>
       {importFile && (
         <FormDialog open onClose={() => setImportFile(null)} testid="holiday-import-dialog" title={t('cal.import')} busy={imp.isPending} error={imp.isError ? errText(imp.error, t) : null}

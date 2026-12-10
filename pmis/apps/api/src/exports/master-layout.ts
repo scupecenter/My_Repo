@@ -11,6 +11,7 @@ export const PART_KEYS = [
   'sites', 'milestones', 'tasks', 'project_status',
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'contractors',
   'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances',
+  'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders',
   'incidents', 'lessons_learned', 'invoices', 'deliverables', 'site_contacts', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'stakeholder_directory',
 ] as const;
 export type PartKey = (typeof PART_KEYS)[number];
@@ -36,6 +37,7 @@ const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   quality: 'Quality Inspections', change_control: 'Change Control', readiness_handover: 'Readiness & Handover', warehouse: 'Warehouse', issues: 'Issue Log',
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
+  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance Tests & Commissioning', warranty_dlp: 'Warranty / DLP Tracker', tenders: 'Bids & Tenders',
   car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', site_contacts: 'Site Contacts', tools_equipment: 'Tools & Equipment', contract_boq: 'Contract Quantities (BOQ)', warranty_dlp: 'Warranty / DLP Tracker',
 };
 
@@ -187,7 +189,7 @@ export class SheetWriter {
 /** The streaming writer of exceljs (already a dependency of apps/api): each committed row goes to the temporary file, nothing is kept in memory. */
 export function workbookWriter(filename: string): ExcelJS.stream.xlsx.WorkbookWriter {
   const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ filename, useStyles: true, useSharedStrings: false });
-  wb.creator = 'GSDN Workspace';
+  wb.creator = 'Sham PMIS';
   wb.created = new Date();
   return wb;
 }
