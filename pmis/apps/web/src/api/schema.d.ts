@@ -6285,7 +6285,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6420,8 +6420,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (preview, then apply)
-         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
+         * Upload the TPL-STAFF template (creates an import batch)
+         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -32339,7 +32339,7 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
-            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp. */
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
             stamp?: {
                 [key: string]: unknown;
             } | null;
@@ -47078,7 +47078,9 @@ export interface operations {
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -47097,13 +47099,18 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The preview diff, or the applied batch with its counts. */
-            200: {
+            /** @description Batch accepted; parsing runs as a job. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StaffImportResult"];
+                    "application/json": components["schemas"]["ImportBatch"] & {
+                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
+                        parts?: components["schemas"]["ImportBatch"][];
+                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
+                        warnings?: components["schemas"]["UploadWarning"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
