@@ -155,15 +155,13 @@ DO $$
 DECLARE cols text;
 BEGIN
   IF to_regclass('public.outbound_channels') IS NULL THEN RETURN; END IF;
-  REVOKE ALL ON outbound_channels FROM pmis_app;
+  REVOKE ALL ON outbound_channels FROM sham_app, pmis_app;  -- least-privilege: dual-role convention (8853 membership, same class as #735)
   SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) INTO cols
     FROM information_schema.columns
    WHERE table_schema = 'public' AND table_name = 'outbound_channels'
      AND column_name IN ('channel', 'enabled', 'provider', 'sender', 'templates', 'max_attempts', 'backoff_minutes', 'version', 'updated_at', 'updated_by', 'to_recipient');
   IF cols IS NOT NULL THEN EXECUTE format('GRANT SELECT (%s) ON outbound_channels TO pmis_app', cols); END IF;
 END $$;
-REVOKE ALL ON inbound_sources, inbound_keys, inbound_requests FROM pmis_app;  -- 4084: inbound sources, their keys and the request log only through admin_save_inbound_source / admin_inbound_add_key / admin_inbound_revoke_key / admin_inbound_archive and inbound_ingest / inbound_map_body / inbound_reject (owner pmis_definer); the tables have no RLS, so the absence of any grant is the protection (RL-INV-08)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wiki_pages, wiki_page_versions, wiki_page_sites FROM pmis_app;  -- 4250 / 8066: wiki pages, their versions and site links only through wiki_page_save / wiki_page_hide / wiki_page_verify and admin_set_wiki_pages (owner pmis_definer, audited); RLS already denies pmis_app, so this is defence in depth. SELECT stays (the blanket grant): the page list reads wiki_pages directly
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
 REVOKE ALL ON rate_limit_events FROM sham_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
