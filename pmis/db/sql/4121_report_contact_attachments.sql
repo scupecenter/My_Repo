@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS mail_attachments (
   created_at  timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 ALTER TABLE mail_attachments ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'mail_attachments' AND policyname = 'mail_attachments_door') THEN
+    CREATE POLICY mail_attachments_door ON mail_attachments FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 REVOKE ALL ON mail_attachments FROM PUBLIC;
 ALTER TABLE mail_attachments OWNER TO pmis_definer;
 GRANT SELECT, INSERT ON mail_attachments TO pmis_definer;
