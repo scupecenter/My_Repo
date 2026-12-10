@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
 /** LH-7 (migration 1192): stored roll-ups over a declared register link. */
@@ -69,18 +69,24 @@ describe('stored roll-ups', () => {
   });
 
   it('the app role cannot call rollup_refresh without the verified job context (1192 gate)', async () => {
-    await db.query('SET ROLE pmis_app');
+    const u = await makeAdmin(db);
+    await db.query('BEGIN');
     try {
-      await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/notification_policy job context/);
+      await beginAs(db, u.id);
+      await db.query('SET LOCAL SESSION AUTHORIZATION sham_app');
+      await db.query('SAVEPOINT ru_gate_1');
+      await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/not the notification_policy job/);
+      await db.query('ROLLBACK TO SAVEPOINT ru_gate_1');
       // a plain setting does not stand in for the signed context
       await db.query(`SELECT set_config('app.job_name', 'notification_policy', false)`);
-      await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/notification_policy job context/);
+      await db.query('SAVEPOINT ru_gate_2');
+      await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/not the notification_policy job/);
+      await db.query('ROLLBACK TO SAVEPOINT ru_gate_2');
       // the read path (rollup_values_for -> rollup_refresh_run) needs no job context
       await db.query(`SELECT set_config('app.job_name', '', false)`);
       expect((await db.query(`SELECT rollup_values_for('{}'::uuid[]) AS j`)).rows[0].j).toEqual({});
     } finally {
-      await db.query(`SELECT set_config('app.job_name', '', false)`);
-      await db.query('RESET ROLE');
+      await db.query('ROLLBACK');
     }
   });
 
