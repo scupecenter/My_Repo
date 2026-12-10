@@ -2,7 +2,7 @@
 -- Mirror: db/sql/1847_report_schedules.sql (kept byte-identical).
 --
 -- A schedule is a report key, its options, 1 to 20 system-user recipients and a cadence (daily, weekly on a weekday, monthly on a day 1 to 28, the same cadence
--- rule as the scheduled exports: export_schedule_next, Libya time). It runs from the hourly API job as its owner (via = job, no session) through the normal send
+-- rule as the scheduled exports: export_schedule_next, Africa/Tripoli). It runs from the hourly API job as its owner (via = job, no session) through the normal send
 -- path, so the owner's grants and region rules are derived live, the lock `disable_export` stops it, and every run lands in the delivery log (1839) with its snapshot.
 -- It runs only while the system switch `export.unattended` (0659, Settings > Data > Exports, default OFF) is ON: no new switch, one decision for all unattended work.
 -- Removing a schedule hides it (removed_at), the row stays. Door table: RLS on, written and read only by the functions below. Data reset: KEEP.
@@ -28,7 +28,6 @@ CREATE TABLE IF NOT EXISTS report_schedules (
 CREATE INDEX IF NOT EXISTS report_schedules_by_owner ON report_schedules (owner_id) WHERE removed_at IS NULL;
 COMMENT ON TABLE report_schedules IS 'Report Center schedules (contract 0.15.602): a report sent to system users on a cadence by the unattended job. Door table; hidden, never deleted.';
 ALTER TABLE report_schedules ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_schedules FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_schedules' AND policyname = 'report_schedules_door') THEN
     CREATE POLICY report_schedules_door ON report_schedules FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
