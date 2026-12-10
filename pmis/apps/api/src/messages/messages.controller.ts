@@ -57,6 +57,13 @@ export class MessagesController {
     await this.messages.markRead(auth, id);
   }
 
+  /** Pin or unpin a thread in my own list (8069). */
+  @Post('threads/:id/pin')
+  @HttpCode(204)
+  async threadPin(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.messages.threadPin(auth, id, body);
+  }
+
 
   // ---------------------------------------------------------------- M1 (8056): open messaging
 
@@ -123,6 +130,19 @@ export class MessagesController {
   }
 
   /** React to a message (one emoji per person; a different one replaces). */
+  /** The pins switch and caps (8069). */
+  @Get('pins/features')
+  pinsFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.pinsFeatures();
+  }
+
+  /** Pin or unpin a message in its thread (8069). */
+  @Post(':id/pin')
+  @HttpCode(200)
+  pinMessage(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.pinMessage(auth, id, body);
+  }
+
   @Post(':id/reactions')
   @HttpCode(200)
   react(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {

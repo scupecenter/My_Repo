@@ -7,7 +7,9 @@ import { STAFF } from './staff';
 export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
 export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
 export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
-export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[] };
+export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[]; system_kind?: 'pin' | 'unpin' | null; system_message_id?: string | null };
+/** 8069: a pin/unpin system line (content-free) and the per-thread pin rows. */
+export type MockPin = { message_id: string; thread_id: string; by: string; at: string };
 export type MockMeetingRow = {
   id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string;
   provider: 'none' | 'zoom' | 'google_meet' | 'teams' | 'other'; join_url: string | null; location: string | null;
@@ -83,6 +85,9 @@ export function initOrg() {
     msgFeatures: undefined as Record<string, unknown> | undefined, msgFeaturesVersion: undefined as number | undefined,
     searchFeatures: undefined as Record<string, unknown> | undefined, searchFeaturesVersion: undefined as number | undefined,
     searchFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    pinsFeatures: undefined as Record<string, unknown> | undefined, pinsFeaturesVersion: undefined as number | undefined,
+    pinsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    messagePins: [] as MockPin[], threadPins: {} as Record<string, string[]>,
     msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[],
     channelsFeatures: undefined as Record<string, unknown> | undefined, channelsFeaturesVersion: undefined as number | undefined,
     channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined,

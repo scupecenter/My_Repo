@@ -970,6 +970,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/threads/{thread_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin or unpin a thread in my own list
+         * @description 0.15.9864. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).
+         */
+        post: operations["pinMessageThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/threads/{thread_id}/attachments": {
         parameters: {
             query?: never;
@@ -1226,6 +1248,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/pins/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pins switch and caps
+         * @description 0.15.9864. Any signed-in user reads it; while `enabled` is false no pin action shows.
+         */
+        get: operations["getConnectPinsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/uploads": {
         parameters: {
             query?: never;
@@ -1355,6 +1397,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{message_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin or unpin a message in its thread
+         * @description 0.15.9864. A participant of the thread, while `connect.features.pins` is on; in a channel only a channel admin unless `channel_pinners` is `everyone`. A pin shows in the Pinned panel and writes a content-free system line when `show_pin_event_in_thread` is on; re-pinning moves the pin to the top; unpinning removes it. 403 while off, by a non-participant, a muted non-admin against the channel rule, or on an archived channel; 404 for an unknown message; 422 for a tombstoned message or a full panel (`max_pinned_messages_per_thread`).
+         */
+        post: operations["pinMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/{message_id}/reactions": {
         parameters: {
             query?: never;
@@ -1398,6 +1462,30 @@ export interface paths {
          * @description 0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setMessagingReactionsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the pins settings
+         * @description 0.15.9864. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectPinsSettings"];
+        /**
+         * Change the pins settings
+         * @description 0.15.9864. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectPinsSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24104,6 +24192,8 @@ export interface components {
             member_count?: number;
             /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
             last_deleted?: boolean;
+            /** @description 0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on. */
+            pinned?: boolean;
         };
         MessageAttachment: {
             /** Format: uuid */
@@ -24171,6 +24261,18 @@ export interface components {
             mentions?: components["schemas"]["UserRef"][];
             /** @description 0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none. */
             reactions?: components["schemas"]["MessageReactionSummary"][];
+            /** @description 0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked. */
+            pinned?: boolean;
+            /**
+             * @description 0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.
+             * @enum {string|null}
+             */
+            system_kind?: "pin" | "unpin" | null;
+            /**
+             * Format: uuid
+             * @description 0.15.9864: the message the system line is about.
+             */
+            system_message_id?: string | null;
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
@@ -24240,6 +24342,26 @@ export interface components {
             search_archived_channels?: boolean;
         };
         ConnectSearchState: components["schemas"]["ConnectSearch"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9864. The guarded setting `connect.features.pins` (Settings > Connect > Pins). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectPins: {
+            enabled?: boolean;
+            max_pinned_messages_per_thread?: number;
+            max_pinned_threads_per_user?: number;
+            /**
+             * @description Who pins in a channel: channel admins only, or every member. Direct threads are always pinnable by both sides.
+             * @enum {string}
+             */
+            channel_pinners?: "admins" | "everyone";
+            /** @description A pin/unpin writes a content-free system line into the thread. */
+            show_pin_event_in_thread?: boolean;
+        };
+        ConnectPinsState: components["schemas"]["ConnectPins"] & {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -24462,6 +24584,8 @@ export interface components {
             archived?: boolean;
             /** @description I muted this thread (0.15.2110). */
             muted?: boolean;
+            /** @description 0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off. */
+            pinned_ids?: string[];
         };
         AnnouncementAudience: {
             /** @default false */
@@ -37488,6 +37612,36 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    pinMessageThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The pref is in force. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     uploadChatAttachment: {
         parameters: {
             query?: never;
@@ -37821,6 +37975,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getConnectPinsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPins"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     uploadMessageAttachment: {
         parameters: {
             query?: never;
@@ -38003,6 +38178,38 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    pinMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the pins in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     reactToMessage: {
         parameters: {
             query?: never;
@@ -38114,6 +38321,61 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectPinsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPinsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectPinsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectPins"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPinsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getConnectSearchSettings: {

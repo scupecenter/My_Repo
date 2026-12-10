@@ -1,12 +1,12 @@
-import { Archive, ArchiveRestore, ArrowLeft, BellOff, Forward, Hash, Link2, LogOut, Mic, Paperclip, Pencil, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, BellOff, Forward, Hash, Link2, LogOut, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
+  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, usePinMessage, usePinsFeatures, usePinThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
   useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras,
 } from '@/api/msg';
 import { useSites } from '@/api/sites';
@@ -296,15 +296,17 @@ function ComposerExtras({ extras, setExtras, testid, features }: {
   );
 }
 
-function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }) {
+function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: boolean; pinsOn: boolean }) {
   const { t, i18n } = useTranslation();
+  const pinThread = usePinThread();
   return (
-    <li>
+    <li className="flex items-stretch border-b border-line">
       <Link to={`/connect/chat/${th.id}`} data-testid={`thread-${th.id}`} aria-current={active ? 'true' : undefined} data-unread={th.unread ? 'true' : 'false'}
-        className={`block border-b border-line p-3 hover:bg-hover ${active ? 'border-s-2 border-s-accent bg-sideOn' : ''}`}>
+        className={`block min-w-0 flex-1 p-3 hover:bg-hover ${active ? 'border-s-2 border-s-accent bg-sideOn' : ''}`}>
         <div className="flex items-center gap-2">
           {th.unread && <span data-testid={`thread-unread-${th.id}`} className="h-2 w-2 shrink-0 rounded-full bg-accent"><span className="sr-only">{t('messages.unread')}</span></span>}
           <span className={`min-w-0 flex-1 truncate ${th.unread ? 'font-bold' : 'font-semibold'}`} dir="auto" data-testid={`thread-subject-${th.id}`}>{th.subject}</span>
+          {th.pinned && <Pin size={12} className="shrink-0 text-accent" aria-hidden data-testid={`thread-pinned-${th.id}`} />}
           <span className="shrink-0 text-xs text-mute">{fmtDateTime(th.last_message_at, i18n.language)}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-1 text-sm text-mute">
@@ -316,6 +318,13 @@ function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }
           ? <p className="mt-0.5 truncate text-sm italic text-mute" data-testid={`thread-deleted-${th.id}`}>{t('messages.deleted')}</p>
           : th.last_message_preview && <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-preview-${th.id}`}>{th.last_message_preview}</p>}
       </Link>
+      {pinsOn && (
+        <button type="button" className="shrink-0 px-2 text-mute hover:bg-hover hover:text-ink" data-testid={`thread-pin-${th.id}`} aria-pressed={th.pinned === true}
+          aria-label={t(th.pinned ? 'pins.unpin_thread' : 'pins.pin_thread')} title={t(th.pinned ? 'pins.unpin_thread' : 'pins.pin_thread')}
+          onClick={() => pinThread.mutate({ id: th.id, on: th.pinned !== true })}>
+          {th.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}
+        </button>
+      )}
     </li>
   );
 }
@@ -348,6 +357,8 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   const reactFx = useReactionsFeatures();
   const react = useReactToMessage(threadId);
   const unreact = useRemoveReaction(threadId);
+  const pinsFx = usePinsFeatures();
+  const pin = usePinMessage(threadId);
   const [picking, setPicking] = useState(false);
   const own = m.author.id === meId;
   const [openedAt] = useState(() => Date.now()); // when the bubble was drawn: a window that ends meanwhile closes on the next load
@@ -356,7 +367,19 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   const canDelete = own && !m.deleted && features?.enabled === true && features.allow_delete !== false && ageMin <= (features.delete_window_minutes ?? 60);
   const canForward = !m.deleted && features?.enabled === true && features.allow_forward !== false;
   const canReact = !m.deleted && reactFx.data?.enabled === true;
+  const canPin = !m.deleted && pinsFx.data?.enabled === true;
   const err = edit.isError ? edit.error : del.isError ? del.error : null;
+  // 8069: a pin/unpin system line is content-free; it renders as a small centered note, never as a bubble.
+  if (m.system_kind) {
+    return (
+      <p className="flex items-center justify-center gap-1 text-center text-xs text-mute" data-testid={`${testid}-system`} data-mid={m.id}>
+        <Pin size={10} aria-hidden />
+        <PersonTag name={m.author.display_name} employeeId={m.author.employee_id} />
+        <span>{t(m.system_kind === 'pin' ? 'pins.sys_pin' : 'pins.sys_unpin')}</span>
+        <span className="text-mute">· {fmtDateTime(m.created_at, i18n.language)}</span>
+      </p>
+    );
+  }
   return (
     <article data-testid={testid} data-mid={m.id} className="card p-3">
       <header className="mb-1 flex flex-wrap items-center gap-2 text-sm">
@@ -364,11 +387,14 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
         <span className="text-xs text-mute">{fmtDateTime(m.created_at, i18n.language)}</span>
         {m.edited_at && !m.deleted && <span className="text-xs italic text-mute" data-testid={`${testid}-edited`}>{t('messages.edited')}</span>}
         {m.forwarded_from && <span className="chip bg-card2 text-mute" data-testid={`${testid}-forwarded`}><Forward size={10} />{t('messages.forwarded')}</span>}
+        {m.pinned && !m.deleted && <span className="chip bg-openBg text-openInk" data-testid={`${testid}-pinned`}><Pin size={10} aria-hidden />{t('pins.pinned_badge')}</span>}
         {label && <span className="chip bg-openBg text-openInk">{label}</span>}
         <span className="ms-auto flex gap-1">
           {canEdit && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-edit`} aria-label={t('messages.edit')} onClick={() => { setEditing(true); setText(m.body); }}><Pencil size={12} /></button>}
           {canDelete && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-delete`} aria-label={t('messages.delete')} onClick={() => setConfirming(true)}><Trash2 size={12} /></button>}
           {canForward && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-forward`} aria-label={t('messages.forward')} onClick={() => setForwarding(true)}><Forward size={12} /></button>}
+          {canPin && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-pin`} aria-label={t(m.pinned ? 'pins.unpin_message' : 'pins.pin_message')} aria-pressed={m.pinned === true}
+            disabled={pin.isPending} onClick={() => pin.mutate({ id: m.id, on: m.pinned !== true })}>{m.pinned ? <PinOff size={12} /> : <Pin size={12} />}</button>}
         </span>
       </header>
       {m.deleted ? (
@@ -385,7 +411,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       ) : (
         <MentionBody body={m.body} targets={targets} testid={`${testid}-body`} />
       )}
-      {err && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText(err, t)}</p>}
+      {(err || pin.isError) && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText((err ?? pin.error)!, t)}</p>}
       {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
@@ -540,13 +566,18 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
 
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const focus = params.get('focus');
   const me = useMe(true);
   const nav = useNavigate();
+  const listThreads = useMessageThreads(false);
   const contacts = useMessageContacts();
   const q = useThread(id);
   const read = useMarkRead();
+  const pinsFx = usePinsFeatures();
+  const pinThread = usePinThread();
+  const pinMsg = usePinMessage(id);
+  const [panel, setPanel] = useState(false);
   const reply = useReply(id);
   const [body, setBody] = useState('');
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
@@ -569,6 +600,9 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
   const other = th.participants.find((p) => p.id !== author.id);
+  const byId = new Map([th.original, ...th.replies].map((m) => [m.id, m]));
+  const pinnedHere = listThreads.data?.items.find((x) => x.id === id)?.pinned === true;
+  const jumpTo = (mid: string) => { setParams((prev) => { prev.set('focus', mid); return prev; }); };
   // CON-1: name-matching suggestions come from my messaging contacts plus this thread's participants.
   const cc = contacts.data;
   const targets = dedupeTargets([...(cc?.manager ? [cc.manager] : []), ...(cc?.reports ?? []), ...th.participants]);
@@ -599,9 +633,40 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { send(); return true; }} />
       <Link to="/connect/chat" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
       <div>
-        <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
+          {pinsFx.data?.enabled === true && (
+            <>
+              <button type="button" className="btn px-1.5 py-0.5" data-testid="thread-pin-toggle" aria-pressed={pinnedHere}
+                aria-label={t(pinnedHere ? 'pins.unpin_thread' : 'pins.pin_thread')} title={t(pinnedHere ? 'pins.unpin_thread' : 'pins.pin_thread')}
+                disabled={pinThread.isPending} onClick={() => pinThread.mutate({ id, on: !pinnedHere })}>{pinnedHere ? <PinOff size={12} /> : <Pin size={12} />}</button>
+              <button type="button" className="btn px-1.5 py-0.5" data-testid="thread-pins" aria-expanded={panel} onClick={() => setPanel((v) => !v)}>
+                <Pin size={12} aria-hidden /><span className="text-xs" data-testid="thread-pins-count">{th.pinned_ids?.length ?? 0}</span>
+              </button>
+            </>
+          )}
+        </div>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
+      {panel && pinsFx.data?.enabled === true && (
+        <aside className="card space-y-2 border-accent p-3" data-testid="pins-panel" aria-label={t('pins.panel')}>
+          <h3 className="flex items-center gap-1 text-sm font-bold"><Pin size={12} aria-hidden />{t('pins.panel')}</h3>
+          {(th.pinned_ids?.length ?? 0) === 0 && <p className="text-sm text-mute" data-testid="pins-empty">{t('pins.panel_empty')}</p>}
+          <ul className="space-y-1">
+            {(th.pinned_ids ?? []).map((mid) => {
+              const pm = byId.get(mid);
+              if (!pm) return null;
+              return (
+                <li key={mid} className="flex items-center gap-2 rounded border border-line p-2" data-testid={`pins-row-${mid}`}>
+                  <span className="min-w-0 flex-1 truncate text-sm" dir="auto"><PersonTag name={pm.author.display_name} employeeId={pm.author.employee_id} /> <span className="text-mute">{pm.body.slice(0, 80)}</span></span>
+                  <button type="button" className="btn px-1.5 py-0.5 text-xs" data-testid={`pins-jump-${mid}`} onClick={() => jumpTo(mid)}>{t('pins.jump')}</button>
+                  <button type="button" className="btn px-1.5 py-0.5 text-xs" data-testid={`pins-unpin-${mid}`} disabled={pinMsg.isPending} onClick={() => pinMsg.mutate({ id: mid, on: false })}>{t('pins.unpin')}</button>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+      )}
       <SearchBox fixedThread={id} />
       {th.kind === 'channel' && <ChannelBar th={th} meId={author.id} />}
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
@@ -839,7 +904,11 @@ export function Messages() {
   const [composing, setComposing] = useState(false);
   const [channeling, setChanneling] = useState(false);
   const list = useMessageThreads(unreadOnly);
+  const pinsFx = usePinsFeatures();
+  const pinsOn = pinsFx.data?.enabled === true;
   const items = list.data?.items ?? [];
+  // The server already orders pinned threads first; the group header marks where the pinned run ends.
+  const pinnedCount = pinsOn ? items.filter((th) => th.pinned === true).length : 0;
   return (
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -859,7 +928,13 @@ export function Messages() {
             <SearchBox />
           </div>
           <ul data-testid="thread-list" aria-label={t('connect.chat')}>
-            {items.map((th) => <ThreadRow key={th.id} th={th} active={th.id === threadId} />)}
+            {pinnedCount > 0 && <li className="border-b border-line bg-card2 px-3 py-1 text-xs font-semibold text-mute" data-testid="thread-pinned-group">{t('pins.pinned_group')}</li>}
+            {items.map((th, i) => (
+              <Fragment key={th.id}>
+                {pinnedCount > 0 && i === pinnedCount && <li className="border-b border-line bg-card2 px-3 py-1 text-xs font-semibold text-mute" data-testid="thread-other-group">{t('connect.chat')}</li>}
+                <ThreadRow th={th} active={th.id === threadId} pinsOn={pinsOn} />
+              </Fragment>
+            ))}
           </ul>
           {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="threads-empty">{t(unreadOnly ? 'messages.empty_unread' : 'messages.empty')}</p>}
         </div>

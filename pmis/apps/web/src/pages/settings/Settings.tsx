@@ -14,6 +14,7 @@ import { MessagingSettings } from './MessagingSettings';
 import { ChannelsSettings } from './ChannelsSettings';
 import { ReactionsSettings } from './ReactionsSettings';
 import { ConnectSearchSettings } from './ConnectSearchSettings';
+import { ConnectPinsSettings } from './ConnectPinsSettings';
 import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
@@ -373,6 +374,7 @@ export function SettingsRoutes() {
           <Route path="connect/channels" element={<ChannelsSettings />} />
           <Route path="connect/reactions" element={<ReactionsSettings />} />
           <Route path="connect/search" element={<ConnectSearchSettings />} />
+          <Route path="connect/pins" element={<ConnectPinsSettings />} />
           <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />

@@ -342,6 +342,9 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/the channel is archived/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The channel is archived.' });
       }
+      if (/a removed message cannot be pinned/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });
+      }
       if (/a removed message cannot be reacted to/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be reacted to.' });
       }

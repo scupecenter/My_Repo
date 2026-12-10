@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ConnectSearch, ConnectSearchState, MessageSearchHit, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -314,6 +314,39 @@ export function useSetReactionsSettings() {
   return useMutation<MessagingReactionsState, ApiError, { version: number; reason: string; value: MessagingReactions }>({
     mutationFn: ({ version, reason, value }) => api.put('/settings/messaging-reactions', { version, body: { reason, value } }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['reactions-settings'] }); void qc.invalidateQueries({ queryKey: ['reactions-features'] }); },
+  });
+}
+
+/** The pins switch and caps (8069), for the bubbles, the thread header and the list. */
+export const usePinsFeatures = (enabled = true) => useQuery({ queryKey: ['connect-pins-features'], enabled, queryFn: () => api.get<ConnectPins>('/messages/pins/features'), staleTime: 30_000 });
+
+/** Pin or unpin a message in its thread (8069). The server answers the whole thread. */
+export function usePinMessage(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { id: string; on: boolean }>({
+    mutationFn: ({ id, on }) => api.post(`/messages/${id}/pin`, { body: { on } }),
+    onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
+    onSettled: () => refreshLists(qc),
+  });
+}
+
+/** Pin or unpin a thread in my own list (8069). */
+export function usePinThread() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; on: boolean }>({
+    mutationFn: ({ id, on }) => api.post(`/messages/threads/${id}/pin`, { body: { on } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['threads'] }); },
+  });
+}
+
+/** Settings > Connect > Pins (8069). */
+export const useConnectPinsSettings = (enabled = true) => useQuery({ queryKey: ['connect-pins-settings'], enabled, queryFn: () => api.get<ConnectPinsState>('/settings/connect-pins'), staleTime: 30_000 });
+
+export function useSetConnectPinsSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectPinsState, ApiError, { version: number; reason: string; value: ConnectPins }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-pins', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-pins-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-pins-features'] }); },
   });
 }
 

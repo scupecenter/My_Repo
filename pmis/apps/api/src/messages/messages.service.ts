@@ -54,6 +54,7 @@ const renameSchema = z.object({ subject: z.string().trim().min(1).max(200) }).st
 const archiveSchema = z.object({ archived: z.boolean() }).strict();
 const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
 const reactSchema = z.object({ emoji: z.string().trim().min(1).max(16) }).strict();
+const pinSchema = z.object({ on: z.boolean() }).strict();
 // Settings > Messaging (8056): the whole closed shape, every key optional (the door merges with what is in force).
 /** The wire timestamp of a keyset cursor (common/cursor.ts TS_TEXT format). */
 const TS_TEXT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
@@ -95,6 +96,9 @@ export interface MessageItemDto {
   links: MessageLinkDto[];
   read_by: MessageReadDto[];
   reactions: MessageReactionDto[];
+  pinned: boolean;
+  system_kind: 'pin' | 'unpin' | null;
+  system_message_id: string | null;
 }
 export interface MessageThreadDto {
   id: string;
@@ -106,6 +110,7 @@ export interface MessageThreadDto {
   original: MessageItemDto;
   replies: MessageItemDto[];
   last_read_at: Date | null;
+  pinned_ids: string[];
 }
 export interface MessageThreadSummaryDto {
   id: string;
@@ -121,6 +126,7 @@ export interface MessageThreadSummaryDto {
   reply_count: number;
   unread: boolean;
   last_deleted: boolean;
+  pinned: boolean;
 }
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
@@ -133,6 +139,7 @@ interface SummaryRow {
   subject: string;
   started_by_me: boolean;
   last_message_at: Date;
+  pinned: boolean;
   cursor_ts: string;
   reply_count: bigint;
   unread: boolean;
@@ -173,14 +180,18 @@ export class MessagesService {
 
   async list(auth: AuthContext, q: Query): Promise<{ items: MessageThreadSummaryDto[]; page: { limit: number; next_cursor: string | null }; unread_total: number }> {
     const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    const cursor = decodeCursor(oneParam(q, 'cursor'), 3) ?? decodeCursor(oneParam(q, 'cursor'), 2);
     const unreadOnly = boolParam(q, 'unread') === true;
     const me = auth.user.id;
     const unreadSql = Prisma.sql`EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND m.author_id <> ${me}::uuid
       AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at))`;
     if (cursor && !uuidSchema.safeParse(cursor[1]).success) throw problems.badRequest('The cursor is not valid.');
+    const pinsOpen = await this.pinsOpen();
+    // With pins on the list is two groups (pinned first, each group by latest activity), so the cursor gains the group flag.
     const page = cursor
-      ? Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`
+      ? pinsOpen && cursor.length === 3
+        ? Prisma.sql`AND ((pr.pinned_at IS NOT NULL)::int, t.last_message_at, t.id) < (${cursor[0] as string}::int, ${cursor[1] as string}::timestamptz, ${cursor[2] as string}::uuid)`
+        : Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[pinsOpen ? 1 : 0] as string}::timestamptz, ${cursor[pinsOpen ? 2 : 1] as string}::uuid)`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
       SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived,
@@ -190,16 +201,18 @@ export class MessagesService {
              (SELECT count(*) FROM message_participants mp WHERE mp.thread_id = t.id AND mp.left_at IS NULL) AS member_count,
              ${unreadSql} AS unread,
              coalesce(o.id, cu.id)::text AS other_id, coalesce(o.display_name, cu.display_name) AS other_name, trim(coalesce(o.employee_id, cu.employee_id)) AS other_emp,
-             lm.body AS last_body, (lm.deleted_at IS NOT NULL) AS last_deleted, la.id::text AS author_id, la.display_name AS author_name, trim(la.employee_id) AS author_emp
+             lm.body AS last_body, (lm.deleted_at IS NOT NULL) AS last_deleted, la.id::text AS author_id, la.display_name AS author_name, trim(la.employee_id) AS author_emp,
+             ${pinsOpen ? Prisma.sql`coalesce(pr.pinned_at IS NOT NULL, false)` : Prisma.sql`false`} AS pinned
       FROM message_threads t
       JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid AND p.left_at IS NULL
+      LEFT JOIN message_thread_prefs pr ON pr.thread_id = t.id AND pr.user_id = ${me}::uuid
       LEFT JOIN message_participants po ON po.thread_id = t.id AND po.user_id <> ${me}::uuid AND po.left_at IS NULL AND t.kind = 'direct'
       LEFT JOIN users o ON o.id = po.user_id
       JOIN users cu ON cu.id = t.created_by
-      JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
+      JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id AND m.system_kind IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
       JOIN users la ON la.id = lm.author_id
       WHERE ${unreadOnly ? unreadSql : Prisma.sql`true`} ${page}
-      ORDER BY t.last_message_at DESC, t.id DESC LIMIT ${limit + 1}`);
+      ORDER BY ${pinsOpen ? Prisma.sql`(pr.pinned_at IS NOT NULL) DESC, ` : Prisma.empty}t.last_message_at DESC, t.id DESC LIMIT ${limit + 1}`);
     const total = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM message_threads t JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid
       WHERE ${unreadSql}`);
@@ -217,11 +230,12 @@ export class MessagesService {
       reply_count: Number(r.reply_count),
       unread: r.unread,
       last_deleted: r.last_deleted,
+      pinned: r.pinned === true,
     }));
     const last = rows[limit - 1];
     return {
       items,
-      page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.cursor_ts, last.id]) : null },
+      page: { limit, next_cursor: rows.length > limit && last ? encodeCursor(pinsOpen ? [last.pinned ? '1' : '0', last.cursor_ts, last.id] : [last.cursor_ts, last.id]) : null },
       unread_total: Number(total[0]?.n ?? 0),
     };
   }
@@ -241,9 +255,12 @@ export class MessagesService {
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM message_participants p JOIN users u ON u.id = p.user_id
       WHERE p.thread_id = ${id}::uuid AND p.left_at IS NULL ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
-    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null }[]>`
-      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
-      FROM messages m JOIN users u ON u.id = m.author_id WHERE m.thread_id = ${id}::uuid
+    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null; system_kind: string | null; system_message_id: string | null; pinned: boolean; pinned_at: Date | null }[]>`
+      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp,
+             m.system_kind::text, m.system_message_id::text, (pin.message_id IS NOT NULL) AS pinned, pin.created_at AS pinned_at
+      FROM messages m JOIN users u ON u.id = m.author_id
+      LEFT JOIN message_pins pin ON pin.message_id = m.id
+      WHERE m.thread_id = ${id}::uuid
       ORDER BY m.is_original DESC, m.created_at DESC, m.id DESC`;
     const mids = msgs.map((m) => m.id);
     const mentioned = mids.length ? await this.db.tx.$queryRaw<{ mid: string; uid: string; name: string; emp: string | null }[]>(Prisma.sql`
@@ -295,6 +312,9 @@ export class MessagesService {
           : { kind: 'record', label: l.label, register_key: l.register_key ?? undefined, entity_id: l.entity_id ?? undefined })),
       read_by: reads.filter((r) => r.message_id === m.id).map((r) => ({ user: ref(r.uid, r.uname, r.uemp), read_at: r.read_at })),
       reactions: reactionsOf(m.id, m.deleted_at !== null),
+      pinned: m.pinned === true && m.deleted_at === null,
+      system_kind: (m.system_kind as 'pin' | 'unpin' | null) ?? null,
+      system_message_id: m.system_message_id ?? null,
     });
     const original = msgs.find((m) => m.is_original);
     if (!original) return null;
@@ -308,6 +328,7 @@ export class MessagesService {
       original: item(original),
       replies: msgs.filter((m) => !m.is_original).map(item),
       last_read_at: head.last_read_at,
+      pinned_ids: msgs.filter((m) => m.pinned === true && m.deleted_at === null).sort((a, b) => (b.pinned_at?.getTime() ?? 0) - (a.pinned_at?.getTime() ?? 0)).map((m) => m.id),
     };
   }
 
@@ -508,6 +529,11 @@ export class MessagesService {
 
   // ---------------------------------------------------------------- Reactions (8067)
 
+  private async pinsOpen(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_pins_open() AS ok`;
+    return rows[0]?.ok === true;
+  }
+
   /** The reactions switch and emoji set, for the composer (403-free: any signed-in user reads the closed shape). */
   async reactionFeatures(): Promise<Record<string, unknown>> {
     try {
@@ -586,6 +612,16 @@ export class MessagesService {
     }
   }
 
+  /** The pins switch and caps, for the composer and thread header (403-free: any signed-in user reads the closed shape). */
+  async pinsFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_pins() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
   /** Settings > Connect > Search (8068): the whole search shape with version, for admins. */
   async connectSearchSettingsState(): Promise<Record<string, unknown>> {
     try {
@@ -604,6 +640,53 @@ export class MessagesService {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT admin_set_connect_search(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
       return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > Pins (8069): the whole pins shape with version, for admins. */
+  async pinsSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_pins_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setPinsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_connect_pins(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Pin or unpin a message in its thread (8069). The door enforces the switch, participation, the channel-pinners rule and the caps. */
+  async pinMessage(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(pinSchema, raw);
+    const tid = await this.threadIdOfMessage(id);
+    if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_pin(${id}::uuid, ${b.on}::boolean)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return this.get(auth, tid);
+  }
+
+  /** Pin or unpin a thread in my own list (8069): a private pref, capped per person. */
+  async threadPin(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    const b = parse(pinSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_thread_pin(${id}::uuid, ${b.on}::boolean)`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }

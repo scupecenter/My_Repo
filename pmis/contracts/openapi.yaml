@@ -18,6 +18,7 @@ info:
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.9861 (2026-12-10): emoji reactions in Connect (migration 8067, mirror `db/sql/8067_msg_reactions.sql`; spec `docs/spec/connect-reactions.md`). Additive and OFF by default: the guarded setting `messaging.reactions` (Settings > Connect > Reactions) turns it on; while off, no reaction can be added and the thread read carries none. New: `POST /messages/{message_id}/reactions` (`reactToMessage`, x-db-path `msg_react`: a participant of the thread while the module is on, the emoji from the allowed set, one emoji per person per message - a different one replaces, the same one is a no-op; an archived channel and a tombstoned message refuse; the per-message reactor cap refuses; the author is notified in-app unless they muted the thread or `notify_author` is off) and `DELETE /messages/{message_id}/reactions` (`removeMyReaction`, x-db-path `msg_unreact`: removes my reaction, always allowed for a participant, idempotent). `GET /messages/reactions/features` (`getReactionsFeatures`: the switch and the emoji set for the composer) and `GET`/`PUT /settings/messaging-reactions` (`getMessagingReactionsSettings`/`setMessagingReactionsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_reactions_update`; the PUT merges the sent keys). `MessageItem` gains `reactions` (`MessageReactionSummary`: emoji, count, mine, the reacting users; only while the module is on; a tombstone carries none). New table `message_reactions` (participant-only RLS, written only through the doors). `NotificationKind` gains `message_reaction` (in-app only). No new permission key, role or grant.
+    - 0.15.9864 (2026-12-10): message and thread pins in Connect (migration 8069, mirror `db/sql/8069_msg_pins.sql`; spec `docs/spec/connect-pins.md`). Additive and OFF by default: the guarded setting `connect.features.pins` (Settings > Connect > Pins) turns it on; while off, no pin action shows and the doors refuse. Two kinds of pin: a MESSAGE pin (`POST /messages/{message_id}/pin`, `pinMessage`, x-db-path `msg_pin`) marks a message for the whole thread (new table `message_pins`, RLS enabled and forced: a participant reads the pins of their threads, writes only through the doors) and shows in the Pinned panel of the thread (`pinned_ids` on `MessageThread`, `pinned` on each `MessageItem`); a pin/unpin writes a content-free system line into the thread (`system_kind` `pin`/`unpin`, empty body) when `show_pin_event_in_thread` is on, and re-pinning moves the pin to the top. Channel pins are for channel admins by default (`channel_pinners`: `admins` or `everyone`); the caps `max_pinned_messages_per_thread` and `max_pinned_threads_per_user` refuse, never silently drop. A tombstoned message keeps its pin row but leaves the panel. A THREAD pin (`POST /messages/threads/{thread_id}/pin`, `pinThread`, x-db-path `msg_thread_pin`) is private per person (`message_thread_prefs.pinned_at`): pinned threads sit in a group at the top of the list (`pinned` on `MessageThreadSummary`), each group by latest activity (the list cursor gains the group flag). New: `GET /messages/pins/features` (`getConnectPinsFeatures`) and `GET`/`PUT /settings/connect-pins` (`getConnectPinsSettings`/`setConnectPinsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_pins_update`; the PUT merges the sent keys). Pins are not audit rows and send no notifications. 403 while off, by a non-participant or against the channel-pinners rule; 404 for an unknown message or thread; 422 for a tombstoned message or a full panel/list. No new permission key, role or grant; the pin doors reuse `msg_participant_of` and `msg_channel_admin_of`.
     - 0.15.9863 (2026-12-10): chat search in Connect (migration 8068, mirror `db/sql/8068_msg_search.sql`; spec `docs/spec/connect-search.md`). Additive and OFF by default: the guarded setting `connect.features.search` (Settings > Connect > Search) turns it on; while off, the search boxes do not show and the door refuses. `GET /messages/search` (`searchMessages`, x-db-path `msg_search_json`) is REBUILT on the door (breaking shape change: `{ hits, next_cursor, fuzzy }` replaces `{ items }`): participation first (the caller's own threads only), the Arabic-aware folding of the global search (`search_norm`, 0099), an exact pass first and the trigram word-similarity pass as the typo-tolerant fallback marked `fuzzy`, highlight `ranges` on each hit (offsets into the raw body), filters that compose (`thread_id`, `from_user_id`, `date_from`, `date_to`, `has` = attachment/link/voice - an unknown filter key is a 422), keyset cursor paging (`max_results` bounds the page). Tombstoned messages never match; only the current text matches (old versions are history). New: `GET /messages/search/features` (`getConnectSearchFeatures`: the switch and the paging options for the boxes) and `GET`/`PUT /settings/connect-search` (`getConnectSearchSettings`/`setConnectSearchSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_search_update`; the PUT merges the sent keys). No new table (the door reads the existing store under participation), no new permission key, role or grant.
     - 0.15.4256 (2026-12-05): FT-10, @mentions and file attachments in Connect Chat (migration 4256, mirror `db/sql/4256_chat_mentions_attachments.sql`; plan `docs/plans/2026-12-05-ft10-chat-mentions-attachments.md`). Additive. A message carries `mention_user_ids` (at most 20) and `attachment_ids` (at most 10) on start and reply: `@1234` employee-ID tokens in the body plus explicit ids resolve through the comment mention machinery to the thread's participants only, are stored on the message row, and notify each mentioned participant with the existing kind `mention` and a link to the thread. Files upload first (`POST /messages/attachments` staged, or `POST /messages/threads/{thread_id}/attachments` for a thread) through the object store — clamd scan before storing, magic-bytes sniff, 25 MB per file — and are linked to the message atomically inside `msg_start` / `msg_reply`; `GET /messages/threads/{thread_id}/attachments/{attachment_id}` downloads a linked file for participants. Messages stay append-only; the old `msg_start` / `msg_reply` signatures stay as wrappers. Voice notes are NOT built here: open PR #2003 already covers them. New table `message_attachments` (participant-only RLS).
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -1987,6 +1988,31 @@ paths:
         '204': { description: 'Marked.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /messages/threads/{thread_id}/pin:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: pinMessageThread
+      summary: Pin or unpin a thread in my own list
+      description: '0.15.9864. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).'
+      x-db-path: msg_thread_pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                on: { type: boolean }
+      responses:
+        '204': { description: 'The pref is in force.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/threads/{thread_id}/attachments:
     parameters:
       - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2251,6 +2277,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectSearch' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/pins/features:
+    get:
+      tags: [messages]
+      operationId: getConnectPinsFeatures
+      summary: The pins switch and caps
+      description: '0.15.9864. Any signed-in user reads it; while `enabled` is false no pin action shows.'
+      x-db-path: connect_pins
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectPins' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /messages/uploads:
     post:
       tags: [messages]
@@ -2383,6 +2423,35 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MessagingReactions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/{message_id}/pin:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: pinMessage
+      summary: Pin or unpin a message in its thread
+      description: '0.15.9864. A participant of the thread, while `connect.features.pins` is on; in a channel only a channel admin unless `channel_pinners` is `everyone`. A pin shows in the Pinned panel and writes a content-free system line when `show_pin_event_in_thread` is on; re-pinning moves the pin to the top; unpinning removes it. 403 while off, by a non-participant, a muted non-admin against the channel rule, or on an archived channel; 404 for an unknown message; 422 for a tombstoned message or a full panel (`max_pinned_messages_per_thread`).'
+      x-db-path: msg_pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                on: { type: boolean }
+      responses:
+        '200':
+          description: The thread with the pins in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/{message_id}/reactions:
     parameters:
       - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2471,6 +2540,49 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/connect-pins:
+    get:
+      tags: [settings]
+      operationId: getConnectPinsSettings
+      summary: Read the pins settings
+      description: '0.15.9864. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: connect_pins_state
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectPinsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setConnectPinsSettings
+      summary: Change the pins settings
+      description: '0.15.9864. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_connect_pins
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 1 }
+                value: { $ref: '#/components/schemas/ConnectPins' }
+      responses:
+        '200':
+          description: The new state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectPinsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/connect-search:
     get:
       tags: [settings]
@@ -34233,6 +34345,7 @@ components:
         archived: { type: boolean, description: 'An archived channel is read only (0.15.2110).' }
         member_count: { type: integer, description: 'The members of the thread (0.15.2110).' }
         last_deleted: { type: boolean, description: '0.15.8056: the newest message was deleted (tombstone); the preview is empty.' }
+        pinned: { type: boolean, description: '0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on.' }
     MessageAttachment:
       type: object
       required: [id, original_name, ext, mime_type, size_bytes]
@@ -34282,6 +34395,9 @@ components:
         read_by: { type: array, items: { $ref: '#/components/schemas/MessageRead' }, description: '0.15.8056; only when the show_read_state option is on.' }
         mentions: { type: array, description: 'The participants this message mentions, as user refs.', items: { $ref: '#/components/schemas/UserRef' } }
         reactions: { type: array, description: '0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none.', items: { $ref: '#/components/schemas/MessageReactionSummary' } }
+        pinned: { type: boolean, description: '0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked.' }
+        system_kind: { type: [string, 'null'], enum: [pin, unpin, null], description: '0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.' }
+        system_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9864: the message the system line is about.' }
     MessagingFeatures:
       type: object
       additionalProperties: false
@@ -34351,6 +34467,26 @@ components:
     ConnectSearchState:
       allOf:
         - $ref: '#/components/schemas/ConnectSearch'
+        - type: object
+          required: [version, can_edit]
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    ConnectPins:
+      type: object
+      additionalProperties: false
+      description: '0.15.9864. The guarded setting `connect.features.pins` (Settings > Connect > Pins). Off by default. Every key optional in a write (merged); all present in a read.'
+      properties:
+        enabled: { type: boolean }
+        max_pinned_messages_per_thread: { type: integer, minimum: 1, maximum: 100 }
+        max_pinned_threads_per_user: { type: integer, minimum: 1, maximum: 50 }
+        channel_pinners: { type: string, enum: [admins, everyone], description: 'Who pins in a channel: channel admins only, or every member. Direct threads are always pinnable by both sides.' }
+        show_pin_event_in_thread: { type: boolean, description: 'A pin/unpin writes a content-free system line into the thread.' }
+    ConnectPinsState:
+      allOf:
+        - $ref: '#/components/schemas/ConnectPins'
         - type: object
           required: [version, can_edit]
           properties:
@@ -34540,6 +34676,7 @@ components:
         kind: { type: string, enum: [direct, channel], description: 'A direct thread or a channel (0.15.2110).' }
         archived: { type: boolean, description: 'An archived channel is read only (0.15.2110).' }
         muted: { type: boolean, description: 'I muted this thread (0.15.2110).' }
+        pinned_ids: { type: array, items: { type: string, format: uuid }, description: '0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off.' }
     AnnouncementAudience:
       type: object
       additionalProperties: false

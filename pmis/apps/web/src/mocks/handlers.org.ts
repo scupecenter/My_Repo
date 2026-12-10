@@ -38,12 +38,18 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   edited_at: x.edited_at ?? null, deleted: !!x.deleted_at, forwarded_from: x.forwarded_from ?? null,
   attachments: x.atts ?? [], links: x.links ?? [],
   read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
+  pinned: !x.deleted_at && O().messagePins.some((p) => p.message_id === x.id),
+  system_kind: x.system_kind ?? null, system_message_id: x.system_message_id ?? null,
 });
 /** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
 const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as 'creator_admin' | 'any_member', allow_rename: true, allow_archive: true };
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated!.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
 const searchFeaturesDefault = { enabled: false, fuzzy: true, max_results: 25, min_query_length: 2, search_archived_channels: false };
+/** 8069 default: pins are OFF until a System Admin turns them on; tests enable them with server.use. */
+const pinsFeaturesDefault = { enabled: false, max_pinned_messages_per_thread: 20, max_pinned_threads_per_user: 10, channel_pinners: 'admins' as 'admins' | 'everyone', show_pin_event_in_thread: true };
+const pinsFeaturesState = () => ({ ...pinsFeaturesDefault, ...(O().pinsFeatures ?? {}), version: O().pinsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().pinsFeaturesUpdated?.at ?? null, updated_by: O().pinsFeaturesUpdated?.by ? refOf(O().pinsFeaturesUpdated!.by) : null });
+const isChannelPinner = (t: MockThreadRow, me: string) => t.kind !== 'channel' || pinsFeaturesState().channel_pinners === 'everyone' || isAdmin() || t.started_by === me;
 const searchFeaturesState = () => ({ ...searchFeaturesDefault, ...(O().searchFeatures ?? {}), version: O().searchFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().searchFeaturesUpdated?.at ?? null, updated_by: O().searchFeaturesUpdated?.by ? refOf(O().searchFeaturesUpdated!.by) : null });
 const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
 const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
@@ -66,15 +72,15 @@ const meetingDetail = (m: MockMeetingRow, me: string) => ({
 });
 const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
 const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated!.by) : null });
-const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
+const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null } as MessageThread;
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id) } as MessageThread;
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
   const last = lastOf(t), other = t.kind === 'channel' ? t.started_by : t.a === me ? t.b : t.a;
-  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at };
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at, pinned: (O().threadPins[me] ?? []).includes(t.id) };
 }
 const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me || (t.members ?? []).includes(me));
 const thread = (id: string, me: string) => mine(me).find((t) => t.id === id);
@@ -193,6 +199,7 @@ export const orgHandlers = [
     const g = guard(); if (g) return g;
     const me = meId(), u = new URL(request.url).searchParams;
     const all = mine(me).sort((a, b) => lastOf(b).created_at.localeCompare(lastOf(a).created_at)).map((t) => summary(t, me));
+    if (pinsFeaturesState().enabled === true) all.sort((a, b) => Number(b.pinned) - Number(a.pinned));
     const items = all.filter((t) => u.get('unread') !== 'true' || t.unread).slice(0, Number(u.get('limit') ?? 50));
     return HttpResponse.json({ items, page: { limit: Number(u.get('limit') ?? 50), next_cursor: null, total: items.length }, unread_total: all.filter((t) => t.unread).length });
   }),
@@ -296,6 +303,68 @@ export const orgHandlers = [
       }))
       .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, sf.max_results);
     return HttpResponse.json({ hits, next_cursor: null, fuzzy: false });
+  }),
+  http.get(`${B}/messages/pins/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, max_pinned_messages_per_thread, max_pinned_threads_per_user, channel_pinners, show_pin_event_in_thread } = pinsFeaturesState();
+    return HttpResponse.json({ enabled, max_pinned_messages_per_thread, max_pinned_threads_per_user, channel_pinners, show_pin_event_in_thread });
+  }),
+  http.get(`${B}/settings/connect-pins`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(pinsFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-pins`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().pinsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().pinsFeatures = { ...pinsFeaturesDefault, ...(O().pinsFeatures ?? {}), ...(b.value ?? {}) };
+    O().pinsFeaturesVersion = (O().pinsFeaturesVersion ?? 1) + 1;
+    O().pinsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(pinsFeaturesState());
+  }),
+  http.post(`${B}/messages/:id/pin`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (pinsFeaturesState().enabled !== true) return problem(403, 'feature_disabled', 'Pins are off');
+    const me = meId(), b = (await request.json()) as { on?: boolean };
+    const found = findMsg(me, String(params.id));
+    if (!found) return problem(404, 'not_found', 'The message is not found');
+    const { t, x } = found;
+    if (t.archived) return problem(403, 'action_forbidden', 'An archived channel is read only');
+    if (x.deleted_at) return bad('/on', 'invalid', 'A deleted message cannot be pinned');
+    if (!isChannelPinner(t, me)) return problem(403, 'action_forbidden', 'Only a channel admin pins in this channel');
+    const cur = O().messagePins.find((p) => p.message_id === x.id);
+    const at = now();
+    if (b.on === true) {
+      const live = O().messagePins.filter((p) => p.thread_id === t.id);
+      if (!cur && live.length >= pinsFeaturesState().max_pinned_messages_per_thread) return bad('/on', 'full', 'The pinned list is full; unpin something first.');
+      O().messagePins = [...O().messagePins.filter((p) => p.message_id !== x.id), { message_id: x.id, thread_id: t.id, by: me, at }];
+      if (pinsFeaturesState().show_pin_event_in_thread && !cur) t.replies.push({ id: crypto.randomUUID(), author: me, body: '', created_at: at, system_kind: 'pin', system_message_id: x.id });
+    } else if (cur) {
+      O().messagePins = O().messagePins.filter((p) => p.message_id !== x.id);
+      if (pinsFeaturesState().show_pin_event_in_thread) t.replies.push({ id: crypto.randomUUID(), author: me, body: '', created_at: at, system_kind: 'unpin', system_message_id: x.id });
+    }
+    save();
+    return HttpResponse.json(threadBody(t, me));
+  }),
+  http.post(`${B}/messages/threads/:id/pin`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (pinsFeaturesState().enabled !== true) return problem(403, 'feature_disabled', 'Pins are off');
+    const me = meId(), b = (await request.json()) as { on?: boolean };
+    const t = thread(String(params.id), me);
+    if (!t) return problem(404, 'not_found', 'The thread is not found');
+    const mine0 = O().threadPins[me] ?? [];
+    if (b.on === true) {
+      if (mine0.includes(t.id)) return new HttpResponse(null, { status: 204 });
+      if (mine0.length >= pinsFeaturesState().max_pinned_threads_per_user) return bad('/on', 'full', 'The pinned list is full; unpin something first.');
+      O().threadPins[me] = [t.id, ...mine0];
+    } else {
+      O().threadPins[me] = mine0.filter((x) => x !== t.id);
+    }
+    save();
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post(`${B}/messages/uploads`, async ({ request }) => {
     const g = guard(); if (g) return g;
