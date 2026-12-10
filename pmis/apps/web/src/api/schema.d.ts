@@ -11554,6 +11554,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ready-notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is told when an approved record lets the next register start (0.15.4997)
+         * @description 0.15.4997. The setting `registers.ready_notify`: each rule names a source register, an optional condition on one field of the source record, and the target register whose
+         *     entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope HLC to HLC (on, as before) and proposals for warehouse, quality,
+         *     dismantle and issues (off). Reading needs the Settings screen. `registers` lists the registers and fields a rule may name.
+         */
+        get: operations["getReadyNotify"];
+        /**
+         * Save the ready-notice rules (reason, If-Match, audited)
+         * @description 0.15.4997. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_register`, `same_register`, `unknown_field`,
+         *     `duplicate`, `invalid`, `too_long`, `too_many`, `required`.
+         */
+        put: operations["setReadyNotify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard": {
         parameters: {
             query?: never;
@@ -17233,7 +17260,7 @@ export interface paths {
          * The sites of the dashboard map (OV-12, SC-10; 0.14.5)
          * @description 0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
          *     One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
-         *     from a bundled outline of Libya; nothing is fetched from outside the internal server (no map tiles).
+         *     from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
          *     **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
          *     are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
          *     `cancelled` (the map hides them unless the status filter asks for them). No custom field, no landlord or contact data is returned. Not audited (a read, like `GET /dashboard`).
@@ -20145,11 +20172,17 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
         };
-        /** @description The fields of a form template (the multipart upload of `POST /library/form-templates` sends them as text, with the HTML as the file). */
+        /** @description The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text). */
         LibraryFormTemplateInput: {
+            /**
+             * Format: binary
+             * @description The HTML template (.html, UTF-8, 3 MB at most).
+             */
+            file: string;
+            reason: string;
             code: string;
             name_en: string;
-            name_ar?: string | null;
+            name_ar?: string;
             /** @description The Document Library type the form produces. */
             doc_code: string;
             /** @description The task that triggers the document: it is due when this task opens. */
@@ -20161,11 +20194,8 @@ export interface components {
              * @enum {string}
              */
             numbering_reset: "never" | "yearly";
-            html: string;
-            /** @description Extra placeholders `fields.<name>`: name to a data path such as `site.tower_owner`. */
-            bindings?: {
-                [key: string]: string;
-            };
+            /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
+            bindings?: string;
         };
         LibraryFormTemplate: {
             /** Format: uuid */
@@ -26707,7 +26737,7 @@ export interface components {
             next_year: number;
             /** @description Drives the empty-table banner. */
             next_year_table_empty: boolean;
-            /** @description 0.12.0 (Q4). True until the official Libyan calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed. */
+            /** @description 0.12.0 (Q4). True until the official national calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed. */
             official_calendar_pending?: boolean;
             /** @description 0.12.0 (D4b). Tentative dates count as holidays now; the affected due dates carry a "tentative date" badge. */
             tentative_counted?: boolean;
@@ -31008,6 +31038,41 @@ export interface components {
             link_field: string | null;
             /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it). */
             site_fallback?: boolean;
+        };
+        ReadyNotifyRule: {
+            key: string;
+            enabled: boolean;
+            /** @description The register whose approved record sends the notice. */
+            source_register: string;
+            /** @description Optional condition: the source record is only matched when this field equals this text. null = every approved record of the source register. */
+            when: {
+                field: string;
+                equals: string;
+            } | null;
+            /** @description Another register; its entry holders (Matrix) are told. */
+            target_register: string;
+            /** @enum {string} */
+            message_key: "hlc_ready" | "generic";
+        };
+        ReadyNotifyInput: {
+            rules: components["schemas"]["ReadyNotifyRule"][];
+        };
+        /** @description 0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off). */
+        ReadyNotify: components["schemas"]["ReadyNotifyInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                }[];
+            }[];
         };
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
@@ -55757,6 +55822,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getReadyNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyNotify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setReadyNotify: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["ReadyNotifyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyNotify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getDashboardSettings: {
         parameters: {
             query?: never;
@@ -61725,30 +61846,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description The HTML template (.html, UTF-8, 3 MB at most).
-                     */
-                    file: string;
-                    reason: string;
-                    code: string;
-                    name_en: string;
-                    name_ar?: string;
-                    /** @description The Document Library type the form produces. */
-                    doc_code: string;
-                    /** @description The task that triggers the document: it is due when this task opens. */
-                    trigger_task_code: string;
-                    /** @example SSR-{YYYY}-{SEQ:4} */
-                    numbering_pattern: string;
-                    /**
-                     * @default yearly
-                     * @enum {string}
-                     */
-                    numbering_reset?: "never" | "yearly";
-                    /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
-                    bindings?: string;
-                };
+                "multipart/form-data": components["schemas"]["LibraryFormTemplateInput"];
             };
         };
         responses: {
