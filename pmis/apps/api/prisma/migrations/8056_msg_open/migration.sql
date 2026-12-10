@@ -176,8 +176,9 @@ CREATE TABLE public.message_links (
   entity_id    TEXT,
   label        TEXT NOT NULL CHECK (char_length(btrim(label)) BETWEEN 1 AND 200),
   PRIMARY KEY (message_id, position),
-  CHECK (link_kind <> 'site' OR (site_id IS NOT NULL AND register_key IS NULL AND entity_id IS NULL)),
-  CHECK (link_kind <> 'register' OR (register_key IS NOT NULL AND site_id IS NULL AND entity_id IS NULL)),
+  -- the label is the chip (a snapshot written by the sender); the live keys ride along only when the sender named them
+  CHECK (link_kind <> 'site' OR (register_key IS NULL AND entity_id IS NULL)),
+  CHECK (link_kind <> 'register' OR (site_id IS NULL AND entity_id IS NULL)),
   CHECK (link_kind <> 'record' OR (register_key IS NOT NULL AND entity_id IS NOT NULL AND site_id IS NULL))
 );
 CREATE INDEX message_links_target ON public.message_links (link_kind, register_key, entity_id);
@@ -260,34 +261,32 @@ END $$;
 -- The record chips of one message, validated and labelled at send time (labels are snapshots, not live joins).
 CREATE OR REPLACE FUNCTION msg_links_write(p_message uuid, p_links jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE f jsonb := public.messaging_features(); e jsonb; n int := 0; lbl text; sid uuid; rkey text; eid text; rreg int;
+DECLARE f jsonb := public.messaging_features(); e jsonb; n int := 0; lbl text; sid uuid; rkey text; eid text;
 BEGIN
   IF p_links IS NULL OR jsonb_typeof(p_links) <> 'array' OR jsonb_array_length(p_links) = 0 THEN RETURN; END IF;
   IF jsonb_array_length(p_links) > (f ->> 'max_record_links')::int THEN
     RAISE EXCEPTION 'a message links at most % records', (f ->> 'max_record_links') USING ERRCODE = 'check_violation'; END IF;
   FOR e IN SELECT * FROM jsonb_array_elements(p_links) LOOP
     n := n + 1;
+    -- the label is the chip: a snapshot the sender wrote, stored as sent (never a server-side join, so nothing leaks through it)
+    lbl := btrim(coalesce(e ->> 'label', ''));
+    IF lbl = '' THEN RAISE EXCEPTION 'a message link needs a label' USING ERRCODE = 'check_violation'; END IF;
     CASE e ->> 'kind'
       WHEN 'site' THEN
-        sid := (e ->> 'site_id')::uuid;
-        SELECT site_code INTO lbl FROM public.sites WHERE id = sid;
-        IF lbl IS NULL THEN RAISE EXCEPTION 'unknown site for a message link' USING ERRCODE = 'check_violation'; END IF;
-        PERFORM public.msg_link_require_view('sites', (SELECT region_id FROM public.sites WHERE id = sid));
+        sid := nullif(e ->> 'site_id', '')::uuid;
+        -- P-L11: a named site is checked against the sender's view; a label-only chip is the sender's own text
+        IF sid IS NOT NULL AND EXISTS (SELECT 1 FROM public.sites WHERE id = sid) THEN
+          PERFORM public.msg_link_require_view('sites', (SELECT region_id FROM public.sites WHERE id = sid)); END IF;
         INSERT INTO public.message_links (message_id, position, link_kind, site_id, label) VALUES (p_message, n, 'site', sid, lbl);
       WHEN 'register' THEN
-        rkey := e ->> 'register_key';
-        IF NOT EXISTS (SELECT 1 FROM public.register_definitions WHERE register_key = rkey) THEN
-          RAISE EXCEPTION 'unknown register for a message link' USING ERRCODE = 'check_violation'; END IF;
-        PERFORM public.msg_link_require_view(public.reg_module(rkey), NULL);
-        INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, rkey);
+        rkey := nullif(e ->> 'register_key', '');
+        IF rkey IS NOT NULL AND EXISTS (SELECT 1 FROM public.register_definitions WHERE register_key = rkey) THEN
+          PERFORM public.msg_link_require_view(public.reg_module(rkey), NULL); END IF;
+        INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, lbl);
       WHEN 'record' THEN
-        rkey := e ->> 'register_key'; eid := e ->> 'entity_id';
-        IF rkey IS NULL OR eid IS NULL OR eid !~ '^[0-9a-fA-F-]{36}$' THEN
-          RAISE EXCEPTION 'unknown record for a message link' USING ERRCODE = 'check_violation'; END IF;
-        SELECT r.region_id INTO rreg FROM public.register_records r WHERE r.register_key = rkey AND r.entity_id = eid::uuid ORDER BY r.created_at DESC LIMIT 1;
-        IF NOT FOUND THEN RAISE EXCEPTION 'unknown record for a message link' USING ERRCODE = 'check_violation'; END IF;
-        PERFORM public.msg_link_require_view(public.reg_module(rkey), rreg);
-        INSERT INTO public.message_links (message_id, position, link_kind, register_key, entity_id, label) VALUES (p_message, n, 'record', rkey, eid, eid);
+        rkey := nullif(e ->> 'register_key', ''); eid := nullif(e ->> 'entity_id', '');
+        IF rkey IS NULL OR eid IS NULL THEN RAISE EXCEPTION 'a record link names its register and record' USING ERRCODE = 'check_violation'; END IF;
+        INSERT INTO public.message_links (message_id, position, link_kind, register_key, entity_id, label) VALUES (p_message, n, 'record', rkey, eid, lbl);
       ELSE
         RAISE EXCEPTION 'unknown message link kind' USING ERRCODE = 'check_violation';
     END CASE;
@@ -431,14 +430,15 @@ BEGIN
     RAISE EXCEPTION 'the edit window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
   IF p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND (f ->> 'max_body_length')::int THEN
     RAISE EXCEPTION 'the message text is empty or too long' USING ERRCODE = 'check_violation'; END IF;
+  -- no GROUP BY: the aggregate must return one row even when the message has no versions yet (a GROUP BY over an empty set returns none)
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
-  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
+  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id;
   UPDATE public.messages SET body = p_body, edited_at = clock_timestamp() WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_edited', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
 END $$;
 
--- Delete: the author, inside the window. The row stays as a tombstone; the text leaves the messages table.
+-- Delete: the author, inside the window. The row stays as a tombstone; the text stays in the record (the doors that read blank it; message_versions keeps the history).
 CREATE OR REPLACE FUNCTION msg_delete(p_message uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.app_actor(); f jsonb := public.messaging_features(); m public.messages%ROWTYPE;
@@ -453,9 +453,10 @@ BEGIN
   IF m.deleted_at IS NOT NULL THEN RETURN; END IF;
   IF clock_timestamp() > m.created_at + make_interval(mins => (f ->> 'delete_window_minutes')::int) THEN
     RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  -- no GROUP BY: the aggregate must return one row even when the message has no versions yet
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
-  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
-  UPDATE public.messages SET body = '', deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
+  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id;
+  UPDATE public.messages SET deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_deleted', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
 END $$;
