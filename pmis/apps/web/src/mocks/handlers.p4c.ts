@@ -100,10 +100,6 @@ export const p4cHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [] });
   }),
-  http.get(`${B}/registers/:key/link-derive/:field`, () => {
-    const g = guard(); if (g) return g;
-    return HttpResponse.json({ fills: [] });
-  }),
   http.get(`${B}/registers/:key/save-warnings`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ warnings: [] });

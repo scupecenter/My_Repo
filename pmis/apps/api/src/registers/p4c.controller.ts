@@ -116,12 +116,6 @@ export class P4cController {
     return this.p4c.registerLinkOptions(auth, key, field, q);
   }
 
-  /** L1: the values to copy from the picked record into empty fields of the record (rules of Settings, same rights as the picker). */
-  @Get(':key/link-derive/:field')
-  registerLinkDerive(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
-    return this.p4c.registerLinkDerive(auth, key, field, q);
-  }
-
   /** L2: the closest records to propose for an empty link field (same rights as the picker). */
   @Get(':key/link-suggest/:field')
   registerLinkSuggest(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
