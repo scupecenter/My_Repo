@@ -20,10 +20,13 @@ ALTER TABLE public.report_designs FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.report_delivery_contacts, public.report_shares FROM PUBLIC;
 DO $$
+DECLARE r text;
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.report_delivery_contacts, public.report_shares FROM pmis_app;
-  END IF;
+  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('REVOKE ALL ON public.report_delivery_contacts, public.report_shares FROM %I', r);
+    END IF;
+  END LOOP;
 END $$;
 
 CREATE OR REPLACE FUNCTION report_delivery_contact_audit() RETURNS trigger
