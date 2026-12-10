@@ -1,3 +1,4 @@
+import { useLibraryForms } from '@/api/library';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -250,6 +251,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const preset = (name: keyof typeof APPEARANCE_PRESETS) => {
     const pr = APPEARANCE_PRESETS[name];
     // a look does not move the notification panel: the personal inbox_* choices stay
+    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.followup_checklist ? { followup_checklist: draft.followup_checklist } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}) });
     setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}), ...(draft.followup_checklist ? { followup_checklist: draft.followup_checklist } : {}) });
     setTheme(pr.theme);
   };
@@ -330,7 +332,8 @@ function SidebarSection({ p }: { p: MyProfile }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const items = useMemo(() => visibleNavItems(me.data), [me.data]);
+  const libTemplates = useLibraryForms().data?.can_configure === true;
+  const items = useMemo(() => visibleNavItems(me.data).filter((n) => n.key !== 'library.templates' || libTemplates), [me.data, libTemplates]);
   const byKey = useMemo(() => new Map(items.map((i) => [i.key, i])), [items]);
   const base = useMemo(() => resolveLayout(navQ.data?.layout ?? null), [navQ.data?.layout]);
   const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order }), [base, draft.order]);
