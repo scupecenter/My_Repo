@@ -364,7 +364,7 @@ describe('hybrid mode list', () => {
       'GET /settings/scenario-rules', 'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns',
       'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id',
       'GET /warehouse/serials/:serial', 'GET /warehouse/valuation', 'PUT /warehouse/valuation', 'GET /warehouse/pac-settings', 'PUT /warehouse/pac-settings', 'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id',
-      'GET /warehouse/items/:id/suppliers', 'PUT /warehouse/items/:id/suppliers/:pid', 'GET /warehouse/stores', 'GET /warehouse/stock/stores', 'GET /warehouse/movements/:id/pick-list', 'POST /warehouse/stores', 'PUT /warehouse/stores/:id', 'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma', 'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma', 'POST /warehouse/rma/:id/status',
+      'GET /warehouse/items/:id/suppliers', 'PUT /warehouse/items/:id/suppliers/:pid', 'GET /warehouse/stores', 'GET /warehouse/stock/stores', 'GET /warehouse/movements/:id/pick-list', 'PUT /warehouse/store-bins/:item/:store', 'POST /warehouse/stores', 'PUT /warehouse/stores/:id', 'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma', 'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma', 'POST /warehouse/rma/:id/status',
       'GET /warehouse/config-gaps', 'POST /warehouse/quarantine-exits', 'GET /settings/job-registry',
       'PUT /settings/job-registry', 'GET /settings/registry', 'GET /number-sequences',
       'POST /number-sequences', 'PATCH /number-sequences/:id', 'POST /snags/:id/photos/:photoId/evidence',
