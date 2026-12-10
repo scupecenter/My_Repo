@@ -127,7 +127,7 @@ export class EsignController {
   }
 }
 
-/** Inbound ERP/Jira sync webhooks (FT-34/FT-42; HMAC-signed with the configured secret). */
+/** Inbound ERP/tracker sync webhooks (FT-34/FT-42; HMAC-signed with the configured secret). */
 @Controller('integrations/sync')
 export class SyncWebhookController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
