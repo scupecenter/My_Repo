@@ -214,7 +214,7 @@ export const warehouseHandlers = [
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
-    const b = (await request.json()) as { record_type?: string; doc_no?: string; store_id?: string; procurement_order_id?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
+    const b = (await request.json()) as { record_type?: string; doc_no?: string; store_id?: string; procurement_order_id?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[]; lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] }[] };
     if (!['pl', 'open'].includes(b.record_type ?? '')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
     const lines = b.lines ?? [];
     if (b.store_id && !STORES.get(b.store_id)?.is_active) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/store_id', code: 'unknown_store' }] });
@@ -222,11 +222,13 @@ export const warehouseHandlers = [
     for (const [i, l] of lines.entries()) {
       if (l.unit_cost !== undefined && l.unit_cost !== null && !VAL.enabled) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'valuation_off' }] });
       if (l.unit_cost !== undefined && l.unit_cost !== null && l.unit_cost < 0) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'out_of_range' }] });
+      if (l.lots?.length && !whLotsEnabled()) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/lots`, code: 'lots_off' }] });
+      if ((l.lots ?? []).reduce((a2, x) => a2 + x.qty, 0) > l.qty) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/lots`, code: 'out_of_range' }] });
     }
     const n = W().movements.length + 1;
     const mvt = { store_id: b.store_id ?? null, store_code: b.store_id ? (STORES.get(b.store_id)?.code ?? null) : null, id: uid(`wh-rc-${n}`), doc_no: b.doc_no ?? `${(b.record_type ?? 'pl').toUpperCase()}-WH-2026-${String(n).padStart(4, '0')}`, record_type: b.record_type, kind: 'receipt', status: 'pending', site_id: null, site_code: null, register_record_id: uid(`wh-rc-rec-${n}`), reserved: false, version: 1,
       procurement_order_id: b.procurement_order_id ?? null,
-      lines: lines.map((l) => ({ item_id: l.item_id, item_code: W().stock.find((x) => x.item_id === l.item_id)?.item_code ?? '', qty: l.qty, unit_cost: l.unit_cost ?? null })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: new Date().toISOString(), posted_at: null,
+      lines: lines.map((l) => ({ item_id: l.item_id, item_code: W().stock.find((x) => x.item_id === l.item_id)?.item_code ?? '', qty: l.qty, unit_cost: l.unit_cost ?? null, lots: l.lots ?? [] })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: new Date().toISOString(), posted_at: null,
     } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
     W().movements.push(mvt);
     return HttpResponse.json(mvt, { status: 201, ...tag(1) });
@@ -236,7 +238,7 @@ export const warehouseHandlers = [
     const q = new URL(request.url).searchParams.get('q') ?? '';
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
-  // Contract 0.15.1510: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
+  // Contract 0.15.3822: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
   http.get(`${B}/warehouse/stock/lots`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ enabled: whLotsEnabled(), items: whLotsEnabled() ? mockLots() : [] });
@@ -297,7 +299,7 @@ export const warehouseHandlers = [
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
     const b = (await request.json()) as { wl_vendor?: string | null; reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
-    if (b.wl_vendor !== null && b.wl_vendor !== 'Cambium' && b.wl_vendor !== 'Intracom') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/wl_vendor', code: 'not_in_list' }] });
+    if (b.wl_vendor !== null && (typeof b.wl_vendor !== 'string' || !b.wl_vendor.trim())) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/wl_vendor', code: 'not_in_list' }] });
     const id = Number(params.id), cur = VENDORS.get(id);
     VENDORS.set(id, { v: (b.wl_vendor ?? null) as string | null, n: (cur?.n ?? 0) + 1 });
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
