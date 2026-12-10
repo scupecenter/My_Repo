@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ProblemException } from '../common/problem';
 
 export interface PdfOptions {
@@ -25,11 +25,21 @@ export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"
  * PDF engine option B (Report Center, spec docs/plans/2026-11-28-report-center.md): Chromium on the server turns an HTML page into an A4 PDF. No library is added:
  * the browser that is installed on the host is started headless for one file and exits. The page runs with no network (its content policy allows only inline
  * style, and host names do not resolve), no script, a throw-away profile folder that is removed afterwards, a 30 second limit, and at most two renders at once.
- * The binary is PDF_CHROMIUM_PATH or the first of the usual paths; PDF_CHROMIUM_NO_SANDBOX=1 is for a host that runs the API as root.
+ * The binary is PDF_CHROMIUM_PATH or the first of the usual paths. The Chromium sandbox stays on by default;
+ * only an explicit PDF_CHROMIUM_NO_SANDBOX=1 turns it off (for a host that runs the API as root, where Chromium
+ * refuses to start sandboxed), and that choice is logged as a warning on the first render.
  */
+
+/** True only for the explicit opt-in value '1'; unset, '0' and every other value keep the sandbox on. */
+export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_CHROMIUM_NO_SANDBOX === '1';
+
+export const PDF_NO_SANDBOX_WARNING =
+  'PDF_CHROMIUM_NO_SANDBOX=1: Chromium renders PDFs without its sandbox. Keep this only on a host that runs the API as root; remove it everywhere else.';
+
 @Injectable()
 export class PdfService {
   private running = 0;
+  private warnedNoSandbox = false;
   private waiting: (() => void)[] = [];
 
   /** The browser binary, or null when none is installed. */
@@ -56,7 +66,7 @@ export class PdfService {
       const args = [
         '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
         '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--no-pdf-header-footer', '--run-all-compositor-stages-before-draw',
-        `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...(process.env.PDF_CHROMIUM_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), `file://${src}`,
+        `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
@@ -70,6 +80,17 @@ export class PdfService {
       await rm(dir, { recursive: true, force: true });
       this.release();
     }
+  }
+
+  private readonly logger = new Logger('PdfService');
+
+  private noSandboxArgs(): string[] {
+    if (!pdfChromiumNoSandbox()) return [];
+    if (!this.warnedNoSandbox) {
+      this.warnedNoSandbox = true;
+      this.logger.warn(PDF_NO_SANDBOX_WARNING);
+    }
+    return ['--no-sandbox'];
   }
 
   private wrap(body: string, opts: PdfOptions): string {

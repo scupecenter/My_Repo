@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { ProblemException, FieldError, problems, type ErrorCode } from './problem';
 
 interface PgInfo {
@@ -9,19 +9,26 @@ interface PgInfo {
 /** Pulls the PostgreSQL SQLSTATE and message out of the shapes Prisma wraps them in. */
 export function pgInfo(e: unknown): PgInfo | null {
   if (e instanceof Prisma.PrismaClientKnownRequestError) {
-    const meta = (e.meta ?? {}) as { code?: unknown; message?: unknown; target?: unknown };
-    const message = typeof meta.message === 'string' ? meta.message : e.message;
+    const meta = (e.meta ?? {}) as { code?: unknown; message?: unknown; target?: unknown; driverAdapterError?: { cause?: Record<string, unknown> } };
+    // Prisma 7 (driver adapter): the SQLSTATE and message live nested under
+    // meta.driverAdapterError.cause.{code,originalCode,message,originalMessage}.
+    // Prisma 6 put them flat in meta.{code,message}. Read both shapes.
+    const cause = meta.driverAdapterError?.cause ?? {};
+    const cCode = typeof cause.code === 'string' ? cause.code : typeof cause.originalCode === 'string' ? cause.originalCode : undefined;
+    const cMessage = typeof cause.message === 'string' ? cause.message : typeof cause.originalMessage === 'string' ? cause.originalMessage : undefined;
+    const message = typeof meta.message === 'string' ? meta.message : cMessage ?? e.message;
     let sqlstate = typeof meta.code === 'string' && /^[0-9A-Z]{5}$/.test(meta.code) ? meta.code : undefined;
+    if (!sqlstate && cCode && /^[0-9A-Z]{5}$/.test(cCode)) sqlstate = cCode;
     if (!sqlstate && e.code === 'P2002') sqlstate = '23505';
     if (!sqlstate) {
-      const m = /SQLSTATE[^0-9A-Z]*([0-9A-Z]{5})/.exec(e.message) ?? /code: "([0-9A-Z]{5})"/.exec(e.message);
+      const m = /SQLSTATE[^0-9A-Z]*([0-9A-Z]{5})/.exec(e.message) ?? /code: "([0-9A-Z]{5})"/.exec(e.message) ?? /Code: `([0-9A-Z]{5})`/.exec(e.message);
       sqlstate = m?.[1];
     }
     const target = Array.isArray(meta.target) ? meta.target.join(',') : typeof meta.target === 'string' ? meta.target : '';
     return { sqlstate, message: `${message} ${target}`.trim() };
   }
   if (e instanceof Prisma.PrismaClientUnknownRequestError) {
-    const m = /SQLSTATE[^0-9A-Z]*([0-9A-Z]{5})/.exec(e.message) ?? /code: "([0-9A-Z]{5})"/.exec(e.message);
+    const m = /SQLSTATE[^0-9A-Z]*([0-9A-Z]{5})/.exec(e.message) ?? /code: "([0-9A-Z]{5})"/.exec(e.message) ?? /Code: `([0-9A-Z]{5})`/.exec(e.message);
     return { sqlstate: m?.[1], message: e.message };
   }
   return null;
@@ -61,8 +68,17 @@ export function mapWfError(message: string): ProblemException | null {
       });
     case 'precondition_failed':
       return new ProblemException(412, 'precondition_failed', { detail: detail ?? 'The task changed since you read it. Reload and try again.' });
+    case 'mail_off':
+      // 2200 (0.15.75): the Mail section switch is off; the person may still ask for the section (the same shape as the module switches)
+      return new ProblemException(409, 'mail_off', { detail: detail ?? 'The Mail section is off for this company. A System Admin turns it on in Settings → Mail.' });
     case 'action_forbidden':
       return new ProblemException(403, 'action_forbidden', { detail: detail ?? 'You are not allowed to do this.' });
+    case 'email_in_disabled':
+    case 'email_in_unauthorized':
+    case 'email_in_sender_blocked':
+    case 'email_in_auth_failed':
+      // 0901: the inbound-mail door refuses (off, wrong token, sender not allowlisted, SPF/DKIM not pass)
+      return new ProblemException(403, m[1], { detail: detail ?? 'The message was not accepted.' });
     case 'not_eligible_holder':
       return new ProblemException(403, 'not_eligible_holder', { detail: detail ?? 'You are not a holder of the level the task is at.' });
     case 'already_claimed':
@@ -96,6 +112,15 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'override_not_revertible', { detail: detail ?? 'This override can no longer be reverted.' });
     case 'note_required':
       return new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
+    case 'week_locked':
+      // ENG-12 (migration 1452): the timesheet week is submitted or approved, so its entries no longer change (contract 0.15.1452: 409 week_locked)
+      return new ProblemException(409, 'week_locked', { detail: detail ?? 'This week is submitted and locked.' });
+    case 'timer_running':
+      // ENG-12 (migration 1452): one running timer per person (contract 0.15.1452: 409 timer_running)
+      return new ProblemException(409, 'timer_running', { detail: detail ?? 'A timer is already running. Stop it first.' });
+    case 'timer_not_running':
+      // ENG-12 (migration 1452): stop with no running timer (contract 0.15.1452: 404)
+      return new ProblemException(404, 'timer_not_running', { detail: detail ?? 'No timer is running.' });
     case 'mandatory_slots_missing':
     case 'mandatory_fields_missing':
       return new ProblemException(422, m[1], {
@@ -210,6 +235,11 @@ export function mapWfError(message: string): ProblemException | null {
         extra: Object.keys(rest).length > 0 ? rest : undefined,
       });
     }
+    case 'last_admin':
+      // 9103: deactivating the registry row of the last active System Admin
+      return new ProblemException(409, 'last_admin', { detail: detail ?? 'At least one active System Admin must remain.' });
+    case 'self_beneficiary':
+      return new ProblemException(403, 'self_beneficiary', { detail: detail ?? 'You cannot do this to your own account or rights.' });
     case 'validation_failed':
       return new ProblemException(422, 'validation_failed', {
         detail: detail ?? 'The request is not valid.',
