@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
+import { useRegisterPageSize } from './registerPageSize';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
 export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
@@ -10,12 +11,15 @@ export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
 export const useRegisterDefs = () =>
   useQuery({ queryKey: ['register-defs'], staleTime: 300_000, queryFn: () => api.get<{ items: RegisterDefinition[] }>('/registers').then((r) => r.items) });
 
-export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true) =>
-  useInfiniteQuery({
-    queryKey: ['register-records', key, f], enabled, initialPageParam: '' as string, placeholderData: keepPreviousData,
-    queryFn: ({ pageParam }) => api.get<Page<RegisterRecord>>(`/registers/${key}/records`, { query: { ...f, limit: 100, cursor: pageParam } }),
+export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true) => {
+  const ps = useRegisterPageSize(enabled);
+  const pageSize = ps.data ?? 100;
+  return useInfiniteQuery({
+    queryKey: ['register-records', key, f], enabled: enabled && ps.isSuccess, initialPageParam: '' as string, placeholderData: keepPreviousData,
+    queryFn: ({ pageParam }) => api.get<Page<RegisterRecord>>(`/registers/${key}/records`, { query: { ...f, limit: pageSize, cursor: pageParam } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
+};
 
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
@@ -331,10 +335,12 @@ export const useContractorCompanies = (enabled = true) =>
  */
 export function useHandoverOpenCounts(siteId: string | null | undefined, enabled: boolean) {
   const on = enabled && !!siteId;
+  const ps = useRegisterPageSize(on);
+  const pageSize = ps.data ?? 100;
   const site = useQuery({ queryKey: ['site', siteId ?? ''], enabled: on, queryFn: () => api.get<{ counts?: { open_snags?: number; open_issues?: number } }>(`/sites/${siteId}`) });
   const quality = useQuery({
-    queryKey: ['handover-open-quality', siteId ?? ''], enabled: on, retry: false,
-    queryFn: () => api.get<Page<RegisterRecord>>('/registers/quality/records', { query: { site_id: siteId, limit: 100 } }).then((r) => r.items.filter((x) => x.state !== 'approved' && x.state !== 'voided').length),
+    queryKey: ['handover-open-quality', siteId ?? ''], enabled: on && ps.isSuccess, retry: false,
+    queryFn: () => api.get<Page<RegisterRecord>>('/registers/quality/records', { query: { site_id: siteId, limit: pageSize } }).then((r) => r.items.filter((x) => x.state !== 'approved' && x.state !== 'voided').length),
   });
   const snags = site.data?.counts?.open_snags ?? 0, issues = site.data?.counts?.open_issues ?? 0, q = quality.data ?? 0;
   return { ready: on && !site.isPending && !quality.isPending, snags, issues, quality: q, total: snags + issues + q };

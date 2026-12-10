@@ -67,6 +67,7 @@ import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
 import { SiteMasterColumns } from './SiteMasterColumns';
+import { RegisterPageSizeCard } from './RegisterPageSizeCard';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
@@ -396,7 +397,7 @@ export function SettingsRoutes() {
         </Route>
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
-          <Route path="columns" element={<RegisterColumns />} />
+          <Route path="columns" element={<><RegisterPageSizeCard /><RegisterColumns /></>} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
