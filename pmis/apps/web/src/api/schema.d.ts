@@ -4,6 +4,331 @@
  */
 
 export interface paths {
+    "/settings/integrations/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external integrations, their config and on/off
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["getExternalIntegrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable and configure one external integration (reason, audited)
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
+         *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+         */
+        put: operations["saveExternalIntegration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/sync/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sync links of one integration
+         * @description 0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listExternalSyncLinks"];
+        put?: never;
+        /**
+         * Link a local entity to an external one (reason, audited)
+         * @description 0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). `entity_type` task, record, site, contractor, invoice or document; the
+         *     local and external ids; direction two_way, inbound or outbound. `reason` 3 to 1000 characters.
+         */
+        post: operations["saveExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/sync/links/{link_id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push one linked entity out now (reason, audited)
+         * @description 0.15.4296. FT-34/42. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown link. Optional `payload`; `reason` 3 to
+         *     1000 characters.
+         */
+        post: operations["pushExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/Users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SCIM 2.0 - list users (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Optional `filter`.
+         */
+        get: operations["scimListUsers"];
+        put?: never;
+        /**
+         * SCIM 2.0 - create or upsert a user (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Creates or upserts by `externalId`.
+         *     Runs only as the signed job context of the door.
+         */
+        post: operations["scimCreateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/Groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SCIM 2.0 - the groups (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+         */
+        get: operations["scimListGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The e-signature envelopes
+         * @description 0.15.4296. FT-39. `Cache-Control: no-store`.
+         */
+        get: operations["listEsignEnvelopes"];
+        put?: never;
+        /**
+         * Create an e-signature envelope (reason, audited)
+         * @description 0.15.4296. FT-39. Subject, a document reference, an optional register record (`record_register` + `record_id`) and 1 to 20 signers (name,
+         *     email, optional role). `reason` 3 to 1000 characters.
+         */
+        post: operations["createEsignEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One e-signature envelope
+         * @description 0.15.4296. FT-39. 404 `not_found` for an unknown id. `Cache-Control: no-store`.
+         */
+        get: operations["getEsignEnvelope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/envelopes/{envelope_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an e-signature envelope to its signers
+         * @description 0.15.4296. FT-39. 404 `not_found` for an unknown id.
+         */
+        post: operations["sendEsignEnvelope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/esign/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The e-signature provider callback (public, HMAC-signed)
+         * @description 0.15.4296. FT-39. Public. The provider signs the raw body with the configured secret (`X-Signature`); 401 on a bad signature.
+         */
+        post: operations["esignCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/sync/{kind}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound ERP/tracker sync webhook (public, HMAC-signed)
+         * @description 0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
+         *     redelivery safe.
+         */
+        post: operations["syncWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The releases
+         * @description 0.15.4296. FT-43. `Cache-Control: no-store`.
+         */
+        get: operations["listReleases"];
+        put?: never;
+        /**
+         * Create a release (reason, audited)
+         * @description 0.15.4296. FT-43. Name, version label, status (planned, in_progress, released, archived), optional target date and notes. `reason` 3 to 1000
+         *     characters.
+         */
+        post: operations["createRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The release hub
+         * @description 0.15.4296. FT-43. `Cache-Control: no-store`.
+         */
+        get: operations["getReleaseHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/{release_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a release (reason, audited)
+         * @description 0.15.4296. FT-43. 404 `not_found` for an unknown id. The same body as the create; `reason` 3 to 1000 characters.
+         */
+        put: operations["updateRelease"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/{release_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or update one item of a release (reason, audited)
+         * @description 0.15.4296. FT-43. 404 `not_found` for an unknown release. `item_type` task, record, site or manual; `item_ref`; optional title and status
+         *     (included, done, deferred, removed). `reason` 3 to 1000 characters.
+         */
+        post: operations["saveReleaseItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-prefs": {
         parameters: {
             query?: never;
@@ -927,7 +1252,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a channel
-         * @description 0.15.2110. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.
+         * @description 0.15.8057. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.
          */
         patch: operations["renameChannel"];
         trace?: never;
@@ -1026,7 +1351,7 @@ export interface paths {
         put?: never;
         /**
          * Start a channel with at least two other people
-         * @description 0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
+         * @description 0.15.8057. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
          */
         post: operations["startMessageChannel"];
         delete?: never;
@@ -1044,7 +1369,7 @@ export interface paths {
         };
         /**
          * The channels switch and its options
-         * @description 0.15.2110. Any signed-in user reads it.
+         * @description 0.15.8057. Any signed-in user reads it.
          */
         get: operations["getChannelsFeatures"];
         put?: never;
@@ -1068,7 +1393,7 @@ export interface paths {
         put?: never;
         /**
          * Add a member to a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.
+         * @description 0.15.8057. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.
          */
         post: operations["addChannelMember"];
         delete?: never;
@@ -1092,7 +1417,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.
+         * @description 0.15.8057. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.
          */
         delete: operations["removeChannelMember"];
         options?: never;
@@ -1113,7 +1438,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a channel myself
-         * @description 0.15.2110. Access ends at once; a re-add restores the history.
+         * @description 0.15.8057. Access ends at once; a re-add restores the history.
          */
         post: operations["leaveChannel"];
         delete?: never;
@@ -1135,7 +1460,7 @@ export interface paths {
         put?: never;
         /**
          * Archive or restore a channel
-         * @description 0.15.2110. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.
+         * @description 0.15.8057. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.
          */
         post: operations["archiveChannel"];
         delete?: never;
@@ -1156,7 +1481,7 @@ export interface paths {
         get?: never;
         /**
          * Mute a thread for me (optionally until a time)
-         * @description 0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
+         * @description 0.15.8057. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
          */
         put: operations["setThreadPrefs"];
         post?: never;
@@ -1348,13 +1673,13 @@ export interface paths {
         };
         /**
          * My meetings, most recent start first
-         * @description 0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).
+         * @description 0.15.8059. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).
          */
         get: operations["listMeetings"];
         put?: never;
         /**
          * Create a meeting and invite the participants
-         * @description 0.15.2120. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.
+         * @description 0.15.8059. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.
          */
         post: operations["createMeeting"];
         delete?: never;
@@ -1372,7 +1697,7 @@ export interface paths {
         };
         /**
          * The meetings switch and its options
-         * @description 0.15.2120. Any signed-in user reads it.
+         * @description 0.15.8059. Any signed-in user reads it.
          */
         get: operations["getMeetingsFeatures"];
         put?: never;
@@ -1392,7 +1717,7 @@ export interface paths {
         };
         /**
          * The availability status of the given users
-         * @description 0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.
+         * @description 0.15.8059 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.
          */
         get: operations["getPresenceOf"];
         put?: never;
@@ -1412,7 +1737,7 @@ export interface paths {
         };
         /**
          * The meetings of a site for any site viewer
-         * @description 0.15.2121 (owner decision 2026-12-03). Any caller whose session regions cover the site's region reads the headers of every meeting of the site (`mine` flags the caller's own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.
+         * @description 0.15.8063 (owner decision 2026-12-03). Any caller whose session regions cover the site's region reads the headers of every meeting of the site (`mine` flags the caller's own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.
          */
         get: operations["listSiteMinutes"];
         put?: never;
@@ -1434,7 +1759,7 @@ export interface paths {
         };
         /**
          * One meeting with participants, minutes and decisions
-         * @description 0.15.2120. Participants and the organizer; 404 for anyone else (RLS).
+         * @description 0.15.8059. Participants and the organizer; 404 for anyone else (RLS).
          */
         get: operations["getMeeting"];
         put?: never;
@@ -1444,7 +1769,7 @@ export interface paths {
         head?: never;
         /**
          * Change a meeting
-         * @description 0.15.2120. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.
+         * @description 0.15.8059. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.
          */
         patch: operations["updateMeeting"];
         trace?: never;
@@ -1458,7 +1783,7 @@ export interface paths {
         };
         /**
          * One meeting of a site with its minutes, for any site viewer
-         * @description 0.15.2121 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.
+         * @description 0.15.8063 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.
          */
         get: operations["getSiteMeetingView"];
         put?: never;
@@ -1482,7 +1807,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a meeting
-         * @description 0.15.2120. The organizer. Invitees are notified `meeting_invite` with the cancellation.
+         * @description 0.15.8059. The organizer. Invitees are notified `meeting_invite` with the cancellation.
          */
         post: operations["cancelMeeting"];
         delete?: never;
@@ -1504,7 +1829,7 @@ export interface paths {
         put?: never;
         /**
          * Answer an invitation (RSVP)
-         * @description 0.15.2120. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.
+         * @description 0.15.8059. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.
          */
         post: operations["respondMeeting"];
         delete?: never;
@@ -1525,7 +1850,7 @@ export interface paths {
         get?: never;
         /**
          * Write the minutes
-         * @description 0.15.2120. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.
+         * @description 0.15.8059. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.
          */
         put: operations["setMeetingMinutes"];
         post?: never;
@@ -1548,7 +1873,7 @@ export interface paths {
         put?: never;
         /**
          * Record a decision of the meeting
-         * @description 0.15.2120. A participant records a decision; it can then be linked to an existing task.
+         * @description 0.15.8059. A participant records a decision; it can then be linked to an existing task.
          */
         post: operations["addMeetingDecision"];
         delete?: never;
@@ -1570,7 +1895,7 @@ export interface paths {
         put?: never;
         /**
          * Link a decision to an existing task
-         * @description 0.15.2120. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.
+         * @description 0.15.8059. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.
          */
         post: operations["linkMeetingDecisionTask"];
         delete?: never;
@@ -1589,7 +1914,7 @@ export interface paths {
         get?: never;
         /**
          * Set my availability status
-         * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
+         * @description 0.15.8059 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
          */
         put: operations["setMyPresence"];
         post?: never;
@@ -1608,12 +1933,12 @@ export interface paths {
         };
         /**
          * The channels switches (Settings > Connect > Channels)
-         * @description 0.15.2110. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8057. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getChannelsFeaturesSettings"];
         /**
          * Change the channels switches
-         * @description 0.15.2110. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8057. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setChannelsFeaturesSettings"];
         post?: never;
@@ -1632,12 +1957,12 @@ export interface paths {
         };
         /**
          * The meetings switches (Settings > Connect > Meetings)
-         * @description 0.15.2120. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8059. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getMeetingsFeaturesSettings"];
         /**
          * Change the meetings switches
-         * @description 0.15.2120. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8059. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setMeetingsFeaturesSettings"];
         post?: never;
@@ -3371,6 +3696,44 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/Users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SCIM 2.0 - one user (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). 404 `not_found` for an unknown id.
+         */
+        get: operations["scimGetUser"];
+        /**
+         * SCIM 2.0 - replace a user (bearer token, public)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Replaces the user whose `externalId`
+         *     is the id.
+         */
+        put: operations["scimReplaceUser"];
+        post?: never;
+        /**
+         * SCIM 2.0 - deactivate a user (bearer token, public; never deletes)
+         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Deactivates the user, never deletes.
+         *     404 `not_found` for an unknown id.
+         */
+        delete: operations["scimDeactivateUser"];
+        options?: never;
+        head?: never;
+        /**
+         * SCIM 2.0 PATCH of one provisioned user (deprovision or reactivate, migration 8109)
+         * @description The form Microsoft Entra ID sends: `Operations` with `replace` or `add` on `active`,
+         *     `displayName`, `userName` or `emails` (with or without a `path`). No session: the
+         *     `Authorization: Bearer` value is the configured SCIM secret, and the answer is 401 while
+         *     SCIM is off or the secret does not match. Setting `active` to false deprovisions the
+         *     account and revokes its live sessions. The other SCIM doors (POST/GET Users, GET/PUT/DELETE Users/{id}, GET Groups) are documented in this contract under their own entries (0.15.8109).
+         */
+        patch: operations["scimPatchUser"];
         trace?: never;
     };
     "/search": {
@@ -23980,13 +24343,13 @@ export interface components {
             reply_count?: number;
             unread: boolean;
             /**
-             * @description A direct thread or a channel (0.15.2110).
+             * @description A direct thread or a channel (0.15.8057).
              * @enum {string}
              */
             kind?: "direct" | "channel";
-            /** @description An archived channel is read only (0.15.2110). */
+            /** @description An archived channel is read only (0.15.8057). */
             archived?: boolean;
-            /** @description The members of the thread (0.15.2110). */
+            /** @description The members of the thread (0.15.8057). */
             member_count?: number;
             /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
             last_deleted?: boolean;
@@ -24077,7 +24440,7 @@ export interface components {
              * @enum {string}
              */
             recipient_id_display?: "employee_id" | "email";
-            /** @description 0.15.3902. Message and attachment retention period in days (default 365). Policy only: nothing is deleted automatically. */
+            /** @description 0.15.9860. Message and attachment retention period in days (default 365). Policy only: nothing is deleted automatically. */
             retention_days?: number;
         };
         MessagingFeaturesState: components["schemas"]["MessagingFeatures"] & {
@@ -24087,7 +24450,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
+        /** @description 0.15.8057 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
         ChannelFeatures: {
             enabled?: boolean;
             /** @description Including the creator. */
@@ -24107,7 +24470,7 @@ export interface components {
             version?: number;
             can_edit?: boolean;
         };
-        /** @description 0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
+        /** @description 0.15.8059 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
         MeetingFeatures: {
             enabled?: boolean;
             /** @description Join links (Zoom, Google Meet, Teams or other) on meetings. */
@@ -24181,7 +24544,7 @@ export interface components {
             has_minutes: boolean;
             version: number;
         };
-        /** @description 0.15.2121: one row of the site-level meetings list. `mine` = the caller organizes or attends it. */
+        /** @description 0.15.8063: one row of the site-level meetings list. `mine` = the caller organizes or attends it. */
         SiteMeetingSummary: {
             /** Format: uuid */
             id: string;
@@ -24197,7 +24560,7 @@ export interface components {
             minutes_at: string | null;
             mine: boolean;
         };
-        /** @description 0.15.2121: the site-level minutes read - the meeting header and the minutes, no participants or decisions. */
+        /** @description 0.15.8063: the site-level minutes read - the meeting header and the minutes, no participants or decisions. */
         SiteMeetingView: {
             /** Format: uuid */
             id: string;
@@ -24257,7 +24620,7 @@ export interface components {
             /** Format: date-time */
             cancelled_at: string | null;
         };
-        /** @description 0.15.2120 (M3; the M7 picker). One availability status. An expired `until` reads as available. */
+        /** @description 0.15.8059 (M3; the M7 picker). One availability status. An expired `until` reads as available. */
         PresenceEntry: {
             /** @enum {string} */
             status: "available" | "busy" | "away" | "dnd";
@@ -24288,13 +24651,13 @@ export interface components {
              */
             last_read_at?: string | null;
             /**
-             * @description A direct thread or a channel (0.15.2110).
+             * @description A direct thread or a channel (0.15.8057).
              * @enum {string}
              */
             kind?: "direct" | "channel";
-            /** @description An archived channel is read only (0.15.2110). */
+            /** @description An archived channel is read only (0.15.8057). */
             archived?: boolean;
-            /** @description I muted this thread (0.15.2110). */
+            /** @description I muted this thread (0.15.8057). */
             muted?: boolean;
         };
         AnnouncementAudience: {
@@ -35822,6 +36185,605 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getExternalIntegrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The integrations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveExternalIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    clear_secret?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listExternalSyncLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveExternalSyncLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity_type: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id: string;
+                    external_id: string;
+                    external_key?: string;
+                    /** @enum {string} */
+                    direction?: "two_way" | "inbound" | "outbound";
+                    local_version?: string;
+                    external_version?: string;
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pushExternalSyncLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "scim" | "esign" | "erp" | "jira" | "release";
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pushed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimListUsers: {
+        parameters: {
+            query?: {
+                filter?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The users. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimCreateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimListGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listEsignEnvelopes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The envelopes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    document_ref: string;
+                    record_register?: string;
+                    /** Format: uuid */
+                    record_id?: string;
+                    signers: {
+                        name: string;
+                        /** Format: email */
+                        email: string;
+                        role?: string;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendEsignEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                envelope_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    esignCallback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Signature"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    syncWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Signature"?: string;
+                "X-Delivery-Id"?: string;
+            };
+            path: {
+                kind: "erp" | "jira";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The releases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    version_label: string;
+                    /** @enum {string} */
+                    status?: "planned" | "in_progress" | "released" | "archived";
+                    target_date?: string;
+                    notes?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReleaseHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hub. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    version_label: string;
+                    /** @enum {string} */
+                    status?: "planned" | "in_progress" | "released" | "archived";
+                    target_date?: string;
+                    notes?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReleaseItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    item_type: "task" | "record" | "site" | "manual";
+                    item_ref: string;
+                    title?: string;
+                    /** @enum {string} */
+                    status?: "included" | "done" | "deferred" | "removed";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getMyNotificationPrefs: {
         parameters: {
             query?: never;
@@ -41300,6 +42262,163 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimGetUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    scimReplaceUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimDeactivateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deactivated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    scimPatchUser: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Bearer value of the configured SCIM secret. */
+                Authorization: string;
+            };
+            path: {
+                /** @description The SCIM user id (the external id the provider holds). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": {
+                    /**
+                     * @example [
+                     *       "urn:ietf:params:scim:api:messages:2.0:PatchOp"
+                     *     ]
+                     */
+                    schemas?: string[];
+                    Operations: {
+                        /** @example replace */
+                        op: string;
+                        /** @example active */
+                        path?: string;
+                        /** @description The new value; for `active` a boolean, for `emails` a list of `{ value, primary }`. */
+                        value?: unknown;
+                    }[];
+                };
+                "application/json": {
+                    Operations: {
+                        op: string;
+                        path?: string;
+                        value?: unknown;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The SCIM user after the patch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": {
+                        schemas?: string[];
+                        id?: string;
+                        externalId?: string;
+                        userName?: string;
+                        displayName?: string;
+                        active?: boolean;
+                        emails?: {
+                            value?: string;
+                            primary?: boolean;
+                        }[];
+                        meta?: {
+                            /** @example User */
+                            resourceType?: string;
+                            /** Format: date-time */
+                            created?: string;
+                            /** Format: date-time */
+                            lastModified?: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     globalSearch: {

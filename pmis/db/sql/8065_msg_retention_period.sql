@@ -1,10 +1,10 @@
--- 3902_msg_retention_period: GAP-7 of the MSG-1 umbrella (docs/plans/2026-12-02-msg1-integrated-communication.md),
--- stacked on M1 (2100_msg_open).
--- Mirror: db/sql/3902_msg_retention_period.sql (kept identical to prisma/migrations/3902_msg_retention_period/migration.sql).
+-- 8065_msg_retention_period: GAP-7 of the MSG-1 umbrella (docs/plans/2026-12-02-msg1-integrated-communication.md),
+-- stacked on M1 (8056_msg_open).
+-- Mirror: db/sql/8065_msg_retention_period.sql (kept identical to prisma/migrations/8065_msg_retention_period/migration.sql).
 --
 -- Chat attachments follow message retention; the retention period is stated and editable in Settings > Connect >
 -- Messaging (retention_days, default 365). Nothing is deleted automatically: the period is policy text and a stored
--- setting only (owner decision 2026-12-02: keep everything, no auto-delete). Additive: both functions keep their 2100
+-- setting only (owner decision 2026-12-02: keep everything, no auto-delete). Additive: both functions keep their 8056
 -- shape and gain the one key; CREATE OR REPLACE keeps the existing grants. No new table, permission key, role or grant.
 
 CREATE OR REPLACE FUNCTION messaging_features() RETURNS jsonb
@@ -71,7 +71,7 @@ BEGIN
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('messaging.features', '{"enabled": false}'::jsonb,
-    'M1 (2100): open internal messaging and its options. Changed only through admin_set_messaging_features.', now())
+    'M1 (8056): open internal messaging and its options. Changed only through admin_set_messaging_features.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'messaging.features' FOR UPDATE;
   cur := public.messaging_features_state();

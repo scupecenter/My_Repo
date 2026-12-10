@@ -163,6 +163,7 @@ REVOKE ALL ON mail_account_secrets, mail_accounts, mail_messages, mail_message_a
 REVOKE ALL ON email_in_drafts FROM sham_app, pmis_app;  -- 0901: inbound mail drafts only through the email_in_* definer doors (email_in_receive, email_in_drafts, email_in_draft_review, admin_set_email_in; owner sham_definer); RLS has no policy, so the table reads as empty to the app role
 REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules, vendor_sla_deductions, vendor_scorecards, document_version_reviews, document_review_stamps, incident_investigations, incident_capa_actions FROM sham_app, pmis_app;  -- 9120: GAP2-06..09 doors only through the advanced-ops definer functions (approval_quorum_vote, vendor_sla_rule_save, vendor_sla_assess, vendor_scorecard_generate, vendor_scorecards_json, document_review_compare, document_review_stamp, document_review_stamps_json, incident_investigation_save, incident_capa_save, incident_investigation_close, incident_safety_indicators_json; owner pmis_definer)
 
+REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named
@@ -185,9 +186,12 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM sham_app, pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 2100: only through msg_* functions
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 2110: only through msg_set_thread_pref
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 2120: only through presence_set
+REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+
+-- branch narrowing (kept from the branch on top of main, P-M1 dual form)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 8056: only through msg_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 8057: only through msg_set_thread_pref
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 8059: only through presence_set

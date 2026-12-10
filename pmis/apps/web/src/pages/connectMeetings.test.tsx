@@ -7,7 +7,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { Connect } from './Connect';
 import { MeetingsSettings } from './settings/MeetingsSettings';
 
-// M3 (0.15.2120): meetings in Connect. The mock module is OFF by default; a test turns it on through the real mock door.
+// M3 (0.15.8059): meetings in Connect. The mock module is OFF by default; a test turns it on through the real mock door.
 const meetingsOn = async (over: Record<string, unknown> = {}) => {
   await api.post('/__mock/step-up'); // the settings door asks for a recent step-up
   const put = await fetch(`${API_BASE}/settings/meetings-features`, {

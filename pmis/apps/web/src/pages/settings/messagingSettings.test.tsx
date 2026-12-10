@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings > Connect > Messaging, retention period (GAP-7, migration 3902, contract 0.15.3902): the period shows its default
+/** Settings > Connect > Messaging, retention period (GAP-7, migration 8065, contract 0.15.9860): the period shows its default
  * and an admin changes it; attachments follow it and nothing is deleted automatically. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/connect/messaging' });
 

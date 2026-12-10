@@ -15,7 +15,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
 /**
- * Connect > Meetings (M3 of the 2026-12-02 communication program; migration 2120, contract 0.15.2120). The module is off by default
+ * Connect > Meetings (M3 of the 2026-12-02 communication program; migration 8059, contract 0.15.8059). The module is off by default
  * (Settings > Connect > Meetings); while off, the tab stays hidden. A meeting has an optional site, a join link (Zoom, Google Meet,
  * Teams or other), participants with an RSVP, minutes and decisions that can be linked to an existing task.
  */
