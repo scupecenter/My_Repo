@@ -6,7 +6,7 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, GraduationCap, MessagesSquare, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -305,6 +305,12 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <QuickCreate me={me.data} allowed={allowed} />
+          {allowed.has('messages') && (
+            <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>
+              <MessagesSquare size={16} />
+              {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
+            </Link>
+          )}
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>

@@ -1,0 +1,26 @@
+import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { Auth } from '../auth/decorators';
+import type { AuthContext } from '../auth/auth.types';
+import { etagHeader } from '../common/etag';
+import { MessagesService } from './messages.service';
+
+/** Settings > Messaging (M1, 8056): the open-messaging switch and every option of it. */
+@Controller()
+export class MessagingSettingsController {
+  constructor(private readonly messages: MessagesService) {}
+
+  @Get('settings/messaging-features')
+  async messagingSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.settingsState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/messaging-features')
+  async setMessagingSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.setSettings(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+}
