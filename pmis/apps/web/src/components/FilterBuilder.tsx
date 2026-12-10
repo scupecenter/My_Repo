@@ -1,3 +1,4 @@
+import { IconSegmented } from '@/components/IconSegmented';
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -113,10 +114,7 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
   }
   if (f.type === 'bool') {
     return (
-      <select className="input w-28" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? true)} onChange={(e) => onChange(e.target.value === 'true')}>
-        <option value="true">{t('filterBuilder.yes')}</option>
-        <option value="false">{t('filterBuilder.no')}</option>
-      </select>
+      <IconSegmented label={aria} testid={`${id}-value`} value={String(c.value ?? true)} onChange={(v) => onChange(v === 'true')} items={[{ id: 'true', label: t('filterBuilder.yes'), testid: `${id}-value-true` }, { id: 'false', label: t('filterBuilder.no'), testid: `${id}-value-false` }]} />
     );
   }
   if (op === 'in_last_days' || op === 'in_next_days') {

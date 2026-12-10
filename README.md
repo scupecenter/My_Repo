@@ -1,6 +1,6 @@
-# Sham PMIS
+# Telecom Site Delivery Workspace
 
-A full-stack workspace for managing telecom site delivery — towers, telecom equipment, and civil works — covering the complete lifecycle of a site from acquisition and design through construction, integration, acceptance, and handover.
+A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
 
 ## Overview
 
@@ -12,8 +12,8 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 The system models the standard telecom site-delivery pipeline:
 
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Design** — RF design and detailed design deliverables.
+- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Civil works (CW)** — foundations, towers, shelters, and site construction.
 - **Telecom equipment (TE)** — installation, integration, and on-air readiness.
 - **Power and utilities** — utility coordination and power-on evidence.
@@ -58,7 +58,6 @@ The system models the standard telecom site-delivery pipeline:
 - **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
-- **Layout switcher as icons**: the view modes of a screen (List, Board, Calendar, Map) are icon buttons with tooltips beside the Layout button; modes beyond the set limit are listed under More views. Style and limit are set in Settings > Screens > Interface. Display only. Plan `pmis/docs/plans/2026-11-29-layout-switch.md`.
 - **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
