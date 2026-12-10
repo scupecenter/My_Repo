@@ -18611,7 +18611,6 @@ export interface paths {
         trace?: never;
     };
     "/voip/module": {
-    "/settings/advanced-ops": {
         parameters: {
             query?: never;
             header?: never;
@@ -18623,10 +18622,114 @@ export interface paths {
          * @description 0.15.2210 (migration 2210). The `voip.module` setting: whether click-to-call and the call log are on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
          */
         get: operations["getVoipModule"];
+        /**
          * Switch the Calls section on or off (System Admin)
          * @description 0.15.2210 (migration 2210). Flips the `voip.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+         */
         put: operations["setVoipModule"];
-        /** The advanced operations setting (GAP2-06..09, 9120) */
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voip/cdr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The CDR webhook state (never the token itself)
+         * @description 0.15.2210 (migration 2210). The `voip.cdr` setting: whether the PBX import is on and whether a token is set (`token_set`; the token itself is never returned), with `version` (the If-Match of changes). System Admin only.
+         */
+        get: operations["getCdrSettings"];
+        /**
+         * Switch the CDR webhook on or off (System Admin)
+         * @description 0.15.2210 (migration 2210). Flips the `voip.cdr` setting; turning it on needs a token first (422 otherwise). A reason of at least 3 characters is required, the change is audited, and the call needs `If-Match` and a step-up. Off by default.
+         */
+        put: operations["setCdrSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voip/cdr/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate the CDR webhook token (shown once)
+         * @description 0.15.2210 (migration 2210). Generates a new bearer token for the PBX webhook. The answer carries the plaintext `token` once; the database keeps only its SHA-256 hex. A reason of at least 3 characters and a step-up are required; the change is audited.
+         */
+        post: operations["regenCdrToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voip/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call log (own rows; a System Admin sees all)
+         * @description 0.15.2210 (migration 2210). The stored call rows, newest first; `site_id`, `register_key` and `record_id` narrow the list, `limit` caps it (1-500, default 100). Answers 409 `voip_off` while the section is off; the caller needs the `calls.log` key.
+         */
+        get: operations["getCallLogs"];
+        put?: never;
+        /**
+         * Log a call by hand
+         * @description 0.15.2210 (migration 2210). Adds one manual row to the caller's call log (source `manual`), optionally linked to a site or a register record (both `register_key` and `record_id` together). Audited as `call_log_add`.
+         */
+        post: operations["addCallLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/cdr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PBX CDR import (public, bearer token)
+         * @description 0.15.2210 (migration 2210). The one public door: the PBX posts its bearer token and up to 1000 rows. Inert while the webhook is off (409 `cdr_off`, the default); a wrong token is 401. Each row is `direction` (in/out), `number`, `at`, `duration_sec`, `outcome` and an optional `external_id`, `user_id`, `site_id`, `register_key`/`record_id` and `note`; a row with an `(source, external_id)` pair already stored is counted as a duplicate, not written. Any invalid row refuses the whole post (422 with `errors[]` per row). Every import is audited as `cdr_import`.
+         */
+        post: operations["importCdr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/advanced-ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
          * The advanced operations setting (GAP2-06..09, 9120)
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
@@ -18643,7 +18746,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/voip/cdr": {
     "/approval-quorum/policies": {
         parameters: {
             query?: never;
@@ -18651,14 +18753,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The CDR webhook state (never the token itself)
-         * @description 0.15.2210 (migration 2210). The `voip.cdr` setting: whether the PBX import is on and whether a token is set (`token_set`; the token itself is never returned), with `version` (the If-Match of changes). System Admin only.
-         */
-        get: operations["getCdrSettings"];
-         * Switch the CDR webhook on or off (System Admin)
-         * @description 0.15.2210 (migration 2210). Flips the `voip.cdr` setting; turning it on needs a token first (422 otherwise). A reason of at least 3 characters is required, the change is audited, and the call needs `If-Match` and a step-up. Off by default.
-        put: operations["setCdrSettings"];
         get?: never;
         put?: never;
         /**
@@ -18679,7 +18773,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Evaluate approval quorum state (GAP2-06) */
         get?: never;
         put?: never;
         /**
@@ -18687,8 +18780,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["evaluateApprovalQuorum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/approval-quorum/votes": {
-        /** Cast an append-only approval quorum vote (GAP2-06) */
         parameters: {
             query?: never;
             header?: never;
@@ -18702,8 +18800,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["castApprovalQuorumVote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vendor-sla/rules": {
-        /** Save a contractor/vendor SLA rule (GAP2-07) */
         parameters: {
             query?: never;
             header?: never;
@@ -18717,8 +18820,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["saveVendorSlaRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vendor-sla/assess": {
-        /** Assess vendor SLA penalties/deductions (GAP2-07) */
         parameters: {
             query?: never;
             header?: never;
@@ -18732,8 +18840,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["assessVendorSla"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vendor-sla/scorecards/generate": {
-        /** Generate a periodic vendor scorecard (GAP2-07) */
         parameters: {
             query?: never;
             header?: never;
@@ -18747,8 +18860,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["generateVendorScorecard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vendor-sla/scorecards": {
-        /** List vendor scorecards (GAP2-07) */
         parameters: {
             query?: never;
             header?: never;
@@ -18760,6 +18878,7 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         get: operations["listVendorScorecards"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -18767,7 +18886,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/voip/cdr/token": {
     "/document-review/compare": {
         parameters: {
             query?: never;
@@ -18789,7 +18907,6 @@ export interface paths {
         trace?: never;
     };
     "/document-review/stamps": {
-        /** Add a multi-reviewer document stamp (GAP2-08) */
         parameters: {
             query?: never;
             header?: never;
@@ -18803,8 +18920,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["stampDocumentReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/document-review/files/{file_id}/stamps": {
-        /** List document review stamps for a file (GAP2-08) */
         parameters: {
             query?: never;
             header?: never;
@@ -18816,9 +18938,15 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         get: operations["listDocumentReviewStamps"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/incident-investigations": {
-        /** Save a structured incident investigation (GAP2-09) */
         parameters: {
             query?: never;
             header?: never;
@@ -18832,8 +18960,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["saveIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/incident-investigations/capa": {
-        /** Save an incident CAPA action (GAP2-09) */
         parameters: {
             query?: never;
             header?: never;
@@ -18847,8 +18980,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["saveIncidentCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/incident-investigations/close": {
-        /** Close an incident investigation (GAP2-09) */
         parameters: {
             query?: never;
             header?: never;
@@ -18862,8 +19000,13 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         post: operations["closeIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/incident-investigations/indicators": {
-        /** Incident safety indicators (GAP2-09) */
         parameters: {
             query?: never;
             header?: never;
@@ -18875,25 +19018,66 @@ export interface paths {
          * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
          */
         get: operations["getIncidentSafetyIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
          * The Mail section switch of the company
          * @description 0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
          */
         get: operations["getMailModule"];
+        /**
          * Switch the Mail section on or off (System Admin)
          * @description 0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+         */
         put: operations["setMailModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
          * The caller's own mailbox (null when none is connected)
          * @description 0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
+         */
         get: operations["getMailAccount"];
+        /**
          * Connect or replace the caller's mailbox
          * @description 0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+         */
         put: operations["connectMailAccount"];
+        post?: never;
+        /**
          * Disconnect the caller's mailbox
          * @description 0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+         */
         delete: operations["disconnectMailAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/sync": {
         parameters: {
             query?: never;
@@ -18904,12 +19088,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Regenerate the CDR webhook token (shown once)
-         * @description 0.15.2210 (migration 2210). Generates a new bearer token for the PBX webhook. The answer carries the plaintext `token` once; the database keeps only its SHA-256 hex. A reason of at least 3 characters and a step-up are required; the change is audited.
-         */
-        post: operations["regenCdrToken"];
          * Fetch new mail from the provider now (on demand)
          * @description 0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
+         */
         post: operations["syncMailAccount"];
         delete?: never;
         options?: never;
@@ -18917,7 +19098,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/voip/calls": {
     "/mailbox/messages": {
         parameters: {
             query?: never;
@@ -18926,18 +19106,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The call log (own rows; a System Admin sees all)
-         * @description 0.15.2210 (migration 2210). The stored call rows, newest first; `site_id`, `register_key` and `record_id` narrow the list, `limit` caps it (1-500, default 100). Answers 409 `voip_off` while the section is off; the caller needs the `calls.log` key.
-         */
-        get: operations["getCallLogs"];
-        put?: never;
-        /**
-         * Log a call by hand
-         * @description 0.15.2210 (migration 2210). Adds one manual row to the caller's call log (source `manual`), optionally linked to a site or a register record (both `register_key` and `record_id` together). Audited as `call_log_add`.
-        post: operations["addCallLog"];
          * The caller's stored mail (list, newest first)
          * @description 0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
+         */
         get: operations["getMailMessages"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -18945,7 +19118,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/integrations/cdr": {
     "/mailbox/messages/{id}": {
         parameters: {
             query?: never;
@@ -18976,12 +19148,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * PBX CDR import (public, bearer token)
-         * @description 0.15.2210 (migration 2210). The one public door: the PBX posts its bearer token and up to 1000 rows. Inert while the webhook is off (409 `cdr_off`, the default); a wrong token is 401. Each row is `direction` (in/out), `number`, `at`, `duration_sec`, `outcome` and an optional `external_id`, `user_id`, `site_id`, `register_key`/`record_id` and `note`; a row with an `(source, external_id)` pair already stored is counted as a duplicate, not written. Any invalid row refuses the whole post (422 with `errors[]` per row). Every import is audited as `cdr_import`.
-         */
-        post: operations["importCdr"];
          * Mark one message read or unread
          * @description 0.15.2200 (migration 2200). Sets `is_read` on one message of the caller.
+         */
         post: operations["markMailMessageRead"];
         delete?: never;
         options?: never;
@@ -19001,33 +19170,115 @@ export interface paths {
         /**
          * Send a message from the caller's mailbox
          * @description 0.15.2200 (migration 2200). Sends through the account's provider (graph sendMail, EWS SOAP, or SMTP for IMAP accounts). `mail_send_guard` applies the mail policy of 0364 first: a refused address never reaches the provider. Every send is audited as `mail_send` and written to the sync log.
+         */
         post: operations["sendMailMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/sync-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
          * The caller's own sync and send log
          * @description 0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
+         */
         get: operations["getMailSyncLog"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
          * The shared inboxes the caller belongs to (System Admin: all)
          * @description 0.15.2200 (migration 2200). The shared inboxes of the company with member lists and open item counts.
+         */
         get: operations["getMailSharedInboxes"];
+        /**
          * Create or update a shared inbox (System Admin)
          * @description 0.15.2200 (migration 2200). Saves one shared inbox with its members; a reason of at least 3 characters is required and the change is audited.
+         */
         put: operations["saveMailSharedInbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/shared/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
          * The queue items of one shared inbox
          * @description 0.15.2200 (migration 2200). The items of one shared inbox the caller belongs to; `state` (`open`, `claimed`, `done`) narrows the list.
+         */
         get: operations["getMailSharedItems"];
+        put?: never;
+        /**
          * Put one message into a shared inbox
          * @description 0.15.2200 (migration 2200). Adds an item to the queue of a shared inbox the caller belongs to (a message handed to the team). Answers the new item id.
+         */
         post: operations["postMailSharedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/shared/items/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
          * Claim one queue item
          * @description 0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
+         */
         post: operations["claimMailSharedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/shared/items/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
          * Close one queue item with a note
          * @description 0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
+         */
         post: operations["doneMailSharedItem"];
         delete?: never;
         options?: never;
@@ -19039,7 +19290,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        VoipModule: {
         MailModule: {
             enabled: boolean;
             version: number;
@@ -19048,65 +19298,14 @@ export interface components {
             /** Format: uuid */
             updated_by: string | null;
         };
-        VoipModuleInput: {
+        MailModuleInput: {
             enabled: boolean;
             reason: string;
         };
-        CdrSettings: {
-            token_set: boolean;
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            /** Format: uuid */
-            updated_by: string | null;
-        CdrSettingsInput: {
-        CallLog: {
-            id: string;
-            user_id: string | null;
-            /** @enum {string} */
-            direction: "in" | "out";
-            number: string;
-            at: string;
-            duration_sec: number;
-            outcome: "answered" | "missed" | "voicemail" | "busy" | "failed";
-            site_id: string | null;
-            register_key: string | null;
-            record_id: string | null;
-            note: string;
-            source: "manual" | "pbx";
-            created_at: string;
-        CallLogInput: {
-            at?: string;
-            duration_sec?: number;
-            outcome?: "answered" | "missed" | "voicemail" | "busy" | "failed";
-            site_id?: string;
-            register_key?: string;
-            record_id?: string;
-            note?: string;
-        CdrImportInput: {
-            /** @description The bearer token of the webhook (stored as a SHA-256 hex). */
-            token: string;
-            rows: {
-                /** @enum {string} */
-                direction: "in" | "out";
-                number: string;
-                /** Format: date-time */
-                at?: string;
-                duration_sec?: number;
-                outcome?: "answered" | "missed" | "voicemail" | "busy" | "failed";
-                external_id?: string;
-                /** Format: uuid */
-                user_id?: string;
-                site_id?: string;
-                register_key?: string;
-                record_id?: string;
-                note?: string;
-            }[];
-        CdrImportResult: {
-            imported: number;
-            duplicates: number;
-        MailModuleInput: {
         MailAccount: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
             provider: "graph" | "ews" | "imap";
             /** Format: email */
             email_address: string;
@@ -19114,59 +19313,120 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
+            /** @enum {string} */
             status: "pending" | "active" | "error" | "off";
             last_error: string | null;
+            /** Format: date-time */
             last_sync_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
         MailConnectInput: {
+            /** @enum {string} */
+            provider: "graph" | "ews" | "imap";
+            /** Format: email */
+            email_address: string;
+            display_name: string;
             /** @description Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`). */
+            config: {
+                [key: string]: unknown;
+            };
             /** @description Write-only; stored in the definer-only encrypted store. */
             secret: string;
             /** @description Optional separate SMTP password (IMAP), same encrypted envelope. */
             smtp_secret?: string;
+        };
         MailMessageRow: {
+            /** Format: uuid */
+            id: string;
             folder: string;
             subject: string;
             from_address: string;
             to_addresses: string[];
             cc_addresses: string[];
             snippet: string;
+            /** Format: date-time */
             received_at: string;
             is_read: boolean;
             has_attachments: boolean;
+        };
         MailAttachmentRef: {
+            /** Format: uuid */
+            id: string;
             filename: string;
             mime_type: string;
             size_bytes: number;
+        };
         MailMessage: components["schemas"]["MailMessageRow"] & {
             body_text: string;
             /** @description Sanitized with the Library allow-list (W5). */
             body_html: string | null;
             attachments: components["schemas"]["MailAttachmentRef"][];
+        };
         MailSendInput: {
+            /** Format: email */
             to: string;
+            subject: string;
+            body_text: string;
+        };
         MailSyncResult: {
             stored: number;
+            /** @enum {string} */
             status: "ok" | "error";
+        };
         MailSyncLogRow: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
             kind: "connect" | "sync" | "send";
+            /** @enum {string} */
+            status: "ok" | "error";
             detail: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         MailSharedInbox: {
+            /** Format: uuid */
+            id: string;
             name: string;
+            /** Format: email */
             address: string;
             members: string[];
             open_count: number;
+        };
         MailSharedInboxInput: {
             /**
              * Format: uuid
              * @description Null creates a new inbox.
              */
             id: string | null;
+            name: string;
+            /** Format: email */
+            address: string;
+            members: string[];
+            reason: string;
+        };
         MailSharedItem: {
+            /** Format: uuid */
+            id: string;
+            subject: string;
+            from_address: string;
+            body_text: string;
+            /** Format: date-time */
+            received_at: string;
+            /** @enum {string} */
             state: "open" | "claimed" | "done";
+            /** Format: uuid */
             claimed_by: string | null;
+            /** Format: date-time */
             claimed_at: string | null;
+            note: string;
+        };
         MailSharedPostInput: {
+            subject: string;
             from: string;
+            body_text: string;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -20567,9 +20827,97 @@ export interface components {
             /** @description 0.12.0. With `scope_scenario_conflict`: the tasks where the scenario and the scope flags disagree. */
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
+        VoipModule: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        VoipModuleInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        CdrSettings: {
+            enabled: boolean;
+            token_set: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        CdrSettingsInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        CallLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string | null;
+            /** @enum {string} */
+            direction: "in" | "out";
+            number: string;
+            /** Format: date-time */
+            at: string;
+            duration_sec: number;
+            /** @enum {string} */
+            outcome: "answered" | "missed" | "voicemail" | "busy" | "failed";
+            /** Format: uuid */
+            site_id: string | null;
+            register_key: string | null;
+            record_id: string | null;
+            note: string;
+            /** @enum {string} */
+            source: "manual" | "pbx";
+            /** Format: date-time */
+            created_at: string;
+        };
+        CallLogInput: {
+            /** @enum {string} */
+            direction: "in" | "out";
+            number: string;
+            /** Format: date-time */
+            at?: string;
+            duration_sec?: number;
+            /** @enum {string} */
+            outcome?: "answered" | "missed" | "voicemail" | "busy" | "failed";
+            /** Format: uuid */
+            site_id?: string;
+            register_key?: string;
+            record_id?: string;
+            note?: string;
+        };
+        CdrImportInput: {
+            /** @description The bearer token of the webhook (stored as a SHA-256 hex). */
+            token: string;
+            rows: {
+                /** @enum {string} */
+                direction: "in" | "out";
+                number: string;
+                /** Format: date-time */
+                at?: string;
+                duration_sec?: number;
+                /** @enum {string} */
+                outcome?: "answered" | "missed" | "voicemail" | "busy" | "failed";
+                external_id?: string;
+                /** Format: uuid */
+                user_id?: string;
+                /** Format: uuid */
+                site_id?: string;
+                register_key?: string;
+                record_id?: string;
+                note?: string;
+            }[];
+        };
+        CdrImportResult: {
+            imported: number;
+            duplicates: number;
+        };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "voip_off" | "cdr_off";
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "voip_off" | "cdr_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -68225,7 +68573,6 @@ export interface operations {
         };
     };
     getVoipModule: {
-    getAdvancedOpsSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -68241,9 +68588,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoipModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setVoipModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoipModuleInput"];
+            };
+        };
+        responses: {
+            /** @description The new switch state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoipModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCdrSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCdrSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdrSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The new webhook state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    regenCdrToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The webhook state plus the one-time plaintext token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrSettings"] & {
+                        token: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCallLogs: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                register_key?: string;
+                record_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLog"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    addCallLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallLogInput"];
+            };
+        };
+        responses: {
+            /** @description The new row. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    importCdr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdrImportInput"];
+            };
+        };
+        responses: {
+            /** @description The import outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrImportResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAdvancedOpsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description OK. */
+            200: {
+                headers: {
                     ETag: components["headers"]["ETag"];
-                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": {
                         config?: {
                             [key: string]: unknown;
@@ -68260,21 +68826,18 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    setVoipModule: {
+    setAdvancedOpsSettings: {
         parameters: {
             query?: never;
             header: {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
             };
-    setAdvancedOpsSettings: {
-            header: { "If-Match": components["parameters"]["IfMatch"] };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VoipModuleInput"];
                 "application/json": {
                     config?: {
                         [key: string]: unknown;
@@ -68286,17 +68849,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new switch state. */
+            /** @description OK. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VoipModule"];
-                "application/json": { config?: { [key: string]: unknown }; reason?: string; [key: string]: unknown };
-            /** @description OK. */
-                    ETag: components["headers"]["ETag"];
-                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
                     "application/json": {
                         config?: {
                             [key: string]: unknown;
@@ -68316,7 +68875,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getCdrSettings: {
     saveApprovalQuorumPolicy: {
         parameters: {
             query?: never;
@@ -68324,9 +68882,6 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
-        responses: {
-            /** @description The webhook state. */
         requestBody: {
             content: {
                 "application/json": {
@@ -68334,13 +68889,13 @@ export interface operations {
                 };
             };
         };
+        responses: {
             /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -68349,6 +68904,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
     };
     evaluateApprovalQuorum: {
         parameters: {
@@ -68356,9 +68912,6 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: never;
-    castApprovalQuorumVote: {
-    saveVendorSlaRule: {
-    assessVendorSla: {
         };
         requestBody: {
             content: {
@@ -68478,47 +69031,26 @@ export interface operations {
         };
     };
     generateVendorScorecard: {
-    listVendorScorecards: {
-            query?: { party_id?: string; period?: string };
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CdrSettings"];
-                    "application/json": { [key: string]: unknown };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setCdrSettings: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CdrSettingsInput"];
                 "application/json": {
                     [key: string]: unknown;
                 };
             };
         };
         responses: {
-            /** @description The new webhook state. */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CdrSettings"];
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -68526,9 +69058,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     listVendorScorecards: {
@@ -68558,7 +69088,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    regenCdrToken: {
     compareDocumentVersions: {
         parameters: {
             query?: never;
@@ -68569,24 +69098,17 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    reason: string;
                     [key: string]: unknown;
                 };
             };
         };
         responses: {
-            /** @description The webhook state plus the one-time plaintext token. */
-                "application/json": { [key: string]: unknown };
             /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CdrSettings"] & {
-                        token: string;
-                    };
-                    "application/json": { [key: string]: unknown };
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -68597,15 +69119,8 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getCallLogs: {
-        parameters: {
-            query?: {
-                site_id?: string;
-                register_key?: string;
-                record_id?: string;
-                limit?: number;
-            };
     stampDocumentReview: {
+        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -68613,7 +69128,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
                 "application/json": {
                     [key: string]: unknown;
                 };
@@ -68626,7 +69140,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -68635,10 +69148,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
     };
     listDocumentReviewStamps: {
-            path: { file_id: string };
-        requestBody?: never;
         parameters: {
             query?: never;
             header?: never;
@@ -68663,11 +69175,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
     saveIncidentInvestigation: {
-    saveIncidentCapa: {
-    closeIncidentInvestigation: {
-    getIncidentSafetyIndicators: {
-            query?: { from?: string; to?: string };
         parameters: {
             query?: never;
             header?: never;
@@ -68772,15 +69282,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The rows. */
             /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CallLog"][];
-                    "application/json": { [key: string]: unknown };
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -68788,35 +69295,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    addCallLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CallLogInput"];
-            };
-        responses: {
-            /** @description The new row. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CallLog"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-    importCdr: {
-                "application/json": components["schemas"]["CdrImportInput"];
-            /** @description The import outcome. */
-            200: {
-                    "application/json": components["schemas"]["CdrImportResult"];
         };
     };
     getMailModule: {
