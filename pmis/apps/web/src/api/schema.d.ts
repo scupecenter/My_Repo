@@ -3403,6 +3403,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/sla-e2e": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The end-to-end CW evaluation of the site (D40)
+         * @description 0.15.5080. Needs `sites` view in the site's region. `code` is null (and `applies` false) for a site with no CW or a tower with no RT / GF value. `elapsed_wd` is null while the start date is missing; it runs to today until the CW PAC is approved (`complete` false).
+         */
+        get: operations["getSiteSlaE2e"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/change-proposals": {
         parameters: {
             query?: never;
@@ -7060,6 +7082,30 @@ export interface paths {
          * @description 0.12.0. System Admin, or a delegation of `task_definitions` edit for all regions. Old rules are retired, never deleted. A new rule reaches the tasks of a site only when its applicability is applied (`POST /sites/{site_id}/applicability/apply`).
          */
         put: operations["setScenarioRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sla-e2e-bounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40)
+         * @description 0.15.5080. Needs `admin.settings` view. Working days, the same for every site. The bound never includes a B-5 (STA / ST) share, with or without an analysis.
+         */
+        get: operations["getSlaE2eBounds"];
+        /**
+         * Save the three end-to-end CW bounds (step-up, reason, If-Match, audited)
+         * @description 0.15.5080. System Admin, or a delegation of `task_definitions` edit for all regions. The three codes are sent together; the new bounds apply to every site at once.
+         */
+        put: operations["setSlaE2eBounds"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11728,7 +11774,7 @@ export interface paths {
         /**
          * Switch the site-complexity weighting on or off (reason, If-Match, audited)
          * @description 0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
-         *     on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+         *     on `/enabled`; `out_of_range` on `/min_coefficient` (0.05 to 1) and `/max_coefficient` (1 to 20, 0.15.9371). One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
          */
         put: operations["setSiteComplexityWeighting"];
         post?: never;
@@ -17185,7 +17231,7 @@ export interface paths {
          * The sites of the dashboard map (OV-12, SC-10; 0.14.5)
          * @description 0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
          *     One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
-         *     from a bundled outline of Libya; nothing is fetched from outside the internal server (no map tiles).
+         *     from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
          *     **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
          *     are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
          *     `cancelled` (the map hides them unless the status filter asks for them). No custom field, no landlord or contact data is returned. Not audited (a read, like `GET /dashboard`).
@@ -20097,11 +20143,17 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
         };
-        /** @description The fields of a form template (the multipart upload of `POST /library/form-templates` sends them as text, with the HTML as the file). */
+        /** @description The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text). */
         LibraryFormTemplateInput: {
+            /**
+             * Format: binary
+             * @description The HTML template (.html, UTF-8, 3 MB at most).
+             */
+            file: string;
+            reason: string;
             code: string;
             name_en: string;
-            name_ar?: string | null;
+            name_ar?: string;
             /** @description The Document Library type the form produces. */
             doc_code: string;
             /** @description The task that triggers the document: it is due when this task opens. */
@@ -20113,11 +20165,8 @@ export interface components {
              * @enum {string}
              */
             numbering_reset: "never" | "yearly";
-            html: string;
-            /** @description Extra placeholders `fields.<name>`: name to a data path such as `site.tower_owner`. */
-            bindings?: {
-                [key: string]: string;
-            };
+            /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
+            bindings?: string;
         };
         LibraryFormTemplate: {
             /** Format: uuid */
@@ -22303,6 +22352,10 @@ export interface components {
             capture_date?: string | null;
             /** @description A photo without an EXIF date: accepted and flagged for the reviewer. */
             unknown_capture_date?: boolean;
+            /** @description MB-02: the stamp of the in-app camera stored with the photo, plus burned_in. */
+            stamp?: {
+                [key: string]: unknown;
+            };
             /**
              * Format: uuid
              * @description The file that replaced this version; null for the current version (and for a withdrawn file).
@@ -23280,6 +23333,64 @@ export interface components {
             /** @description The Master value is kept for compatibility only and does not measure a real cycle (B-6, Q13). */
             inherited: boolean;
             note?: string | null;
+        };
+        SlaE2eBound: {
+            /** @enum {string} */
+            sla_code: "E2E-B1" | "E2E-B2" | "E2E-B3";
+            name_en: string;
+            from_to: string;
+            applies_when: string;
+            min_working_days: number;
+            max_working_days: number;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        /** @description 0.15.5080 (D40). The three fixed end-to-end CW bounds, in working days. */
+        SlaE2eBounds: {
+            version: number;
+            items: components["schemas"]["SlaE2eBound"][];
+        };
+        SlaE2eBoundsInput: {
+            reason: components["schemas"]["Reason"];
+            /** @description All three codes exactly once. Errors: `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`. */
+            items: {
+                /** @enum {string} */
+                sla_code: "E2E-B1" | "E2E-B2" | "E2E-B3";
+                min_working_days: number;
+                max_working_days: number;
+            }[];
+        };
+        /** @description 0.15.5080 (D40). The end-to-end CW evaluation of one site. */
+        SlaE2eSite: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * @description E2E-B1 for adaption only; E2E-B2 / E2E-B3 for a tower by the Master O value RT / GF; null when none applies.
+             * @enum {string|null}
+             */
+            code: "E2E-B1" | "E2E-B2" | "E2E-B3" | null;
+            applies: boolean;
+            /**
+             * Format: date
+             * @description The PR date (task B1) when the CW is outsourced, else the PO / WO date (task B2).
+             */
+            start_date: string | null;
+            /** @enum {string|null} */
+            start_source: "pr_date" | "po_wo_date" | null;
+            /**
+             * Format: date
+             * @description The CW PAC (task B13), once approved.
+             */
+            end_date: string | null;
+            complete: boolean;
+            /** @description Working days from the start (start day not counted) to the PAC, or to today while it is open. Null while the start date is missing. */
+            elapsed_wd: number | null;
+            min_working_days: number | null;
+            max_working_days: number | null;
+            /** @enum {string} */
+            colour: "none" | "green" | "amber" | "red";
+            /** @description Always false: no B-5 bound is added for a site with an analysis (D40). */
+            b5_bound_added: boolean;
         };
         ScenarioRule: {
             /** Format: uuid */
@@ -26597,7 +26708,7 @@ export interface components {
             next_year: number;
             /** @description Drives the empty-table banner. */
             next_year_table_empty: boolean;
-            /** @description 0.12.0 (Q4). True until the official Libyan calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed. */
+            /** @description 0.12.0 (Q4). True until the official national calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed. */
             official_calendar_pending?: boolean;
             /** @description 0.12.0 (D4b). Tentative dates count as holidays now; the affected due dates carry a "tentative date" badge. */
             tentative_counted?: boolean;
@@ -29411,11 +29522,11 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
             /** @enum {string} */
             group: "sessions" | "rows" | "exports" | "media";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch";
             default: number;
             min: number;
             max: number;
@@ -30433,9 +30544,17 @@ export interface components {
         SiteComplexityWeightingInput: {
             /** @description True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour. */
             enabled: boolean;
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). Left out on a save: the current bound stays. */
+            min_coefficient?: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). Left out on a save: the current bound stays. */
+            max_coefficient?: number;
         };
         /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
         SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). */
+            min_coefficient: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). */
+            max_coefficient: number;
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
@@ -31780,6 +31899,10 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            stamp?: {
+                [key: string]: unknown;
+            } | null;
             distance_m?: number | null;
             /** @description MB-03: inside the geofence, outside (flag for the reviewer), or null when the photo or the site has no point. */
             geofence_ok?: boolean | null;
@@ -41013,6 +41136,31 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteSlaE2e: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The evaluation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eSite"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     proposeSiteChange: {
         parameters: {
             query?: never;
@@ -41589,6 +41737,8 @@ export interface operations {
                      * @description Set to upload a new version of an existing file.
                      */
                     replaces_file_group_id?: string;
+                    /** @description MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload). */
+                    stamp?: string;
                 };
             };
         };
@@ -41675,6 +41825,8 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /** @description MB-02: JSON of the photo stamp, stored with the photo and drawn on the image. */
+                    stamp?: string;
                     /** Format: uuid */
                     site_id: string;
                     region_id: number;
@@ -41766,6 +41918,8 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /** @description MB-02: JSON of the photo stamp, stored with the photo and drawn on the image. */
+                    stamp?: string;
                     /** Format: uuid */
                     site_id: string;
                     /** Format: uuid */
@@ -47780,6 +47934,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScenarioRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSlaE2eBounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bounds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eBounds"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSlaE2eBounds: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaE2eBoundsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaE2eBounds"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -61465,30 +61675,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description The HTML template (.html, UTF-8, 3 MB at most).
-                     */
-                    file: string;
-                    reason: string;
-                    code: string;
-                    name_en: string;
-                    name_ar?: string;
-                    /** @description The Document Library type the form produces. */
-                    doc_code: string;
-                    /** @description The task that triggers the document: it is due when this task opens. */
-                    trigger_task_code: string;
-                    /** @example SSR-{YYYY}-{SEQ:4} */
-                    numbering_pattern: string;
-                    /**
-                     * @default yearly
-                     * @enum {string}
-                     */
-                    numbering_reset?: "never" | "yearly";
-                    /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
-                    bindings?: string;
-                };
+                "multipart/form-data": components["schemas"]["LibraryFormTemplateInput"];
             };
         };
         responses: {
@@ -63856,6 +64043,8 @@ export interface operations {
                     device_lat?: number;
                     device_lon?: number;
                     in_app_camera?: boolean;
+                    /** @description MB-02: JSON of the photo stamp (site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task). Stored with the photo and drawn on the bottom of the image. */
+                    stamp?: string;
                 };
             };
         };
