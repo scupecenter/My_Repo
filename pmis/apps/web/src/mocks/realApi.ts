@@ -626,6 +626,28 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/schedules/run-now'],
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
+  // Contract 0.15.5069 (migration 1843; apps/api: common/masked-fields): the masking list the AI context and the BI feed share.
+  ['get', '/settings/masked-fields'],
+  ['put', '/settings/masked-fields'],
+  // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed settings, dictionary, datasets and OData.
+  ['get', '/settings/bi-feed'],
+  ['put', '/settings/bi-feed'],
+  ['get', '/bi/dictionary'],
+  ['get', '/bi/datasets'],
+  ['get', '/bi/datasets/:key'],
+  ['get', '/bi/odata'],
+  ['get', '/bi/odata/:set'],
+  ['get', '/bi/odata/:set/$count'],
+  // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
+  ['get', '/settings/ai'],
+  ['put', '/settings/ai'],
+  ['put', '/settings/ai/key'],
+  ['get', '/settings/ai/calls'],
+  ['post', '/ai/draft-text'],
+  ['post', '/ai/search'],
+  ['post', '/ai/data-quality'],
+  ['post', '/ai/doc-reading'],
+  ['post', '/ai/summarize'],
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
@@ -1225,6 +1247,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // BI OData feed (apps/api: bi/odata): the service document, an entity set and its count.
+  ['get', '/bi/odata'],
+  ['get', '/bi/odata/:x'],
+  ['get', '/bi/odata/:x/$count'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

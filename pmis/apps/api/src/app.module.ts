@@ -379,6 +379,14 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { MaskedFieldsController } from './common/masked-fields.controller';
+import { MaskedFieldsService } from './common/masked-fields.service';
+import { AiController } from './ai/ai.controller';
+import { AiFeaturesController } from './ai/ai-features.controller';
+import { AiReaderController } from './ai/ai-reader.controller';
+import { AiService } from './ai/ai.service';
+import { AiFeaturesService } from './ai/ai-features.service';
+import { AiReaderService } from './ai/ai-reader.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -469,6 +477,8 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
+      MaskedFieldsController, // 1843 (own line)
+      AiController, AiFeaturesController, AiReaderController,
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -561,6 +571,8 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
+      MaskedFieldsService, // 1843 (own line)
+      AiService, AiFeaturesService, AiReaderService,
     ],
   })
   class AppModule {}
