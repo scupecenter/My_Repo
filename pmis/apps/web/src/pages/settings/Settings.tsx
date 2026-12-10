@@ -23,7 +23,6 @@ import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
-import { ReportContactsSettings } from './ReportContactsSettings';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { OutboundSettings } from './OutboundSettings';
@@ -108,7 +107,6 @@ import { MediaGeoSettingsCard } from './MediaGeoSettings';
 import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
-import { AutomationHealth } from './AutomationHealth';
 import { DataHubSettings } from './DataHubSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
 import { TimeTrackingSettings } from './TimeTrackingSettings';
@@ -147,8 +145,6 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
-  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'automation', adminOnly: true }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
@@ -369,7 +365,7 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="outbound" element={<OutboundSettings />} />
@@ -439,7 +435,6 @@ export function SettingsRoutes() {
           <Route path="structure" element={<StructureByTemplate />} />
           <Route path="start" element={<StartChecklist />} />
           <Route path="quality" element={<DataQualityScreen />} />
-          <Route path="automation" element={<AutomationHealth />} />
           <Route path="reset" element={<DataReset />} />
           <Route path="health" element={<SystemHealth />} />
           <Route path="training" element={<TrainingModeSettings />} />
