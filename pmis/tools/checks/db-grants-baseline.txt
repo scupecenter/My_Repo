@@ -253,3 +253,4 @@ revoke_single_role:1629_intake_staging:fb5269c8
 revoke_single_role:3822_warehouse_lots:1728128a
 revoke_single_role:4245_goals_record_pages:3ce577c1
 revoke_single_role:9152_settings_inheritance:009dac4e
+revoke_single_role:9178_rls_ext_integrations:05d0c22b
