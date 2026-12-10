@@ -7,12 +7,14 @@ For the person who runs the server. Nobody deploys without the owner's permissio
 | Task | Document |
 |---|---|
 | Update a server, recover from a failed migration | [`deploy-and-migrations.md`](deploy-and-migrations.md) |
+| Check the merge queue in batches | [`merge-batching.md`](merge-batching.md) |
 | Protect files, backups, restore drill, key rotation | [`../../infra/RUNBOOK.md`](../../infra/RUNBOOK.md), [`../../infra/restore-drill.md`](../../infra/restore-drill.md), [`key-rotation.md`](key-rotation.md) |
 | Install a new server | [`../../tools/install/README.md`](../../tools/install/README.md) |
 | HTTPS headers on the proxy | [`https-headers.md`](https-headers.md) |
 | Reset project data (the contract and the steps) | [`data-reset.md`](data-reset.md) |
 | Move the Site Master to production | [`site-master-migration.md`](site-master-migration.md) |
 | Repository settings (branch rules, checks) | [`repo-settings.md`](repo-settings.md) |
+| Keep the repository copy on the cloud drive current | [`repo-backup-copy.md`](repo-backup-copy.md) |
 | CI and the security checks | [`../../infra/README.md`](../../infra/README.md) |
 | Licenses of shipped packages | [`licenses.md`](licenses.md) |
 | Load test (100 users, 1000 sites) | [`load-test.md`](load-test.md) |

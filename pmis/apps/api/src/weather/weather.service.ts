@@ -8,6 +8,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
+import { gated } from "../jobs/job-gate";
 import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, type Provider, type WeatherDay } from "./weather.providers";
 import { weatherConfigPutSchema, weatherForecastQuerySchema } from "./weather.schema";
 
@@ -16,7 +17,7 @@ const TIMEOUT_MS = 10_000;
 const PER_RUN = 50;
 const GAP_MS = 200;
 /** MET Norway asks every client to name itself. No contact data of a person goes in. */
-const USER_AGENT = "GSDN-Workspace-weather-overlay/1.0 (site planning; non-personal)";
+const USER_AGENT = "Sham-PMIS-weather-overlay/1.0 (site planning; non-personal)";
 
 interface ConfigJson {
   enabled: boolean;
@@ -55,7 +56,7 @@ export class WeatherService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.refresh(), EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, "weather_refresh", () => this.refresh()), EVERY_MS);
     this.timer.unref();
   }
 
