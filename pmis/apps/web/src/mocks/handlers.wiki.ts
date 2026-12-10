@@ -65,7 +65,6 @@ function check(b: Record<string, unknown>, rows: Row[], selfId: string | null) {
   const text = textOf(blocks);
   if (text.length > wikiCfg.max_body) return { err: bad('/body', 'too_long') };
   const sites = Array.isArray(b.site_ids) ? [...new Set(b.site_ids as string[])] : [];
-  if (sites.length > 200) return { err: bad('/site_ids') };
   if (sites.some((s) => !siteRef(s))) return { err: problem(404, 'not_found', 'The site does not exist.') };
   const parent = typeof b.parent_id === 'string' ? b.parent_id : null;
   if (parent) {
