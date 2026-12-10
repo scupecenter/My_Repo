@@ -292,7 +292,8 @@ export class MeetingsService {
   }
 
   async presenceOf(auth: AuthContext, userIds: string[]): Promise<PresenceMap> {
-    const ids = userIds.filter((x) => uuidSchema.safeParse(x).success).slice(0, 200);
+    // 8072: no silent slice - an over-wide read reaches the door and refuses 422.
+    const ids = userIds.filter((x) => uuidSchema.safeParse(x).success);
     if (!ids.length) return {};
     const rows = await this.db.tx.$queryRaw<{ r: PresenceMap }[]>(Prisma.sql`SELECT presence_of(${ids}::uuid[]) AS r`);
     return rows[0]?.r ?? {};

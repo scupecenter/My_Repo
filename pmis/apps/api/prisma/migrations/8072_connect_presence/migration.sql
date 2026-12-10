@@ -185,19 +185,21 @@ BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.connect_presence_open() THEN RETURN '{}'::jsonb; END IF;
   IF coalesce(array_length(p_users, 1), 0) > 200 THEN
-    RAISE EXCEPTION 'presence reads at most 200 users' USING ERRCODE = 'check_violation'; END IF;
+    RAISE EXCEPTION 'presence reads at most 200 users' USING ERRCODE = 'invalid_parameter_value'; END IF;
   f := public.connect_presence();
   thr := greatest((f ->> 'away_after_minutes')::int * 60, (f ->> 'offline_grace_seconds')::int);
+  -- last_active_at is ABSENT (not null) while show_last_seen is off: the key marks the organization's choice.
   RETURN (SELECT coalesce(jsonb_object_agg(u.id::text, jsonb_build_object(
            'status', CASE WHEN p.status IN ('busy','dnd') AND (p.until IS NULL OR p.until > now()) THEN p.status
                           WHEN p.last_active_at IS NOT NULL AND p.last_active_at > now() - make_interval(secs => thr) THEN 'available'
                           ELSE 'away' END,
-           'message', CASE WHEN p.message IS NOT NULL AND (p.until IS NULL OR p.until > now()) THEN p.message END,
-           'last_active_at', CASE WHEN (f ->> 'show_last_seen')::boolean THEN p.last_active_at END)), '{}'::jsonb)
+           'message', CASE WHEN p.message IS NOT NULL AND (p.until IS NULL OR p.until > now()) THEN p.message END)
+           || CASE WHEN (f ->> 'show_last_seen')::boolean THEN jsonb_build_object('last_active_at', p.last_active_at) ELSE '{}'::jsonb END), '{}'::jsonb)
   FROM unnest(coalesce(p_users, ARRAY[]::uuid[])) u(id)
   JOIN public.users usr ON usr.id = u.id
   LEFT JOIN public.user_presence p ON p.user_id = u.id
-  WHERE coalesce(NULLIF(usr.ui_prefs -> 'connect' ->> 'presence_visibility', ''), f ->> 'default_visibility') <> 'nobody');
+  -- My own row always reads (my menu and my dot are mine); `nobody` hides me from OTHERS.
+  WHERE u.id = public.app_actor() OR coalesce(NULLIF(usr.ui_prefs -> 'connect' ->> 'presence_visibility', ''), f ->> 'default_visibility') <> 'nobody');
 END $$;
 
 -- 4. The personal override: ui_prefs gains the key `connect` next to `sidebar` (0242 shape): ui_connect_check validates it,
