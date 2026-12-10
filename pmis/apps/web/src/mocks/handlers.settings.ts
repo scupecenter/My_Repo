@@ -3057,7 +3057,8 @@ export const settingsHandlers = [
     if (b.enabled !== undefined && typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
     if (b.max_ciphertext_chars !== undefined && !int(b.max_ciphertext_chars, 64, 16384)) errs.push({ path: '/max_ciphertext_chars', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    const { reason: _reason, ...rest } = b;
+    const rest = { ...b };
+    delete rest.reason;
     Object.assign(SALC(), rest, { version: SALC().version + 1 }); save();
     return HttpResponse.json(SALC(), tag(SALC().version));
   }),
