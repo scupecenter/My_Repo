@@ -30,13 +30,13 @@ function printArgs(dir: string, src: string, out: string, noSandbox: string[]): 
 }
 
 /** Prints a one-line page with the binary; true only when a PDF comes out. */
-function probeBinary(bin: string): boolean {
+function probeBinary(bin: string, noSandbox: string[]): boolean {
   const dir = mkdtempSync(join(tmpdir(), 'pmis-pdfprobe-'));
   try {
     const src = join(dir, 'in.html');
     const out = join(dir, 'out.pdf');
     writeFileSync(src, '<!doctype html><html><body>probe</body></html>', 'utf8');
-    const r = spawnSync(bin, printArgs(dir, src, out, pdfChromiumNoSandbox() ? ['--no-sandbox'] : []), { timeout: PROBE_TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir }, stdio: 'ignore' });
+    const r = spawnSync(bin, printArgs(dir, src, out, noSandbox), { timeout: PROBE_TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir }, stdio: 'ignore' });
     if (r.error || r.status !== 0) return false;
     try { return readFileSync(out).subarray(0, 4).toString() === '%PDF'; } catch { return false; }
   } catch {
@@ -57,7 +57,6 @@ export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"
  * only an explicit PDF_CHROMIUM_NO_SANDBOX=1 turns it off (for a host that runs the API as root, where Chromium
  * refuses to start sandboxed), and that choice is logged as a warning on the first render.
  */
-
 /** True only for the explicit opt-in value '1'; unset, '0' and every other value keep the sandbox on. */
 export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_CHROMIUM_NO_SANDBOX === '1';
 
@@ -76,7 +75,7 @@ export class PdfService {
     const found = own ? (existsSync(own) ? own : null) : (CANDIDATES.find((p) => existsSync(p)) ?? null);
     if (!found) return null;
     let ok = probed.get(found);
-    if (ok === undefined) { ok = probeBinary(found); probed.set(found, ok); }
+    if (ok === undefined) { ok = probeBinary(found, this.noSandboxArgs()); probed.set(found, ok); }
     return ok ? found : null;
   }
 
@@ -102,6 +101,36 @@ export class PdfService {
       });
       const buf = await readFile(out).catch(() => null);
       if (!buf || buf.subarray(0, 4).toString() !== '%PDF') throw new ProblemException(502, 'internal_error', { detail: 'The PDF engine could not render this report.' });
+      return buf;
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      this.release();
+    }
+  }
+
+  /** A PNG picture of the same page (the report sheet), made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
+  async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
+    const bin = this.binary();
+    if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
+    await this.slot();
+    const dir = await mkdtemp(join(tmpdir(), 'pmis-png-'));
+    try {
+      const src = join(dir, 'in.html');
+      const out = join(dir, 'out.png');
+      await writeFile(src, this.wrap(html, { ...opts, footer: false }), 'utf8');
+      const h = Math.min(8000, Math.max(600, Math.round(opts.height ?? 1200)));
+      const args = [
+        '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
+        '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--run-all-compositor-stages-before-draw',
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
+      ];
+      await new Promise<void>((resolve, reject) => {
+        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+      }).catch(() => {
+        throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
+      });
+      const buf = await readFile(out).catch(() => null);
+      if (!buf || buf.subarray(1, 4).toString() !== 'PNG') throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
       return buf;
     } finally {
       await rm(dir, { recursive: true, force: true });

@@ -1055,10 +1055,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/exports/master'],
   ['get', '/exports/master'],
   ['get', '/exports/master/:id/download'],
-  // Contract 0.15.598: Report Center library, run and PDF.
+  // Contract 0.15.598: Report Center library and run.
   ['get', '/reports/library'],
   ['post', '/reports/:key/run'],
   ['post', '/reports/:key/pdf'],
+  ['post', '/reports/:key/xlsx'],
+  ['post', '/reports/:key/docx'],
+  ['post', '/reports/:key/png'],
   // Contract 0.15.8401: send by email and the delivery log.
   ['post', '/reports/:key/send'],
   ['get', '/reports/deliveries'],
@@ -1067,6 +1070,16 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/schedules'],
   ['put', '/reports/schedules'],
   ['delete', '/reports/schedules/:id'],
+  ['get', '/reports/designs'],
+  ['put', '/reports/designs'],
+  ['delete', '/reports/designs/:id'],
+  // Report Center public share (apps/api: reports/report-shares.controller.ts): share a report by link; the public token read needs no auth.
+  ['get', '/settings/reports/public-share'],
+  ['put', '/settings/reports/public-share'],
+  ['get', '/reports/shares'],
+  ['delete', '/reports/shares/:id'],
+  ['post', '/reports/:key/share'],
+  ['get', '/public/reports/:token'],
   // Contract 0.15.8403: settings.
   ['get', '/settings/reports'],
   ['put', '/settings/reports'],

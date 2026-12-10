@@ -8,7 +8,9 @@ import { downloadHeaders } from '../documents/naming';
 import type { AuthContext } from '../auth/auth.types';
 import { PdfService } from '../pdf/pdf.service';
 import { ExportAction } from '../security/export-lock';
-import { reportHtml } from './report-html';
+import { reportHtml, reportWordDoc } from './report-html';
+import { reportXlsx } from './report-xlsx';
+import { ReportDesignsService } from './report-designs.service';
 import { ReportSchedulesService } from './report-schedules.service';
 import { ReportsService, type UploadedBlob } from './reports.service';
 
@@ -17,7 +19,7 @@ const fileUpload = () => FileInterceptor('file', { storage: memoryStorage(), lim
 /** Report Center (contract 0.15.598): the ready report library and a run. Reads only, through the register screens' own read path. */
 @Controller()
 export class ReportsController {
-  constructor(private readonly svc: ReportsService, private readonly pdf: PdfService, private readonly schedules: ReportSchedulesService) {}
+  constructor(private readonly svc: ReportsService, private readonly pdf: PdfService, private readonly schedules: ReportSchedulesService, private readonly designs: ReportDesignsService) {}
 
   /** Settings > Reports: logo, header, formats per role, row limit, hidden reports, log retention (a reason and If-Match to change; audited). */
   @Get('settings/reports')
@@ -69,6 +71,23 @@ export class ReportsController {
   @HttpCode(204)
   async removeSchedule(@Param('id') id: string): Promise<void> {
     await this.schedules.remove(id);
+  }
+
+  /** Saved designs of a report (R3): the caller's own and the shared ones of other people. Options only, no figures. */
+  @Get('reports/designs')
+  listDesigns(@Query('report_key') key?: string) {
+    return this.designs.list(key);
+  }
+
+  @Put('reports/designs')
+  saveDesign(@Body() body: unknown) {
+    return this.designs.save(body);
+  }
+
+  @Delete('reports/designs/:id')
+  @HttpCode(204)
+  async removeDesign(@Param('id') id: string): Promise<void> {
+    await this.designs.remove(id);
   }
 
   @Get('reports/deliveries')
@@ -124,6 +143,7 @@ export class ReportsController {
 
   @HttpCode(200)
   @Post('reports/:key/run')
+  @HttpCode(200)
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.run(auth, key, body);
   }
@@ -132,11 +152,48 @@ export class ReportsController {
   @ExportAction()
   @HttpCode(200)
   @Post('reports/:key/pdf')
+  @HttpCode(200)
   async pdfOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
     const buf = await this.pdf.renderHtml(reportHtml(run, await this.svc.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
     downloadHeaders(res, { name: `${run.key}-${run.as_of.slice(0, 10)}.pdf`, contentType: 'application/pdf' });
+    return new StreamableFile(buf);
+  }
+  /** The report as an Excel workbook (rows sheet and groups sheet). Follows the csv format setting. A file out of the system, so the export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/xlsx')
+  async xlsxOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    await this.svc.requireFormat('csv');
+    const run = await this.svc.run(auth, key, body);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.xlsx"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(await reportXlsx(run));
+  }
+
+  /** The report as a Word document. Follows the pdf format setting. Export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/docx')
+  async docOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    await this.svc.requireFormat('pdf');
+    const run = await this.svc.run(auth, key, body);
+    res.setHeader('Content-Type', 'application/msword');
+    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.doc"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(Buffer.from(reportWordDoc(run, await this.svc.logoDataUri(run)), 'utf8'));
+  }
+
+  /** The report as a PNG picture made by the PDF engine. Follows the pdf format setting. Export lock applies. */
+  @ExportAction()
+  @Post('reports/:key/png')
+  async pngOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    await this.svc.requireFormat('pdf');
+    const run = await this.svc.run(auth, key, body);
+    const buf = await this.pdf.renderPng(reportHtml(run, await this.svc.logoDataUri(run)), { title: run.title_en, height: 600 + run.rows.length * 22 });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Disposition', `attachment; filename="${run.key}-${run.as_of.slice(0, 10)}.png"`);
+    res.setHeader('Cache-Control', 'no-store');
     return new StreamableFile(buf);
   }
 }

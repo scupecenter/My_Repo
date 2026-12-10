@@ -12,8 +12,11 @@ import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
+import { joinRuns, joinSchema } from './report-join';
+import { applyCanvas, applyLayout, layoutShape } from './report-layout';
+import { sortRunRows } from './report-sort';
+import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 import { reportHtml } from './report-html';
-import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
 export const MAX_ROWS = 5000;
@@ -38,6 +41,11 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  /** Sort the rows by one column of the report (0.15.1742). */
+  sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+  sort_dir: z.enum(['asc', 'desc']).optional(),
+  join: joinSchema.optional(),
+  ...layoutShape,
 };
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
@@ -62,15 +70,21 @@ export interface UploadedBlob { originalname: string; buffer: Buffer; size: numb
 interface ContactFile { filename: string; buffer: Buffer; source: 'generated' | 'upload' }
 interface CompanyContactsCfg { enabled: boolean; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; file_types: Record<string, string>; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
-type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
+type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date'; width?: 'narrow' | 'normal' | 'wide' };
 type Item = Record<string, unknown>;
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
+  /** The register the rows come from, so a row opens its record (drill-down); null when the rows are not register records. */
+  register?: string | null;
   params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
   columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
+  /** Cells painted by the colour rules of the run (R4): row index into `rows`, column code, colour. Absent when no rule matched or none was given. */
+  /** The full column list when a canvas hides or reorders columns (R3), so the page can offer the ones left out. */
+  available_columns?: Col[];
+  cell_colours?: { row: number; column: string; colour: 'red' | 'amber' | 'green' }[];
   brand: { logo: boolean; header_en: string; header_ar: string };
 }
 
@@ -138,7 +152,7 @@ export class ReportsService {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const { reason, ...config } = parse(configBody, raw);
-    const unknown = config.hidden.filter((k) => !reportByKey(k));
+    const unknown = config.hidden.filter((k) => !reportByKey(k) && !isSourceKey(k));
     if (unknown.length) throw problems.validation(unknown.map((k) => ({ path: '/hidden', code: 'unknown_report', message: `Not a ready report: ${k.slice(0, 40)}.` })));
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_config(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int)`);
     return this.getConfig();
@@ -158,6 +172,14 @@ export class ReportsService {
       const { register: _register, source: _source, ...pub } = r;
       void _register; void _source;
       items.push(pub);
+    }
+    const taken = new Set(REPORTS.filter((r) => !r.source).map((r) => r.register));
+    for (const d of await this.sourceDefs()) {
+      if (cfg.hidden.includes(d.key) || taken.has(d.register)) continue;
+      const mod = d.module;
+      const regs = await this.access.regions(mod, 'view');
+      if (regs !== null && regs.length === 0) continue;
+      items.push({ key: d.key, group: 'sources', title_en: d.title_en, title_ar: d.title_ar, group_by: d.group_by, default_view: 'table' });
     }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
     return { groups, items };
@@ -347,7 +369,30 @@ export class ReportsService {
   }
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
-    const def = reportByKey(key);
+    const p = parse(runBody, raw ?? {});
+    let base = await this.runBase(auth, key, raw);
+    if (p.join) base = await this.joinRun(auth, key, base, p);
+    const out = applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
+    // m076 (0.15.1742): the sort applies last, so a joined (r_) or calculated column can be sorted on too; groups, totals and the chart do not depend on the row order
+    const sorted = sortRunRows(out, p.sort_by, p.sort_dir);
+    if (!sorted) throw problems.validation([{ path: '/sort_by', code: 'invalid', message: 'The report has no such column.' }]);
+    return sorted;
+  }
+
+  /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
+  private async joinRun(auth: AuthContext, key: string, left: ReportRun, p: z.infer<typeof runBody>): Promise<ReportRun> {
+    const j = p.join!;
+    const ld = await this.defOf(key);
+    const rd = await this.defOf(j.source);
+    if (!ld || !rd || ld.source || rd.source || j.source === key) throw problems.validation([{ path: '/join/source', code: 'invalid', message: 'Pick another source that is a register (not the ranking).' }]);
+    const right = await this.runBase(auth, j.source, { ...(p.region_id !== undefined ? { region_id: p.region_id } : {}), ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}) });
+    const out = joinRuns(left, right, j, (await this.configJson()).config.row_limit);
+    if (!out) throw problems.validation([{ path: '/join', code: 'invalid', message: 'A key column is not in its source.' }]);
+    return out;
+  }
+
+  private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
+    const def = await this.defOf(key);
     const cfg = (await this.configJson()).config;
     if (!def || cfg.hidden.includes(key)) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
@@ -366,6 +411,8 @@ export class ReportsService {
         const day = created.slice(0, 10);
         if (p.from && day && day < p.from) continue;
         if (p.to && day && day > p.to) continue;
+        // m076: the company option of the Report Center narrows the run to the records that name the company (record column external_party_id)
+        if (p.company_id && String(it.external_party_id ?? '') !== p.company_id) continue;
         if (it.state === 'voided') continue;
         if (rows.length >= cfg.row_limit) { truncated = true; break; }
         rows.push(this.flat(it, created, columns));
@@ -388,7 +435,7 @@ export class ReportsService {
     }
     const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', register: def.register,
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
       brand: { logo: cfg.logo, header_en: cfg.header_en, header_ar: cfg.header_ar },
       columns, rows, truncated, groups: list, totals,
@@ -457,8 +504,30 @@ export class ReportsService {
       else out[c.code] = data[c.code] ?? null;
     }
     out.record_type = it.record_type ?? null;
+    out.external_party_id = it.external_party_id ?? null;
     out.id = it.id ?? it.entity_id ?? null;
     return out;
+  }
+
+  /** The source definitions (R2): every enabled, active register with a view module, as a report keyed src_<register>. Grants are applied by the caller (library) or by the list service (run). */
+  private async sourceDefs(only?: string): Promise<(ReportDef & { module: string })[]> {
+    const rows = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
+      SELECT register_key, name_en, name_ar, module_key FROM register_definitions
+      WHERE is_active AND enabled AND kind = 'register' ${only ? Prisma.sql`AND register_key = ${only}` : Prisma.empty} ORDER BY sort_order, register_key`);
+    return rows.map((r) => ({ key: `${SOURCE_PREFIX}${r.register_key}`, register: r.register_key, module: r.module_key, group: 'sources' as const, title_en: r.name_en, title_ar: r.name_ar ?? r.name_en, group_by: 'state' as const, default_view: 'table' as const }));
+  }
+
+  /** A ready report of the catalogue, or a data source report (src_<register>) when that register is enabled; undefined otherwise. */
+  async defOf(key: string): Promise<ReportDef | undefined> {
+    const ready = reportByKey(key);
+    if (ready) return ready;
+    const reg = sourceRegisterOf(key);
+    if (!reg) return undefined;
+    const d = (await this.sourceDefs(reg))[0];
+    if (!d) return undefined;
+    const { module: _m, ...def } = d;
+    void _m;
+    return def;
   }
 
   private async moduleOf(keys: string[]): Promise<Map<string, string>> {
