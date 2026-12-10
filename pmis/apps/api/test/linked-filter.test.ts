@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../src/generated/prisma/client';
 import { describe, expect, it } from 'vitest';
 import { compileFilter, OPERATORS, parseFilterTree, type FilterCatalog } from '../src/views/filter-compiler';
 
