@@ -584,6 +584,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_pallets, wh_pallet_scans | Pallet codes and receive scans of a receipt (migration 3550); they go with the warehouse movements. |
+| warehouse_item_variants, wh_line_packs | Item variant aliases and the packs and pallets of a receipt line (migration 3250); the packs go with the warehouse movement lines, the variants stay with the item master. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
