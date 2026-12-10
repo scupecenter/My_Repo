@@ -473,7 +473,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/reports', 'GET /reports/schedules', 'PUT /reports/schedules', 'DELETE /reports/schedules/:id',
       'GET /reports/designs', 'PUT /reports/designs', 'DELETE /reports/designs/:id', 'GET /reports/deliveries',
       'GET /reports/deliveries/:id/snapshot',
-'GET /exports/schedules', 'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp',
+      'GET /exports/schedules', 'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp',
       'POST /settings/dlp/versions', 'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
       'GET /mailbox/module', 'PUT /mailbox/module', 'GET /mailbox/account', 'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync', 'GET /mailbox/messages', 'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read', 'POST /mailbox/send', 'GET /mailbox/sync-log', 'GET /mailbox/shared', 'PUT /mailbox/shared', 'GET /mailbox/shared/:id/items', 'POST /mailbox/shared/:id/items', 'POST /mailbox/shared/items/:id/claim', 'POST /mailbox/shared/items/:id/done',
       'GET /settings/idle-task-alert', 'PUT /settings/idle-task-alert', 'GET /settings/expiry-radar', 'PUT /settings/expiry-radar', 'GET /settings/notification-policy/catalogue',

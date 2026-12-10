@@ -119,6 +119,7 @@ export class PdfService {
     if (!this.warnedNoSandbox) {
       this.warnedNoSandbox = true;
       this.logger.warn(PDF_NO_SANDBOX_WARNING);
+    }
     return ['--no-sandbox'];
   }
 
