@@ -31,7 +31,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true, doc_reading: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
   const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
   site = rows[0]!;
@@ -114,5 +114,20 @@ describe('POST /ai/data-quality', () => {
     expect(noRight.status).toBe(403);
     const badScope = await aiUser.api.call('post', '/ai/data-quality', { scope: 'tasks' });
     expect(badScope.status).toBe(400);
+  });
+});
+
+describe('POST /ai/doc-reading', () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString('base64');
+  it('sends the image to the model as a data-URL part and cites the upload; the door and the validation hold', async () => {
+    const r = await aiUser.api.call('post', '/ai/doc-reading', { filename: 'note.png', mime: 'image/png', content_base64: PNG, instruction: 'fields only' });
+    expect(r.status).toBe(200);
+    const b = r.body as { text: string; sources: { entity: string; display: string }[] };
+    expect(b.text).toBe('generated draft');
+    expect(b.sources).toEqual([{ entity: 'upload', id: 'note.png', display: 'note.png' }]);
+    const badMime = await aiUser.api.call('post', '/ai/doc-reading', { filename: 'x.gif', mime: 'image/gif', content_base64: PNG });
+    expect(badMime.status).toBe(400);
+    const noRight = await viewer.api.call('post', '/ai/doc-reading', { filename: 'note.png', mime: 'image/png', content_base64: PNG });
+    expect(noRight.status).toBe(403);
   });
 });

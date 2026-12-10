@@ -26,6 +26,18 @@ const searchBody = z.object({ question: z.string().trim().min(1).max(500) }).str
 
 const dataQualityBody = z.object({ scope: z.literal("sites") }).strict();
 
+const DOC_MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
+/** 10 MB decoded; base64 carries about 4/3 of that. */
+const DOC_MAX_BYTES = 10 * 1024 * 1024;
+const docBody = z
+  .object({
+    filename: z.string().trim().min(1).max(200),
+    mime: z.enum(DOC_MIMES),
+    content_base64: z.string().min(8).max(14_000_000),
+    instruction: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
 /** The closed filter a question may map to; anything outside it never reaches SQL. */
 const filterSchema = z
   .object({
@@ -204,6 +216,24 @@ export class AiFeaturesService {
     ].join("\n");
     const r = await this.ai.runFeature("data_quality", prompt);
     return { id: r.id, text: r.text, sources };
+  }
+
+  /**
+   * POST /ai/doc-reading: reads one uploaded photo or scanned note with a vision-capable model and extracts its fields
+   * as key: value lines. The image never leaves the network unless the external provider is allowed; it is not stored
+   * (only its byte count lands in the audit row). The upload itself is the source.
+   */
+  async docReading(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
+    const b = parse(docBody, body);
+    const decoded = Buffer.from(b.content_base64, "base64");
+    if (decoded.length < 8 || decoded.length > DOC_MAX_BYTES) throw problems.badRequest("The file is empty or over 10 MB.");
+    const prompt = [
+      "Read the attached image (a delivery note, form or label) and extract its fields, one `key: value` per line. Use only what is visible; write `unclear` for anything unreadable.",
+      `File name: ${b.filename}`,
+      b.instruction ? `Instruction: ${b.instruction}` : "",
+    ].filter(Boolean).join("\n");
+    const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }]);
+    return { id: r.id, text: r.text, sources: [{ entity: "upload", id: b.filename, display: b.filename }] };
   }
 
   /** One site row as the caller (RLS); a hidden or missing site is a 404. */
