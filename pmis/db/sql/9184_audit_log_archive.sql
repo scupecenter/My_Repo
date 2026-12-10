@@ -42,7 +42,9 @@ DROP TRIGGER IF EXISTS audit_field_changes_archive_no_truncate ON audit_field_ch
 CREATE TRIGGER audit_field_changes_archive_no_truncate BEFORE TRUNCATE ON audit_field_changes_archive FOR EACH STATEMENT EXECUTE FUNCTION log_block_mutation();
 
 ALTER TABLE audit_log_archive ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_log_archive FORCE ROW LEVEL SECURITY;
 ALTER TABLE audit_field_changes_archive ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_field_changes_archive FORCE ROW LEVEL SECURITY;
 
 -- 2. A chain entry may outlive its live row
 ALTER TABLE audit_log_chain DROP CONSTRAINT IF EXISTS audit_log_chain_audit_id_fkey;
