@@ -6121,6 +6121,14 @@
     "change_title": "Change: {{rule}}"
   },
   "links": {
+    "health_title": "Link health",
+    "health_hint": "For each declared link: records with a link, links that point to nothing, and records with no link yet. Open a record to fix it; nothing is changed here.",
+    "health_orphans": "{{n}} broken",
+    "health_empty": "{{n}} with no link",
+    "health_ok": "Healthy",
+    "health_fix": "Open record",
+    "health_failed": "The link health could not be loaded.",
+    "health_rows": "{{with}} of {{rows}} records have a link",
     "empty": "No register links",
     "empty_hint": "Links between registers appear here once they are defined.",
     "title": "Register links",
