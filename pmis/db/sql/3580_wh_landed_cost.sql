@@ -62,6 +62,9 @@ DO $$ BEGIN
     GRANT SELECT ON wh_shipment_costs TO pmis_app;
   END IF;
 END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE format('REVOKE ALL ON %I FROM sham_app', 'wh_shipment_costs'); END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION wh_landed_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -92,6 +95,7 @@ CREATE OR REPLACE FUNCTION wh_landed_apply(p_shipment uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.wh_landed_cfg(); m text := cfg ->> 'method'; total numeric; wsum numeric; n int;
 BEGIN
+  -- grant-gate: internal helper, called only by admin_save_wh_shipment_costs and admin_recompute_wh_landed_costs (PERFORM) after those doors' actor and right checks; not granted to pmis_app.
   SELECT coalesce(sum(amount), 0) INTO total FROM public.wh_shipment_costs WHERE shipment_entity_id = p_shipment;
   CREATE TEMP TABLE IF NOT EXISTS _wh_landed (line_id uuid PRIMARY KEY, qty numeric, price numeric, w numeric) ON COMMIT DROP;
   DELETE FROM _wh_landed;
