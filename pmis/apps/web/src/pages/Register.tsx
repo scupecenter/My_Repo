@@ -138,7 +138,7 @@ import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
-const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "pvr", "pvc", "pvm"] as const;
+const LAYOUT_KEYS = ["layout", "board_by", "lane", "calf", "chx", "chm", "chk", "tl", "tlp", "pvr", "pvc", "pvm"] as const;
 type RegisterView = RecordFilters & {
   advanced?: FilterTree;
   layout?: string;
@@ -149,6 +149,7 @@ type RegisterView = RecordFilters & {
   chm?: string;
   chk?: string;
   tl?: string;
+  tlp?: string;
   pvr?: string;
   pvc?: string;
   pvm?: string;
@@ -882,6 +883,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 pvm: layout === "pivot" ? (sp.get("pvm") ?? "") : "",
                 calf: layout === "calendar" ? (sp.get("calf") ?? "") : "",
                 tl: layout === "timeline" ? (sp.get("tl") ?? "") : "",
+                tlp: layout === "timeline" ? (sp.get("tlp") ?? "") : "",
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
@@ -1612,7 +1614,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   const key = registerKey ?? params.key ?? "";
   const defs = useRegisterDefs();
   if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
+  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (
@@ -1637,7 +1639,7 @@ export function RegisterRecordPage() {
   const { key = "", id = "" } = useParams();
   const defs = useRegisterDefs();
   if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
+  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (
