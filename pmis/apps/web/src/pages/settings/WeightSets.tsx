@@ -23,6 +23,7 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
+import { LoadingSkeleton } from '@/components/States';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -78,7 +79,7 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
       error={prev.isError ? errText(prev.error, t) : null}
     >
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div className="space-y-2 text-sm">
