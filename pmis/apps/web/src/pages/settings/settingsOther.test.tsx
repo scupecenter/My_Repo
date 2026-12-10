@@ -8,7 +8,7 @@ import { SettingsRoutes } from './Settings';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 
-/** Settings editable-values audit (migrations 9436 + 9780): Settings > Data > Other settings. Twelve cards, one audited door each. */
+/** Settings editable-values audit (migrations 9436 + 9782): Settings > Data > Other settings. Twelve cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead', 'akeys'];
@@ -49,7 +49,7 @@ describe('settings other (editable-values audit)', () => {
     await u.type(screen.getByTestId('other-dialog-reason'), 'Tasks belong to sites');
     await u.click(screen.getByTestId('other-dialog-submit'));
     await waitFor(async () => expect((await api.get<{ audit_entity_modules: Record<string, string> }>('/settings/gap-settings')).audit_entity_modules).toEqual({ task: 'sites' }));
-    // SET-KEYS-5 (migration 9780): the field-change ignore keys card saves the same way
+    // SET-KEYS-5 (migration 9782): the field-change ignore keys card saves the same way
     const keys = screen.getByTestId('other-akeys-items');
     await u.clear(keys);
     await u.type(keys, 'version\netag');

@@ -1,4 +1,4 @@
--- 9780_settings_gap_ignore_keys (SET-KEYS-5): logs.field_changes.ignore_keys gains an editor. This migration adds the audited door
+-- 9782_settings_gap_ignore_keys (SET-KEYS-5): logs.field_changes.ignore_keys gains an editor. This migration adds the audited door
 --   admin_set_field_changes_ignore_keys (admin.settings edit for all regions and a reason; the API adds a step-up, like the
 --   audit-visibility keys of migration 9436) and guards the key against direct writes. The key holds the field names the field-change
 --   trigger never logs (technical keys; a * matches any characters, migration 0044). invitations.expiry_hours is NOT here: the
@@ -48,4 +48,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_gap_ignore_keys_applied', 'workflow', NULL,
         jsonb_build_object('settings_gap_ignore_keys', 'audited door and guarded key for logs.field_changes.ignore_keys (SET-KEYS-5)'),
-        'Settings editable-values audit: an editor for the field-change ignore keys (migration 9780).');
+        'Settings editable-values audit: an editor for the field-change ignore keys (migration 9782).');

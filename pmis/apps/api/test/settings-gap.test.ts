@@ -89,7 +89,7 @@ describe("settings gap editors (migration 9436)", () => {
     expect(okTrip.body.trip_settings.version).toBe(before.trip_settings.version + 1);
   });
 
-  it("SET-KEYS-5 (migration 9780): the field-change ignore keys editor: step-up, audited door, guarded key", async () => {
+  it("SET-KEYS-5 (migration 9782): the field-change ignore keys editor: step-up, audited door, guarded key", async () => {
     const admin = await plainAdmin(app, db);
     const seeded = await admin.api.call("get", "/settings/gap-settings");
     expect(seeded.body.field_changes_ignore_keys).toEqual(["version", "version_no", "updated_at", "created_at", "changed_at", "etag", "hash", "prev_hash", "*_hash", "via", "batch_id", "batch_row_id", "level_round", "path_frozen"]);

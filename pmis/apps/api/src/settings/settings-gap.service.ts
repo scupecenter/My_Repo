@@ -28,7 +28,7 @@ export interface GapSettingsValues {
  * dashboard.exclude_overrides. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
  * are edited by the System values screen, not duplicated here. Read needs `admin.settings` view, edit needs
  * `admin.settings` edit for all regions plus a reason; every write goes through the audited door of migration 9436 (closed body, audit row
- * `settings_gap_update`). logs.field_changes.ignore_keys (SET-KEYS-5, migration 9780) is edited here with a step-up, like the audit-visibility
+ * `settings_gap_update`). logs.field_changes.ignore_keys (SET-KEYS-5, migration 9782) is edited here with a step-up, like the audit-visibility
  * keys. The other security-classified keys of the audit (invitations.expiry_hours and the log/sign-in/MFA keys) stay code-only.
  */
 @Injectable()
@@ -197,7 +197,7 @@ export class SettingsGapService {
     return this.get();
   }
 
-  /** SET-KEYS-5 (migration 9780): the keys the field change log never writes. Security-classified, so a step-up on top of admin.settings edit. */
+  /** SET-KEYS-5 (migration 9782): the keys the field change log never writes. Security-classified, so a step-up on top of admin.settings edit. */
   async setFieldChangesIgnoreKeys(auth: AuthContext, raw: unknown): Promise<GapSettingsValues> {
     await this.access.requireAdmin('admin.settings', 'edit');
     await this.stepUp.require(auth);
