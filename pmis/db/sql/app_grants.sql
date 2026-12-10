@@ -99,6 +99,7 @@ BEGIN
                           'is_active', 'merged_into_site_id', 'merged_at', 'merged_by');  -- 0935/9342 (#3463): the merge state changes only through admin_merge_sites (owner sham_definer)
   EXECUTE format('GRANT UPDATE (%s) ON sites TO sham_app', cols);
 END $$;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_record_refs FROM sham_app, pmis_app;  -- 3954: the comment record references are written only through the comment doors (owner pmis_definer); the app role only reads them
 REVOKE ALL ON import_batch_jobs FROM sham_app, pmis_app;  -- 0074 / 0075: the background runs of a big batch (New sites, register, stream, Master apply) only through imp_async_start, imp_async_step, imp_async_chunk_tasks, imp_async_pending, imp_async_abandon and imp_batch_job_json (owner sham_definer)
 REVOKE ALL ON import_uploads FROM sham_app, pmis_app;  -- 0083: the uploads staged in the background and their parsed rows only through imp_upload_start, imp_upload_step, imp_upload_pending, imp_upload_abandon, imp_upload_json, imp_uploads_running_json and mi_stage_start (owner sham_definer)
 REVOKE ALL ON mi_apply_jobs FROM sham_app, pmis_app;  -- 0086: the Master import applies run in the background only through mi_apply_run, mi_apply_step, mi_apply_pending, mi_apply_abandon and mi_run_applying_json (owner sham_definer)

@@ -34,6 +34,17 @@ export function mentionQuery(text: string): string | null {
   return m ? (m[1] as string) : null;
 }
 
+/** LNK-2: the unfinished `#query` (or `#site:query`) at the end of the text, to offer sites; null when there is none. */
+export function siteQuery(text: string): string | null {
+  const m = /(?:^|[\s(])#(?:site:)?([^\s#()]{0,30})$/.exec(text);
+  return m ? (m[1] as string) : null;
+}
+
+/** LNK-2: replaces the unfinished `#query` at the end of the text by `#site:<code> `, the token the server resolves. */
+export function insertSiteRef(text: string, code: string): string {
+  return text.replace(/(^|[\s(])#(?:site:)?[^\s#()]{0,30}$/, `$1#site:${code} `);
+}
+
 /** Replaces the unfinished `@query` at the end of the text by `@<employee id> `, the token the server also understands. */
 export function insertMention(text: string, employeeId: string): string {
   return text.replace(/(^|[\s(])@[^\s@()]{0,30}$/, `$1@${employeeId} `);

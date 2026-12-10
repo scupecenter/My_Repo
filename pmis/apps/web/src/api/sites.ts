@@ -30,6 +30,11 @@ export const useImportSites = (source: 'run' | 'batch', id: string, gapsOnly: bo
 export const regionChoice = (r: Region, ar: boolean, t: TFunction): [number, string] => [r.id, `${(ar && r.name_ar) || r.name_en} (${t('regions.sites_count', { count: r.site_count ?? 0 })})`];
 export const useRegions = () => useQuery({ queryKey: ['regions'], staleTime: Infinity, queryFn: () => api.get<{ items: Region[] }>('/regions').then((r) => r.items) });
 
+/** LNK-2: the sites that match what is typed after `#` in the comment box (two letters at least), the sites the viewer can see. */
+export const useSitePicker = (q: string, enabled = true) =>
+  useQuery({ queryKey: ['site-picker', q.trim()], enabled: enabled && q.trim().length >= 2,
+    queryFn: () => api.get<CountedPage<SiteListItem>>('/sites', { query: { q: q.trim(), limit: 6 } }).then((r) => r.items) });
+
 /** `stream` set = `GET /sites?stream=X` (each site's status in that stream only; sites where it does not apply are left out by the server). */
 export const useSites = (f: SiteFilters, enabled = true) =>
   useInfiniteQuery({
