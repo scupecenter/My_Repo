@@ -185,8 +185,23 @@ BEGIN
   IF position('''integration_outbox''' IN def) = 0 THEN
     IF position('(''sites'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: delete-tuple anchor was not found'; END IF;
     def := replace(def, '(''sites'', ''delete''', '(''integration_outbox'', ''delete'', ''imports'', ''ARRAY[''''imports'''']''), (''sites'', ''delete''');
-    IF position('''register_record_locks''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: delete-order anchor was not found'; END IF;
-    def := replace(def, '''register_record_locks''', '''integration_outbox'', ''register_record_locks''');
     EXECUTE def;
   END IF;
+END $$;
+
+-- The delete order lives in the ord array of data_reset_core (0152), not in data_reset_plan, where the single literal would hit the
+-- register_record_locks tuple. Patched on the stored function text (3822 pattern) with a trailing-comma marker no tuple can match.
+DO $$
+DECLARE r record; def text; marker text := '''register_record_locks'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''integration_outbox''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''integration_outbox'', ''register_record_locks'',');
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the register_record_locks delete-order anchor was not found'; END IF;
 END $$;
