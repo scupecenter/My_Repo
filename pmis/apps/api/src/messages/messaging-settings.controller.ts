@@ -85,6 +85,21 @@ export class MessagingSettingsController {
     return r;
   }
 
+  /** Settings > Connect > Link previews (8074). */
+  @Get('settings/connect-link-previews')
+  async connectLinkPreviewsSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.linkPreviewsSettingsState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/connect-link-previews')
+  async setConnectLinkPreviewsSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.setLinkPreviewsSettings(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Put('settings/connect-search')
   async setConnectSearchSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = (await this.messages.setConnectSearchSettings(auth, ifMatch, body)) as { version?: number };

@@ -155,6 +155,12 @@ export class MessagesController {
     return this.messages.connectPresenceFeatures();
   }
 
+  /** The link-previews switch, the caps and the lists for the cards and the composer (8074). */
+  @Get('link-previews/features')
+  linkPreviewFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.linkPreviewFeatures();
+  }
+
   /** Start (or open) the thread of a channel flow message, optionally landing the first reply (8071). */
   @Post(':id/thread')
   @HttpCode(200)
@@ -163,6 +169,13 @@ export class MessagesController {
   }
 
   /** Pin or unpin a message in its thread (8069). */
+  /** Remove a preview card from my message for everyone, or bring it back (8074). */
+  @Post(':id/link-previews/hide')
+  @HttpCode(200)
+  hideLinkPreview(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.hideLinkPreview(auth, id, body);
+  }
+
   @Post(':id/pin')
   @HttpCode(200)
   pinMessage(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {

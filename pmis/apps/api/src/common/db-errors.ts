@@ -363,6 +363,18 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/presence reads at most 200 users/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'Presence reads at most 200 users.' });
       }
+      if (/link previews read at most 50 messages/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'Link previews read at most 50 messages.' });
+      }
+      if (/the link does not belong to the message/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The link does not belong to the message.' });
+      }
+      if (/the url hash does not match the url/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The link hash does not match the address.' });
+      }
+      if (/a preview is ok, failed or refused/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A preview is ok, failed or refused.' });
+      }
       if (/unknown filter/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The filter is not valid.' });
       }

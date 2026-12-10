@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { Inject, Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -14,6 +14,9 @@ import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
 import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { extractUrls, fetchPreview } from './link-previews';
+import { applyContext, jobContext } from '../logs/context';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
@@ -55,6 +58,8 @@ const archiveSchema = z.object({ archived: z.boolean() }).strict();
 const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
 const reactSchema = z.object({ emoji: z.string().trim().min(1).max(16) }).strict();
 const pinSchema = z.object({ on: z.boolean() }).strict();
+// Link previews (8074): the sender's per-link removal, keyed by the link's hash (the door checks it against the body).
+const hidePreviewSchema = z.object({ url_hash: z.string().regex(/^[0-9a-f]{64}$/), hidden: z.boolean() }).strict();
 const followSchema = z.object({ on: z.boolean() }).strict();
 // Channel threads (8071): start from a flow message; the body is optional (an empty start only opens the panel).
 const channelThreadStartSchema = z.object({ body: z.string().trim().min(1).max(5000).optional(), ...extrasSchema }).strict();
@@ -103,6 +108,19 @@ export interface MessageItemDto {
   system_kind: 'pin' | 'unpin' | null;
   system_message_id: string | null;
   thread_mark: ChannelThreadMarkDto | null;
+  link_previews: LinkPreviewCardDto[];
+}
+/** One preview card under a message (8074). state ready shows the card; pending shows a skeleton; failed and refused
+ * render as a plain link. The sender-hidden cards never reach the payload (the door filters them). */
+export interface LinkPreviewCardDto {
+  url: string;
+  url_hash: string;
+  state: 'pending' | 'ready' | 'failed' | 'refused';
+  title: string | null;
+  description: string | null;
+  image_url: string | null;
+  site_name: string | null;
+  fetched_at: Date | null;
 }
 /** The flow mark of a channel thread (8071): the thread row, its reply count and last reply, the latest three repliers. */
 export interface ChannelThreadMarkDto {
@@ -187,6 +205,7 @@ export class MessagesService {
     private readonly db: DbService,
     private readonly storage: StorageService,
     private readonly stepUp: StepUpService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async contacts(auth: AuthContext): Promise<MessageContactsDto> {
@@ -359,6 +378,8 @@ export class MessagesService {
         repliers: replierRows.filter((x) => x.thread_id === r.thread_id).slice(0, 3).map((x) => ref(x.uid, x.uname, x.uemp)),
       });
     }
+    // 8074: one read-door call per 50 messages for the preview cards; empty while the door is off.
+    const previews = await this.linkPreviewsMap(mids);
     const item = (m: (typeof msgs)[number]): MessageItemDto => ({
       id: m.id,
       author: ref(m.aid, m.aname, m.aemp),
@@ -380,6 +401,7 @@ export class MessagesService {
       system_kind: (m.system_kind as 'pin' | 'unpin' | null) ?? null,
       system_message_id: m.system_message_id ?? null,
       thread_mark: marks.get(m.id) ?? null,
+      link_previews: (previews[m.id] ?? []) as LinkPreviewCardDto[],
     });
     // 8071: in a channel thread the panel's top message is the root (it lives in the channel flow); everything else is a
     // reply of the thread row, newest first, capped at max_thread_panel_messages.
@@ -420,6 +442,7 @@ export class MessagesService {
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_start(${b.to_user_id}::uuid, ${b.subject}::text, ${b.body}::text, ${mentions}::uuid[], ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      this.triggerLinkPreviews(b.body, auth);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -436,6 +459,7 @@ export class MessagesService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+    this.triggerLinkPreviews(b.body, auth);
     return this.get(auth, id);
   }
 
@@ -447,6 +471,7 @@ export class MessagesService {
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_start_channel(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      this.triggerLinkPreviews(b.body, auth);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -607,6 +632,103 @@ export class MessagesService {
   private async pinsOpen(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_pins_open() AS ok`;
     return rows[0]?.ok === true;
+  }
+
+  /** 8074: preview cards for the messages a payload shows, batched 50 a call (the door's cap). Empty while off. */
+  private async linkPreviewsMap(mids: readonly string[]): Promise<Record<string, unknown[]>> {
+    const out: Record<string, unknown[]> = {};
+    for (let i = 0; i < mids.length; i += 50) {
+      const chunk = mids.slice(i, i + 50);
+      if (!chunk.length) break;
+      try {
+        const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown[]> | null }[]>(Prisma.sql`SELECT msg_link_previews_of(${chunk}::uuid[]) AS r`);
+        Object.assign(out, rows[0]?.r ?? {});
+      } catch (e) {
+        throw mapDbError(e) ?? e;
+      }
+    }
+    return out;
+  }
+
+  /** 8074: the fetch worker trigger. After a send, the body's URLs that need a fetch are fetched one at a time and
+   * stored through the door; never on a reader's path, never awaited by the sender, never throwing out. */
+  private triggerLinkPreviews(body: string | null | undefined, auth: AuthContext): void {
+    if (!body) return;
+    const urls = extractUrls(body);
+    if (!urls.length) return;
+    void this.runLinkPreviewFetches(urls, auth.user.id).catch(() => undefined);
+  }
+
+  private async runLinkPreviewFetches(urls: string[], userId: string): Promise<void> {
+    try {
+      // A background job context in the sender's name (the integrity-job pattern): the doors need the verified actor.
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { ...jobContext('link_preview_fetch'), userId });
+        const fRows = await tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_link_previews() AS f`;
+        const f = fRows[0]?.f;
+        if (!f || f.enabled !== true) return;
+        const cap = typeof f.max_previews_per_message === 'number' ? (f.max_previews_per_message as number) : 3;
+        const ttl = typeof f.cache_ttl_hours === 'number' ? (f.cache_ttl_hours as number) : 24;
+        const timeoutMs = typeof f.fetch_timeout_ms === 'number' ? (f.fetch_timeout_ms as number) : 3000;
+        const allowedSchemes = Array.isArray(f.allowed_schemes) ? (f.allowed_schemes as string[]) : ['https'];
+        const ownHost = this.config?.appBaseUrl ? new URL(this.config.appBaseUrl).hostname.toLowerCase() : '';
+        const staleRows = await tx.$queryRaw<{ r: { url: string; url_hash: string }[] | null }[]>(
+          Prisma.sql`SELECT msg_link_previews_stale(${urls.slice(0, cap)}::text[], ${ttl}::int) AS r`);
+        for (const row of staleRows[0]?.r ?? []) {
+          const outcome = await fetchPreview(row.url, { timeoutMs, allowedSchemes, ownHosts: ownHost ? [ownHost] : [] });
+          await tx.$executeRaw(
+            Prisma.sql`SELECT msg_link_preview_store(${row.url_hash}::text, ${row.url}::text, ${outcome.state}::text, ${outcome.title ?? null}::text, ${outcome.description ?? null}::text, ${outcome.image_url ?? null}::text, ${outcome.site_name ?? null}::text)`);
+        }
+      });
+    } catch {
+      // the worker is silent: a failed preview never fails a send, and the cache row (or its absence) says the state
+    }
+  }
+
+  /** 8074: the sender removes a card on their message for everyone, or brings it back (the Undo). */
+  async hideLinkPreview(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(hidePreviewSchema, raw);
+    const tid = await this.threadIdOfMessage(id);
+    if (!tid || !(await this.thread(auth, tid))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_link_preview_hide(${id}::uuid, ${b.url_hash}::text, ${b.hidden}::boolean)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return this.get(auth, tid);
+  }
+
+  /** The link-previews switch, the caps and the lists, for the composer and the cards (8074; 403-free). */
+  async linkPreviewFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_link_previews() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > Link previews (8074): the whole shape with version, for admins. */
+  async linkPreviewsSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_link_previews_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setLinkPreviewsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_connect_link_previews(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
   }
 
   /** 8072: presence snapshots for the users a payload shows, one door call per request. Empty while the door is off. */
@@ -884,6 +1006,7 @@ export class MessagesService {
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_channel_thread_start(${rootId}::uuid, ${b.body ?? null}::text, ${mentions}::uuid[], ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      if (b.body) this.triggerLinkPreviews(b.body, auth);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
       throw mapDbError(e) ?? e;
