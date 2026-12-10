@@ -10,7 +10,7 @@ export interface NotificationPrefs {
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
 export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail'; title: string | null; link: string | null; created_at: string }
-export interface NotificationPersonalSettings { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number; decision_retention_days: number; version: number }
+export interface NotificationPersonalSettings { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number; decision_retention_days: number; max_alert_rules?: number; version: number }
 export interface NotificationPrefsInput {
   digest_frequency?: DigestFrequency;
   types?: Record<string, { in_app?: boolean; email?: boolean }>;
@@ -49,6 +49,20 @@ export const useSetNotificationPersonalSettings = () => {
   return useMutation<NotificationPersonalSettings, ApiError, { version: number; body: Partial<Omit<NotificationPersonalSettings, 'version'>> & { reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/admin/notification-personal', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationPersonalSettings'] }); void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+};
+
+/** Contract 0.15.838: personal alert rules (own rules only). */
+export interface MyAlertRule { id: string; label: string | null; register_key: string | null; states: string[]; days: number; enabled: boolean; version: number; created_at: string }
+export interface MyAlertRules { allowed: boolean; max_rules: number; items: MyAlertRule[] }
+export interface MyAlertRuleInput { label?: string | null; register_key?: string | null; states: string[]; days: number; enabled?: boolean }
+const RULES = ['myAlertRules'];
+export const useMyAlertRules = () => useQuery({ queryKey: RULES, queryFn: () => api.get<MyAlertRules>('/me/alert-rules') });
+export const useSaveMyAlertRule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; version: number }, ApiError, { id?: string; version?: number; body: MyAlertRuleInput }>({
+    mutationFn: ({ id, version, body }) => (id ? api.put(`/me/alert-rules/${id}`, { version, body }) : api.post('/me/alert-rules', { body })),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: RULES }); },
   });
 };
 

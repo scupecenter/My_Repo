@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService, DbAction } from '../access/access.service';
+import { AutomationService } from '../automation/automation.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, decodeTypedCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
@@ -220,6 +221,7 @@ export class RegistersService {
     private readonly documents: DocumentsService,
     private readonly filters: FilterCatalogService,
     private readonly finance: FinanceControlsService,
+    private readonly automation: AutomationService,
   ) {}
 
   /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
@@ -960,6 +962,7 @@ export class RegistersService {
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
+    await this.automation.run(key, 'created', id, await this.automation.prepare(key, 'created', id));
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
     return made;
@@ -972,11 +975,13 @@ export class RegistersService {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);
     await this.rowFor(auth, key, id);
+    const automationPrep = await this.automation.prepare(key, 'field_changed', id);
     await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
+    await this.automation.run(key, 'field_changed', id, automationPrep);
     const saved = await this.get(auth, key, id);
     await this.paymentGuard(key, saved);
     return saved;
@@ -1041,6 +1046,7 @@ export class RegistersService {
     }
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
+    const automationPrep = await this.automation.prepare(key, 'state_changed', id);
     const info = await this.call<TransitionInfo>(
       auth,
       action === 'reject' && body.rejected_slots && body.rejected_slots.length > 0
@@ -1048,6 +1054,7 @@ export class RegistersService {
         : Prisma.sql`SELECT reg_transition_record(${id}::uuid, ${version}::int, ${action}::text, ${body.note ?? null}::text, ${stepOk}::boolean) AS r`,
     );
     await this.acceptanceRefresh(auth, key, id);
+    await this.automation.run(key, 'state_changed', id, automationPrep);
     return this.get(auth, key, id, info);
   }
 

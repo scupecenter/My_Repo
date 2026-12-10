@@ -413,6 +413,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own personal alert rules
+         * @description 0.15.838. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
+         */
+        get: operations["listMyAlertRules"];
+        put?: never;
+        /**
+         * Create a personal alert rule
+         * @description 0.15.838. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
+         */
+        post: operations["createMyAlertRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/alert-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or switch off one of the caller's own alert rules
+         * @description 0.15.838. If-Match is the rule version. Only the caller's own rule (404 otherwise).
+         */
+        put: operations["saveMyAlertRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-personal": {
         parameters: {
             query?: never;
@@ -6285,7 +6329,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6370,6 +6414,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6380,8 +6464,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (creates an import batch)
-         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+         * Upload the TPL-STAFF template (preview, then apply)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -18465,6 +18549,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The automation rules, their runs and the enabled registers (0.15.1170)
+         * @description 0.15.1170 (FR-10, migration 1170). System Admin.
+         */
+        get: operations["getAutomationRules"];
+        put?: never;
+        /**
+         * Add an automation rule (0.15.1170)
+         * @description 0.15.1170 (FR-10, migration 1170). System Admin, with a reason. Off unless `enabled` is true. At most 200 rules (422 `limit`).
+         */
+        post: operations["createAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run of an automation rule over the current records (0.15.1170)
+         * @description 0.15.1170 (FR-10, migration 1170). System Admin. "Would fire for N records" over at most 200 current records of the register; the first 20 matches get the full dry run (the same sentences a live run would apply; nothing is applied). The dry run of a saved rule (an `id` is given) is logged, marked as a dry run.
+         */
+        post: operations["previewAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an automation rule (0.15.1170)
+         * @description 0.15.1170 (FR-10, migration 1170). System Admin, with a reason. A stale `version` fails with 409 `version_conflict`.
+         */
+        put: operations["updateAutomationRule"];
+        post?: never;
+        /**
+         * Delete an automation rule (0.15.1170)
+         * @description 0.15.1170 (FR-10, migration 1170). System Admin, with a reason. Rules with history are disabled and retained with their log; rules without history are deleted. Audited.
+         */
+        delete: operations["deleteAutomationRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/{rule_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of one automation rule (0.15.1170)
+         * @description 0.15.1170 (FR-10, migration 1170). System Admin. The last 50 runs, dry runs marked.
+         */
+        get: operations["getAutomationRuleLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dashboard-layout": {
         parameters: {
             query?: never;
@@ -19458,6 +19630,35 @@ export interface components {
                 is_active?: boolean;
             }[];
         };
+        MyAlertRuleInput: {
+            label?: string | null;
+            /** @description Null watches every register. */
+            register_key?: string | null;
+            states: ("entry" | "in_review" | "in_approval")[];
+            days: number;
+            enabled?: boolean;
+        };
+        MyAlertRuleSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        MyAlertRuleList: {
+            allowed: boolean;
+            max_rules: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                label: string | null;
+                register_key: string | null;
+                states: string[];
+                days: number;
+                enabled: boolean;
+                version: number;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         StartChecklist: {
             done: number;
             total: number;
@@ -19796,6 +19997,8 @@ export interface components {
             allow_dnd: boolean;
             dedupe_minutes: number;
             decision_retention_days: number;
+            /** @description Most personal alert rules per person (0.15.838, default 25). */
+            max_alert_rules?: number;
             version: number;
         };
         MyPush: {
@@ -24231,6 +24434,53 @@ export interface components {
             notes?: string | null;
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
+        };
+        StaffBulkResult: {
+            /** Format: uuid */
+            bulk_action_id?: string;
+            summary?: {
+                requested?: number;
+                done?: number;
+                skipped?: number;
+                failed?: number;
+            };
+            done?: {
+                employee_id?: string;
+                version?: number;
+                already_inactive?: boolean;
+                sessions_revoked?: number;
+            }[];
+            skipped?: components["schemas"]["StaffBulkIssues"];
+            failed?: components["schemas"]["StaffBulkIssues"];
+        };
+        StaffBulkIssues: {
+            employee_id?: string;
+            code?: string;
+            message?: string;
+        }[];
+        StaffImportResult: {
+            /** Format: uuid */
+            batch_id?: string | null;
+            applied?: boolean;
+            template_id?: string;
+            template_version?: number;
+            summary?: {
+                new?: number;
+                changed?: number;
+                unchanged?: number;
+                error?: number;
+            };
+            rows?: {
+                row_no?: number;
+                employee_id?: string;
+                /** @enum {string} */
+                action?: "new" | "changed" | "unchanged" | "error";
+                errors?: {
+                    field?: string;
+                    code?: string;
+                    message?: string;
+                }[];
+            }[];
         };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
@@ -33275,6 +33525,114 @@ export interface components {
             /** Format: uuid */
             new_record?: string | null;
         };
+        AutomationClause: {
+            /** @description A field code of the register */
+            field: string;
+            /** @enum {string} */
+            op: "eq" | "ne" | "in" | "gt" | "lt" | "filled" | "empty" | "changed";
+            /** @description The compared value (of eq */
+            value?: unknown;
+        };
+        AutomationAction: {
+            /** @enum {string} */
+            kind: "notify" | "set_field" | "propose_version";
+            /** @description notify: `recipient` (creator or ball_in_court), `title`, `body` (the `{field}` templates are filled from the record). set_field: `field`, `value` (empty fields only). propose_version: `trigger_id` of a link trigger. */
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        AutomationRuleInput: {
+            code: string;
+            name: string;
+            enabled?: boolean;
+            register_key: string;
+            /** @enum {string} */
+            on: "state_changed" | "field_changed" | "created";
+            when: components["schemas"]["AutomationClause"][];
+            actions: components["schemas"]["AutomationAction"][];
+        };
+        AutomationRule: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            enabled: boolean;
+            register_key: string;
+            /** @enum {string} */
+            on: "state_changed" | "field_changed" | "created";
+            when: components["schemas"]["AutomationClause"][];
+            actions: components["schemas"]["AutomationAction"][];
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The live runs of the rule (in the list only). */
+            runs?: number;
+            /**
+             * Format: date-time
+             * @description In the list only.
+             */
+            last_run?: string | null;
+        };
+        AutomationRuleSave: {
+            rule: components["schemas"]["AutomationRuleInput"];
+            reason: string;
+            /** @description The version the screen read; a stale one fails with 409 version_conflict. */
+            version?: number;
+        };
+        AutomationRuleDelete: {
+            reason: string;
+        };
+        AutomationRulesResponse: {
+            rules: components["schemas"]["AutomationRule"][];
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar: string;
+            }[];
+            max_rules: number;
+        };
+        AutomationRulePreviewInput: {
+            /**
+             * Format: uuid
+             * @description The saved rule this draft belongs to; its dry run is logged
+             */
+            id?: string | null;
+            register_key: string;
+            /** @enum {string} */
+            on: "state_changed" | "field_changed" | "created";
+            when: components["schemas"]["AutomationClause"][];
+            actions: components["schemas"]["AutomationAction"][];
+        };
+        AutomationRulePreview: {
+            /** @description The current records considered (at most 200). */
+            records: number;
+            /** @description How many of them the rule would fire for. */
+            matched: number;
+            /** @description How many of the matches got the full dry run (at most 20). */
+            sampled: number;
+            /** @description The sentence each planned effect would produce; a failing one is marked. */
+            effects: string[];
+        };
+        AutomationRuleLogResponse: {
+            /** Format: uuid */
+            rule_id: string;
+            items: {
+                id: number;
+                /** Format: uuid */
+                record_id: string;
+                dry_run: boolean;
+                matched: boolean;
+                effects: {
+                    kind: string;
+                    summary: string;
+                    ok: boolean;
+                    error?: string;
+                }[];
+                actor: Record<string, never> | null;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
         /** @description 0.15.585: the caller's own card order and hidden cards of one dashboard tab, with the version to send back on save. */
         UserDashboardTab: {
             /** @description The shown cards, in display order. */
@@ -36141,6 +36499,91 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listMyAlertRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMyAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveMyAlertRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyAlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationPersonalSettings: {
         parameters: {
             query?: never;
@@ -36180,6 +36623,8 @@ export interface operations {
                     allow_dnd?: boolean;
                     dedupe_minutes?: number;
                     decision_retention_days?: number;
+                    /** @description Most personal alert rules per person (0.15.838, default 25). */
+                    max_alert_rules?: number;
                     reason: string;
                 };
             };
@@ -46431,12 +46876,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    bulkDeactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    employee_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, skipped and failed rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadStaffTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The TPL-STAFF workbook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -46445,22 +46941,23 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /**
+                     * @default preview
+                     * @enum {string}
+                     */
+                    mode?: "preview" | "apply";
+                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description Batch accepted; parsing runs as a job. */
-            202: {
+            /** @description The preview diff, or the applied batch with its counts. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"] & {
-                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
-                        parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
-                        warnings?: components["schemas"]["UploadWarning"][];
-                    };
+                    "application/json": components["schemas"]["StaffImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -68286,6 +68783,172 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules with their run counts and last runs, the enabled registers and the rule cap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRulesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleSave"];
+            };
+        };
+        responses: {
+            /** @description The saved rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRulePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description The count and the dry-run sentences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRulePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleSave"];
+            };
+        };
+        responses: {
+            /** @description The saved rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleDelete"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationRuleLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleLogResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMyDashboardLayouts: {

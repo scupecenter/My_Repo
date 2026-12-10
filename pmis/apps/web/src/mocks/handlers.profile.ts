@@ -127,7 +127,7 @@ const NP_TYPES = [
   { code: 'security_alert', label_en: 'Security alert', label_ar: 'تنبيه أمني', kind: 'security_alert', category: 'security', mandatory: true },
 ];
 const npState = { version: 0, digest_frequency: 'default' as string, types: {} as Record<string, { in_app: boolean; email: boolean }>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
-  org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
+  org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, max_alert_rules: 25, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
 const npBody = () => ({
   version: npState.version, digest_frequency: npState.digest_frequency,
   types: NP_TYPES.map((x) => ({ ...x, in_app: x.mandatory ? true : (npState.types[x.code]?.in_app ?? true), email: x.mandatory ? true : (npState.types[x.code]?.email ?? true) })),
@@ -136,8 +136,29 @@ const npBody = () => ({
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
+type MyRule = { id: string; label: string | null; register_key: string | null; states: string[]; days: number; enabled: boolean; version: number; created_at: string };
+const myRules: MyRule[] = [];
 let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
 const npHandlers = [
+  http.get(`${B}/me/alert-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ allowed: npState.org.allow_personal, max_rules: npState.org.max_alert_rules, items: myRules }); }),
+  http.post(`${B}/me/alert-rules`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!npState.org.allow_personal) return problem(403, 'field_read_only', 'Switched off');
+    const b = (await request.json()) as Omit<MyRule, 'id' | 'version' | 'created_at' | 'enabled'> & { enabled?: boolean };
+    if (!b.states?.length || !(b.days >= 1 && b.days <= 365)) return problem(422, 'validation_failed', 'Invalid');
+    const r: MyRule = { id: `00000000-0000-4000-8000-00000000e${String(myRules.length).padStart(3, '0')}`, label: b.label ?? null, register_key: b.register_key ?? null, states: b.states, days: b.days, enabled: b.enabled ?? true, version: 1, created_at: new Date().toISOString() };
+    myRules.push(r);
+    return HttpResponse.json({ id: r.id, version: r.version }, { status: 201 });
+  }),
+  http.put(`${B}/me/alert-rules/:id`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const r = myRules.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'No such rule');
+    if (request.headers.get('if-match') !== `"${r.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<MyRule>;
+    Object.assign(r, { label: b.label ?? null, register_key: b.register_key ?? null, states: b.states ?? r.states, days: b.days ?? r.days, enabled: b.enabled ?? r.enabled, version: r.version + 1 });
+    return HttpResponse.json({ id: r.id, version: r.version });
+  }),
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
     const g = guard(); if (g) return g;
