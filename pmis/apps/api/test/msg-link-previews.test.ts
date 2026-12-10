@@ -1,7 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+
+const BASE = 'https://pmis.test';
 import { extractUrls, fetchPreview, isPrivateAddress, normalizeUrl, refusedReason, urlHash } from '../src/messages/link-previews';
 
 // Link previews (migration 8074, contract 0.15.9876; design docs/spec/connect-link-previews.md): the guarded master door
@@ -14,7 +16,7 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
+  app = await startApp({ appBaseUrl: BASE });
   db = await superDb();
 });
 afterAll(async () => {
@@ -247,5 +249,42 @@ describe('the fetch worker', () => {
     const tag2 = String((await q.aApi.call('get', '/me/profile')).headers.etag);
     expect((await q.aApi.call('patch', '/me/profile', { ui_prefs: { connect: { preview_images: 'maybe' } } }, { 'If-Match': tag2 })).status).toBe(422);
     expect((await q.aApi.call('patch', '/me/profile', { ui_prefs: { connect: { dismissed_previews: ['not-a-hash'] } } }, { 'If-Match': tag2 })).status).toBe(422);
+  });
+});
+
+describe('internal links resolve from the app data (design item 4)', () => {
+  it('a thread link shows the subject to a participant and a no-access card to an outsider; a dashboard link gets a generic card; own hosts are never fetched', async () => {
+    await lpOn();
+    const q = await pair();
+    const d = await makeUser(db, { assigned: true });
+    const t2 = (await q.aApi.call('post', '/messages/threads', { to_user_id: d.id, subject: 'Secret plans', body: 'hi' })).body as { id: string };
+    const base = BASE;
+    const t1 = await sendThread(q, `see ${base}/connect/chat/${t2.id} and ${base}/dashboard`);
+    const cached = await db.query('SELECT 1 FROM link_previews WHERE url_hash = $1', [urlHash(normalizeUrl(`${base}/connect/chat/${t2.id}`))]);
+    expect(cached.rowCount).toBe(0);
+    const asA = (await q.aApi.call('get', `/messages/threads/${t1.id}`)).body as { original: { link_previews: Record<string, unknown>[] } };
+    const threadCard = asA.original.link_previews.find((c) => c.internal_kind === 'thread');
+    expect(threadCard).toMatchObject({ source: 'internal', no_access: false, title: 'Secret plans', state: 'ready' });
+    const dashCard = asA.original.link_previews.find((c) => c.internal_kind === 'dashboard');
+    expect(dashCard).toMatchObject({ source: 'internal', no_access: false, title: null });
+    const asB = (await q.bApi.call('get', `/messages/threads/${t1.id}`)).body as { original: { link_previews: Record<string, unknown>[] } };
+    const bCard = asB.original.link_previews.find((c) => c.internal_kind === 'thread');
+    expect(bCard).toMatchObject({ no_access: true, title: null });
+  });
+
+  it('a register-record link follows the module grant and the region visibility', async () => {
+    await lpOn();
+    const q = await pair();
+    await db.query(`INSERT INTO register_definitions (register_key, name_en, module_key, enabled, is_active, site_scoped)
+      VALUES ('lp_test_reg', 'LP Test Register', 'lp_test_mod', true, true, false) ON CONFLICT (register_key) DO NOTHING`);
+    const rec = await db.query(`INSERT INTO register_records (entity_id, register_key, is_current, is_global, state)
+      VALUES (gen_random_uuid(), 'lp_test_reg', true, true, 'approved') RETURNING id`);
+    const rid = rec.rows[0].id as string;
+    const t = await sendThread(q, `record ${BASE}/registers/lp_test_reg/records/${rid}`);
+    const read = async () =>
+      ((await q.aApi.call('get', `/messages/threads/${t.id}`)).body as { original: { link_previews: Record<string, unknown>[] } }).original.link_previews[0];
+    expect(await read()).toMatchObject({ internal_kind: 'register-record', no_access: true });
+    await grantProfile(db, q.a.id, [['lp_test_mod', 'view']]);
+    expect(await read()).toMatchObject({ internal_kind: 'register-record', no_access: false, title: 'LP Test Register', description: 'approved' });
   });
 });
