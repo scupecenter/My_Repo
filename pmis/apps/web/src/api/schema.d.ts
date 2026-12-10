@@ -7254,6 +7254,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready reports the caller may run (Report Center)
+         * @description 0.15.9602. The ready reports of the Report Center (plan `docs/plans/2026-11-28-report-center.md`), grouped: `groups` (key, label_en, label_ar) and
+         *     `items` (key, register group, titles, default `group_by` and `default_view`). A report whose register the caller may not view in at least one region
+         *     is not offered. Reads only.
+         */
+        get: operations["getReportLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one ready report (read only, computed)
+         * @description 0.15.9602. 404 `not_found` for an unknown key. The run reads the register through the register screen's own read path, so the caller's view grant,
+         *     regions and row rules are the screen's own: a report never shows more than the screen. Optional filters `region_id`, `from`, `to` (YYYY-MM-DD on the
+         *     created day), `company_id` and `group_by` (`state`, `region`, `record_type`, `site_code`); a body key outside these is 422 `validation_failed`. Rows
+         *     are capped at 5000 with `truncated` true when more matched; voided records never count. The result carries `columns`, `rows`, `groups`, `totals` and
+         *     a `chart` series, stamped `as_of` with `freshness` `live`. Nothing is stored.
+         */
+        post: operations["runReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The report as an A4 PDF (admin export lock applies)
+         * @description 0.15.9602. The same run as `POST /reports/{key}/run` (same body, same rules, 404 `not_found` for an unknown key), rendered by the server PDF engine
+         *     as an A4 landscape PDF (`Content-Disposition` attachment, `Cache-Control: no-store`). A file out of the system, so the admin export lock applies:
+         *     403 `action_forbidden` while the lock holds.
+         */
+        post: operations["runReportPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/contractor-performance": {
         parameters: {
             query?: never;
@@ -48280,6 +48348,106 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    region_id?: number;
+                    from?: string;
+                    to?: string;
+                    /** Format: uuid */
+                    company_id?: string;
+                    /** @enum {string} */
+                    group_by?: "state" | "region" | "record_type" | "site_code";
+                };
+            };
+        };
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runReportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    region_id?: number;
+                    from?: string;
+                    to?: string;
+                    /** Format: uuid */
+                    company_id?: string;
+                    /** @enum {string} */
+                    group_by?: "state" | "region" | "record_type" | "site_code";
+                };
+            };
+        };
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
