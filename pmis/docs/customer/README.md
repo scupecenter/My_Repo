@@ -24,8 +24,6 @@
 | [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
 | [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
 | [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
-| [bi-feed.md](bi-feed.md) | تغذية BI: توصيل أداة التقارير | BI feed: connect Power BI, Tableau, Excel and other reporting tools (off by default) |
-| [bi-feed-ar.md](bi-feed-ar.md) | تغذية BI: توصيل أداة التقارير (بالعربية) | BI feed connect guide (Arabic) |
 
 ## وثائق مخططة لاحقاً | Planned later
 
@@ -67,7 +65,6 @@
 | [my-work-bulk.md](my-work-bulk.md) | Change several tasks at once on My Work |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
-| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
 | [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |
 | [table-paste-limit.md](table-paste-limit.md) | Paste limit for tables |
@@ -115,5 +112,4 @@
 | [register-counters.md](register-counters.md) | New since your last visit: register counters |
 | [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
 | [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
-| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |
 | [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |

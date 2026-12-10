@@ -1,4 +1,4 @@
--- 9457_report_tables_force_rls: row security forced on the Report Center door tables (migrations 8401, 8402, 9340 and 9456), the
+-- 9457_report_tables_force_rls: row security forced on the Report Center door tables (migrations 8401, 8402, 9340, 9456, 9455 and 8405), the
 -- application role holds nothing on them, and a contact row written or changed is audited (RPT-16).
 -- Additive and idempotent. The five tables already have row security ON and one policy for pmis_definer (the owner of the door
 -- functions). FORCE makes the table owner obey the same policies, so only the definer functions reach the rows. report_delivery_contacts
@@ -9,7 +9,7 @@
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['report_deliveries', 'report_delivery_recipients', 'report_schedules', 'report_delivery_contacts', 'report_shares'] LOOP
+  FOREACH t IN ARRAY ARRAY['report_deliveries', 'report_delivery_recipients', 'report_schedules', 'report_delivery_contacts', 'report_shares', 'report_designs', 'mail_attachments'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
       EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
