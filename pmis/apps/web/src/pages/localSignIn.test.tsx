@@ -300,7 +300,7 @@ describe('hybrid mode list', () => {
       'GET /reports/company-score/history', 'GET /companies/:id/score/history', 'GET /reports/company-score', 'GET /companies/:id/score', 'POST /companies/:id/score/adjustment',
       'GET /reports/team-scope-mismatch', 'GET /reports/contractors-completeness', 'GET /reports/gecol-hlc-counts', 'GET /reports/contractor-performance', 'GET /settings/contractor-performance',
       // contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342)
-      'PUT /settings/contractor-performance', 'GET /settings/partial-credit', 'PUT /settings/partial-credit', 'GET /settings/alert-rules', 'GET /settings/alert-rules/link-orphans',
+      'PUT /settings/contractor-performance', 'GET /settings/partial-credit', 'PUT /settings/partial-credit', 'GET /settings/automations', 'POST /settings/automations', 'PUT /settings/automations/:id', 'GET /settings/automations/:id/preview', 'GET /settings/automations/:id/log', 'GET /register-records/:record_id/automations', 'GET /settings/alert-rules', 'GET /settings/alert-rules/link-orphans',
       'GET /settings/alert-rules/runs', 'GET /settings/alert-rules/:id/dry-run', 'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id',
       'GET /settings/link-triggers', 'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview', 'GET /me/link-proposals',
       // contract 0.9.2: the self-service profile (details, email change and its decision, password, two-factor self-service, enforced mark)

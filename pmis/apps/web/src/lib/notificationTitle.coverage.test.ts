@@ -43,6 +43,8 @@ const lits = (e: string) => [...e.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1]
 const CALLER_SUPPLIED = new Set([
   'p_title', 'btrim(p_title)', 'left(p_title, 300)', 'ttl', 'v_title', 'NEW.title',
   "coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en')",
+  // the title template of an automation rule (an admin writes it, both languages): the same source as a caller title
+  "coalesce(nullif(ti ->> u.loc, ''), ti ->> 'en')",
 ]);
 
 describe('every fixed server notification title has a translation', () => {
