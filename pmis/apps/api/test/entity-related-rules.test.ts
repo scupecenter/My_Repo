@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGroups, MAX_ITEMS, regionAllows, unionRegions, type RawRow } from '../src/relations/entity-related.rules';
+import { buildGroups, ENTITY_KINDS, MAX_ITEMS, regionAllows, unionRegions, validEntityId, type RawRow } from '../src/relations/entity-related.rules';
 
 const row = (group: string, region: number | null, n: number, rk: string | null = null, is_global = false): RawRow => ({ group, register_key: rk, region_id: region, is_global, item: { id: `${group}-${n}`, title: `T${n}`, state: 'open', href: null } });
 
@@ -41,5 +41,18 @@ describe('entity related: groups', () => {
   it('sorts by count, then name', () => {
     const g = buildGroups([row('snag', 1, 1), row('task', 1, 2), row('task', 1, 3)], () => true, false);
     expect(g.map((x) => x.group)).toEqual(['task', 'snag']);
+  });
+});
+
+describe('entity related: kinds and ids', () => {
+  it('has the three new kinds', () => {
+    expect(ENTITY_KINDS).toEqual(expect.arrayContaining(['user', 'cluster', 'region', 'contract']));
+  });
+  it('a region id is a small number, the others are uuids', () => {
+    expect(validEntityId('region', '3')).toBe(true);
+    expect(validEntityId('region', '0')).toBe(false);
+    expect(validEntityId('region', '3; drop')).toBe(false);
+    expect(validEntityId('user', '3')).toBe(false);
+    expect(validEntityId('user', '8f14e45f-ceea-4672-9b5e-0a8a1d2f3c4b')).toBe(true);
   });
 });
