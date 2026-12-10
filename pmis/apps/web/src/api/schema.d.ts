@@ -8400,7 +8400,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The guarded settings of the data reset on their own
+         * @description 0.15.62 (guarded setting `data_reset.settings`): the request expiry and the backup window, the same object `GET /settings/data-reset` nests under `settings`. Read by the restore of `data_reset.settings` (0.15.940). The server returns `request_expiry_minutes`, `backup_max_age_hours` and `version` only (not `cooloff_minutes`: the schema `DataResetSettings` wrongly requires it; the server never returns it).
+         */
+        get: operations["getDataResetSettings"];
         /**
          * The request expiry and the backup window of the data reset
          * @description 0.15.62 (guarded setting `data_reset.settings`). System Admin acting without delegation, reason, step-up and If-Match (the version of `settings`). Closed body (`unknown_key`); `request_expiry_minutes` 5 to 240 (default 30), `backup_max_age_hours` 1 to 72 (default 24), else `out_of_range`. Refused while a request is open (409 `invalid_transition`). Audited (`data_reset_settings_update`, before and after).
@@ -12417,6 +12421,72 @@ export interface paths {
          *     One audit row with before and after values and the reason. Nothing stored is rewritten: the colour is worked out when the figure is drawn.
          */
         put: operations["setProgressRag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The history of one setting, newest first (0.15.940)
+         * @description 0.15.940 (SL-4). Read only. The audit rows the saves of that setting already wrote: who, when, the reason, the value before and after and the fields that changed. Needs `admin.settings` view
+         *     (403 `module_forbidden` otherwise). A key that names a secret (secret, token, password) returns no rows. With the history switched off the list is empty (`enabled` false). A restore is not an
+         *     endpoint: the screen sends the old value through the setting's own save, so its reason, step-up and If-Match apply.
+         */
+        get: operations["getSettingHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/installation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The installation values of this server, read only (SET-PROP-6)
+         * @description SET-PROP-6 (0.15.9600). System Admin only. The instance values the environment owns: server version, node environment, host and port, database pool size, cookie Secure flag, jobs switch, app base URL, the storage driver (with endpoint, bucket and region for s3), the malware scan mode and on-failure policy, the mail integration shape (host, port, TLS, from; never the password) and whether web push is on. The environment is the only writer: no save, no reason, no audit.
+         */
+        get: operations["getInstallation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/setting-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The history settings (0.15.940)
+         * @description Every signed-in user reads them. `can_edit` is true for a System Admin only.
+         */
+        get: operations["getSettingHistorySettings"];
+        /**
+         * Change the history settings (System Admin, reason, step-up, If-Match, audited) (0.15.940)
+         * @description System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `setting_history_update`.
+         */
+        put: operations["setSettingHistorySettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17264,7 +17334,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The pipeline style of the dashboard (0.12.7, Q116)
+         * @description The same value `GET /dashboard` carries in `meta.pipeline_variant`: A = progress rings (the default), B = flat segmented track. Read by the restore of `dashboard.pipeline_variant` (0.15.940): the PUT takes the variant, this GET returns it on its own.
+         */
+        get: operations["getDashboardPipelineVariant"];
         /**
          * Choose the pipeline style of the dashboard (0.12.7, Q116)
          * @description A = progress rings (the default), B = flat segmented track. A System Admin or a holder of `dashboard` administer for all regions; anyone else is 403 `action_forbidden`. Audited (`settings.updated`, entity `dashboard.pipeline_variant`, before and after). The value is `meta.pipeline_variant` of `GET /dashboard`.
@@ -34921,6 +34995,53 @@ export interface components {
                 items: components["schemas"]["DashboardRegion"][];
             };
         };
+        /** @description 0.15.940. The audit rows of one setting (migration 0940). */
+        SettingHistory: {
+            key: string;
+            /** @description False when a System Admin switched the history off; the list is then empty. */
+            enabled: boolean;
+            /** @description Whether the screen offers a restore (the Security tab never does). */
+            restore: boolean;
+            items: components["schemas"]["SettingHistoryItem"][];
+        };
+        SettingHistoryItem: {
+            id: number;
+            /** Format: date-time */
+            at: string;
+            action: string;
+            setting: string;
+            reason: string | null;
+            actor: components["schemas"]["UserRef"] | null;
+            before: {
+                [key: string]: unknown;
+            } | null;
+            after: {
+                [key: string]: unknown;
+            } | null;
+            changes: {
+                field: string;
+                before?: unknown;
+                after?: unknown;
+            }[];
+        };
+        /** @description 0.15.940. The setting `settings.history` (migration 0940). */
+        SettingHistorySettings: {
+            enabled: boolean;
+            restore: boolean;
+            rows: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SettingHistorySettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            restore: boolean;
+            rows: number;
+        };
         TaskSourceRule: {
             register_key: string;
             task_code: string;
@@ -50135,6 +50256,33 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getDataResetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guarded settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        request_expiry_minutes: number;
+                        backup_max_age_hours: number;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     setDataResetSettings: {
         parameters: {
             query?: never;
@@ -57048,6 +57196,144 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingHistory: {
+        parameters: {
+            query: {
+                /** @description The setting key, for example `ui.training_mode`. */
+                key: string;
+                /** @description Rows; the default is the `rows` of the history settings. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingHistory"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installation values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        server_version: string;
+                        node_env: string;
+                        host: string;
+                        port: number;
+                        db_pool_size: number | null;
+                        cookie_secure: boolean;
+                        jobs_enabled: boolean;
+                        app_base_url: string | null;
+                        storage: {
+                            /** @enum {string} */
+                            driver: "s3" | "local";
+                            endpoint?: string;
+                            bucket?: string;
+                            region?: string;
+                        };
+                        scan: {
+                            /** @enum {string} */
+                            mode: "off" | "clamd";
+                            /** @enum {string} */
+                            on_failure: "fail_closed" | "fail_open";
+                        };
+                        mail: {
+                            enabled: boolean;
+                            host?: string;
+                            port?: number;
+                            /** @enum {string} */
+                            tls?: "starttls" | "tls" | "none";
+                            from?: string;
+                        };
+                        web_push: {
+                            enabled: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingHistorySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingHistorySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setSettingHistorySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingHistorySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingHistorySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getSettingsChangeLog: {
@@ -65884,6 +66170,30 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardPipelineVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The style in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        variant: components["schemas"]["PipelineVariant"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     setDashboardPipelineVariant: {

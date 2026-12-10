@@ -611,6 +611,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.312 (migration 0402; apps/api: settings): the operational limits (Settings, Security, Limits).
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
+  ['get', '/settings/history'],
+  ['get', '/settings/setting-history'],
+  ['put', '/settings/setting-history'],
+  // SET-PROP-6 (apps/api: settings/installation): the installation values, read-only, System Admin only.
+  ['get', '/settings/installation'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
   // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
@@ -977,6 +982,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/dashboard/custom-widgets'],
   ['put', '/settings/dashboard/custom-widgets'],
   ['get', '/dashboard/custom-widgets/:code'],
+  // Contract 0.15.940 (migration 0940, SL-4): the restore read of the pipeline variant, next to its save.
+  ['get', '/dashboard/pipeline-variant'],
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],
@@ -1138,6 +1145,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/auth/employee-id'],
   // Contract 0.15.62 (migration 0146; apps/api: settings): the project data reset in Settings, with two System Admins.
   ['get', '/settings/data-reset'],
+  // Contract 0.15.940 (migration 0940, SL-4): the restore read of the data-reset settings, next to its save.
+  ['get', '/settings/data-reset/settings'],
   ['put', '/settings/data-reset/settings'],
   ['post', '/settings/data-reset/requests'],
   ['get', '/settings/data-reset/plan'],

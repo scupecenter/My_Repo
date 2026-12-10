@@ -37,6 +37,12 @@ export class DataResetController {
     return this.svc.narrowOptions(part);
   }
 
+  /** The guarded settings on their own (restore of data_reset.settings): GET /settings/data-reset nests them under `settings`, and the restore reads the save's own shape. */
+  @Get('settings')
+  async settings(@Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.settings());
+  }
+
   @Put('settings')
   async setSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.setSettings(auth, ifMatch, body));

@@ -258,6 +258,12 @@ export class DashboardService {
     return { variant: r[0]!.v };
   }
 
+  /** GET /dashboard/pipeline-variant (Q116, restore of dashboard.pipeline_variant): the same value GET /dashboard carries in meta, on its own. No extra right: the value is visible to every viewer of the dashboard. */
+  async getPipelineVariant(): Promise<Json> {
+    const r = await this.db.tx.$queryRaw<{ v: string }[]>(Prisma.sql`SELECT dash_pipeline_variant() AS v`);
+    return { variant: r[0]!.v };
+  }
+
   private async weightSetRef(id: string | undefined): Promise<Json | undefined> {
     if (!id) return undefined;
     const r = await this.db.tx.$queryRaw<{ id: string; code: string; version: number; effective_from: string; is_active: boolean }[]>`

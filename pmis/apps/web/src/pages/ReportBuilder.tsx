@@ -78,11 +78,11 @@ export function ReportBuilderPage() {
   const schedule = () => sched.mutate({ name: name.trim() || part?.label_en || source, cadence: cad, ...(cad === 'weekly' ? { weekday: 1 } : {}), ...(cad === 'monthly' ? { day_of_month: 1 } : {}), spec: { view: view() } as never, enabled: true, mail },
     { onSuccess: () => toast(t('reports.scheduled')), onError: (e) => toast(errText(e, t), 'err') });
 
-  if (!parts.data) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><QueryFallback queries={[parts]} testid="reports-loading" /></div>;
-  if (!registers.length) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><EmptyState title={t('reports.none_exportable')} /></div>;
+  if (!parts.data) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} settings="report_builder" /><QueryFallback queries={[parts]} testid="reports-loading" /></div>;
+  if (!registers.length) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} settings="report_builder" /><EmptyState title={t('reports.none_exportable')} /></div>;
   return (
     <div data-testid="page-reports" className="space-y-4">
-      <PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} />
+      <PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} settings="report_builder" />
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
         <aside className="card space-y-3 p-4" aria-label={t('reports.saved_title')}>
           <label className="block text-sm font-semibold">{t('reports.source')}

@@ -317,6 +317,9 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type SettingHistory = S['SettingHistory'];
+export type SettingHistoryItem = S['SettingHistoryItem'];
+export type SettingHistorySettings = S['SettingHistorySettings'];
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];
