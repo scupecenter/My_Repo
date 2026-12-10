@@ -1,49 +1,29 @@
-# Rename four drifted SQL mirrors to match migration folders
+# Record the 0.15.9675 bullet for the prefill-from-last feature
 
-Spec note for PR #1976, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
+Spec note for PR #1976. Remaining scope after the rename work was dropped by ruling: one Version bullet and its docs. No migration changes, no rollback files.
 
 ## Covering spec
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: Rename four drifted SQL mirrors to match migration folders
+- Title: Record the 0.15.9675 bullet for the prefill-from-last feature
 - Base branch: `main`
-- Size: 11 files changed, 65 insertions(+), 4 deletions(-)
-- Class: Behavior-changing: touches contracts, db
-- Migration: 561_dashboard_share_links.sql, 776_prefill_from_last.sql
-- Contract (`contracts/openapi.yaml`): changed
+- Size: 4 files changed, docs and contract bullet only
+- Class: Docs/contract-metadata only
+- Migration: none added, edited or renamed (the bullet cites the existing migration 0776 and main's mirror `db/sql/775_prefill_from_last.sql`)
+- Contract (`contracts/openapi.yaml`): one Version bullet added, 0.15.9675
 - Strings: unchanged
+
+## What remains
+- `contracts/openapi.yaml`: bullet 0.15.9675 (2026-11-28), prefill of a new record from the site's latest record (B3; migration 0776, mirror `db/sql/775_prefill_from_last.sql`).
+- `docs/changelog-fragments/2026-12-02-mirror-name-drift.md`: the changelog fragment.
+- This note and its plan note.
+
+## History
+The branch first carried six mirror renames (107 -> 108_f20, 545 -> 546, 560 -> 561, 775 -> 776, 1092 and 1093 -> *_settings) and the matching bullet edits; they were dropped by ruling because main's mirrors are immutable.
 
 ## API routes added or changed
 - none
 
-## Contract paths added
-- none
-
-## Schema models added
-- none
-
-## Settings keys referenced
-- none
-
-## Strings added (key names)
-- en (0): none
-- ar (0): none
-
 ## Tests added
 - none
-
-## Files
-Code:
-- `HANDOVER.md`
-- `contracts/openapi.yaml`
-- `db/sql/108_f20_dashboard_settings.sql`
-- `db/sql/1092_party_type_map_settings.sql`
-- `db/sql/1093_scope_flags_settings.sql`
-- `db/sql/546_name_ar_backfill.sql`
-- `db/sql/561_dashboard_share_links.sql`
-- `db/sql/776_prefill_from_last.sql`
-Tests:
-- none
-Docs:
-- `docs/changelog-fragments/2026-12-02-mirror-name-drift.md`
