@@ -18,9 +18,11 @@ describe('Settings, Recycle bin', () => {
     expect(await screen.findByTestId(`rb-row-${a1}`)).toHaveTextContent('Entered on the wrong site');
     expect(screen.getByTestId(`rb-blocked-${a2}`)).toHaveTextContent('The site already has another record');
     expect(screen.queryByTestId(`rb-restore-${a2}`)).toBeNull();
-    fireEvent.change(screen.getByTestId('rb-register'), { target: { value: 'gecol' } });
+    fireEvent.click(screen.getByTestId('rb-register'));
+    fireEvent.click(await screen.findByTestId('rb-register-opt-gecol'));
     expect(screen.queryByTestId(`rb-row-${a1}`)).toBeNull();
-    fireEvent.change(screen.getByTestId('rb-register'), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('rb-register'));
+    fireEvent.click(await screen.findByTestId('rb-register-opt-'));
     fireEvent.click(screen.getByTestId(`rb-restore-${a1}`));
     expect(await screen.findByTestId('rb-restore-dialog')).toBeInTheDocument();
   });
