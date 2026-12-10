@@ -1,3 +1,4 @@
+import { FlipList } from '@/components/ListMotion';
 import * as Popover from '@radix-ui/react-popover';
 import { AtSign, BellRing, Check, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
 import { Fragment, useState } from 'react';
@@ -172,12 +173,12 @@ export function Inbox() {
             </div>
           )}
           <label className="mb-1 flex items-center gap-2 px-1 text-sm"><input type="checkbox" data-testid="inbox-select-all" checked={picked.size > 0 && picked.size === items.length} onChange={() => setPicked(picked.size === items.length ? new Set() : new Set(items.map((n) => n.id)))} />{t('inbox.select_all')}</label>
-          <ul className="card divide-y divide-line" data-testid="inbox-list">
+          <FlipList className="card divide-y divide-line" data-testid="inbox-list">
             {groups.map((g) => (
               <Fragment key={g.key}>
                 {g.kind !== 'all' && <li role="presentation" className="bg-card2 px-3 py-1.5 text-xs font-semibold text-mute" data-testid={`inbox-group-${g.key}`}>{g.kind === 'kind' ? t(`inbox.kind_${g.entity}`, { defaultValue: g.entity }) : g.entity ? t(`inbox.entity_${g.entity}`, { defaultValue: g.entity }) : t('inbox.entity_none')} · {t('inbox.group_count', { count: g.items.length })}</li>}
             {g.items.map((n) => (
-              <li key={n.id} data-kbrow tabIndex={-1} onKeyDown={rowKey(n)} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
+              <li key={n.id} data-flip-key={n.id} data-kbrow tabIndex={-1} onKeyDown={rowKey(n)} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
                 <input type="checkbox" className="mt-1" aria-label={t('inbox.select_one')} data-testid={`inbox-check-${n.id}`} checked={picked.has(n.id)} onChange={() => flip(n.id)} />
                 <span className="mt-1 text-mute" aria-hidden>{n.kind === 'mention' ? <AtSign size={16} /> : n.kind === 'followed_change' ? <BellRing size={16} /> : <Info size={16} />}</span>
                 <div className="min-w-60 flex-1">
@@ -203,7 +204,7 @@ export function Inbox() {
             ))}
               </Fragment>
             ))}
-          </ul>
+          </FlipList>
           </>
         )}
       {q.hasNextPage && <div className="mt-3 text-center"><button className="btn" data-testid="inbox-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('inbox.more')}</button></div>}

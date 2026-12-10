@@ -1,3 +1,4 @@
+import { AnimatedValue } from "@/components/ListMotion";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -132,7 +133,7 @@ export function Kpi({
   const body = (
     <>
       <div className="text-sm text-mute">{title}</div>
-      <div className={`text-3xl font-bold tnum ${missing ? "text-mute" : (tone ?? "")}`} title={missing ? t("dash.na_hint") : undefined} data-na={missing ? "true" : undefined}>{value}</div>
+      <div className={`text-3xl font-bold tnum ${missing ? "text-mute" : (tone ?? "")}`} title={missing ? t("dash.na_hint") : undefined} data-na={missing ? "true" : undefined}><AnimatedValue value={value} /></div>
       {sub && <div className="mt-1 text-sm text-mute">{sub}</div>}
     </>
   );
