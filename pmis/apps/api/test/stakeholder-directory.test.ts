@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** Migration 1134: G-9, the Stakeholder Directory register. */
+/** Migration 1142: G-9, the Stakeholder Directory register. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -17,12 +17,12 @@ afterAll(async () => {
 
 describe('stakeholder_directory register', () => {
   it('is listed with two levels, its fields and the template', async () => {
-    const api = await loggedIn(app, await makeAdmin(db));
-    const res = await api.call('get', '/registers');
-    expect(res.status).toBe(200);
-    const def = (res.body.items as { register_key: string; approval_levels: number; fields: { code: string }[] }[]).find((r) => r.register_key === 'stakeholder_directory');
-    expect(def?.approval_levels).toBe(2);
-    expect(def?.fields.map((f) => f.code)).toEqual(expect.arrayContaining(['org_name', 'category', 'contact_name', 'role_title']));
+    // Contacts merge (1141) hides the register from the list; the definition, its two levels and its fields stay
+    const def = await db.query(`SELECT approval_levels, enabled FROM register_definitions WHERE register_key = 'stakeholder_directory'`);
+    expect(def.rows[0].approval_levels).toBe(2);
+    expect(def.rows[0].enabled).toBe(false);
+    const codes = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'stakeholder_directory'`)).rows.map((r) => r.code as string);
+    expect(codes).toEqual(expect.arrayContaining(['org_name', 'category', 'contact_name', 'role_title']));
     const tpl = await db.query(`SELECT 1 FROM template_definitions WHERE template_id = 'TPL-STAKEHOLDER-DIRECTORY' AND register_key = 'stakeholder_directory'`);
     expect(tpl.rowCount).toBe(1);
   });
