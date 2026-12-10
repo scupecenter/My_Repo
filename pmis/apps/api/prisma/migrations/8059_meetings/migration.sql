@@ -265,7 +265,7 @@ BEGIN
   SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
   IF m.created_by <> a THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the organizer changes the meeting.')); END IF;
-  IF m.status = 'cancelled' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
+  IF m.status = 'cancelled' THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
   IF p_version IS NOT NULL AND p_version <> m.version THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The meeting changed since it was read.'));
   END IF;
@@ -310,7 +310,7 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_rsvp NOT IN ('yes', 'no', 'maybe') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Answer yes, no or maybe.')); END IF;
   IF p_rsvp = 'maybe' AND NOT coalesce((f ->> 'allow_maybe')::boolean, true) THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The maybe answer is off.'));
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The maybe answer is off.'));
   END IF;
   SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;

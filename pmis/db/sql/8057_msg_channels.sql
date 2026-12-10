@@ -316,6 +316,43 @@ GRANT EXECUTE ON FUNCTION public.msg_channel_rename(uuid, text) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_channel_archive(uuid, boolean) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_set_thread_pref(uuid, boolean, timestamptz) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_app;
+GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], uuid[], jsonb) TO pmis_app;
+
+-- The API replies through the mention-aware shape (8056): one door now serves direct threads and channels.
+-- The channel rules (archived is read-only, a muted member is skipped) and the open-messaging mention rule
+-- (a mentioned participant is told by the mention, not by message_received) both hold here.
+CREATE OR REPLACE FUNCTION public.msg_reply(p_thread uuid, p_body text, p_mentions uuid[], p_attachments uuid[], p_links jsonb) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor(); mid uuid; subj text; t public.message_threads%ROWTYPE; ment uuid[];
+BEGIN
+  IF a IS NULL OR NOT public.msg_is_participant(p_thread) THEN
+    RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
+  IF t.kind = 'channel' AND t.archived_at IS NOT NULL THEN
+    RAISE EXCEPTION 'the channel is archived' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF (p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0 AND NOT public.messaging_open())
+     OR (p_links IS NOT NULL AND jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0 AND NOT ((public.messaging_features() ->> 'enabled')::boolean AND (public.messaging_features() ->> 'allow_record_links')::boolean)) THEN
+    RAISE EXCEPTION 'attachments and record links need open messaging' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  ment := public.msg_mentions(p_thread, p_mentions);
+  INSERT INTO public.messages (thread_id, author_id, body, mention_user_ids)
+  VALUES (p_thread, a, p_body, ment) RETURNING id INTO mid;
+  UPDATE public.message_threads SET last_message_at = now() WHERE id = p_thread RETURNING subject INTO subj;
+  UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = p_thread AND user_id = a;
+  PERFORM public.msg_attachments_claim(mid, p_attachments);
+  PERFORM public.msg_links_write(mid, p_links);
+  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+  SELECT p.user_id, 'in_app', 'message_received', subj, left(btrim(p_body), 140), '/messages/' || p_thread::text
+  FROM public.message_participants p
+  WHERE p.thread_id = p_thread AND p.user_id <> a AND p.left_at IS NULL
+    AND NOT (p.user_id = ANY(coalesce(ment, '{}'::uuid[])))
+    AND NOT EXISTS (SELECT 1 FROM public.message_thread_prefs pr
+                    WHERE pr.thread_id = p_thread AND pr.user_id = p.user_id
+                      AND pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()));
+  PERFORM public.msg_notify_mentions(p_thread, p_body, p_mentions);
+  RETURN mid;
+END $$;
 
 -- Data reset plan (house pattern 0370): message_thread_prefs are KEEP like their messages siblings (0011). Without a row in data_reset_plan() the
 -- coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text is patched in place, idempotent;

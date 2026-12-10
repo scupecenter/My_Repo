@@ -485,7 +485,8 @@ BEGIN
     SELECT 'Fwd: ' || left(t2.subject, 190), a FROM public.message_threads t2 WHERE t2.id = m.thread_id RETURNING id INTO tid;
     INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   END IF;
-  INSERT INTO public.messages (thread_id, author_id, body, forwarded_from) VALUES (tid, a, m.body, m.id) RETURNING id INTO mid;
+  -- The forwarded copy is the original message of the new thread.
+  INSERT INTO public.messages (thread_id, author_id, body, forwarded_from, is_original) VALUES (tid, a, m.body, m.id, true) RETURNING id INTO mid;
   INSERT INTO public.message_attachments (message_id, uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   SELECT mid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = tid;
@@ -531,7 +532,7 @@ BEGIN
   SELECT * INTO r FROM public.message_attachments WHERE id = p_attachment;
   IF r.id IS NULL OR r.message_id IS NULL
      OR NOT EXISTS (SELECT 1 FROM public.messages m WHERE m.id = r.message_id AND public.msg_is_participant(m.thread_id)) THEN
-    RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
+    RAISE EXCEPTION 'message attachment not found' USING ERRCODE = 'no_data_found'; END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_attachment_download', 'message_attachment', r.id::text,
     jsonb_build_object('message_id', r.message_id, 'original_name', r.original_name, 'size_bytes', r.size_bytes, 'sha256', r.sha256), a);
