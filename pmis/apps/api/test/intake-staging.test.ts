@@ -114,13 +114,14 @@ describe('data intake review queue', () => {
 
   it('lets a holder of templates edit merge duplicate sites only while the setting is on; the System Admin always may', async () => {
     const admin = await plainAdmin(app, db);
-    const owner = await actor(app, db, { grants: G('templates', 'edit'), regions: null, modules: null });
+    const owner = await actor(app, db, { grants: G('templates', 'view', 'edit'), regions: null, modules: null });
     const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
     const mk = async (tag: string) => ({ keep: await makeSite(db, 3, { prefix: `${tag}K` }), dup: await makeSite(db, 3, { prefix: `${tag}D` }) });
     const set = async (on: boolean) => {
       const cur = await admin.api.call('get', '/settings/imports/merge');
       return admin.api.call('put', '/settings/imports/merge', { templates_owner: on, reason: 'test the merge door' }, { 'If-Match': `"${cur.body.version}"` });
     };
+    expect((await owner.api.call('get', '/settings/imports/merge')).body).toMatchObject({ templates_owner: false, default: false, can_merge: false });
     expect((await set(true)).status).toBe(200);
     expect((await owner.api.call('get', '/settings/imports/merge')).body).toMatchObject({ templates_owner: true, can_merge: true, can_edit: false });
     expect((await viewer.api.call('get', '/settings/imports/merge')).body.can_merge).toBe(false);
@@ -139,7 +140,16 @@ describe('data intake review queue', () => {
     expect((await viewer.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'not allowed' })).status).toBe(403);
     expect((await admin.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'the admin always may' })).status).toBe(200);
     expect((await owner.api.call('put', '/settings/imports/merge', { templates_owner: true, reason: 'not an admin' }, { 'If-Match': '"1"' })).status).toBe(403);
-    await set(true);
+    await set(false);
+  });
+
+  it('the merge setting is not for a user without the Imports or Settings rights, and changing it needs step-up (9342)', async () => {
+    const nobody = await actor(app, db, { grants: G('documents', 'view'), regions: null, modules: null });
+    expect((await nobody.api.call('get', '/settings/imports/merge')).status).toBe(403);
+    const fresh = await plainAdmin(app, db, false); // signed in, no step-up
+    const res = await fresh.api.call('put', '/settings/imports/merge', { templates_owner: false, reason: 'step-up first' }, { 'If-Match': '"0"' });
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('step_up_required');
   });
 
   it('keeps the rules of the file inbox in a setting that only the System Admin changes, with a reason', async () => {
