@@ -11,9 +11,9 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index"] as const;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
@@ -21,6 +21,7 @@ const providerBody = z.object({
   models: z.array(z.string().min(1).max(120)).max(20),
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),
+  embeddings_model: z.string().max(120).default(""),
 }).strict();
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
@@ -36,6 +37,21 @@ const configBody = z.object({
   retention_days: z.number().int().min(7).max(3650),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
+/** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
+const semanticBody = z.object({
+  sources: z.object({
+    documents: z.boolean(),
+    messages: z.boolean(),
+    mail: z.boolean(),
+    calendar: z.boolean(),
+    dashboards: z.boolean(),
+  }).strict(),
+  embedding_dim: z.number().int().min(384).max(3072),
+  chunk_chars: z.number().int().min(500).max(4000),
+  chunk_overlap: z.number().int().min(0).max(400),
+  max_candidates: z.number().int().min(1).max(100),
+}).strict();
+const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface AiState extends Record<string, unknown> {
@@ -83,6 +99,16 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
+  /** 9735: saves the semantic settings (the per-source doors and chunking knobs) through the guarded door. */
+  async setSemantic(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const { reason, ...body } = parse(putSemanticBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    if (body.chunk_overlap >= body.chunk_chars) throw problems.validation([{ path: "/chunk_overlap", code: "invalid", message: "The overlap stays below the chunk size." }]);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_ai_semantic(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+  }
+
   async setKey(auth: AuthContext, raw: unknown): Promise<AiState> {
     const b = parse(keyBody, raw);
     await this.access.requireAdmin("ai", "edit");
@@ -121,6 +147,35 @@ export class AiService {
    * (an external fallback only while external_allowed is on). Throws the door's problem on a refusal. Used by the feature
    * endpoints and the tests.
    */
+  /**
+   * 9735: one embeddings call against the configured provider's embeddings_model, audited as an ai_calls row of feature
+   * semantic_index like any feature call (byte counts, status, prompt text only with keep_text on). No streaming; the
+   * reply is one vector. Throws a 502 like runFeature when no provider answers.
+   */
+  async runEmbeddings(text: string): Promise<number[]> {
+    const { cfg, keys } = await this.connection();
+    const clean = redactText(text, cfg.redact ?? []);
+    const primary = cfg.provider;
+    const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
+    let lastCode = "error";
+    for (const kind of order) {
+      const p = cfg.providers[kind];
+      const model = p?.embeddings_model ?? "";
+      if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      try {
+        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
+        return reply.vector;
+      } catch (e) {
+        lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
+      }
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
+    throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
+  }
+
   async runFeature(feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = []): Promise<{ id: string; text: string }> {
     const { cfg, keys } = await this.connection();
     const clean = redactText(prompt, cfg.redact ?? []);

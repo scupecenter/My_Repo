@@ -9032,6 +9032,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/semantic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the semantic index settings (0.15.9735)
+         * @description The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
+         */
+        put: operations["putAiSemantic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ai/key": {
         parameters: {
             query?: never;
@@ -21923,6 +21943,41 @@ export interface components {
             }[];
             nav: components["schemas"]["ModuleKey"][];
         };
+        AiSemanticSources: {
+            documents: boolean;
+            messages: boolean;
+            mail: boolean;
+            calendar: boolean;
+            dashboards: boolean;
+        };
+        AiSemanticSettings: {
+            sources: components["schemas"]["AiSemanticSources"];
+            /** @description The embeddings dimension; a change invalidates every stored vector (reindex_required). */
+            embedding_dim: number;
+            chunk_chars: number;
+            /** @description Stays below chunk_chars. */
+            chunk_overlap: number;
+            /** @description The most index hits one ask may re-read. */
+            max_candidates: number;
+        };
+        AiSemanticSourceState: {
+            indexed_count?: number;
+            /** Format: date-time */
+            last_seen_at?: string | null;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** @enum {string} */
+            last_status?: "never" | "ok" | "not_configured" | "error";
+        };
+        AiSemanticState: {
+            settings?: components["schemas"]["AiSemanticSettings"];
+            version?: number;
+            sources?: {
+                [key: string]: components["schemas"]["AiSemanticSourceState"];
+            };
+            /** @description Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks. */
+            reindex_required?: boolean;
+        };
         AiProviderCfg: {
             /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
             endpoint_url: string;
@@ -21931,6 +21986,8 @@ export interface components {
             /** @description Empty or one of models; the model a call uses (else the first of the list). */
             default_model: string;
             timeout_ms: number;
+            /** @description 0.15.9735: the model the embeddings calls use; empty = embeddings not configured (ingestion reports not_configured and indexes nothing). */
+            embeddings_model?: string;
         };
         AiConfig: {
             /**
@@ -52040,6 +52097,40 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    putAiSemantic: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag of the semantic settings (the version of the semantic block of GET /settings/ai). */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSemanticSettings"] & {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; reindex_required is true when the vector size changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSemanticState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     putAiProviderKey: {
         parameters: {
             query?: never;
@@ -52270,6 +52361,8 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
+                    /** @description 0.15.9735: rank candidates through the semantic index first; every hit is re-read as the caller before it joins the prompt (needs the semantic_index feature; off it is refused like any off feature). */
+                    semantic?: boolean;
                     /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
                     records?: {
                         /** @enum {string} */

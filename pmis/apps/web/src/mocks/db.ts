@@ -224,19 +224,27 @@ function initCapacityPlan(): CapacityState {
 export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
 /** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
 export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
-type AiProviderRec = { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number };
+type AiProviderRec = { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model: string };
 export type AiCallRec = { id: string; feature: string; provider: 'local' | 'external'; model: string; status: string; error_code: string | null; request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null; user: { id: string; display_name: string; employee_id: string | null } | null; prompt_text: string | null; response_text: string | null };
 function initAi() {
-  const prov = (): AiProviderRec => ({ endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 });
-  return { access: 'off' as 'off' | 'read' | 'read_write', provider: 'local' as 'local' | 'external', providers: { local: prov(), external: prov() }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: { local: false, external: false } };
+  const prov = (): AiProviderRec => ({ endpoint_url: '', models: [], default_model: '', timeout_ms: 30000, embeddings_model: '' });
+  return { access: 'off' as 'off' | 'read' | 'read_write', provider: 'local' as 'local' | 'external', providers: { local: prov(), external: prov() }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false, semantic_index: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: { local: false, external: false } };
 }
 /** 0.15.1661: the AI connection and its per-use audit (older saved mock states have none). */
-export const aiConfig = () => { const c = (db().aiConfig ??= initAi()); (c.features as Record<string, boolean>).ask ??= false; (c.features as Record<string, boolean>).ask_memory ??= false; return c; };
+export const aiConfig = () => { const c = (db().aiConfig ??= initAi()); (c.features as Record<string, boolean>).ask ??= false; (c.features as Record<string, boolean>).ask_memory ??= false; (c.features as Record<string, boolean>).semantic_index ??= false; for (const k of ['local', 'external'] as const) ((c.providers[k] as Record<string, unknown>).embeddings_model ??= ''); return c; };
 export const aiCalls = () => (db().aiCalls ??= [] as AiCallRec[]);
 /** 0.15.9734: one mock ask session (ITEM-ASK-MEMORY; owner-only working memory, 24-hour expiry). */
 export type AiAskTurnRec = { seq: number; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; created_at: string };
 export type AiAskSessionRec = { id: string; title: string; created_at: string; updated_at: string; expires_at: string; turns: AiAskTurnRec[] };
 export const aiAskSessions = () => (db().aiAskSessions ??= [] as AiAskSessionRec[]);
+/** 0.15.9735: the semantic settings (per-source doors, each off on its own; chunking knobs) and the per-source state (ITEM-ASK-SEMANTIC-INDEX). */
+export type AiSemanticRec = { sources: { documents: boolean; messages: boolean; mail: boolean; calendar: boolean; dashboards: boolean }; embedding_dim: number; chunk_chars: number; chunk_overlap: number; max_candidates: number; version: number; updated_at: string | null; updated_by: null | { id: string; display_name: string; employee_id: string | null } };
+function initAiSemantic(): AiSemanticRec {
+  return { sources: { documents: false, messages: false, mail: false, calendar: false, dashboards: false }, embedding_dim: 1536, chunk_chars: 1200, chunk_overlap: 120, max_candidates: 20, version: 1, updated_at: null, updated_by: null };
+}
+export const aiSemantic = () => (db().aiSemantic ??= initAiSemantic());
+export type AiSemanticSourceStateRec = { indexed_count: number; last_seen_at: string | null; last_run_at: string | null; last_status: string };
+export const aiSemanticState = () => (db().aiSemanticState ??= { document: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, message: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, mail: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, calendar: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, dashboard: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' } } as Record<string, AiSemanticSourceStateRec>);
 /** 0.15.97: the login page settings (older saved mock states have none). */
 export const loginPage = () => { const c = (db().loginPage ??= initLoginPage()); for (const [k, v] of Object.entries(initLoginCard())) if (!(k in c)) (c as Record<string, unknown>)[k] = v; return c; };
 /** 0.15.97: the public door answers only what the signed-out pages render (login_page_public). */

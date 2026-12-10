@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AiCallRow, AiConfig, AiState } from './types';
+import type { AiCallRow, AiConfig, AiSemanticSettings, AiSemanticState, AiState } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
@@ -75,9 +75,17 @@ export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, {
 export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
   mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
 });
-export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string }>({
+export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; semantic?: boolean }>({
   mutationFn: (body) => api.post('/ai/ask', { body }),
 });
+
+/** Contract 0.15.9735 (migration 9735): PUT /settings/ai/semantic - the per-source doors and chunking knobs of the semantic index (reason + If-Match, like the AI configuration). */
+export const useSetAiSemantic = () => {
+  const qc = useQueryClient();
+  return useMutation<AiSemanticState, ApiError, { version: number; settings: AiSemanticSettings; reason: string }>({
+    mutationFn: ({ version, settings, reason }) => api.put('/settings/ai/semantic', { version, body: { ...settings, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
 
 /** Contract 0.15.9734 (migration 9734): ask memory - short multi-turn sessions for the free-form ask. A session belongs to
  *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the

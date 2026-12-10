@@ -14,6 +14,8 @@ const askBody = z
     records: z.array(z.object({ kind: kindParam, id: z.string().max(64) }).strict()).min(1).max(10000).optional(),
     /** 9734: continue an ask session (ITEM-ASK-MEMORY); without it the ask is stateless, exactly as before. */
     session_id: z.string().uuid().optional(),
+    /** 9735: rank candidates through the semantic index first; every hit is re-read as the caller before it joins the prompt. */
+    semantic: z.boolean().optional(),
   })
   .strict();
 
@@ -68,6 +70,29 @@ export class AiAskService {
   async ask(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
     const b = parse(askBody, body);
     const { records } = await this.reader.askRecords(b.records, b.question);
+    if (b.semantic) {
+      // 9735: the index never answers, it only ranks. Candidates are re-read through the reader as the caller (row
+      // security, masks, hidden records dropped without a trace) and join the prompt like anchor records. Kinds without
+      // a reader mapping (message/mail/calendar/dashboard have none at this head) are skipped here; they are only ever
+      // ingested once their module lands with its re-read rule.
+      const cfgRows = await this.db.tx.$queryRaw<{ c: { features?: Record<string, boolean> } }[]>(Prisma.sql`SELECT ai_cfg() AS c`);
+      if (cfgRows[0]?.c?.features?.semantic_index) {
+        const vector = await this.ai.runEmbeddings(b.question);
+        const hits = await this.db.tx.$queryRaw<{ source_kind: string; source_id: string; score: number }[]>(
+          Prisma.sql`SELECT * FROM ai_semantic_search(${`[${vector.join(",")}]`}::vector, ${["document"]}::text[], ${null}::int)`,
+        );
+        const seen = new Set(records.map((r) => `${r.kind}:${r.id}`));
+        for (const h of hits) {
+          if (seen.has(`document:${h.source_id}`)) continue;
+          const { records: opened } = await this.reader.openRecords([{ kind: "document", id: h.source_id }]);
+          for (const o of opened) {
+            if (seen.has(`${o.kind}:${o.id}`)) continue;
+            seen.add(`${o.kind}:${o.id}`);
+            records.push(o);
+          }
+        }
+      }
+    }
     const lines = [
       "You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.",
     ];

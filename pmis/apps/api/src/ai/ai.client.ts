@@ -15,7 +15,7 @@ import { isBlockedAddress } from "../integrations/outbound.service";
 const MAX_RESPONSE_CHARS = 200_000;
 
 export type AiProviderKind = "local" | "external";
-export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number }
+export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model: string }
 export interface AiConfig {
   access: "off" | "read" | "read_write";
   provider: AiProviderKind;
@@ -109,6 +109,35 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
     }
   }
   return text;
+}
+
+export interface AiEmbedReply { vector: number[]; requestBytes: number; responseBytes: number }
+
+/**
+ * One embeddings call against one provider (provider-compatible /embeddings, the same de facto standard as chat). The
+ * reply is one vector; no streaming. Throws Error with a short code on any failure.
+ */
+export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
+  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  if (bad) throw new Error(`endpoint: ${bad}`);
+  const body = JSON.stringify({ model, input });
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  try {
+    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/embeddings`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      body, signal: ac.signal,
+    });
+    if (!res.ok) throw new Error(`http ${res.status}`);
+    const text = await res.text();
+    const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
+    const vector = parsed.data?.[0]?.embedding;
+    if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
+    return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 /**
