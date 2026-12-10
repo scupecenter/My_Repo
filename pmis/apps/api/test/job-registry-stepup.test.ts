@@ -1,6 +1,7 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
 /** 9131 (P-L18): stopping a security loop from the job registry needs the step-up. */
 let db: PgClient;
@@ -33,5 +34,35 @@ describe('job registry security loops', () => {
     await beginAs(db, adminId);
     await db.query(off('weather_refresh'));
     await db.query('ROLLBACK');
+  });
+});
+
+/** Switching a scheduled job off needs a recent password check. */
+let app: NestExpressApplication;
+let webDb: PgClient;
+beforeAll(async () => {
+  app = await startApp();
+  webDb = await superDb();
+});
+afterAll(async () => {
+  await app.close();
+  await webDb.end();
+});
+
+describe('PUT /settings/job-registry', () => {
+  it('is refused without a step-up and accepted after one', async () => {
+    const admin = await makeAdmin(webDb);
+    const api = await loggedIn(app, admin);
+    const read = await api.call('get', '/settings/job-registry');
+    expect(read.status).toBe(200);
+    const body = { version: read.body.version, jobs: [{ code: 'daily_digest', is_active: false }], reason: 'test: stop the digest' };
+    const refused = await api.call('put', '/settings/job-registry', body);
+    expect(refused.status).toBe(401);
+    expect(refused.body.code).toBe('step_up_required');
+    expect((await api.stepUp(admin.password)).status).toBe(200);
+    const ok = await api.call('put', '/settings/job-registry', body);
+    expect(ok.status).toBe(200);
+    const back = await api.call('put', '/settings/job-registry', { version: ok.body.version, jobs: [{ code: 'daily_digest', is_active: true }], reason: 'test: switch it back' });
+    expect(back.status).toBe(200);
   });
 });

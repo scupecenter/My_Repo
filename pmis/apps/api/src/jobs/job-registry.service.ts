@@ -50,6 +50,8 @@ export class JobRegistryService {
   async save(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
     await this.access.requireAdmin('settings', 'edit');
+    // Switching a tick off stops a scheduled job: a recent password check is required, as for the other admin writes.
+    await this.stepUp.require(auth);
     if (b.jobs.some((j) => !j.is_active && SECURITY_LOOPS.includes(j.code))) await this.stepUp.require(auth);
     const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
     return this.door(Prisma.sql`SELECT admin_save_job_registry(${JSON.stringify(b.jobs)}::jsonb, ${b.reason}::text, ${v}::int) AS r`);
