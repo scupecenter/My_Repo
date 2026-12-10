@@ -39,13 +39,20 @@ $$;
 
 -- The columns of a kind that can be locked: the real columns of its table, without the bookkeeping ones.
 CREATE OR REPLACE FUNCTION record_lockable_columns(p_kind text) RETURNS text[]
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(array_agg(a.attname::text ORDER BY a.attname), ARRAY[]::text[])
-    FROM pg_attribute a
-   WHERE public.record_lock_table(p_kind) IS NOT NULL
-     AND a.attrelid = ('public.' || public.record_lock_table(p_kind))::regclass AND a.attnum > 0 AND NOT a.attisdropped
-     AND a.attname NOT IN ('id', 'created_at', 'updated_at', 'version')
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- door rule (1117): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
+    RAISE EXCEPTION 'record_lockable_columns: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
+    SELECT coalesce(array_agg(a.attname::text ORDER BY a.attname), ARRAY[]::text[])
+      FROM pg_attribute a
+     WHERE public.record_lock_table(p_kind) IS NOT NULL
+       AND a.attrelid = ('public.' || public.record_lock_table(p_kind))::regclass AND a.attnum > 0 AND NOT a.attisdropped
+       AND a.attname NOT IN ('id', 'created_at', 'updated_at', 'version')
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION record_column_locks_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -110,6 +117,9 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.record_column_locks FROM sham_app;  -- no direct right, same as pmis_app below (post-#3490 dual form)
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.record_column_locks FROM pmis_app;  -- no direct right: reached only through the definer functions
     GRANT EXECUTE ON FUNCTION record_column_locks_json(), record_column_lock_set(text, text, boolean, text) TO pmis_app;

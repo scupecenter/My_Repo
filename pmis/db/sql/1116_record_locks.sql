@@ -113,6 +113,10 @@ CREATE OR REPLACE FUNCTION record_lock_exists(p_kind text, p_id uuid) RETURNS bo
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE ok boolean;
 BEGIN
+  -- door rule (1116): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
+    RAISE EXCEPTION 'record_lock_exists: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I t WHERE t.id = $1)',
     CASE p_kind WHEN 'site' THEN 'sites' WHEN 'company' THEN 'external_parties' WHEN 'task' THEN 'task_instances' WHEN 'snag' THEN 'snags' WHEN 'document' THEN 'document_slots' END) INTO ok USING p_id;
   RETURN ok;
@@ -203,6 +207,9 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.record_locks FROM sham_app;  -- no direct right, same as pmis_app below (post-#3490 dual form)
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.record_locks FROM pmis_app;  -- no direct right: the lock table is reached only through the definer functions above
     GRANT EXECUTE ON FUNCTION record_lock_kinds(), record_locks_json(), admin_save_record_locks(jsonb, text, integer), record_lock_set(text, uuid, boolean, text),
