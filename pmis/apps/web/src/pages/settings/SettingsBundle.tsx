@@ -13,6 +13,7 @@ import {
   type BundleEntry,
   type BundleFile,
   type DiffRow,
+  SYSTEM_VERSION,
 } from '@/lib/settingsBundle';
 
 interface PlanItem {
@@ -25,6 +26,8 @@ interface Plan {
   readOnly: string[];
   unknownKeys: string[];
   unchanged: string[];
+  /** The system version of the file when it differs from this system's, else null. */
+  versionFrom: string | null;
 }
 interface ApplyResult {
   key: string;
@@ -89,7 +92,7 @@ export function SettingsBundle() {
       return;
     }
     const file: BundleFile = parsed.file;
-    const plan: Plan = { items: [], readOnly: [], unknownKeys: parsed.unknownKeys, unchanged: [] };
+    const plan: Plan = { items: [], readOnly: [], unknownKeys: parsed.unknownKeys, unchanged: [], versionFrom: parsed.file.system_version !== SYSTEM_VERSION ? (parsed.file.system_version || '?') : null };
     for (const entry of BUNDLE_ENTRIES) {
       const value = file.settings[entry.key];
       if (!value) continue;
@@ -170,6 +173,7 @@ export function SettingsBundle() {
         </button>
         {plan && (
           <div className="space-y-3" data-testid="bundle-plan">
+            {plan.versionFrom !== null && <p className="text-sm text-mute" data-testid="bundle-version">{t('bundle.version_differs', { from: plan.versionFrom, to: SYSTEM_VERSION })}</p>}
             {plan.unknownKeys.length > 0 && <p className="text-sm text-mute" data-testid="bundle-unknown">{t('bundle.unknown', { list: plan.unknownKeys.join(', ') })}</p>}
             {plan.readOnly.length > 0 && <p className="text-sm text-mute" data-testid="bundle-readonly">{t('bundle.readonly', { list: plan.readOnly.join(', ') })}</p>}
             {plan.items.length === 0 ? (

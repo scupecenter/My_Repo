@@ -12,6 +12,7 @@
     "bad_not_json": "That file is not JSON.",
     "bad_not_bundle": "That file is not a settings bundle.",
     "unknown": "Unknown settings in the file, ignored: {{list}}.",
+    "version_differs": "This file was made on system version {{from}}; this system is on {{to}}. Check the differences below before applying.",
     "readonly": "Not open for you to change, skipped: {{list}}.",
     "no_changes": "No difference from the current settings.",
     "diff_title": "Changes the file would make ({{count}})",

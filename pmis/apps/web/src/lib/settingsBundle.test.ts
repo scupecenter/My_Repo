@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUNDLE_ENTRIES, buildBundle, diffValues, parseBundle, pickValue } from './settingsBundle';
+import { BUNDLE_ENTRIES, SYSTEM_VERSION, buildBundle, diffValues, parseBundle, pickValue } from './settingsBundle';
 
 const entry = (key: string) => BUNDLE_ENTRIES.find((e) => e.key === key)!;
 
@@ -65,5 +65,20 @@ describe('diffValues', () => {
       { path: 'k.a', before: 1, after: 2 },
       { path: 'k.d', before: undefined, after: true },
     ]);
+  });
+});
+
+describe('catalogue coverage', () => {
+  it('covers more than the first 23 settings and leaves out every security, lock and access-role setting', () => {
+    expect(BUNDLE_ENTRIES.length).toBeGreaterThanOrEqual(45);
+    for (const blocked of ['api-tokens', 'guest-access', 'download-locks', 'security-alerts', 'security-role-access', 'structural-freeze', 'dashboard-finance-readers', 'structure-policy', 'view-log-settings']) {
+      expect(BUNDLE_ENTRIES.some((e) => e.get.includes(blocked))).toBe(false);
+    }
+  });
+  it('stamps the system version into the file and keeps it on parse', () => {
+    const file = buildBundle({}, new Date('2026-12-02T00:00:00Z'));
+    expect(file.system_version).toBe(SYSTEM_VERSION);
+    const parsed = parseBundle(JSON.stringify({ ...file, system_version: '0.0.1' }));
+    expect(parsed.ok && parsed.file.system_version).toBe('0.0.1');
   });
 });
