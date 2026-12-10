@@ -19,6 +19,15 @@ export class P4cController {
     return r;
   }
 
+  @Put('gecol/records/:id/purchase-requests')
+  async setGecolLinks(
+    @Auth() auth: AuthContext, @Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.p4c.setGecolPurchaseRequests(auth, id, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
   @Get('dismantle/order-options')
   orderOptions(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.p4c.dismantleOrderOptions(auth, q);

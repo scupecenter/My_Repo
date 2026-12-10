@@ -395,6 +395,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| gecol_pr_links | KEEP | The links between a GECOL record and its Procurement requests (4224). The reset role gets SELECT and UPDATE only, no DELETE; a link is removed with its GECOL record by the foreign key cascade. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
