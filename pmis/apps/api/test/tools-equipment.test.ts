@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
+import { G, Team, approveAll, createRec, patch, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
 /** Contract 0.15.457 (migration 0597): the Tools & Equipment register (C4). */
@@ -50,5 +50,31 @@ describe('tools and equipment register', () => {
   it('refuses a caller without the module grant', async () => {
     const a = await actor(app, db, { grants: G('sites', 'view'), regions: [5], modules: null });
     expect((await a.api.call('get', recPath('tools_equipment'))).status).toBe(403);
+  });
+
+  // WH-5: the calls a queued check-out / check-in makes (Field mode equipment outbox)
+  it('custody change of an approved item: new version, edit, submit; a check-in clears the custodian', async () => {
+    const rec = await createRec(t, { ...OK, equipment_no: 'EQ-CUST' });
+    const done = await approveAll(t, rec.id, rec.version);
+    expect(done.state).toBe('approved');
+    // an approved record cannot be edited in place
+    expect((await t.entry.api.call('patch', recPath(t.key, rec.id), { data: { equipment_status: 'InUse' } }, { 'If-Match': `"${done.version}"` })).status).toBe(409);
+    const nv = await t.entry.api.call('post', `${recPath(t.key, rec.id)}/versions`, undefined, { 'If-Match': `"${done.version}"` });
+    expect(nv.status, JSON.stringify(nv.body)).toBe(201);
+    expect(nv.body.state).toBe('entry');
+    const out = await t.entry.api.call('patch', recPath(t.key, nv.body.id), { data: { equipment_status: 'InUse', custodian: t.entry.user.id, custody_date: '2026-12-01' } }, { 'If-Match': `"${nv.body.version}"` });
+    expect(out.status, JSON.stringify(out.body)).toBe(200);
+    expect(out.body.data).toMatchObject({ equipment_status: 'InUse', custodian: t.entry.user.id });
+    const sub = await t.entry.api.call('post', `${recPath(t.key, nv.body.id)}/submit`, {}, { 'If-Match': `"${out.body.version}"` });
+    expect(sub.status, JSON.stringify(sub.body)).toBe(200);
+    expect(sub.body.state).toBe('in_review');
+    const versions = await t.entry.api.call('get', `${recPath(t.key, rec.id)}/versions`);
+    expect(versions.body.items[0].id).toBe(nv.body.id);
+    // check-in: custodian null clears the key
+    const held = await createRec(t, { ...OK, equipment_no: 'EQ-IN', custodian: t.entry.user.id, equipment_status: 'InUse' });
+    const back = await patch(t.entry.api, t.key, held.id, held.version, { data: { equipment_status: 'InStore', custodian: null } });
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
+    expect(back.body.data.custodian).toBeUndefined();
+    expect(back.body.data.equipment_status).toBe('InStore');
   });
 });

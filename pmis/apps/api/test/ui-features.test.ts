@@ -46,6 +46,8 @@ const DASH_KEYBOARD_SEED = { card_keys: false, still: false };
 const DASH_PRINT_SEED = { filter_header: false, card_csv: false };
 const CALENDAR_FEED_SEED = { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false };
 const DERIVED_SEED = { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false };
+
+const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', comments_outbox: false, receiving_outbox: false, equipment_outbox: false };
 const ROW_QUICK_SEED = { hover_actions: false, add_key: false };
 const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', comments_outbox: false, receiving_outbox: false, comments_outbox: false };
 const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 };
