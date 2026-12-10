@@ -55,6 +55,16 @@ const createSchema = z
     external_party_id: z.guid().nullable().optional(),
   })
   .strict();
+const dailyEquipmentSchema = z.object({
+  lines: z.array(z.object({
+    equipment_record_id: uuidSchema.nullish(),
+    equipment_name: z.string().trim().min(1).max(200).nullish(),
+    qty: z.number().int().min(1).max(999),
+    hours_used: z.number().min(0).max(24).multipleOf(0.1).nullish(),
+    status: z.string().min(1).max(80),
+    note: z.string().max(500).nullish(),
+  }).strict()).max(100),
+}).strict();
 const patchSchema = z
   .object({
     data: z.record(z.string(), z.unknown()).optional(),
@@ -966,6 +976,19 @@ export class RegistersService {
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  async dailyEquipment(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    await this.rowFor(auth, 'site_daily_reports', id);
+    return this.call(auth, Prisma.sql`SELECT public.site_daily_report_equipment_list(${id}::uuid) AS r`);
+  }
+
+  async saveDailyEquipment(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    if (version === null) throw new ProblemException(412, 'precondition_failed', { detail: 'Send the exact ETag you last read.' });
+    const { lines } = parse(dailyEquipmentSchema, rawBody);
+    await this.rowFor(auth, 'site_daily_reports', id);
+    return this.call(auth, Prisma.sql`SELECT public.site_daily_report_equipment_save(${id}::uuid, ${version}::int, ${JSON.stringify(lines)}::jsonb) AS r`);
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {

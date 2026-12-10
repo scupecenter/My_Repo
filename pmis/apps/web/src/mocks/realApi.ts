@@ -139,6 +139,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/:key/records'],
   ['get', '/registers/:key/records/:id'],
   ['patch', '/registers/:key/records/:id'],
+  ['get', '/registers/site_daily_reports/records/:id/equipment'],
+  ['put', '/registers/site_daily_reports/records/:id/equipment'],
   ['post', '/registers/:key/records/:id/submit'],
   ['post', '/registers/:key/records/:id/review'],
   ['post', '/registers/:key/records/:id/approve'],

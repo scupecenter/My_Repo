@@ -46,6 +46,8 @@ export function seedLists(): ListCatalogue[] {
       [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],
       [{ register_key: 'meetings', field_code: 'action_items_list', column: 'status' }]),
     cat('Regions', 'Regions', 'المناطق', { critical: true, status: 'confirmed' }, [['TRIPOLI', 'Tripoli', 'طرابلس'], ['MIDDLE', 'Middle', 'الوسطى'], ['WM', 'WM', 'الجبل الغربي'], ['ZAWIA', 'Zawia', 'الزاوية'], ['BENGHAZI', 'Benghazi', 'بنغازي'], ['GM', 'GM', 'الجبل الأخضر'], ['SEBHA', 'Sebha', 'سبها']].map(([c, en, ar]) => val(c!, ++seq, { label_en: en!, label_ar: ar! }))),
+    cat('DailyEquipmentStatus', 'Equipment status on site', 'حالة المعدة في الموقع', {},
+      [val('Working', ++seq, { label_ar: 'تعمل' }), val('Standby', ++seq, { label_ar: 'جاهزة (احتياط)' }), val('Broken', ++seq, { label_en: 'Broken down', label_ar: 'معطلة' })]),
   ];
 }
 type Store = { lists?: ListCatalogue[] };

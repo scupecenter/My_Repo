@@ -13350,6 +13350,30 @@ export interface paths {
         patch: operations["updateRegisterRecord"];
         trace?: never;
     };
+    "/registers/site_daily_reports/records/{record_id}/equipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /** Read the equipment lines of a Site Daily Report version */
+        get: operations["getSiteDailyEquipment"];
+        /**
+         * Replace all equipment lines while the report is in entry
+         * @description Needs the register edit grant and eligibility for its entry level. Send the report version in If-Match, not a wildcard. An empty array clears all lines. The save advances the report version and is audited.
+         */
+        put: operations["putSiteDailyEquipment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}/submit": {
         parameters: {
             query?: never;
@@ -27509,6 +27533,39 @@ export interface components {
         };
         /** @enum {string} */
         RegisterRecordState: "entry" | "in_review" | "in_approval" | "approved" | "voided";
+        /** @description Supply a linked Tools & Equipment entity (approved, current and visible), an equipment name, or both. */
+        SiteDailyEquipmentInput: {
+            /** Format: uuid */
+            equipment_record_id?: string | null;
+            equipment_name?: string | null;
+            qty: number;
+            hours_used?: number | null;
+            /** @description Active DailyEquipmentStatus code. */
+            status: string;
+            note?: string | null;
+        };
+        SiteDailyEquipmentWrite: {
+            lines: components["schemas"]["SiteDailyEquipmentInput"][];
+        };
+        SiteDailyEquipmentLine: {
+            /** Format: uuid */
+            id: string;
+            line_no: number;
+            /** Format: uuid */
+            equipment_record_id: string | null;
+            equipment_name: string | null;
+            /** @description Label from the Tools & Equipment register if visible to the caller. */
+            equipment_label: string | null;
+            qty: number;
+            hours_used: number | null;
+            status: string;
+            note: string | null;
+        };
+        SiteDailyEquipment: {
+            version: number;
+            state: components["schemas"]["RegisterRecordState"];
+            items: components["schemas"]["SiteDailyEquipmentLine"][];
+        };
         RegisterRecord: {
             /** @description 0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. */
             derived?: {
@@ -35171,6 +35228,16 @@ export interface components {
         };
     };
     responses: {
+        /** @description Equipment lines in report order. */
+        SiteDailyEquipmentResponse: {
+            headers: {
+                ETag: components["headers"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SiteDailyEquipment"];
+            };
+        };
         /** @description Malformed request. */
         BadRequest: {
             headers: {
@@ -59024,6 +59091,53 @@ export interface operations {
                     "application/json": components["schemas"]["RegisterRecord"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteDailyEquipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["SiteDailyEquipmentResponse"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putSiteDailyEquipment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteDailyEquipmentWrite"];
+            };
+        };
+        responses: {
+            200: components["responses"]["SiteDailyEquipmentResponse"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
