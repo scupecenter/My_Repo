@@ -3299,7 +3299,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The definition of a public intake form (public, no session) (0.15.4248)
+         * The definition of a public intake form (public, no session) (0.15.4243)
          * @description Answers the name, the fields (labels in both languages, type, options, required) and the expiry. Never the token and never the site. While the switch of
          *     Settings > Registers > Public forms is off, or the form is disabled, expired or unknown, the answer is the same 404. Rate limited per address (429).
          */
@@ -3322,7 +3322,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Submit a public intake form (public, no session) (0.15.4248)
+         * Submit a public intake form (public, no session) (0.15.4243)
          * @description Nothing is written to a register: the submission waits as `pending` until an entry holder or an admin accepts it. Limits (Settings): per address per hour
          *     (429), per form per hour, pending rows per form, 20000 bytes per submission, a character cap per value. A filled hidden trap field `website` answers like a
          *     success and stores nothing.
@@ -3342,12 +3342,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The public form switch and limits (0.15.4248)
+         * The public form switch and limits (0.15.4243)
          * @description Every signed-in user reads them; `can_edit` is true for a System Admin only. Off by default.
          */
         get: operations["getPublicFormsSettings"];
         /**
-         * Change the public form switch and limits (System Admin, reason, step-up, If-Match, audited) (0.15.4248)
+         * Change the public form switch and limits (System Admin, reason, step-up, If-Match, audited) (0.15.4243)
          * @description Audit action `public_forms_config_update`. Saving what is already in force is 409 `invalid_transition`.
          */
         put: operations["setPublicFormsSettings"];
@@ -3365,11 +3365,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The public intake forms (settings administrator; link tokens are never listed, only their SHA-256 hash is stored) (0.15.4248) */
+        /** The public intake forms (settings administrator; link tokens are never listed, only their SHA-256 hash is stored) (0.15.4243) */
         get: operations["listPublicForms"];
         put?: never;
         /**
-         * Create a public intake form (System Admin, reason, step-up, audited) (0.15.4248)
+         * Create a public intake form (System Admin, reason, step-up, audited) (0.15.4243)
          * @description A form needs a site; the token is made by the database (32 hex characters), returned once in this response, and only its SHA-256 hash is stored.
          */
         post: operations["createPublicForm"];
@@ -3387,7 +3387,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change a public intake form (System Admin, reason, step-up, audited) (0.15.4248) */
+        /** Change a public intake form (System Admin, reason, step-up, audited) (0.15.4243) */
         put: operations["updatePublicForm"];
         post?: never;
         delete?: never;
@@ -3404,7 +3404,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The submissions a person may review (0.15.4248)
+         * The submissions a person may review (0.15.4243)
          * @description An admin sees all; an entry holder of the register in the form's site region sees those of that form.
          */
         get: operations["listPublicFormSubmissions"];
@@ -3426,7 +3426,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Accept or reject a pending submission (0.15.4248)
+         * Accept or reject a pending submission (0.15.4243)
          * @description Accept makes an entry-state record from the submission after the register's own data checks; reject records the note. Both need a reason and are audited.
          */
         post: operations["reviewPublicFormSubmission"];
@@ -23595,7 +23595,7 @@ export interface components {
             claimed_at?: string | null;
             can_triage: boolean;
         };
-        /** @description 0.15.4248. What a stranger sees of a public form. */
+        /** @description 0.15.4243. What a stranger sees of a public form. */
         PublicFormDefinition: {
             register_key: string;
             name: string;
@@ -23620,7 +23620,7 @@ export interface components {
             /** @constant */
             status: "pending";
         };
-        /** @description 0.15.4248. The setting `public_forms.config` (migration 4243). Off by default. */
+        /** @description 0.15.4243. The setting `public_forms.config` (migration 4243). Off by default. */
         PublicFormsSettings: {
             enabled: boolean;
             honeypot: boolean;

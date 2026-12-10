@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.4248 (2026-12-09): public intake forms (migration 4243, mirror `db/sql/4243_public_intake_forms.sql`). Additive. New door tables `public_forms` and `public_form_submissions` (ENABLE+FORCE row security, seed-only write policy, definer doors only; no `pmis_app`/`sham_app` table right; KEEP in the data reset). Public, no session: `GET /public/forms/{token}` (the form definition; one 404 for off, disabled, expired or unknown) and `POST /public/forms/{token}/submit` (the submission waits as `pending`; per-address and per-form limits, 429). Staff side: `GET /public-forms`, `POST /public-forms`, `GET`/`PUT /public-forms/{form_id}`, `GET /public-forms/submissions`, `POST /public-forms/submissions/{submission_id}/review` and `GET`/`PUT /settings/public-forms` (the switch and the limits, off by default).
+    - 0.15.4243 (2026-12-09): public intake forms (migration 4243, mirror `db/sql/4243_public_intake_forms.sql`). Additive. New door tables `public_forms` and `public_form_submissions` (ENABLE+FORCE row security, seed-only write policy, definer doors only; no `pmis_app`/`sham_app` table right; KEEP in the data reset). Public, no session: `GET /public/forms/{token}` (the form definition; one 404 for off, disabled, expired or unknown) and `POST /public/forms/{token}/submit` (the submission waits as `pending`; per-address and per-form limits, 429). Staff side: `GET /public-forms`, `POST /public-forms`, `GET`/`PUT /public-forms/{form_id}`, `GET /public-forms/submissions`, `POST /public-forms/submissions/{submission_id}/review` and `GET`/`PUT /settings/public-forms` (the switch and the limits, off by default).
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -5411,7 +5411,7 @@ paths:
     get:
       tags: [registers]
       operationId: getPublicForm
-      summary: The definition of a public intake form (public, no session) (0.15.4248)
+      summary: The definition of a public intake form (public, no session) (0.15.4243)
       description: |
         Answers the name, the fields (labels in both languages, type, options, required) and the expiry. Never the token and never the site. While the switch of
         Settings > Registers > Public forms is off, or the form is disabled, expired or unknown, the answer is the same 404. Rate limited per address (429).
@@ -5433,7 +5433,7 @@ paths:
     post:
       tags: [registers]
       operationId: submitPublicForm
-      summary: Submit a public intake form (public, no session) (0.15.4248)
+      summary: Submit a public intake form (public, no session) (0.15.4243)
       description: |
         Nothing is written to a register: the submission waits as `pending` until an entry holder or an admin accepts it. Limits (Settings): per address per hour
         (429), per form per hour, pending rows per form, 20000 bytes per submission, a character cap per value. A filled hidden trap field `website` answers like a
@@ -5466,7 +5466,7 @@ paths:
     get:
       tags: [registers]
       operationId: getPublicFormsSettings
-      summary: The public form switch and limits (0.15.4248)
+      summary: The public form switch and limits (0.15.4243)
       description: Every signed-in user reads them; `can_edit` is true for a System Admin only. Off by default.
       x-db-path: public_forms_config_state
       responses:
@@ -5481,7 +5481,7 @@ paths:
     put:
       tags: [registers]
       operationId: setPublicFormsSettings
-      summary: Change the public form switch and limits (System Admin, reason, step-up, If-Match, audited) (0.15.4248)
+      summary: Change the public form switch and limits (System Admin, reason, step-up, If-Match, audited) (0.15.4243)
       description: Audit action `public_forms_config_update`. Saving what is already in force is 409 `invalid_transition`.
       x-step-up: true
       x-db-path: admin_set_public_forms_config
@@ -5509,7 +5509,7 @@ paths:
     get:
       tags: [registers]
       operationId: listPublicForms
-      summary: The public intake forms (settings administrator; link tokens are never listed, only their SHA-256 hash is stored) (0.15.4248)
+      summary: The public intake forms (settings administrator; link tokens are never listed, only their SHA-256 hash is stored) (0.15.4243)
       x-db-path: public_forms_list
       responses:
         '200':
@@ -5522,7 +5522,7 @@ paths:
     post:
       tags: [registers]
       operationId: createPublicForm
-      summary: Create a public intake form (System Admin, reason, step-up, audited) (0.15.4248)
+      summary: Create a public intake form (System Admin, reason, step-up, audited) (0.15.4243)
       description: A form needs a site; the token is made by the database (32 hex characters), returned once in this response, and only its SHA-256 hash is stored.
       x-step-up: true
       x-db-path: public_form_create
@@ -5544,7 +5544,7 @@ paths:
     put:
       tags: [registers]
       operationId: updatePublicForm
-      summary: Change a public intake form (System Admin, reason, step-up, audited) (0.15.4248)
+      summary: Change a public intake form (System Admin, reason, step-up, audited) (0.15.4243)
       x-step-up: true
       x-db-path: public_form_update
       parameters:
@@ -5568,7 +5568,7 @@ paths:
     get:
       tags: [registers]
       operationId: listPublicFormSubmissions
-      summary: The submissions a person may review (0.15.4248)
+      summary: The submissions a person may review (0.15.4243)
       description: An admin sees all; an entry holder of the register in the form's site region sees those of that form.
       x-db-path: public_form_submissions_list
       parameters:
@@ -5584,7 +5584,7 @@ paths:
     post:
       tags: [registers]
       operationId: reviewPublicFormSubmission
-      summary: Accept or reject a pending submission (0.15.4248)
+      summary: Accept or reject a pending submission (0.15.4243)
       description: Accept makes an entry-state record from the submission after the register's own data checks; reject records the note. Both need a reason and are audited.
       x-db-path: public_form_review
       parameters:
@@ -33514,7 +33514,7 @@ components:
         can_triage: {type: boolean}
     PublicFormDefinition:
       type: object
-      description: '0.15.4248. What a stranger sees of a public form.'
+      description: '0.15.4243. What a stranger sees of a public form.'
       required: [register_key, name, fields]
       properties:
         register_key: { type: string }
@@ -33542,7 +33542,7 @@ components:
         status: { type: string, const: pending }
     PublicFormsSettings:
       type: object
-      description: '0.15.4248. The setting `public_forms.config` (migration 4243). Off by default.'
+      description: '0.15.4243. The setting `public_forms.config` (migration 4243). Off by default.'
       required: [enabled, honeypot, per_form_per_hour, per_ip_per_hour, max_pending, max_value_chars, version, can_edit]
       properties:
         enabled: { type: boolean }

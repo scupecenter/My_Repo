@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import { PublicFormsService } from './public-forms.service';
 
 /**
- * I-5 (4243, contract 0.15.4248): the public side is /public/forms/:token (read) and /public/forms/:token/submit (no session, limited per address, no-store).
+ * I-5 (4243, contract 0.15.4243): the public side is /public/forms/:token (read) and /public/forms/:token/submit (no session, limited per address, no-store).
  * The settings side is System Admin: the switch and limits, the forms. Review is for an admin or an entry holder of the form's register and site region.
  */
 /** The public answers are never cached, indexed or leaked through the Referer header (the token is in the address). */

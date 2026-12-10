@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** I-5 (migration 4243, contract 0.15.4248): public intake forms. Types follow contracts/openapi.yaml (PublicFormDefinition and the others). */
+/** I-5 (migration 4243, contract 0.15.4243): public intake forms. Types follow contracts/openapi.yaml (PublicFormDefinition and the others). */
 export interface PublicFormField {
   code: string; label_en: string; label_ar: string; field_type: 'text' | 'number' | 'date' | 'list' | 'yes_no'; required: boolean;
   options?: (string | { value?: string; code?: string; label_en?: string; label_ar?: string })[] | null;
