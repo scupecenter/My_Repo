@@ -141,6 +141,8 @@ import { ProgressRagService } from './dashboard/progress-rag.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
+import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
+import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { OutboundService } from './integrations/outbound.service';
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
@@ -380,10 +382,6 @@ import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
-import { FileLimitsController } from './file-limits/file-limits.controller';
-import { FileLimitsService } from './file-limits/file-limits.service';
-import { SchedulesController } from './schedules/schedules.controller';
-import { SchedulesService } from './schedules/schedules.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
@@ -427,6 +425,7 @@ AuditLogController, SecurityLogController, LogsAdminController,
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
+      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -506,6 +505,7 @@ HealthChecks,
       OutboundService, // 0.15.475 (own line)
       InboundService, // 0.15.4084 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
+      ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
