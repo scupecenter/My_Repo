@@ -373,6 +373,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
 | mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
 | mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
+| call_logs | KEEP | VoIP call log (M6, migration 2210): the CDR records, kept with the communications data like mail (2200). |
 | goals | KEEP | Goals (I-7, migration 4245): company configuration. |
 | goal_key_results | KEEP | Key results of the goals. |
 | goal_links | KEEP | Links of the goals. |

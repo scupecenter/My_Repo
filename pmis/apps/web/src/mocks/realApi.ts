@@ -567,6 +567,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/sparklines'],
   // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
   ['get', '/dashboard/alerts-strip'],
+  ['get', '/voip/module'],
+  ['put', '/voip/module'],
+  ['get', '/voip/calls'],
+  ['post', '/voip/calls'],
+  ['get', '/voip/cdr'],
+  ['put', '/voip/cdr'],
+  ['post', '/voip/cdr/token'],
+  ['post', '/integrations/cdr'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],
@@ -608,6 +616,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/sites/:id/field-forms'],
   ['get', '/sites/:id/field-forms'],
   ['get', '/field-forms/:id/signature'],
+
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],

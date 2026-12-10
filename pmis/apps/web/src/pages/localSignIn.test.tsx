@@ -394,6 +394,9 @@ describe('hybrid mode list', () => {
       'GET /dashboard/sparklines',
       // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
       'GET /dashboard/alerts-strip',
+      'GET /voip/module', 'PUT /voip/module', 'GET /voip/calls',
+      'POST /voip/calls', 'GET /voip/cdr', 'PUT /voip/cdr',
+      'POST /voip/cdr/token', 'POST /integrations/cdr',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy',
       'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge',

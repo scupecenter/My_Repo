@@ -6,6 +6,8 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'calls/module': { en: 'Click-to-call and the call log on the Calls screen: the module switch and who may place a call.', ar: 'الاتصال بنقرة وسجل المكالمات في شاشة المكالمات: مفتاح الوحدة ومن يحق له إجراء مكالمة.' },
+  'calls/cdr': { en: 'The PBX call detail import: the feed token and the mapping of PBX extensions to users for the call log.', ar: 'استيراد تفاصيل مكالمات المقسم: رمز التغذية وربط التحويلات بالمستخدمين لسجل المكالمات.' },
   'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },

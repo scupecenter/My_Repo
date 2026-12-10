@@ -28,6 +28,8 @@ export type ErrorCode =
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 2210 (M6): the VoIP section and its CDR import switch
+  | 'voip_off' | 'cdr_off'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off';
 
@@ -124,6 +126,8 @@ const TITLES: Record<string, string> = {
   archive_required: 'The archive of this reset is not ready',
   archive_expired: 'The archive is no longer kept',
   cooloff_active: 'The waiting period is not over',
+  voip_off: 'The VoIP section is off',
+  cdr_off: 'The CDR import is off',
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',
