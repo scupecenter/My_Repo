@@ -43,6 +43,18 @@ describe('scheduled Master export', () => {
     expect((await a.api.call('delete', `/exports/schedules/${item.id}`)).status).toBe(200);
   });
 
+  it('a weekly pack schedule is saved alone with a format, and a bad mix is refused (0861)', async () => {
+    const a = await plainAdmin(app, db);
+    const put = (body: unknown) => a.api.call('put', '/exports/schedules', body);
+    expect((await put({ name: 'Pack', cadence: 'weekly', weekday: 1, spec: { pack: 'weekly', format: 'pdf' } })).status).toBe(200);
+    expect((await put({ name: 'Pack x', cadence: 'weekly', weekday: 1, spec: { pack: 'weekly' } })).status).toBe(200);
+    expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'weekly', parts: ['tasks'] } })).status).toBe(422);
+    expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { format: 'pdf' } })).status).toBe(422);
+    expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'weekly', format: 'doc' } })).status).toBe(422);
+    const list = (await a.api.call('get', '/exports/schedules')).body.items as Array<{ name: string; spec: { pack?: string; format?: string } }>;
+    expect(list.find((i) => i.name === 'Pack')?.spec).toEqual({ pack: 'weekly', format: 'pdf' });
+  });
+
   it('a due schedule starts when its owner opens the exports list, once, and a failing one records its error', async () => {
     const a = await plainAdmin(app, db);
     const made = await a.api.call('put', '/exports/schedules', { name: 'Daily part', cadence: 'daily', spec: { parts: ['sites'] } });

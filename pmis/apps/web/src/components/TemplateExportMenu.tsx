@@ -2,10 +2,8 @@ import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, Download, FileDown, FileSpreadsheet, FileUp, ListChecks } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExportColumns, useStartExport } from '@/api/admin';
 import type { ExportPartKey } from '@/api/types';
-import { exportError } from './ExportDialog';
-import { useToast } from './Toast';
+import { useViewExport } from './ExportDialog';
 
 type Item = { id: string; label: string; icon: ReactNode; testid: string; disabled?: boolean; onSelect: () => void };
 
@@ -19,18 +17,13 @@ export function TemplateExportMenu({ testid, exportTestid, source, filters, colu
   onBlank: () => void; onFilled: () => void; onUpload: () => void; onBatches?: () => void; hasTemplate: boolean;
 }) {
   const { t } = useTranslation();
-  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const start = useStartExport();
-  const offered = useExportColumns(source);
-  const label = (k: string) => k;
+  const view = useViewExport(source, filters, columns, sort);
   const items: Item[] = [
     { id: 'blank', label: t('registers.template_download'), icon: <FileDown size={16} />, testid: `${testid}-blank`, disabled: !hasTemplate, onSelect: onBlank },
     { id: 'filled', label: t('registers.template_prefill'), icon: <FileSpreadsheet size={16} />, testid: `${testid}-filled`, disabled: !hasTemplate, onSelect: onFilled },
     { id: 'upload', label: t('registers.template_upload'), icon: <FileUp size={16} />, testid: `${testid}-upload`, disabled: !hasTemplate, onSelect: onUpload },
-    { id: 'export', label: t('export.view'), icon: <Download size={16} />, testid: exportTestid, disabled: start.isPending,
-      onSelect: () => start.mutate({ view: { source, filters, columns: offered ? columns.filter((c) => offered.includes(c)) : columns, ...(sort ? { sort } : {}) } }, {
-        onSuccess: () => toast(t('export.view_started')), onError: (e) => toast(exportError(e, t, label), 'err') }) },
+    { id: 'export', label: t('export.view'), icon: <Download size={16} />, testid: exportTestid, disabled: view.pending, onSelect: view.go },
     ...(onBatches ? [{ id: 'batches', label: t('registers.template_batches'), icon: <ListChecks size={16} />, testid: `${testid}-batches`, onSelect: onBatches }] : []),
   ];
   return (

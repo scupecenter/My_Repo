@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
@@ -24,6 +24,7 @@ export interface HubSummary {
 }
 
 const WAITING_STATUSES = ['in_review', 'in_approval', 'partially_approved'] as const;
+/** Fallback of ui.features data_hub.change_days (Settings > Screens > Data hub, migration 0849). */
 const CHANGE_WINDOW_DAYS = 45;
 const MAX_ITEMS = 5;
 
@@ -103,7 +104,11 @@ export class DataHubService {
     const list = (await this.templates.list(auth)).items as {
       template_id: string; name_en: string; name_ar: string | null; current_version: number; issued_at: string | Date; versions: { version: number; issued_at: string | Date; reason: string | null }[];
     }[];
-    const since = Date.now() - CHANGE_WINDOW_DAYS * 86_400_000;
+    // 0849 (B-025): the window is the ui.features section data_hub, key change_days (default 45).
+    const win = await this.db.tx.$queryRaw<{ d: number | null }[]>(Prisma.sql`
+      SELECT (value #>> '{sections,data_hub,change_days}')::integer AS d FROM settings WHERE key = 'ui.features'`);
+    const changeDays = win[0]?.d ?? CHANGE_WINDOW_DAYS;
+    const since = Date.now() - changeDays * 86_400_000;
     const recent = list
       .filter((t) => t.current_version > 1 && new Date(t.issued_at).getTime() >= since)
       .sort((a, b) => new Date(b.issued_at).getTime() - new Date(a.issued_at).getTime())
