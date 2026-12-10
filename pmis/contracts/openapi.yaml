@@ -6,7 +6,7 @@ info:
   description: |
     - 0.15.598 (2026-12-09): the ready report library and run (no migration). `GET` `/reports/library` lists the groups and the reports whose register the caller can view in at least one region; `POST` `/reports/{key}/run` runs one through the register list service, so the caller's grants, regions and row rules apply (unknown key 404). Groups, totals, a chart series and an as-of stamp. Additive.
     - 0.15.599 (2026-12-09): a ready report as an A4 PDF (no migration). `POST` `/reports/{key}/pdf` runs the report as `/run` does and renders it with the server PDF engine (Chromium, no network, no script; 503 with a clear error when the engine is not installed). The export lock applies. Additive.
-    - 0.15.601 (2026-12-09): send a report to system users and the delivery log (migration 0813, mirror `db/sql/813_report_deliveries.sql`). Additive. `POST` `/reports/{key}/send` saves a snapshot, logs each recipient and queues a text mail with a link and no data (recipients are active system users only, 422 otherwise); `GET` `/reports/deliveries` is the caller's own sends, newest first (a System Admin with Settings view sees all); `GET` `/reports/deliveries/{id}/snapshot` returns the saved figures to their sender or that admin (404 otherwise). New door tables `report_deliveries` and `report_delivery_recipients` (RLS enabled and forced, definer-only policies, KEEP in the data reset).
+    - 0.15.9859 (2026-12-09): send a report to system users and the delivery log (migration 0813, mirror `db/sql/813_report_deliveries.sql`). Additive. `POST` `/reports/{key}/send` saves a snapshot, logs each recipient and queues a text mail with a link and no data (recipients are active system users only, 422 otherwise); `GET` `/reports/deliveries` is the caller's own sends, newest first (a System Admin with Settings view sees all); `GET` `/reports/deliveries/{id}/snapshot` returns the saved figures to their sender or that admin (404 otherwise). New door tables `report_deliveries` and `report_delivery_recipients` (RLS enabled and forced, definer-only policies, KEEP in the data reset).
     - 0.15.815 (2026-12-09): report schedules (migration 0815, mirror `db/sql/815_report_schedules.sql`). Additive. `GET` `/reports/schedules` lists the caller's own live schedules with the state of the unattended switch; `PUT` `/reports/schedules` creates one or, with `id`, changes one of the caller's own (404 for anyone else's; recipients are active system users only, 422 otherwise); `DELETE` `/reports/schedules/{id}` hides the row, which stays. New door table `report_schedules` (RLS enabled and forced, definer-only policy, KEEP in the data reset).
     - 0.15.817 (2026-12-09): the Report Center settings (migration 0817, mirror `db/sql/817_report_settings.sql`). Additive. `GET` `/settings/reports` is read by any signed-in user and carries an ETag; `PUT` changes the settings (System Admin or an all-regions settings delegate, reason, If-Match, audited). No permission key.
     - 0.15.9731 (2026-12-09): a report notice goes to saved company contacts (migration 0854, mirror `db/sql/854_report_company_contacts.sql`). Additive. New `POST` `/reports/{key}/send-contacts`: a text notice with no figures, no file and no link to the active contacts of active companies, behind the switch in Settings > Data > Reports (OFF by default, System Admin or all-regions settings delegate, reason, If-Match, audited `reports_company_contacts_update`); the figures are saved as a snapshot and each contact is logged in the new door table `report_delivery_contacts` (RLS enabled and forced, definer-only policy). The export lock applies. No permission key.
@@ -4205,8 +4205,8 @@ paths:
     post:
       tags: [reports]
       operationId: sendReport
-      summary: Send a report to system users by email (0.15.601)
-      description: 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      summary: Send a report to system users by email (0.15.9859)
+      description: 0.15.9859. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -4251,8 +4251,8 @@ paths:
     get:
       tags: [reports]
       operationId: listReportDeliveries
-      summary: The delivery log (0.15.601)
-      description: 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      summary: The delivery log (0.15.9859)
+      description: 0.15.9859. The caller's own sends, newest first; a System Admin with Settings view sees all.
       parameters:
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
       responses:
@@ -4266,8 +4266,8 @@ paths:
     get:
       tags: [reports]
       operationId: getReportSnapshot
-      summary: The saved figures of a delivery (0.15.601)
-      description: 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      summary: The saved figures of a delivery (0.15.9859)
+      description: 0.15.9859. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:

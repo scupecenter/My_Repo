@@ -1,4 +1,4 @@
--- 0813: Report Center, send by email with a delivery log and a saved snapshot of each run (step 4a, contract 0.15.601).
+-- 0813: Report Center, send by email with a delivery log and a saved snapshot of each run (step 4a, contract 0.15.9859).
 -- Mirror: apps/api/prisma/migrations/0813_report_deliveries/migration.sql (kept byte-identical).
 --
 -- Sending a report to system users writes one delivery: the report key, the options, the as-of time, the figures as they were read (the snapshot, so a number can be
@@ -32,8 +32,8 @@ CREATE TABLE IF NOT EXISTS report_delivery_recipients (
   updated_at  timestamptz(6) NOT NULL DEFAULT now(),
   PRIMARY KEY (delivery_id, user_id)
 );
-COMMENT ON TABLE report_deliveries IS 'Report Center deliveries (contract 0.15.601): who sent which report, with what options, as of when, and the figures as read. Door table.';
-COMMENT ON TABLE report_delivery_recipients IS 'Report Center delivery log (contract 0.15.601): one row per recipient with the outcome of its mail. Door table.';
+COMMENT ON TABLE report_deliveries IS 'Report Center deliveries (contract 0.15.9859): who sent which report, with what options, as of when, and the figures as read. Door table.';
+COMMENT ON TABLE report_delivery_recipients IS 'Report Center delivery log (contract 0.15.9859): one row per recipient with the outcome of its mail. Door table.';
 ALTER TABLE report_deliveries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_deliveries FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_delivery_recipients ENABLE ROW LEVEL SECURITY;

@@ -18464,8 +18464,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a report to system users by email (0.15.601)
-         * @description 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         * Send a report to system users by email (0.15.9859)
+         * @description 0.15.9859. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
          */
         post: operations["sendReport"];
         /** Save a structured incident investigation (GAP2-09) */
@@ -18613,8 +18613,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The delivery log (0.15.601)
-         * @description 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
+         * The delivery log (0.15.9859)
+         * @description 0.15.9859. The caller's own sends, newest first; a System Admin with Settings view sees all.
          */
         get: operations["listReportDeliveries"];
          * The caller's stored mail (list, newest first)
@@ -18638,8 +18638,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The saved figures of a delivery (0.15.601)
-         * @description 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+         * The saved figures of a delivery (0.15.9859)
+         * @description 0.15.9859. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
          */
         get: operations["getReportSnapshot"];
          * One stored message with its sanitized body
