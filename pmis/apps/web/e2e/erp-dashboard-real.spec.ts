@@ -52,9 +52,13 @@ test('published Dashboard reads reach the real Ops and Settings endpoints', asyn
   expect(typeof (await payload<{ version: number }>(globalResponse)).version).toBe('number');
   await expect(page.getByTestId('integration-global-settings')).toBeVisible();
 
-  const policyResponse = realRead(page, `/integration/links/${link}/policies`);
-  await page.goto(`${new URL(base!).origin}/admin/settings/integration/links?link=${link}`);
-  const policy = await payload<{ id: string; version: number }>(policyResponse);
+  await page.getByTestId('settings-section-integration-links').click();
+  await expect(page).toHaveURL(/\/admin\/settings\/integration\/links$/);
+  const picker = page.getByTestId('policies-link');
+  const [policy] = await Promise.all([
+    payload<{ id: string; version: number }>(realRead(page, `/integration/links/${link}/policies`)),
+    picker.selectOption(link!),
+  ]);
   expect(policy.id).toBe(link);
   expect(Number.isInteger(policy.version) && policy.version > 0).toBe(true);
   await expect(page.getByTestId('policies-editor')).toBeVisible();
@@ -69,10 +73,12 @@ test('real Catalogue and Journal render the selected fixture link without writes
   expect(picked, 'The catalogue includes the fixture link under the scratch actor').toBeDefined();
   await expect(page.getByTestId(`integration-link-${picked!.code}`)).toContainText(picked!.label);
 
-  await page.goto(`${new URL(base!).origin}/integration/journal`);
-  const filtered = realRead(page, '/integration/journal', (q) => q.get('link') === link);
-  await page.getByTestId('integration-filter-link').selectOption(link!);
-  const journal = await payload<{ entries: { id: string; kind: string; at: string }[] }>(filtered);
+  await page.getByTestId('integration-screen-journal').click();
+  await expect(page).toHaveURL(/\/integration\/journal$/);
+  const [journal] = await Promise.all([
+    payload<{ entries: { id: string; kind: string; at: string }[] }>(realRead(page, '/integration/journal', (q) => q.get('link') === link)),
+    page.getByTestId('integration-filter-link').selectOption(link!),
+  ]);
   expect(Array.isArray(journal.entries)).toBe(true);
   const section = page.getByTestId('integration-journal');
   if (journal.entries.length) {
