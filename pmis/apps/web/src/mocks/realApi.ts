@@ -1220,6 +1220,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  ['get', '/settings/status-site-link'],
+  ['put', '/settings/status-site-link'],
   // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],

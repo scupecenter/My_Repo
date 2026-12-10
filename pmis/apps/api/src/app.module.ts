@@ -330,6 +330,8 @@ import { UsersService } from './users/users.service';
 import { AuditLogController, LogsAdminController, SecurityLogController } from './logs/logs.controller';
 import { LogsService } from './logs/logs.service';
 import { SecurityLogService } from './logs/security-log.service';
+import { StatusSiteLinkController } from './settings/status-site-link.controller';
+import { StatusSiteLinkService } from './settings/status-site-link.service';
 import { HealthChecks } from './health/health-checks';
 import { JobRunsService } from './logs/job-runs.service';
 import { ScenarioSettingsController, SiteApplicabilityController } from './scenario/scenario.controller';
@@ -404,7 +406,7 @@ StartChecklistController,
       WeeklyDraftController, 
 LinkTriggersController, 
 GuestAccessController,
-      CapacityController,
+      CapacityController, StatusSiteLinkController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -492,7 +494,7 @@ StartChecklistService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService,
-      CapacityService, HealthChecks,
+      CapacityService, HealthChecks, StatusSiteLinkService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
