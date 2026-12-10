@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -12,6 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
+import { gated } from '../jobs/job-gate';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { applyContext, jobContext } from './context';
 
@@ -87,7 +88,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
     if (this.timer) clearTimeout(this.timer);
     const at = nextRunAt(new Date(), 'Africa/Tripoli', jobHour('integrity'));
     this.timer = setTimeout(() => {
-      void this.nightly().finally(() => this.schedule());
+      void gated(this.db, 'integrity_chain', () => this.nightly()).finally(() => this.schedule());
     }, Math.max(1_000, at.getTime() - Date.now()));
     this.timer.unref();
   }
