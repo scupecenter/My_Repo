@@ -689,10 +689,10 @@ describe('dash_overview reads partial credit once, with the same result (1360)',
 });
 
 /**
- * 1365: the delay card (dash_sec_delay) computes its suspension, approved-period and proposed-period lookups once per call. Only the plan changes: in one
+ * 1374: the delay card (dash_sec_delay) computes its suspension, approved-period and proposed-period lookups once per call. Only the plan changes: in one
  * rolled-back transaction the same dash_overview call is made with the migrated text and with the old text put back, and the delay sections are compared.
  */
-describe('dash_sec_delay looks its periods up once, with the same result (1365)', () => {
+describe('dash_sec_delay looks its periods up once, with the same result (1374)', () => {
   const overview = "SELECT dash_overview(NULL::date, NULL::int, NULL::text, NULL::text, NULL::text, false, NULL::text) AS r";
   const PROP_CTE = "  ), prop AS MATERIALIZED (\n    SELECT q.task_id, q.from_date, q.to_date FROM public.task_delay_periods q\n    WHERE q.voided_at IS NULL AND q.status = 'proposed' AND q.task_id IN (SELECT id FROM lt)\n  ), dd AS (\n";
   const NEW_EXISTS = 'EXISTS (SELECT 1 FROM prop q WHERE q.task_id = dy.id AND dy.d BETWEEN q.from_date AND q.to_date) AS proposed';
