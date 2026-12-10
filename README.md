@@ -1,6 +1,6 @@
-# Sham PMIS
+# Telecom Site Delivery Workspace
 
-A full-stack workspace for managing telecom site delivery — towers, telecom equipment, and civil works — covering the complete lifecycle of a site from acquisition and design through construction, integration, acceptance, and handover.
+A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
 
 ## Overview
 
@@ -12,8 +12,8 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 The system models the standard telecom site-delivery pipeline:
 
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Design** — RF design and detailed design deliverables.
+- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Civil works (CW)** — foundations, towers, shelters, and site construction.
 - **Telecom equipment (TE)** — installation, integration, and on-air readiness.
 - **Power and utilities** — utility coordination and power-on evidence.
@@ -50,7 +50,6 @@ The system models the standard telecom site-delivery pipeline:
 - **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
 - **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
 - **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
-- **Mobile shell**: bottom bar, app banner and first-use tour below the tablet breakpoint (plan `pmis/docs/plans/2026-11-28-mobile-shell.md`).
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
 - **Resource capacity planning**: planned load against capacity per team and period (plan `pmis/docs/plans/2026-11-28-capacity-planning.md`).
 - **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
