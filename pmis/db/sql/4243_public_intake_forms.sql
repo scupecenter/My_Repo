@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS public.public_form_submissions (
   form_id    uuid NOT NULL REFERENCES public.public_forms (id) ON DELETE CASCADE,
   data       jsonb NOT NULL DEFAULT '{}'::jsonb,
   status     text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
-  record_id  uuid REFERENCES public.register_records (entity_id),
+  record_id  uuid,
   note       text CHECK (note IS NULL OR char_length(note) <= 500),
   created_at timestamptz NOT NULL DEFAULT now(),
   reviewed_by uuid REFERENCES public.users (id),

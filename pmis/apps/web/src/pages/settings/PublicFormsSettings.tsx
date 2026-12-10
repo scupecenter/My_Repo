@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 type Draft = Pick<PublicFormsSettings, 'enabled' | 'honeypot' | 'per_form_per_hour' | 'per_ip_per_hour' | 'max_pending' | 'max_value_chars'>;
 const FILLABLE = ['text', 'number', 'date', 'list', 'yes_no'];
@@ -72,6 +73,8 @@ function ConfigCard({ cur }: { cur: PublicFormsSettings }) {
       {ro
         ? <p className="text-sm text-mute" data-testid="pubforms-readonly">{t('publicForms.readonly')}</p>
         : <button className="btn btn-accent" data-testid="pubforms-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('publicForms.title')}
+        onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pubforms-dialog" title={t('publicForms.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
