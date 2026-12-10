@@ -499,6 +499,10 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /knowledge-base/articles', 'POST /knowledge-base/articles', 'GET /knowledge-base/articles/:id',
+      'PUT /knowledge-base/articles/:id', 'POST /knowledge-base/articles/:id/status', 'GET /knowledge-base/articles/:id/revisions',
+      'POST /knowledge-base/articles/:id/files', 'DELETE /knowledge-base/articles/:id/files/:fileId', 'GET /settings/knowledge-base',
+      'PUT /settings/knowledge-base',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

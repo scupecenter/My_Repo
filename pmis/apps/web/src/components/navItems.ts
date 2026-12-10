@@ -53,6 +53,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   // decision 6 (2026-11-29): the Library menu also lists Document templates (shown while the Templates tab is, see useLibraryTemplatesAllowed) and the Photo gallery
   { key: 'library.templates', to: '/library/templates', icon: 'template', group: 'library' },
   { key: 'library.media', to: '/library/media', icon: 'camera', group: 'library' },
+  // 2732 (N-135): the Knowledge Base, SOP wiki; shown only while the module is on (Settings > Screens > Knowledge Base)
+  { key: 'knowledge_base', to: '/knowledge-base', icon: 'handbook', group: 'library' },
   { key: 'library.wiki', to: '/wiki', icon: 'document', group: 'library' },
   { key: 'library.docs', to: '/docs', icon: 'document', group: 'library' },
   { key: 'admin.users', to: '/admin/users', icon: 'people', group: 'admin' },

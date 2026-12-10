@@ -463,6 +463,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| kb_articles | KEEP | Knowledge base articles (N-135, migration 2730): curated SOP/wiki content, kept by a reset. |
+| kb_article_revisions | KEEP | Knowledge base article revisions (N-135, migration 2730): the version history of every article, kept by a reset. |
+| kb_article_files | KEEP | Knowledge base article file links (N-135, migration 2730): the files attached to articles, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
