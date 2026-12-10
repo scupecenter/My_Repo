@@ -46,7 +46,7 @@
    - EXIF is read on upload. If `DateTimeOriginal` is earlier than `snags.raised_at`, the photo is rejected (`before_snag_raised`). If the tag is missing, the photo is accepted with `unknown_capture_date = true`.
    - HEIC is accepted. Thumbnails (JPEG, GPS removed) are made by the worker. The original is kept byte-for-byte as evidence.
    - **Geofence.** The distance is computed with the haversine formula between the photo's GPS (EXIF, or device GPS from the mobile stamp) and the site's registered coordinates. The radius comes from the setting `geofence_radius_m` (default 300).
-     - The result is `inside`, `outside` or `no_gps`. It is a flag for the reviewer and never a rejection, except that camera-only proof slots (MOS, QC) refuse uploads from the web once the mobile app exists (`captured_in_app` is required).
+     - The result is `inside`, `outside` or `no_gps`. It is a flag for the reviewer and never a rejection, except that camera-only proof slots (MOS, QC) refuse uploads from the web while `qc.require_in_app_camera` is on (default false, meant for when the mobile app exists; `captured_in_app` is required).
      - `stamp_meta` holds the mobile stamp: site, coordinates, device GPS, time, engineer and task. Offline captures keep their original timestamp.
 8. **Custom fields of type `file`** store a `document_files.id` (uuid). The 0007 trigger accepts any non-empty string today; database-engineer should tighten it to an existing file id.
 9. **Encryption and backup.**
