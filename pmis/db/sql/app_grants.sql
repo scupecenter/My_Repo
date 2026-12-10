@@ -177,4 +177,12 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM sham_app, pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON bi_tombstones FROM sham_app, pmis_app;  -- 1842: the BI feed tombstones are written only through bi_tombstone_record (job bi_feed, owner pmis_definer); the app role only reads them
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_provider, ai_calls FROM sham_app, pmis_app;  -- 1661: only through admin_set_ai_config / admin_set_ai_key / ai_call_begin / ai_call_finish (owner pmis_definer); the app role only reads ai_state
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_log_archive FROM sham_app, pmis_app;  -- 1844: append-only archive, written only by log_purge_audit_log (signed log_purge job); reads through audit_archive_read (System Admin, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_write_keys, ai_write_requests FROM sham_app, pmis_app;  -- 2020: only through the ai_write_* doors (owner pmis_definer)
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE ALL ON ai_governance_reviews FROM PUBLIC;  -- 9650: the review table belongs to the definer; the explicit grants below restore exactly what the migration grants
+GRANT SELECT, INSERT, UPDATE ON ai_governance_reviews TO pmis_definer;
+GRANT SELECT, UPDATE ON ai_governance_reviews TO pmis_reset_owner;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_governance_reviews FROM sham_app, pmis_app;  -- 9650: one row per monthly governance review, written only through governance_review_mark (owner pmis_definer); the app roles read the reviews through the ai_write_* doors

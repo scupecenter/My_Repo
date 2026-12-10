@@ -6,12 +6,14 @@ Status: draft, built in steps (see "Steps"). The feed is SWITCHED OFF by default
 A read-only, paged JSON feed of the datasets the Report Center already knows. The BI tool calls it with a personal API token (spec: `personal-api-tokens.md`). It runs as the token owner, so every limit that applies to that account (rights, region RLS) applies to the feed. No new reporting engine, no view, no table grant.
 
 ## Rules
-- Setting `integrations.bi_feed` = `{enabled:false, row_cap:1000, owner_ids:[]}`. Changed only through `admin_set_bi_feed` (System Admin, reason, If-Match version, audit row `bi_feed_update`).
+- Setting `integrations.bi_feed` = `{enabled:false, row_cap:1000, daily_calls:0, owner_ids:[]}`. Changed only through `admin_set_bi_feed` (System Admin, reason, If-Match version, audit row `bi_feed_update`).
 - Scope `reports:bi_read` (new, in `api_token_scopes()`). Held alone, never mixed with another scope. A token is made only while the feed is on and only by an account named in `owner_ids`.
 - Owners are ordinary active accounts a System Admin names for this, never a System Admin and never a break-glass account. Give each one a single narrow region with the usual user admin; the database then returns only that region.
 - Every call passes `bi_feed_gate()`: feed off, or owner removed, stops the feed at once. It returns the row cap.
 - Paged JSON: `page` and `page_size` (at most `row_cap`), a hard cap per call. No export, download or file path. GET only (the token rules of 0890 stay).
 - Rate limit: the 0890 limit of 120 calls a minute per token (429). Refusals go to the security log as before.
+- Daily call budget (migration 1821): the setting gains `daily_calls` (0 to 100000; 0 = no budget, the default). With a budget set, `bi_feed_gate()` counts the caller's `bi_feed_read` audit rows of the current UTC day and refuses with `rate_limited` once it is spent; the day opens again at midnight UTC. The count rides the audit rows the feed already writes, so no new table. `GET /bi/datasets` answers `daily_budget` and `daily_used` so a client sees where the day stands. Changed through the same door `admin_set_bi_feed` (System Admin, reason, If-Match version, audit row `bi_feed_update`).
+- Dataset-changed event (migration 1841): the kind `bi_dataset_changed` on the existing outbound engine (0612, 0860) - same destinations, queue, HMAC signing, retry and mail path, off while either the outbound switch or the feed is off. `bi_dataset_changed_emit(key)` queues one delivery per listening destination; the payload is `{event, dataset, at, link}` only, and a receiver then reads the feed with its own token (with `since` for just what changed). The Report Center source calls the emit when its data changes (step 3); the emit never raises into the caller.
 - Every read writes one audit row `bi_feed_read` (dataset, rows, page and `token_id`, the personal API token that made the read) through `bi_feed_audit_read()`. The token id is a reference only, never the secret. It is NULL when the call has no token. It goes in the existing audit after-json: no new table or column.
 
 ## Reused

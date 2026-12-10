@@ -273,6 +273,7 @@ export const adminHandlers = [
         { key: 'issues', name_en: 'Issue Log', actions: op },
         { key: 'risks', name_en: 'Risk Register', actions: op },
         { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
+        { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
         { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
       ],
       actions: [...op, 'administer'],

@@ -394,6 +394,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
+| ai_provider | KEEP | AI foundation (1661): the encrypted provider keys, one row per provider (local, external). |
+| ai_calls | KEEP | AI foundation (1661): the per-use audit of AI calls (who, feature, provider and model actually used, byte counts, status; prompt text only while keep_text is on). Door table, written only by ai_call_begin()/ai_call_finish(); rows older than ai.config retention_days are deleted by the daily sweep ai_retention (1662). |
+| ai_write_keys | KEEP | AI write (2020): the encrypted write token, one row per scope (draft_records, comments, status_moves, documents). |
+| ai_write_requests | KEEP | AI write (2020): the audit of every AI write proposal and its outcome (who, scope, kind, target, payload, dry-run, approval, result). Door table, written only by the ai_write_* doors. |
+| ai_governance_reviews | KEEP | AI write governance (9650): one row per monthly governance review (what was checked, by whom, the findings). Door table, written only by governance_review_mark(); never deleted by the product and exempt from the retention sweep. |
+| audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
@@ -407,6 +413,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_activities | KEEP | Weights per activity. |
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
+| bi_tombstones | KEEP | BI feed tombstones (1842): one row per deleted source row, so an incremental read can report deletions; written only by the bi_feed job. |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
