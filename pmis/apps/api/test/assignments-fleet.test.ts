@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allLocked, approve, q, taskRow, newSite, dbDate } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveFlex, patch, post, recPath, regCell, team } from './reg-helpers';
 import { PDF } from './doc-helpers';
 import { downloadTemplate, load } from './tpl-helpers';
@@ -463,7 +463,17 @@ describe('document rules judge the raw record, never the viewer-masked projectio
     };
     const dt = await db.query(`INSERT INTO document_types (code, name_en, kind, is_active, lib_managed, published_version, needs_review, updated_at) VALUES ($1, 'Large advance form', 'scanned_document', false, true, 0, false, now()) RETURNING id`, [code]);
     try {
-      await db.query('SELECT doc_apply_spec($1, $2::jsonb)', [dt.rows[0].id, JSON.stringify(spec)]);
+      // doc_apply_spec is an admin-only door (9615): the fixture write runs as a System Admin, like the publish path's callers
+      const specAdmin = await makeAdmin(db);
+      await db.query('BEGIN');
+      try {
+        await db.query(`SELECT set_config('app.user_id', $1, true)`, [specAdmin.id]);
+        await db.query('SELECT doc_apply_spec($1, $2::jsonb)', [dt.rows[0].id, JSON.stringify(spec)]);
+        await db.query('COMMIT');
+      } catch (e) {
+        await db.query('ROLLBACK');
+        throw e;
+      }
       await db.query(`SELECT doc_snapshot_version($1, 'new_only', DATE '2024-01-01', 'test', 0)`, [dt.rows[0].id]);
       await db.query('UPDATE document_types SET is_active = true WHERE id = $1', [dt.rows[0].id]);
       const asg = await assignment(c);

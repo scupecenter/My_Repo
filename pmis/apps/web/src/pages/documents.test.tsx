@@ -149,7 +149,7 @@ describe('Settings: Document Library', () => {
     expect(created).toHaveTextContent('Draft changes');
     // B7: the naming rule rides the draft like every other field
     await u.click(screen.getByTestId('lib-edit-TEST_DOC'));
-    expect((await within(await screen.findByTestId('doc-dialog')).findByTestId('doc-naming-rule')).toHaveValue('{site_code}-{type_code}-{seq}'));
+    expect(await within(await screen.findByTestId('doc-dialog')).findByTestId('doc-naming-rule')).toHaveValue('{site_code}-{type_code}-{seq}');
     await u.keyboard('{Escape}');
     expect(created).toHaveTextContent('Not published');
     // publish: choose the scope

@@ -16,14 +16,14 @@ DECLARE d public.document_types%ROWTYPE; pl jsonb;
 BEGIN
   SELECT * INTO d FROM public.document_types WHERE id = p_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  SELECT coalesce(jsonb_agg(x.p ORDER BY x.k), '[]'::jsonb) INTO pl FROM (
+  SELECT coalesce(jsonb_agg(x.p ORDER BY x.k), '[]'::jsonb) INTO pl FROM (SELECT DISTINCT k, p FROM (
     SELECT p.kind::text || ':' || coalesce(td.code, st.code, p.register_key, '') || ':' || coalesce(p.record_type, '') AS k,
            jsonb_build_object('target', p.kind::text, 'ref', coalesce(td.code, st.code, p.register_key))
              || CASE WHEN p.record_type IS NOT NULL THEN jsonb_build_object('record_type', p.record_type) ELSE '{}'::jsonb END AS p
     FROM public.document_type_placements p
     LEFT JOIN public.task_definitions td ON td.id = p.task_def_id
     LEFT JOIN public.snag_types st ON st.id = p.snag_type_id
-    WHERE p.doc_type_id = p_id) x;
+    WHERE p.doc_type_id = p_id) d) x;
   RETURN jsonb_build_object(
     'kind', CASE WHEN d.form_kind IS NOT NULL THEN 'generated_form' ELSE d.kind::text END, 'form_kind', d.form_kind,
     'name_en', d.name_en, 'name_ar', d.name_ar, 'placements', pl, 'mandatory', d.is_mandatory, 'condition_rule', d.condition_rule,
