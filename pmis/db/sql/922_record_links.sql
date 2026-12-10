@@ -51,6 +51,11 @@ CREATE POLICY rls_select ON record_links FOR SELECT USING (
   OR (EXISTS (SELECT 1 FROM entity_ref(from_kind, from_id)) AND EXISTS (SELECT 1 FROM entity_ref(to_kind, to_id))));
 CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
+ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE link_types FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
 -- 3. The sync: rebuild the register_field links of one entity, of one register, or of all (NULL, NULL).
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -171,6 +176,7 @@ BEGIN
   REVOKE ALL ON link_types, record_links FROM PUBLIC;
   GRANT SELECT ON link_types, record_links TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.link_types, public.record_links FROM sham_app, pmis_app;
     GRANT SELECT ON public.record_links TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.link_types_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_link_type(text, jsonb, text, integer) TO pmis_app;
