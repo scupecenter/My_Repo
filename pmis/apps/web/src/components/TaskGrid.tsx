@@ -25,6 +25,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
+import { registerTable, staticFormatCols } from '@/lib/tableCatalogue';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -37,6 +38,7 @@ const DEFS: ColDef[] = [
   { id: 'sla', w: 190, min: 90 }, { id: 'ball', w: 200, min: 100 }, { id: 'docs', w: 110, min: 64 }, { id: 'updated', w: 110, min: 90 }, { id: 'template', w: 100, min: 84 },
 ];
 const LABEL: Record<string, string> = { rowno: 'tstd.rowno', updated: 'tstd.last_update', code: 'grid.code', task: 'grid.task', ball: 'grid.ball', plan: 'grid.plan', actual: 'grid.actual', sla: 'grid.sla', status: 'grid.status', docs: 'grid.docs', template: 'grid.template' };
+registerTable('task-grid', { cols: DEFS.filter((d) => d.id !== 'rowno' && d.id !== 'template').map((d) => ({ id: d.id, labelKey: LABEL[d.id] ?? d.id, kind: d.id === 'plan' || d.id === 'actual' || d.id === 'updated' ? 'date' : d.id === 'docs' ? 'number' : 'text' })) });
 const QUICK = {
   late: (x: TaskSummary) => x.sla?.colour === 'red', docs: (x: TaskSummary) => !!x.slots_required && (x.slots_filled ?? 0) < x.slots_required,
   // F2 (0.15.30): near the SLA limit (amber) and stale (idle for the stale limit)
@@ -112,7 +114,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const [sp, setSp] = useSearchParams();
   const api2 = useTablePrefs('task-grid', DEFS);
   // R3-40: the person's conditional formatting rules of this grid (display only; none unless the person adds one)
-  const fmt = useFormatRules<TaskSummary>(api2, DEFS.filter((d) => d.id !== 'rowno' && d.id !== 'template').map((d) => ({ id: d.id, label: t(LABEL[d.id] ?? d.id), kind: d.id === 'plan' || d.id === 'actual' || d.id === 'updated' ? 'date' : d.id === 'docs' ? 'number' : 'text' })), (x, c) => {
+  const fmt = useFormatRules<TaskSummary>(api2, staticFormatCols('task-grid', t), (x, c) => {
     const v = c === 'code' ? x.task_code : c === 'task' ? ((ar && x.name_ar) || x.name_en) : c === 'status' ? x.state : c === 'plan' ? x.planned_date : c === 'actual' ? x.actual_date : c === 'sla' ? x.sla?.colour : c === 'docs' ? Math.max(0, (x.slots_required ?? 0) - (x.slots_filled ?? 0)) : c === 'updated' ? x.last_activity_at : undefined;
     return { v: v ?? undefined, shown: v == null ? '' : String(v) };
   });
