@@ -575,6 +575,8 @@
     "library.wiki": "Wiki",
     "library.pages": "Pages",
     "library.archive": "Archive",
+    "library.templates": "Document templates",
+    "library.media": "Photo gallery",
     "library.docs": "Docs",
     "lessons_learned": "Lessons Learned",
     "invoices": "Invoices",
