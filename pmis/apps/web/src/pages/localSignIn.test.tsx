@@ -442,7 +442,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/feature-flags/:key', 'GET /settings/gap-settings', 'PUT /settings/gap-settings/approval-digest', 'PUT /settings/gap-settings/manual-items-roles',
       'PUT /settings/gap-settings/form-blank-rows', 'PUT /settings/gap-settings/master-order-status', 'PUT /settings/gap-settings/trip-settings', 'PUT /settings/gap-settings/om-team-assigned',
       'PUT /settings/gap-settings/calc-timezone', 'PUT /settings/gap-settings/exclude-overrides', 'PUT /settings/gap-settings/audit-entity-modules', 'PUT /settings/gap-settings/audit-full-reader-roles',
-      'PUT /settings/gap-settings/audit-team-lead-roles', 'GET /settings/warranty-default-months', 'PUT /settings/warranty-default-months', 'GET /settings/weather',
+      'PUT /settings/gap-settings/audit-team-lead-roles', 'PUT /settings/gap-settings/field-changes-ignore-keys', 'GET /settings/warranty-default-months', 'PUT /settings/warranty-default-months', 'GET /settings/weather',
       'PUT /settings/weather', 'GET /weather/forecast', 'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source',
       'PUT /settings/dashboard/curve-source', 'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method',
       'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands', 'GET /dashboard/flow', 'GET /settings/dashboard/flow',

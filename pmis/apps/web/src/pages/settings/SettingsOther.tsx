@@ -12,9 +12,10 @@ type Pending = { slug: string; body: Record<string, unknown>; version?: number; 
 
 /**
  * Settings > Data > Other settings (settings editable-values audit, migration 9436). The eight non-security seeded settings this screen
- * owns, one card each. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
+ * owns, one card each, plus the three step-up keys (audit full-reader roles, audit team-lead roles and, from SET-KEYS-5 / migration 9780,
+ * the field-change ignore keys). drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
  * are edited by the System values screen (migrations 2785-2792), not duplicated here. Every save needs a reason and goes through the audited door of the card; the approval digest and the
- * field trip card also send If-Match. The security-classified keys of the audit stay code-only. System administrators only.
+ * field trip card also send If-Match. The other security-classified keys of the audit stay code-only. System administrators only.
  * Each card is keyed by its saved value, so a successful save remounts it with the fresh value.
  */
 export function SettingsOther() {
@@ -56,6 +57,7 @@ export function SettingsOther() {
       <AuditMapCard key={`amap-${JSON.stringify(d.audit_entity_modules)}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <ListCard key={`afull-${d.audit_full_reader_roles.join('|')}`} id="afull" value={d.audit_full_reader_roles} slug="audit-full-reader-roles" card={card} saveBtn={saveBtn} t={t} />
       <ListCard key={`alead-${d.audit_team_lead_roles.join('|')}`} id="alead" value={d.audit_team_lead_roles} slug="audit-team-lead-roles" card={card} saveBtn={saveBtn} t={t} />
+      <ListCard key={`akeys-${d.field_changes_ignore_keys.join('|')}`} id="akeys" value={d.field_changes_ignore_keys} slug="field-changes-ignore-keys" card={card} saveBtn={saveBtn} t={t} />
       {pending && (
         <FormDialog open onClose={() => setPending(null)} testid="other-dialog" busy={put.isPending} error={put.isError ? errText(put.error, t) : null}
           title={t('settingsOther.save_title', { name: pending.title })}

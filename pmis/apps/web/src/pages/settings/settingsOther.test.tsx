@@ -8,13 +8,13 @@ import { SettingsRoutes } from './Settings';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 
-/** Settings editable-values audit (migration 9436): Settings > Data > Other settings. Eleven cards, one audited door each. */
+/** Settings editable-values audit (migrations 9436 + 9780): Settings > Data > Other settings. Twelve cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead'];
+const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead', 'akeys'];
 
 describe('settings other (editable-values audit)', () => {
-  it('shows the eleven cards with their seeded values and a save on each', async () => {
+  it('shows the twelve cards with their seeded values and a save on each', async () => {
     await signIn('pm');
     open();
     expect(await screen.findByTestId('page-settings-other')).toBeInTheDocument();
@@ -28,6 +28,7 @@ describe('settings other (editable-values audit)', () => {
     expect(screen.getByTestId('other-excl-value')).toBeChecked();
     expect(screen.getByTestId('other-afull-items')).toHaveValue('PM');
     expect(screen.getByTestId('other-alead-items')).toHaveValue('RFD_ACQ_TL\nCW_TL\nTE_TL');
+    expect(screen.getByTestId('other-akeys-items')).toHaveValue('version\nversion_no\nupdated_at\ncreated_at\nchanged_at\netag\nhash\nprev_hash\n*_hash\nvia\nbatch_id\nbatch_row_id\nlevel_round\npath_frozen');
   }, 30_000);
 
   it('saves the audit-visibility keys with a reason', async () => {
@@ -48,6 +49,14 @@ describe('settings other (editable-values audit)', () => {
     await u.type(screen.getByTestId('other-dialog-reason'), 'Tasks belong to sites');
     await u.click(screen.getByTestId('other-dialog-submit'));
     await waitFor(async () => expect((await api.get<{ audit_entity_modules: Record<string, string> }>('/settings/gap-settings')).audit_entity_modules).toEqual({ task: 'sites' }));
+    // SET-KEYS-5 (migration 9780): the field-change ignore keys card saves the same way
+    const keys = screen.getByTestId('other-akeys-items');
+    await u.clear(keys);
+    await u.type(keys, 'version\netag');
+    await u.click(screen.getByTestId('other-save-akeys'));
+    await u.type(screen.getByTestId('other-dialog-reason'), 'Keep only the technical keys');
+    await u.click(screen.getByTestId('other-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ field_changes_ignore_keys: string[] }>('/settings/gap-settings')).field_changes_ignore_keys).toEqual(['version', 'etag']));
   }, 30_000);
 
   it('saves the time zone and the override switch; an unknown zone is refused', async () => {

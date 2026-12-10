@@ -12517,7 +12517,9 @@
     "afull_title": "Audit Log full readers",
     "afull_hint": "Role codes whose holders read the whole Audit Log. Every role must exist.",
     "alead_title": "Audit Log Team Leads",
-    "alead_hint": "Role codes of the Team Leads: they read the rows of their own modules and regions. Every role must exist."
+    "alead_hint": "Role codes of the Team Leads: they read the rows of their own modules and regions. Every role must exist.",
+    "akeys_title": "Field change ignore keys",
+    "akeys_hint": "Technical keys the field change log never writes. A * matches any characters. Saved with a step-up."
   },
   "training": {
     "label": "Training mode",

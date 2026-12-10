@@ -665,6 +665,7 @@ interface GapState {
   audit_entity_modules: Record<string, string>;
   audit_full_reader_roles: string[];
   audit_team_lead_roles: string[];
+  field_changes_ignore_keys: string[];
 }
 const gapSeed = (): GapState => ({
   approval_digest: { enabled: true, stale_days: 3, registers: {}, version: 0 },
@@ -678,6 +679,7 @@ const gapSeed = (): GapState => ({
   audit_entity_modules: { task: 'sites', site: 'sites', snag: 'quality', setting: 'settings' },
   audit_full_reader_roles: ['PM'],
   audit_team_lead_roles: ['RFD_ACQ_TL', 'CW_TL', 'TE_TL'],
+  field_changes_ignore_keys: ['version', 'version_no', 'updated_at', 'created_at', 'changed_at', 'etag', 'hash', 'prev_hash', '*_hash', 'via', 'batch_id', 'batch_row_id', 'level_round', 'path_frozen'],
 });
 let gapStateValue = gapSeed();
 const gapState = () => gapStateValue;
@@ -1404,7 +1406,7 @@ export const settingsHandlers = [
     st.audit_entity_modules = b.map as Record<string, string>;
     return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
   }),
-  ...(['audit-full-reader-roles', 'audit-team-lead-roles'] as const).map((slug) =>
+  ...(['audit-full-reader-roles', 'audit-team-lead-roles', 'field-changes-ignore-keys'] as const).map((slug) =>
     http.put(`${B}/settings/gap-settings/${slug}`, async ({ request }) => {
       const g = needAdmin(); if (g) return g;
       const b = await body<{ items?: unknown; reason?: string } & Record<string, unknown>>(request);
@@ -1416,7 +1418,8 @@ export const settingsHandlers = [
       if (errs.length) return fields(...errs);
       const st = gapState();
       if (slug === 'audit-full-reader-roles') st.audit_full_reader_roles = b.items as string[];
-      else st.audit_team_lead_roles = b.items as string[];
+      else if (slug === 'audit-team-lead-roles') st.audit_team_lead_roles = b.items as string[];
+      else st.field_changes_ignore_keys = b.items as string[];
       return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
     })),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)

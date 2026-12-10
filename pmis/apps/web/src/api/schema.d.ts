@@ -11389,7 +11389,8 @@ export interface paths {
          * The other settings of the editable-values audit (read)
          * @description Settings editable-values audit (migration 9436). The eight non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
          *     `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings`, `views.om_team_assigned`, `calc.timezone` and `dashboard.exclude_overrides`.
-         *     `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792). System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
+         *     `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792).
+         *     `logs.field_changes.ignore_keys` (SET-KEYS-5, migration 9780) is answered too; it is edited here with a step-up, like the audit-visibility keys. System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
          */
         get: operations["getGapSettings"];
         put?: never;
@@ -11596,6 +11597,26 @@ export interface paths {
          * @description Edits `logs.audit.team_lead_roles` through the audited door `admin_set_audit_team_lead_roles` (`admin.settings` edit for all regions, a step-up, a reason). `items` is a list of role codes; every code must exist (422). Team Leads read the rows of their own modules and regions. Audit row `settings_gap_update`.
          */
         put: operations["setGapAuditTeamLeadRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/field-changes-ignore-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the keys the field change log never writes
+         * @description Edits `logs.field_changes.ignore_keys` through the audited door `admin_set_field_changes_ignore_keys` (SET-KEYS-5, migration 9780; `admin.settings` edit for all regions, a step-up, a reason). `items` is a list of the technical key names the field change log leaves out; a `*` matches any characters. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapFieldChangesIgnoreKeys"];
         post?: never;
         delete?: never;
         options?: never;
@@ -30500,6 +30521,7 @@ export interface components {
             };
             audit_full_reader_roles: string[];
             audit_team_lead_roles: string[];
+            field_changes_ignore_keys: string[];
         };
         GapStringListBody: {
             items: string[];
@@ -55344,6 +55366,33 @@ export interface operations {
         };
     };
     getForecastWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStringListBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapFieldChangesIgnoreKeys: {
         parameters: {
             query?: never;
             header?: never;

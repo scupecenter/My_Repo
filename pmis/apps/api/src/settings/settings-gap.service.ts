@@ -15,6 +15,7 @@ export interface GapSettingsValues {
   audit_entity_modules: Record<string, string>;
   audit_full_reader_roles: string[];
   audit_team_lead_roles: string[];
+  field_changes_ignore_keys: string[];
   form_blank_rows: { DN: number; RN: number; PAC: number };
   master_order_status_derived: { open: string; completed: string; completion_field: string | null };
   trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
@@ -27,7 +28,8 @@ export interface GapSettingsValues {
  * dashboard.exclude_overrides. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
  * are edited by the System values screen, not duplicated here. Read needs `admin.settings` view, edit needs
  * `admin.settings` edit for all regions plus a reason; every write goes through the audited door of migration 9436 (closed body, audit row
- * `settings_gap_update`). The security-classified keys of the audit (invitations.expiry_hours and the log/sign-in/MFA keys) stay code-only.
+ * `settings_gap_update`). logs.field_changes.ignore_keys (SET-KEYS-5, migration 9780) is edited here with a step-up, like the audit-visibility
+ * keys. The other security-classified keys of the audit (invitations.expiry_hours and the log/sign-in/MFA keys) stay code-only.
  */
 @Injectable()
 export class SettingsGapService {
@@ -38,7 +40,7 @@ export class SettingsGapService {
     const rows = await this.db.tx.$queryRaw<{ key: string; value: unknown }[]>(Prisma.sql`
       SELECT key, value FROM settings
        WHERE key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
-                     'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles',
+                     'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles', 'logs.field_changes.ignore_keys',
                      'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                      'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned')`);
     const m = new Map(rows.map((r) => [r.key, r.value]));
@@ -59,6 +61,7 @@ export class SettingsGapService {
       audit_entity_modules: (m.get('logs.audit.entity_modules') ?? {}) as Record<string, string>,
       audit_full_reader_roles: arr(m.get('logs.audit.full_reader_roles')),
       audit_team_lead_roles: arr(m.get('logs.audit.team_lead_roles')),
+      field_changes_ignore_keys: arr(m.get('logs.field_changes.ignore_keys')),
       form_blank_rows: { DN: num(m.get('forms.blank_rows.DN'), 3), RN: num(m.get('forms.blank_rows.RN'), 3), PAC: num(m.get('forms.blank_rows.PAC'), 3) },
       master_order_status_derived: {
         open: String((m.get('imports.master_order_status_derived') as Record<string, unknown> | undefined)?.open ?? 'Active'),
@@ -191,6 +194,20 @@ export class SettingsGapService {
     if (items === null) throw problems.validation([{ path: '/items', code: 'invalid', message: 'A list of role codes.' }]);
     const fn = { audit_full_reader_roles: 'admin_set_audit_full_reader_roles', audit_team_lead_roles: 'admin_set_audit_team_lead_roles' }[door];
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ${Prisma.raw(fn)}(${JSON.stringify(items)}::jsonb, ${reason}::text)`);
+    return this.get();
+  }
+
+  /** SET-KEYS-5 (migration 9780): the keys the field change log never writes. Security-classified, so a step-up on top of admin.settings edit. */
+  async setFieldChangesIgnoreKeys(auth: AuthContext, raw: unknown): Promise<GapSettingsValues> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const body = raw as Record<string, unknown>;
+    this.noExtra(body, ['items', 'reason']);
+    const reason = this.reasonOf(body);
+    const items = this.strArray(body.items);
+    if (items === null) throw problems.validation([{ path: '/items', code: 'invalid', message: 'A list of non-empty key names.' }]);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT admin_set_field_changes_ignore_keys(${JSON.stringify(items)}::jsonb, ${reason}::text)`);
     return this.get();
   }
 

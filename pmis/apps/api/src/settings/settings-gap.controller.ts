@@ -73,6 +73,12 @@ export class SettingsGapController {
     return this.svc.setAuditList('audit_team_lead_roles', auth, body);
   }
 
+  /** The field-change ignore keys (SET-KEYS-5, migration 9780): a step-up on top of the admin.settings edit, like the audit-visibility keys. */
+  @Put('gap-settings/field-changes-ignore-keys')
+  async fieldChangesIgnoreKeys(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setFieldChangesIgnoreKeys(auth, body);
+  }
+
   @Put('gap-settings/om-team-assigned')
   async omTeamAssigned(@Body() body: unknown) {
     return this.svc.setOmTeamAssigned(body);

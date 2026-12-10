@@ -28,7 +28,7 @@ drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate, dash
 
 ## Held back: security-classified (code-only on purpose)
 
-failed_sign_ins, logs.field_changes.ignore_keys, logs.retention, require_mfa, security_alerts, sla.dlp_days.cw, two_factor.enrol_code_hours, system_log_days.
+failed_sign_ins, logs.retention, require_mfa, security_alerts, sla.dlp_days.cw, two_factor.enrol_code_hours, system_log_days. (`logs.field_changes.ignore_keys` was on this list until SET-KEYS-5 gave it an editor: the Other settings screen edits it with a step-up through the audited door of migration 9780.)
 
 ## Not a gap
 
@@ -36,7 +36,7 @@ failed_sign_ins, logs.field_changes.ignore_keys, logs.retention, require_mfa, se
 
 ## Held back: judgment call
 
-`invitations.expiry_hours` (72, 1..720) is security-adjacent: it decides how long an invite link lives. Classified with the security keys and NOT built here; the System values stack exposes it, and the classification question is queued for the owner. `logs.field_changes.ignore_keys` is security-classified for the same reason; the System values stack exposes it too. Both rulings are pending.
+`invitations.expiry_hours` (72, 1..720) is security-adjacent: it decides how long an invite link lives. Classified with the security keys and NOT built here; the classification question is queued for the owner. (`logs.field_changes.ignore_keys` was held back with it, but SET-KEYS-5 ruled it editable: it is edited on the Other settings screen with a step-up, migration 9780.)
 
 ## "Owner decision / owner approved" notes inside seed comments
 

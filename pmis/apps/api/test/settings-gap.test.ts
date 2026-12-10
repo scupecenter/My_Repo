@@ -89,6 +89,28 @@ describe("settings gap editors (migration 9436)", () => {
     expect(okTrip.body.trip_settings.version).toBe(before.trip_settings.version + 1);
   });
 
+  it("SET-KEYS-5 (migration 9780): the field-change ignore keys editor: step-up, audited door, guarded key", async () => {
+    const admin = await plainAdmin(app, db);
+    const seeded = await admin.api.call("get", "/settings/gap-settings");
+    expect(seeded.body.field_changes_ignore_keys).toEqual(["version", "version_no", "updated_at", "created_at", "changed_at", "etag", "hash", "prev_hash", "*_hash", "via", "batch_id", "batch_row_id", "level_round", "path_frozen"]);
+    // a step-up is required, like the audit-visibility keys
+    const noStep = await plainAdmin(app, db, false);
+    expect((await noStep.api.call("put", "/settings/gap-settings/field-changes-ignore-keys", { items: ["version"], reason: "trim the list" })).status).toBe(401);
+    // an edit goes through the audited door
+    const items = ["version", "etag", "*_hash"];
+    const ok = await admin.api.call("put", "/settings/gap-settings/field-changes-ignore-keys", { items, reason: "keep only the technical keys" });
+    expect(ok.status).toBe(200);
+    expect(ok.body.field_changes_ignore_keys).toEqual(items);
+    expect(await getValue("logs.field_changes.ignore_keys")).toEqual(items);
+    const audit = await db.query(`SELECT reason FROM audit_log WHERE action = 'settings_gap_update' AND entity_id = 'logs.field_changes.ignore_keys' ORDER BY id DESC LIMIT 1`);
+    expect(audit.rows[0]?.reason).toBe("keep only the technical keys");
+    // a closed body and invalid items are refused
+    expect((await admin.api.call("put", "/settings/gap-settings/field-changes-ignore-keys", { items: ["version"], reason: "closed body", extra: 1 })).status).toBe(422);
+    expect((await admin.api.call("put", "/settings/gap-settings/field-changes-ignore-keys", { items: ["ok", ""], reason: "an empty key" })).status).toBe(422);
+    // the key is guarded against a direct write
+    await expect(db.query(`UPDATE settings SET value = '[]'::jsonb WHERE key = 'logs.field_changes.ignore_keys'`)).rejects.toThrow();
+  });
+
   it("refuses a closed body, a bad range, a short reason and a guarded direct write", async () => {
     const admin = await plainAdmin(app, db);
     expect((await admin.api.call("put", "/settings/gap-settings/form-blank-rows", { form: "DN", rows: 3, reason: "try", extra: 1 })).status).toBe(422);

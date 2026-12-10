@@ -17644,7 +17644,8 @@ paths:
       description: |
         Settings editable-values audit (migration 9436). The eight non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
         `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings`, `views.om_team_assigned`, `calc.timezone` and `dashboard.exclude_overrides`.
-        `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792). System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
+        `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792).
+        `logs.field_changes.ignore_keys` (SET-KEYS-5, migration 9780) is answered too; it is edited here with a step-up, like the audit-visibility keys. System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
       responses:
         '200':
           description: The values.
@@ -17878,6 +17879,23 @@ paths:
       summary: Edit the role codes of the Team Leads of the Audit Log
       description: |
         Edits `logs.audit.team_lead_roles` through the audited door `admin_set_audit_team_lead_roles` (`admin.settings` edit for all regions, a step-up, a reason). `items` is a list of role codes; every code must exist (422). Team Leads read the rows of their own modules and regions. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapStringListBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/field-changes-ignore-keys:
+    put:
+      tags: [settings]
+      operationId: setGapFieldChangesIgnoreKeys
+      summary: Edit the keys the field change log never writes
+      description: |
+        Edits `logs.field_changes.ignore_keys` through the audited door `admin_set_field_changes_ignore_keys` (SET-KEYS-5, migration 9780; `admin.settings` edit for all regions, a step-up, a reason). `items` is a list of the technical key names the field change log leaves out; a `*` matches any characters. Audit row `settings_gap_update`.
       requestBody:
         required: true
         content:
@@ -40497,7 +40515,7 @@ components:
         off: {type: integer, minimum: 0}
     GapSettings:
       type: object
-      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides, audit_entity_modules, audit_full_reader_roles, audit_team_lead_roles]
+      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides, audit_entity_modules, audit_full_reader_roles, audit_team_lead_roles, field_changes_ignore_keys]
       properties:
         approval_digest:
           type: object
@@ -40536,6 +40554,7 @@ components:
         audit_entity_modules: {type: object, additionalProperties: {type: string}}
         audit_full_reader_roles: {type: array, items: {type: string}}
         audit_team_lead_roles: {type: array, items: {type: string}}
+        field_changes_ignore_keys: {type: array, items: {type: string}}
     GapStringListBody:
       type: object
       required: [items, reason]
