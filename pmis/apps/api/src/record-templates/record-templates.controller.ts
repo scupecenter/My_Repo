@@ -17,6 +17,23 @@ export class RecordTemplatesController {
     return this.svc.save(body);
   }
 
+  @Get('shared')
+  listShared(@Query() q: Record<string, unknown>) {
+    return this.svc.listShared(q);
+  }
+
+  @Post('shared')
+  @HttpCode(201)
+  saveShared(@Body() body: unknown) {
+    return this.svc.saveShared(body);
+  }
+
+  @Post('shared/:id/archive')
+  @HttpCode(200)
+  archiveShared(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.archiveShared(id, body);
+  }
+
   @Post(':id/archive')
   @HttpCode(200)
   archive(@Param('id') id: string) {
