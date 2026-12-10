@@ -84,7 +84,6 @@ describe('field sync rules', () => {
     expect(r.sent).toBe(1);
     expect((await s.list())[0]).toMatchObject({ state: 'done' });
   });
-
   it('a submit the server already has is done with a note, not an error', async () => {
     const s = memoryStore();
     await enqueue(s, submit('a'), LIM, tick);
