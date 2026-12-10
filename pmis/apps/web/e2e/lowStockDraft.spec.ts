@@ -17,6 +17,6 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     await expect(draft).toBeVisible();
     await page.getByTestId('wh-reorder').screenshot({ path: `test-results/lsd-1-reorder-${c.locale}.png` });
     await draft.click();
-    await expect(page.getByTestId('reg-field-remark')).toContainText('ANT-900');
+    await expect(page.getByTestId('reg-field-remark')).toHaveValue(/ANT-900/);
   });
 }
