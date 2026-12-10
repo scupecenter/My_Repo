@@ -15,7 +15,6 @@ info:
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1636 (2026-12-01): data intake DI-7, the file inbox (migration 1636, mirror `db/sql/1636_file_inbox.sql`; builds on 1629 and the DI-6 reader). Additive, no new permission key. `POST /import-intake/inbox` takes one spreadsheet, reads each table, classifies it by the rules of the setting `imports.inbox` (header words per kind, a minimum score) and puts its names in the review queue (`dry=1` shows the plan only). Nothing is linked or accepted by itself; the reviewers are the same as for the queue. `GET` and `PUT /settings/imports/inbox` read and change the rules (System Admin, reason, If-Match, audited).
-    - 0.15.9664 (2026-12-01): data intake DI-5, who may merge duplicate sites (migration 1635, mirror `db/sql/1635_merge_gate.sql`; builds on 0823 and 0931). Additive, no new permission key. The merge of 0823 stays as it is; its gate now also admits a holder of `templates` edit while the setting `imports.merge.templates_owner` is on (default on); the System Admin path is unchanged and cannot be switched off. `GET` and `PUT /settings/imports/merge` (read by every signed-in user, changed by System Admin, reason, If-Match, audited) and `GET /settings/site-merge/log` (who merged which duplicate into which site, and when). No automatic merge. Contractors and people have no merge step.
     - 0.15.1635 (2026-12-01): data intake DI-5, who may merge duplicate sites (migration 1635, mirror `db/sql/1635_merge_gate.sql`; builds on 0823 and 0931). Additive, no new permission key. The merge of 0823 stays as it is; its gate now also admits a holder of `templates` edit while the setting `imports.merge.templates_owner` is on (default on); the System Admin path is unchanged and cannot be switched off. `GET` and `PUT /settings/imports/merge` (read by every signed-in user, changed by System Admin, reason, If-Match, audited) and `GET /settings/site-merge/log` (who merged which duplicate into which site, and when). No automatic merge. Contractors and people have no merge step.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -8177,7 +8176,7 @@ paths:
       tags: [settings]
       operationId: getImportsMerge
       summary: Who may merge duplicate sites (imports.merge)
-      description: '0.15.4990. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.'
+      description: '0.15.1635. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.'
       responses:
         '200':
           description: The setting.
@@ -8191,7 +8190,7 @@ paths:
       tags: [settings]
       operationId: setImportsMerge
       summary: Change who may merge duplicate sites (reason, If-Match, audited)
-      description: '0.15.4990. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
+      description: '0.15.1635. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
       x-db-path: admin_set_imports_merge
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -8219,7 +8218,7 @@ paths:
       tags: [settings]
       operationId: getImportsInbox
       summary: The rules of the file inbox (imports.inbox)
-      description: '0.15.4990. Every signed-in user may read it.'
+      description: '0.15.1636. Every signed-in user may read it.'
       responses:
         '200':
           description: The setting.
@@ -8233,7 +8232,7 @@ paths:
       tags: [settings]
       operationId: setImportsInbox
       summary: Change the rules of the file inbox (reason, If-Match, audited)
-      description: '0.15.4990. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
+      description: '0.15.1636. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
       x-db-path: admin_set_imports_inbox
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -8261,7 +8260,7 @@ paths:
       tags: [settings]
       operationId: getSiteMergeLog
       summary: The log of site merges
-      description: '0.15.4990. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).'
+      description: '0.15.1635. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).'
       x-db-path: site_merge_log
       responses:
         '200':
@@ -34586,7 +34585,7 @@ components:
         staged: { type: array, items: { $ref: '#/components/schemas/IntakeStageResult' } }
     ImportsMerge:
       type: object
-      description: '0.15.4990. The setting `imports.merge`.'
+      description: '0.15.1635. The setting `imports.merge`.'
       required: [templates_owner, default, version, can_edit, can_merge]
       properties:
         templates_owner: { type: boolean }
