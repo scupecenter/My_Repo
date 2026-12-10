@@ -11290,6 +11290,8 @@
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
+    "extra_dash_grid": "Dashboard card grid",
+    "extra_dash_grid_hint": "Shows the dashboard cards in a two column grid with equal row heights; hidden cards leave no gap. Turn off for one card per row.",
     "extra_cell_history": "Cell history in tables",
     "extra_cell_history_hint": "Shows a small history button in the field cells of the register tables. It opens who changed the value, when and from what. Only for people who may read the audit log. Off until you switch it on.",
     "extra_view_chips": "Pinned view chips",
