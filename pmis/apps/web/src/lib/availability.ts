@@ -1,7 +1,7 @@
 import { loadPref, savePref } from '@/lib/localPref';
 
 /** Availability on people chips (improvement list item 19). One switch per browser, on by default (Settings, Screens, Records). */
-export const AVAILABILITY_KEY = 'pmis.availability';
+export const AVAILABILITY_KEY = 'sham.availability';
 export const availabilityOn = (): boolean => loadPref<boolean>(AVAILABILITY_KEY, true) !== false;
 export const setAvailability = (on: boolean): void => savePref(AVAILABILITY_KEY, on);
 

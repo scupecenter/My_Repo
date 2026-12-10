@@ -14,7 +14,7 @@ async function login(page: Page, id: string, pw: string) {
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/hub-${name}.png`, fullPage: true });
 
 async function tour(page: Page, lang: 'en' | 'ar') {
-  await page.evaluate((l) => localStorage.setItem('pmis.locale', l), lang);
+  await page.evaluate((l) => localStorage.setItem('sham.locale', l), lang);
   await page.goto('/admin/settings/access');
   await expect(page.getByTestId('settings-access')).toBeVisible();
   for (const k of ['users', 'assignments', 'roles', 'profiles', 'groups', 'delegation', 'matrix']) await expect(page.getByTestId(`settings-access-${k}`)).toBeVisible();
