@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import type { Client as Pg } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { MailService } from '../src/mail/mail.service';
 import { API, Api, beginAs, makeUser, setCookies, startApp, superDb } from './helpers';
@@ -29,6 +29,11 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
 });
 beforeEach(() => app.get(RateLimiter).reset());
+afterEach(async () => {
+  // Per test, not only in afterAll: the parallel files share this database, so the switch must stay on for the
+  // shortest time possible; a setup sign-in in another suite meets it otherwise (user-purge caught a 403 that way).
+  await db.query(`UPDATE settings SET value = '${CFG_OFF}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.new_device_code'`);
+});
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '${CFG_OFF}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.new_device_code'`);
   await db.end();
@@ -270,7 +275,7 @@ describe('the database enforces it', () => {
     }
   });
 
-  it('the tables are closed to pmis_app and every function has a fixed search_path', async () => {
+  it('the tables are closed to sham_app and every function has a fixed search_path', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL });
     await c.connect();
     try {

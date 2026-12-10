@@ -7,6 +7,7 @@ import { api, ApiError } from '@/api/client';
 import type { BulkResult, TwoFactorLabel, TwoFactorState, User, UserDetail } from '@/api/types';
 import { EnrolCodeDialog } from './EnrolCodeDialog';
 import { errText, FormDialog } from './FormDialog';
+import { RequiredMark } from './RequiredMark';
 import { useToast } from './Toast';
 import { PasswordMode, TempPasswordDialog } from './TempPassword';
 import { PlainInput } from '@/components/fieldTypeLibrary';
@@ -112,9 +113,9 @@ export function CreateUserDialog({ onClose }: { onClose: () => void }) {
         display_name: f.name.trim(), email: f.email.trim(), employee_id: f.emp.trim() || null, phone: compact(f.phone) || null, reason,
         ...(typed ? { temporary_password: pw } : {}),
       }, { onSuccess: (r) => setShown({ password: r.temporary_password, name: r.user.display_name }) })}>
-      <label className="block text-sm font-semibold">{t('newUser.name')}
+      <label className="block text-sm font-semibold">{t('newUser.name')}<RequiredMark />
         <PlainInput type="text" code="new-user-name" value={f.name} onChange={setV('name')} extra={{ className: 'input mt-1 font-normal', testid: 'new-user-name', autoComplete: 'off' }} />{fieldErr('display_name', false)}</label>
-      <label className="block text-sm font-semibold">{t('newUser.email')}
+      <label className="block text-sm font-semibold">{t('newUser.email')}<RequiredMark />
         <input className="input mt-1 font-normal" dir="ltr" type="email" data-testid="new-user-email" value={f.email} onChange={set('email')} autoComplete="off" />{fieldErr('email', bad.email)}</label>
       <label className="block text-sm font-semibold">{t('newUser.employee_id')}
         <PlainInput type="text" code="new-user-employee-id" value={f.emp} onChange={setV('emp')} extra={{ className: 'input mt-1 font-normal', dir: 'ltr', inputMode: 'numeric', maxLength: 4, testid: 'new-user-employee-id', autoComplete: 'off' }} />
