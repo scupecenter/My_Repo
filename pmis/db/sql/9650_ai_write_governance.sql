@@ -1,8 +1,8 @@
--- 9611: AI write governance (stacked on 2020). Design: docs/spec/ai-write-governance.md, adopted 2026-12-10 with all five owner
+-- 9650: AI write governance (stacked on 2020). Design: docs/spec/ai-write-governance.md, adopted 2026-12-10 with all five owner
 -- questions settled per their recommendations (review table: yes; stage-and-confirm pair: yes; anomaly defaults as below; 90-day
 -- key rotation surfacing: yes; pilot phase with a named-people list: yes). Everything stays off by default: no scope leaves
 -- phase `off` and the anomaly stop cannot trip while the write side is off.
--- Mirror of this file: apps/api/prisma/migrations/9611_ai_write_governance/migration.sql (kept byte-identical).
+-- Mirror of this file: apps/api/prisma/migrations/9650_ai_write_governance/migration.sql (kept byte-identical).
 --
 -- WHAT.
 --   * ai.config.write gains per-scope phase (off|pilot|general), pilot_users (uuid list), providers and models (allowlists),
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS ai_governance_reviews (
   findings   text NOT NULL CHECK (char_length(findings) BETWEEN 1 AND 4000),
   created_at timestamptz(6) NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE ai_governance_reviews IS 'AI write governance (9611): one row per monthly governance review (what was checked, by whom, the findings). KEEP, never deleted by the product, exempt from the retention sweep.';
+COMMENT ON TABLE ai_governance_reviews IS 'AI write governance (9650): one row per monthly governance review (what was checked, by whom, the findings). KEEP, never deleted by the product, exempt from the retention sweep.';
 
 ALTER TABLE ai_governance_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_governance_reviews FORCE ROW LEVEL SECURITY;
@@ -397,4 +397,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ai_write_governance_migration', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_governance_reviews'),
                            'doors', jsonb_build_array('ai_write_cfg', 'ai_write_state', 'admin_set_ai_write_config', 'admin_confirm_ai_write_config', 'ai_write_gate', 'ai_write_propose', 'governance_review_mark')),
-        'AI write governance (migration 9611). Everything stays off by default.');
+        'AI write governance (migration 9650). Everything stays off by default.');
