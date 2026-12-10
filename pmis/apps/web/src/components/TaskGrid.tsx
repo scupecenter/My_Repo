@@ -14,6 +14,8 @@ import { Holders } from './HolderChip';
 import { OverrideBadge } from './OverrideBadge';
 import { MoreMenu } from './PageHeader';
 import { EmptyState, NoResults } from './States';
+import { FieldHistory } from '@/components/logs/FieldHistory';
+import { useExtra } from '@/lib/uiExtras';
 import { ActiveChips, BulkBar, ColumnMenu, Empty, HEADER_H, HeaderRow, NotApplicable, pin, QuickFilter, SelectBox, totalWidth, tracks, Trunc, useTablePrefs } from './TableKit';
 import { displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WRAP_EXTRA } from './TableStandard';
 import { SavedViews } from './SavedViews';
@@ -21,6 +23,7 @@ import { LayoutPanel } from './LayoutPanel';
 import { UnifiedFilter } from './UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { fmtDate } from '@/lib/time';
+import { RelDue } from './RelDue';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
@@ -110,6 +113,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const patch = useDatePatch(siteId);
   const [sp, setSp] = useSearchParams();
   const api2 = useTablePrefs('task-grid', DEFS);
+  const histOn = useExtra('cell_history');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState({ row: 0, col: 0 });
   const [edit, setEdit] = useState<{ id: string; field: DateCol } | null>(null);
@@ -160,7 +164,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const kcols = ['code', ...cols.map((c) => c.id).filter((c): c is DateCol => c in DATE_FIELD)]; // keyboard columns: the row (opens the drawer), then the visible date columns
 
   useLayoutEffect(() => { // scroll position is restored when coming back to the site (plan F9)
-    const el = box.current, y = Number(sessionStorage.getItem(`pmis.scroll.grid.${siteId}`) ?? 0);
+    const el = box.current, y = Number(sessionStorage.getItem(`sham.scroll.grid.${siteId}`) ?? 0);
     if (el && y) el.scrollTop = y;
   }, [siteId]);
   useEffect(() => { // keep the active row inside the window when moving by keyboard
@@ -216,13 +220,15 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(task); } else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; stop(); } }} />
       );
     }
-    return (
+    const btn = (
       <button type="button" tabIndex={-1} data-testid={`grid-cell-${task.id}-${name}`} dir="ltr"
         className={`mono rounded px-1 py-1 text-start text-sm ${editable(task) ? 'hover:bg-hover' : ''} ${isActive ? 'outline outline-2 outline-accent' : ''}`}
         onClick={() => { setActive({ row: rowIx, col: Math.max(0, kcols.indexOf(field)) }); if (editable(task)) startEdit(task, field); }}>
         {task[key] ?? (task.state === 'na' ? <NotApplicable /> : <Empty />)}
       </button>
     );
+    // R3-37: the history popover of the date, when the person switched it on (Settings > On this device)
+    return histOn ? <span className="flex items-center gap-1">{btn}<FieldHistory entityType="task" entityId={task.id} field={key} label={t(`grid.${name}`)} /></span> : btn;
   };
 
   const cell = (id: string, task: TaskSummary, ix: number, name: string) => {
@@ -232,7 +238,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       case 'ball': return <span className="flex flex-wrap items-center gap-1">{task.state === 'approved' || task.state === 'na' ? (task.state === 'na' ? <NotApplicable /> : <Empty />) : <><Holders holders={task.ball_in_court?.holders ?? []} /><ExternalParty task={task} /><BallSince task={task} /></>}{task.holder_absent && <span className="chip bg-waitBg text-waitInk" data-testid={`absent-${task.id}`}><UserX size={12} className="me-1" />{t('grid.absent')}</span>}</span>;
       case 'plan': case 'actual': return dateCell(task, id, ix);
       case 'sla': return task.sla?.measured === false ? <span className="chip bg-lockBg text-lockInk" data-testid={`sla-not-measured-${task.id}`}>{t('sla.not_measured')}</span>
-        : task.sla?.max_wd != null ? <span className="inline-flex flex-wrap items-center gap-1">{task.sla.due_date && <span className="mono text-xs" data-testid={`sla-due-${task.id}`} title={t('tstd.sla_due')}>{fmtDate(task.sla.due_date, i18n.language)}</span>}<span data-testid={`sla-${task.id}`} data-colour={task.sla.colour} className={`chip ${SLA_TONE[task.sla.colour ?? 'none']}`}>{task.sla.min_wd}–{task.sla.max_wd} {t('approvals.wd')}{task.sla.colour === 'red' ? ` · ${t('grid.late')}` : ''}</span>
+        : task.sla?.max_wd != null ? <span className="inline-flex flex-wrap items-center gap-1">{task.sla.due_date && <span className="mono text-xs" data-testid={`sla-due-${task.id}`} title={t('tstd.sla_due')}>{fmtDate(task.sla.due_date, i18n.language)}</span>}{task.sla.due_date && <RelDue date={task.sla.due_date} done={task.state === 'approved'} testid={`reldue-${task.id}`} />}<span data-testid={`sla-${task.id}`} data-colour={task.sla.colour} className={`chip ${SLA_TONE[task.sla.colour ?? 'none']}`}>{task.sla.min_wd}–{task.sla.max_wd} {t('approvals.wd')}{task.sla.colour === 'red' ? ` · ${t('grid.late')}` : ''}</span>
           <SlaOverrun task={task} />
           {/* 0.12.0 (D4b): a tentative holiday inside the period; Q135: Pending SLA Confirmation */}
           {task.sla.due_date_tentative && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-tentative-${task.id}`} title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</span>}
@@ -286,7 +292,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       <ActiveChips chips={chips} onClear={clearAll} />
       <div className="card overflow-hidden" data-testid="task-grid" {...displayAttrs(api2.display)}>
         <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
-          onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`pmis.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
+          onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`sham.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
           <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
             {rows.slice(v.start, v.end).map((r, k) => {
