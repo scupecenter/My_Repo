@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -347,6 +347,50 @@ export function useSetConnectPinsSettings() {
   return useMutation<ConnectPinsState, ApiError, { version: number; reason: string; value: ConnectPins }>({
     mutationFn: ({ version, reason, value }) => api.put('/settings/connect-pins', { version, body: { reason, value } }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-pins-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-pins-features'] }); },
+  });
+}
+
+// ------------------------------------------------------------------ channel threads (8071)
+
+/** The channel-threads switch, the auto-follow switches and the panel cap (8071), for the flow, the panel and the Threads view. */
+export const useChannelThreadsFeatures = (enabled = true) => useQuery({ queryKey: ['connect-channel-threads-features'], enabled, queryFn: () => api.get<ConnectChannelThreads>('/messages/channel-threads/features'), staleTime: 30_000 });
+
+/** A channel's thread roots, paged by the door's keyset cursor (8071). */
+export const useChannelThreadRoots = (channelId: string | undefined, filter: 'all' | 'started' | 'following') =>
+  useInfiniteQuery({
+    queryKey: ['channel-threads', channelId, filter], enabled: !!channelId, initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => api.get<ChannelThreadRootList>(`/messages/channels/${channelId}/threads`, { query: { filter, cursor: pageParam } }),
+    getNextPageParam: (p) => p.next_cursor ?? undefined,
+  });
+
+/** Start (or open) the thread of a channel flow message, optionally landing the first reply (8071). The server answers the thread. */
+export function useStartChannelThread() {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { id: string; body?: string }>({
+    mutationFn: ({ id, body }) => api.post(`/messages/${id}/thread`, { body: body ? { body } : {} }),
+    onSuccess: (t) => { qc.setQueryData(['thread', t.id], t); if (t.parent_channel_id) void qc.invalidateQueries({ queryKey: ['thread', t.parent_channel_id] }); },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['channel-threads'] }); },
+  });
+}
+
+/** Follow or unfollow a channel thread (8071). The server answers the thread. */
+export function useFollowThread() {
+  const qc = useQueryClient();
+  return useMutation<MessageThread, ApiError, { id: string; on: boolean }>({
+    mutationFn: ({ id, on }) => api.post(`/messages/threads/${id}/follow`, { body: { on } }),
+    onSuccess: (t) => qc.setQueryData(['thread', t.id], t),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['channel-threads'] }); },
+  });
+}
+
+/** Settings > Connect > Channel threads (8071). */
+export const useConnectChannelThreadsSettings = (enabled = true) => useQuery({ queryKey: ['connect-channel-threads-settings'], enabled, queryFn: () => api.get<ConnectChannelThreadsState>('/settings/connect-channel-threads'), staleTime: 30_000 });
+
+export function useSetConnectChannelThreadsSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectChannelThreadsState, ApiError, { version: number; reason: string; value: ConnectChannelThreads }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-channel-threads', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-channel-threads-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-channel-threads-features'] }); },
   });
 }
 

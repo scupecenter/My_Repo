@@ -18,6 +18,7 @@ info:
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.9861 (2026-12-10): emoji reactions in Connect (migration 8067, mirror `db/sql/8067_msg_reactions.sql`; spec `docs/spec/connect-reactions.md`). Additive and OFF by default: the guarded setting `messaging.reactions` (Settings > Connect > Reactions) turns it on; while off, no reaction can be added and the thread read carries none. New: `POST /messages/{message_id}/reactions` (`reactToMessage`, x-db-path `msg_react`: a participant of the thread while the module is on, the emoji from the allowed set, one emoji per person per message - a different one replaces, the same one is a no-op; an archived channel and a tombstoned message refuse; the per-message reactor cap refuses; the author is notified in-app unless they muted the thread or `notify_author` is off) and `DELETE /messages/{message_id}/reactions` (`removeMyReaction`, x-db-path `msg_unreact`: removes my reaction, always allowed for a participant, idempotent). `GET /messages/reactions/features` (`getReactionsFeatures`: the switch and the emoji set for the composer) and `GET`/`PUT /settings/messaging-reactions` (`getMessagingReactionsSettings`/`setMessagingReactionsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_reactions_update`; the PUT merges the sent keys). `MessageItem` gains `reactions` (`MessageReactionSummary`: emoji, count, mine, the reacting users; only while the module is on; a tombstone carries none). New table `message_reactions` (participant-only RLS, written only through the doors). `NotificationKind` gains `message_reaction` (in-app only). No new permission key, role or grant.
+    - 0.15.9866 (2026-12-10): channel threads in Connect (migration 8071, mirror `db/sql/8071_connect_channel_threads.sql`; spec `docs/spec/connect-channel-threads.md`). Additive and OFF by default: the guarded setting `connect.features.channel_threads` (Settings > Connect > Channel threads) turns it on; while off, no thread action or mark shows and the doors refuse. A channel thread is a `message_threads` row linked to its channel (`parent_channel_id`) and to the flow message it sprang from (`root_message_id`): no new table; participation, RLS and channel admin rights inherit from the parent channel (`msg_is_participant` / `msg_channel_admin_of` resolve through the parent), and archiving a channel cascades onto its threads. `POST /messages/{message_id}/thread` (`startChannelThread`, x-db-path `msg_channel_thread_start`): a member of the channel, while the module is on and the channel is not archived, starts the thread of a flow message (a tombstone or a system line refuses) and optionally lands the first reply; starting twice opens the same thread. The panel is the existing thread read: `MessageThread` gains `parent_channel_id`, `root_message_id` and `following`, the root message sits on top and the replies page at `max_thread_panel_messages`. The follow is private per person (`message_thread_prefs.followed_at`): automatic on start / reply / mention (`follow_on_start` / `follow_on_reply` / `follow_on_mention`, each switchable) and by hand with `POST /messages/threads/{thread_id}/follow` (`followMessageThread`, x-db-path `msg_thread_follow`). With `show_reply_marks_in_flow` on, a channel flow message that has a thread carries `thread_mark` on `MessageItem` (reply count, last reply, the latest three repliers); `GET /messages/channels/{channel_id}/threads` (`listChannelThreads`, x-db-path `msg_thread_roots`) lists a channel's thread roots newest activity first with the `all` / `started` / `following` filters and a keyset cursor, and reads stay allowed on an archived channel. New: `GET /messages/channel-threads/features` (`getConnectChannelThreadsFeatures`) and `GET`/`PUT /settings/connect-channel-threads` (`getConnectChannelThreadsSettings`/`setConnectChannelThreadsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_channel_threads_update`; the PUT merges the sent keys). Channel threads send no reply notifications of their own (the notifications surface's decision); a mention in one still notifies. 403 while off or by a non-member; 404 for an unknown message or thread; 422 for a tombstoned or system root message, an unknown filter or a bad cursor. No new permission key, role or grant; no data-reset change (no new table).
     - 0.15.9864 (2026-12-10): message and thread pins in Connect (migration 8069, mirror `db/sql/8069_msg_pins.sql`; spec `docs/spec/connect-pins.md`). Additive and OFF by default: the guarded setting `connect.features.pins` (Settings > Connect > Pins) turns it on; while off, no pin action shows and the doors refuse. Two kinds of pin: a MESSAGE pin (`POST /messages/{message_id}/pin`, `pinMessage`, x-db-path `msg_pin`) marks a message for the whole thread (new table `message_pins`, RLS enabled and forced: a participant reads the pins of their threads, writes only through the doors) and shows in the Pinned panel of the thread (`pinned_ids` on `MessageThread`, `pinned` on each `MessageItem`); a pin/unpin writes a content-free system line into the thread (`system_kind` `pin`/`unpin`, empty body) when `show_pin_event_in_thread` is on, and re-pinning moves the pin to the top. Channel pins are for channel admins by default (`channel_pinners`: `admins` or `everyone`); the caps `max_pinned_messages_per_thread` and `max_pinned_threads_per_user` refuse, never silently drop. A tombstoned message keeps its pin row but leaves the panel. A THREAD pin (`POST /messages/threads/{thread_id}/pin`, `pinThread`, x-db-path `msg_thread_pin`) is private per person (`message_thread_prefs.pinned_at`): pinned threads sit in a group at the top of the list (`pinned` on `MessageThreadSummary`), each group by latest activity (the list cursor gains the group flag). New: `GET /messages/pins/features` (`getConnectPinsFeatures`) and `GET`/`PUT /settings/connect-pins` (`getConnectPinsSettings`/`setConnectPinsSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_pins_update`; the PUT merges the sent keys). Pins are not audit rows and send no notifications. 403 while off, by a non-participant or against the channel-pinners rule; 404 for an unknown message or thread; 422 for a tombstoned message or a full panel/list. No new permission key, role or grant; the pin doors reuse `msg_participant_of` and `msg_channel_admin_of`.
     - 0.15.9863 (2026-12-10): chat search in Connect (migration 8068, mirror `db/sql/8068_msg_search.sql`; spec `docs/spec/connect-search.md`). Additive and OFF by default: the guarded setting `connect.features.search` (Settings > Connect > Search) turns it on; while off, the search boxes do not show and the door refuses. `GET /messages/search` (`searchMessages`, x-db-path `msg_search_json`) is REBUILT on the door (breaking shape change: `{ hits, next_cursor, fuzzy }` replaces `{ items }`): participation first (the caller's own threads only), the Arabic-aware folding of the global search (`search_norm`, 0099), an exact pass first and the trigram word-similarity pass as the typo-tolerant fallback marked `fuzzy`, highlight `ranges` on each hit (offsets into the raw body), filters that compose (`thread_id`, `from_user_id`, `date_from`, `date_to`, `has` = attachment/link/voice - an unknown filter key is a 422), keyset cursor paging (`max_results` bounds the page). Tombstoned messages never match; only the current text matches (old versions are history). New: `GET /messages/search/features` (`getConnectSearchFeatures`: the switch and the paging options for the boxes) and `GET`/`PUT /settings/connect-search` (`getConnectSearchSettings`/`setConnectSearchSettings`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `connect_search_update`; the PUT merges the sent keys). No new table (the door reads the existing store under participation), no new permission key, role or grant.
     - 0.15.4256 (2026-12-05): FT-10, @mentions and file attachments in Connect Chat (migration 4256, mirror `db/sql/4256_chat_mentions_attachments.sql`; plan `docs/plans/2026-12-05-ft10-chat-mentions-attachments.md`). Additive. A message carries `mention_user_ids` (at most 20) and `attachment_ids` (at most 10) on start and reply: `@1234` employee-ID tokens in the body plus explicit ids resolve through the comment mention machinery to the thread's participants only, are stored on the message row, and notify each mentioned participant with the existing kind `mention` and a link to the thread. Files upload first (`POST /messages/attachments` staged, or `POST /messages/threads/{thread_id}/attachments` for a thread) through the object store — clamd scan before storing, magic-bytes sniff, 25 MB per file — and are linked to the message atomically inside `msg_start` / `msg_reply`; `GET /messages/threads/{thread_id}/attachments/{attachment_id}` downloads a linked file for participants. Messages stay append-only; the old `msg_start` / `msg_reply` signatures stay as wrappers. Voice notes are NOT built here: open PR #2003 already covers them. New table `message_attachments` (participant-only RLS).
@@ -2013,6 +2014,35 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/follow:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: followMessageThread
+      summary: Follow or unfollow a channel thread
+      description: '0.15.9866. Private per person, while `connect.features.channel_threads` is on: the follow feeds the Following filter of the Threads view and (the notifications surface decides) what a followed thread sends. Only a channel thread follows; a member of its channel. Idempotent: following a followed thread only re-dates it. 403 while off or by a non-member; 404 for an unknown thread; 422 for a direct thread or a top channel.'
+      x-db-path: msg_thread_follow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [on]
+              properties:
+                on: { type: boolean }
+      responses:
+        '200':
+          description: The thread with the follow in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/threads/{thread_id}/attachments:
     parameters:
       - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2088,6 +2118,27 @@ paths:
               schema: { $ref: '#/components/schemas/MessageThread' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/channels/{channel_id}/threads:
+    parameters:
+      - { name: channel_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: filter, in: query, required: false, schema: { type: string, enum: [all, started, following], default: all }, description: 'all threads, started by me, or the ones I follow.' }
+      - { name: cursor, in: query, required: false, schema: { type: string }, description: 'The keyset cursor of the previous page (next_cursor).' }
+    get:
+      tags: [messages]
+      operationId: listChannelThreads
+      summary: A channel's thread roots
+      description: '0.15.9866. A member of the channel, while `connect.features.channel_threads` is on: the channel''s thread roots newest activity first, 50 a page, each with its reply count, last reply, starter and my follow flag. Reads stay allowed on an archived channel. 403 while off or by a non-member; 422 for an unknown filter or a bad cursor.'
+      x-db-path: msg_thread_roots
+      responses:
+        '200':
+          description: One page of thread roots.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelThreadRootList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/channels/features:
     get:
@@ -2291,6 +2342,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectPins' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/channel-threads/features:
+    get:
+      tags: [messages]
+      operationId: getConnectChannelThreadsFeatures
+      summary: The channel-threads switch, the auto-follow switches and the panel cap
+      description: '0.15.9866. Any signed-in user reads it; while `enabled` is false no thread action or flow mark shows.'
+      x-db-path: connect_channel_threads
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectChannelThreads' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /messages/uploads:
     post:
       tags: [messages]
@@ -2452,6 +2517,37 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/{message_id}/thread:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: startChannelThread
+      summary: Start (or open) the thread of a channel flow message
+      description: '0.15.9866. A member of the channel, while `connect.features.channel_threads` is on and the channel is not archived. The body is optional: an empty start only opens the panel. Starting the thread of a message that already has one opens it (the body then lands as a reply). follow_on_start records the starter''s follow. 403 while off or by a non-member; 404 for an unknown message; 422 for a tombstoned root, a system line, or a message that is not in a top channel.'
+      x-db-path: msg_channel_thread_start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/MessageLinkInput' } }
+      responses:
+        '200':
+          description: The thread (parent message on top, its replies below).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/{message_id}/reactions:
     parameters:
       - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2578,6 +2674,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConnectPinsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/connect-channel-threads:
+    get:
+      tags: [settings]
+      operationId: getConnectChannelThreadsSettings
+      summary: Read the channel-threads settings
+      description: '0.15.9866. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: connect_channel_threads_state
+      responses:
+        '200':
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectChannelThreadsState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setConnectChannelThreadsSettings
+      summary: Change the channel-threads settings
+      description: '0.15.9866. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_channel_threads_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_connect_channel_threads
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 1 }
+                value: { $ref: '#/components/schemas/ConnectChannelThreads' }
+      responses:
+        '200':
+          description: The new state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectChannelThreadsState' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
@@ -34398,6 +34537,7 @@ components:
         pinned: { type: boolean, description: '0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked.' }
         system_kind: { type: [string, 'null'], enum: [pin, unpin, null], description: '0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.' }
         system_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9864: the message the system line is about.' }
+        thread_mark: { oneOf: [{ $ref: '#/components/schemas/ChannelThreadMark' }, { type: 'null' }], description: '0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off.' }
     MessagingFeatures:
       type: object
       additionalProperties: false
@@ -34467,6 +34607,57 @@ components:
     ConnectSearchState:
       allOf:
         - $ref: '#/components/schemas/ConnectSearch'
+        - type: object
+          required: [version, can_edit]
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    ChannelThreadMark:
+      type: object
+      additionalProperties: false
+      description: '0.15.9866. The flow mark of a channel thread, on a channel flow message that has one, while connect.features.channel_threads and show_reply_marks_in_flow are on.'
+      required: [thread_id, reply_count, last_reply_at, repliers]
+      properties:
+        thread_id: { type: string, format: uuid, description: 'Open the thread panel of this thread row.' }
+        reply_count: { type: integer }
+        last_reply_at: { type: string, format: date-time }
+        repliers: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/UserRef' }, description: 'The latest repliers, newest first, up to three.' }
+    ChannelThreadRoot:
+      type: object
+      additionalProperties: false
+      description: '0.15.9866. A channel thread root of the Threads view.'
+      required: [thread_id, root_message_id, subject, reply_count, last_reply_at, started_by, following]
+      properties:
+        thread_id: { type: string, format: uuid }
+        root_message_id: { type: string, format: uuid, description: 'The channel flow message the thread sprang from.' }
+        subject: { type: string }
+        reply_count: { type: integer }
+        last_reply_at: { type: string, format: date-time }
+        started_by: { $ref: '#/components/schemas/UserRef' }
+        following: { type: boolean, description: 'I follow this thread (message_thread_prefs.followed_at).' }
+    ChannelThreadRootList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ChannelThreadRoot' } }
+        next_cursor: { type: [string, 'null'], description: 'Pass as cursor for the next page; null at the end.' }
+    ConnectChannelThreads:
+      type: object
+      additionalProperties: false
+      description: '0.15.9866. The guarded setting `connect.features.channel_threads` (Settings > Connect > Channel threads). Off by default; the three auto-follow switches ship on. Every key optional in a write (merged); all present in a read.'
+      properties:
+        enabled: { type: boolean }
+        follow_on_reply: { type: boolean, description: 'Replying in a channel thread follows it.' }
+        follow_on_start: { type: boolean, description: 'Starting a channel thread follows it.' }
+        follow_on_mention: { type: boolean, description: 'A mention in a channel thread follows it.' }
+        show_reply_marks_in_flow: { type: boolean, description: 'A channel flow message with a thread carries the thread mark (MessageItem.thread_mark).' }
+        max_thread_panel_messages: { type: integer, minimum: 50, maximum: 1000, description: 'The panel pages the newest this many replies.' }
+    ConnectChannelThreadsState:
+      allOf:
+        - $ref: '#/components/schemas/ConnectChannelThreads'
         - type: object
           required: [version, can_edit]
           properties:
@@ -34677,6 +34868,9 @@ components:
         archived: { type: boolean, description: 'An archived channel is read only (0.15.2110).' }
         muted: { type: boolean, description: 'I muted this thread (0.15.2110).' }
         pinned_ids: { type: array, items: { type: string, format: uuid }, description: '0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off.' }
+        following: { type: boolean, description: '0.15.9866: I follow this channel thread; false on a direct thread or a top channel.' }
+        parent_channel_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: its channel. Participation, archive state and admin rights inherit from it.' }
+        root_message_id: { type: [string, 'null'], format: uuid, description: '0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.' }
     AnnouncementAudience:
       type: object
       additionalProperties: false

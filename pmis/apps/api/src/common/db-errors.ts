@@ -348,6 +348,18 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/a removed message cannot be reacted to/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be reacted to.' });
       }
+      if (/a removed message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot start a thread.' });
+      }
+      if (/a system message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A system message cannot start a thread.' });
+      }
+      if (/unknown filter/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The filter is not valid.' });
+      }
+      if (/bad cursor/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The cursor is not valid.' });
+      }
       if (/unknown message|not a channel/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The message does not exist.' });
       }

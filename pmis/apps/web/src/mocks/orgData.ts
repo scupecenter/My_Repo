@@ -18,7 +18,7 @@ export type MockMeetingRow = {
   minutes: string | null; minutes_at: string | null; minutes_by: string | null;
   decisions: { id: string; position: number; body: string; task_id: string | null; created_by: string; created_at: string; linked_by: string | null; linked_at: string | null }[];
 };
-export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; members?: string[]; archived?: boolean; mutedBy?: string[] };
+export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; members?: string[]; archived?: boolean; mutedBy?: string[]; parent_channel_id?: string | null; root_message_id?: string | null };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
   answers: Record<string, { decision: 'agree' | 'disagree'; note: string | null; at: string }>;
@@ -87,6 +87,8 @@ export function initOrg() {
     searchFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     pinsFeatures: undefined as Record<string, unknown> | undefined, pinsFeaturesVersion: undefined as number | undefined,
     pinsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    channelThreadsFeatures: undefined as Record<string, unknown> | undefined, channelThreadsFeaturesVersion: undefined as number | undefined,
+    channelThreadsFeaturesUpdated: undefined as { by: string; at: string } | undefined, threadFollows: {} as Record<string, string[]>,
     messagePins: [] as MockPin[], threadPins: {} as Record<string, string[]>,
     msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[],
     channelsFeatures: undefined as Record<string, unknown> | undefined, channelsFeaturesVersion: undefined as number | undefined,

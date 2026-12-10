@@ -55,6 +55,9 @@ const archiveSchema = z.object({ archived: z.boolean() }).strict();
 const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
 const reactSchema = z.object({ emoji: z.string().trim().min(1).max(16) }).strict();
 const pinSchema = z.object({ on: z.boolean() }).strict();
+const followSchema = z.object({ on: z.boolean() }).strict();
+// Channel threads (8071): start from a flow message; the body is optional (an empty start only opens the panel).
+const channelThreadStartSchema = z.object({ body: z.string().trim().min(1).max(5000).optional(), ...extrasSchema }).strict();
 // Settings > Messaging (8056): the whole closed shape, every key optional (the door merges with what is in force).
 /** The wire timestamp of a keyset cursor (common/cursor.ts TS_TEXT format). */
 const TS_TEXT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
@@ -99,6 +102,24 @@ export interface MessageItemDto {
   pinned: boolean;
   system_kind: 'pin' | 'unpin' | null;
   system_message_id: string | null;
+  thread_mark: ChannelThreadMarkDto | null;
+}
+/** The flow mark of a channel thread (8071): the thread row, its reply count and last reply, the latest three repliers. */
+export interface ChannelThreadMarkDto {
+  thread_id: string;
+  reply_count: number;
+  last_reply_at: Date;
+  repliers: UserRef[];
+}
+/** A channel thread root row of the Threads view (8071). */
+export interface ChannelThreadRootDto {
+  thread_id: string;
+  root_message_id: string;
+  subject: string;
+  reply_count: number;
+  last_reply_at: Date;
+  started_by: UserRef;
+  following: boolean;
 }
 export interface MessageThreadDto {
   id: string;
@@ -111,6 +132,9 @@ export interface MessageThreadDto {
   replies: MessageItemDto[];
   last_read_at: Date | null;
   pinned_ids: string[];
+  following: boolean;
+  parent_channel_id: string | null;
+  root_message_id: string | null;
 }
 export interface MessageThreadSummaryDto {
   id: string;
@@ -243,24 +267,29 @@ export class MessagesService {
   /** The thread as the caller may see it (row-level security): null for a stranger or an unknown id. */
   async thread(auth: AuthContext, id: string): Promise<MessageThreadDto | null> {
     if (!uuidSchema.safeParse(id).success) return null;
-    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; last_read_at: Date | null; muted: boolean }[]>`
+    // 8071: a channel thread has no participant rows of its own - participation, last_read and the mute pref come from
+    // its parent channel (coalesce). For ordinary threads coalesce(parent, id) is the thread itself: the read is unchanged.
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; last_read_at: Date | null; muted: boolean; parent_channel_id: string | null; root_message_id: string | null; following: boolean }[]>`
       SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, p.last_read_at,
-             coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted
+             coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted,
+             t.parent_channel_id::text, t.root_message_id::text,
+             coalesce(pr2.followed_at IS NOT NULL, false) AS following
       FROM message_threads t
-      JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${auth.user.id}::uuid AND p.left_at IS NULL
-      LEFT JOIN message_thread_prefs pr ON pr.thread_id = t.id AND pr.user_id = ${auth.user.id}::uuid
+      JOIN message_participants p ON p.thread_id = coalesce(t.parent_channel_id, t.id) AND p.user_id = ${auth.user.id}::uuid AND p.left_at IS NULL
+      LEFT JOIN message_thread_prefs pr ON pr.thread_id = coalesce(t.parent_channel_id, t.id) AND pr.user_id = ${auth.user.id}::uuid
+      LEFT JOIN message_thread_prefs pr2 ON pr2.thread_id = t.id AND pr2.user_id = ${auth.user.id}::uuid
       WHERE t.id = ${id}::uuid`;
     const head = t[0];
     if (!head) return null;
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM message_participants p JOIN users u ON u.id = p.user_id
-      WHERE p.thread_id = ${id}::uuid AND p.left_at IS NULL ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
+      WHERE p.thread_id = ${head.parent_channel_id ?? id}::uuid AND p.left_at IS NULL ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
     const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null; system_kind: string | null; system_message_id: string | null; pinned: boolean; pinned_at: Date | null }[]>`
       SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp,
              m.system_kind::text, m.system_message_id::text, (pin.message_id IS NOT NULL) AS pinned, pin.created_at AS pinned_at
       FROM messages m JOIN users u ON u.id = m.author_id
       LEFT JOIN message_pins pin ON pin.message_id = m.id
-      WHERE m.thread_id = ${id}::uuid
+      WHERE (m.thread_id = ${id}::uuid ${head.root_message_id ? Prisma.sql`OR m.id = ${head.root_message_id}::uuid` : Prisma.empty})
       ORDER BY m.is_original DESC, m.created_at DESC, m.id DESC`;
     const mids = msgs.map((m) => m.id);
     const mentioned = mids.length ? await this.db.tx.$queryRaw<{ mid: string; uid: string; name: string; emp: string | null }[]>(Prisma.sql`
@@ -268,16 +297,16 @@ export class MessagesService {
       FROM messages m JOIN users u ON u.id = ANY (m.mention_user_ids) WHERE m.id = ANY (${mids}::uuid[])`) : [];
     const atts = await this.db.tx.$queryRaw<{ message_id: string; id: string; original_name: string; ext: string; mime_type: string; size_bytes: bigint }[]>`
       SELECT a.message_id::text, a.id::text, a.original_name, a.ext, a.mime_type, a.size_bytes FROM message_attachments a
-      JOIN messages m ON m.id = a.message_id WHERE m.thread_id = ${id}::uuid ORDER BY a.created_at, a.id::text`;
+      JOIN messages m ON m.id = a.message_id WHERE m.id = ANY (${mids}::uuid[]) ORDER BY a.created_at, a.id::text`;
     const lnks = await this.db.tx.$queryRaw<{ message_id: string; link_kind: 'site' | 'register' | 'record'; site_id: string | null; register_key: string | null; entity_id: string | null; label: string }[]>`
       SELECT l.message_id::text, l.link_kind, l.site_id::text, l.register_key, l.entity_id, l.label FROM message_links l
-      JOIN messages m ON m.id = l.message_id WHERE m.thread_id = ${id}::uuid ORDER BY l.position`;
+      JOIN messages m ON m.id = l.message_id WHERE m.id = ANY (${mids}::uuid[]) ORDER BY l.position`;
     const showReacts = await this.reactionsOpen();
     const reacts = showReacts
       ? await this.db.tx.$queryRaw<{ message_id: string; uid: string; uname: string; uemp: string | null; emoji: string; created_at: Date }[]>`
           SELECT r.message_id::text, r.user_id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp, r.emoji, r.created_at
           FROM message_reactions r JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id
-          WHERE m.thread_id = ${id}::uuid ORDER BY r.created_at, r.user_id::text`
+          WHERE m.id = ANY (${mids}::uuid[]) ORDER BY r.created_at, r.user_id::text`
       : [];
     const reactionsOf = (mid: string, deleted: boolean): MessageReactionDto[] => {
       if (deleted) return [];
@@ -293,8 +322,35 @@ export class MessagesService {
     const reads = showReads
       ? await this.db.tx.$queryRaw<{ message_id: string; uid: string; uname: string; uemp: string | null; read_at: Date }[]>`
           SELECT r.message_id::text, u.id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp, r.read_at FROM message_reads r
-          JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id WHERE m.thread_id = ${id}::uuid`
+          JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id WHERE m.id = ANY (${mids}::uuid[]) ORDER BY r.read_at, r.user_id::text`
       : [];
+    // 8071: flow marks on a top channel's messages, and the panel cap on a channel thread's replies. One features read
+    // serves both; when the module is off the marks stay empty and the cap does not apply (the doors refuse the panel anyway).
+    const cth = await this.channelThreadsFeatures().catch(() => null);
+    const cthOpen = cth?.enabled === true;
+    const showMarks = cthOpen && cth?.show_reply_marks_in_flow === true && head.kind === 'channel' && !head.parent_channel_id;
+    const panelCap = typeof cth?.max_thread_panel_messages === 'number' ? (cth.max_thread_panel_messages as number) : 200;
+    const markRows = showMarks && mids.length ? await this.db.tx.$queryRaw<{ root_id: string; thread_id: string; reply_count: bigint; last_reply_at: Date }[]>(Prisma.sql`
+      SELECT ct.root_message_id::text AS root_id, ct.id::text AS thread_id,
+             (SELECT count(*) FROM messages r WHERE r.thread_id = ct.id AND r.deleted_at IS NULL AND r.system_kind IS NULL) AS reply_count,
+             ct.last_message_at
+      FROM message_threads ct JOIN messages rm ON rm.id = ct.root_message_id AND rm.deleted_at IS NULL
+      WHERE ct.root_message_id = ANY (${mids}::uuid[])`) : [];
+    const markThreadIds = markRows.map((r) => r.thread_id);
+    const replierRows = markThreadIds.length ? await this.db.tx.$queryRaw<{ thread_id: string; uid: string; uname: string; uemp: string | null }[]>(Prisma.sql`
+      SELECT DISTINCT ON (r.thread_id, r.author_id) r.thread_id::text AS thread_id, u.id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp
+      FROM messages r JOIN users u ON u.id = r.author_id
+      WHERE r.thread_id = ANY (${markThreadIds}::uuid[]) AND r.deleted_at IS NULL AND r.system_kind IS NULL
+      ORDER BY r.thread_id, r.author_id, r.created_at DESC, r.id DESC`) : [];
+    const marks = new Map<string, ChannelThreadMarkDto>();
+    for (const r of markRows) {
+      marks.set(r.root_id, {
+        thread_id: r.thread_id,
+        reply_count: Number(r.reply_count),
+        last_reply_at: r.last_reply_at,
+        repliers: replierRows.filter((x) => x.thread_id === r.thread_id).slice(0, 3).map((x) => ref(x.uid, x.uname, x.uemp)),
+      });
+    }
     const item = (m: (typeof msgs)[number]): MessageItemDto => ({
       id: m.id,
       author: ref(m.aid, m.aname, m.aemp),
@@ -315,9 +371,15 @@ export class MessagesService {
       pinned: m.pinned === true && m.deleted_at === null,
       system_kind: (m.system_kind as 'pin' | 'unpin' | null) ?? null,
       system_message_id: m.system_message_id ?? null,
+      thread_mark: marks.get(m.id) ?? null,
     });
-    const original = msgs.find((m) => m.is_original);
+    // 8071: in a channel thread the panel's top message is the root (it lives in the channel flow); everything else is a
+    // reply of the thread row, newest first, capped at max_thread_panel_messages.
+    const rootId = head.root_message_id;
+    const original = rootId ? msgs.find((m) => m.id === rootId) : msgs.find((m) => m.is_original);
     if (!original) return null;
+    let replyRows = rootId ? msgs.filter((m) => m.id !== rootId) : msgs.filter((m) => !m.is_original);
+    if (rootId && replyRows.length > panelCap) replyRows = replyRows.slice(0, panelCap);
     return {
       id: head.id,
       kind: head.kind,
@@ -326,9 +388,12 @@ export class MessagesService {
       subject: head.subject,
       participants: people.map((p) => ref(p.id, p.display_name, p.emp)),
       original: item(original),
-      replies: msgs.filter((m) => !m.is_original).map(item),
+      replies: replyRows.map(item),
       last_read_at: head.last_read_at,
       pinned_ids: msgs.filter((m) => m.pinned === true && m.deleted_at === null).sort((a, b) => (b.pinned_at?.getTime() ?? 0) - (a.pinned_at?.getTime() ?? 0)).map((m) => m.id),
+      following: head.following,
+      parent_channel_id: head.parent_channel_id,
+      root_message_id: head.root_message_id,
     };
   }
 
@@ -690,6 +755,100 @@ export class MessagesService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+  }
+
+  // ---------------------------------------------------------------- Channel threads (8071)
+
+  private async channelThreadsOpen(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT connect_channel_threads_open() AS ok`;
+    return rows[0]?.ok === true;
+  }
+
+  /** The channel-threads switch, the auto-follow switches and the panel cap (403-free: any signed-in user reads the closed shape). */
+  async channelThreadsFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_channel_threads() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > Channel threads (8071): the whole shape with version, for admins. */
+  async channelThreadsSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_channel_threads_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setChannelThreadsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_connect_channel_threads(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** A channel's thread roots (8071): the door enforces the switch, membership, the filter and the cursor; archived channels read. */
+  async channelThreads(auth: AuthContext, channelId: string, q: Query): Promise<{ items: ChannelThreadRootDto[]; next_cursor: string | null }> {
+    if (!uuidSchema.safeParse(channelId).success) throw problems.notFound();
+    const filter = oneParam(q, 'filter') ?? 'all';
+    const cursor = oneParam(q, 'cursor') ?? null;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ thread_id: string; root_message_id: string; subject: string; reply_count: bigint; last_reply_at: Date; started_by: string; following: boolean; next_cursor: string | null }[]>(
+        Prisma.sql`SELECT * FROM msg_thread_roots(${channelId}::uuid, ${filter}::text, ${cursor}::text)`);
+      const starters = rows.length ? await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>(
+        Prisma.sql`SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM users u WHERE u.id = ANY (${rows.map((r) => r.started_by)}::uuid[])`) : [];
+      const byId = new Map<string, (typeof starters)[number]>(starters.map((x) => [x.id, x]));
+      return {
+        items: rows.map((r) => ({
+          thread_id: r.thread_id,
+          root_message_id: r.root_message_id,
+          subject: r.subject,
+          reply_count: Number(r.reply_count),
+          last_reply_at: r.last_reply_at,
+          started_by: ref(r.started_by, byId.get(r.started_by)?.display_name ?? '', byId.get(r.started_by)?.emp ?? null),
+          following: r.following,
+        })),
+        next_cursor: rows.find((r) => r.next_cursor !== null)?.next_cursor ?? null,
+      };
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Start (or open) the thread of a channel flow message and optionally land the first reply (8071). */
+  async startChannelThread(auth: AuthContext, rootId: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(channelThreadStartSchema, raw);
+    const mentions = await resolveMentions(this.db.tx, b.body ?? '', b.mention_user_ids);
+    if (!(await this.threadIdOfMessage(rootId))) throw problems.notFound();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT msg_channel_thread_start(${rootId}::uuid, ${b.body ?? null}::text, ${mentions}::uuid[], ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+      return this.get(auth, rows[0]!.id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Follow or unfollow a channel thread by hand (8071). The door enforces the switch and channel membership. */
+  async followThread(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(followSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_thread_follow(${id}::uuid, ${b.on}::boolean)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return this.get(auth, id);
   }
 
   /**

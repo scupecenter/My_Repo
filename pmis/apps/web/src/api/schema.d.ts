@@ -992,6 +992,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/threads/{thread_id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow or unfollow a channel thread
+         * @description 0.15.9866. Private per person, while `connect.features.channel_threads` is on: the follow feeds the Following filter of the Threads view and (the notifications surface decides) what a followed thread sends. Only a channel thread follows; a member of its channel. Idempotent: following a followed thread only re-dates it. 403 while off or by a non-member; 404 for an unknown thread; 422 for a direct thread or a top channel.
+         */
+        post: operations["followMessageThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/threads/{thread_id}/attachments": {
         parameters: {
             query?: never;
@@ -1051,6 +1073,33 @@ export interface paths {
          * @description 0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
          */
         post: operations["startMessageChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/channels/{channel_id}/threads": {
+        parameters: {
+            query?: {
+                /** @description all threads, started by me, or the ones I follow. */
+                filter?: "all" | "started" | "following";
+                /** @description The keyset cursor of the previous page (next_cursor). */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A channel's thread roots
+         * @description 0.15.9866. A member of the channel, while `connect.features.channel_threads` is on: the channel's thread roots newest activity first, 50 a page, each with its reply count, last reply, starter and my follow flag. Reads stay allowed on an archived channel. 403 while off or by a non-member; 422 for an unknown filter or a bad cursor.
+         */
+        get: operations["listChannelThreads"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1268,6 +1317,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/channel-threads/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel-threads switch, the auto-follow switches and the panel cap
+         * @description 0.15.9866. Any signed-in user reads it; while `enabled` is false no thread action or flow mark shows.
+         */
+        get: operations["getConnectChannelThreadsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/uploads": {
         parameters: {
             query?: never;
@@ -1419,6 +1488,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{message_id}/thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start (or open) the thread of a channel flow message
+         * @description 0.15.9866. A member of the channel, while `connect.features.channel_threads` is on and the channel is not archived. The body is optional: an empty start only opens the panel. Starting the thread of a message that already has one opens it (the body then lands as a reply). follow_on_start records the starter's follow. 403 while off or by a non-member; 404 for an unknown message; 422 for a tombstoned root, a system line, or a message that is not in a top channel.
+         */
+        post: operations["startChannelThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/{message_id}/reactions": {
         parameters: {
             query?: never;
@@ -1486,6 +1577,30 @@ export interface paths {
          * @description 0.15.9864. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectPinsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-channel-threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the channel-threads settings
+         * @description 0.15.9866. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectChannelThreadsSettings"];
+        /**
+         * Change the channel-threads settings
+         * @description 0.15.9866. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_channel_threads_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectChannelThreadsSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24273,6 +24388,8 @@ export interface components {
              * @description 0.15.9864: the message the system line is about.
              */
             system_message_id?: string | null;
+            /** @description 0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off. */
+            thread_mark?: components["schemas"]["ChannelThreadMark"] | null;
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
@@ -24342,6 +24459,62 @@ export interface components {
             search_archived_channels?: boolean;
         };
         ConnectSearchState: components["schemas"]["ConnectSearch"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9866. The flow mark of a channel thread, on a channel flow message that has one, while connect.features.channel_threads and show_reply_marks_in_flow are on. */
+        ChannelThreadMark: {
+            /**
+             * Format: uuid
+             * @description Open the thread panel of this thread row.
+             */
+            thread_id: string;
+            reply_count: number;
+            /** Format: date-time */
+            last_reply_at: string;
+            /** @description The latest repliers, newest first, up to three. */
+            repliers: components["schemas"]["UserRef"][];
+        };
+        /** @description 0.15.9866. A channel thread root of the Threads view. */
+        ChannelThreadRoot: {
+            /** Format: uuid */
+            thread_id: string;
+            /**
+             * Format: uuid
+             * @description The channel flow message the thread sprang from.
+             */
+            root_message_id: string;
+            subject: string;
+            reply_count: number;
+            /** Format: date-time */
+            last_reply_at: string;
+            started_by: components["schemas"]["UserRef"];
+            /** @description I follow this thread (message_thread_prefs.followed_at). */
+            following: boolean;
+        };
+        ChannelThreadRootList: {
+            items: components["schemas"]["ChannelThreadRoot"][];
+            /** @description Pass as cursor for the next page; null at the end. */
+            next_cursor: string | null;
+        };
+        /** @description 0.15.9866. The guarded setting `connect.features.channel_threads` (Settings > Connect > Channel threads). Off by default; the three auto-follow switches ship on. Every key optional in a write (merged); all present in a read. */
+        ConnectChannelThreads: {
+            enabled?: boolean;
+            /** @description Replying in a channel thread follows it. */
+            follow_on_reply?: boolean;
+            /** @description Starting a channel thread follows it. */
+            follow_on_start?: boolean;
+            /** @description A mention in a channel thread follows it. */
+            follow_on_mention?: boolean;
+            /** @description A channel flow message with a thread carries the thread mark (MessageItem.thread_mark). */
+            show_reply_marks_in_flow?: boolean;
+            /** @description The panel pages the newest this many replies. */
+            max_thread_panel_messages?: number;
+        };
+        ConnectChannelThreadsState: components["schemas"]["ConnectChannelThreads"] & {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -24586,6 +24759,18 @@ export interface components {
             muted?: boolean;
             /** @description 0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off. */
             pinned_ids?: string[];
+            /** @description 0.15.9866: I follow this channel thread; false on a direct thread or a top channel. */
+            following?: boolean;
+            /**
+             * Format: uuid
+             * @description 0.15.9866: set on a channel thread: its channel. Participation, archive state and admin rights inherit from it.
+             */
+            parent_channel_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.
+             */
+            root_message_id?: string | null;
         };
         AnnouncementAudience: {
             /** @default false */
@@ -37642,6 +37827,38 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    followMessageThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the follow in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     uploadChatAttachment: {
         parameters: {
             query?: never;
@@ -37730,6 +37947,37 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listChannelThreads: {
+        parameters: {
+            query?: {
+                /** @description all threads, started by me, or the ones I follow. */
+                filter?: "all" | "started" | "following";
+                /** @description The keyset cursor of the previous page (next_cursor). */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of thread roots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelThreadRootList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -37996,6 +38244,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getConnectChannelThreadsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectChannelThreads"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     uploadMessageAttachment: {
         parameters: {
             query?: never;
@@ -38210,6 +38479,41 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    startChannelThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body?: string;
+                    mention_user_ids?: string[];
+                    attachment_ids?: string[];
+                    links?: components["schemas"]["MessageLinkInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The thread (parent message on top, its replies below). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     reactToMessage: {
         parameters: {
             query?: never;
@@ -38369,6 +38673,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectPinsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectChannelThreadsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectChannelThreadsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectChannelThreadsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectChannelThreads"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectChannelThreadsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];

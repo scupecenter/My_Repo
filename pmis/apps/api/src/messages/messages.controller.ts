@@ -64,6 +64,13 @@ export class MessagesController {
     await this.messages.threadPin(auth, id, body);
   }
 
+  /** Follow or unfollow a channel thread (8071). */
+  @Post('threads/:id/follow')
+  @HttpCode(200)
+  followThread(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.followThread(auth, id, body);
+  }
+
 
   // ---------------------------------------------------------------- M1 (8056): open messaging
 
@@ -136,6 +143,19 @@ export class MessagesController {
     return this.messages.pinsFeatures();
   }
 
+  /** The channel-threads switch, the auto-follow switches and the panel cap (8071). */
+  @Get('channel-threads/features')
+  channelThreadsFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.channelThreadsFeatures();
+  }
+
+  /** Start (or open) the thread of a channel flow message, optionally landing the first reply (8071). */
+  @Post(':id/thread')
+  @HttpCode(200)
+  startChannelThread(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.startChannelThread(auth, id, body);
+  }
+
   /** Pin or unpin a message in its thread (8069). */
   @Post(':id/pin')
   @HttpCode(200)
@@ -173,6 +193,12 @@ export class MessagesController {
     return r.file;
   }
   // ---------------------------------------------------------------- M2 (2110): channels
+
+  /** A channel's thread roots: All / Started by me / Following (8071). */
+  @Get('channels/:id/threads')
+  channelThreads(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {
+    return this.messages.channelThreads(auth, id, q);
+  }
 
   @Get('channels/features')
   channelFeatures(): Promise<Record<string, unknown>> {

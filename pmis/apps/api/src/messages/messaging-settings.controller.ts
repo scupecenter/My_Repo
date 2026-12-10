@@ -55,6 +55,21 @@ export class MessagingSettingsController {
     return r;
   }
 
+  /** Settings > Connect > Channel threads (8071). */
+  @Get('settings/connect-channel-threads')
+  async connectChannelThreadsSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.channelThreadsSettingsState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/connect-channel-threads')
+  async setConnectChannelThreadsSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.setChannelThreadsSettings(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Put('settings/connect-search')
   async setConnectSearchSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = (await this.messages.setConnectSearchSettings(auth, ifMatch, body)) as { version?: number };

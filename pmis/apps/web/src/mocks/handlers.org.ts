@@ -39,6 +39,7 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   attachments: x.atts ?? [], links: x.links ?? [],
   read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
   pinned: !x.deleted_at && O().messagePins.some((p) => p.message_id === x.id),
+  thread_mark: cthMarkOf(t, x),
   system_kind: x.system_kind ?? null, system_message_id: x.system_message_id ?? null,
 });
 /** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
@@ -50,6 +51,21 @@ const searchFeaturesDefault = { enabled: false, fuzzy: true, max_results: 25, mi
 const pinsFeaturesDefault = { enabled: false, max_pinned_messages_per_thread: 20, max_pinned_threads_per_user: 10, channel_pinners: 'admins' as 'admins' | 'everyone', show_pin_event_in_thread: true };
 const pinsFeaturesState = () => ({ ...pinsFeaturesDefault, ...(O().pinsFeatures ?? {}), version: O().pinsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().pinsFeaturesUpdated?.at ?? null, updated_by: O().pinsFeaturesUpdated?.by ? refOf(O().pinsFeaturesUpdated!.by) : null });
 const isChannelPinner = (t: MockThreadRow, me: string) => t.kind !== 'channel' || pinsFeaturesState().channel_pinners === 'everyone' || isAdmin() || t.started_by === me;
+/** 8071 default: channel threads are OFF until a System Admin turns them on; the three auto-follow switches ship on; tests enable the module with server.use. */
+const cthFeaturesDefault = { enabled: false, follow_on_reply: true, follow_on_start: true, follow_on_mention: true, show_reply_marks_in_flow: true, max_thread_panel_messages: 200 };
+const cthFeaturesState = () => ({ ...cthFeaturesDefault, ...(O().channelThreadsFeatures ?? {}), version: O().channelThreadsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelThreadsFeaturesUpdated?.at ?? null, updated_by: O().channelThreadsFeaturesUpdated?.by ? refOf(O().channelThreadsFeaturesUpdated!.by) : null });
+const cthOn = () => cthFeaturesState().enabled === true;
+const followAdd = (me: string, tid: string) => { O().threadFollows[me] = [...new Set([...(O().threadFollows[me] ?? []), tid])]; };
+/** The flow mark of a channel message that has a thread (8071), or null. */
+const cthMarkOf = (t: MockThreadRow, x: MockMsg) => {
+  if (t.kind !== 'channel' || t.parent_channel_id || !cthOn() || cthFeaturesState().show_reply_marks_in_flow !== true) return null;
+  const th = O().threads.find((c) => c.parent_channel_id === t.id && c.root_message_id === x.id);
+  if (!th) return null;
+  const reps = th.replies.filter((r) => !r.system_kind && !r.deleted_at);
+  const seen = new Set<string>(), repliers: string[] = [];
+  for (const r of [...reps].reverse()) { if (!seen.has(r.author)) { seen.add(r.author); repliers.push(r.author); } if (repliers.length >= 3) break; }
+  return { thread_id: th.id, reply_count: reps.length, last_reply_at: reps.length ? reps[reps.length - 1]!.created_at : th.original.created_at, repliers: repliers.map(refOf) };
+};
 const searchFeaturesState = () => ({ ...searchFeaturesDefault, ...(O().searchFeatures ?? {}), version: O().searchFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().searchFeaturesUpdated?.at ?? null, updated_by: O().searchFeaturesUpdated?.by ? refOf(O().searchFeaturesUpdated!.by) : null });
 const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
 const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
@@ -75,7 +91,7 @@ const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? 
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id) } as MessageThread;
+  return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id) } as MessageThread;
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
@@ -231,7 +247,8 @@ export const orgHandlers = [
     const b = (await request.json()) as { body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     const at = now();
-    t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }); t.read[me] = at; save();
+    t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }); t.read[me] = at;
+    if (t.parent_channel_id && cthOn() && cthFeaturesState().follow_on_reply !== false) followAdd(me, t.id); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
   }),
   http.post(`${B}/messages/threads/:id/read`, ({ params }) => {
@@ -365,6 +382,81 @@ export const orgHandlers = [
     }
     save();
     return new HttpResponse(null, { status: 204 });
+  }),
+  // ---- 8071: channel threads
+  http.get(`${B}/messages/channel-threads/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, follow_on_reply, follow_on_start, follow_on_mention, show_reply_marks_in_flow, max_thread_panel_messages } = cthFeaturesState();
+    return HttpResponse.json({ enabled, follow_on_reply, follow_on_start, follow_on_mention, show_reply_marks_in_flow, max_thread_panel_messages });
+  }),
+  http.get(`${B}/settings/connect-channel-threads`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(cthFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-channel-threads`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().channelThreadsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().channelThreadsFeatures = { ...cthFeaturesDefault, ...(O().channelThreadsFeatures ?? {}), ...(b.value ?? {}) };
+    O().channelThreadsFeaturesVersion = (O().channelThreadsFeaturesVersion ?? 1) + 1;
+    O().channelThreadsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(cthFeaturesState());
+  }),
+  http.post(`${B}/messages/:id/thread`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!cthOn()) return problem(403, 'feature_disabled', 'Channel threads are off');
+    const me = meId(), found = findMsg(me, String(params.id));
+    if (!found) return problem(404, 'not_found', 'The message is not found');
+    const { t: flow, x } = found;
+    if (flow.kind !== 'channel' || flow.parent_channel_id) return bad('/id', 'invalid', 'Only a channel flow message starts a thread');
+    if (flow.archived) return problem(422, 'archived', 'The channel is archived');
+    if (x.deleted_at) return bad('/id', 'invalid', 'A deleted message cannot start a thread');
+    if (x.system_kind) return bad('/id', 'invalid', 'A system line cannot start a thread');
+    const existing = O().threads.find((c) => c.parent_channel_id === flow.id && c.root_message_id === x.id);
+    if (existing) return HttpResponse.json(threadBody(existing, me));
+    const b = (await request.json()) as { body?: string };
+    const at = now();
+    const th: MockThreadRow = {
+      id: crypto.randomUUID(), kind: 'channel', parent_channel_id: flow.id, root_message_id: x.id,
+      subject: x.body.replace(/\s+/g, ' ').slice(0, 140), a: me, b: me, started_by: me, members: memberIdsOf(flow),
+      original: { ...x }, replies: [], read: { [me]: at },
+    };
+    if (b.body?.trim()) th.replies.push({ id: crypto.randomUUID(), author: me, body: b.body.trim(), created_at: at });
+    O().threads.push(th);
+    if (cthFeaturesState().follow_on_start !== false) followAdd(me, th.id);
+    save();
+    return HttpResponse.json(threadBody(th, me));
+  }),
+  http.get(`${B}/messages/channels/:id/threads`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!cthOn()) return problem(403, 'feature_disabled', 'Channel threads are off');
+    const me = meId(), ch = thread(String(params.id), me);
+    if (!ch || ch.kind !== 'channel' || ch.parent_channel_id) return problem(404, 'not_found', 'Channel not found');
+    const u = new URL(request.url).searchParams, filter = u.get('filter') ?? 'all';
+    if (!['all', 'started', 'following'].includes(filter)) return bad('/filter', 'invalid', 'Unknown filter');
+    if (u.get('cursor')) return bad('/cursor', 'invalid', 'Bad cursor');
+    let rows = O().threads.filter((c) => c.parent_channel_id === ch.id);
+    if (filter === 'started') rows = rows.filter((c) => c.started_by === me);
+    if (filter === 'following') rows = rows.filter((c) => (O().threadFollows[me] ?? []).includes(c.id));
+    const items = rows.map((c) => {
+      const reps = c.replies.filter((r) => !r.system_kind && !r.deleted_at);
+      return { thread_id: c.id, root_message_id: c.root_message_id ?? '', subject: c.subject, reply_count: reps.length,
+        last_reply_at: reps.length ? reps[reps.length - 1]!.created_at : c.original.created_at, started_by: refOf(c.started_by), following: (O().threadFollows[me] ?? []).includes(c.id) };
+    }).sort((a, b) => b.last_reply_at.localeCompare(a.last_reply_at));
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+  http.post(`${B}/messages/threads/:id/follow`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!cthOn()) return problem(403, 'feature_disabled', 'Channel threads are off');
+    const me = meId(), t = thread(String(params.id), me);
+    if (!t || !t.parent_channel_id) return problem(404, 'not_found', 'The thread is not found');
+    const b = (await request.json()) as { on?: boolean };
+    O().threadFollows[me] = b.on === true ? [...new Set([...(O().threadFollows[me] ?? []), t.id])] : (O().threadFollows[me] ?? []).filter((x) => x !== t.id);
+    save();
+    return HttpResponse.json(threadBody(t, me));
   }),
   http.post(`${B}/messages/uploads`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -686,7 +778,8 @@ export const orgHandlers = [
     if (!channelsFeaturesState().enabled || channelsFeaturesState().allow_archive === false) return problem(403, 'action_forbidden', 'Archiving is off');
     if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may archive');
     const b = (await request.json()) as { archived?: boolean };
-    t.archived = b.archived === true; save();
+    t.archived = b.archived === true;
+    O().threads.forEach((c) => { if (c.parent_channel_id === t.id) c.archived = t.archived; }); save();
     return HttpResponse.json(threadBody(t, me));
   }),
   http.put(`${B}/messages/threads/:id/prefs`, async ({ params, request }) => {

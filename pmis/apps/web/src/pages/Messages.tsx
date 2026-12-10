@@ -1,12 +1,13 @@
-import { Archive, ArchiveRestore, ArrowLeft, BellOff, Forward, Hash, Link2, LogOut, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, Forward, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, usePinMessage, usePinsFeatures, usePinThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
+  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
   useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras,
 } from '@/api/msg';
 import { useSites } from '@/api/sites';
@@ -344,8 +345,9 @@ function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onCl
   );
 }
 
-function Bubble({ m, testid, label, meId, threadId, features, targets, onForwarded, seenAt }: {
+function Bubble({ m, testid, label, meId, threadId, features, targets, onForwarded, seenAt, cthFlow, onThreadOpen }: {
   m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; targets: MentionTarget[]; onForwarded: (id: string) => void; seenAt?: string;
+  cthFlow?: boolean; onThreadOpen?: (rootId: string, threadId: string | null) => void;
 }) {
   const { t, i18n } = useTranslation();
   const edit = useEditMessage(threadId);
@@ -368,6 +370,10 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   const canForward = !m.deleted && features?.enabled === true && features.allow_forward !== false;
   const canReact = !m.deleted && reactFx.data?.enabled === true;
   const canPin = !m.deleted && pinsFx.data?.enabled === true;
+  // 8071: the flow of a top channel - the reply-in-thread action and the thread mark. Off-switch hides both.
+  const cthFx = useChannelThreadsFeatures();
+  const cthMark = m.thread_mark ?? null;
+  const canThread = cthFlow === true && cthFx.data?.enabled === true && !m.deleted && !m.system_kind;
   const err = edit.isError ? edit.error : del.isError ? del.error : null;
   // 8069: a pin/unpin system line is content-free; it renders as a small centered note, never as a bubble.
   if (m.system_kind) {
@@ -395,6 +401,8 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
           {canForward && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-forward`} aria-label={t('messages.forward')} onClick={() => setForwarding(true)}><Forward size={12} /></button>}
           {canPin && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-pin`} aria-label={t(m.pinned ? 'pins.unpin_message' : 'pins.pin_message')} aria-pressed={m.pinned === true}
             disabled={pin.isPending} onClick={() => pin.mutate({ id: m.id, on: m.pinned !== true })}>{m.pinned ? <PinOff size={12} /> : <Pin size={12} />}</button>}
+          {canThread && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-thread`} aria-label={t(cthMark ? 'cth.open_thread' : 'cth.start_thread')} title={t(cthMark ? 'cth.open_thread' : 'cth.start_thread')}
+            onClick={() => onThreadOpen?.(m.id, cthMark?.thread_id ?? null)}><MessagesSquare size={12} /></button>}
         </span>
       </header>
       {m.deleted ? (
@@ -433,6 +441,16 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
             </button>
           ))}
         </div>
+      )}
+      {cthFlow === true && cthFx.data?.enabled === true && cthFx.data?.show_reply_marks_in_flow === true && cthMark && (
+        <button type="button" className="mt-1 flex items-center gap-2 rounded-md border border-line bg-card2 px-2 py-1 text-xs hover:bg-hover" data-testid={`${testid}-thread-mark`}
+          onClick={() => onThreadOpen?.(m.id, cthMark.thread_id)}>
+          <span className="flex -space-x-1" aria-hidden>
+            {cthMark.repliers.map((u) => <span key={u.id} className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-white ring-1 ring-card">{(u.display_name || '?').trim().slice(0, 1)}</span>)}
+          </span>
+          <span className="font-semibold" data-testid={`${testid}-thread-mark-count`}>{t('cth.replies', { count: cthMark.reply_count })}</span>
+          <span className="text-mute">{cthMark.repliers.map((u) => u.display_name).join(', ')} · {fmtDateTime(cthMark.last_reply_at, i18n.language)}</span>
+        </button>
       )}
       {canReact && (
         <div className="relative mt-1">
@@ -564,6 +582,94 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** 8071: the channel's Threads view - All / Started by me / Following, paged by the door's cursor. */
+function ChannelThreadsView({ channelId, onOpen }: { channelId: string; onOpen: (threadId: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const [filter, setFilter] = useState<'all' | 'started' | 'following'>('all');
+  const roots = useChannelThreadRoots(channelId, filter);
+  const items = roots.data?.pages.flatMap((pg) => pg.items) ?? [];
+  return (
+    <section className="space-y-2" data-testid="cth-roots" aria-label={t('cth.threads_view')}>
+      <div className="flex gap-1" role="group" aria-label={t('cth.filter')}>
+        {(['all', 'started', 'following'] as const).map((f) => (
+          <button key={f} type="button" className={`btn px-2 py-1 text-xs ${filter === f ? 'btn-accent' : ''}`} aria-pressed={filter === f} data-testid={`cth-filter-${f}`} onClick={() => setFilter(f)}>{t(`cth.filter_${f}`)}</button>
+        ))}
+      </div>
+      {roots.isError && <p role="alert" className="text-sm text-lateInk" data-testid="cth-roots-error">{errText(roots.error, t)}</p>}
+      {items.length === 0 && !roots.isLoading && !roots.isError && <p className="text-sm text-mute" data-testid="cth-roots-empty">{t('cth.empty')}</p>}
+      <ul className="space-y-1">
+        {items.map((r) => (
+          <li key={r.thread_id}>
+            <button type="button" className="card flex w-full items-center gap-2 p-2 text-start hover:bg-hover" data-testid={`cth-root-${r.thread_id}`} onClick={() => onOpen(r.thread_id)}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold" dir="auto">{r.subject}</span>
+                <span className="text-xs text-mute"><PersonTag name={r.started_by.display_name} employeeId={r.started_by.employee_id} /> · {t('cth.replies', { count: r.reply_count })} · {fmtDateTime(r.last_reply_at, i18n.language)}</span>
+              </span>
+              {r.following && <Bell size={12} className="shrink-0 text-accent" data-testid={`cth-following-${r.thread_id}`} aria-label={t('cth.following')} />}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {roots.hasNextPage && <button type="button" className="btn px-2 py-1 text-xs" data-testid="cth-more" disabled={roots.isFetchingNextPage} onClick={() => void roots.fetchNextPage()}>{t('cth.more')}</button>}
+    </section>
+  );
+}
+
+/** 8071: the thread side panel - the parent message on top, the thread's replies below, its own composer, follow/unfollow,
+ * a link to the full page and a close button. Focus lands on the panel; Escape closes it. */
+function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; features?: MessagingFeaturesState; meId: string; targets: MentionTarget[]; onClose: () => void }) {
+  const { t } = useTranslation();
+  const me = useMe(true);
+  const q = useThread(id);
+  const reply = useReply(id);
+  const follow = useFollowThread();
+  const qc = useQueryClient();
+  const [body, setBody] = useState('');
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => { ref.current?.focus(); }, [id]);
+  const th = q.data;
+  const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
+  const send = () => {
+    const text = body.trim();
+    if (!text) return;
+    setBody('');
+    reply.mutate({ body: text, author }, { onError: () => setBody(text), onSuccess: () => { if (th?.parent_channel_id) void qc.invalidateQueries({ queryKey: ['thread', th.parent_channel_id] }); } });
+  };
+  return (
+    <aside ref={ref} tabIndex={-1} role="complementary" aria-label={t('cth.panel')} data-testid="cth-panel"
+      className="card space-y-2 border-accent p-3 outline-none focus:ring-2 focus:ring-accent"
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+      <div className="flex items-center gap-2">
+        <h3 className="flex items-center gap-1 text-sm font-bold"><MessagesSquare size={12} aria-hidden />{t('cth.panel')}</h3>
+        <span className="ms-auto flex gap-1">
+          {th && <button type="button" className="btn px-1.5 py-0.5" data-testid="cth-follow" aria-pressed={th.following === true}
+            aria-label={t(th.following ? 'cth.unfollow' : 'cth.follow')} title={t(th.following ? 'cth.unfollow' : 'cth.follow')}
+            disabled={follow.isPending} onClick={() => follow.mutate({ id, on: th.following !== true })}>{th.following ? <BellOff size={12} aria-hidden /> : <Bell size={12} aria-hidden />}</button>}
+          <Link to={`/connect/chat/${id}`} className="btn px-1.5 py-0.5" data-testid="cth-open-full" aria-label={t('cth.open_full')} title={t('cth.open_full')}><ArrowLeft size={12} className="rtl:rotate-180" aria-hidden /></Link>
+          <button type="button" className="btn px-1.5 py-0.5" data-testid="cth-close" aria-label={t('common.close')} onClick={onClose}><X size={12} aria-hidden /></button>
+        </span>
+      </div>
+      {q.isError && <p role="alert" className="text-sm text-lateInk" data-testid="cth-panel-error">{errText(q.error, t)}</p>}
+      {!th && !q.isError && <p className="text-sm text-mute" data-testid="cth-panel-loading">{t('common.loading')}</p>}
+      {th && (
+        <>
+          <Bubble m={th.original} testid="cth-original" label={t('messages.original')} meId={meId} threadId={id} features={features} targets={targets} onForwarded={() => undefined} />
+          <section aria-label={t('messages.replies')} data-testid="cth-panel-replies" className="max-h-80 space-y-2 overflow-y-auto">
+            {th.replies.length === 0 && <p className="text-sm text-mute" data-testid="cth-panel-empty">{t('messages.no_replies')}</p>}
+            {[...th.replies].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((r) => <Bubble key={r.id} m={r} testid={`cth-reply-${r.id}`} meId={meId} threadId={id} features={features} targets={targets} onForwarded={() => undefined} />)}
+          </section>
+          <div data-testid="cth-composer">
+            <MentionTextarea id="cth-reply-body" testid="cth-reply-body" className="input min-h-16" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+            {reply.isError && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="cth-reply-error">{errText(reply.error, t)}</p>}
+            <div className="mt-1 flex justify-end"><button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="cth-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={12} className="rtl:-scale-x-100" aria-hidden />{t('messages.send')}</button></div>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
+
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -577,6 +683,11 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const pinsFx = usePinsFeatures();
   const pinThread = usePinThread();
   const pinMsg = usePinMessage(id);
+  const cthFx = useChannelThreadsFeatures();
+  const startCth = useStartChannelThread();
+  const followCth = useFollowThread();
+  const [cthView, setCthView] = useState(false);
+  const [panelThread, setPanelThread] = useState<string | null>(null);
   const [panel, setPanel] = useState(false);
   const reply = useReply(id);
   const [body, setBody] = useState('');
@@ -602,6 +713,14 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const other = th.participants.find((p) => p.id !== author.id);
   const byId = new Map([th.original, ...th.replies].map((m) => [m.id, m]));
   const pinnedHere = listThreads.data?.items.find((x) => x.id === id)?.pinned === true;
+  // 8071: a top channel offers the Threads view and flow marks; a channel thread offers the follow toggle.
+  const cthOn = cthFx.data?.enabled === true;
+  const isTopChannel = th.kind === 'channel' && !th.parent_channel_id;
+  const isChannelThread = th.parent_channel_id != null;
+  const openThreadPanel = (rootId: string, threadId: string | null) => {
+    if (threadId) { setPanelThread(threadId); return; }
+    startCth.mutate({ id: rootId }, { onSuccess: (t2) => setPanelThread(t2.id) });
+  };
   const jumpTo = (mid: string) => { setParams((prev) => { prev.set('focus', mid); return prev; }); };
   // CON-1: name-matching suggestions come from my messaging contacts plus this thread's participants.
   const cc = contacts.data;
@@ -645,6 +764,19 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
               </button>
             </>
           )}
+          {isTopChannel && cthOn && (
+            <button type="button" className="btn px-1.5 py-0.5" data-testid="channel-threads-toggle" aria-expanded={cthView}
+              aria-label={t('cth.threads_view')} title={t('cth.threads_view')} onClick={() => setCthView((v) => !v)}>
+              <MessagesSquare size={12} aria-hidden />{t('cth.threads_view')}
+            </button>
+          )}
+          {isChannelThread && cthOn && (
+            <button type="button" className="btn px-1.5 py-0.5" data-testid="thread-follow-toggle" aria-pressed={th.following === true}
+              aria-label={t(th.following ? 'cth.unfollow' : 'cth.follow')} title={t(th.following ? 'cth.unfollow' : 'cth.follow')}
+              disabled={followCth.isPending} onClick={() => followCth.mutate({ id, on: th.following !== true })}>
+              {th.following ? <BellOff size={12} aria-hidden /> : <Bell size={12} aria-hidden />}{t(th.following ? 'cth.following' : 'cth.follow')}
+            </button>
+          )}
         </div>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
@@ -668,8 +800,12 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         </aside>
       )}
       <SearchBox fixedThread={id} />
-      {th.kind === 'channel' && <ChannelBar th={th} meId={author.id} />}
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
+      {th.kind === 'channel' && !th.parent_channel_id && <ChannelBar th={th} meId={author.id} />}
+      {startCth.isError && <p role="alert" className="text-sm text-lateInk" data-testid="cth-start-error">{errText(startCth.error, t)}</p>}
+      {cthView && isTopChannel && cthOn && <ChannelThreadsView channelId={id} onOpen={(tid) => setPanelThread(tid)} />}
+      {!cthView && (
+      <>
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} />
       {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
       {!th.archived && <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
@@ -696,8 +832,11 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} />)}
       </section>
+      </>
+      )}
+      {panelThread && <ThreadPanel id={panelThread} features={features} meId={author.id} targets={targets} onClose={() => setPanelThread(null)} />}
     </div>
   );
 }
