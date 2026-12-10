@@ -1,6 +1,6 @@
 # STATUS
 
-Generated from the master list on 2026-12-09 (14:24 EET export). One row per item: current status and the pull requests carrying it. 7401 items.
+Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-12-09 at 14:24 EET. The table retains one separate repository-only entry and includes targeted corrections verified on 2026-12-10; it is not a fresh export or a live completion report.
 
 | Item | Status | PR |
 |---|---|---|
@@ -1437,7 +1437,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | INT-EXEC-PR-A | In progress |  |
 | INT-EXEC-PR-B | In progress |  |
 | INVITE-EXPIRY-2826 | Carried by open PR | #2826 open |
-| ITEM-NO-HARD-CAPS | In progress |  |
+| ITEM-NO-HARD-CAPS | Partial: site-count change on main; broader volume limits open | #3789 merged; #3783 open |
 | K5-COMPANY-SCORE | Done |  |
 | KEYBOARD-ALT-1923 | Carried by open PR | #2637 #1923 open |
 | KEYBOARD-PLAN-PIN | Carried by open PR | #2637 open |
@@ -7405,3 +7405,4 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | s13o | Done |  |
 | s13p | Done |  |
 | s13q | In progress |  |
+| no-site-caps | Done | migration 9611: no cap on sites in six functions, web slices of 12 and 50 and the mock cap of 200 removed; decisions in db/sql/9611_no_site_caps.sql and docs/changelog-fragments/2026-12-09-no-site-caps.md |
