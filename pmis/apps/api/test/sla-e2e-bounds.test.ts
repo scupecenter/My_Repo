@@ -105,16 +105,25 @@ describe('D40: the evaluation of a site', () => {
   it('starts at the PR date (B1) when outsourced, at the PO / WO date (B2) when internal, and ends at the CW PAC (B13)', async () => {
     const out = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'RT'`, true);
     await allLocked(db, out);
-    await approve(db, out, 'B1', await wd(db, -20));
-    await approve(db, out, 'B2', await wd(db, -10));
-    expect(await e2e(out)).toMatchObject({ start_source: 'pr_date', start_date: await wd(db, -20), complete: false, end_date: null, elapsed_wd: 20, code: 'E2E-B2' });
-    await approve(db, out, 'B13', await wd(db, -2));
-    expect(await e2e(out)).toMatchObject({ complete: true, end_date: await wd(db, -2), elapsed_wd: 18 });
+    // Use today's date when it is a workday, otherwise the latest workday.
+    // The live SLA clock counts no extra days between that anchor and today.
+    const [dates] = await q<{ b1: string; b2: string; b13: string; is_workday: boolean }>(db, `
+      SELECT cal_add_workdays(d, -20)::text AS b1, cal_add_workdays(d, -10)::text AS b2,
+             cal_add_workdays(d, -2)::text AS b13, cal_is_workday(d) AS is_workday
+      FROM (SELECT cal_add_workdays(cal_today() + 1, -1) AS d) anchor
+    `);
+    expect(dates?.is_workday).toBe(true);
+    const { b1, b2, b13 } = dates!;
+    await approve(db, out, 'B1', b1);
+    await approve(db, out, 'B2', b2);
+    expect(await e2e(out)).toMatchObject({ start_source: 'pr_date', start_date: b1, complete: false, end_date: null, elapsed_wd: 20, code: 'E2E-B2' });
+    await approve(db, out, 'B13', b13);
+    expect(await e2e(out)).toMatchObject({ complete: true, end_date: b13, elapsed_wd: 18 });
     const inn = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'GF'`, false);
     await allLocked(db, inn);
-    await approve(db, inn, 'B1', await wd(db, -20));
-    await approve(db, inn, 'B2', await wd(db, -10));
-    expect(await e2e(inn)).toMatchObject({ start_source: 'po_wo_date', start_date: await wd(db, -10), elapsed_wd: 10, code: 'E2E-B3' });
+    await approve(db, inn, 'B1', b1);
+    await approve(db, inn, 'B2', b2);
+    expect(await e2e(inn)).toMatchObject({ start_source: 'po_wo_date', start_date: b2, elapsed_wd: 10, code: 'E2E-B3' });
   });
 
   it('gives a site with an analysis (B5 task) the same bound as one without', async () => {
