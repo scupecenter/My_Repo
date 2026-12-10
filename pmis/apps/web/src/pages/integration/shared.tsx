@@ -30,7 +30,7 @@ export function ReasonDialog({ open, title, onConfirm, onClose, busy, children }
         </label>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="btn btn-accent" data-testid="reason-confirm" disabled={busy || !reason.trim()} onClick={() => onConfirm(reason.trim())}>{t('integration.apply')}</button>
+          <button type="button" className="btn btn-accent" data-testid="reason-confirm" disabled={busy || reason.trim().length < 3} onClick={() => onConfirm(reason.trim())}>{t('integration.apply')}</button>
         </div>
       </div>
     </div>

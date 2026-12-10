@@ -14,7 +14,7 @@ export function IntegrationOwnership() {
   const { t } = useTranslation();
   const toast = useToast();
   const [register, setRegister] = useState('');
-  const q = useOwnership(register);
+  const q = useOwnership();
   const save = useSaveOwnership();
   const [draft, setDraft] = useState<OwnershipRow[] | null>(null);
   const [reason, setReason] = useState('');
@@ -22,7 +22,8 @@ export function IntegrationOwnership() {
 
   const registers = [...new Set((q.data?.items ?? []).map((r) => r.register_key))].sort();
   const rows = cur.filter((r) => !register || r.register_key === register);
-  const dirty = JSON.stringify(cur) !== JSON.stringify(q.data?.items ?? []);
+  const base = new Map((q.data?.items ?? []).map((r) => [`${r.register_key}.${r.field}`, r]));
+  const changes = cur.filter((r) => { const before = base.get(`${r.register_key}.${r.field}`); return before && (r.owner !== before.owner || r.warn_on_edit !== before.warn_on_edit); });
 
   return (
     <section className="space-y-3" data-testid="integration-ownership">
@@ -59,8 +60,8 @@ export function IntegrationOwnership() {
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
         <input className="input min-w-64 flex-1" data-testid="ownership-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
-        <button type="button" className="btn btn-accent" data-testid="ownership-save" disabled={!dirty || !reason.trim() || save.isPending}
-          onClick={() => q.data && save.mutate({ rows: cur, reason: reason.trim() }, { onSuccess: () => { setDraft(null); setReason(''); toast(t('integration.done')); }, onError: (e) => toast(e.message) })}>
+        <button type="button" className="btn btn-accent" data-testid="ownership-save" disabled={!changes.length || reason.trim().length < 3 || save.isPending}
+          onClick={() => q.data && save.mutate({ rows: changes, reason: reason.trim() }, { onSuccess: () => { setDraft(null); setReason(''); toast(t('integration.done')); }, onError: (e) => toast(e.message) })}>
           {t('common.save')}
         </button>
       </div>

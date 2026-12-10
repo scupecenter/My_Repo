@@ -58,23 +58,25 @@ describe('Integration ops screens', () => {
     const u = userEvent.setup();
     page('/integration/conflicts');
     await screen.findByTestId('conflict-c-1');
-    await u.click(screen.getByTestId('pick-incoming-c-1'));
+    await u.click(screen.getByTestId('pick-erp_wins-c-1'));
     await u.type(await screen.findByTestId('reason-input'), 'ERP leads on totals');
     await u.click(screen.getByTestId('reason-confirm'));
-    await waitFor(() => expect(screen.queryByTestId('pick-incoming-c-1')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('pick-erp_wins-c-1')).toBeNull());
   });
 
-  it('reconciliation: run now adds a fresh row', async () => {
+  it('reconciliation: run now queues a reconciliation run', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     page('/integration/reconciliation');
     await screen.findByTestId('integration-recon-table');
-    await screen.findByTestId('recon-mismatch-rc-1');
+    await screen.findByTestId('recon-rc-1');
     await u.selectOptions(screen.getByTestId('integration-filter-link'), 'lnk-1');
     await u.click(screen.getByTestId('recon-run-now'));
     await u.type(await screen.findByTestId('reason-input'), 'After the PO-118 fix');
     await u.click(screen.getByTestId('reason-confirm'));
-    await screen.findByTestId('recon-rc-2');
+    await screen.findByTestId('toast');
+    page('/integration/runs');
+    expect(await screen.findByText('Reconciliation', { selector: 'td' })).toBeInTheDocument();
   });
 
   it('health: the grid shows the link state and the graph renders the flow', async () => {

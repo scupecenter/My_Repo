@@ -6,13 +6,12 @@ import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > Integration > Link policies: the Link editor. Every per-link setting of the Settings matrix - channel, mode,
- * contract pin, retry and health overrides, dead-letter policy, schedule, masking, mTLS, entity and fiscal maps, attachments,
- * EDI template, provenance, transforms and the silence window - one document, saved with a reason and If-Match.
- * A new link starts off, in test mode, optionally from a template.
+ * Settings > Integration > Link policies. This form edits the fields served by the policy endpoint.
+ * A new link starts off, in test mode.
  */
 const CHANNELS = ['rest', 'webhook', 'file_sftp', 'folder', 'email'] as const;
-const REQUEUE = ['never', 'after_fix', 'interval'] as const;
+const REQUEUE = ['never', 'interval'] as const;
+const RUN_KINDS = ['pull', 'push', 'reconciliation', 'health'] as const;
 
 function Bool({ label, value, onChange, testid }: { label: string; value: boolean; onChange: (v: boolean) => void; testid: string }) {
   return <label className="flex items-center justify-between gap-2 text-sm" data-testid={testid}><span>{label}</span><input type="checkbox" className="h-4 w-4" checked={value} onChange={(e) => onChange(e.target.checked)} /></label>;
@@ -26,7 +25,7 @@ function Txt({ label, value, onChange, testid }: { label: string; value: string;
 function Sel({ label, value, onChange, testid, options }: { label: string; value: string; onChange: (v: string) => void; testid: string; options: readonly string[] }) {
   const { t } = useTranslation();
   return <label className="flex items-center justify-between gap-2 text-sm" data-testid={testid}><span>{label}</span>
-    <select className="input w-40" value={value} onChange={(e) => onChange(e.target.value)}>{options.map((o) => <option key={o} value={o}>{t(`integration.opt_${o}`, o)}</option>)}</select></label>;
+    <select className="input w-40" value={value} onChange={(e) => onChange(e.target.value)}>{options.map((o) => <option key={o} value={o}>{t(`integration.opt_${o}`, { defaultValue: t(`integration.kind_${o}`, { defaultValue: t(`integration.res_${o}`, o) }) })}</option>)}</select></label>;
 }
 
 export function IntegrationLinkPolicies() {
@@ -38,6 +37,7 @@ export function IntegrationLinkPolicies() {
   const policies = useLinkPolicies(id || null);
   const save = useSaveLinkPolicies();
   const create = useCreateLink();
+  const [mask, setMask] = useState<string | null>(null);
   const [draft, setDraft] = useState<LinkPolicies | null>(null);
   const [reason, setReason] = useState('');
   const [fresh, setFresh] = useState(params.get('new') === '1');
@@ -45,13 +45,15 @@ export function IntegrationLinkPolicies() {
 
   const cur = draft ?? policies.data ?? null;
 
-  const v = (k: string, d: unknown) => (cur?.[k] as typeof d) ?? d;
+  const getGroup = (k: string) => (cur?.[k] ?? {}) as Record<string, unknown>;
   const setV = (k: string, nv: unknown) => cur && setDraft({ ...cur, [k]: nv });
-
+  const setNested = (group: string, k: string, nv: unknown) => setV(group, { ...getGroup(group), [k]: nv });
+  const dlq = getGroup('dlq');
+  const schedule = getGroup('schedule');
   return (
     <section className="space-y-3" data-testid="integration-link-policies">
       <div className="flex flex-wrap items-center gap-2">
-        <select className="input" data-testid="policies-link" value={id} onChange={(e) => { setId(e.target.value); setDraft(null); setParams(e.target.value ? { link: e.target.value } : {}); }}>
+        <select className="input" data-testid="policies-link" value={id} onChange={(e) => { setId(e.target.value); setDraft(null); setMask(null); setReason(''); setParams(e.target.value ? { link: e.target.value } : {}); }}>
           <option value="">{t('integration.pick_link')}</option>
           {(links.data?.items ?? []).map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
         </select>
@@ -80,54 +82,31 @@ export function IntegrationLinkPolicies() {
         <div className="space-y-3" data-testid="policies-editor">
           <div className="card grid gap-2 p-4 sm:grid-cols-2">
             <h2 className="font-bold sm:col-span-2">{t('integration.grp_main')}</h2>
-            <Bool label={t('integration.g_link_enabled')} testid="p-enabled" value={!!v('enabled', false)} onChange={(x) => setV('enabled', x)} />
-            <Sel label={t('integration.col_mode')} testid="p-mode" value={String(v('mode', 'test'))} onChange={(x) => setV('mode', x)} options={['test', 'live']} />
-            <Sel label={t('integration.col_channel')} testid="p-channel" value={String(v('channel', 'rest'))} onChange={(x) => setV('channel', x)} options={CHANNELS} />
-            <Txt label={t('integration.g_contract_version')} testid="p-contract" value={String(v('contract_version', 'latest'))} onChange={(x) => setV('contract_version', x)} />
-            <Bool label={t('integration.g_idempotency_required')} testid="p-idem" value={!!v('idempotency_required', false)} onChange={(x) => setV('idempotency_required', x)} />
-            <Txt label={t('integration.g_silence_window')} testid="p-silence" value={String(v('silence_window', ''))} onChange={(x) => setV('silence_window', x)} />
-          </div>
-          <div className="card grid gap-2 p-4 sm:grid-cols-2">
-            <h2 className="font-bold sm:col-span-2">{t('integration.grp_retry')}</h2>
-            <Num label={t('integration.g_retry_max_attempts')} testid="p-retry-max" value={Number(v('retry_max_attempts', 3))} min={0} max={20} onChange={(x) => setV('retry_max_attempts', x)} />
-            <Sel label={t('integration.g_retry_backoff')} testid="p-retry-backoff" value={String(v('retry_backoff', 'fixed'))} onChange={(x) => setV('retry_backoff', x)} options={['fixed', 'exponential']} />
-            <Num label={t('integration.g_retry_base_seconds')} testid="p-retry-base" value={Number(v('retry_base_seconds', 60))} min={5} max={3600} onChange={(x) => setV('retry_base_seconds', x)} />
-            <Bool label={t('integration.g_retry_jitter')} testid="p-retry-jitter" value={!!v('retry_jitter', true)} onChange={(x) => setV('retry_jitter', x)} />
+            <Bool label={t('integration.g_idempotency_required')} testid="p-idem" value={cur.idempotency_required === true} onChange={(x) => setV('idempotency_required', x)} />
+            <Bool label={t('integration.g_provenance_enabled')} testid="p-prov" value={cur.provenance_enabled === true} onChange={(x) => setV('provenance_enabled', x)} />
+            <Sel label={t('integration.policy_conflicts')} testid="p-conflicts" value={String(cur.conflict_policy ?? 'queue')} onChange={(x) => setV('conflict_policy', x)} options={['queue', 'erp_wins', 'system_wins', 'newest_wins']} />
           </div>
           <div className="card grid gap-2 p-4 sm:grid-cols-2">
             <h2 className="font-bold sm:col-span-2">{t('integration.grp_dlq')}</h2>
-            <Sel label={t('integration.g_dlq_requeue')} testid="p-dlq" value={String(v('dlq_requeue', 'never'))} onChange={(x) => setV('dlq_requeue', x)} options={REQUEUE} />
-            <Num label={t('integration.g_dlq_interval')} testid="p-dlq-hours" value={Number(v('dlq_requeue_interval_hours', 24))} min={1} max={168} onChange={(x) => setV('dlq_requeue_interval_hours', x)} />
-            <Num label={t('integration.g_dlq_cap')} testid="p-dlq-cap" value={Number(v('dlq_requeue_cap', 3))} min={0} max={20} onChange={(x) => setV('dlq_requeue_cap', x)} />
+            <Sel label={t('integration.g_dlq_requeue')} testid="p-dlq" value={String(dlq.requeue ?? 'never')} onChange={(x) => setNested('dlq', 'requeue', x)} options={REQUEUE} />
+            <Num label={t('integration.g_dlq_interval')} testid="p-dlq-hours" value={Number(dlq.interval_hours ?? 24)} min={1} max={720} onChange={(x) => setNested('dlq', 'interval_hours', x)} />
+            <Num label={t('integration.g_dlq_cap')} testid="p-dlq-cap" value={Number(dlq.cap ?? 3)} min={0} max={10} onChange={(x) => setNested('dlq', 'cap', x)} />
           </div>
           <div className="card grid gap-2 p-4 sm:grid-cols-2">
             <h2 className="font-bold sm:col-span-2">{t('integration.grp_schedule')}</h2>
-            <Txt label={t('integration.g_schedule_cron')} testid="p-cron" value={String(v('schedule_cron', ''))} onChange={(x) => setV('schedule_cron', x)} />
-            <Sel label={t('integration.g_schedule_window')} testid="p-window" value={String(v('schedule_window', 'anytime'))} onChange={(x) => setV('schedule_window', x)} options={['anytime', 'offhours']} />
-            <Num label={t('integration.g_schedule_batch')} testid="p-batch" value={Number(v('schedule_batch_size', 500))} min={1} max={5000} onChange={(x) => setV('schedule_batch_size', x)} />
-            <Txt label={t('integration.g_recon_cron')} testid="p-recon-cron" value={String(v('recon_schedule', ''))} onChange={(x) => setV('recon_schedule', x)} />
-            <Num label={t('integration.g_recon_cap')} testid="p-recon-cap" value={Number(v('recon_mismatch_cap', 1000))} min={1} max={100000} onChange={(x) => setV('recon_mismatch_cap', x)} />
+            <Sel label={t('integration.col_kind')} testid="p-schedule-kind" value={String(schedule.kind ?? 'pull')} onChange={(x) => setNested('schedule', 'kind', x)} options={RUN_KINDS} />
+            <Num label={t('integration.schedule_interval')} testid="p-schedule-minutes" value={Number(schedule.every_minutes ?? 60)} min={5} max={10080} onChange={(x) => setNested('schedule', 'every_minutes', x)} />
           </div>
-          <div className="card grid gap-2 p-4 sm:grid-cols-2">
-            <h2 className="font-bold sm:col-span-2">{t('integration.grp_health')}</h2>
-            <Num label={t('integration.g_health_dead_threshold')} testid="p-h-dead" value={Number(v('health_dead_threshold', 1))} min={0} max={1000} onChange={(x) => setV('health_dead_threshold', x)} />
-            <Num label={t('integration.g_health_failure_rate_pct')} testid="p-h-rate" value={Number(v('health_failure_rate_pct', 20))} min={1} max={100} onChange={(x) => setV('health_failure_rate_pct', x)} />
-            <Num label={t('integration.g_health_no_success_hours')} testid="p-h-hours" value={Number(v('health_no_success_hours', 24))} min={1} max={720} onChange={(x) => setV('health_no_success_hours', x)} />
-          </div>
-          <div className="card grid gap-2 p-4 sm:grid-cols-2">
-            <h2 className="font-bold sm:col-span-2">{t('integration.grp_channels')}</h2>
-            <Bool label={t('integration.g_mtls_enabled')} testid="p-mtls" value={!!v('mtls_enabled', false)} onChange={(x) => setV('mtls_enabled', x)} />
-            <Bool label={t('integration.g_attach_enabled')} testid="p-attach" value={!!v('attach_enabled', false)} onChange={(x) => setV('attach_enabled', x)} />
-            <Sel label={t('integration.g_attach_direction')} testid="p-attach-dir" value={String(v('attach_direction', 'both'))} onChange={(x) => setV('attach_direction', x)} options={['in', 'out', 'both']} />
-            <Num label={t('integration.g_attach_max_mb')} testid="p-attach-mb" value={Number(v('attach_max_mb', 10))} min={1} max={100} onChange={(x) => setV('attach_max_mb', x)} />
-            <Txt label={t('integration.g_edi_template')} testid="p-edi" value={String(v('edi_template', ''))} onChange={(x) => setV('edi_template', x)} />
-            <Bool label={t('integration.g_provenance_enabled')} testid="p-prov" value={!!v('provenance_enabled', false)} onChange={(x) => setV('provenance_enabled', x)} />
-            <Bool label={t('integration.g_transforms_enabled')} testid="p-trans" value={!!v('transforms_enabled', false)} onChange={(x) => setV('transforms_enabled', x)} />
-          </div>
+          <label className="card block p-4">{t('integration.link_mask_label')}
+            <textarea className="input mt-1 w-full font-mono" data-testid="p-mask" value={mask ?? ((cur.mask_list ?? []) as string[]).join('\n')} onChange={(e) => {
+              setMask(e.target.value);
+              setV('mask_list', e.target.value.split('\n').map((s) => s.trim()).filter(Boolean));
+            }} />
+          </label>
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
             <input className="input min-w-64 flex-1" data-testid="policies-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
-            <button type="button" className="btn btn-accent" data-testid="policies-save" disabled={!reason.trim() || save.isPending}
-              onClick={() => save.mutate({ id, value: cur, reason: reason.trim() }, { onSuccess: () => { setDraft(null); setReason(''); toast(t('integration.done')); }, onError: (e) => toast(e.message) })}>
+            <button type="button" className="btn btn-accent" data-testid="policies-save" disabled={!draft || reason.trim().length < 3 || save.isPending}
+              onClick={() => save.mutate({ id, value: cur, reason: reason.trim() }, { onSuccess: () => { setDraft(null); setMask(null); setReason(''); toast(t('integration.done')); }, onError: (e) => toast(e.message) })}>
               {t('common.save')}
             </button>
           </div>

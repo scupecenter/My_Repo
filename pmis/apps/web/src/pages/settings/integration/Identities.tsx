@@ -52,7 +52,7 @@ export function IntegrationIdentities() {
         <input className="input w-full" data-testid="identity-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('integration.reason')} aria-label={t('integration.reason')} />
         <button type="button" className="btn btn-accent" data-testid="identity-save"
           disabled={!link || !form.label.trim() || !form.expires_at || !reason.trim() || create.isPending}
-          onClick={() => create.mutate({ link_id: link, label: form.label.trim(), prefixes: form.prefixes.split(',').map((s) => s.trim()).filter(Boolean), expires_at: form.expires_at, ip_allowlist: form.ip.split(',').map((s) => s.trim()).filter(Boolean), reason: reason.trim() },
+          onClick={() => create.mutate({ link_id: link, label: form.label.trim(), prefixes: form.prefixes.split(',').map((s) => s.trim()).filter(Boolean), expires_at: new Date(`${form.expires_at}T00:00:00Z`).toISOString(), ip_allowlist: form.ip.split(',').map((s) => s.trim()).filter(Boolean), reason: reason.trim() },
             { onSuccess: (r) => { setSecret(r); setForm({ label: '', prefixes: '', expires_at: '', ip: '' }); setReason(''); }, onError: (e) => toast(e.message) })}>
           {t('integration.identity_create')}
         </button>

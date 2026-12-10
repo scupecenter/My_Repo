@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useIntegrationLinks, useRunNow, usePauseLink } from '@/api/integrations';
+import { RUN_KINDS, useEnableLink, useIntegrationLinks, useRunNow, usePauseLink, type RunKind } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtTs, ReasonDialog } from './shared';
@@ -16,12 +16,16 @@ export function IntegrationLinks() {
   const links = useIntegrationLinks();
   const runNow = useRunNow();
   const pause = usePauseLink();
-  const [pending, setPending] = useState<{ kind: 'run' | 'pause'; id: string; label: string } | null>(null);
+  const enable = useEnableLink();
+  const [pending, setPending] = useState<{ kind: 'run' | 'pause' | 'enable'; id: string; label: string } | null>(null);
 
+  const [kind, setKind] = useState<RunKind>('pull');
   const confirm = (reason: string) => {
     if (!pending) return;
-    const m = pending.kind === 'run' ? runNow : pause;
-    m.mutate({ id: pending.id, reason }, { onSuccess: () => toast(t('integration.done')), onError: (e) => toast(e.message) });
+    const cb = { onSuccess: () => toast(t('integration.done')), onError: (e: Error) => toast(e.message) };
+    if (pending.kind === 'run') runNow.mutate({ id: pending.id, kind, reason }, cb);
+    else if (pending.kind === 'pause') pause.mutate({ id: pending.id, reason }, cb);
+    else { const link = links.data?.items.find((l) => l.id === pending.id); if (link && !link.enabled) enable.mutate({ link, reason }, cb); }
     setPending(null);
   };
 
@@ -52,14 +56,21 @@ export function IntegrationLinks() {
                 <td className="text-xs">{fmtTs(l.last_success_at)}</td>
                 <td className="flex gap-1">
                   <button type="button" className="btn px-2 py-1 text-xs" data-testid={`run-now-${l.code}`} onClick={() => setPending({ kind: 'run', id: l.id, label: l.label })}>{t('integration.run_now')}</button>
-                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`pause-${l.code}`} onClick={() => setPending({ kind: 'pause', id: l.id, label: l.label })}>{t('integration.pause')}</button>
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${l.enabled ? 'pause' : 'enable'}-${l.code}`} onClick={() => setPending({ kind: l.enabled ? 'pause' : 'enable', id: l.id, label: l.label })}>{t(l.enabled ? 'integration.pause' : 'integration.enable_link')}</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <ReasonDialog open={!!pending} title={pending ? t(pending.kind === 'run' ? 'integration.run_now' : 'integration.pause') + ` · ${pending.label}` : ''} busy={runNow.isPending || pause.isPending} onConfirm={confirm} onClose={() => setPending(null)} />
+      <ReasonDialog open={!!pending} title={pending ? t(pending.kind === 'run' ? 'integration.run_now' : pending.kind === 'enable' ? 'integration.enable_link' : 'integration.pause') + ` · ${pending.label}` : ''} busy={runNow.isPending || pause.isPending || enable.isPending} onConfirm={confirm} onClose={() => setPending(null)} >
+        {pending?.kind === 'run' && (
+          <label className="block text-sm"><span className="text-mute">{t('integration.col_kind')}</span>
+            <select className="input mt-1 w-full" data-testid="run-kind" value={kind} onChange={(e) => setKind(e.target.value as RunKind)}>
+              {RUN_KINDS.map((k) => <option key={k} value={k}>{t(`integration.kind_${k}`)}</option>)}
+            </select></label>
+        )}
+      </ReasonDialog>
     </section>
   );
 }

@@ -133,6 +133,7 @@ import { IntegrationLinkPolicies } from './integration/LinkPolicies';
 import { IntegrationTemplates } from './integration/Templates';
 import { IntegrationIdentities } from './integration/Identities';
 import { IntegrationOwnership } from './integration/Ownership';
+import { IntegrationMapping } from './integration/Mapping';
 import { SettingsBundle } from './SettingsBundle';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -160,7 +161,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   // Integration (spec erp-linkage, PR-B): the configuration of every ERP link; all sections System Admin or a delegate of admin.integrations
-  { key: 'integration', sections: [{ key: 'global', adminOnly: true }, { key: 'links', adminOnly: true }, { key: 'templates', adminOnly: true }, { key: 'identities', adminOnly: true }, { key: 'ownership', adminOnly: true }] },
+  { key: 'integration', sections: [{ key: 'global', adminOnly: true }, { key: 'links', adminOnly: true }, { key: 'templates', adminOnly: true }, { key: 'identities', adminOnly: true }, { key: 'ownership', adminOnly: true }, { key: 'mapping', adminOnly: true }] },
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
 ];
@@ -342,6 +343,7 @@ export function SettingsRoutes() {
           <Route path="templates" element={<IntegrationTemplates />} />
           <Route path="identities" element={<IntegrationIdentities />} />
           <Route path="ownership" element={<IntegrationOwnership />} />
+          <Route path="mapping" element={<IntegrationMapping />} />
         </Route>
         <Route path="access" element={<AccessHub />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />

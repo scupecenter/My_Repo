@@ -7,10 +7,10 @@ import { API_BASE } from '@/api/client';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
-const reasoned = (b: unknown) => typeof (b as { reason?: string }).reason === 'string' && (b as { reason: string }).reason.trim().length > 0;
+const reasoned = (b: unknown) => typeof (b as { reason?: string }).reason === 'string' && (b as { reason: string }).reason.trim().length >= 3;
 const noReason = () => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'too_short', message: 'A reason is required.' }] });
 
-type TemplateRow = { id: string; code: string; label: string; kind: string; builtin: boolean; body: Record<string, unknown>; version: number };
+type TemplateRow = { id: string; code: string; label: string; format: string; direction: string; builtin: boolean; spec: Record<string, unknown>; row_version: number };
 type IdentityRow = { id: string; link_id: string; label: string; prefixes: string[]; expires_at: string; ip_allowlist: string[]; last_used_at: string | null; revoked_at: string | null };
 type RunRow = { id: string; link_id: string; link_label: string; kind: string; status: string; started_at: string; finished_at: string; counts: { read: number; created: number; updated: number; skipped: number; failed: number }; reversible: boolean; reversed_at: string | null };
 
@@ -25,7 +25,7 @@ const GLOBALS = {
   subscription_api_enabled: false, feed_page_cap: 1000, currency_precision: 2, version: 1,
 };
 
-const LINK = { id: 'lnk-1', code: 'erp-finance', label: 'Finance ERP', channel: 'rest', mode: 'test', enabled: false, registers: ['procurement'], created_at: '2026-12-01T10:00:00Z' };
+const LINK = { id: 'lnk-1', code: 'erp-finance', label: 'Finance ERP', channel: 'rest', mode: 'test', enabled: false, rev: 1, registers: ['procurement'], created_at: '2026-12-01T10:00:00Z' };
 
 const db = {
   links: [LINK],
@@ -40,19 +40,48 @@ const db = {
   dead: [{ id: 'd-1', link_id: 'lnk-1', at: '2026-12-09T06:00:39Z', entity: 'procurement', key: 'PO-118', error: 'HTTP 503 from the ERP', attempts: 3 }],
   conflicts: [{ id: 'c-1', at: '2026-12-08T20:00:44Z', link_id: 'lnk-1', link_label: 'Finance ERP', register_key: 'procurement', record_id: 'r-102', record_label: 'PO-102', field: 'total', incoming: '4200', current: '4100', state: 'open' }],
   recon: [{ id: 'rc-1', link_id: 'lnk-1', link_label: 'Finance ERP', register_key: 'procurement', period: '2026-W49', count_ours: 130, count_theirs: 131, checksum_match: false, mismatches: 1, ran_at: '2026-12-08T21:00:00Z' }],
-  templates: [{ id: 'tpl-1', code: 'rest-json', label: 'Generic REST/JSON', kind: 'connector', builtin: true, body: { channel: 'rest' }, version: 1 }] as TemplateRow[],
+  templates: [{ id: 'tpl-1', code: 'generic-rest-json', label: 'Generic REST/JSON', format: 'json', direction: 'both', builtin: true, spec: { channel: 'rest' }, row_version: 1 }] as TemplateRow[],
   identities: [{ id: 'idn-1', link_id: 'lnk-1', label: 'middleware-prod', prefixes: ['po/'], expires_at: '2027-12-01T00:00:00Z', ip_allowlist: [] as string[], last_used_at: null, revoked_at: null }] as IdentityRow[],
-  ownership: [{ register_key: 'procurement', field: 'total', owner: 'erp', warn_on_edit: true }],
+  ownership: [{ register_key: 'procurement', field: 'total', owner: 'erp', owner_warn_on_edit: true }],
   globals: { ...GLOBALS },
-  policies: { enabled: false, mode: 'test', channel: 'rest', contract_version: '', idempotency_required: false, silence_window: '', retry_max_attempts: 3, retry_backoff: 'exponential', retry_base_seconds: 60, retry_jitter: true, dlq_requeue: 'after_fix', dlq_requeue_interval_hours: 6, dlq_requeue_cap: 5, schedule_cron: '', schedule_window: 'anytime', schedule_batch_size: 100, recon_schedule: '', recon_mismatch_cap: 20, health_dead_threshold: 5, health_failure_rate_pct: 50, health_no_success_hours: 24, mtls_enabled: false, attach_enabled: false, attach_direction: 'both', attach_max_mb: 10, edi_template: '', provenance_enabled: true, transforms_enabled: true, version: 3 },
+  policies: { version: 1, dlq: { requeue: 'never', interval_hours: 24, cap: 3 }, schedule: { kind: 'pull', every_minutes: 60 }, idempotency_required: false, provenance_enabled: false, conflict_policy: 'queue', mask_list: [] as string[] },
 };
 
-const page = <T,>(items: T[]) => ({ items, page: { next_cursor: null } });
-const health = () => ({ items: db.links.map((l) => ({ link_id: l.id, code: l.code, label: l.label, mode: l.mode, enabled: l.enabled, last_success_at: '2026-12-08T20:01:10Z', lag_seconds: null, dead_count: db.dead.length, failure_rate_pct: 20, status: db.dead.length >= db.globals.health.dead_threshold ? 'failing' : 'ok', silenced_until: null })) });
+const masks = [{ id: 'sub-1', link_id: 'lnk-1', label: 'Invoice feed', target: 'https://erp.example.test/events', events: ['record_changed'], active: false, masked_fields: ['record.cost'], row_version: 3, archived_at: null }];
+const maps = { rows: [{ field_code: 'currency', map_kind: 'currency', from_value: 'USD', to_value: 'US Dollar', precision: 2 }], version: 1 };
+const version = (request: Request) => Number(request.headers.get('If-Match')?.replace(/"/g, ''));
+const health = () => ({ links: db.links.map((l) => ({ link_id: l.id, code: l.code, label: l.label, mode: l.mode, enabled: l.enabled, last_success_at: '2026-12-08T20:01:10Z', last_run: { status: 'ok', started_at: '2026-12-08T20:00:00Z' }, lag_seconds: null, dead_count: db.dead.length, failure_rate_pct: 20, status: db.dead.length >= db.globals.health.dead_threshold ? 'failing' : 'ok', silenced_until: null })) });
 
 export const integrationHandlers = [
-  http.get(`${B}/integration/links`, () => guard() ?? HttpResponse.json({ items: db.links })),
-  http.post(`${B}/integration/links`, async ({ request }) => {
+  http.get(`${B}/settings/integration/links/:id/value-maps`, () => guard() ?? HttpResponse.json(maps)),
+  http.put(`${B}/settings/integration/links/:id/value-maps`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { rows: typeof maps.rows; reason: string };
+    if (!reasoned(b)) return noReason();
+    if (version(request) !== maps.version) return problem(412, 'precondition_failed', 'Mappings changed');
+    maps.rows = b.rows;
+    maps.version += 1;
+    return HttpResponse.json({ version: maps.version });
+  }),
+  http.get(`${B}/integration/record-refs`, () => guard() ?? HttpResponse.json({ refs: [{ record_id: 'rec-102', external_ref: 'PO-102', created_at: '2026-12-08T20:00:00Z' }] })),
+  http.get(`${B}/settings/integrations/inbound`, () => guard() ?? HttpResponse.json({ sources: [{ id: 'src-1', label: 'Incoming invoices', rev: 1 }] })),
+  http.get(`${B}/settings/integration/subscriptions`, ({ request }) => {
+    const link = new URL(request.url).searchParams.get('link');
+    return guard() ?? HttpResponse.json({ subscriptions: masks.filter((s) => !link || s.link_id === link) });
+  }),
+  http.put(`${B}/settings/integration/subscriptions/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { masked_fields: string[]; reason: string };
+    if (!reasoned(b)) return noReason();
+    const row = masks.find((s) => s.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Not found');
+    if (version(request) !== row.row_version) return problem(412, 'precondition_failed', 'Subscription changed');
+    row.masked_fields = b.masked_fields;
+    row.row_version += 1;
+    return HttpResponse.json({ id: row.id, row_version: row.row_version });
+  }),
+  http.get(`${B}/settings/integration/links`, () => guard() ?? HttpResponse.json({ links: db.links })),
+  http.post(`${B}/settings/integration/links`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as { code?: string; label?: string; channel?: string; reason?: string };
     if (!reasoned(b)) return noReason();
@@ -61,81 +90,93 @@ export const integrationHandlers = [
     db.links.push({ ...LINK, id, code: b.code.trim(), label: b.label.trim(), channel: b.channel ?? 'rest', mode: 'test', enabled: false });
     return HttpResponse.json({ id }, { status: 201 });
   }),
+  http.put(`${B}/settings/integration/links/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { enabled: boolean; reason: string };
+    if (!reasoned(b)) return noReason();
+    const row = db.links.find((l) => l.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Not found');
+    if (version(request) !== row.rev) return problem(412, 'precondition_failed', 'Link changed');
+    row.enabled = b.enabled;
+    row.rev += 1;
+    return HttpResponse.json({ id: row.id, rev: row.rev });
+  }),
   http.get(`${B}/integration/runs`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url); const link = u.searchParams.get('link'); const status = u.searchParams.get('status');
-    return HttpResponse.json(page(db.runs.filter((r) => (!link || r.link_id === link) && (!status || r.status === status))));
+    return HttpResponse.json({ runs: db.runs.filter((r) => (!link || r.link_id === link) && (!status || r.status === status)).map((r) => ({ ...r, status: r.status === 'done' ? 'ok' : r.status, batch_id: r.reversible ? r.id : null })) });
   }),
   http.get(`${B}/integration/journal`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url); const link = u.searchParams.get('link'); const status = u.searchParams.get('status');
-    return HttpResponse.json(page(db.journal.filter((r) => (!link || r.link_id === link) && (!status || r.status === status))));
+    return HttpResponse.json({ entries: db.journal.filter((r) => (!link || r.link_id === link) && (!status || r.status === status)).map((r) => ({ id: r.id, at: r.at, kind: 'delivery', detail: { op: r.kind, status: r.status, last_error: r.detail } })) });
   }),
-  http.get(`${B}/integration/dead-letter`, () => guard() ?? HttpResponse.json(page(db.dead))),
+  http.get(`${B}/integration/dead-letter`, () => guard() ?? HttpResponse.json({ dead: db.dead.map((d) => ({ ...d, created_at: d.at, register_key: d.entity, op: 'upsert', last_error: d.error })) })),
   http.get(`${B}/integration/conflicts`, ({ request }) => {
     const g = guard(); if (g) return g;
     const state = new URL(request.url).searchParams.get('state');
-    return HttpResponse.json(page(db.conflicts.filter((c) => !state || c.state === state)));
+    return HttpResponse.json({ conflicts: db.conflicts.filter((c) => !state || c.state === state).map((c) => ({ ...c, field_code: c.field, created_at: c.at })) });
   }),
-  http.get(`${B}/integration/reconciliation`, () => guard() ?? HttpResponse.json(page(db.recon))),
+  http.get(`${B}/integration/reconciliation`, () => guard() ?? HttpResponse.json({ items: db.recon.map((r) => ({ id: r.id, link_id: r.link_id, register_key: r.register_key, record_id: 'r-118', field_code: 'total', created_at: r.ran_at, current: 130, incoming: 131, state: 'open', resolution: null })), next_cursor: null })),
   http.get(`${B}/integration/health`, () => guard() ?? HttpResponse.json(health())),
-  http.get(`${B}/integration/graph`, () => guard() ?? HttpResponse.json({ nodes: db.links.map((l) => ({ id: l.id, label: l.label, kind: 'link' })), edges: [{ from: 'erp-finance', to: 'procurement', direction: 'both' }] })),
-  http.get(`${B}/settings/integrations/global`, () => guard() ?? HttpResponse.json({ ...db.globals })),
-  http.patch(`${B}/settings/integrations/global`, async ({ request }) => {
+  http.get(`${B}/integration/graph`, () => guard() ?? HttpResponse.json({ nodes: [{ id: 'finance', label: 'Finance ERP', kind: 'erp_entity' }, { id: 'procurement', label: 'procurement', kind: 'register' }], edges: [{ from: 'finance', to: 'procurement', field: 'total', relation: 'PO', direction: 'both', integrity_mode: 'report' }] })),
+  http.get(`${B}/settings/integration/global`, () => guard() ?? HttpResponse.json({ ...db.globals })),
+  http.put(`${B}/settings/integration/global`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as Record<string, unknown> & { version?: number };
     if (!reasoned(b)) return noReason();
-    if (b.version !== db.globals.version) return problem(412, 'precondition_failed', 'The settings changed since you read them. Reload and try again.');
-    const rest = Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'reason' && k !== 'version'));
+    if (version(request) !== db.globals.version) return problem(412, 'precondition_failed', 'The settings changed since you read them. Reload and try again.');
+    const rest = b.value as typeof GLOBALS;
     db.globals = { ...db.globals, ...rest, version: db.globals.version + 1 };
     return HttpResponse.json({ ...db.globals });
   }),
   http.get(`${B}/integration/links/:id/policies`, () => guard() ?? HttpResponse.json({ ...db.policies })),
-  http.patch(`${B}/integration/links/:id/policies`, async ({ request }) => {
+  http.put(`${B}/integration/links/:id/policies`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as Record<string, unknown> & { version?: number };
     if (!reasoned(b)) return noReason();
-    if (b.version !== db.policies.version) return problem(412, 'precondition_failed', 'The policies changed since you read them. Reload and try again.');
+    if (version(request) !== db.policies.version) return problem(412, 'precondition_failed', 'The policies changed since you read them. Reload and try again.');
     const rest = Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'reason' && k !== 'version'));
     db.policies = { ...db.policies, ...rest, version: db.policies.version + 1 };
     return HttpResponse.json({ ...db.policies });
   }),
-  http.get(`${B}/integration/templates`, () => guard() ?? HttpResponse.json({ items: db.templates })),
-  http.post(`${B}/integration/templates`, async ({ request }) => {
+  http.get(`${B}/settings/integration/templates`, () => guard() ?? HttpResponse.json({ templates: db.templates })),
+  http.post(`${B}/settings/integration/templates`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = await request.json() as { code?: string; label?: string; kind?: string; body?: unknown; reason?: string };
+    const b = await request.json() as { code?: string; label?: string; format?: string; direction?: string; spec?: unknown; reason?: string };
     if (!reasoned(b)) return noReason();
     if (!b.code?.trim() || !b.label?.trim()) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/code', code: 'too_short', message: 'Code and label are required.' }] });
     if (db.templates.some((t) => t.code === b.code!.trim())) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/code', code: 'conflict', message: 'The code is taken.' }] });
     const id = `tpl-${db.templates.length + 1}`;
-    db.templates.push({ id, code: b.code.trim(), label: b.label.trim(), kind: (b.kind ?? 'connector') as string, builtin: false, body: (b.body ?? {}) as Record<string, unknown>, version: 1 });
+    db.templates.push({ id, code: b.code.trim(), label: b.label.trim(), format: b.format ?? 'json', direction: b.direction ?? 'both', builtin: false, spec: (b.spec ?? {}) as Record<string, unknown>, row_version: 1 });
     return HttpResponse.json({ id }, { status: 201 });
   }),
-  http.patch(`${B}/integration/templates/:id`, async ({ params, request }) => {
+  http.put(`${B}/settings/integration/templates/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const t = db.templates.find((x) => x.id === params.id);
     if (!t) return problem(404, 'not_found', 'Not found');
-    const b = await request.json() as { label?: string; body?: unknown; version?: number; reason?: string };
+    const b = await request.json() as { label?: string; spec?: unknown; format?: string; direction?: string; reason?: string };
     if (!reasoned(b)) return noReason();
     if (t.builtin) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/id', code: 'invalid', message: 'A shipped template changes by copy, not in place.' }] });
-    t.label = b.label ?? t.label; t.body = (b.body ?? t.body) as Record<string, unknown>; t.version += 1;
+    if (version(request) !== t.row_version) return problem(412, 'precondition_failed', 'Template changed');
+    t.label = b.label ?? t.label; t.spec = (b.spec ?? t.spec) as Record<string, unknown>; t.format = b.format ?? t.format; t.direction = b.direction ?? t.direction; t.row_version += 1;
     return HttpResponse.json({ ok: true });
   }),
-  http.get(`${B}/integration/identities`, ({ request }) => {
+  http.get(`${B}/settings/integration/identities`, ({ request }) => {
     const g = guard(); if (g) return g;
     const link = new URL(request.url).searchParams.get('link');
     return HttpResponse.json({ items: db.identities.filter((i) => !link || i.link_id === link) });
   }),
-  http.post(`${B}/integration/identities`, async ({ request }) => {
+  http.post(`${B}/settings/integration/identities`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as { link_id?: string; label?: string; prefixes?: string[]; expires_at?: string; ip_allowlist?: string[]; reason?: string };
     if (!reasoned(b)) return noReason();
     if (!b.label?.trim() || !b.expires_at) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/label', code: 'too_short', message: 'Label and expiry are required.' }] });
     const id = `idn-${db.identities.length + 1}`;
     db.identities.push({ id, link_id: b.link_id ?? 'lnk-1', label: b.label.trim(), prefixes: b.prefixes ?? [], expires_at: b.expires_at, ip_allowlist: b.ip_allowlist ?? [], last_used_at: null, revoked_at: null });
-    return HttpResponse.json({ id, secret: `sham_int_secret_${id}_once` }, { status: 201 });
+    return HttpResponse.json({ id, token: `sham_int_secret_${id}_once` }, { status: 201 });
   }),
-  http.post(`${B}/integration/identities/:id/revoke`, async ({ params, request }) => {
+  http.post(`${B}/settings/integration/identities/:id/revoke`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as { reason?: string };
     if (!reasoned(b)) return noReason();
@@ -147,22 +188,25 @@ export const integrationHandlers = [
   http.get(`${B}/integration/ownership`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
-    return HttpResponse.json({ items: db.ownership.filter((r) => !reg || r.register_key === reg) });
+    return HttpResponse.json({ items: db.ownership.filter((r) => !reg || r.register_key === reg).map(({ register_key, ...row }) => ({ register: register_key, ...row })) });
   }),
-  http.patch(`${B}/integration/ownership`, async ({ request }) => {
+  http.put(`${B}/integration/ownership`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = await request.json() as { rows?: { register_key: string; field: string; owner: string; warn_on_edit: boolean }[]; reason?: string };
+    const b = await request.json() as { register: string; field: string; owner: string; owner_warn_on_edit: boolean; reason: string };
     if (!reasoned(b)) return noReason();
-    if (!Array.isArray(b.rows)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/rows', code: 'invalid_type', message: 'rows is a list.' }] });
-    db.ownership = b.rows;
+    const i = db.ownership.findIndex((x) => x.register_key === b.register && x.field === b.field);
+    const row = { register_key: b.register, field: b.field, owner: b.owner, owner_warn_on_edit: b.owner_warn_on_edit };
+    if (i < 0) db.ownership.push(row); else db.ownership[i] = row;
     return HttpResponse.json({ ok: true });
   }),
   // Ops actions: each takes a reason and changes the state the way the real door would.
   http.post(`${B}/integration/links/:id/run-now`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!reasoned(await request.json())) return noReason();
+    const body = await request.json() as { kind: string; reason: string };
+    if (!reasoned(body)) return noReason();
+    if (!['pull', 'push', 'reconciliation', 'health'].includes(body.kind)) return problem(422, 'validation_failed', 'Invalid run kind');
     const id = `run-${db.runs.length + 1}`;
-    db.runs.unshift({ id, link_id: 'lnk-1', link_label: 'Finance ERP', kind: 'pull', status: 'done', started_at: new Date().toISOString(), finished_at: new Date().toISOString(), counts: { read: 3, created: 1, updated: 2, skipped: 0, failed: 0 }, reversible: true, reversed_at: null });
+    db.runs.unshift({ id, link_id: 'lnk-1', link_label: 'Finance ERP', kind: body.kind, status: 'queued', started_at: new Date().toISOString(), finished_at: new Date().toISOString(), counts: { read: 3, created: 1, updated: 2, skipped: 0, failed: 0 }, reversible: true, reversed_at: null });
     return HttpResponse.json({ id });
   }),
   http.post(`${B}/integration/links/:id/pause`, async ({ request }) => {
@@ -176,13 +220,6 @@ export const integrationHandlers = [
     if (!reasoned(await request.json())) return noReason();
     return HttpResponse.json({ ok: true });
   }),
-  http.post(`${B}/integration/links/:id/reconcile-now`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    if (!reasoned(await request.json())) return noReason();
-    const id = `rc-${db.recon.length + 1}`;
-    db.recon.unshift({ id, link_id: 'lnk-1', link_label: 'Finance ERP', register_key: 'procurement', period: '2026-W50', count_ours: 131, count_theirs: 131, checksum_match: true, mismatches: 0, ran_at: new Date().toISOString() });
-    return HttpResponse.json({ id });
-  }),
   http.post(`${B}/integration/runs/:id/rollback`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!reasoned(await request.json())) return noReason();
@@ -192,13 +229,13 @@ export const integrationHandlers = [
     r.reversed_at = new Date().toISOString();
     return HttpResponse.json({ ok: true });
   }),
-  http.post(`${B}/integration/dead-letter/:id/requeue`, async ({ params, request }) => {
+  http.post(`${B}/integration/deliveries/:id/requeue`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!reasoned(await request.json())) return noReason();
     db.dead = db.dead.filter((d) => d.id !== params.id);
     return HttpResponse.json({ ok: true });
   }),
-  http.post(`${B}/integration/dead-letter/:id/discard`, async ({ params, request }) => {
+  http.post(`${B}/integration/deliveries/:id/discard`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!reasoned(await request.json())) return noReason();
     db.dead = db.dead.filter((d) => d.id !== params.id);
@@ -206,9 +243,9 @@ export const integrationHandlers = [
   }),
   http.post(`${B}/integration/conflicts/:id/resolve`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
-    const b = await request.json() as { pick?: string; reason?: string };
+    const b = await request.json() as { resolution?: string; reason?: string; manual_value?: unknown };
     if (!reasoned(b)) return noReason();
-    if (b.pick !== 'incoming' && b.pick !== 'current') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/pick', code: 'invalid', message: 'pick is incoming or current.' }] });
+    if (!['erp_wins', 'system_wins', 'newest_wins', 'manual'].includes(b.resolution ?? '')) return problem(422, 'validation_failed', 'Invalid resolution');
     const c = db.conflicts.find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'Not found');
     c.state = 'resolved';

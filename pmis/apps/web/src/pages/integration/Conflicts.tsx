@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useConflicts, useResolveConflict } from '@/api/integrations';
+import { RESOLUTIONS, useConflicts, useResolveConflict, type Resolution } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtTs, LinkFilter, ReasonDialog } from './shared';
@@ -13,7 +13,8 @@ export function IntegrationConflicts() {
   const [state, setState] = useState('open');
   const conflicts = useConflicts({ link, state });
   const resolve = useResolveConflict();
-  const [pending, setPending] = useState<{ id: string; pick: 'incoming' | 'current' } | null>(null);
+  const [pending, setPending] = useState<{ id: string; resolution: Resolution } | null>(null);
+  const [manual, setManual] = useState('');
 
   return (
     <section data-testid="integration-conflicts">
@@ -42,20 +43,23 @@ export function IntegrationConflicts() {
                 <td className="font-mono text-xs">{c.field}</td>
                 <td className="max-w-48 truncate text-xs">{c.incoming ?? '-'}</td>
                 <td className="max-w-48 truncate text-xs">{c.current ?? '-'}</td>
-                <td className="flex gap-1">{c.state === 'open' && (
-                  <>
-                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`pick-incoming-${c.id}`} onClick={() => setPending({ id: c.id, pick: 'incoming' })}>{t('integration.pick_incoming')}</button>
-                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`pick-current-${c.id}`} onClick={() => setPending({ id: c.id, pick: 'current' })}>{t('integration.pick_current')}</button>
-                  </>
-                )}</td>
+                <td className="flex flex-wrap gap-1">{c.state === 'open' ? RESOLUTIONS.map((r) => (
+                  <button key={r} type="button" className="btn px-2 py-1 text-xs" data-testid={`pick-${r}-${c.id}`} title={t(`integration.res_${r}_hint`)} onClick={() => { setManual(''); setPending({ id: c.id, resolution: r }); }}>{t(`integration.res_${r}`)}</button>
+                )) : <span className="text-xs text-mute" data-testid={`resolved-${c.id}`}>{c.resolution ? t(`integration.res_${c.resolution}`, c.resolution) : t('integration.state_resolved')}</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <ReasonDialog open={!!pending} title={pending ? t(pending.pick === 'incoming' ? 'integration.pick_incoming' : 'integration.pick_current') : ''} busy={resolve.isPending}
-        onConfirm={(reason) => { if (!pending) return; resolve.mutate({ id: pending.id, pick: pending.pick, reason }, { onSuccess: () => toast(t('integration.done')), onError: (e) => toast(e.message) }); setPending(null); }}
-        onClose={() => setPending(null)} />
+      <ReasonDialog open={!!pending} title={pending ? t(`integration.res_${pending.resolution}`) : ''} busy={resolve.isPending}
+        onConfirm={(reason) => { if (!pending) return; resolve.mutate({ id: pending.id, resolution: pending.resolution, manual_value: manual, reason }, { onSuccess: () => toast(t('integration.done')), onError: (e) => toast(e.message) }); setPending(null); }}
+        onClose={() => setPending(null)}>
+        {pending && <p className="text-sm text-mute">{t(`integration.res_${pending.resolution}_hint`)}</p>}
+        {pending?.resolution === 'manual' && (
+          <label className="block text-sm"><span className="text-mute">{t('integration.res_manual_value')}</span>
+            <input className="input mt-1 w-full" data-testid="resolve-manual-value" value={manual} onChange={(e) => setManual(e.target.value)} /></label>
+        )}
+      </ReasonDialog>
     </section>
   );
 }

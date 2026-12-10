@@ -24,10 +24,10 @@ describe('Integration settings', () => {
     expect(screen.getByTestId('integration-global-save')).toBeEnabled();
     await u.click(screen.getByTestId('integration-global-save'));
     await screen.findByTestId('toast');
-    await waitFor(async () => expect((await api.get<{ skew_seconds: number; version: number }>('/settings/integrations/global')).skew_seconds).toBe(420));
+    await waitFor(async () => expect((await api.get<{ skew_seconds: number; version: number }>('/settings/integration/global')).skew_seconds).toBe(420));
   });
 
-  it('policies: create a link in test mode, then edit its retry policy with a reason', async () => {
+  it('policies: create a link in test mode, then edit its dead-letter policy with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     page('/admin/settings/integration/links');
@@ -39,13 +39,13 @@ describe('Integration settings', () => {
     await u.click(screen.getByTestId('create-save'));
     await screen.findAllByTestId('toast');
     await screen.findByTestId('policies-editor');
-    const attempts = await screen.findByTestId('p-retry-max');
+    const attempts = await screen.findByTestId('p-dlq-cap');
     const input = attempts.querySelector('input')!;
     await u.clear(input);
     await u.type(input, '5');
     await u.type(screen.getByTestId('policies-reason'), 'The HR ERP is slow');
     await u.click(screen.getByTestId('policies-save'));
-    await waitFor(async () => expect((await api.get<{ retry_max_attempts: number }>('/integration/links/lnk-2/policies')).retry_max_attempts).toBe(5));
+    await waitFor(async () => expect((await api.get<{ dlq: {cap: number} }>('/integration/links/lnk-2/policies')).dlq.cap).toBe(5));
   });
 
   it('templates: the shipped template lists; a new local template saves with a reason', async () => {
@@ -57,7 +57,7 @@ describe('Integration settings', () => {
     await u.click(screen.getByTestId('templates-new'));
     await u.type(await screen.findByTestId('template-code'), 'sap-idoc');
     await u.type(screen.getByTestId('template-label'), 'SAP IDoc');
-    await u.selectOptions(screen.getByTestId('template-kind'), 'format');
+    await u.selectOptions(screen.getByTestId('template-format'), 'xml');
     fireEvent.change(screen.getByTestId('template-body'), { target: { value: '{"segments": true}' } });
     await u.type(screen.getByTestId('template-reason'), 'SAP pilot');
     await u.click(screen.getByTestId('template-save'));
@@ -94,5 +94,31 @@ describe('Integration settings', () => {
     await u.click(screen.getByTestId('ownership-save'));
     await screen.findByTestId('toast');
     await waitFor(async () => expect((await api.get<{ items: { owner: string }[] }>('/integration/ownership')).items[0]?.owner).toBe('shared'));
+  });
+
+  it('mapping: reads existing rows and version before replacement, and saves a separate destination mask', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page('/admin/settings/integration/mapping');
+    const picker = await screen.findByTestId('mapping-link');
+    await screen.findByRole('option', { name: 'Finance ERP' });
+    await u.selectOptions(picker, 'lnk-1');
+    expect(await screen.findByTestId('vm-from-0')).toHaveValue('USD');
+    expect(await screen.findByTestId('refs-table')).toHaveTextContent('PO-102');
+    await u.clear(screen.getByTestId('vm-to-0'));
+    await u.type(screen.getByTestId('vm-to-0'), 'US dollars');
+    await u.type(screen.getByTestId('vm-reason'), 'Use the approved currency label');
+    await u.click(screen.getByTestId('vm-save'));
+    await waitFor(async () => expect((await api.get<{ rows: { to_value: string }[]; version: number }>('/settings/integration/links/lnk-1/value-maps')).rows[0]?.to_value).toBe('US dollars'));
+    const mask = await screen.findByTestId('mask-fields-sub-1');
+    expect(mask).toHaveValue('record.cost');
+    await u.type(mask, '{enter}record.notes');
+    await u.type(screen.getByTestId('mask-reason-sub-1'), 'Remove notes from this destination');
+    await u.click(screen.getByTestId('mask-save-sub-1'));
+    await waitFor(async () => expect((await api.get<{ subscriptions: { masked_fields: string[] }[] }>('/settings/integration/subscriptions', { query: { link: 'lnk-1' } })).subscriptions[0]?.masked_fields).toEqual(['record.cost', 'record.notes']));
+    await screen.findByRole('option', { name: 'Incoming invoices' });
+    await u.selectOptions(screen.getByTestId('inbound-source'), 'src-1');
+    expect(await screen.findByText('Current matching settings are not available. No changes can be saved.')).toBeInTheDocument();
+    expect(screen.queryByTestId('inbound-save')).not.toBeInTheDocument();
   });
 });

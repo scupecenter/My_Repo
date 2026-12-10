@@ -22,7 +22,7 @@ export function IntegrationRuns() {
         <LinkFilter value={link} onChange={setLink} />
         <select className="input" data-testid="integration-filter-status" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('integration.filter_status')}>
           <option value="">{t('integration.all_statuses')}</option>
-          {['running', 'done', 'failed', 'rolled_back'].map((s) => <option key={s} value={s}>{t(`integration.run_${s}`)}</option>)}
+          {['queued', 'running', 'done', 'failed', 'rolled_back'].map((s) => <option key={s} value={s}>{t(`integration.run_${s}`)}</option>)}
         </select>
         <input type="date" className="input" data-testid="integration-filter-day" value={day} onChange={(e) => setDay(e.target.value)} aria-label={t('integration.filter_day')} />
       </div>
@@ -32,7 +32,7 @@ export function IntegrationRuns() {
         <table className="table" data-testid="integration-runs-table">
           <thead><tr>
             <th>{t('integration.col_started')}</th><th>{t('integration.col_link')}</th><th>{t('integration.col_kind')}</th><th>{t('integration.col_finished')}</th>
-            <th>{t('integration.col_counts')}</th><th></th>
+            <th>{t('integration.col_status')}</th><th>{t('integration.col_counts')}</th><th></th>
           </tr></thead>
           <tbody>
             {runs.data.items.map((r) => (
@@ -41,7 +41,7 @@ export function IntegrationRuns() {
                 <td>{r.link_label}</td>
                 <td>{t(`integration.kind_${r.kind}`)}</td>
                 <td className="text-xs">{r.reversed_at ? t('integration.run_rolled_back') : fmtTs(r.finished_at)}</td>
-                <td className="text-xs">{t('integration.counts', r.counts)}</td>
+                <td>{t(`integration.run_${r.status}`, r.status)}</td><td className="text-xs">{t('integration.counts', r.counts)}</td>
                 <td>{r.reversible && !r.reversed_at && (
                   <button type="button" className="btn px-2 py-1 text-xs" data-testid={`rollback-${r.id}`} onClick={() => setPending(r.id)}>{t('integration.rollback')}</button>
                 )}</td>
