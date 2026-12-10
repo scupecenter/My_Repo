@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { WarehouseLotsService, type WarehouseLotsStateDto } from './warehouse-lots.service';
 
-/** Contract 0.15.1510 (migration 1510): the warehouse lots option, the stock per lot and the first-expiry-first suggestion. */
+/** Contract 0.15.3822 (migration 3822): the warehouse lots option, the stock per lot and the first-expiry-first suggestion. */
 @Controller()
 export class WarehouseLotsController {
   constructor(private readonly svc: WarehouseLotsService) {}

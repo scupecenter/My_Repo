@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Registers, Warehouse lots (migration 1510, contract 0.15.1510): off by default with a hover hint, an admin turns it on with a reason and a step-up, and it turns off again. */
+/** Settings, Registers, Warehouse lots (migration 3822, contract 0.15.3822): off by default with a hover hint, an admin turns it on with a reason and a step-up, and it turns off again. */
 const lots = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/warehouse-lots' });
 
 describe('Settings, Warehouse lots', () => {

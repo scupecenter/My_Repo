@@ -7,7 +7,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 import { Warehouse } from './Warehouse';
 
-/** Warehouse lots (migration 1510): the stock screen shows nothing about lots while the option is off, and lists the lots oldest expiry first once it is on. */
+/** Warehouse lots (migration 3822): the stock screen shows nothing about lots while the option is off, and lists the lots oldest expiry first once it is on. */
 describe('Warehouse stock per lot', () => {
   it('shows no lots while off, then the lots with the oldest expiry first once an admin turns it on', async () => {
     await signIn('pm');
