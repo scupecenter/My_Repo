@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -43,10 +44,10 @@ export function WarehouseStockCard() {
           {t("dash.stock.open")}
         </Link>
       </div>
-      {q.isError ? (
-        <p className="text-mute" role="alert" data-testid="dash-stock-error">{t("dash.stock.error")} <button type="button" className="btn ms-2" data-testid="dash-stock-retry" onClick={() => void q.refetch()}>{t("states.retry")}</button></p>
-      ) : !q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-stock-loading">{t("common.loading")}</p>
+      {!q.data ? (
+        q.isError
+          ? <p className="text-mute" role="status" data-testid="dash-stock-loading">{t("dash.stock.error")}</p>
+          : <LoadingSkeleton rows={3} height={120} testid="dash-stock-loading" />
       ) : q.data.groups.length === 0 ? (
         <p className="text-mute" data-testid="dash-stock-empty">{t("dash.stock.empty")}</p>
       ) : (
