@@ -501,6 +501,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_deliveries | KEEP | The Report Center delivery log (1839): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
 | report_delivery_recipients | KEEP | One row per recipient of a delivery (1839), with the outcome of its mail; kept with the delivery. |
 | report_schedules | KEEP | The Report Center schedules (1847): removing one hides it (removed_at), the row stays. |
+| report_designs | KEEP | The Report Center saved designs (1670): removing one hides it (removed_at), the row stays. |
 
 ### MIXED
 

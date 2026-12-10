@@ -115,6 +115,29 @@ describe('Report Center', () => {
     localStorage.clear();
   });
 
+  it('saves a design (display, period, calculated column, colour rule), lists it and opens it again', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-layout');
+    fireEvent.click(screen.getByTestId('rc-rule-add'));
+    fireEvent.click(screen.getByTestId('rc-mode-table'));
+    fireEvent.change(screen.getByTestId('rc-design-name'), { target: { value: 'Red table' } });
+    fireEvent.click(screen.getByTestId('rc-design-shared'));
+    fireEvent.click(screen.getByTestId('rc-design-save'));
+    const list = await screen.findByTestId('rc-design-list');
+    await waitFor(() => expect(list).toHaveTextContent('Red table'));
+    expect(list).toHaveTextContent('Shared');
+    fireEvent.click(screen.getByTestId('rc-rule-remove-0'));
+    fireEvent.click(list.querySelector('button[data-testid^="rc-design-open-"]')!);
+    await waitFor(() => expect(screen.getByTestId('rc-rule-list').querySelectorAll('li')).toHaveLength(1));
+    fireEvent.click(list.querySelector('button[data-testid^="rc-design-remove-"]')!);
+    await waitFor(() => expect(screen.getByTestId('rc-design-list')).not.toHaveTextContent('Red table'));
+    localStorage.clear();
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');

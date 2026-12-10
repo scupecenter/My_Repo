@@ -13095,6 +13095,18 @@
     "confirm": "Save the Report Center settings?"
   },
   "reportCenter": {
+    "des_title": "Saved designs",
+    "des_hint": "Save the display, period, grouping, calculated columns and colour rules of this report under a name. A shared design is visible to everyone and read only; opening it still shows only what your own access allows.",
+    "des_name": "Design name",
+    "des_shared": "Share with everyone (read only)",
+    "des_save": "Save design",
+    "des_open": "Open",
+    "des_by": "by {{name}}",
+    "des_mine": "Yours",
+    "des_shared_tag": "Shared",
+    "des_none": "No saved designs for this report.",
+    "des_failed": "The design could not be saved.",
+    "des_update": "Update",
     "lay_title": "Calculated columns and colours",
     "lay_hint": "Add a column made from two number columns, and colour cells by a rule. They apply to the table, the PDF, Word, Excel and picture files, sending and schedules. Saved on this browser for this report.",
     "lay_calc": "New calculated column",
