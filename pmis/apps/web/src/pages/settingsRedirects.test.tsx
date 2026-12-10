@@ -17,6 +17,8 @@ describe('F19: Settings tabs and old routes', () => {
 
   it('has the 12 one-word tabs of the plan plus the F20 dashboard tab and the Access tab', () => {
     expect(SETTINGS_TABS.map((t) => t.key)).toEqual(['sla', 'workflow', 'registers', 'documents', 'data', 'calls', 'alerts', 'security', 'screens', 'access', 'identity']); // Settings merge 2026-11-25: 14 tabs became 9
+  it('has the 11 one-word tabs of the plan plus the F20 dashboard tab and the Access tab', () => {
+    expect(SETTINGS_TABS.map((t) => t.key)).toEqual(['sla', 'workflow', 'registers', 'documents', 'data', 'mail', 'alerts', 'security', 'screens', 'access', 'identity']); // Settings merge 2026-11-25: 14 tabs became 9
   });
 
   it.each([
