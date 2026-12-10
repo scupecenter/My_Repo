@@ -69,6 +69,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ admin doors
   /** GET /settings/integrations/inbound */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async overview(_auth: AuthContext) {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     await this.access.requireAdmin("admin.settings", "view");

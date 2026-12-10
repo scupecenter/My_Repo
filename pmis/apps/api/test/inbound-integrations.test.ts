@@ -53,8 +53,6 @@ describe('inbound integrations (migration 4084)', () => {
 
     // dry run: logged, mapped, no draft
     const draftsBefore = ((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n) as number;
-    // inbound_receive needs the verified 'inbound_receive' job context (security-audit gate in 4084); the superuser test session names it with the plain setting (legacy path).
-    await db.query(`SELECT set_config('app.job_name', 'inbound_receive', true)`);
     const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') =>
       (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
     const dry = await recv('nonce-dry-0001', { po: { number: 'PO-77' } });
@@ -98,6 +96,26 @@ describe('inbound integrations (migration 4084)', () => {
     await db.query('ROLLBACK');
   });
 
+  it('the app role cannot read or write the inbound tables directly (C3: app_grants revoke)', async () => {
+    // A denied statement aborts its transaction, so every probe runs in its own: ROLLBACK also undoes the SET ROLE.
+    for (const t of ['inbound_sources', 'inbound_keys', 'inbound_requests']) {
+      for (const sql of [
+        `SELECT count(*) FROM ${t}`,
+        `INSERT INTO ${t} DEFAULT VALUES`,
+        `UPDATE ${t} SET id = id`,
+        `DELETE FROM ${t}`,
+      ]) {
+        await db.query('BEGIN');
+        await db.query('SET ROLE pmis_app');
+        try {
+          await expect(db.query(sql)).rejects.toThrow(/permission denied/);
+        } finally {
+          await db.query('ROLLBACK');
+          await db.query('RESET ROLE');
+        }
+      }
+    }
+  });
   it('the app role cannot call inbound_receive without the verified job context (4084 gate)', async () => {
     await db.query('SET ROLE pmis_app');
     try {
@@ -116,17 +134,4 @@ describe('inbound integrations (migration 4084)', () => {
     }
   });
 
-  it('the app role cannot read or write the inbound tables directly (C3: app_grants revoke)', async () => {
-    await db.query('SET ROLE pmis_app');
-    try {
-      for (const t of ['inbound_sources', 'inbound_keys', 'inbound_requests']) {
-        await expect(db.query(`SELECT count(*) FROM ${t}`)).rejects.toThrow(/permission denied/);
-        await expect(db.query(`INSERT INTO ${t} DEFAULT VALUES`)).rejects.toThrow(/permission denied/);
-        await expect(db.query(`UPDATE ${t} SET id = id`)).rejects.toThrow(/permission denied/);
-        await expect(db.query(`DELETE FROM ${t}`)).rejects.toThrow(/permission denied/);
-      }
-    } finally {
-      await db.query('RESET ROLE');
-    }
-  });
 });
