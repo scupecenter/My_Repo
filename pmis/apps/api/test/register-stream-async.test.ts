@@ -440,7 +440,7 @@ async function masterFile(codes: string[]): Promise<Buffer> {
 const uploadMaster = async (api: Api, buf: Buffer): Promise<Record<string, any>> => {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-  const r = await t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  const r = await t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   expect(r.status).toBe(201);
   return r.body as Record<string, any>;
 };
