@@ -87,12 +87,16 @@ export function OpsReadinessCard({ ops }: { ops: Ops }) {
       className="xl:col-span-2 print:break-inside-avoid"
       aside={
         <span className="flex gap-3">
-          <Link to="/registers/gecol" className="text-sm text-accent underline">
-            {t("dash.ops.open_gecol")}
-          </Link>
-          <Link to="/registers/hlc" className="text-sm text-accent underline">
-            {t("dash.ops.open_hlc")}
-          </Link>
+          {g.gecol.available && (
+            <Link to="/registers/gecol" className="text-sm text-accent underline">
+              {t("dash.ops.open_gecol")}
+            </Link>
+          )}
+          {g.hlc.available && (
+            <Link to="/registers/hlc" className="text-sm text-accent underline">
+              {t("dash.ops.open_hlc")}
+            </Link>
+          )}
         </span>
       }
     >
