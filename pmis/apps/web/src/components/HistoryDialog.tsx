@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { HistoryEntry } from '@/api/history';
 import { FormDialog } from '@/components/FormDialog';
+import { LoadingSkeleton } from '@/components/States';
 import { fmtDateTime } from '@/lib/time';
 import i18n from 'i18next';
 
@@ -14,7 +15,7 @@ export function HistoryDialog({ title, testid, entries, loading, onClose, onRest
   const { t } = useTranslation();
   return (
     <FormDialog open wide withReason={false} title={title} testid={testid} onClose={onClose} onSubmit={onClose} submitLabel={t('common.close')}>
-      {loading && <p className="text-mute">{t('common.loading')}</p>}
+      {loading && <LoadingSkeleton rows={3} />}
       {entries && !entries.length && <p className="text-mute" data-testid={`${testid}-empty`}>{t('history.empty')}</p>}
       <ul className="max-h-[60vh] space-y-2 overflow-auto">
         {(entries ?? []).map((e) => (
