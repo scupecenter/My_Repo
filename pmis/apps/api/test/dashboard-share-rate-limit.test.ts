@@ -75,7 +75,8 @@ describe('dashboard share resolve limits (9509)', () => {
     expect((await api.call('get', `/dashboard/shared/${a.token}`)).status).toBe(200);
     expect((await api.call('get', `/dashboard/shared/${b.token}`)).status).toBe(200);
     expect((await api.call('get', `/dashboard/shared/${a.token}`)).status).toBe(429);
-    await db.query(`DELETE FROM rate_limit_events WHERE key LIKE 'dash_share_ip:%'`);
+    // both buckets start empty: the per-link limit of 1 must count only the opens made from here
+    await db.query(`DELETE FROM rate_limit_events WHERE key LIKE 'dash_share_%'`);
     set({ [TOKEN]: 1, [IP]: 1000 });
     expect((await api.call('get', `/dashboard/shared/${a.token}`)).status).toBe(200);
     expect((await api.call('get', `/dashboard/shared/${a.token}`)).status).toBe(429);
@@ -96,7 +97,11 @@ describe('dashboard share resolve limits (9509)', () => {
     for (let i = 0; i < 3; i++) expect((await api.call('get', `/dashboard/shared/${l.token}`)).status).toBe(200);
     expect(await audits(l.id, 'dashboard_share_opened')).toBe(1);
     expect((await db.query(`SELECT open_count FROM dashboard_share_links WHERE id = $1`, [l.id])).rows[0].open_count).toBe(3);
+    // audit_log is append-only (trigger): the set-up ages the rows with the trigger off for this transaction only
+    await db.query('BEGIN');
+    await db.query("SET LOCAL session_replication_role = replica");
     await db.query(`UPDATE audit_log SET at = now() - interval '6 minutes' WHERE entity_id = $1 AND action = 'dashboard_share_opened'`, [l.id]);
+    await db.query('COMMIT');
     expect((await api.call('get', `/dashboard/shared/${l.token}`)).status).toBe(200);
     expect(await audits(l.id, 'dashboard_share_opened')).toBe(2);
   });
