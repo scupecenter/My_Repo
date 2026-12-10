@@ -10,7 +10,7 @@ Head: `feat/wh10-pick-list-restacked`; base: `feat/wh10-store-stock`.
 4. 1dfe3478f7 test(item10): API DB test for bins and top level (runs in CI)
 5. 37bccb870f feat(warehouse): read-only pick list of a delivery document (WH-10, contract 0.15.1595)
 6. ae747d6f5b fix: regenerate schema.d.ts and repair union-merge damage
-7. 5fe578768a chore(contract): bump claim 0.15.1491->0.15.4973 (5L) (contract number collision, F5)
+7. 5fe578768a chore(contract): bump claim 0.15.1491->0.15.9765 (5L) (contract number collision, F5)
 8. f3f894c68a Migration 1491 warehouse_item_bins: same bytes as the first PR that carries it; db/sql mirror identical
 9. 7a6d5e8601 5104_wh_lots_radar_reset: radar with the 1450 options plus lots, and the reset-plan row for wh_movement_lots (same bytes as the other warehouse stacks)
 10. f9b82363f0 fix(web): no Date.now during render in StockLots; type test capture
