@@ -1,2 +1,3 @@
-Four SQL mirrors renamed to match their migration folders exactly: 107_dashboard_settings -> 108_f20_dashboard_settings, 545_name_ar -> 546_name_ar_backfill, 1092_party_type_map -> 1092_party_type_map_settings, 1093_scope_flags -> 1093_scope_flags_settings. Content byte-identical.
-Also renamed here: 560_dashboard_share_links -> 561_dashboard_share_links (migration 0561) and 775_prefill_from_last -> 776_prefill_from_last (migration 0776). The 776 mirror is made equal to the unchanged migration 0776; no migration file is edited.
+Records the missing Version bullet 0.15.9675 for the prefill-from-last feature (B3; migration 0776, mirror `db/sql/775_prefill_from_last.sql`, main's name): `register_fields.prefill_from_last`, seeded on the team columns, fills a flagged column of a NEW record from the site's latest record. No file is renamed and no migration is edited.
+
+History: this branch first carried six mirror renames (107 -> 108_f20, 545 -> 546, 560 -> 561, 775 -> 776, 1092 and 1093 -> *_settings) and the matching bullet edits; they were dropped by ruling because main's mirrors are immutable.
