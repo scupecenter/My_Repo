@@ -384,184 +384,168 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
-    controllers: [
-      ...BI_CONTROLLERS,
-      CustomWidgetsController, // 0.15.594 (own line)
-      MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
+    controllers: [      ...BI_CONTROLLERS,
+      CustomWidgetsController, // 0.15.594 (own line),
+      MailboxController, // 2200 (0.15.75, M5): the Mail section (own line),
       CustomRegistersController,
       IntakeFormsController,
       PublicIntakeController,
-      WarehouseLotsController, // 3822 (own line)
-      FileLimitsController, // 0.15.2771 (own line)
-      MeetingCarryController, // 0.15.6021 (own line)
-      InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
+      WarehouseLotsController, // 3822 (own line),
+      FileLimitsController, // 0.15.2771 (own line),
+      MeetingCarryController, // 0.15.6021 (own line),
+      InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id},
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
 TrainingModeController, CapacityController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, RecordLocksController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, StartChecklistController, OpsLimitsController, GuestAccessController, ApiTokensController, AccessTransparencyController, JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
-OpsLimitsController, 
-StartChecklistController,
-      JobRegistryController, LinkFillsController,
-      WeeklyDraftController, 
-LinkTriggersController, 
-GuestAccessController,
-      CapacityController,
-      PartialCreditController, // 0.15.269 progress standards
-      EmailInController, // email-in (own line)
-      SigninBlockController, // sign-in block (own line)
-      DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
-      IssuesTrendController, // 0.15.869 (own line)
-      TaskChecklistController, // 0.15.887 (own line)
-      TimeController, // 0.15.1452 (own line)
-      WarehouseStockCardController, // 0.15.593 (own line)
-      OnAirBoardController, // 0.15.896 (own line)
-      MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
-      MediaGeoController, // 0.15.539 (own line)
-      DataQualityController, // 0.15.538
-      SnapshotWeekdayController, // 0.15.430 (own line)
-      DashboardTabActivitiesController, // 0.15.1220 (own line)
-      DashboardSiteComplexityController, // 0.15.4682 (own line)
-      StageTimesController, // 0.15.482 (own line)
-      KnowledgeController, // 0.15.8603 (own line)
-      ProgressRagController, // 0.15.432 (own line)
-      ChangeLogController, // 0.15.433 (own line)
-      OutboundController, // 0.15.475 (own line)
-      InboundAdminController, // 0.15.4084 (own line)
-      InboundReceiveController, // 0.15.4084 (own line)
-      MarketplaceRequestsController, // 0.15.5073 (own line)
-      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
-      ForecastMethodController, // 0.15.474 (own line)
-      CurveSourceController, // 0.15.1190 (own line)
+      PartialCreditController, // 0.15.269 progress standards,
+      EmailInController, // email-in (own line),
+      SigninBlockController, // sign-in block (own line),
+      DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary),
+      IssuesTrendController, // 0.15.869 (own line),
+      TaskChecklistController, // 0.15.887 (own line),
+      TimeController, // 0.15.1452 (own line),
+      WarehouseStockCardController, // 0.15.593 (own line),
+      OnAirBoardController, // 0.15.896 (own line),
+      MediaController, // 0.15.292 (own line: the long lines above conflict on every merge),
+      MediaGeoController, // 0.15.539 (own line),
+      DataQualityController, // 0.15.538,
+      SnapshotWeekdayController, // 0.15.430 (own line),
+      DashboardTabActivitiesController, // 0.15.1220 (own line),
+      DashboardSiteComplexityController, // 0.15.4682 (own line),
+      StageTimesController, // 0.15.482 (own line),
+      KnowledgeController, // 0.15.8603 (own line),
+      ProgressRagController, // 0.15.432 (own line),
+      ChangeLogController, // 0.15.433 (own line),
+      OutboundController, // 0.15.475 (own line),
+      InboundAdminController, // 0.15.4084 (own line),
+      InboundReceiveController, // 0.15.4084 (own line),
+      MarketplaceRequestsController, // 0.15.5073 (own line),
+      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line),
+      ForecastMethodController, // 0.15.474 (own line),
+      CurveSourceController, // 0.15.1190 (own line),
       DashboardFlowController, DashboardFlowSettingsController,
-      ProgressCurveController, // 0.15.1190 (own line)
-      ForecastWindowController, // 0.15.431 (own line)
-      WarrantyDefaultMonthsController, // 0.15.1366 (own line)
-      FieldFormsController, // 0.15.1496
-      SystemValuesController, // 0.15.2785 (own line)
-      ScopedSettingsController, // 0.15.9152 (own line)
-      WeatherController, // 0.15.2770 (own line)
-      SchedulesController, // 0.15.2772 (own line)
-      PasskeySettingController, PasskeyController, // S4
-      SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
+      ProgressCurveController, // 0.15.1190 (own line),
+      ForecastWindowController, // 0.15.431 (own line),
+      WarrantyDefaultMonthsController, // 0.15.1366 (own line),
+      FieldFormsController, // 0.15.1496,
+      SystemValuesController, // 0.15.2785 (own line),
+      ScopedSettingsController, // 0.15.9152 (own line),
+      WeatherController, // 0.15.2770 (own line),
+      SchedulesController, // 0.15.2772 (own line),
+      PasskeySettingController, PasskeyController, // S4,
+      SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access),
       TemplateNoticeSettingsController,
-      CspReportController, // SEC-3
+      CspReportController, // SEC-3,
       DuplicateRowsSettingsController,
-      ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
+      ScenarioSettingsController, SiteApplicabilityController, // P1 (0052),
       MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
       CompanyScoreController,
-      AdvancedOpsController, // 9120 GAP2-06..09
+      AdvancedOpsController, // 9120 GAP2-06..09,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
-      LabelsController, // 0.15.620 (personal labels)
-      RecordTemplatesController, // 0.15.621 (personal record templates)
-      WikiController, // 0.15.4250 (FT-08 wiki)
-      WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
-      SearchController, SiteMergeController, // 0.15.17 (F4)
-      ExportsController, // 0.15.34: Master-format export
-      AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
-      DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
-      StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
-      DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
-      LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
-      DataHubController, // 0.15.311 (0400): Data hub landing page
-      FinanceHubController, // 0.15.361 (0406): Finance hub landing page
-      FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
+      LabelsController, // 0.15.620 (personal labels),
+      RecordTemplatesController, // 0.15.621 (personal record templates),
+      WikiController, // 0.15.4250 (FT-08 wiki),
+      WikiSettingsController, // 0.15.8066 (FT-08 wiki settings),
+      SearchController, SiteMergeController, // 0.15.17 (F4),
+      ExportsController, // 0.15.34: Master-format export,
+      AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b),
+      DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7),
+      StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit,
+      DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins,
+      LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive,
+      DataHubController, // 0.15.311 (0400): Data hub landing page,
+      FinanceHubController, // 0.15.361 (0406): Finance hub landing page,
+      FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking,
     ],
-    providers: [
-      ...BI_PROVIDERS,
-      CustomWidgetsService, // 0.15.594 (own line)
-      MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
-      WarehouseLotsService, // 3822 (own line)
+    providers: [      ...BI_PROVIDERS,
+      CustomWidgetsService, // 0.15.594 (own line),
+      MailboxService, // 2200 (0.15.75, M5): the Mail section (own line),
+      WarehouseLotsService, // 3822 (own line),
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
-      InvitationsService, // 0091
+      InvitationsService, // 0091,
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
 TrainingModeService, CapacityService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, RecordLocksService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, HealthChecks, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, StartChecklistService, OpsLimitsService, GuestAccessService, ApiTokensService, AccessTransparencyService, SecurityPagesService, JobRegistryService, LinkFillsService, WeeklyDraftService, LinkTriggersService,
-OpsLimitsService, 
-StartChecklistService,
-      JobRegistryService, LinkFillsService,
-      WeeklyDraftService, 
-LinkTriggersService, 
-GuestAccessService,
-      CapacityService, HealthChecks,
-      PartialCreditService, // 0.15.269 progress standards
-      EmailInService, // email-in (own line)
-      SigninBlockService, // sign-in block (own line)
-      TaskChecklistService, // 0.15.887 (own line)
-      TimeService, // 0.15.1452 (own line)
-      MediaExportService, // media export (own line)
-      DashboardFinanceService, // 0.15.206 (own line)
-      MediaService, // 0.15.292
-      GeoService, // 0.15.539 (own line)
-      DataQualityService, // 0.15.538
-      SnapshotWeekdayService, // 0.15.430 (own line)
-      DashboardTabActivitiesService, // 0.15.1220 (own line)
-      DashboardSiteComplexityService, // 0.15.4682 (own line)
-      StageTimesService, // 0.15.482 (own line)
-      KnowledgeService, // 0.15.8603 (own line)
-      ProgressRagService, // 0.15.432 (own line)
-      ChangeLogService, // 0.15.433 (own line)
-      OutboundService, // 0.15.475 (own line)
-      InboundService, // 0.15.4084 (own line)
-      MarketplaceRequestsService, // 0.15.5073 (own line)
-      ExternalIntegrationsService, // 4296 (own line)
-      ForecastMethodService, // 0.15.474 (own line)
-      CurveSourceService, // 0.15.1190 (own line)
+      PartialCreditService, // 0.15.269 progress standards,
+      EmailInService, // email-in (own line),
+      SigninBlockService, // sign-in block (own line),
+      TaskChecklistService, // 0.15.887 (own line),
+      TimeService, // 0.15.1452 (own line),
+      MediaExportService, // media export (own line),
+      DashboardFinanceService, // 0.15.206 (own line),
+      MediaService, // 0.15.292,
+      GeoService, // 0.15.539 (own line),
+      DataQualityService, // 0.15.538,
+      SnapshotWeekdayService, // 0.15.430 (own line),
+      DashboardTabActivitiesService, // 0.15.1220 (own line),
+      DashboardSiteComplexityService, // 0.15.4682 (own line),
+      StageTimesService, // 0.15.482 (own line),
+      KnowledgeService, // 0.15.8603 (own line),
+      ProgressRagService, // 0.15.432 (own line),
+      ChangeLogService, // 0.15.433 (own line),
+      OutboundService, // 0.15.475 (own line),
+      InboundService, // 0.15.4084 (own line),
+      MarketplaceRequestsService, // 0.15.5073 (own line),
+      ExternalIntegrationsService, // 4296 (own line),
+      ForecastMethodService, // 0.15.474 (own line),
+      CurveSourceService, // 0.15.1190 (own line),
       DashboardFlowService,
-      ProgressCurveService, // 0.15.1190 (own line)
-      ForecastWindowService, // 0.15.431 (own line)
-      WarrantyDefaultMonthsService, // 0.15.1366 (own line)
-      FieldFormsService, // 0.15.1496
-      SystemValuesService, // 0.15.2785 (own line)
-      ScopedSettingsService, // 0.15.9152 (own line)
-      WeatherService, // 0.15.2770 (own line)
-      SchedulesService, // 0.15.2772 (own line)
-      FileLimitsService, // 0.15.2771 (own line)
-      MeetingCarryService, // 0.15.6021 (own line)
-      PasskeyService, // S4
+      ProgressCurveService, // 0.15.1190 (own line),
+      ForecastWindowService, // 0.15.431 (own line),
+      WarrantyDefaultMonthsService, // 0.15.1366 (own line),
+      FieldFormsService, // 0.15.1496,
+      SystemValuesService, // 0.15.2785 (own line),
+      ScopedSettingsService, // 0.15.9152 (own line),
+      WeatherService, // 0.15.2770 (own line),
+      SchedulesService, // 0.15.2772 (own line),
+      FileLimitsService, // 0.15.2771 (own line),
+      MeetingCarryService, // 0.15.6021 (own line),
+      PasskeyService, // S4,
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
-      ScenarioService, // P1 (0052)
+      ScenarioService, // P1 (0052),
       ListCataloguesService,
-      // P8 mails (MailPort) go through P9's mail outbox
+      // P8 mails (MailPort) go through P9's mail outbox,
       { provide: MailPort, useClass: OutboxMail },
       MasterImportService, MappingService,
       ContractorsService,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
       CompanyScoreService,
-      AdvancedOpsService, // 9120 GAP2-06..09
+      AdvancedOpsService, // 9120 GAP2-06..09,
       SavedViewsService, FilterCatalogService,
-      LabelsService, // 0.15.620
-      RecordTemplatesService, // 0.15.621
-      WikiService, // 0.15.4250
-      SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
-      AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
-      DailyPlanService, // 0.15.67 (migration 0149)
-      StaffRegistryService, // 0.15.56 (0142)
-      DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146)
-      LibraryMenuService, // 0.15.70 (0151, W5)
-      DataHubService, // 0.15.311 (0400)
-      FinanceHubService, // 0.15.361 (0406)
-      FinanceControlsService, // 0.15.1065 (GR-7)
-      FinanceBudgetService, // 0.15.673 (0673)
-      DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
+      LabelsService, // 0.15.620,
+      RecordTemplatesService, // 0.15.621,
+      WikiService, // 0.15.4250,
+      SearchService, // 0.15.17 (F4),
+      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34,
+      AbsencesService, ReassignmentService, // 0.15.54 (migration 0140),
+      DailyPlanService, // 0.15.67 (migration 0149),
+      StaffRegistryService, // 0.15.56 (0142),
+      DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146),
+      LibraryMenuService, // 0.15.70 (0151, W5),
+      DataHubService, // 0.15.311 (0400),
+      FinanceHubService, // 0.15.361 (0406),
+      FinanceControlsService, // 0.15.1065 (GR-7),
+      FinanceBudgetService, // 0.15.673 (0673),
+      DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed),
       { provide: APP_GUARD, useClass: SessionGuard },
-      { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
+      { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
-      { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
+      { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction,
       { provide: APP_FILTER, useClass: ProblemFilter },
     ],
   })
