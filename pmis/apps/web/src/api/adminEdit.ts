@@ -34,3 +34,12 @@ export function useRevertOverride(siteId: string, taskId?: string) {
     onSettled: () => settle(qc, siteId, taskId),
   });
 }
+
+/** Migration 1148: add the next task of a repeatable task type on the site (reason and step-up like any admin write). */
+export function useAddTaskInstance(siteId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ task_id: string }, ApiError, { task_def_id: string; reason: string }>({
+    mutationFn: (b) => api.post('/workflow/task-instances', { body: { site_id: siteId, ...b } }),
+    onSettled: () => settle(qc, siteId),
+  });
+}
