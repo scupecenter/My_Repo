@@ -19574,6 +19574,12 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
+        /** @description 0.15.1103 (migration 1103). Bulk approve, a count preview before bulk void and select all matching records: one switch per key. */
+        UiBulkEntry: {
+            approve_selected: boolean;
+            preview_counts: boolean;
+            select_matching: boolean;
+        };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
             /** @enum {string} */
