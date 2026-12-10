@@ -740,6 +740,9 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
   revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
 /** Migration 1701: the BI feed (off by default). The setting is System-Admin-only; only a named owner may list the datasets while the feed is on. Kept in db().cfg so resetDb clears it. */
 interface BiCfg { enabled: boolean; row_cap: number; owner_ids: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+interface BiOdataCfg { datasets: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+const BIO = (): BiOdataCfg => { const c = C() as ReturnType<typeof C> & { biOdata?: BiOdataCfg }; return (c.biOdata ??= { datasets: [], version: 1, updated_at: null, updated_by: null }); };
+const biOdataView = () => ({ ...BIO(), can_edit: isAdmin() });
 const BI = (): BiCfg => { const c = C() as ReturnType<typeof C> & { biFeed?: BiCfg }; return (c.biFeed ??= { enabled: false, row_cap: 1000, owner_ids: [], version: 1, updated_at: null, updated_by: null }); };
 const BI_DATASETS = [
   { key: 'reports.weekly_status', group: 'reports', title_en: 'Weekly status', title_ar: 'الحالة الأسبوعية' },
@@ -892,6 +895,24 @@ export const settingsHandlers = [
     Object.assign(BI(), { enabled: b.enabled, row_cap: b.row_cap, owner_ids: b.owner_ids, version: BI().version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
     const j = biView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ migration 9789: the per-dataset OData allowlist of the BI feed (ERP-SET-Odata-001)
+  http.get(`${B}/settings/bi-odata`, () => { const g = needAdmin(); if (g) return g; const j = biOdataView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/bi-odata`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ datasets?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['datasets', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (!Array.isArray(b.datasets) || b.datasets.length > 200 || !b.datasets.every((x) => typeof x === 'string' && (x as string).trim() !== '' && (x as string).length <= 100) || new Set(b.datasets as string[]).size !== (b.datasets as string[]).length) errs.push({ path: '/datasets', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, BIO().version); if (p) return p;
+    const v = viewer()!;
+    Object.assign(BIO(), { datasets: b.datasets, version: BIO().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
+    const j = biOdataView();
     return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/bi/datasets`, () => {

@@ -2,7 +2,7 @@ import { Database } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { useBiDatasets, useBiFeedSetting, useSetBiFeedSetting } from '@/api/settings';
+import { useBiDatasets, useBiFeedSetting, useBiOdataSetting, useSetBiFeedSetting, useSetBiOdataSetting } from '@/api/settings';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -24,15 +24,23 @@ export function BiFeed() {
   const setting = useBiFeedSetting();
   const set = useSetBiFeedSetting();
   const ds = useBiDatasets(setting.data?.enabled ?? false);
+  const odata = useBiOdataSetting();
+  const setOdata = useSetBiOdataSetting();
   const [draft, setDraft] = useState<{ enabled: boolean; row_cap: number; owners: UserPickerItem[] } | null>(null);
   const [confirm, setConfirm] = useState(false);
-  if (!setting.data) return <QueryFallback queries={[setting]} testid="bi-loading" />;
+  const [odataDraft, setOdataDraft] = useState<string | null>(null);
+  const [odataConfirm, setOdataConfirm] = useState(false);
+  if (!setting.data || !odata.data) return <QueryFallback queries={[setting, odata]} testid="bi-loading" />;
   const cur = setting.data;
   const v = draft ?? { enabled: cur.enabled, row_cap: cur.row_cap, owners: cur.owners.map((o) => ({ id: o.id, display_name: o.display_name, employee_id: o.employee_id })) };
   const sameOwners = (a: string[], b: string[]) => [...a].sort().join(',') === [...b].sort().join(',');
   const dirty = v.enabled !== cur.enabled || v.row_cap !== cur.row_cap || !sameOwners(v.owners.map((o) => o.id), cur.owner_ids);
   const valid = Number.isInteger(v.row_cap) && v.row_cap >= 100 && v.row_cap <= 5000 && v.owners.length <= 20;
   const body = (reason: string) => ({ version: cur.version, enabled: v.enabled, row_cap: v.row_cap, owner_ids: v.owners.map((o) => o.id), reason });
+  const oItems = (odataDraft ?? odata.data.datasets.join('\n')).split('\n').map((x) => x.trim()).filter((x) => x.length > 0);
+  const oDirty = !sameOwners(oItems, odata.data.datasets);
+  const oValid = oItems.length <= 200 && new Set(oItems).size === oItems.length && oItems.every((x) => x.length <= 100);
+  const oBody = (reason: string) => ({ version: odata.data.version, datasets: oItems, reason });
 
   return (
     <section className="card space-y-5 p-4" data-testid="page-bi-feed">
@@ -77,6 +85,15 @@ export function BiFeed() {
         )}
       </div>
 
+      <div className="space-y-2 border-t border-line pt-4" data-testid="bi-odata">
+        <h3 className="font-semibold">{t('bifeed.odata')}</h3>
+        <p className="text-sm text-mute">{t('bifeed.odata_note')}</p>
+        <textarea className="input mono min-h-28 w-full" dir="ltr" data-testid="bi-odata-items" value={odataDraft ?? odata.data.datasets.join('\n')}
+          placeholder={t('bifeed.odata_placeholder')} onChange={(e) => setOdataDraft(e.target.value)} />
+        <p className="text-xs text-mute">{t('bifeed.odata_items')}</p>
+        <button className="btn btn-accent" data-testid="bi-odata-save" disabled={!oDirty || !oValid || !odata.data.can_edit} onClick={() => setOdataConfirm(true)}>{t('bifeed.odata_save')}</button>
+      </div>
+
       <div className="space-y-2 border-t border-line pt-4">
         <h3 className="font-semibold">{t('bifeed.guide')}</h3>
         <p className="text-sm text-mute" data-testid="bi-guide-common">{t('bifeed.guide_common', { base: API_BASE })}</p>
@@ -89,6 +106,12 @@ export function BiFeed() {
       </div>
 
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {odataConfirm && (
+        <FormDialog open onClose={() => setOdataConfirm(false)} testid="bi-odata-dialog" title={t('bifeed.odata')} busy={setOdata.isPending} error={setOdata.isError ? errText(setOdata.error as never, t) : null}
+          onSubmit={(reason) => setOdata.mutate(oBody(reason), { onSuccess: () => { toast(t('settings.audited')); setOdataConfirm(false); setOdataDraft(null); } })}>
+          <p className="text-sm text-mute">{t('bifeed.odata_confirm', { count: oItems.length })}</p>
+        </FormDialog>
+      )}
       {confirm && (
         <FormDialog open onClose={() => setConfirm(false)} testid="bi-dialog" title={t('bifeed.title')} busy={set.isPending} error={set.isError ? errText(set.error as never, t) : null}
           onSubmit={(reason) => set.mutate(body(reason), { onSuccess: () => { toast(t('settings.audited')); setConfirm(false); setDraft(null); } })}>
