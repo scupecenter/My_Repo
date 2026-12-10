@@ -2,16 +2,17 @@ import { Archive, ArchiveRestore, ArrowLeft, BellOff, Forward, Hash, Link2, LogO
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  type MessageExtras,
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras,
 } from '@/api/msg';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
-import type { MessageItem, MessageLink, MessageLinkInput, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
+import { usePicker } from '@/api/admin';
+import type { MessageItem, MessageLink, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
@@ -357,7 +358,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   const canReact = !m.deleted && reactFx.data?.enabled === true;
   const err = edit.isError ? edit.error : del.isError ? del.error : null;
   return (
-    <article data-testid={testid} className="card p-3">
+    <article data-testid={testid} data-mid={m.id} className="card p-3">
       <header className="mb-1 flex flex-wrap items-center gap-2 text-sm">
         <PersonTag name={m.author.display_name} employeeId={m.author.employee_id} />
         <span className="text-xs text-mute">{fmtDateTime(m.created_at, i18n.language)}</span>
@@ -539,6 +540,8 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
 
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const focus = params.get('focus');
   const me = useMe(true);
   const nav = useNavigate();
   const contacts = useMessageContacts();
@@ -555,6 +558,11 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
   useEffect(() => { if (loaded) markRead(loaded); }, [loaded, markRead]);
+  useEffect(() => {
+    if (!focus || !q.data) return;
+    const el = document.querySelector(`[data-mid="${focus}"]`);
+    if (el) { el.scrollIntoView?.({ block: 'center' }); el.classList.add('ring-2', 'ring-accent'); }
+  }, [focus, q.data]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
   const th: MessageThread | undefined = q.data;
   if (!th) return <p className="p-6 text-mute">{t('common.loading')}</p>;
@@ -594,6 +602,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
+      <SearchBox fixedThread={id} />
       {th.kind === 'channel' && <ChannelBar th={th} meId={author.id} />}
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
       {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
@@ -700,30 +709,121 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** M1: comms search over my threads. */
-function SearchBox() {
+/** Highlight the hit line with the door's match ranges (offsets into the raw body, 8068). */
+function SearchSnippet({ body, ranges }: { body: string; ranges: [number, number][] }) {
+  if (!ranges.length) return <>{body}</>;
+  const parts: React.ReactNode[] = [];
+  let pos = 0;
+  ranges.forEach(([a, b], i) => {
+    if (a > pos) parts.push(body.slice(pos, a));
+    parts.push(<mark key={i} data-testid="msg-hit-mark">{body.slice(a, b)}</mark>);
+    pos = b;
+  });
+  if (pos < body.length) parts.push(body.slice(pos));
+  return <>{parts}</>;
+}
+
+/** Connect chat search (8068): one box over all my threads, or scoped to one thread. Exact first, the fuzzy pass marked; keyset paging; hidden while the feature is off. */
+function SearchBox({ fixedThread }: { fixedThread?: string }) {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
+  const feat = useConnectSearchFeatures();
   const [q, setQ] = useState('');
-  const hits = useMessageSearch(q);
-  const items = hits.data?.items ?? [];
+  const [has, setHas] = useState<'' | 'attachment' | 'link' | 'voice'>('');
+  const [fromQ, setFromQ] = useState('');
+  const [from, setFrom] = useState<UserPickerItem | null>(null);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(0);
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const minLen = feat.data?.min_query_length ?? 2;
+  const filters: ConnectSearchFilters = {
+    ...(fixedThread ? { thread_id: fixedThread } : {}),
+    ...(has ? { has } : {}),
+    ...(from ? { from_user_id: from.id } : {}),
+    ...(dateFrom ? { date_from: dateFrom } : {}),
+    ...(dateTo ? { date_to: dateTo } : {}),
+  };
+  const hits = useMessageSearch(q, filters, minLen, cursors[page] ?? null);
+  const items = hits.data?.hits ?? [];
+  const picker = usePicker(fromQ);
+  const searching = q.trim().length >= minLen;
+  // Reset the paging whenever the query or a filter changes (derived-state reset during render, no effect).
+  const sig = JSON.stringify([q, has, from?.id, dateFrom, dateTo]);
+  const [prevSig, setPrevSig] = useState(sig);
+  if (sig !== prevSig) { setPrevSig(sig); setPage(0); setCursors([null]); setActive(-1); }
+  useEffect(() => {
+    if (fixedThread) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key === '/' && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && !el.isContentEditable) { e.preventDefault(); inputRef.current?.focus(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fixedThread]);
+  if (feat.data?.enabled !== true) return null;
+  const jump = (h: MessageSearchHit) => { setOpen(false); setQ(''); nav(`/connect/chat/${h.thread_id}?focus=${h.message_id}`); };
   return (
-    <div className="relative" data-testid="msg-search">
-      <input className="input" data-testid="msg-search-input" placeholder={t('messages.search_placeholder')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('messages.search_placeholder')} />
-      {q.trim().length >= 2 && (
-        <ul className="card absolute z-10 mt-1 max-h-72 w-full overflow-y-auto" data-testid="msg-search-results">
-          {hits.isSuccess && items.length === 0 && <li className="p-3 text-sm text-mute" data-testid="msg-search-empty">{t('messages.search_empty')}</li>}
-          {items.map((h) => (
-            <li key={h.message_id}>
-              <button type="button" className="block w-full border-b border-line p-2 text-start hover:bg-hover" data-testid={`msg-hit-${h.message_id}`}
-                onClick={() => { setQ(''); nav(`/connect/chat/${h.thread_id}`); }}>
-                <span className="block truncate text-sm font-semibold" dir="auto">{h.subject}</span>
-                <span className="block truncate text-xs text-mute" dir="auto">{h.snippet}</span>
-                <span className="text-xs text-mute">{h.author.display_name} · {fmtDateTime(h.created_at, i18n.language)}</span>
-              </button>
-            </li>
+    <div className="relative" data-testid={fixedThread ? 'msg-search-thread' : 'msg-search'}>
+      <input ref={inputRef} className="input" data-testid="msg-search-input" placeholder={t(fixedThread ? 'messages.search_thread_placeholder' : 'messages.search_placeholder')} value={q}
+        aria-label={t(fixedThread ? 'messages.search_thread_placeholder' : 'messages.search_placeholder')}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, -1)); }
+          else if (e.key === 'Enter' && active >= 0 && items[active]) jump(items[active]);
+          else if (e.key === 'Escape') { setOpen(false); inputRef.current?.blur(); }
+        }} />
+      {searching && (
+        <div className="flex flex-wrap items-center gap-1 pt-1" data-testid="msg-search-filters">
+          {!fixedThread && (['', 'attachment', 'link', 'voice'] as const).map((v) => (
+            <button key={v || 'any'} type="button" className={`chip ${has === v ? 'bg-openBg text-openInk' : 'bg-card2 text-mute'}`} data-testid={v ? `msg-filter-has-${v}` : 'msg-filter-has-any'} onClick={() => setHas(v)}>{v ? t(`messages.search_has_${v}`) : t('messages.search_has')}</button>
           ))}
-        </ul>
+          <span className="relative">
+            <input className="input w-40 px-2 py-0.5 text-xs" data-testid="msg-filter-from" placeholder={t('messages.search_from_placeholder')} value={from ? from.display_name : fromQ}
+              onChange={(e) => { setFrom(null); setFromQ(e.target.value); }} aria-label={t('messages.search_from')} />
+            {!from && fromQ.trim().length >= 2 && (picker.data ?? []).length > 0 && (
+              <ul className="card absolute z-20 mt-1 max-h-40 w-56 overflow-y-auto" data-testid="msg-filter-from-results">
+                {(picker.data ?? []).slice(0, 8).map((u) => (
+                  <li key={u.id}><button type="button" className="block w-full p-1.5 text-start text-xs hover:bg-hover" data-testid={`msg-filter-from-${u.id}`} onClick={() => { setFrom(u); setFromQ(''); }}>{u.display_name}{u.employee_id ? ` · ${u.employee_id}` : ''}</button></li>
+                ))}
+              </ul>
+            )}
+          </span>
+          <input type="date" className="input w-32 px-2 py-0.5 text-xs" data-testid="msg-filter-date-from" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label={t('messages.search_from_date')} />
+          <input type="date" className="input w-32 px-2 py-0.5 text-xs" data-testid="msg-filter-date-to" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label={t('messages.search_to_date')} />
+        </div>
+      )}
+      {searching && open && (
+        <div className="card absolute z-10 mt-1 max-h-96 w-full overflow-y-auto" data-testid="msg-search-results" role="listbox">
+          {hits.data?.fuzzy === true && <p className="border-b border-line p-2 text-xs text-mute" data-testid="msg-search-fuzzy-note">{t('messages.search_fuzzy')}</p>}
+          {hits.isPending && <p className="p-3 text-sm text-mute" data-testid="msg-search-loading">{t('messages.search_loading')}</p>}
+          {hits.isError && <p role="alert" className="p-3 text-sm text-lateInk" data-testid="msg-search-error">{errText(hits.error, t)}</p>}
+          {hits.isSuccess && items.length === 0 && <p className="p-3 text-sm text-mute" data-testid="msg-search-empty">{t('messages.search_empty')}</p>}
+          {items.map((h, i) => (
+            <button key={h.message_id} type="button" role="option" aria-selected={i === active} tabIndex={i === active ? 0 : -1}
+              className={`block w-full border-b border-line p-2 text-start hover:bg-hover ${i === active ? 'bg-hover' : ''}`} data-testid={`msg-hit-${h.message_id}`}
+              onClick={() => jump(h)} onMouseEnter={() => setActive(i)}>
+              <span className="flex items-baseline gap-2">
+                <span className="text-sm font-semibold" dir="auto">{h.author.display_name}</span>
+                <span className="truncate text-xs text-mute" dir="auto">{h.thread_subject}</span>
+                <span className="ms-auto text-xs text-mute">{fmtDateTime(h.created_at, i18n.language)}</span>
+              </span>
+              <span className="block truncate text-sm" dir="auto"><SearchSnippet body={h.body} ranges={h.ranges} /></span>
+              {h.fuzzy && <span className="chip bg-waitBg text-waitInk" data-testid={`msg-hit-fuzzy-${h.message_id}`}>{t('messages.search_fuzzy')}</span>}
+            </button>
+          ))}
+          {hits.isSuccess && (page > 0 || hits.data?.next_cursor) && (
+            <div className="flex gap-2 p-2">
+              {page > 0 && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="msg-search-newer" onClick={() => setPage((n) => Math.max(0, n - 1))}>{t('messages.search_newer')}</button>}
+              {hits.data?.next_cursor && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="msg-search-older" onClick={() => { const nc = hits.data?.next_cursor; if (!nc) return; setCursors((c) => { const n = c.slice(0, page + 1); n[page + 1] = nc; return n; }); setPage((n) => n + 1); }}>{t('messages.search_older')}</button>}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

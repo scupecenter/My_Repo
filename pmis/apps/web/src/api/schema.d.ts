@@ -1194,10 +1194,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Comms search over the messages of my threads
-         * @description 0.15.8056. Row-level security keeps the result inside the caller's threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.
+         * Chat search over the messages of my threads (door-backed)
+         * @description 0.15.9863. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.
          */
         get: operations["searchMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/search/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chat search switch and paging options
+         * @description 0.15.9863. Any signed-in user reads it; while `enabled` is false the search boxes do not show.
+         */
+        get: operations["getConnectSearchFeatures"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1378,6 +1398,30 @@ export interface paths {
          * @description 0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setMessagingReactionsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chat search settings
+         * @description 0.15.9863. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectSearchSettings"];
+        /**
+         * Change the chat search settings
+         * @description 0.15.9863. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectSearchSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24185,6 +24229,23 @@ export interface components {
             mine: boolean;
             users: components["schemas"]["UserRef"][];
         };
+        /** @description 0.15.9863. The guarded setting `connect.features.search` (Settings > Connect > Search). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectSearch: {
+            enabled?: boolean;
+            /** @description The typo-tolerant trigram second pass. */
+            fuzzy?: boolean;
+            max_results?: number;
+            min_query_length?: number;
+            /** @description Whether the history of archived channels still matches for their members. */
+            search_archived_channels?: boolean;
+        };
+        ConnectSearchState: components["schemas"]["ConnectSearch"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
         MessagingReactions: {
             enabled?: boolean;
@@ -24356,16 +24417,28 @@ export interface components {
             status: "available" | "busy" | "away" | "dnd";
             message: string | null;
         };
+        /** @description 0.15.9863. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass. */
         MessageSearchHit: {
             /** Format: uuid */
             message_id: string;
             /** Format: uuid */
             thread_id: string;
-            subject: string;
-            snippet: string;
+            thread_subject: string | null;
+            author: components["schemas"]["UserRef"];
             /** Format: date-time */
             created_at: string;
-            author: components["schemas"]["UserRef"];
+            body: string;
+            ranges: number[][];
+            fuzzy: boolean;
+            has_attachment: boolean;
+            has_link: boolean;
+            has_voice: boolean;
+        };
+        /** @description 0.15.9863. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass. */
+        MessageSearchPage: {
+            hits: components["schemas"]["MessageSearchHit"][];
+            next_cursor: string | null;
+            fuzzy: boolean;
         };
         MessageThread: {
             /** Format: uuid */
@@ -37699,6 +37772,13 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                thread_id?: string;
+                from_user_id?: string;
+                date_from?: string;
+                date_to?: string;
+                has?: "attachment" | "link" | "voice";
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -37706,15 +37786,36 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Hits. */
+            /** @description A page of hits. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        items: components["schemas"]["MessageSearchHit"][];
-                    };
+                    "application/json": components["schemas"]["MessageSearchPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectSearchFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSearch"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -38013,6 +38114,61 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectSearchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force, with the row state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSearchState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectSearchSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectSearch"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSearchState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getMessagingFeaturesSettings: {

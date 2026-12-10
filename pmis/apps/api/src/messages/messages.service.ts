@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
+import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
 import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
@@ -54,6 +55,23 @@ const archiveSchema = z.object({ archived: z.boolean() }).strict();
 const prefsSchema = z.object({ muted: z.boolean(), muted_until: z.iso.datetime().nullable().optional() }).strict();
 const reactSchema = z.object({ emoji: z.string().trim().min(1).max(16) }).strict();
 // Settings > Messaging (8056): the whole closed shape, every key optional (the door merges with what is in force).
+/** The wire timestamp of a keyset cursor (common/cursor.ts TS_TEXT format). */
+const TS_TEXT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
+
+/** One chat-search hit of msg_search_json (8068). */
+interface SearchHitRow {
+  message_id: string;
+  thread_id: string;
+  thread_subject: string | null;
+  author: { id: string; display_name: string; employee_id: string | null };
+  created_at: string;
+  body: string;
+  fuzzy: boolean;
+  has_attachment: boolean;
+  has_link: boolean;
+  has_voice: boolean;
+}
+
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
   value: z.record(z.string(), z.unknown()),
@@ -89,7 +107,6 @@ export interface MessageThreadDto {
   replies: MessageItemDto[];
   last_read_at: Date | null;
 }
-export interface MessageSearchHitDto { message_id: string; thread_id: string; subject: string; snippet: string; created_at: Date; author: UserRef }
 export interface MessageThreadSummaryDto {
   id: string;
   kind: 'direct' | 'channel';
@@ -559,6 +576,79 @@ export class MessagesService {
     }
   }
 
+  /** Connect chat search (8068): the features read for the web boxes. */
+  async searchFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_search() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > Search (8068): the whole search shape with version, for admins. */
+  async connectSearchSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_search_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setConnectSearchSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_connect_search(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /**
+   * Chat search (8068): the door enforces the switch, participation, the filter keys and the keyset cursor. The highlight ranges
+   * are folded exactly like the query (search-text.ts, the 0099 folding), so the marked ranges are offsets into the raw body; a
+   * fuzzy hit can carry no ranges (the text only nearly matches) and the page is marked fuzzy instead.
+   */
+  async searchMessages(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
+    const known = ['q', 'limit', 'cursor', 'thread_id', 'from_user_id', 'date_from', 'date_to', 'has'];
+    for (const k of Object.keys(q)) {
+      if (!known.includes(k)) throw problems.validation([{ path: `/${k}`, code: 'unknown', message: `${k} is not a search parameter.` }]);
+    }
+    const text = oneParam(q, 'q') ?? '';
+    const limitRaw = oneParam(q, 'limit');
+    const limit = limitRaw === undefined ? null : parseLimit(limitRaw);
+    const parts = decodeCursor(oneParam(q, 'cursor'), 2);
+    let doorCursor: string | null = null;
+    if (parts) {
+      if (!TS_TEXT_RE.test(parts[0]!) || !uuidSchema.safeParse(parts[1]).success) throw problems.badRequest('The cursor is not valid.');
+      doorCursor = `${parts[0]}|${parts[1]}`;
+    }
+    const filters: Record<string, string> = {};
+    for (const k of ['thread_id', 'from_user_id', 'date_from', 'date_to', 'has'] as const) {
+      const v = oneParam(q, k);
+      if (v !== undefined) filters[k] = v;
+    }
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: { hits: SearchHitRow[]; next_cursor: string | null; fuzzy: boolean } }[]>(
+        Prisma.sql`SELECT msg_search_json(${text}::text, ${JSON.stringify(filters)}::jsonb, ${doorCursor}::text, ${limit}::int) AS r`);
+      const r = rows[0]!.r;
+      const hits = (r.hits ?? []).map((h) => ({ ...h, ranges: matchRanges(h.body, text) }));
+      let next: string | null = null;
+      if (r.next_cursor) {
+        const sep = r.next_cursor.lastIndexOf('|');
+        next = encodeCursor([r.next_cursor.slice(0, sep), r.next_cursor.slice(sep + 1)]);
+      }
+      return { hits, next_cursor: next, fuzzy: r.fuzzy === true };
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
   async forward(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(forwardSchema, raw);
     try {
@@ -578,22 +668,6 @@ export class MessagesService {
   }
 
   /** GET /messages/search?q=: comms search over the messages of my threads (RLS keeps it to them). */
-  async search(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: MessageSearchHitDto[] }> {
-    const text = String(q.q ?? '').trim();
-    if (text.length < 2) return { items: [] };
-    const rows = await this.db.tx.$queryRaw<{ mid: string; tid: string; subject: string; snippet: string; created_at: Date; aid: string; aname: string; aemp: string | null }[]>(Prisma.sql`
-      SELECT m.id::text AS mid, t.id::text AS tid, t.subject,
-        ts_headline('simple', m.body, plainto_tsquery('simple', ${text}), 'MaxWords=24, MinWords=8') AS snippet,
-        m.created_at, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
-      FROM messages m JOIN message_threads t ON t.id = m.thread_id JOIN users u ON u.id = m.author_id
-      WHERE m.deleted_at IS NULL
-        AND (to_tsvector('simple', t.subject || ' ' || m.body) @@ plainto_tsquery('simple', ${text})
-             OR m.body ILIKE ${'%' + text.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_') + '%'} ESCAPE '!'
-             OR t.subject ILIKE ${'%' + text.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_') + '%'} ESCAPE '!')
-      ORDER BY m.created_at DESC LIMIT 50`);
-    return { items: rows.map((r) => ({ message_id: r.mid, thread_id: r.tid, subject: r.subject, snippet: r.snippet, created_at: r.created_at, author: ref(r.aid, r.aname, r.aemp) })) };
-  }
-
   /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
     try {

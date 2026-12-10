@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ConnectSearch, ConnectSearchState, MessageSearchHit, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -168,10 +168,15 @@ export function useUpdateDepartment() {
 /** The switch and the windows for the composer (any signed-in user). */
 export const useMessageFeatures = (enabled = true) => useQuery({ queryKey: ['msg-features'], enabled, queryFn: () => api.get<MessagingFeaturesState>('/messages/features') });
 
-/** Comms search over my threads (2+ characters). */
-export const useMessageSearch = (q: string) => useQuery({
-  queryKey: ['msg-search', q], enabled: q.trim().length >= 2, placeholderData: (prev) => prev,
-  queryFn: () => api.get<{ items: MessageSearchHit[] }>('/messages/search', { query: { q: q.trim() } }),
+/** Chat search (8068): the switch and the paging options for the boxes (any signed-in user). */
+export const useConnectSearchFeatures = (enabled = true) => useQuery({ queryKey: ['connect-search-features'], enabled, queryFn: () => api.get<ConnectSearch>('/messages/search/features'), staleTime: 30_000 });
+
+export type ConnectSearchFilters = { thread_id?: string; from_user_id?: string; date_from?: string; date_to?: string; has?: 'attachment' | 'link' | 'voice' };
+
+/** Chat search over my threads (8068): exact first, the fuzzy pass marked; keyset paging with the cursor. */
+export const useMessageSearch = (q: string, filters: ConnectSearchFilters = {}, minLen = 2, cursor: string | null = null) => useQuery({
+  queryKey: ['msg-search', q, filters, cursor], enabled: q.trim().length >= minLen, placeholderData: (prev) => prev,
+  queryFn: () => api.get<MessageSearchPage>('/messages/search', { query: { q: q.trim(), ...filters, ...(cursor ? { cursor } : {}) } }),
 });
 
 /** One file for the message being written; the send claims its id. */
@@ -309,6 +314,17 @@ export function useSetReactionsSettings() {
   return useMutation<MessagingReactionsState, ApiError, { version: number; reason: string; value: MessagingReactions }>({
     mutationFn: ({ version, reason, value }) => api.put('/settings/messaging-reactions', { version, body: { reason, value } }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['reactions-settings'] }); void qc.invalidateQueries({ queryKey: ['reactions-features'] }); },
+  });
+}
+
+/** Settings > Connect > Search (8068). */
+export const useConnectSearchSettings = (enabled = true) => useQuery({ queryKey: ['connect-search-settings'], enabled, queryFn: () => api.get<ConnectSearchState>('/settings/connect-search'), staleTime: 30_000 });
+
+export function useSetConnectSearchSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectSearchState, ApiError, { version: number; reason: string; value: ConnectSearch }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-search', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-search-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-search-features'] }); },
   });
 }
 

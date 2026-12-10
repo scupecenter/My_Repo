@@ -81,6 +81,8 @@ export function initOrg() {
   }];
   return { departments: DEPARTMENTS.map((d) => ({ ...d })), managers, deptOf, threads, announcements,
     msgFeatures: undefined as Record<string, unknown> | undefined, msgFeaturesVersion: undefined as number | undefined,
+    searchFeatures: undefined as Record<string, unknown> | undefined, searchFeaturesVersion: undefined as number | undefined,
+    searchFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[],
     channelsFeatures: undefined as Record<string, unknown> | undefined, channelsFeaturesVersion: undefined as number | undefined,
     channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined,

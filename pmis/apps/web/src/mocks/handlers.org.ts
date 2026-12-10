@@ -43,6 +43,8 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
 const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as 'creator_admin' | 'any_member', allow_rename: true, allow_archive: true };
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated!.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
+const searchFeaturesDefault = { enabled: false, fuzzy: true, max_results: 25, min_query_length: 2, search_archived_channels: false };
+const searchFeaturesState = () => ({ ...searchFeaturesDefault, ...(O().searchFeatures ?? {}), version: O().searchFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().searchFeaturesUpdated?.at ?? null, updated_by: O().searchFeaturesUpdated?.by ? refOf(O().searchFeaturesUpdated!.by) : null });
 const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
 const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
 const meetingsFeaturesState = () => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated!.by) : null }) as { enabled: boolean; allow_join_links: boolean; allow_maybe: boolean; minutes_edit: string; version: number; can_edit: boolean; updated_at: string | null; updated_by: ReturnType<typeof refOf> | null };
@@ -254,14 +256,46 @@ export const orgHandlers = [
     O().msgFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(msgFeaturesState());
   }),
+  http.get(`${B}/messages/search/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, fuzzy, max_results, min_query_length } = searchFeaturesState();
+    return HttpResponse.json({ enabled, fuzzy, max_results, min_query_length });
+  }),
+  http.get(`${B}/settings/connect-search`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(searchFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-search`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().searchFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().searchFeatures = { ...searchFeaturesDefault, ...(O().searchFeatures ?? {}), ...(b.value ?? {}) };
+    O().searchFeaturesVersion = (O().searchFeaturesVersion ?? 1) + 1;
+    O().searchFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(searchFeaturesState());
+  }),
   http.get(`${B}/messages/search`, ({ request }) => {
     const g = guard(); if (g) return g;
-    const me = meId(), q = (new URL(request.url).searchParams.get('q') ?? '').trim().toLowerCase();
-    if (q.length < 2) return HttpResponse.json({ items: [] });
-    const items = mine(me).flatMap((t) => [t.original, ...t.replies].filter((x) => !x.deleted_at && x.body.toLowerCase().includes(q))
-      .map((x) => ({ message_id: x.id, thread_id: t.id, subject: t.subject, snippet: x.body.replace(/\s+/g, ' ').slice(0, 160), created_at: x.created_at, author: refOf(x.author) })))
-      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 50);
-    return HttpResponse.json({ items });
+    const sf = searchFeaturesState();
+    if (sf.enabled !== true) return problem(403, 'feature_disabled', 'Chat search is off');
+    const me = meId(), u = new URL(request.url), q = (u.searchParams.get('q') ?? '').trim().toLowerCase();
+    if (q.length < sf.min_query_length) return HttpResponse.json({ hits: [], next_cursor: null, fuzzy: false });
+    const threadId = u.searchParams.get('thread_id'), from = u.searchParams.get('from_user_id');
+    const dateFrom = u.searchParams.get('date_from'), dateTo = u.searchParams.get('date_to'), has = u.searchParams.get('has');
+    const hits = mine(me).filter((t) => !threadId || t.id === threadId)
+      .flatMap((t) => [t.original, ...t.replies].filter((x) => !x.deleted_at && x.body.toLowerCase().includes(q)
+        && (!from || x.author === from) && (!dateFrom || x.created_at.slice(0, 10) >= dateFrom) && (!dateTo || x.created_at.slice(0, 10) <= dateTo)
+        && (has !== 'attachment' || (x.atts ?? []).length > 0) && (has !== 'link' || (x.links ?? []).length > 0) && (has !== 'voice' || (x.atts ?? []).some((a) => (a.mime_type ?? '').startsWith('audio/')))
+      ).map((x) => {
+        const i = x.body.toLowerCase().indexOf(q);
+        return { message_id: x.id, thread_id: t.id, thread_subject: t.subject, body: x.body, ranges: i >= 0 ? [[i, i + q.length]] : [], created_at: x.created_at, author: refOf(x.author), fuzzy: false,
+          has_attachment: (x.atts ?? []).length > 0, has_link: (x.links ?? []).length > 0, has_voice: (x.atts ?? []).some((a) => (a.mime_type ?? '').startsWith('audio/')) };
+      }))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, sf.max_results);
+    return HttpResponse.json({ hits, next_cursor: null, fuzzy: false });
   }),
   http.post(`${B}/messages/uploads`, async ({ request }) => {
     const g = guard(); if (g) return g;
