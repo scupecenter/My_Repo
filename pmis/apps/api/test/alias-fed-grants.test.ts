@@ -27,7 +27,22 @@ describe('alias-fed grants', () => {
       `SELECT privilege_type, count(*)::int AS n FROM information_schema.role_table_grants WHERE grantee = 'pmis_app' GROUP BY 1 ORDER BY 1`,
     );
     const kinds = Object.fromEntries(pmis.rows.map((r) => [r.privilege_type, r.n]));
-    for (const k of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) expect(kinds[k]).toBeGreaterThan(100);
+    // The blanket re-grants everything to pmis_app; the narrowing REVOKEs below it then close the write kinds on
+    // most tables by design, so an absolute write-count threshold drifts every time main narrows another table
+    // (CI red at 25 writes while SELECT stays wide). Assert the shape instead: SELECT wide, the three write kinds
+    // narrowed symmetrically (dual lines revoke them together), and the open/closed spot checks.
+    expect(kinds.SELECT).toBeGreaterThan(100);
+    expect(kinds.INSERT).toBeGreaterThan(0);
+    expect(kinds.INSERT).toBe(kinds.UPDATE);
+    expect(kinds.UPDATE).toBe(kinds.DELETE);
+    const open = await db.query(
+      `SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE grantee = 'pmis_app' AND table_name = 'settings' AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE')`,
+    );
+    expect(open.rows[0].n).toBe(3);
+    const closed = await db.query(
+      `SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE grantee = 'pmis_app' AND table_name = 'audit_log' AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE')`,
+    );
+    expect(closed.rows[0].n).toBe(0);
   });
 
   it('a dual-narrowed table stays closed to sham_app (audit_log)', async () => {
