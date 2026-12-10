@@ -207,7 +207,7 @@ export function useDeleteMessage(threadId: string) {
 export function useForwardMessage() {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { id: string; to_user_id: string }>({
-    mutationFn: ({ id, to_user_id }) => api.post(`/messages/${id}/forward`, { body: { to_user_id } }),
+    mutationFn: ({ id, to_user_id }) => api.post(`/messages/actions/${id}/forward`, { body: { to_user_id } }),
     onSettled: () => refreshLists(qc),
   });
 }
@@ -291,7 +291,7 @@ export const useReactionsFeatures = (enabled = true) => useQuery({ queryKey: ['r
 export function useReactToMessage(threadId: string) {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { id: string; emoji: string }>({
-    mutationFn: ({ id, emoji }) => api.post(`/messages/${id}/reactions`, { body: { emoji } }),
+    mutationFn: ({ id, emoji }) => api.post(`/messages/actions/${id}/reactions`, { body: { emoji } }),
     onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
     onSettled: () => refreshLists(qc),
   });
@@ -301,7 +301,7 @@ export function useReactToMessage(threadId: string) {
 export function useRemoveReaction(threadId: string) {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { id: string }>({
-    mutationFn: ({ id }) => api.del(`/messages/${id}/reactions`),
+    mutationFn: ({ id }) => api.del(`/messages/actions/${id}/reactions`),
     onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
     onSettled: () => refreshLists(qc),
   });
@@ -325,7 +325,7 @@ export const usePinsFeatures = (enabled = true) => useQuery({ queryKey: ['connec
 export function usePinMessage(threadId: string) {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { id: string; on: boolean }>({
-    mutationFn: ({ id, on }) => api.post(`/messages/${id}/pin`, { body: { on } }),
+    mutationFn: ({ id, on }) => api.post(`/messages/actions/${id}/pin`, { body: { on } }),
     onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
     onSettled: () => refreshLists(qc),
   });
@@ -368,7 +368,7 @@ export const useChannelThreadRoots = (channelId: string | undefined, filter: 'al
 export function useStartChannelThread() {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { id: string; body?: string }>({
-    mutationFn: ({ id, body }) => api.post(`/messages/${id}/thread`, { body: body ? { body } : {} }),
+    mutationFn: ({ id, body }) => api.post(`/messages/actions/${id}/thread`, { body: body ? { body } : {} }),
     onSuccess: (t) => { qc.setQueryData(['thread', t.id], t); if (t.parent_channel_id) void qc.invalidateQueries({ queryKey: ['thread', t.parent_channel_id] }); },
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['channel-threads'] }); },
   });

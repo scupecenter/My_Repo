@@ -116,13 +116,13 @@ export class MessagesController {
     await this.messages.remove(auth, id);
   }
 
-  @Post(':id/forward')
+  @Post('actions/:id/forward')
   @HttpCode(201)
   forward(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
     return this.messages.forward(auth, id, body);
   }
 
-  @Post(':id/read')
+  @Post('actions/:id/read')
   @HttpCode(204)
   async readMessage(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
     await this.messages.markMessageRead(auth, id);
@@ -168,7 +168,7 @@ export class MessagesController {
   }
 
   /** Start (or open) the thread of a channel flow message, optionally landing the first reply (8071). */
-  @Post(':id/thread')
+  @Post('actions/:id/thread')
   @HttpCode(200)
   startChannelThread(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
     return this.messages.startChannelThread(auth, id, body);
@@ -182,20 +182,20 @@ export class MessagesController {
     return this.messages.hideLinkPreview(auth, id, body);
   }
 
-  @Post(':id/pin')
+  @Post('actions/:id/pin')
   @HttpCode(200)
   pinMessage(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
     return this.messages.pinMessage(auth, id, body);
   }
 
-  @Post(':id/reactions')
+  @Post('actions/:id/reactions')
   @HttpCode(200)
   react(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
     return this.messages.react(auth, id, body);
   }
 
   /** Remove my reaction from a message. */
-  @Delete(':id/reactions')
+  @Delete('actions/:id/reactions')
   @HttpCode(200)
   unreact(@Auth() auth: AuthContext, @Param('id') id: string): Promise<MessageThreadDto> {
     return this.messages.unreact(auth, id);
