@@ -59,9 +59,9 @@ CREATE POLICY rls_select ON record_links FOR SELECT USING (
 CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 3. The sync: rebuild the register_field links of one entity, of one register, or of all (NULL, NULL).
--- grant-gate: trigger door. Runs from record_links_sync_trg on record_links writes (definer); not granted to pmis_app.
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+-- grant-gate: trigger door. Runs from record_links_sync_trg on record_links writes (definer); not granted to pmis_app.
 BEGIN
   DELETE FROM public.record_links l
    WHERE l.link_type = 'register_field'

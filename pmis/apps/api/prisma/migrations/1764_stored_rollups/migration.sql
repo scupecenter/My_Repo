@@ -67,9 +67,9 @@ END $$;
 CREATE TRIGGER rollup_enqueue AFTER INSERT OR UPDATE OR DELETE ON register_records FOR EACH ROW EXECUTE FUNCTION rollup_enqueue_trg();
 
 -- One value: the latest non-voided version of each linked source record decides.
--- grant-gate: no GRANT to pmis_app. Callers are rollup_refresh (definer) and admin tooling as owner.
 CREATE OR REPLACE FUNCTION rollup_compute(p_code text, p_host uuid, OUT o_value jsonb, OUT o_count integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+-- grant-gate: no GRANT to pmis_app. Callers are rollup_refresh (definer) and admin tooling as owner.
 DECLARE d public.rollup_defs%ROWTYPE; n integer; acc numeric; t text; num boolean;
 BEGIN
   SELECT * INTO d FROM public.rollup_defs WHERE code = p_code;
@@ -113,9 +113,9 @@ BEGIN
 END $$;
 
 -- Drain the queue (p_hosts NULL = every host). Returns how many values were written.
--- grant-gate: no GRANT to pmis_app. Only the hourly rollup worker calls it, as owner via = job (no session).
 CREATE OR REPLACE FUNCTION rollup_refresh_worker(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+-- grant-gate: no GRANT to pmis_app. Only the hourly rollup worker calls it, as owner via = job (no session).
 DECLARE e record; r record; n integer := 0;
 BEGIN
   FOR e IN SELECT q.def_code, q.host_entity FROM public.rollup_events q
