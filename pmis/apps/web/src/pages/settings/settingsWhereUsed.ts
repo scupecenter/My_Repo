@@ -101,8 +101,8 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/motion': { en: 'Animation on every screen. Reduces motion for people who prefer it.', ar: 'الحركة في كل الشاشات. تقليلها لمن يفضل ذلك.' },
   'screens/login': { en: 'The text and notice on the sign-in page.', ar: 'نص وإشعار صفحة تسجيل الدخول.' },
   'screens/interface': { en: 'The initials avatar in the top bar and lists, and the New badges beside features.', ar: 'صورة الأحرف الأولى في الشريط العلوي والقوائم وشارات جديد بجانب الميزات.' },
-  'screens/data-hub': { en: 'The Data hub landing page: which widgets it shows and the view people see first.', ar: 'صفحة مركز البيانات: الأدوات التي تعرضها والعرض الذي يراه الناس أولًا.' },
-  'screens/finance-hub': { en: 'The Finance hub: which cards it shows and the advance and invoice-aging warning limits.', ar: 'مركز المالية: البطاقات التي يعرضها وحدود تحذير السلف وتقادم الفواتير.' },
+  'screens/data-hub': { en: 'The Data Hub landing page: which widgets it shows and the view people see first.', ar: 'صفحة مركز البيانات: الأدوات التي تعرضها والعرض الذي يراه الناس أولًا.' },
+  'screens/finance-hub': { en: 'The Finance Hub: which cards it shows and the advance and invoice-aging warning limits.', ar: 'مركز المالية: البطاقات التي يعرضها وحدود تحذير السلف وتقادم الفواتير.' },
   'screens/field-mode': { en: 'The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default; the distance unit to sites is set here. Nothing is approved offline.', ar: 'الشاشة الضيقة دون اتصال لفرق المواقع: قراءة المهام وإضافة صور الملاحظات وإرسال الإصلاح. متوقفة افتراضيًا، وتُضبط هنا وحدة المسافة إلى المواقع. لا يُعتمد أي شيء دون اتصال.' },
   'screens/field-forms': { en: 'The kinds of form a site team fills in Field mode, with or without a connection: the fields of each kind and whether it is signed on the screen. Saved with a reason and a step-up.', ar: 'أنواع النماذج التي يملؤها فريق الموقع في وضع الميدان، بتوصيل أو بدونه: حقول كل نوع وهل يُوقَّع على الشاشة. يُحفظ بسبب وتحقق إضافي.' },
 
