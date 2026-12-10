@@ -20,6 +20,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useRegions, useSite, useSiteTasks } from '@/api/sites';
 import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
+import { RecordLockButton } from '@/components/RecordLockButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
 import { SiteFields } from '@/components/SiteFields';
@@ -147,6 +148,7 @@ export function Site() {
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
+            <RecordLockButton kind="site" id={s.id} testid="site-record-lock" />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
             {cp && <span className="chip bg-openBg text-openInk" data-testid="cluster-progress" title={t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}><Layers size={14} aria-hidden />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</span>}

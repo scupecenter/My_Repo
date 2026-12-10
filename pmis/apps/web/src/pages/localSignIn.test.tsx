@@ -499,6 +499,7 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /entities/:kind/:id/comments', 'PUT /entities/:kind/:id/follow', 'DELETE /entities/:kind/:id/follow', 'GET /entities/:kind/:id/labels', 'GET /entities/:kind/:id/activity', 'GET /entity-kinds', 'PATCH /settings/entity-kinds/:kind', 'GET /link-types', 'PATCH /settings/link-types/:code', 'GET /record-links', 'GET /file-sources', 'PATCH /settings/file-sources/:source', 'GET /files', 'GET /entity-features', 'GET /settings/record-locks', 'PUT /settings/record-locks', 'GET /settings/record-locks/columns', 'PUT /settings/record-locks/columns', 'GET /entities/:kind/:id/lock', 'PUT /entities/:kind/:id/lock', 'PATCH /settings/entity-features/:code',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
