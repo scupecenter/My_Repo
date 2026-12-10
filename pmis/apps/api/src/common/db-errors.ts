@@ -68,6 +68,9 @@ export function mapWfError(message: string): ProblemException | null {
       });
     case 'precondition_failed':
       return new ProblemException(412, 'precondition_failed', { detail: detail ?? 'The task changed since you read it. Reload and try again.' });
+    case 'mail_off':
+      // 2200 (0.15.75): the Mail section switch is off; the person may still ask for the section (the same shape as the module switches)
+      return new ProblemException(409, 'mail_off', { detail: detail ?? 'The Mail section is off for this company. A System Admin turns it on in Settings → Mail.' });
     case 'action_forbidden':
       return new ProblemException(403, 'action_forbidden', { detail: detail ?? 'You are not allowed to do this.' });
     case 'not_eligible_holder':
