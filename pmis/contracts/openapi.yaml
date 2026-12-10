@@ -30022,7 +30022,7 @@ components:
         options: {$ref: '#/components/schemas/ReportDesignOptions'}
         shared: {type: boolean}
         mine: {type: boolean}
-        owner_name: {type: string, nullable: true}
+        owner_name: {type: [string, 'null']}
         updated_at: {type: string, format: date-time}
     ReportDesignInput:
       type: object

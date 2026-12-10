@@ -14,6 +14,10 @@
 #   {entity_id} is a uuid, never link-suggest/fields/sections/records.
 # - /site-master/{menu}/rows vs /site-master/columns/{ord}: {menu} is one of master, design_acq, sow, cw, te,
 #   hoto, dismantle, om (site-master.service.ts), never "columns"; {ord} is an integer, never "rows".
+# - /reports/designs/{id} vs /reports/{key}/docx|pdf|png|run|send|send-contacts|share|xlsx: the report key is one
+#   of the fixed catalogue keys (report-catalogue.ts; reportByKey 404s anything else), never the word "designs",
+#   and the reports/designs handlers are registered before the reports/:key handlers (reports.controller.ts),
+#   so Nest matches the static segments first; {id} is a uuid, never docx/pdf/png/run/send/send-contacts/share/xlsx.
 # A new ambiguous pair is not covered by these entries and fails the contract job (rule is error in redocly.yaml).
 openapi.yaml:
   no-ambiguous-paths:
@@ -32,6 +36,14 @@ openapi.yaml:
     - '#/paths/~1registers~1{register_key}~1duplicate-check'
     - '#/paths/~1registers~1{register_key}~1records'
     - '#/paths/~1registers~1{register_key}~1records~1{record_id}'
+    - '#/paths/~1reports~1{key}~1docx'
+    - '#/paths/~1reports~1{key}~1pdf'
+    - '#/paths/~1reports~1{key}~1png'
+    - '#/paths/~1reports~1{key}~1run'
+    - '#/paths/~1reports~1{key}~1send'
+    - '#/paths/~1reports~1{key}~1send-contacts'
+    - '#/paths/~1reports~1{key}~1share'
+    - '#/paths/~1reports~1{key}~1xlsx'
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'
