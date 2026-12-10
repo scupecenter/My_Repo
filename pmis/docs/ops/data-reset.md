@@ -394,12 +394,14 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
+| automation_recipes | KEEP | Automation recipes (4240, 8038): configuration, one row per trigger and actions rule; written only by automation_recipe_save (System Admin). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
+| automation_runs | LOG | Automation recipe run journal (4240, 8038): one row per recipe firing, skip or dry run; written only by the recipe functions. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |

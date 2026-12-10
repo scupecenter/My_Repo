@@ -45,6 +45,12 @@ const CALLER_SUPPLIED = new Set([
   "coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en')",
 ]);
 
+/** Exact dynamic title sources from the approved recipe and template paths. */
+const AUTOMATION_TITLE_SOURCES = new Map([
+  ['4240_automation_recipes', "left(a ->> 'title', 120)"], // Validated recipe title.
+  ['8038_automation_gaps', "(rendered ->> 'title')"], // Rendered template for the recipient locale.
+]);
+
 describe('every fixed server notification title has a translation', () => {
   const unmapped: string[] = []; const dynamic = new Set<string>(); let checked = 0;
   for (const dir of readdirSync(MIG).sort()) {
@@ -61,7 +67,11 @@ describe('every fixed server notification title has a translation', () => {
       else { const rest = s.slice((m.index ?? 0) + m[0].length); const e = rest.search(/\sFROM\s|;/); b = e < 0 ? '' : rest.slice(0, e); }
       const expr = split(b)[ti]; if (!expr) continue;
       const l = lits(expr).filter((x) => /^[A-Z][A-Za-z ]+[a-z]/.test(x) && x !== 'reject' && x !== 'expired' && x !== 'soon' && x !== 'en');
-      if (!l.length) { if (!CALLER_SUPPLIED.has(expr.replace(/\s+/g, ' '))) dynamic.add(`${dir}: ${expr.slice(0, 60)}`); continue; }
+      if (!l.length) {
+        const normalized = expr.replace(/\s+/g, ' ');
+        if (!CALLER_SUPPLIED.has(normalized) && AUTOMATION_TITLE_SOURCES.get(dir) !== normalized) dynamic.add(`${dir}: ${expr.slice(0, 60)}`);
+        continue;
+      }
       for (const x of l) { checked++; if (!isMappedTitleLiteral(x)) unmapped.push(`${dir}: ${x}`); }
     }
   }
