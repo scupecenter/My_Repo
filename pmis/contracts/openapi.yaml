@@ -35518,7 +35518,6 @@ components:
         properties:
           version: {type: integer, minimum: 0}
           updated_at: {type: [string, 'null'], format: date-time}
-          updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           defaults: {$ref: '#/components/schemas/SchedulesInput'}
           run_now:
@@ -35556,7 +35555,6 @@ components:
         properties:
           version: {type: integer, minimum: 0}
           updated_at: {type: [string, 'null'], format: date-time}
-          updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
