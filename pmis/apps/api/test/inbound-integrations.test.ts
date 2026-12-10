@@ -54,7 +54,7 @@ describe('inbound integrations (migration 4084)', () => {
     // dry run: logged, mapped, no draft
     const draftsBefore = ((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n) as number;
     const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') =>
-      (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
+      (await db.query(`SELECT set_config('app.job_name', 'inbound_receive', true)`)) && (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
     const dry = await recv('nonce-dry-0001', { po: { number: 'PO-77' } });
     expect(dry).toMatchObject({ http: 202, status: 'dry_run' });
     expect(((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n)).toBe(draftsBefore);
@@ -116,4 +116,32 @@ describe('inbound integrations (migration 4084)', () => {
       }
     }
   });
+});
+
+describe('L-8 (9317): rejections past the 2000/day flood guard move an aggregate counter', () => {
+  it('mirror identity, the counter table is closed to PUBLIC and the reset owner, and the cap counts instead of dropping silently', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9317_l8_inbound_reject_overflow', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '9317_l8_inbound_reject_overflow.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    const app_role = (await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`)).rowCount;
+    if (app_role) expect((await db.query(`SELECT has_table_privilege('pmis_app', 'public.inbound_reject_overflow', 'SELECT') AS r`)).rows[0].r).toBe(false);
+
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const sid = randomUUID();
+    await db.query(`INSERT INTO inbound_sources (id, code, label, register_key, enabled) VALUES ($1, 'l8-feed', 'L-8 feed', (SELECT register_key FROM register_definitions ORDER BY register_key LIMIT 1), false)`, [sid]);
+    // fill the day to the cap directly, then two more rejections must move the counter, not the log
+    await db.query(`INSERT INTO inbound_requests (source_id, status, reason) SELECT $1, 'rejected', 'flood' FROM generate_series(1, 2000)`, [sid]);
+    await db.query(`SELECT set_config('app.job_name', 'inbound_receive', false)`);
+    await db.query(`SELECT inbound_reject($1, 'ik_0000000000000000', '198.51.100.9', 'rate_limited')`, [sid]);
+    await db.query(`SELECT inbound_reject($1, 'ik_0000000000000000', '198.51.100.9', 'replay')`, [sid]);
+    expect((await db.query(`SELECT count(*)::int AS n FROM inbound_requests WHERE source_id = $1`, [sid])).rows[0].n).toBe(2000);
+    const o = (await db.query(`SELECT dropped, last_reason FROM inbound_reject_overflow WHERE source_id = $1`, [sid])).rows[0];
+    expect(o).toMatchObject({ dropped: 2, last_reason: 'replay' });
+    const planDef = (await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`)).rows[0].d;
+    expect(planDef).toContain('inbound_reject_overflow');
+    await db.query('ROLLBACK');
+  }, 120000);
 });

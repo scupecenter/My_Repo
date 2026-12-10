@@ -497,6 +497,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| inbound_reject_overflow | KEEP | One row per source and day: the rejections the 2000/day flood guard of `inbound_reject` dropped (migration 9317). Append-only counter; the reset leaves it as evidence of the flood. |
 | audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
