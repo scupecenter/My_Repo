@@ -146,6 +146,11 @@ export function useRecordTransfer(key: string) {
   });
 }
 /** `GET .../history` (contract 0.4.5): the steps of this version, oldest first, auto-skips included. */
+/** 0.15.1099 (LH-5): the link preflight of the void dialog - per active non-'allow' link targeting the record, how many current rows point at it. */
+export type VoidLinkCheckItem = { register_key: string; field_code: string; policy: 'warn' | 'block'; rows: number };
+export const useVoidLinkCheck = (key: string, id: string | null, enabled: boolean) =>
+  useQuery({ queryKey: ['void-link-check', key, id], enabled: enabled && !!id, queryFn: () => api.get<{ items: VoidLinkCheckItem[] }>(`/registers/${key}/records/${id}/void-link-check`).then((r) => r.items) });
+
 export const useRecordHistory = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-history', key, id], enabled: !!id, retry: false, queryFn: () => api.get<Page<RegisterRecordStep>>(`/registers/${key}/records/${id}/history`) });
 

@@ -7,7 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
-type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
+type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'policy'; i: number; value: 'allow' | 'warn' | 'block' } | { k: 'add' } | null;
 
 /**
  * Settings > Register links: the one catalogue of the links between registers (migration 0713, on the D60 table register_links). A link is switched on or off and given its checks here; a new
@@ -42,7 +42,7 @@ export function RegisterLinksPanel() {
       <p className="text-sm text-mute">{t('links.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
+          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site', 'on_target_void'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
           <tbody>
             {links.map((l, i) => (
               <tr key={`${l.from_register}.${l.field}`} className="border-t border-line" data-testid={`link-row-${l.from_register}-${l.field}`}>
@@ -56,6 +56,12 @@ export function RegisterLinksPanel() {
                       checked={l[f] === true} onChange={() => setDlg({ k: 'flag', i, flag: f })} />
                   </td>
                 ))}
+                <td className="p-2">
+                  <select className="input" data-testid={`link-policy-${l.from_register}-${l.field}`} aria-label={`${t('links.on_target_void')} ${l.field}`} disabled={!q.data?.can_edit}
+                    value={l.on_target_void ?? 'warn'} onChange={(e) => setDlg({ k: 'policy', i, value: e.target.value as 'allow' | 'warn' | 'block' })}>
+                    {(['allow', 'warn', 'block'] as const).map((v) => <option key={v} value={v}>{t(`links.policy_${v}`)}</option>)}
+                  </select>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -68,6 +74,12 @@ export function RegisterLinksPanel() {
           if (dlg?.k !== 'flag') return;
           const d = dlg;
           void run(links.map((l, i) => (i === d.i ? { ...l, [d.flag]: !(l[d.flag] === true) } : l)), reason);
+        }} />
+      <FormDialog inline open={dlg?.k === 'policy'} onClose={close} testid="link-policy-dialog" title={t('links.policy_title')} error={err} busy={save.isPending}
+        onSubmit={(reason) => {
+          if (dlg?.k !== 'policy') return;
+          const d = dlg;
+          void run(links.map((l, i) => (i === d.i ? { ...l, on_target_void: d.value } : l)), reason);
         }} />
       <FormDialog inline open={dlg?.k === 'add'} onClose={close} testid="link-add-dialog" title={t('links.add_title')} error={err} busy={save.isPending} disabled={!add.from || !add.field || !add.to}
         onSubmit={(reason) => void run([...links, { from_register: add.from, field: add.field, to_register: add.to, enforce: false, same_site: false, enabled: true }], reason)}>
