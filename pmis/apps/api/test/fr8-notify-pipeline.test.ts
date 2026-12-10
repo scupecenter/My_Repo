@@ -41,7 +41,11 @@ const refuse = async (text: string, params?: unknown[]): Promise<void> => {
 describe('scheduler registry (1097)', () => {
   it('seeds the nine named ticks, default ON, and job_enabled reads the switch', async () => {
     const r = await db.query(`SELECT code FROM job_registry ORDER BY code`);
-    expect(r.rows.map((x) => x.code)).toEqual(expect.arrayContaining(['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts']));
+    expect(r.rows.map((x) => x.code)).toEqual(expect.arrayContaining(['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts',
+      // Report2 A2 (8040): every other scheduled loop, code = job_runs name
+      'daily', 'alert_rules', 'link_triggers', 'calendar_year_reset', 'dashboard_snapshot', 'security_alerts', 'backup_check', 'historical_waiver_expire', 'daily_plan', 'log_purge',
+      'integrity_chain', 'storage_purge', 'malware_rescan', 'mail_send', 'web_push', 'outbound_send', 'document_text_index', 'document_ocr', 'import_batch_resume', 'export_schedules',
+      'weather_refresh', 'data_reset_cooloff']));
     await db.query('BEGIN');
     await db.query(`UPDATE job_registry SET is_active = false WHERE code = 'daily_digest'`);
     expect((await db.query(`SELECT job_enabled('daily_digest') AS on`)).rows[0].on).toBe(false);

@@ -54,7 +54,9 @@ export function ComfortDefaultsCard() {
   if (!q.data) return null;
   const cur = q.data.values as Draft;
   const v: Draft = draft ?? cur;
-  const changed = UI_EXTRAS.filter((k) => v[k] !== cur[k]);
+  // Only the switches the server holds a default for (the ones off by default, or without a stored default, stay device-only).
+  const keys = UI_EXTRAS.filter((k) => typeof cur[k] === 'boolean');
+  const changed = keys.filter((k) => v[k] !== cur[k]);
   const dirty = changed.length > 0;
   const ro = !q.data.can_edit;
   const patch = Object.fromEntries(changed.map((k) => [k, v[k]]));
@@ -64,7 +66,7 @@ export function ComfortDefaultsCard() {
         <h2 className="text-base font-semibold">{t('ui.comfort_title')}</h2>
         <p className="text-xs text-mute">{t('ui.comfort_note')}</p>
       </div>
-      {UI_EXTRAS.map((k) => (
+      {keys.map((k) => (
         <label key={k} className="flex items-start gap-2 text-sm" title={t(`ui.extra_${k}_hint`)}>
           <input type="checkbox" className="mt-1" data-testid={`ui-comfort-${k}`} disabled={ro} checked={v[k]} onChange={(e) => setDraft({ ...v, [k]: e.target.checked })} />
           <span><span className="font-semibold">{t(`ui.extra_${k}`)}</span><span className="block text-xs text-mute">{t(`ui.extra_${k}_hint`)}</span></span>
