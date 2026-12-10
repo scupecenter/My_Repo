@@ -1,13 +1,4 @@
 {
-  "frate": {
-    "title": "Hourly rates per role",
-    "hint": "Prices the time entries into the labor cost per site of the budget table. Totals only, no person is shown.",
-    "note": "Rates are in {{currency}} per hour. A person is priced by the role of their primary assignment. Hours of a role without an active rate are not priced.",
-    "empty": "No rates yet. Add a role.",
-    "hourly": "Hourly rate",
-    "active": "Active",
-    "add": "Add a role"
-  },
   "indexTexts": {
     "title": "SPI and CPI wording",
     "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
@@ -26,6 +17,15 @@
       "cpi.behind": "CPI, over budget",
       "cpi.explain": "CPI, explanation"
     }
+  },
+  "frate": {
+    "title": "Hourly rates per role",
+    "hint": "Prices the time entries into the labor cost per site of the budget table. Totals only, no person is shown.",
+    "note": "Rates are in {{currency}} per hour. A person is priced by the role of their primary assignment. Hours of a role without an active rate are not priced.",
+    "empty": "No rates yet. Add a role.",
+    "hourly": "Hourly rate",
+    "active": "Active",
+    "add": "Add a role"
   },
   "bundle": {
     "title": "Settings bundle",
@@ -370,9 +370,9 @@
     "view_compact": "Compact list"
   },
   "fbudget": {
-    "no_category": "No category",
-    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
     "category": "Category",
+    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
+    "no_category": "No category",
     "title": "Budgets (planned cost)",
     "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
     "empty": "No budget set yet.",
@@ -381,24 +381,24 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
-    "labor_unpriced": "{{hours}} h without a rate",
-    "labor_hint": "Hours of finished time entries on the tasks of the site, priced by the hourly rate of the role of each person (Settings, Finance hub). Totals only. Not added to the actual cost.",
-    "labor": "Labor: {{value}} ({{hours}} h)",
-    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
-    "cat_title": "By category",
-    "equip_other_cur": "other currency, not counted",
-    "equip_total": "Total",
-    "equip_invoiced": "Invoiced",
-    "equip_purchase": "Purchase",
-    "equip_item": "Item",
-    "equip_hint": "Purchase cost of tools and equipment plus the invoices that name the item. Set the cost in the item, and pick the item on an invoice.",
-    "equip_title": "Equipment cost",
-    "committed_other_cur": "{{n}} order group(s) in another currency, not counted",
-    "committed_hint": "Orders of the Procurement register with a value (approved, not cancelled). Not yet invoiced.",
-    "committed": "Committed: {{value}}",
-    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
-    "contract_value": "Contract value {{value}}",
     "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
+    "contract_value": "Contract value {{value}}",
+    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
+    "committed": "Committed: {{value}}",
+    "committed_hint": "Orders of the Procurement register with a value (approved, not cancelled). Not yet invoiced.",
+    "committed_other_cur": "{{n}} order group(s) in another currency, not counted",
+    "equip_title": "Equipment cost",
+    "equip_hint": "Purchase cost of tools and equipment plus the invoices that name the item. Set the cost in the item, and pick the item on an invoice.",
+    "equip_item": "Item",
+    "equip_purchase": "Purchase",
+    "equip_invoiced": "Invoiced",
+    "equip_total": "Total",
+    "equip_other_cur": "other currency, not counted",
+    "cat_title": "By category",
+    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
+    "labor": "Labor: {{value}} ({{hours}} h)",
+    "labor_hint": "Hours of finished time entries on the tasks of the site, priced by the hourly rate of the role of each person (Settings, Finance hub). Totals only. Not added to the actual cost.",
+    "labor_unpriced": "{{hours}} h without a rate",
     "ev_progress": "Progress",
     "ev_ev": "Earned",
     "ev_cpi": "CPI",
@@ -1962,6 +1962,7 @@
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
+    "section_data_scoped": "Settings lists",
     "section_registers_meeting-carry": "Carry open actions"
   },
   "scopeMatch": {
@@ -4363,6 +4364,11 @@
     "saved_here": "These settings are saved in this browser and change only your own view."
   },
   "dash": {
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
     "index": {
       "na": "not available",
       "spi": {
@@ -4381,11 +4387,6 @@
         "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
         "unavailable": "No budget line with cost yet, so the index cannot be worked out."
       }
-    },
-    "cpi": {
-      "title": "CPI: earned value against actual cost",
-      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
-      "open": "Open the Finance hub"
     },
     "kpis": {
       "title": "KPI per discipline",
@@ -7476,7 +7477,12 @@
   "siteComplexity": {
     "title": "Site-complexity weighting",
     "note": "The cross-site progress figures weigh each site by a coefficient derived from the work that applies to it (a heavier site counts more, a lighter one less). On by default. Off pins every coefficient to 1, exactly the previous behaviour. Own save, reason and audit row; a change applies from the next read of the dashboard and stored snapshots are not rewritten.",
-    "enabled": "Weigh the cross-site figures by site complexity"
+    "enabled": "Weigh the cross-site figures by site complexity",
+    "boundsNote": "A site's coefficient never goes below the lowest or above the highest value here, so one very light or very heavy site cannot swing the figures. Defaults 0.25 and 4. Left unchanged, the figures are exactly as before.",
+    "min": "Lowest coefficient (0.05 to 1)",
+    "max": "Highest coefficient (1 to 20)",
+    "minRange": "Enter a number from 0.05 to 1.",
+    "maxRange": "Enter a number from 1 to 20."
   },
   "healthBands": {
     "title": "Health index bands",
@@ -12800,6 +12806,33 @@
     "f_body": "Text",
     "f_body_note": "A line starting with # is a heading and a line starting with - is a bullet.",
     "f_sites": "Sites this page is about"
+  },
+  "scopedSettings": {
+    "title": "Settings lists",
+    "note": "One list per layer: the system defaults, one project, one user and one device. A person sees the first value found in this order: user, device, project, global, system.",
+    "scope_system": "System",
+    "scope_global": "Global",
+    "scope_project": "Project",
+    "scope_user": "User",
+    "scope_device": "Device",
+    "owner_project": "Project code",
+    "owner_project_hint": "The code of the project, for example the one shown on its page.",
+    "owner_user": "User id",
+    "owner_user_hint": "The id of the user (a UUID).",
+    "owner_device": "Device id",
+    "owner_device_hint": "The device id the new-device gate uses.",
+    "need_owner": "Enter the owner above to see its list.",
+    "global_note": "The global list is the existing settings. It is read only here; each setting is changed on its own screen.",
+    "empty": "No values in this list.",
+    "col_key": "Key",
+    "col_value": "Value",
+    "col_updated": "Updated",
+    "add": "Add a value",
+    "edit": "Edit",
+    "delete": "Delete",
+    "delete_title": "Delete {{key}}",
+    "value_hint": "A JSON value: a number, true or false, text in quotes, a list or an object.",
+    "value_invalid": "This is not valid JSON."
   },
   "noAccess": {
     "line": "No access"
