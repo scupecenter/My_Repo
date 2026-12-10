@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
+import type { AuthContext } from '../auth/auth.types';
 import { AccessService } from '../access/access.service';
+import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
+import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
@@ -16,6 +19,9 @@ const matchSchema = z.object({
 }).strict();
 
 const mergeSchema = z.object({ reason: z.string().trim().min(3).max(1000), templates_owner: z.boolean() }).strict();
+
+const ruleSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), words: z.array(z.string().trim().min(1).max(60)).min(1).max(50) }).strict();
+const inboxSchema = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), min_score: z.number().int().min(1).max(10), rules: z.array(ruleSchema).min(1).max(20) }).strict();
 
 const matchTestSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), values: z.array(z.string().max(200)).min(1).max(50) }).strict();
 
@@ -138,21 +144,30 @@ export class ImportsSettingsService {
     return r[0]!.j;
   }
 
-  /** GET /settings/imports/merge (DI-5, migration 1635): whether a holder of templates edit may merge duplicate sites. */
+  /** GET /settings/imports/merge (DI-5, migration 0935): whether a holder of templates edit may merge duplicate sites. */
   async getMerge() {
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);
     const j = r[0]!.j;
     return { ...j, updated_by: await this.who(j.updated_by) };
   }
 
-  /** PUT /settings/imports/merge */
-  async putMerge(ifMatch: string | undefined, raw: unknown) {
+  /** PUT /settings/imports/merge (9342, #3463: the change needs step-up; the DB raises step_up_required) */
+  async putMerge(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(mergeSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`
-      SELECT admin_set_imports_merge(${b.templates_owner}::boolean, ${b.reason}::text, ${version}::int) AS j`);
-    const j = r[0]!.j;
-    return { ...j, updated_by: await this.who(j.updated_by) };
+    try {
+      const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; updated_by: string | null } }[]>(Prisma.sql`
+        SELECT admin_set_imports_merge(${b.templates_owner}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+      const j = r[0]!.j;
+      return { ...j, updated_by: await this.who(j.updated_by) };
+    } catch (e) {
+      const p = e instanceof ProblemException ? e : mapDbError(e);
+      if (!p) throw e;
+      if (p.code === 'step_up_required') {
+        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
+      }
+      throw p;
+    }
   }
 }

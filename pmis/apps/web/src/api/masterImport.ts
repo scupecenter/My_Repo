@@ -81,7 +81,7 @@ export function useUploadLegacyMaster() {
 /** Apply a previewed run (reason; the step-up dialog opens when the server asks). */
 export function useApplyRun() {
   const qc = useQueryClient();
-  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in GSDN Workspace first
+  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in Sham PMIS first
   return useMutation<MasterImportRun & { outcome?: MasterImportOutcome }, ApiError, { run: MasterImportRun; mode: 'submit' | 'draft'; reason: string; historical_load?: { reason: string; approve_directly?: boolean; registers?: boolean; reapply?: boolean }; create_sites?: boolean }>({
     mutationFn: ({ run, mode, reason, historical_load, create_sites }) => api.post(`/master-import/runs/${run.id}/apply`,
       { version: run.version, body: { mode, reason, ...(historical_load ? { historical_load } : {}), ...(create_sites ? { create_sites: true } : {}) } }),
@@ -125,6 +125,15 @@ export function useSaveAlias() {
 /** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
 export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
   useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+export type IntakeInboxResult = import('./schema').components['schemas']['IntakeInboxResult'];
+/** DI-7: a spreadsheet is read, its tables are classified by the rules of Settings and the names go to the queue (dry: the plan only). */
+export function useIntakeInbox() {
+  const qc = useQueryClient();
+  return useMutation<IntakeInboxResult, ApiError, { file: File; dry: boolean }>({
+    mutationFn: ({ file, dry }) => { const fd = new FormData(); fd.append('file', file); return api.post(`/import-intake/inbox${dry ? '?dry=1' : ''}`, { body: fd }); },
+    onSuccess: (r) => { if (!r.dry) void qc.invalidateQueries({ queryKey: ['import-intake'] }); },
+  });
+}
 export function useStageIntake() {
   const qc = useQueryClient();
   return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({

@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P14, migration 1075): keyboard navigation between cards and a still dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_keyboard). Display only.
@@ -22,7 +23,7 @@ export function DashKeyboardSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dkb-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_keyboard?: Partial<UiDashKeyboard> };
   const v: UiDashKeyboard = f ?? { ...DASH_KEYBOARD_SEED, ...saved.dash_keyboard };
   return (
