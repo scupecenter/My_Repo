@@ -22,6 +22,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON departments, message_threads, message
   announcement_targets, announcement_recipients, announcement_responses FROM sham_app, pmis_app;  -- 010: only through idm_*, msg_*, ann_*
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM sham_app, pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_reactions FROM sham_app, pmis_app;  -- 8067: only through msg_react / msg_unreact
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM sham_app, pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON time_entries, timesheet_weeks FROM sham_app, pmis_app;  -- 1452: written only through time_entry_set / time_timer_start / time_timer_stop / time_week_submit / time_week_decide (read through the row-level policies)
 REVOKE ALL ON company_score_history FROM sham_app, pmis_app;  -- 1181: frozen company scores are written only through admin_company_score_freeze / company_score_freeze_write and read through company_score_history_json
@@ -58,11 +59,13 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON doc_sequences, doc_sequence_counters,
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON levels_conversions FROM sham_app, pmis_app;  -- 0054: the conversion record of the two-level change (Q215-Q217) is written only by levels_convert_two, levels_conversion_notify and levels_hold_guard; the API reads it for the "previous path" label
 REVOKE ALL ON mail_outbox, log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the mail queue only through mail_send_to_user, mail_send_to_address, mail_claim, mail_mark, mail_outbox_read, mail_stats, mail_test_enqueue, mail_retry and mail_purge; the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag's L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner pmis_definer)
 -- P5 (migration 0057, Q104): the list catalogue is written only through admin_save_list_catalogue and admin_save_list_value (fields.edit for all regions, a reason, If-Match, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON list_catalogues, list_values FROM sham_app, pmis_app;
 -- P8 (0058): identity and profile
 REVOKE ALL ON phone_change_requests FROM sham_app, pmis_app;  -- 0058: phone change requests (D156) only through idm_request_phone_change, idm_cancel_phone_change, idm_decide_phone_change, idm_my_phone_changes and idm_phone_change_list
+REVOKE ALL ON email_change_requests FROM sham_app, pmis_app;  -- 0058: still no right; the address check (Q158) only through idm_email_change_set_verification and idm_email_change_verify
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ps_manual_plans FROM sham_app, pmis_app;  -- 0059: the plans of the manual Project Status items only through ps_manual_plan_set (append-only, versioned); delay periods are proposed and decided only through delay_period_propose / delay_period_decide
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON region_aliases, role_aliases, master_reconciliation_runs, master_reconciliation_rows, master_reconciliation_diffs FROM sham_app, pmis_app;  -- 0060: the import aliases (Q8, Q10) only through imp_alias_save, the legacy Master import runs, their rows and the comparison report (Q1, Q211) only through mi_stage_run, mi_apply_run and mi_resolve_diff
 -- 0061 (P4b, Q110 and Q142 to Q147, D145b): the specialization catalogue, the allowed groups, the team specializations, the party contracts, the type map and the contractor rules
@@ -175,10 +178,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON field_form_submissions, intake_forms,
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_rows, record_edit_presence FROM sham_app, pmis_app;  -- 476 / 620 / 344: only through media_geo_put, plan_freeze_create / plan_freeze_hide and edit_presence_ping / edit_presence_stop (all SECURITY DEFINER, checked)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM sham_app, pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 2120: only through presence_set
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 

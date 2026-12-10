@@ -1,7 +1,7 @@
 -- 8067_msg_reactions: emoji reactions in Connect (design docs/spec/connect-reactions.md, auto-adopted 2026-12-10).
 -- Mirror: db/sql/8067_msg_reactions.sql (kept identical to prisma/migrations/8067_msg_reactions/migration.sql).
 --
--- Follower of 2100_msg_open / 2110_msg_channels / 4256_chat_mentions_attachments / 8056_msg_open (PRs #1920 / #2230, FT-10): the base
+-- Follower of 8056_msg_open / 8057_msg_channels / 4256_chat_mentions_attachments (PRs #1916 / #1918 / #2230, FT-10): the base
 -- owns the messaging store, the guarded settings doors, msg_is_participant and the notification pipeline. This file adds reactions and
 -- nothing else: the guarded setting messaging.reactions (Settings > Connect > Reactions), the message_reactions table (one emoji per
 -- person per message, participant-only RLS like message_attachments), the doors msg_react / msg_unreact, and the author notification.
@@ -112,7 +112,7 @@ BEGIN
 END $$;
 
 -- 2. The reactions table. One emoji per person per message (choosing another replaces). Rows are readable by the thread's
--- participants (like message_attachments of 2100) and written only through the doors below.
+-- participants (like message_attachments of 8056) and written only through the doors below.
 CREATE TABLE public.message_reactions (
   message_id uuid NOT NULL REFERENCES public.messages (id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
@@ -177,7 +177,7 @@ BEGIN
   DELETE FROM public.message_reactions WHERE message_id = p_message AND user_id = a;
 END $$;
 
--- 4. EXECUTE on the doors, same shape as 2110/8056. New functions lose the default PUBLIC execute (9403 canon); internal tables stay
+-- 4. EXECUTE on the doors, same shape as 8057/8056. New functions lose the default PUBLIC execute (9403 canon); internal tables stay
 -- behind RLS. No OWNER TO: the creating role is the definer (CREATE OR REPLACE keeps owner and grants).
 DO $$
 DECLARE f text;
@@ -196,7 +196,7 @@ BEGIN
   END IF;
 END $$;
 
--- Data reset plan (house pattern 0370): message_reactions are KEEP like their messages siblings (0011/2110). Without a row in
+-- Data reset plan (house pattern 0370): message_reactions are KEEP like their messages siblings (0011/8057). Without a row in
 -- data_reset_plan() the coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text
 -- is patched in place, idempotent; the anchor must be found exactly once.
 DO $$
