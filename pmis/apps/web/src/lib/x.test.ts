@@ -94,3 +94,12 @@ describe('canReassign (X5, X7)', () => {
     expect(canReassign(null)).toBe(false);
   });
 });
+
+describe('notificationTarget: links written before their page had its final path', () => {
+  it('sends them to the closest existing screen', () => {
+    expect(notificationTarget({ link: '/admin/security-alerts?id=123e4567-e89b-12d3-a456-426614174000' })).toBe('/admin/logs/alerts');
+    expect(notificationTarget({ link: '/admin/mail' })).toBe('/admin/logs/mail');
+    expect(notificationTarget({ link: '/sites/new/123e4567-e89b-12d3-a456-426614174000' })).toBe('/sites/new');
+    expect(notificationTarget({ link: '/notifications' })).toBe('/inbox');
+  });
+});
