@@ -18,6 +18,11 @@ const featuresOn = () => server.use(http.get(`${API_BASE}/messages/features`, ()
   show_read_state: true, recipient_id_display: 'employee_id', version: 1, can_edit: false, updated_at: null, updated_by: null,
 })));
 
+// Connect search (8068): the search box renders only while its own feature is on.
+const searchFeaturesOn = () => server.use(http.get(`${API_BASE}/messages/search/features`, () => HttpResponse.json({
+  enabled: true, fuzzy: true, max_results: 20, min_query_length: 2, search_archived_channels: true,
+})));
+
 describe('connect chat (M1)', () => {
   it('hides the M1 extras while the module is off', async () => {
     await signIn('reviewer');
@@ -82,6 +87,7 @@ describe('connect chat (M1)', () => {
 
   it('finds a message with the search and opens its thread', async () => {
     featuresOn();
+    searchFeaturesOn();
     await signIn('reviewer');
     const u = userEvent.setup();
     messagesAt();
