@@ -254,6 +254,9 @@ describe('the scope of a request (0.15.71)', () => {
     const parts = new Map<string, any>(res.body.parts.map((p: { code: string }) => [p.code, p]));
     expect(parts.get('car_dispatcher')).toMatchObject({ selected: true, added: true, requested: false });
     expect(parts.get('sites')).toMatchObject({ selected: false });
+    // 6003: links of records outside the scope that point inside it are listed (information only; none in this data set, a list always)
+    expect(Array.isArray(res.body.dangling_links)).toBe(true);
+    for (const d of res.body.dangling_links) expect(res.body.scope.parts).not.toContain(d.source_part);
     const ids = await admin1.api.call('get', '/settings/data-reset/plan?parts=users');
     expect(ids.body.accounts_to_deactivate).toBeGreaterThan(0);
     expect(ids.body.delete_rows).toBe(0);
@@ -834,5 +837,22 @@ describe('the quarantine move (no database)', () => {
     } finally {
       rmSync(r, { recursive: true, force: true });
     }
+  });
+
+  it('door rule: the plan and dangling-link readers are not callable by the app role; the dry-run door is', async () => {
+    const rows = await q<{ fn: string; ok: boolean }>(
+      db,
+      `SELECT f.fn, has_function_privilege(r.oid, f.fn, 'EXECUTE') AS ok
+       FROM pg_roles r, (VALUES ('data_reset_plan_json(text[])'), ('data_reset_dangling_links(text[])'), ('data_reset_dry_run(text[])')) f(fn)
+       WHERE r.rolname = 'pmis_app'`,
+    );
+    for (const r of rows) expect(r.ok, r.fn).toBe(r.fn === 'data_reset_dry_run(text[])');
+    const pub = await q<{ fn: string; n: number }>(
+      db,
+      `SELECT f.fn, (SELECT count(*)::int FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                      WHERE p.oid = f.fn::regprocedure AND a.grantee = 0) AS n
+       FROM (VALUES ('data_reset_plan_json(text[])'), ('data_reset_dangling_links(text[])')) f(fn)`,
+    );
+    for (const r of pub) expect(r.n, `${r.fn} must not be executable by PUBLIC`).toBe(0);
   });
 });
