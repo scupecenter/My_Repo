@@ -60,3 +60,13 @@ Additive migrations only; no permission widened; a report never shows more than 
 - It needs the contractors view (the library hides it otherwise). The as-of stamp is the time of the read, so a sent or scheduled copy keeps the figures as they were (step 4a snapshot).
 - Region, period and company options do not apply. The row limit of Settings > Reports applies.
 - This branch carries the K5 engine commits of #651 so it can build on it; after #651 merges they drop out of the diff.
+
+## m076: sort option and region/company pickers (contract 0.15.1741, no migration)
+
+- The page gains a region picker and a company picker (contractor companies register). Both ride on the run body that step 1 already accepts; `company_id` was accepted but never applied and now filters the rows (`external_party_id`). Empty means all.
+- The same options feed download, print, send and schedule, and the print names them in its filter line.
+- Sort: any shown column, ascending or descending, client side over the returned rows of the table and cards views; default keeps the server order. Grouped and chart views keep their own order.
+- No new table, role, permission key or endpoint.
+
+### Server-side sort (contract 0.15.1742, no migration)
+`sort_by` (a column code of the report) and `sort_dir` (`asc` default, `desc`) are options of `POST /reports/{key}/run`, of the send body and of a schedule's params. The rows are sorted on the server before groups and totals are built (numbers as numbers, text with numeric collation, empty values last, stable); groups, totals and the chart do not depend on the row order. A column the report does not have answers 422. The page sends the picked sort with the run, the PDF, the send and the schedule, so those follow the order on screen. Unit test: `apps/api/test/report-sort.test.ts`.

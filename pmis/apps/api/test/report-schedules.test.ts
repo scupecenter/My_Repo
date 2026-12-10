@@ -1,8 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ReportSchedulesService } from '../src/reports/report-schedules.service';
 import { startApp, superDb } from './helpers';
+import { ReportSchedulesService } from '../src/reports/report-schedules.service'; // after helpers: the app module graph loads first (circular imports)
 import { actor, plainAdmin } from './wf-helpers';
 
 /** Contract 0.15.602 (migration 1847): schedule a report to system users; the hourly job runs it as its owner while the unattended switch is ON. */

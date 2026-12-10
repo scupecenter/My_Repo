@@ -496,8 +496,7 @@ StartChecklistService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService,
-      CapacityService,
-      ReportsService, ReportSchedulesService,
+      CapacityService,       ReportsService, ReportSchedulesService,
 HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
