@@ -1,12 +1,13 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, CalendarEngine, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting,
+import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -115,6 +116,15 @@ export const useSetCapacitySettings = () => {
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
+/** 0.15.1631 (migration 0904, N-108 block part): the sign-in block. System Admin only; the public read is what the sign-in page shows. */
+export const useSigninBlock = () => useQuery({ queryKey: ['signin-block'], queryFn: () => api.get<SigninBlock>('/settings/signin-block'), staleTime: 60_000 });
+export const useSigninBlockPublic = () => useQuery({ queryKey: ['signin-block-public'], queryFn: () => api.get<SigninBlockPublic>('/settings/signin-block/public'), staleTime: 30_000, retry: 1 });
+export const useSetSigninBlock = () => {
+  const qc = useQueryClient();
+  return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/signin-block', { version, body }), onSettled: () => refresh(qc, 'signin-block', 'signin-block-public'),
+  });
+};
 export const useSetLoginPage = () => {
   const qc = useQueryClient();
   return useMutation<LoginPage, ApiError, { version: number } & LoginPageInput>({
@@ -256,6 +266,16 @@ export const useSetUiLogoDisplay = () => {
   return useMutation<UiAsset, ApiError, { version: number; show_on_login: boolean; use_as_favicon: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.patch('/settings/identity/logo/display', { version, body }),
     onSettled: () => refresh(qc, 'ui-identity', 'me', 'my-profile', 'ui-public-identity'),
+  });
+};
+/** 0.15.920 (migration 0920): the product name (setting ui.product_name) of the browser tab title and the app manifest. Public read; a System Admin changes it. */
+export interface UiProductName { name: string; is_default: boolean; version: number }
+export const useUiProductName = () => useQuery({ queryKey: ['ui-product-name'], queryFn: () => api.get<UiProductName>('/ui/public/product-name'), staleTime: 30_000, retry: 1 });
+export const useSetUiProductName = () => {
+  const qc = useQueryClient();
+  return useMutation<UiProductName, ApiError, { version: number; name: string; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/identity/product-name', { version, body }),
+    onSettled: () => refresh(qc, 'ui-product-name'),
   });
 };
 /** The public read (no session): which public pages show the logo. Both null until an admin switches one on. */
@@ -457,6 +477,15 @@ export const useSetPolicy = () => {
     mutationFn: ({ version, body }) => api.put('/settings/notification-policy', { version, body }), onSettled: () => refresh(qc, 'policy'),
   });
 };
+/** ENG-24 (3030): the unified notifications switch, off by default; System Admin only, a reason, a step-up and If-Match; the database audits. */
+export const useNotificationsModule = () => useQuery({ queryKey: ['notifications-module'], queryFn: () => api.get<NotificationsModule>('/settings/notifications-module') });
+export const useSaveNotificationsModule = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationsModule, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, enabled, reason }) => api.put<NotificationsModule>('/settings/notifications-module', { version, body: { enabled, reason } }),
+    onSettled: () => refresh(qc, 'notifications-module'),
+  });
+};
 export const useRetention = () => useQuery({ queryKey: ['retention'], queryFn: () => api.get<LogRetention>('/settings/log-retention') });
 export const useSetRetention = () => {
   const qc = useQueryClient();
@@ -482,6 +511,65 @@ export const useHideStaffFields = () => {
       return api.patch(`/staff-registry/${employee_id}`, { version: card.version, body });
     },
     onSettled: () => refresh(qc, 'staff'),
+  });
+};
+
+// ---------------------------------------------------------------- staff registry admin (list/create/edit, 9102)
+export type StaffRow = StaffCard & { notes?: string | null; main_role?: string | null };
+export type StaffListQuery = { q?: string; team?: string; region?: string; status?: string; limit?: number; cursor?: number };
+export const useStaffRegistry = (p: StaffListQuery) =>
+  useQuery({ queryKey: ['staff-registry', p], placeholderData: keepPreviousData, queryFn: () => api.get<Page<StaffRow> & { page: { total?: number } }>('/staff-registry', { query: { q: p.q || undefined, team: p.team || undefined, region: p.region || undefined, status: p.status || undefined, limit: p.limit ?? 50, cursor: p.cursor || undefined } }) });
+export const useCreateStaff = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffRow, ApiError, Record<string, unknown> & { reason: string }>({
+    mutationFn: (body) => api.post('/staff-registry', { body }),
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+export type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
+export type StaffImportResult = { batch_id: string | null; applied: boolean; template_id: string; template_version: number; summary: { new: number; changed: number; unchanged: number; error: number }; rows: StaffImportRow[] };
+export type StaffBulkResult = { bulk_action_id: string; summary: { requested: number; done: number; skipped: number; failed: number }; done: { employee_id: string; version: number; already_inactive: boolean; sessions_revoked: number }[]; skipped: { employee_id: string; code: string; message: string }[]; failed: { employee_id: string; code: string; message: string }[] };
+/** Deactivate or reactivate one row (9103): If-Match from the card version, reason, step-up; audited server side. */
+export const useSetStaffStatus = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffRow, ApiError, { employee_id: string; status: 'active' | 'inactive'; reason: string }>({
+    mutationFn: async ({ employee_id, status, reason }) => {
+      const card = await api.get<StaffCard>(`/staff-registry/${employee_id}`);
+      return api.post(`/staff-registry/${employee_id}/${status === 'inactive' ? 'deactivate' : 'reactivate'}`, { version: card.version, body: { reason } });
+    },
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+/** Bulk deactivation (9103): one step-up covers the batch; done/skipped/failed come back listed. */
+export const useBulkDeactivateStaff = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffBulkResult, ApiError, { employee_ids: string[]; reason: string }>({
+    mutationFn: (body) => api.post('/staff-registry/bulk-deactivate', { body }),
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+/** TPL-STAFF import (9103): preview diffs without writing; apply imports the valid rows only. */
+export const useImportStaff = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffImportResult, ApiError, { file: File; mode: 'preview' | 'apply'; reason?: string }>({
+    mutationFn: ({ file, mode, reason }) => {
+      const fd = new FormData(); fd.append('file', file); fd.append('mode', mode);
+      if (reason) fd.append('reason', reason);
+      return api.post('/staff-registry/import', { body: fd });
+    },
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+export const downloadStaffTemplate = () => downloadFile('/staff-registry/import/template');
+export const useSaveStaff = () => {
+  const qc = useQueryClient();
+  // PATCH /staff-registry/{employee_id} needs If-Match (contract): the row version is read from the card first.
+  return useMutation<unknown, ApiError, { employee_id: string; patch: Record<string, unknown>; reason: string }>({
+    mutationFn: async ({ employee_id, patch, reason }) => {
+      const card = await api.get<StaffCard>(`/staff-registry/${employee_id}`);
+      return api.patch(`/staff-registry/${employee_id}`, { version: card.version, body: { ...patch, reason } });
+    },
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
   });
 };
 
@@ -511,12 +599,12 @@ export async function exportSecurityLog(f: SecFilter, onStart?: () => void) {
   throw new Error('export timeout');
 }
 
-/** Polls every 15 s with X-PMIS-Live so the poll never counts as activity (cannot extend the session). */
+/** Polls every 15 s with X-Sham-Live so the poll never counts as activity (cannot extend the session). */
 export const LIVE_POLL_MS = 15_000;
 export const useActiveSessions = (f: { q: string; status: string }) =>
   useQuery({
     queryKey: ['sessions', f], refetchInterval: LIVE_POLL_MS, refetchIntervalInBackground: false,
-    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-PMIS-Live': '1' } }).then((r) => r.items),
+    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-Sham-Live': '1' } }).then((r) => r.items),
   });
 export function useRevokeSessions() {
   const qc = useQueryClient();
@@ -784,10 +872,53 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+/** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
+export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
+export const useSetEmailInSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
+  });
+};
+export const useEmailInDrafts = (status: string | null) => useQuery({
+  queryKey: ['email-in-drafts', status],
+  queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
+});
+export const useReviewEmailInDraft = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
+  });
+};
+
+/** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
+export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
+export interface BiFeedSettingView { enabled: boolean; row_cap: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
+export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
+export const useSetBiFeedSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; owner_ids: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
+  });
+};
+/** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
+export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
 
+/** 0.15.935 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
+export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
+export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
+export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });
+export const useSetImportsMerge = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsMerge, ApiError, { version: number; templates_owner: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
+  });
+};
+export const useSiteMergeLog = (enabled: boolean) => useQuery({ queryKey: ['site-merge-log'], retry: false, enabled, queryFn: () => api.get<SiteMergeLog>('/settings/site-merge/log') });
 /** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
 export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
 export const useSetReminderDays = () => {
@@ -797,6 +928,15 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+/** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
+export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
+export const useSetWarehouseLots = () => {
+  const qc = useQueryClient();
+  return useMutation<WarehouseLots, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-lots', { version, body }), onSettled: () => refresh(qc, 'warehouse-lots', 'wh-lots', 'wh-stock'),
+  });
+};
 
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
