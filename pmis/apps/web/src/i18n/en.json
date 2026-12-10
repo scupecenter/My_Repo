@@ -12707,7 +12707,10 @@
     "f_data_quality": "Data-quality hints",
     "f_data_quality_tip": "Suggestions about duplicate or mismatched rows.",
     "f_doc_reading": "Document reading",
-"f_ask": "Free-form ask",
+    "f_ask": "Free-form ask",
+    "f_ask_tip": "One free question over the records you can already see; the answer cites the records read.",
+    "f_ask_memory": "Ask sessions",
+    "f_ask_memory_tip": "Follow-up questions inside a session (needs the free-form ask; a session is yours alone and expires 24 hours after its last turn).",
     "f_doc_reading_tip": "Reading fields out of uploaded documents (needs a vision model).",
     "per_user_daily": "Calls per person per day",
     "global_daily": "Calls per day (everyone)",
@@ -12770,8 +12773,14 @@
     "ask": {
       "button": "Ask about this record",
       "placeholder": "Ask a question about this record",
+      "followup_placeholder": "Ask a follow-up",
       "run": "Ask",
-      "close": "Close"
+      "close": "Close",
+      "session_new": "New session",
+      "session_pick": "Continue a session...",
+      "session_untitled": "(untitled session)",
+      "session_active": "Session - {{count}} turn(s) so far",
+      "session_delete": "Delete session"
     }
   }
 }

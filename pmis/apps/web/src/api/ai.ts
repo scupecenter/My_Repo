@@ -75,6 +75,28 @@ export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, {
 export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
   mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
 });
-export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[] }>({
+export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string }>({
   mutationFn: (body) => api.post('/ai/ask', { body }),
 });
+
+/** Contract 0.15.9734 (migration 9734): ask memory - short multi-turn sessions for the free-form ask. A session belongs to
+ *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
+ *  ask_memory feature switch (default off) next to ask. */
+export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string }
+export interface AiAskTurn { seq: number; question: string; answer: string; sources: AiSource[]; created_at: string }
+export interface AiAskSession extends AiAskSessionSummary { turns: AiAskTurn[] }
+export const useAiAskSessions = (enabled: boolean) => useQuery({
+  queryKey: ['ai-ask-sessions'], enabled, queryFn: () => api.get<AiAskSessionSummary[]>('/ai/ask/sessions'),
+});
+export const useAiAskCreateSession = () => {
+  const qc = useQueryClient();
+  return useMutation<AiAskSessionSummary, ApiError, void>({
+    mutationFn: () => api.post('/ai/ask/sessions', { body: {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
+  });
+};
+export const useAiAskDeleteSession = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: true }, ApiError, string>({
+    mutationFn: (id) => api.del(`/ai/ask/sessions/${id}`), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
+  });
+};

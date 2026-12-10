@@ -395,6 +395,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | ai_provider | KEEP | AI foundation (1661): the encrypted provider keys, one row per provider (local, external). |
 | ai_calls | KEEP | AI foundation (1661): the per-use audit of AI calls (who, feature, provider and model actually used, byte counts, status; prompt text only while keep_text is on). Door table, written only by ai_call_begin()/ai_call_finish(); rows older than ai.config retention_days are deleted by the daily sweep ai_retention (1662). |
+| ai_ask_sessions | DELETE | Ask memory (9734): a short multi-turn ask session; personal working memory, never configuration - wiped on every reset. The daily ai_ask_memory sweep removes the expired (24 hours after the last turn). Door table, no app grant. |
+| ai_ask_turns | DELETE | Ask memory (9734): the turns of a session (question, answer, sources; redact[] applied before storage). Goes with its session (cascade). |
 | audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
