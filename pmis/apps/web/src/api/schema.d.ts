@@ -11991,6 +11991,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/project-portfolios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every portfolio with the codes of its projects (P-03, 0.15.9343)
+         * @description 0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
+         *     `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
+         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["listProjectPortfolios"];
+        put?: never;
+        /**
+         * Make a portfolio (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+         *     `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
+         *     `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
+         */
+        post: operations["createProjectPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a project in a portfolio, or take it out (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
+         *     null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
+         *     with this code). One audit row `portfolio_assign` with before and after values and the reason.
+         */
+        post: operations["assignProjectPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of every portfolio, its projects and standout projects (P-03, 0.15.9343)
+         * @description 0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
+         *     projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
+         *     for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
+         *     region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view regions (403 `module_forbidden` without it).
+         *     `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
+         *     context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["getProjectPortfoliosRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portfolio/rollup": {
         parameters: {
             query?: never;
@@ -30373,6 +30448,78 @@ export interface components {
                 is_default: boolean;
                 site_count: number;
             }[];
+        };
+        /** @description 0.15.9343 (P-03). A portfolio: a group of projects, with the codes of its projects. */
+        Portfolio: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            is_active: boolean;
+            project_codes: string[];
+        };
+        PortfolioCreateInput: {
+            reason: string;
+            code: string;
+            name_en: string;
+            name_ar?: string;
+        };
+        PortfolioCreateResult: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+        };
+        PortfolioAssignInput: {
+            reason: string;
+            /** Format: uuid */
+            project_id: string;
+            portfolio_code: string | null;
+        };
+        PortfolioAssignResult: {
+            /** Format: uuid */
+            project_id: string;
+            portfolio_code: string | null;
+        };
+        /** @description 0.15.9343 (P-03). The portfolio rollup: one entry per portfolio of the caller's dashboard regions. */
+        PortfoliosRollup: {
+            /** Format: date */
+            ref_date: string;
+            /** Format: uuid */
+            weight_set_id?: string | null;
+            portfolios: components["schemas"]["PortfolioEntry"][];
+            unassigned: components["schemas"]["PortfolioUnassigned"] | null;
+        };
+        PortfolioEntry: {
+            portfolio: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+            };
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            /** @enum {string|null} */
+            rag: "green" | "amber" | "red" | null;
+            projects: components["schemas"]["PortfolioProject"][];
+            best_project: components["schemas"]["PortfolioProjectRef"] | null;
+            worst_project: components["schemas"]["PortfolioProjectRef"] | null;
+        };
+        PortfolioUnassigned: {
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            projects: components["schemas"]["PortfolioProject"][];
+        };
+        PortfolioProjectRef: {
+            code: string | null;
+            progress_pct: number | null;
         };
         /** @description 0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller's dashboard regions. */
         PortfolioRollup: {
@@ -55966,6 +56113,106 @@ export interface operations {
                     "application/json": components["schemas"]["MultiProjectSettings"];
                 };
             };
+        };
+    };
+    listProjectPortfolios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProjectPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The portfolio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioCreateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assignProjectPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioAssignInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAssignResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectPortfoliosRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfoliosRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getPortfolioRollup: {

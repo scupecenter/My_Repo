@@ -419,6 +419,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
+| project_portfolios | KEEP | Portfolios (9343): named groups of projects. Configuration, seeded empty; the rollup one layer up reads them. |
+| project_portfolio_projects | KEEP | Which project is in which portfolio (9343). Configuration with its portfolio. |
 | region_aliases | KEEP | Region aliases (reference). |
 | register_definitions | KEEP | Registers. |
 | register_fields | KEEP | Register columns. |
@@ -450,6 +452,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| projects | KEEP | Projects (2640): reference data, the same kind as regions; written by the migration role and the seed path only; kept in the keep list of data_reset_plan(). |
+| project_members | KEEP | Project membership (7226): which user belongs to which project; kept with projects. |
+| project_portfolios | KEEP | Portfolios (9343): configuration; kept in the keep list of data_reset_plan(). |
+| project_portfolio_projects | KEEP | The projects of a portfolio (9343): kept with project_portfolios. |
 
 ### Master data of companies, between users, preferences (KEEP)
 

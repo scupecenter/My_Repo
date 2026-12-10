@@ -9,7 +9,16 @@ import { ragColour } from "../common/rag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { DashboardCacheService } from "./dashboard-cache.service";
-import { portfolioPutSchema } from "./portfolio.schema";
+import { portfolioAssignSchema, portfolioCreateSchema, portfolioPutSchema } from "./portfolio.schema";
+
+interface PortfolioRow {
+  id: string;
+  code: string;
+  name_en: string;
+  name_ar: string | null;
+  is_active: boolean;
+  project_codes: string[] | null;
+}
 
 type Json = Record<string, unknown>;
 
@@ -38,6 +47,10 @@ type RagThresholds = RagContext;
  *
  * The RAG of a project is coloured by the unified RAG engine (ENG-19, context `progress_spi`) and stays null until an
  * admin turns that context on in Settings > RAG thresholds.
+ *
+ * P-03 (contract 0.15.9343): the portfolio layer above the project. A portfolio groups projects (migration 9343); the
+ * portfolio rollup reuses the project figures of portfolio_rollup verbatim and rolls them one layer up, so the dashboard,
+ * the project rollup and the portfolio rollup can never disagree. The grid (#3096) reads GET /project-portfolios/rollup.
  */
 @Injectable()
 export class PortfolioService {
@@ -67,8 +80,7 @@ export class PortfolioService {
   /** GET /portfolio/rollup */
   async rollup() {
     const regions = await this.access.requireRegions("portfolio", "view");
-    const s = await this.db.tx.$queryRaw<{ j: SettingJson }[]>`SELECT portfolio_json() AS j`;
-    if (!s[0]!.j.enabled) throw problems.notFound("The portfolio rollup is off.");
+    await this.requireEnabled();
     const key = createHash("sha256")
       .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds()]))
       .digest("hex");
@@ -85,6 +97,75 @@ export class PortfolioService {
       rag: this.ragFor(p.spi as number | null, rag),
     }));
     return { ...value, projects };
+  }
+
+  /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
+  async listPortfolios(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    await this.requireEnabled();
+    const regions = await this.access.requireRegions("portfolio", "view");
+    // P-L22: a project code is listed only when the caller can see one of its sites (all regions: every project)
+    const rows = await this.db.tx.$queryRaw<PortfolioRow[]>`
+      SELECT pf.id, pf.code, pf.name_en, pf.name_ar, pf.is_active,
+        (SELECT coalesce(jsonb_agg(p.code ORDER BY p.code), '[]'::jsonb)
+         FROM project_portfolio_projects pp JOIN projects p ON p.id = pp.project_id
+         WHERE pp.portfolio_id = pf.id
+           AND (${regions}::int[] IS NULL OR EXISTS (SELECT 1 FROM sites s WHERE s.project_id = p.id AND s.region_id = ANY(${regions}::int[])))) AS project_codes
+      FROM project_portfolios pf ORDER BY pf.code`;
+    return rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      name_en: r.name_en,
+      name_ar: r.name_ar,
+      is_active: r.is_active,
+      project_codes: r.project_codes ?? [],
+    }));
+  }
+
+  /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
+  async portfoliosRollup() {
+    const regions = await this.access.requireRegions("portfolio", "view");
+    await this.requireEnabled();
+    const key = createHash("sha256")
+      .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds()]))
+      .digest("hex");
+    const { value } = await this.cache.getOrLoad(key, async () => {
+      // portfolios_rollup_run builds the dashboard temp tables for the caller's regions (taken in the database, P-L22), then rolls up (pmis_app cannot call the builders itself)
+      const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+        Prisma.sql`SELECT portfolios_rollup_run(NULL::date, NULL::int[]) AS r`,
+      );
+      return rows[0]!.r;
+    });
+    const rag = await this.ragThresholds();
+    const portfolios = ((value.portfolios ?? []) as Json[]).map((p) => ({
+      ...p,
+      rag: this.ragFor(p.spi as number | null, rag),
+    }));
+    return { ...value, portfolios };
+  }
+
+  /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */
+  async createPortfolio(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(portfolioCreateSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT admin_create_portfolio(${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9343). */
+  async assignProject(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(portfolioAssignSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT admin_assign_project_portfolio(${b.project_id}::uuid, ${b.portfolio_code}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** The rollup and the portfolio list answer 404 while the hub setting is off. */
+  private async requireEnabled(): Promise<void> {
+    const s = await this.db.tx.$queryRaw<{ j: SettingJson }[]>`SELECT portfolio_json() AS j`;
+    if (!s[0]!.j.enabled) throw problems.notFound("The portfolio rollup is off.");
   }
 
   /** The projects this caller may see (the projects read policy: members and System Admins). The rollup hides the others, so the cache is keyed by them. */

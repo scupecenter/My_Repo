@@ -175,3 +175,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON projects, project_members FROM sham_app, pmis_app;  -- 2640 / 7226 / 9183: projects and their membership are written only by the seed path and the migration role; reads are row-scoped to the member
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON project_portfolios, project_portfolio_projects FROM sham_app, pmis_app;  -- 9343: portfolios are written only by the migration role

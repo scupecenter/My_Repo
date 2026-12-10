@@ -12,6 +12,8 @@ info:
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
+    - 0.15.9343 (2026-12-07): P-03, the portfolio layer that unifies projects and portfolios (migration 9343, mirror `db/sql/9343_portfolios_unify.sql`; stacks on #2488, migrations 2640 and 7226). Additive. New reference tables `project_portfolios` and `project_portfolio_projects` (same kind as `projects`: row-level security on and forced, every row readable, writes by the migration role only; one project belongs to one portfolio), one seeded portfolio `ALL` that takes every project. New `GET /project-portfolios/rollup` (`getProjectPortfoliosRollup`, `dashboard.view`): the same weighted figures as `GET /portfolio/rollup`, rolled one layer up per portfolio — the project figures are reused verbatim, never recomputed, so the dashboard, the project rollup and the portfolio rollup can never disagree — with the portfolio's projects, its best and worst project, and `unassigned` for projects in no portfolio. New `GET /project-portfolios` (`listProjectPortfolios`, `dashboard.view`), `POST /project-portfolios` (`createProjectPortfolio`) and `POST /project-portfolios/assign` (`assignProjectPortfolio`, both `admin.settings` edit, reason, audited `portfolio_create` / `portfolio_assign`). The screen and the hub tile stay hidden until the setting `dashboard.portfolio` is on; nothing changes on deploy. No permission, role or grant change; the new tables, grants and functions are listed in the pull request for the owner.
+    - 0.15.7226 (2026-12-06): Multi Project membership, picker and switcher preparation (migration 7226, mirror `db/sql/7226_multi_project_membership.sql`). Additive and off by default. New `project_members` behind forced RLS, full `multi_project.config` settings, `GET /projects` (`listProjects`, permission-filtered directory), `PUT /projects/default` (`setDefaultProject`, own membership only, audited), `GET`/`PUT /settings/multi-project` (`getMultiProjectSettings`/`setMultiProjectSettings`, admin.settings edit, reason, If-Match, audited). Default project PMIS. Project isolation in the signed RLS context remains a later slice.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
@@ -27,6 +29,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
+    - 0.15.2860 (2026-12-02): ENG-19, one RAG engine and one thresholds store (migration 2860, mirror `db/sql/2860_rag_engine.sql`). Additive. New `GET /settings/rag-thresholds` (`getRagThresholds`, any signed-in user) and `PUT /settings/rag-thresholds` (`setRagThresholds`, `admin.settings` edit for all regions, reason, If-Match, audited as `rag_thresholds_update` with before and after): the new setting `rag.thresholds` holds every red/amber/green threshold context — the 10 dashboard KPIs, the 3 progress figures, the 4 contractor performance measures, the risk matrix and the new site-health, milestone and warehouse contexts, all off by default with the agreed numbers as suggestions. One vocabulary: the contractor performance level `ok` is now `green` and `insufficient` is now `none` (`PerfLevel`, the scorecard `by_level` and the compare rows). The five existing implementations compute through the one engine with their current values as the defaults; the KPI thresholds of `GET /settings/dashboard` and the KPI alert rules read the same store. A context colours only while `enabled` is true, so nothing changes on deploy. No table, no grant, no permission change.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
@@ -18426,6 +18429,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MultiProjectSettings'
+  /project-portfolios:
+    get:
+      tags: [dashboard]
+      operationId: listProjectPortfolios
+      summary: Every portfolio with the codes of its projects (P-03, 0.15.9343)
+      description: |
+        0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
+        `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
+        `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The portfolios.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Portfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [dashboard]
+      operationId: createProjectPortfolio
+      summary: Make a portfolio (P-03, 0.15.9343)
+      description: |
+        0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+        `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
+        `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
+      x-db-path: admin_create_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortfolioCreateInput'}
+      responses:
+        '200':
+          description: The portfolio.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioCreateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /project-portfolios/assign:
+    post:
+      tags: [dashboard]
+      operationId: assignProjectPortfolio
+      summary: Put a project in a portfolio, or take it out (P-03, 0.15.9343)
+      description: |
+        0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
+        null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
+        with this code). One audit row `portfolio_assign` with before and after values and the reason.
+      x-db-path: admin_assign_project_portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortfolioAssignInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioAssignResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /project-portfolios/rollup:
+    get:
+      tags: [dashboard]
+      operationId: getProjectPortfoliosRollup
+      summary: Progress of every portfolio, its projects and standout projects (P-03, 0.15.9343)
+      description: |
+        0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
+        projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
+        for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
+        region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view regions (403 `module_forbidden` without it).
+        `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
+        context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfoliosRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /portfolio/rollup:
     get:
       tags: [dashboard]
@@ -40341,6 +40432,98 @@ components:
               is_member: { type: boolean }
               is_default: { type: boolean }
               site_count: { type: integer }
+    Portfolio:
+      description: '0.15.9343 (P-03). A portfolio: a group of projects, with the codes of its projects.'
+      type: object
+      required: [id, code, name_en, name_ar, is_active, project_codes]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        is_active: { type: boolean }
+        project_codes:
+          type: array
+          items: { type: string }
+    PortfolioCreateInput:
+      type: object
+      required: [reason, code, name_en]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        code: { type: string, minLength: 2, maxLength: 32 }
+        name_en: { type: string, minLength: 1, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+    PortfolioCreateResult:
+      type: object
+      required: [id, code, name_en, name_ar]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+    PortfolioAssignInput:
+      type: object
+      required: [reason, project_id, portfolio_code]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        project_id: { type: string, format: uuid }
+        portfolio_code: { type: [string, 'null'], minLength: 2, maxLength: 32 }
+    PortfolioAssignResult:
+      type: object
+      required: [project_id, portfolio_code]
+      properties:
+        project_id: { type: string, format: uuid }
+        portfolio_code: { type: [string, 'null'] }
+    PortfoliosRollup:
+      description: '0.15.9343 (P-03). The portfolio rollup: one entry per portfolio of the caller''s dashboard regions.'
+      type: object
+      required: [ref_date, portfolios, unassigned]
+      properties:
+        ref_date: { type: string, format: date }
+        weight_set_id: { type: [string, 'null'], format: uuid }
+        portfolios:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioEntry' }
+        unassigned: { anyOf: [{ $ref: '#/components/schemas/PortfolioUnassigned' }, { type: 'null' }] }
+    PortfolioEntry:
+      type: object
+      required: [portfolio, sites, progress_pct, planned_pct, spi, projects, best_project, worst_project, rag]
+      properties:
+        portfolio:
+          type: object
+          required: [id, code, name_en, name_ar]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name_en: { type: string }
+            name_ar: { type: [string, 'null'] }
+        sites: { type: integer, minimum: 0 }
+        progress_pct: { type: [number, 'null'] }
+        planned_pct: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        rag: { type: [string, 'null'], enum: [green, amber, red, null] }
+        projects:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioProject' }
+        best_project: { anyOf: [{ $ref: '#/components/schemas/PortfolioProjectRef' }, { type: 'null' }] }
+        worst_project: { anyOf: [{ $ref: '#/components/schemas/PortfolioProjectRef' }, { type: 'null' }] }
+    PortfolioUnassigned:
+      type: object
+      required: [sites, progress_pct, planned_pct, spi, projects]
+      properties:
+        sites: { type: integer, minimum: 0 }
+        progress_pct: { type: [number, 'null'] }
+        planned_pct: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        projects:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioProject' }
+    PortfolioProjectRef:
+      type: object
+      required: [code, progress_pct]
+      properties:
+        code: { type: [string, 'null'] }
+        progress_pct: { type: [number, 'null'] }
     PortfolioRollup:
       description: '0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller''s dashboard regions.'
       type: object

@@ -1854,7 +1854,6 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_projects": "Projects",
-    "section_screens_rag": "RAG thresholds",
     "section_screens_goals": "Goals",
     "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
     "section_security_tokens": "API tokens",
@@ -1900,7 +1899,8 @@
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
-    "section_registers_meeting-carry": "Carry open actions"
+    "section_registers_meeting-carry": "Carry open actions",
+    "section_screens_rag": "RAG thresholds"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -4525,8 +4525,6 @@
       "blocked": "{{n}} blocked",
       "overdue": "{{n}} overdue",
       "blocked_unknown": "blocked: historically unavailable",
-      "rag": "Late {{days}} d",
-      "rag_title": "Average days past the planned date (Settings > RAG thresholds)",
       "variant": "Pipeline style",
       "variant_A": "A: rings",
       "variant_B": "B: flat track",
@@ -4535,7 +4533,9 @@
       "variant_flow": "Flow",
       "variant_funnel": "Funnel",
       "preview": "Preview the style",
-      "preview_note": "Preview only. The style in force is {{v}}; it is a setting the System Admin changes once the owner picks."
+      "preview_note": "Preview only. The style in force is {{v}}; it is a setting the System Admin changes once the owner picks.",
+      "rag_title": "Average days past the planned date (Settings > RAG thresholds)",
+      "rag": "Late {{days}} d"
     },
     "health": {
       "title": "Project health index",
@@ -4572,14 +4572,14 @@
       "hint_returned": "Posted return notes from sites in the period.",
       "hint_on_hand": "The central stock today, the same figure as Warehouse > Stock.",
       "hint_available": "On hand minus what pending issues have reserved.",
-      "col_receive_rate": "Ordered receipts",
-      "hint_receive_rate": "The share of the period's receipts that name a Procurement order (Settings > RAG thresholds)",
-      "col_shortage_pct": "Under reorder",
-      "hint_shortage_pct": "The share of the items with a reorder limit that sit at or under it (Settings > RAG thresholds)",
       "mixed": "mixed units",
       "mixed_hint": "This group holds items with different units, so its quantities add numbers in different units.",
       "no_regions": "No site issues or returns in this period.",
-      "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today."
+      "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today.",
+      "hint_shortage_pct": "The share of the items with a reorder limit that sit at or under it (Settings > RAG thresholds)",
+      "col_shortage_pct": "Under reorder",
+      "hint_receive_rate": "The share of the period's receipts that name a Procurement order (Settings > RAG thresholds)",
+      "col_receive_rate": "Ordered receipts"
     },
     "pst": {
       "title": "Project Status detail",
@@ -4746,8 +4746,8 @@
       "progress": "Progress",
       "health": "Health",
       "forecast": "Forecast",
-      "site_health": "Sites",
-      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)"
+      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)",
+      "site_health": "Sites"
     },
     "snapshot_kind": {
       "weekly": "weekly",
@@ -4885,21 +4885,17 @@
       "unavailable_gecol": "You cannot see the GECOL register, so these figures are not shown.",
       "unavailable_hlc": "You cannot see the HLC register, so these figures are not shown.",
       "cscore_title": "Company score",
-      "cscore_avg_hint": "Average of the companies that have a total.",
-      "cscore_best": "Highest",
-      "cscore_low": "Lowest",
-      "cscore_open": "Open the ranking",
-      "scorecard_title": "Contractor and supplier scorecard",
+    "cscore_avg_hint": "Average of the companies that have a total.",
+    "cscore_best": "Highest",
+    "cscore_low": "Lowest",
+    "cscore_open": "Open the ranking",
+    "scorecard_title": "Contractor and supplier scorecard",
       "scorecard_hint": "The aggregate of the contractor performance report: on-time rectification, average delay and rejection, with no amounts. Read only.",
       "open_performance": "Contractor performance",
       "unavailable_scorecard": "You do not have the contractors view right, so this section stays hidden.",
       "scorecard_parties": "Parties",
-      "scorecard_level_green": "OK",
-      "scorecard_level_ok": "OK",
       "scorecard_level_amber": "Amber",
       "scorecard_level_red": "Red",
-      "scorecard_level_none": "Insufficient data",
-      "scorecard_level_insufficient": "Insufficient data",
       "scorecard_on_time": "Snags on time",
       "scorecard_avg_delay": "Avg delay",
       "days": "days",
@@ -4992,12 +4988,8 @@
       "compare_best": "Best",
       "compare_worst": "Needs attention",
       "compare_none": "No contractor data.",
-      "compare_level_green": "OK",
-      "compare_level_ok": "OK",
       "compare_level_amber": "Watch",
       "compare_level_red": "Red",
-      "compare_level_none": "Not enough data",
-      "compare_level_insufficient": "Not enough data",
       "finance_title": "Restricted financial summary",
       "finance_hint": "Advances and the amount disbursed against the completion of their assignments. Only the configured roles see this card; it is never in a share link or an export. Invoice ages come from the Invoices register: open invoices (not Paid or Cancelled) by age since the invoice date, and how many are past their due date.",
       "finance_advances": "Advances",
@@ -5016,7 +5008,15 @@
       "finance_assignments": "Assignments with an advance",
       "finance_completed": "Completed",
       "finance_on_done": "Disbursed on completed work (LYD)",
-      "finance_on_open": "Disbursed on open work (LYD)"
+      "finance_on_open": "Disbursed on open work (LYD)",
+      "compare_level_none": "Not enough data",
+      "compare_level_green": "OK",
+      "scorecard_level_none": "Insufficient data",
+      "scorecard_level_green": "OK",
+      "compare_level_insufficient": "Not enough data",
+      "compare_level_ok": "OK",
+      "scorecard_level_insufficient": "Insufficient data",
+      "scorecard_level_ok": "OK"
     },
     "scurve": {
       "title": "Progress curve",
@@ -5028,11 +5028,11 @@
       "velocity": "Velocity",
       "per_week": "%/week",
       "forecast": "100% forecast",
-      "site_health": "Sites",
-      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)",
       "empty": "No saved snapshots yet: the curve appears after the first weekly snapshot.",
       "chart_label": "Progress curve: {{list}}",
-      "basis": "{{n}} saved weekly snapshots, values frozen at their dates."
+      "basis": "{{n}} saved weekly snapshots, values frozen at their dates.",
+      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)",
+      "site_health": "Sites"
     },
     "pins": {
       "title": "Pinned views",
@@ -7130,32 +7130,6 @@
       "structure_decision": "Your structure proposal was decided"
     }
   },
-  "portfolio": {
-    "title": "Portfolio",
-    "subtitle": "Every project side by side: progress against plan, SPI, regions, and the best and worst site of each.",
-    "off": "The portfolio rollup is off",
-    "off_hint": "An administrator turns it on in Settings, Dashboard, Portfolio.",
-    "off_open_settings": "Open dashboard settings",
-    "empty": "No projects to roll up",
-    "empty_hint": "No site of your regions has a weighted progress figure yet.",
-    "sites": "{{n}} sites",
-    "sites_short": "Sites",
-    "progress": "Progress",
-    "planned": "Planned",
-    "spi": "SPI",
-    "region": "Region",
-    "best": "Best: {{site}} ({{pct}})",
-    "worst": "Worst: {{site}} ({{pct}})",
-    "rag_green": "On plan",
-    "rag_amber": "Watch",
-    "rag_red": "Behind",
-    "unassigned": "No project yet"
-  },
-  "portfolioSettings": {
-    "title": "Portfolio rollup",
-    "note": "The portfolio screen and its dashboard hub tile show only while this is on. Off by default; nothing changes until it is turned on and saved.",
-    "enabled": "Show the portfolio rollup"
-  },
   "progressRag": {
     "title": "Progress figure colours",
     "note": "Green and amber for the progress vs plan index (SPI), the progress against plan in points and the weekly velocity of the progress curve. Higher is better. Nothing is coloured until a row is turned on and saved, so the dashboard looks exactly as before. The suggested numbers are not stored until you save. Own save, reason and audit row.",
@@ -7165,25 +7139,6 @@
     "suggest": "Suggested: {{green}} / {{amber}}",
     "range": "Numbers from {{min}} to {{max}}.",
     "order": "Green must not be below amber."
-  },
-  "ragt": {
-    "title": "RAG thresholds",
-    "note": "One home of every red/amber/green threshold of the app, grouped by where the colour shows. A context colours only after it is turned on and saved, so nothing changes on deploy; the suggested numbers are not stored until you save. The order check follows the direction of the row. Own save, reason and audit row.",
-    "enabled": "Colour this context",
-    "green": "Green edge",
-    "amber": "Amber edge",
-    "suggest": "Suggested: {{green}} / {{amber}}",
-    "range": "Numbers from {{min}} to {{max}}.",
-    "order": "The green edge must be on the better side of the amber edge.",
-    "dir_higher": "higher is better",
-    "dir_lower": "lower is better",
-    "group_kpi": "Dashboard KPIs",
-    "group_progress": "Progress figures",
-    "group_contractor": "Contractor performance",
-    "group_risk": "Risk matrix",
-    "group_site": "Site health",
-    "group_milestone": "Milestones",
-    "group_warehouse": "Warehouse"
   },
   "changeLog": {
     "title": "Change log",
@@ -8627,8 +8582,6 @@
     "ageing_other": "{{count}} working days",
     "ageing_title": "In this milestone since {{date}}",
     "sla_green": "On time",
-    "health": "Health",
-    "health_title": "Worst of the enabled site-health figures (Settings > RAG thresholds)",
     "sla_amber": "Near limit",
     "sla_red": "Late",
     "ball": "L1 {{l1}} · L2 {{l2}}",
@@ -8662,7 +8615,9 @@
     "site_next_only": "Only the next column: a site moves one milestone at a time.",
     "site_drop_refused": "You cannot do that here: no action of yours moves a task of {{code}} on.",
     "site_pick_title": "Which task of {{code}}?",
-    "more": "{{count}} more"
+    "more": "{{count}} more",
+    "health_title": "Worst of the enabled site-health figures (Settings > RAG thresholds)",
+    "health": "Health"
   },
   "brand": {
     "current": "Current (standard)",
@@ -9390,12 +9345,12 @@
     "op_notempty": "is not empty",
     "op_days_past": "is more than {{value}} days past",
     "op_days_ahead": "is due within {{value}} days",
-    "op_rag": "coloured by {{value}}",
-    "context": "Threshold context",
-    "context_pick": "Pick a context",
-    "context_off": "off",
+    "rule_hint": "Rule: {{rule}}",
     "tone_rag": "Automatic",
-    "rule_hint": "Rule: {{rule}}"
+    "context_off": "off",
+    "context_pick": "Pick a context",
+    "context": "Threshold context",
+    "op_rag": "coloured by {{value}}"
   },
   "chartv": {
     "title": "Chart",
@@ -12630,6 +12585,9 @@
     "sites": "{{n}} sites",
     "default": "Default"
   },
+  "ragt": {"title": "RAG thresholds", "note": "One home of every red/amber/green threshold of the app, grouped by where the colour shows. A context colours only after it is turned on and saved, so nothing changes on deploy; the suggested numbers are not stored until you save. The order check follows the direction of the row. Own save, reason and audit row.", "enabled": "Colour this context", "green": "Green edge", "amber": "Amber edge", "suggest": "Suggested: {{green}} / {{amber}}", "range": "Numbers from {{min}} to {{max}}.", "order": "The green edge must be on the better side of the amber edge.", "dir_higher": "higher is better", "dir_lower": "lower is better", "group_kpi": "Dashboard KPIs", "group_progress": "Progress figures", "group_contractor": "Contractor performance", "group_risk": "Risk matrix", "group_site": "Site health", "group_milestone": "Milestones", "group_warehouse": "Warehouse"},
+  "portfolioSettings": {"title": "Portfolio rollup", "note": "The portfolio screen and its dashboard hub tile show only while this is on. Off by default; nothing changes until it is turned on and saved.", "enabled": "Show the portfolio rollup"},
+  "portfolio": {"title": "Portfolio", "subtitle": "Every project side by side: progress against plan, SPI, regions, and the best and worst site of each.", "off": "The portfolio rollup is off", "off_hint": "An administrator turns it on in Settings, Dashboard, Portfolio.", "off_open_settings": "Open dashboard settings", "empty": "No projects to roll up", "empty_hint": "No site of your regions has a weighted progress figure yet.", "sites": "{{n}} sites", "sites_short": "Sites", "progress": "Progress", "planned": "Planned", "spi": "SPI", "region": "Region", "best": "Best: {{site}} ({{pct}})", "worst": "Worst: {{site}} ({{pct}})", "rag_green": "On plan", "rag_amber": "Watch", "rag_red": "Behind", "unassigned": "No project yet"},
   "mailbox": {
     "title": "Mail",
     "off": "The Mail section is off for this company. A System Admin turns it on in Settings → Mail.",

@@ -1192,6 +1192,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  ['get', '/portfolio/rollup'],
+  ['get', '/settings/dashboard/portfolio'],
+  ['put', '/settings/dashboard/portfolio'],
+  ['get', '/project-portfolios/rollup'],
+  ['get', '/project-portfolios'],
+  ['post', '/project-portfolios'],
+  ['post', '/project-portfolios/assign'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
