@@ -9158,6 +9158,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's saved AI answers, newest first (0.15.9589) */
+        get: operations["listAiAnswers"];
+        put?: never;
+        /**
+         * Save an AI answer as a report (0.15.9589)
+         * @description Saves the answer text, its question and the records it cited as the caller. Needs the ai view right and the AI mode read_write. Every cited record is read again as the caller; one the caller cannot read answers 422. Audited (ai_answer_save).
+         */
+        post: operations["postAiAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/answers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One saved AI answer of the caller (0.15.9589)
+         * @description Another person's id answers 404, the same as an id that does not exist.
+         */
+        get: operations["getAiAnswer"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one saved AI answer of the caller (0.15.9589)
+         * @description Audited (ai_answer_delete). Another person's id answers 404.
+         */
+        delete: operations["deleteAiAnswer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/answers/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export one saved AI answer as a file (0.15.9589)
+         * @description Markdown (default) or CSV (one row per cited record; cells starting with = + - @ are prefixed with an apostrophe). A file export: the disable_export lock key applies. Audited (ai_answer_export).
+         */
+        get: operations["exportAiAnswer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/ask": {
         parameters: {
             query?: never;
@@ -22011,6 +22078,27 @@ export interface components {
             kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
             total: number;
             max_records: number;
+        };
+        AiSavedAnswerInput: {
+            title: string;
+            question: string;
+            answer: string;
+            sources?: components["schemas"]["AiSource"][];
+            /** Format: uuid */
+            ai_call_id?: string | null;
+        };
+        /** @description A saved AI answer (0.15.9589): its owner's report. */
+        AiSavedAnswer: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            question: string;
+            answer: string;
+            sources: components["schemas"]["AiSource"][];
+            /** Format: uuid */
+            ai_call_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description A feature answer: the audit row id, the draft text and the records it read. */
         AiAnswer: {
@@ -52281,6 +52369,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiRecordView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAiAnswers: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number;
+                        items: components["schemas"]["AiSavedAnswer"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSavedAnswerInput"];
+            };
+        };
+        responses: {
+            /** @description The saved report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSavedAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSavedAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAiAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportAiAnswer: {
+        parameters: {
+            query?: {
+                format?: "md" | "csv";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                    "text/csv": string;
                 };
             };
             401: components["responses"]["Unauthorized"];
