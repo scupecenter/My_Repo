@@ -1,5 +1,7 @@
 # Related records of a site, company, task, snag, document and warehouse item (relations item 1)
 
+Status (checked against main 2026-12-04): built, code found: `apps/api/src/relations/entity-related.service.ts`, `apps/web/src/components/RelatedRecords.tsx`.
+
 Contract 0.15.904. No migration, no table, no grant change.
 
 ## What it does
