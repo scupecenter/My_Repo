@@ -2,7 +2,7 @@
 -- Mirror: apps/api/prisma/migrations/9423_report_schedules/migration.sql (kept byte-identical).
 --
 -- A schedule is a report key, its options, 1 to 20 system-user recipients and a cadence (daily, weekly on a weekday, monthly on a day 1 to 28, the same cadence
--- rule as the scheduled exports: export_schedule_next, Libya time). It runs from the hourly API job as its owner (via = job, no session) through the normal send
+-- rule as the scheduled exports: export_schedule_next, Africa/Tripoli time). It runs from the hourly API job as its owner (via = job, no session) through the normal send
 -- path, so the owner's grants and region rules are derived live, the lock `disable_export` stops it, and every run lands in the delivery log (1631) with its snapshot.
 -- It runs only while the system switch `export.unattended` (0659, Settings > Data > Exports, default OFF) is ON: no new switch, one decision for all unattended work.
 -- Removing a schedule hides it (removed_at), the row stays. Door table: RLS on, written and read only by the functions below. Data reset: KEEP.
