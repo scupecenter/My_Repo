@@ -22134,7 +22134,7 @@ export interface components {
             keep_text: boolean;
             /** @description Literal texts never sent to the model. */
             redact: string[];
-            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
+            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893). */
             retention_days: number;
         };
         /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
