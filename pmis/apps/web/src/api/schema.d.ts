@@ -19791,7 +19791,7 @@ export interface paths {
         };
         /**
          * The health of every live link, with the credential-expiry radar (0.15.9575)
-         * @description 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window.
+         * @description 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window. 0.15.9932 adds the optional `outbound_lag_seconds` per link on live authorized reads.
          */
         get: operations["integrationHealth"];
         put?: never;
@@ -19811,7 +19811,7 @@ export interface paths {
         };
         /**
          * The health of one link
-         * @description 0.15.9575. `admin.integrations` view.
+         * @description 0.15.9575. `admin.integrations` view. 0.15.9932 adds the optional `outbound_lag_seconds` on live authorized reads.
          */
         get: operations["integrationLinkHealth"];
         put?: never;
@@ -35779,6 +35779,70 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        IntegrationLinkHealthRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "pull" | "push" | "reconciliation" | "health" | "rollback";
+            /** @enum {string} */
+            status: "queued" | "running" | "ok" | "failed" | "rolled_back";
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @description Existing run counts JSON */
+            counts: unknown;
+            error: string | null;
+        };
+        IntegrationLinkHealth: {
+            /** Format: uuid */
+            link_id: string;
+            code: string;
+            enabled: boolean;
+            /** @enum {string} */
+            mode: "test" | "live";
+            last_run: components["schemas"]["IntegrationLinkHealthRun"] | null;
+            /** Format: date-time */
+            last_success_at: string | null;
+            /** Format: int64 */
+            queue_depth: number;
+            /** Format: int64 */
+            dead_count: number;
+            /** Format: int64 */
+            deliveries_24h: number;
+            /** Format: int64 */
+            errors_24h: number;
+            error_rate_24h: number;
+            /** @description Existing stored health JSON */
+            health: unknown;
+            /** Format: int64 */
+            outbound_lag_seconds?: number | null;
+        };
+        IntegrationExpiringIdentity: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            link_id: string;
+            label: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        IntegrationExpiringInboundKey: {
+            key_id: string;
+            /** Format: uuid */
+            source_id: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        IntegrationCredentialsExpiring: {
+            warn_days: number;
+            identities: components["schemas"]["IntegrationExpiringIdentity"][];
+            inbound_keys: components["schemas"]["IntegrationExpiringInboundKey"][];
+        };
+        IntegrationHealthOverview: {
+            links: components["schemas"]["IntegrationLinkHealth"][];
+            expiring: components["schemas"]["IntegrationCredentialsExpiring"];
         };
     };
     responses: {
@@ -71138,7 +71202,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["IntegrationHealthOverview"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -71155,12 +71221,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK. */
+            /** @description Existing link returns the JSON health object. An unknown well-formed link UUID returns an empty body with no Content-Type. This is not a JSON null response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["IntegrationLinkHealth"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

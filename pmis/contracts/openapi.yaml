@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9928
+  version: 0.15.9932
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9928 (2026-12-10): one conflict enum (migration 9780, mirror `db/sql/9780_integration_field_ownership.sql`). The link's `conflict_policy` accepts `erp_wins` beside `queue`, `system_wins` and `newest_wins` (spec 8a43fbd5). The resolve door takes the resolution the screens send (`erp_wins` for the UI's pick `incoming`, `system_wins` for `current`; `newest_wins` and `manual` unchanged).
@@ -74,6 +74,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.9932 (2026-12-10): ERP-FM-38 partial, the confirmed outbound delivery age on the integration health reads (migration 9788, mirror `db/sql/9788_integration_health_lag.sql`). Additive, optional. `IntegrationLinkHealth.outbound_lag_seconds`: whole seconds since the link's last confirmed outbound delivery (`sent_at`, set by the signed integration_send job on a recorded successful HTTP handoff to the ERP endpoint), computed at read time, null when the link has never delivered. A live authorized read carries the key on both `GET /integration/links/{id}/health` and `GET /integration/health`; the signed integration_health job's refresh omits it, so the persisted `integration_links.health` snapshot and both Links GET responses keep their exact 9575 shape. An instance without this change omits the key entirely: older clients must tolerate absence and newer clients must treat missing as 'not computed'. Inbound is not covered (no applied-level per-link inbound event today), so ERP-FM-38 stays partial. The overview and the JSON-bodied single-link 200 gain typed responses via the new schemas IntegrationLinkHealthRun, IntegrationLinkHealth, IntegrationHealthOverview, IntegrationCredentialsExpiring, IntegrationExpiringIdentity and IntegrationExpiringInboundKey. An unknown well-formed link UUID still returns HTTP 200 with an empty body and no Content-Type, not JSON null or 404. No route, permission, table or grant change.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -29392,9 +29393,13 @@ paths:
       tags: [integration]
       operationId: integrationHealth
       summary: The health of every live link, with the credential-expiry radar (0.15.9575)
-      description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window.
+      description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window. 0.15.9932 adds the optional `outbound_lag_seconds` per link on live authorized reads.
       responses:
-        '200': {description: OK.}
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationHealthOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /integration/links/{id}/health:
@@ -29402,11 +29407,15 @@ paths:
       tags: [integration]
       operationId: integrationLinkHealth
       summary: The health of one link
-      description: 0.15.9575. `admin.integrations` view.
+      description: 0.15.9575. `admin.integrations` view. 0.15.9932 adds the optional `outbound_lag_seconds` on live authorized reads.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': {description: OK.}
+        '200':
+          description: Existing link returns the JSON health object. An unknown well-formed link UUID returns an empty body with no Content-Type. This is not a JSON null response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationLinkHealth'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /integration/runs/{id}/rollback-preview:
@@ -45579,3 +45588,70 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    # 0.15.9932 (migration 9788): typed health responses. The doors are 9575's integration_link_health_json /
+    # integration_health_json; nullability mirrors the door's jsonb_build_object exactly. outbound_lag_seconds is
+    # additive and optional: present on live authorized reads (null = never delivered), omitted by the signed
+    # integration_health job's refresh and by instances without 9788.
+    IntegrationLinkHealthRun:
+      type: object
+      required: [id, kind, status, started_at, finished_at, counts, error]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [pull, push, reconciliation, health, rollback]}
+        status: {type: string, enum: [queued, running, ok, failed, rolled_back]}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        counts: {description: Existing run counts JSON, passed through unchanged.}
+        error: {type: [string, 'null']}
+    IntegrationLinkHealth:
+      type: object
+      required: [link_id, code, enabled, mode, last_run, last_success_at, queue_depth, dead_count, deliveries_24h, errors_24h, error_rate_24h, health]
+      properties:
+        link_id: {type: string, format: uuid}
+        code: {type: string}
+        enabled: {type: boolean}
+        mode: {type: string, enum: [test, live]}
+        last_run:
+          oneOf: [{$ref: '#/components/schemas/IntegrationLinkHealthRun'}, {type: 'null'}]
+        last_success_at: {type: [string, 'null'], format: date-time}
+        queue_depth: {type: integer, format: int64}
+        dead_count: {type: integer, format: int64}
+        deliveries_24h: {type: integer, format: int64}
+        errors_24h: {type: integer, format: int64}
+        error_rate_24h: {type: number}
+        health: {description: Existing stored health JSON, passed through unchanged.}
+        outbound_lag_seconds: {type: [integer, 'null'], format: int64, minimum: 0}
+    IntegrationExpiringIdentity:
+      type: object
+      required: [id, link_id, label, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        link_id: {type: string, format: uuid}
+        label: {type: string}
+        expires_at: {type: string, format: date-time}
+    IntegrationExpiringInboundKey:
+      type: object
+      required: [key_id, source_id, expires_at]
+      properties:
+        key_id: {type: string}
+        source_id: {type: string, format: uuid}
+        expires_at: {type: string, format: date-time}
+    IntegrationCredentialsExpiring:
+      type: object
+      required: [warn_days, identities, inbound_keys]
+      properties:
+        warn_days: {type: integer}
+        identities:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringIdentity'}
+        inbound_keys:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringInboundKey'}
+    IntegrationHealthOverview:
+      type: object
+      required: [links, expiring]
+      properties:
+        links:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationLinkHealth'}
+        expiring: {$ref: '#/components/schemas/IntegrationCredentialsExpiring'}
