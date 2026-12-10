@@ -44,7 +44,6 @@ No separate spec document covers this slice; this note is its spec.
 - LinkHealthPanel (L3) (`apps/web/src/pages/settings/LinkHealthPanel.test.tsx`)
 - shows the broken and the empty counts per link and a one-click open for each broken record (`apps/web/src/pages/settings/LinkHealthPanel.test.tsx`)
 - shows nothing when the caller may not read the report (`apps/web/src/pages/settings/LinkHealthPanel.test.tsx`)
-- reports to company contacts: off by default, saved by an admin with step-up, then preview shows the exact text and sending needs the confirm (`apps/web/src/pages/settingsScreens.test.tsx`)
 
 ## Files
 Code:
