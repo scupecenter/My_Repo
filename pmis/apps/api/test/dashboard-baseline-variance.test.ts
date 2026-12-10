@@ -71,7 +71,7 @@ describe('R2-2 snapshot and scoped variance', () => {
   it('classifies snapshot rows for reset with only the required grants', async () => {
     const plan = await db.query(`SELECT action, part FROM data_reset_plan() WHERE tbl='baseline_variance_snapshots'`);
     expect(plan.rows).toEqual([{ action: 'delete', part: 'sites' }]);
-    const rights = await db.query(`SELECT has_table_privilege('pmis_app','baseline_variance_snapshots','SELECT') AS read, has_table_privilege('pmis_app','baseline_variance_snapshots','INSERT') AS append, has_table_privilege('pmis_app','baseline_variance_snapshots','UPDATE') AS edit, has_table_privilege('pmis_app','baseline_variance_snapshots','DELETE') AS remove`);
+    const rights = await db.query(`SELECT has_table_privilege('sham_app','baseline_variance_snapshots','SELECT') AS read, has_table_privilege('sham_app','baseline_variance_snapshots','INSERT') AS append, has_table_privilege('sham_app','baseline_variance_snapshots','UPDATE') AS edit, has_table_privilege('sham_app','baseline_variance_snapshots','DELETE') AS remove`);
     expect(rights.rows[0]).toEqual({ read: true, append: true, edit: false, remove: false });
   });
   it('never exposes drafts or accepts invalid/repeated query fields', async () => {
