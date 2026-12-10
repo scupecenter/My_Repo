@@ -23,6 +23,10 @@ const schema = z.object({
 
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
   JOBS_ENABLED: z.enum(['true', 'false']).optional(),
+  // Report2 A1: which half of the system this process is. Absent = 'all' (the historical single process: HTTP + every background loop),
+  // so an existing deployment changes nothing until it opts in. 'api' serves HTTP only (no loop timers); 'worker' runs the loops and
+  // opens no HTTP port. An unknown value refuses to start instead of silently running the wrong half.
+  PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
   // Document storage (ADR 0008). S3-compatible object storage (MinIO on-prem) when all of S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY are set;
   // otherwise a directory on local disk (small installs and tests).
   S3_ENDPOINT: z.string().optional(),
@@ -106,6 +110,8 @@ export interface WebPushConfig {
   subject: string;
 }
 
+export type ProcessRole = 'api' | 'worker' | 'all';
+
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   databaseUrl: string;
@@ -119,8 +125,10 @@ export interface AppConfig {
   totpEncKey: string;
   /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
-  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. */
+  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. False in the api role. */
   jobsEnabled: boolean;
+  /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
+  processRole?: ProcessRole;
   webPush: WebPushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
@@ -237,7 +245,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
     contextKey: v.SHAM_CONTEXT_KEY.trim(),
-    jobsEnabled: v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true',
+    processRole: v.PROCESS_ROLE,
+    jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
