@@ -95,7 +95,7 @@ export function masterHeaderRows(cols: { group_top: string | null; group_mid: st
 export interface TplCol { code: string; kind: string; header: string; type?: string }
 
 /** One column of a register sheet: its header and where its value comes from. */
-export interface RegisterSheetColumn { header: string; source: 'row_no' | 'site' | 'record_type' | 'record_id' | 'field' | 'custom' | 'region' | 'state' | 'none'; code: string | null; personal: boolean; type?: string }
+export interface RegisterSheetColumn { header: string; source: 'row_no' | 'site' | 'record_type' | 'record_id' | 'field' | 'custom' | 'region' | 'state' | 'derive' | 'none'; code: string | null; personal: boolean; type?: string }
 
 export interface RegisterSheetLayout { sheet: string; header_row: number; first_data_row: number; columns: RegisterSheetColumn[] }
 
