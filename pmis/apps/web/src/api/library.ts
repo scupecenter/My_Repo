@@ -72,9 +72,9 @@ export function printHtml(html: string) {
 
 export const useArchive = () => useQuery({ queryKey: ['library-archive'], queryFn: () => api.get<LibraryArchive>('/library/archive') });
 
-export interface ArchiveQuery { doc_code?: string; site_id?: string; q?: string; filter?: string; status?: string; include_superseded?: boolean }
+export interface ArchiveQuery { doc_code?: string; site_id?: string; q?: string; filter?: string; status?: string; include_superseded?: boolean; include_due?: boolean }
 const rowsQuery = (q: ArchiveQuery) => ({ doc_code: q.doc_code || undefined, site_id: q.site_id || undefined, q: q.q?.trim() || undefined, filter: q.filter || undefined,
-  status: q.status || undefined, include_superseded: q.include_superseded ? 'true' : undefined });
+  status: q.status || undefined, include_superseded: q.include_superseded ? 'true' : undefined, include_due: q.include_due ? 'true' : undefined });
 
 export const useArchiveRows = (q: ArchiveQuery, enabled = true) =>
   useInfiniteQuery({
@@ -121,6 +121,39 @@ export function useSaveArchiveSetting() {
     onSuccess: (r) => { qc.setQueryData(['library-archive-setting'], r); void qc.invalidateQueries({ queryKey: ['library-archive'] }); },
   });
 }
+
+// ------------------------------------------------------------------------------------------------------------- WH-18: retention per document type and the due-for-disposal list (contract 0.15.1515)
+export interface LibraryRetention { version: number; rows: { doc_type_id: string; years: number }[] }
+export const useLibraryRetention = () => useQuery({ queryKey: ['library-retention-setting'], queryFn: () => api.get<LibraryRetention>('/settings/library-retention') });
+export function useSaveLibraryRetention() {
+  const qc = useQueryClient();
+  return useMutation<LibraryRetention, ApiError, { rows: { doc_type_id: string; years: number }[]; reason: string; version: number }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/library-retention', { version, body }),
+    onSuccess: (r) => {
+      qc.setQueryData(['library-retention-setting'], r);
+      void qc.invalidateQueries({ queryKey: ['library-archive'] });
+      void qc.invalidateQueries({ queryKey: ['library-rows'] });
+      void qc.invalidateQueries({ queryKey: ['library-disposal'] });
+    },
+  });
+}
+
+/** One row of Library > Disposal: an approved document past its document type's retention. Read-only; nothing is deleted. */
+export interface DisposalRow {
+  key: string; slot_id: string; status: string; site_id: string; site_code: string; site_name: string | null;
+  region_id: number; region_name: string | null; region_name_ar: string | null; cluster: string | null;
+  doc_type_id: string; doc_code: string; doc_name_en: string; doc_name_ar: string | null;
+  candidate_label: string | null; doc_number: string | null; file_id: string | null; file_name: string | null; file_count: number;
+  uploaded_at: string | null; approved_at: string | null; years: number; due_since: string | null; days_overdue: number;
+}
+export interface DisposalPage { items: DisposalRow[]; page: { limit: number; next_cursor: string | null }; counts: { total: number } }
+export const useDisposal = (q: { q?: string; doc_code?: string; site_id?: string }) =>
+  useInfiniteQuery({
+    queryKey: ['library-disposal', { q: q.q?.trim() || undefined, doc_code: q.doc_code || undefined, site_id: q.site_id || undefined }],
+    initialPageParam: '' as string,
+    queryFn: ({ pageParam }) => api.get<DisposalPage>('/library/disposal', { query: { q: q.q?.trim() || undefined, doc_code: q.doc_code || undefined, site_id: q.site_id || undefined, limit: 100, cursor: pageParam || undefined } }),
+    getNextPageParam: (p) => p.page.next_cursor ?? undefined,
+  });
 
 export const useFormTemplates = (enabled = true) =>
   useQuery({ queryKey: ['library-form-templates'], enabled, retry: false, queryFn: () => api.get<{ items: LibraryFormTemplate[] }>('/library/form-templates').then((r) => r.items) });
