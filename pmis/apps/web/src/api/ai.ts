@@ -75,6 +75,15 @@ export interface AiWriteRequest {
   target?: Record<string, unknown>; payload?: Record<string, unknown>; dry_run?: Record<string, unknown>; error_code?: string | null; created_at?: string; mine?: boolean; second_approved?: boolean;
 }
 export const useAiWriteState = () => useQuery({ queryKey: ['ai-write'], queryFn: () => api.get<AiWriteState>('/ai/write') });
+/** Contract 0.15.9587 (migration 9587): the per-call record cap of the AI multi-record path, kept in Settings (ai.reader.max_records). */
+export interface AiReaderState { max_records: number | null; updated_at?: string | null; updated_by?: unknown; version?: number; can_edit?: boolean }
+export const useAiReaderState = () => useQuery({ queryKey: ['ai-reader'], queryFn: () => api.get<AiReaderState>('/ai/reader') });
+export const useSetAiReader = () => {
+  const qc = useQueryClient();
+  return useMutation<AiReaderState, ApiError, { version: number; max_records: number; reason: string }>({
+    mutationFn: ({ version, max_records, reason }) => api.put('/settings/ai/reader', { version, body: { max_records, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-reader'] }); },
+  });
+};
 export const useSetAiWrite = () => {
   const qc = useQueryClient();
   return useMutation<AiWriteState, ApiError, { version: number; config: AiWriteConfig; reason: string }>({

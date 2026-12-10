@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { AiWriteSettings } from './AiWriteSettings';
+import { AiWriteSettings, AiReaderSettings } from './AiWriteSettings';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'] as const;
 const trimCfg = (c: AiConfig): AiConfig => ({
@@ -173,6 +173,7 @@ export function AiSettings() {
         <p className="text-sm text-mute">{t('aiset.key_clear_note')}</p>
       </FormDialog>
       <AiWriteSettings />
+      <AiReaderSettings />
       {calls.data && (
         <div>
           <h3 className="font-medium">{t('aiset.calls_title')}</h3>

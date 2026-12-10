@@ -1,8 +1,36 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiWriteState, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiWriteConfig, type AiWriteScope } from '@/api/ai';
+import { useAiReaderState, useAiWriteState, useSetAiReader, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiWriteConfig, type AiWriteScope } from '@/api/ai';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+
+/**
+ * Settings > AI > Reader (migration 9587): the per-call record cap of the AI multi-record path, kept in Settings
+ * (ai.reader.max_records, 1 to 10000). Admin only (the AI settings right, with a reason and a step-up); a change takes
+ * effect on the next reader call, no deploy.
+ */
+export function AiReaderSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useAiReaderState(), set = useSetAiReader();
+  const [draft, setDraft] = useState<number | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const cur = q.data;
+  if (!cur?.can_edit) return null;
+  const val = draft ?? cur.max_records ?? 20;
+  const ok = val >= 1 && val <= 10000;
+  const dirty = draft !== null && draft !== cur.max_records;
+  return (
+    <div className="card space-y-3 p-3" data-testid="airset">
+      <h3 className="font-medium">{t('aireader.set_title')}</h3>
+      <p className="text-sm text-mute">{t('aireader.set_note')}</p>
+      <label>{t('aireader.set_cap')} <input className="input w-24" type="number" min={1} max={10000} data-testid="airset-cap" value={val} onChange={(e) => setDraft(Number(e.target.value))} /></label>
+      <div><button className="btn btn-primary" data-testid="airset-save" disabled={!dirty || !ok} onClick={() => setSaveOpen(true)}>{t('aiwrite.set_save')}</button></div>
+      <FormDialog open={saveOpen} onClose={() => setSaveOpen(false)} title={t('aireader.set_title')} testid="airset-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiwrite.set_save')}
+        onSubmit={(reason) => set.mutate({ version: cur.version ?? 0, max_records: val, reason }, { onSuccess: () => { toast(t('settings.audited')); setSaveOpen(false); setDraft(null); } })} />
+    </div>
+  );
+}
 
 /**
  * Settings > AI > Write (migration 2020). Everything is off by default and approval is required for every scope. Admin only

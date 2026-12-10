@@ -12996,5 +12996,10 @@
     "pending_title": "Waiting for your second approval",
     "second": "Confirm as second approver",
     "set_save": "Save write settings"
+  },
+  "aireader": {
+    "set_title": "AI reader: record cap",
+    "set_note": "The most records one AI list, open or count call may touch (1 to 10000). A change takes effect on the next call.",
+    "set_cap": "Records per call"
   }
 }

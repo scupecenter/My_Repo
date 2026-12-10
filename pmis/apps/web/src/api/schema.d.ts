@@ -9332,6 +9332,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/reader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI reader record cap state (0.15.9587)
+         * @description max_records is the per-call record cap of the multi-record path, kept in Settings (ai.reader); an admin of ai also gets updated_at, updated_by, the version and can_edit.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiReaderState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/reader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the AI reader record cap (admin) (0.15.9587)
+         * @description The most records one AI list, open or count call may touch (1 to 10000). Admin of ai, reason, step-up, If-Match; audited (ai_reader_update). Takes effect on the next call, no deploy.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        max_records: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiReaderState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                412: components["responses"]["PreconditionFailed"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ai/write": {
         parameters: {
             query?: never;
@@ -22630,6 +22721,13 @@ export interface components {
         };
         AiWriteConfigPut: components["schemas"]["AiWriteConfig"] & {
             reason: string;
+        };
+        AiReaderState: {
+            max_records: number | null;
+            updated_at?: string | null;
+            updated_by?: unknown;
+            version: number;
+            can_edit: boolean;
         };
         AiWriteState: {
             can_write: boolean;

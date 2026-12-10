@@ -40,6 +40,7 @@ const proposeBody = z.object({
   }).strict().default({}),
 }).strict();
 const decideBody = z.object({ reason: z.string().trim().max(1000).optional() }).strict().default({});
+const readerBody = z.object({ max_records: z.number().int().min(1).max(10000), reason: z.string().trim().min(3).max(1000) }).strict();
 
 /** What the model may return, per scope: a closed list of kinds. Nothing here reaches permissions, roles, settings, security or locks. */
 const key = z.string().min(1).max(80).regex(/^[a-z0-9_.-]+$/);
@@ -92,6 +93,19 @@ export class AiWriteService {
 
   state(): Promise<Record<string, unknown>> {
     return this.one(Prisma.sql`SELECT ai_write_state() AS r`);
+  }
+
+  /** AI reader (migration 9587): the per-call record cap of the multi-record path, kept in Settings (ai.reader). */
+  readerState(): Promise<Record<string, unknown>> {
+    return this.one(Prisma.sql`SELECT ai_reader_state() AS r`);
+  }
+
+  async setReader(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(readerBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_ai_reader(${b.max_records}::int, ${b.reason}::text, ${etag}::int) AS r`);
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
