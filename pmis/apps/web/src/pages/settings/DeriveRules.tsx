@@ -6,7 +6,7 @@ import { useDeriveRules, useSetDeriveRules, type DeriveRule } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { Switch } from '@/components/ui';
 
 /**
@@ -38,29 +38,19 @@ export function DeriveRulesScreen() {
           <Switch label={<>{t('deriveRules.enabled')}
             <span className="mono text-xs font-normal text-mute">{r.key}</span></>} data-testid={`derive-enabled-${i}`} checked={r.enabled} onChange={(e) => edit(i, { enabled: e.target.checked })} />
           <label className="text-sm">{t('deriveRules.target')}
-            <Select className="input mt-1" data-testid={`derive-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value, link_field: null })}>
-              {regs.map((x) => <option key={x.register_key} value={x.register_key}>{x.register_key}</option>)}
-            </Select>
+            <ChooserSelect testid={`derive-target-${i}`} label={t('deriveRules.target')} value={r.target_register} onChange={(x) => edit(i, { target_register: x, link_field: null })} placeholder={t('deriveRules.target')} options={regs.map((x) => ({ id: x.register_key, label: x.register_key }))} />
           </label>
           <label className="text-sm">{t('deriveRules.output')}
             <input className="input mt-1" data-testid={`derive-output-${i}`} value={r.output} onChange={(e) => edit(i, { output: e.target.value })} />
           </label>
           <label className="text-sm">{t('deriveRules.source_register')}
-            <Select className="input mt-1" data-testid={`derive-source-register-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, source: 'external_party' })}>
-              {regs.map((x) => <option key={x.register_key} value={x.register_key}>{x.register_key}</option>)}
-            </Select>
+            <ChooserSelect testid={`derive-source-register-${i}`} label={t('deriveRules.source_register')} value={r.source_register} onChange={(x) => edit(i, { source_register: x, source: 'external_party' })} placeholder={t('deriveRules.source_register')} options={regs.map((x) => ({ id: x.register_key, label: x.register_key }))} />
           </label>
           <label className="text-sm">{t('deriveRules.source')}
-            <Select className="input mt-1" data-testid={`derive-source-${i}`} value={r.source} onChange={(e) => edit(i, { source: e.target.value })}>
-              <option value="external_party">{t('deriveRules.source_party')}</option>
-              {fieldsOf(r.source_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
-            </Select>
+            <ChooserSelect testid={`derive-source-${i}`} label={t('deriveRules.source')} value={r.source} onChange={(x) => edit(i, { source: x })} placeholder={t('deriveRules.source')} options={[{ id: 'external_party', label: t('deriveRules.source_party') }, ...fieldsOf(r.source_register).map((f) => ({ id: f.code, label: lbl(f) }))]} />
           </label>
           <label className="text-sm">{t('deriveRules.link')}
-            <Select className="input mt-1" data-testid={`derive-link-${i}`} value={r.link_field ?? ''} onChange={(e) => edit(i, { link_field: e.target.value || null })}>
-              <option value="">{t('deriveRules.link_none')}</option>
-              {fieldsOf(r.target_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
-            </Select>
+            <ChooserSelect testid={`derive-link-${i}`} label={t('deriveRules.link')} value={r.link_field ?? ''} onChange={(x) => edit(i, { link_field: x || null })} placeholder={t('deriveRules.link')} noneLabel={t('deriveRules.link_none')} options={fieldsOf(r.target_register).map((f) => ({ id: f.code, label: lbl(f) }))} />
           </label>
           {r.link_field && (
             <Switch label={t('deriveRules.site_fallback')} data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />

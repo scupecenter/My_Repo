@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { pickChooser } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -166,7 +167,8 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     });
     // the board's grouping and swimlanes live in the Layout panel (decision V1)
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-board-by'), 'state');
+    await screen.findByTestId('register-board-by');
+    await pickChooser(u, 'register-board-by', 'state');
     expect(where()).toContain('board_by=state');
     expect(await screen.findByTestId('board-col-entry')).toBeTruthy();
     expect(screen.getByTestId('board-col-approved')).toBeTruthy();
@@ -251,7 +253,9 @@ describe('W2 Meetings (global rows, no site coordinates): no Map, the board fall
     const board = await screen.findByTestId('register-board');
     expect(board).toHaveAttribute('data-by', 'state');
     await userEvent.click(screen.getByTestId('register-view')); // the board options live in the Layout panel (V1)
-    expect(within(await screen.findByTestId('register-board-by')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['state']);
+    await userEvent.click(await screen.findByTestId('register-board-by'));
+    expect(within(await screen.findByTestId('register-board-by-panel')).getAllByRole('option')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.getByTestId('board-col-count-entry').textContent).toBe('1'));
     expect(screen.getByTestId(`board-record-${recId(15)}`)).toBeTruthy();
     // no record type on Meetings: the swimlanes are none and region
