@@ -6,3 +6,11 @@
 - Rich note: the text columns `remark`, `remarks`, `note`, `notes` get a bar for bold, italic and bullets. The value stays plain text (`**bold**`, `*italic*`, `- item`); it is shown without any HTML.
 - Migration 0864 (`register_fields.show_if`, `admin_reg_field_show_if_set`, in-place patch of `rcol_json`).
 - Tests: `lib/formLogic.test.tsx` (web), `register-columns.test.ts` "show-if rule of a column" (API, CI only).
+
+## Required-if and default-from (0970, N-084 part 2)
+- A register column can also carry `required_if` (same `{field, op, value}` rule as show-if) and `default_from` (`{field}`). Set in Settings > Register columns, column "Required / default" (the checklist button). `PUT /registers/{key}/fields/{code}/logic`, System Admin or delegate of `fields.edit`, reason, audited. Both are empty on every column until an admin sets them.
+- Required-if: the column is required while the rule holds, unless its own show-if rule hides it. The form shows the usual required mark and error; the database refuses a save or an upload row that breaks it (422 `required_if`, path `/data/<code>`), so the form and the template upload meet one rule.
+- Default-from: a new record takes the value of the other column when this one is empty. The form fills it when the other column changes, until the person types in it; the database applies the same rule on create, so an upload gets it too. It is not applied to edits of existing records.
+- Enforced by the trigger `register_records_logic` on the merged data of the record; a save that does not change the data is not checked. The tested column must be another active column of the register; two columns cannot take their default from each other (422 `loop`).
+- Migration 0970 (`register_fields.required_if`, `default_from`, `reg_rule_holds`, `admin_reg_field_logic_set`, `reg_logic_apply`, in-place patch of `rcol_json`). Tests: `lib/formLogicRules.test.ts` (web), `register-columns.test.ts` "required-if and default-from" (API, CI only).
+
