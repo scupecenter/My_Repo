@@ -4,6 +4,7 @@ import { ScoreTrend } from '@/components/ScoreHistory';
 import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { SendScoreToContacts } from '@/components/SendScoreToContacts';
 import { useToast } from '@/components/Toast';
 
 const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk');
@@ -78,6 +79,7 @@ export function CompanyScoreCard({ partyId }: { partyId: string }) {
     <section className="card space-y-2 p-4" data-testid="company-score">
       <h2 className="font-bold">{t('companyScore.title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.note')}</p>
+      {q.data && <div className="flex justify-end"><SendScoreToContacts partyId={partyId} /></div>}
       {q.data && <CompanyScoreBody s={q.data} bound={q.data.adjust_bound} />}
     </section>
   );

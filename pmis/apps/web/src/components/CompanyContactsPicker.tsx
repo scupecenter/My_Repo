@@ -10,11 +10,11 @@ export interface PickedContact { id: string; label: string }
  * Saved company contacts for a report notice (Report Center step 7, contract 0.15.8404, file options 0.15.8405). Pick a company, then tick its contacts that have an email address (up to 20 in all).
  * It is usable only while the switch in Settings > Data > Reports is ON; while OFF it shows why and offers nothing. The mail is a notice with no figures.
  */
-export function CompanyContactsPicker({ picked, onChange, testid, onParty }: { picked: PickedContact[]; onChange: (p: PickedContact[]) => void; testid: string; onParty?: (partyId: string) => void }) {
+export function CompanyContactsPicker({ picked, onChange, testid, onParty, presetParty }: { picked: PickedContact[]; onChange: (p: PickedContact[]) => void; testid: string; onParty?: (partyId: string) => void; presetParty?: string }) {
   const { t } = useTranslation();
   const sw = useReportContactsSetting();
   const companies = useContractorCompanies(sw.data?.enabled === true);
-  const [party, setParty] = useState('');
+  const [party, setParty] = useState(presetParty ?? '');
   const contacts = useCompanyContacts(party);
   if (!sw.data) return null;
   if (!sw.data.enabled) return <p className="text-sm text-mute" data-testid={`${testid}-contacts-off`}>{t('reportCenter.contacts_off')}</p>;
@@ -25,12 +25,13 @@ export function CompanyContactsPicker({ picked, onChange, testid, onParty }: { p
     <fieldset className="space-y-2" data-testid={`${testid}-contacts`}>
       <legend className="text-sm font-semibold">{t('reportCenter.contacts_title')}</legend>
       <p className="text-xs text-mute">{t('reportCenter.contacts_note')}</p>
+      {presetParty ? <p className="text-sm font-semibold" data-testid={`${testid}-contacts-preset`}>{companyName}</p> : (
       <label className="block text-sm">{t('reportCenter.contacts_company')}
         <select className="input block w-full" data-testid={`${testid}-contacts-company`} value={party} onChange={(e) => { setParty(e.target.value); onParty?.(e.target.value); }}>
           <option value="" />
           {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-      </label>
+      </label>)}
       {party && !usable.length && !contacts.isPending && <p className="text-sm text-mute" data-testid={`${testid}-contacts-none`}>{t('reportCenter.contacts_none')}</p>}
       {usable.map((c) => (
         <label key={c.id} className="flex items-center gap-2 text-sm">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReportContactsSetting, useReportsSettings, useSetReportContacts, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
+import { useReportContactsSetting, useReportLibrary, useReportsSettings, useSetReportContacts, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -17,20 +17,21 @@ const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) &
  * for a company contact; ON lets a report notice go to the saved contacts of a company, by hand or from a schedule: as text, and only when the owner allows it as the report PDF or an
  * uploaded file (a closed list of types, a size limit, no executables unless that is switched on). Only a System Admin changes it, with a reason and step-up, and the change is audited.
  */
-interface CDraft { text_enabled: boolean; attachments_enabled: boolean; allow_upload: boolean; allow_executables: boolean; allowed_types: string[]; max_kb: string }
+interface CDraft { text_enabled: boolean; attachments_enabled: boolean; allow_upload: boolean; allow_executables: boolean; allowed_types: string[]; max_kb: string; reports: string[] | null }
 function CompanyContactsSwitch() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useReportContactsSetting(), set = useSetReportContacts();
+  const lib = useReportLibrary();
   const [pending, setPending] = useState<{ enabled: boolean; d: CDraft } | null>(null);
   const [draft, setDraft] = useState<CDraft | null>(null);
   if (!q.data) return null;
   const cur = q.data;
-  const d: CDraft = draft ?? { text_enabled: cur.text_enabled, attachments_enabled: cur.attachments_enabled, allow_upload: cur.allow_upload, allow_executables: cur.allow_executables, allowed_types: cur.allowed_types, max_kb: String(cur.max_attachment_kb) };
+  const d: CDraft = draft ?? { text_enabled: cur.text_enabled, attachments_enabled: cur.attachments_enabled, allow_upload: cur.allow_upload, allow_executables: cur.allow_executables, allowed_types: cur.allowed_types, max_kb: String(cur.max_attachment_kb), reports: cur.reports ?? null };
   const kbOk = whole(d.max_kb, 100, 10240);
   const upd = (x: Partial<CDraft>) => setDraft({ ...d, ...x });
   const types = Object.entries(cur.file_types).filter(([, g]) => cur.can_edit && (d.allow_executables || g !== 'executable'));
-  const body = (p: { enabled: boolean; d: CDraft }, reason: string) => ({ enabled: p.enabled, reason, text_enabled: p.d.text_enabled, attachments_enabled: p.d.attachments_enabled, allow_upload: p.d.allow_upload, allow_executables: p.d.allow_executables, allowed_types: p.d.allowed_types, max_attachment_kb: Number(p.d.max_kb) });
+  const body = (p: { enabled: boolean; d: CDraft }, reason: string) => ({ enabled: p.enabled, reason, text_enabled: p.d.text_enabled, attachments_enabled: p.d.attachments_enabled, allow_upload: p.d.allow_upload, allow_executables: p.d.allow_executables, allowed_types: p.d.allowed_types, max_attachment_kb: Number(p.d.max_kb), reports: p.d.reports });
   return (
     <fieldset className="space-y-2" data-testid="rs-contacts">
       <legend className="font-semibold">{t('reportSettings.contacts_title')}</legend>
@@ -46,6 +47,12 @@ function CompanyContactsSwitch() {
             <legend className="text-sm">{t('reportSettings.contacts_allowed_types')}</legend>
             {types.map(([ext]) => (
               <label key={ext} className="flex items-center gap-1"><input type="checkbox" data-testid={`rs-contacts-type-${ext}`} checked={d.allowed_types.includes(ext)} onChange={(e) => upd({ allowed_types: e.target.checked ? [...d.allowed_types, ext] : d.allowed_types.filter((x) => x !== ext) })} />{ext}</label>))}
+          </fieldset>
+          <fieldset className="flex flex-wrap gap-3 text-sm" data-testid="rs-contacts-reports">
+            <legend className="text-sm">{t('reportSettings.contacts_reports')}</legend>
+            <label className="flex items-center gap-1"><input type="checkbox" data-testid="rs-contacts-reports-all" checked={d.reports === null} onChange={(e) => upd({ reports: e.target.checked ? null : [] })} />{t('reportSettings.contacts_reports_all')}</label>
+            {d.reports !== null && (lib.data?.items ?? []).map((r) => (
+              <label key={r.key} className="flex items-center gap-1"><input type="checkbox" data-testid={`rs-contacts-report-${r.key}`} checked={d.reports!.includes(r.key)} onChange={(e) => upd({ reports: e.target.checked ? [...d.reports!, r.key] : d.reports!.filter((x) => x !== r.key) })} />{i18n.language === 'ar' ? r.title_ar : r.title_en}</label>))}
           </fieldset>
           <label className="block text-sm">{t('reportSettings.contacts_max_kb')}
             <input className="input block w-32" inputMode="numeric" data-testid="rs-contacts-kb" value={d.max_kb} onChange={(e) => upd({ max_kb: e.target.value })} />

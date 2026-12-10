@@ -48,6 +48,8 @@ const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string()
 const companySwitchBody = z.object({
   reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), text_enabled: z.boolean().optional(), attachments_enabled: z.boolean().optional(), allowed_types: z.array(z.string().max(10)).max(30).optional(),
   allow_upload: z.boolean().optional(), allow_executables: z.boolean().optional(), max_attachment_kb: z.number().int().min(100).max(10240).optional(),
+  /** 8408: the report codes that may go to contacts; null = every report (the default). */
+  reports: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/)).max(20).nullable().optional(),
 }).strict();
 const optionsQuery = z.object({ party_id: z.string().uuid() });
 
@@ -60,7 +62,7 @@ function fromForm(raw: unknown): unknown {
 }
 export interface UploadedBlob { originalname: string; buffer: Buffer; size: number }
 interface ContactFile { filename: string; buffer: Buffer; source: 'generated' | 'upload' }
-interface CompanyContactsCfg { enabled: boolean; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; file_types: Record<string, string>; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
+interface CompanyContactsCfg { enabled: boolean; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; reports: string[] | null; file_types: Record<string, string>; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Item = Record<string, unknown>;
@@ -222,9 +224,9 @@ export class ReportsService {
     const { party_id } = parse(optionsQuery, q);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_require_sender()::text`);
     const s = await this.getCompanyContactsSwitch();
-    if (!s.enabled) return { enabled: false, text_enabled: s.text_enabled, attachments_enabled: false, allowed_types: [] as string[], allow_upload: false, pdf_available: false, max_attachment_kb: s.max_attachment_kb, contacts: [] as unknown[] };
+    if (!s.enabled) return { reports: s.reports, enabled: false, text_enabled: s.text_enabled, attachments_enabled: false, allowed_types: [] as string[], allow_upload: false, pdf_available: false, max_attachment_kb: s.max_attachment_kb, contacts: [] as unknown[] };
     const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT report_company_contact_options(${party_id}::uuid) AS j`);
-    return { enabled: true, text_enabled: s.text_enabled, attachments_enabled: s.attachments_enabled, allowed_types: s.allowed_types, allow_upload: s.allow_upload && s.attachments_enabled, pdf_available: this.pdf.available(), max_attachment_kb: s.max_attachment_kb, contacts: r[0]!.j };
+    return { reports: s.reports, enabled: true, text_enabled: s.text_enabled, attachments_enabled: s.attachments_enabled, allowed_types: s.allowed_types, allow_upload: s.allow_upload && s.attachments_enabled, pdf_available: this.pdf.available(), max_attachment_kb: s.max_attachment_kb, contacts: r[0]!.j };
   }
 
   private bad(path: string, code: string, message: string) { return new ProblemException(422, 'validation_failed', { errors: [{ path, code, message }] }); }
@@ -284,6 +286,8 @@ export class ReportsService {
     await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_require_sender()::text`);
     await this.requireFormat('email');
     const prep = await this.db.tx.$queryRaw<{ j: { id: string; name: string; email: string; company: string }[] }[]>(Prisma.sql`SELECT report_company_prepare(${contact_ids}::uuid[]) AS j`); // refuses while the switch is OFF, before anything is run
+    const allowed = (await this.getCompanyContactsSwitch()).reports;
+    if (Array.isArray(allowed) && !allowed.includes(key)) throw this.bad('/report', 'not_allowed', 'This report may not be sent to contacts.'); // the list of Settings (8408); the database checks it again at send
     const run = await this.run(auth, key, params);
     return { contact_ids, note, format, run, contacts: prep[0]!.j };
   }
