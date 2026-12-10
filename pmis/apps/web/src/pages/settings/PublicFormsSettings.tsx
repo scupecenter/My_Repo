@@ -14,7 +14,7 @@ const FILLABLE = ['text', 'number', 'date', 'list', 'yes_no'];
 const link = (token: string) => `${window.location.origin}/forms/${token}`;
 
 /**
- * Settings > Registers > Public forms (I-5; migration 4243, contract 0.15.4248). OFF by default: while off, every public form link answers "no such form".
+ * Settings > Registers > Public forms (I-5; migration 4243, contract 0.15.4243). OFF by default: while off, every public form link answers "no such form".
  * One screen: the switch and the limits (System Admin, reason, step-up, audited), the forms with their links, and the submissions waiting for review.
  */
 export function PublicFormsSettings() {
