@@ -19574,6 +19574,17 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
+        /** @description 0.15.1040 (V-6): a default saved view per role and screen (Settings > Screens > Interface). */
+        UiRoleViews: {
+            /** @description A person with no default view of their own opens the entry of their role, only when the view is one they can already see. A display preference; it shares nothing. */
+            items?: {
+                /** Format: uuid */
+                role_id: string;
+                screen_key: string;
+                /** Format: uuid */
+                view_id: string;
+            }[];
+        };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
             /** @enum {string} */
