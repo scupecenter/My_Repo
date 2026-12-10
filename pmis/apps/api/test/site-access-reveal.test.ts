@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 
-/** 9132 (P-M14): revealing a lock-code ciphertext needs the edit grant and the step-up in the database, not only the view grant. */
+/** 9773 (P-M14): revealing a lock-code ciphertext needs the edit grant and the step-up in the database, not only the view grant. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();

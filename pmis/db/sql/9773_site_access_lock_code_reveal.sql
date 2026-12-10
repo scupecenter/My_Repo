@@ -1,12 +1,12 @@
--- 9132_site_access_lock_code_reveal (P-M14): revealing a lock code ciphertext needed only the view grant of the register. It now needs the edit grant of
+-- 9773_site_access_lock_code_reveal (P-M14): revealing a lock code ciphertext needed only the view grant of the register. It now needs the edit grant of
 -- site_access (an existing right, no new permission key) and the step-up, and keeps its reason and its audit row. CREATE OR REPLACE of
--- site_access_lock_code_get only (9471 is not edited). Mirror: db/sql/9132_site_access_lock_code_reveal.sql (identical).
+-- site_access_lock_code_get only (9471 is not edited). Mirror: db/sql/9773_site_access_lock_code_reveal.sql (identical).
 
 CREATE OR REPLACE FUNCTION site_access_lock_code_get(p_record uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rec public.register_records%ROWTYPE; sec public.site_access_secrets%ROWTYPE;
 BEGIN
-  -- 9132 (P-M14): the view grant is not enough to reveal a lock code: it needs the register edit grant (no new key) and the step-up, checked here as well as in the API.
+  -- 9773 (P-M14): the view grant is not enough to reveal a lock code: it needs the register edit grant (no new key) and the step-up, checked here as well as in the API.
   rec := public.site_access_lock_code_record(p_record, 'edit');
   IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
   PERFORM public.calc_require_reason(p_reason);
