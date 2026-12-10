@@ -10289,8 +10289,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Health of the declared links, with example records to fix (0.15.4934)
-         * @description 0.15.4934 (L3, migration 0855). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+         * Health of the declared links, with example records to fix (0.15.1773)
+         * @description 0.15.1773 (L3, migration 1773). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
          */
         get: operations["getRegisterLinkHealth"];
         put?: never;
