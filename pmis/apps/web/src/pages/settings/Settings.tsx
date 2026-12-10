@@ -18,6 +18,7 @@ import { ConnectPinsSettings } from './ConnectPinsSettings';
 import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
 import { ConnectPresenceSettings } from './ConnectPresenceSettings';
 import { ConnectDraftsSettings } from './ConnectDraftsSettings';
+import { ConnectExternalSettings } from './ConnectExternalSettings';
 import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
 import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
@@ -383,6 +384,7 @@ export function SettingsRoutes() {
           <Route path="connect/presence" element={<ConnectPresenceSettings />} />
           <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />
           <Route path="connect/drafts" element={<ConnectDraftsSettings />} />
+          <Route path="connect/external" element={<ConnectExternalSettings />} />
           <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />

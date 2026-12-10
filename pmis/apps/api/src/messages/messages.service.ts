@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -21,6 +21,9 @@ import { applyContext, jobContext } from '../logs/context';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
+import { MailService } from '../mail/mail.service';
+import { PasswordService } from '../auth/password.service';
+import { passwordPolicyErrors } from '../auth/password.policy';
 import type { UserRef } from '../users/users.repo';
 
 /** FT-10 (0.15.4256): one file may be 25 MB at most, ten files on one message. */
@@ -51,8 +54,61 @@ const channelStartSchema = z.object({
   member_ids: z.array(z.guid()).min(2).max(500),
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(5000),
+  external: z.boolean().optional(), // 8078: an external channel, irreversible (the door checks the switch and the right)
   ...extrasSchema,
 }).strict();
+// 8078: external channels.
+const externalInviteSchema = z.object({ email: z.string().trim().email().max(320) }).strict();
+const externalAcceptSchema = z.object({
+  token: z.string().trim().min(10).max(200),
+  display_name: z.string().trim().min(1).max(120),
+  password: z.string().min(1).max(500),
+}).strict();
+const externalReceiveSchema = z.object({
+  token: z.string().max(200),
+  from: z.string().trim().min(3).max(320),
+  subject: z.string().max(300).nullish(),
+  body: z.string().max(20000).nullish(),
+}).strict();
+
+/** The external-channel mails (8078). The invite carries the link, which is the secret: sensitive, never logged (090). */
+export const EXTERNAL_MAIL = {
+  invite: (channel: string, token: string) => ({
+    kind: 'connect.external_invite',
+    subject: `Sham PMIS: you are invited to the channel "${channel}"`,
+    sensitive: true,
+    text:
+      `Hello,
+
+You are invited as a guest to the external channel "${channel}" in Sham PMIS. Open this link once, choose your display name and password, and you will see exactly that channel:
+` +
+      `{{app_url}}/connect/accept/${token}
+
+The link works once. You can also take part by replying to the channel's emails without signing in. If you did not expect this invitation, ignore this message.
+
+` +
+      `تمت دعوتك ضيفًا إلى القناة الخارجية «${channel}» في نظام Sham PMIS. افتح الرابط أعلاه مرة واحدة واختر اسمك الظاهر وكلمة المرور، وسترى تلك القناة فقط. الرابط يعمل مرة واحدة، ويمكنك أيضًا المشاركة بالرد على رسائل القناة البريدية دون تسجيل الدخول. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.
+`,
+  }),
+  digest: (name: string, channel: string, messages: { author: string; body: string }[]) => ({
+    kind: 'connect.external_digest',
+    subject: `Sham PMIS: new messages in "${channel}"`,
+    sensitive: false,
+    text:
+      `Hello ${name},
+
+New messages in the external channel "${channel}":
+
+` +
+      messages.map((m) => `${m.author}: ${m.body}`).join('\n') +
+      `
+
+Open the app or reply to this email to answer.
+
+رسائل جديدة في القناة الخارجية «${channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
+`,
+  }),
+};
 const memberSchema = z.object({ user_id: z.guid() }).strict();
 const renameSchema = z.object({ subject: z.string().trim().min(1).max(200) }).strict();
 const archiveSchema = z.object({ archived: z.boolean() }).strict();
@@ -168,6 +224,7 @@ export interface MessageThreadDto {
   parent_channel_id: string | null;
   root_message_id: string | null;
   my_draft: MessageDraftDto | null;
+  is_external: boolean;
 }
 export interface MessageThreadSummaryDto {
   id: string;
@@ -185,6 +242,7 @@ export interface MessageThreadSummaryDto {
   last_deleted: boolean;
   pinned: boolean;
   draft: MessageDraftMarkDto | null;
+  is_external: boolean;
 }
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
@@ -215,6 +273,7 @@ interface SummaryRow {
   author_emp: string | null;
   draft_body: string | null;
   draft_updated_at: Date | null;
+  is_external: boolean;
 }
 
 @Injectable()
@@ -224,6 +283,8 @@ export class MessagesService {
     private readonly storage: StorageService,
     private readonly stepUp: StepUpService,
     private readonly access: AccessService,
+    private readonly mail: MailService,
+    private readonly passwords: PasswordService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -264,7 +325,7 @@ export class MessagesService {
         : Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[pinsOpen ? 1 : 0] as string}::timestamptz, ${cursor[pinsOpen ? 2 : 1] as string}::uuid)`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
-      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived,
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external,
              (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
              ${Prisma.raw(TS_TEXT('t.last_message_at'))} AS cursor_ts,
              (SELECT count(*) FROM messages m WHERE m.thread_id = t.id AND NOT m.is_original) AS reply_count,
@@ -295,6 +356,7 @@ export class MessagesService {
       id: r.id,
       kind: r.kind,
       archived: r.archived,
+      is_external: r.is_external === true,
       member_count: Number(r.member_count),
       subject: r.subject,
       other: withPresence(ref(r.other_id, r.other_name, r.other_emp), presence),
@@ -321,8 +383,8 @@ export class MessagesService {
     if (!uuidSchema.safeParse(id).success) return null;
     // 8071: a channel thread has no participant rows of its own - participation, last_read and the mute pref come from
     // its parent channel (coalesce). For ordinary threads coalesce(parent, id) is the thread itself: the read is unchanged.
-    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; last_read_at: Date | null; muted: boolean; parent_channel_id: string | null; root_message_id: string | null; following: boolean }[]>`
-      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, p.last_read_at,
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; is_external: boolean; last_read_at: Date | null; muted: boolean; parent_channel_id: string | null; root_message_id: string | null; following: boolean }[]>`
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external, p.last_read_at,
              coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted,
              t.parent_channel_id::text, t.root_message_id::text,
              coalesce(pr2.followed_at IS NOT NULL, false) AS following
@@ -446,6 +508,7 @@ export class MessagesService {
       id: head.id,
       kind: head.kind,
       archived: head.archived,
+      is_external: head.is_external === true,
       muted: head.muted,
       subject: head.subject,
       participants: people.map((p) => withPresence(ref(p.id, p.display_name, p.emp), participantPresence)),
@@ -501,7 +564,7 @@ export class MessagesService {
     const b = parse(channelStartSchema, raw);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT msg_start_channel(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)::text AS id`);
+        Prisma.sql`SELECT msg_start_channel(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb, ${b.external === true}::boolean)::text AS id`);
       this.triggerLinkPreviews(b.body, auth);
       return this.get(auth, rows[0]!.id);
     } catch (e) {
@@ -656,6 +719,121 @@ export class MessagesService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+  }
+
+  // ---------------------------------------------------------------- External channels (8078)
+
+  /** The external-channels switch and its limits, for the creation toggle and the members tab (8078; 403-free). */
+  async externalFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_external_channels() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > External channels (8078): the whole shape with version, for admins. */
+  async externalSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_external_channels_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setExternalSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_connect_external_channels(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** The channel's guests and invites (the members tab of an external channel; 8078). */
+  async externalGuests(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT msg_external_guests(${id}::uuid) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Invite a guest by email: the API makes the token, mails it (sensitive, never logged) and stores only its sha256
+   * (the 090 convention); the door checks the switch, the channel, the right and the cap, and audits. */
+  async inviteExternal(auth: AuthContext, id: string, raw: unknown): Promise<{ id: string }> {
+    const b = parse(externalInviteSchema, raw);
+    const t = await this.thread(auth, id);
+    if (!t) throw problems.notFound();
+    const token = randomBytes(32).toString('base64url');
+    const hash = createHash('sha256').update(token).digest('hex');
+    let inviteId: string;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT msg_external_invite(${id}::uuid, ${b.email}::text, ${hash}::text)::text AS id`);
+      inviteId = rows[0]!.id;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    await this.mail.sendToAddress(b.email, EXTERNAL_MAIL.invite(t.subject, token));
+    return { id: inviteId };
+  }
+
+  async revokeExternalInvite(auth: AuthContext, inviteId: string): Promise<{ ok: true }> {
+    if (!uuidSchema.safeParse(inviteId).success) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_external_revoke(${inviteId}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return { ok: true };
+  }
+
+  async removeExternalGuest(auth: AuthContext, id: string, userId: string): Promise<{ ok: true }> {
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    if (!uuidSchema.safeParse(userId).success) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_external_remove(${id}::uuid, ${userId}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    return { ok: true };
+  }
+
+  /** The public accept door (8078): the link's token is the authority, like 090's invitation accept; every failure of a
+   * bad or used token answers the same way. No session exists yet, so the door runs without a request transaction. */
+  async acceptExternal(raw: unknown): Promise<{ created: true; channel_id: string | null }> {
+    const b = parse(externalAcceptSchema, raw);
+    const errors = passwordPolicyErrors(b.password, {}, '/password');
+    if (errors.length > 0) throw new ProblemException(422, 'weak_password', { detail: 'The password does not meet the policy.', errors });
+    const hash = createHash('sha256').update(b.token).digest('hex');
+    const pwHash = await this.passwords.hash(b.password);
+    const rows = await this.db.client.$queryRaw<{ status: string; user: string | null; channel: string | null }[]>(
+      Prisma.sql`SELECT r_status AS status, r_user::text AS "user", r_channel::text AS channel FROM msg_external_accept(${hash}::text, ${b.display_name}::text, ${pwHash}::text)`);
+    const row = rows[0];
+    if (!row || row.status === 'invalid' || row.status === 'off') {
+      throw new ProblemException(400, 'validation_failed', { detail: 'This invitation link is invalid or has already been used.' });
+    }
+    if (row.status === 'conflict') throw new ProblemException(409, 'conflict', { detail: 'This email address already has an account.' });
+    if (row.status === 'full') throw new ProblemException(422, 'validation_failed', { detail: 'This channel is at its guest limit.' });
+    return { created: true, channel_id: row.channel };
+  }
+
+  /** The mail gateway posts a guest's email reply here (8078): the per-channel token names the channel, the sender must
+   * be one of its guests; the door decides everything and answers refused/posted without leaking which check failed. */
+  async receiveExternal(raw: unknown): Promise<unknown> {
+    const b = parse(externalReceiveSchema, raw);
+    const rows = await this.db.client.$queryRaw<{ r: unknown }[]>(
+      Prisma.sql`SELECT msg_external_receive(${b.token}::text, ${b.from}::text, ${b.subject ?? null}::text, ${b.body ?? null}::text) AS r`);
+    return rows[0]!.r;
   }
 
   // ---------------------------------------------------------------- Reactions (8067)

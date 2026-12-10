@@ -100,6 +100,21 @@ export class MessagingSettingsController {
     return r;
   }
 
+  /** Settings > Connect > External channels (8078). */
+  @Get('settings/connect-external-channels')
+  async connectExternalSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.externalSettingsState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/connect-external-channels')
+  async setConnectExternalSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.setExternalSettings(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   /** Settings > Connect > Drafts (8077). */
   @Get('settings/connect-drafts')
   async connectDraftsSettings(@Res({ passthrough: true }) res: Response) {

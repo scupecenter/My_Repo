@@ -348,6 +348,18 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/the draft is longer than the character limit/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The draft is longer than the character limit.' });
       }
+      if (/the channel is at its guest limit/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The channel is at its guest limit.' });
+      }
+      if (/this person is already in the channel/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'This person is already in the channel.' });
+      }
+      if (/a guest leaves through the external channel doors/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A guest leaves through the external channel doors.' });
+      }
+      if (/an external channel stays external|a guest mark never changes|guests belong to external channels only|a guest carries the invited email|only a guest carries an invited email|the guest email is not an email address/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: msg.trim().charAt(0).toUpperCase() + msg.trim().slice(1).replace(/[.!?]*$/, '') + '.' });
+      }
       if (/a removed message cannot be pinned/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });
       }

@@ -18,7 +18,7 @@ export type MockMeetingRow = {
   minutes: string | null; minutes_at: string | null; minutes_by: string | null;
   decisions: { id: string; position: number; body: string; task_id: string | null; created_by: string; created_at: string; linked_by: string | null; linked_at: string | null }[];
 };
-export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; members?: string[]; archived?: boolean; mutedBy?: string[]; parent_channel_id?: string | null; root_message_id?: string | null };
+export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; is_external?: boolean; /* 8078 */ members?: string[]; archived?: boolean; mutedBy?: string[]; parent_channel_id?: string | null; root_message_id?: string | null };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
   answers: Record<string, { decision: 'agree' | 'disagree'; note: string | null; at: string }>;
@@ -103,6 +103,10 @@ export function initOrg() {
     draftsFeatures: undefined as Record<string, unknown> | undefined, draftsFeaturesVersion: undefined as number | undefined,
     draftsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     messageDrafts: {} as Record<string, Record<string, { body: string; attachment_ids: string[]; updated_at: string }>>, // 8077: thread_id -> user_id -> the draft
+    externalFeatures: undefined as Record<string, unknown> | undefined, externalFeaturesVersion: undefined as number | undefined,
+    externalFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    externalInvites: [] as { id: string; channel_id: string; email: string; created_at: string; accepted: boolean; revoked: boolean }[], // 8078
+    externalGuests: {} as Record<string, { user_id: string; email: string; display_name: string; left: boolean }[]>, // 8078: channel_id -> guests
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
 }

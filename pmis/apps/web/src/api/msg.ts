@@ -4,7 +4,7 @@ import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -218,7 +218,7 @@ export const useChannelsFeatures = (enabled = true) => useQuery({ queryKey: ['ch
 
 export const useStartChannel = () => {
   const qc = useQueryClient();
-  return useMutation<MessageThread, ApiError, { member_ids: string[]; subject: string; body: string; attachment_ids?: string[]; links?: MessageLinkInput[] }>({
+  return useMutation<MessageThread, ApiError, { member_ids: string[]; subject: string; body: string; external?: boolean; attachment_ids?: string[]; links?: MessageLinkInput[] }>({
     mutationFn: (b) => api.post<MessageThread>('/messages/channels', { body: b }),
     onSuccess: () => refreshLists(qc),
   });
@@ -454,6 +454,54 @@ export function usePutDraft(threadId: string) {
   return useMutation<MessageThread, ApiError, { body: string; attachment_ids?: string[] }>({
     mutationFn: (b) => api.put<MessageThread>(`/messages/threads/${threadId}/draft`, { body: b }),
     onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
+  });
+}
+
+/** The external-channels switch and its limits, for the creation toggle and the members tab (8078). */
+export const useExternalFeatures = (enabled = true) => useQuery({ queryKey: ['connect-external-features'], enabled, queryFn: () => api.get<ConnectExternalChannels>('/messages/external/features'), staleTime: 30_000 });
+
+/** Settings > Connect > External channels (8078). */
+export const useConnectExternalSettings = (enabled = true) => useQuery({ queryKey: ['connect-external-settings'], enabled, queryFn: () => api.get<ConnectExternalChannelsState>('/settings/connect-external-channels'), staleTime: 30_000 });
+
+export function useSetConnectExternalSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectExternalChannelsState, ApiError, { version: number; reason: string; value: ConnectExternalChannels }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-external-channels', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-external-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-external-features'] }); },
+  });
+}
+
+/** 8078: the channel's guests and invites (the members tab of an external channel). */
+export const useExternalGuests = (threadId: string, enabled = true) => useQuery({ queryKey: ['external-guests', threadId], enabled, queryFn: () => api.get<ExternalChannelGuests>(`/messages/threads/${threadId}/external`), staleTime: 15_000 });
+
+export function useInviteExternal(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { email: string }>({
+    mutationFn: (b) => api.post(`/messages/threads/${threadId}/external/invites`, { body: b }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['external-guests', threadId] }); },
+  });
+}
+
+export function useRevokeExternalInvite(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ ok: true }, ApiError, { inviteId: string }>({
+    mutationFn: ({ inviteId }) => api.post(`/messages/external/invites/${inviteId}/revoke`),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['external-guests', threadId] }); },
+  });
+}
+
+export function useRemoveExternalGuest(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ ok: true }, ApiError, { userId: string }>({
+    mutationFn: ({ userId }) => api.del(`/messages/threads/${threadId}/external/guests/${userId}`),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['external-guests', threadId] }); void qc.invalidateQueries({ queryKey: ['thread', threadId] }); },
+  });
+}
+
+/** 8078: the public accept door of a mailed guest link (no session; the token is the authority). */
+export function useAcceptExternal(token: string) {
+  return useMutation<ExternalAcceptResult, ApiError, { display_name: string; password: string }>({
+    mutationFn: (b) => api.post('/messages/external/accept', { body: { token, ...b } }),
   });
 }
 

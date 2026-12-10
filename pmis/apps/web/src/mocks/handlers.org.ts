@@ -74,6 +74,10 @@ const lpOn = () => linkPreviewFeaturesState().enabled === true;
 const draftsFeaturesDefault = { enabled: false, max_draft_chars: 10000, save_debounce_ms: 1500 };
 const draftsFeaturesState = () => ({ ...draftsFeaturesDefault, ...(O().draftsFeatures ?? {}), version: O().draftsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().draftsFeaturesUpdated?.at ?? null, updated_by: O().draftsFeaturesUpdated ? refBare(O().draftsFeaturesUpdated!.by) : null });
 const drOn = () => draftsFeaturesState().enabled === true;
+/** 8078 default: external channels are OFF until a System Admin turns them on; while off every external door refuses. */
+const externalFeaturesDefault = { enabled: false, allowed_inviter_roles: ['channel_admin'], guest_session_days: 30, email_bridge: true, digest_frequency: 'hourly', max_guests_per_channel: 50 };
+const externalFeaturesState = () => ({ ...externalFeaturesDefault, ...(O().externalFeatures ?? {}), version: O().externalFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().externalFeaturesUpdated?.at ?? null, updated_by: O().externalFeaturesUpdated ? refBare(O().externalFeaturesUpdated!.by) : null });
+const extOn = () => externalFeaturesState().enabled === true;
 /** 8077: my own draft of the thread, while the door is on; the row's only reader is its author. */
 const draftOf = (t: MockThreadRow, me: string) => (drOn() ? O().messageDrafts[t.id]?.[me] ?? null : null);
 /** A deterministic stand-in for the door's sha256 url_hash on the cards the mock serves: stable per URL. The hide
@@ -148,13 +152,13 @@ const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? 
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id), my_draft: draftOf(t, me) } as MessageThread;
+  return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id), my_draft: draftOf(t, me), is_external: !!t.is_external } as MessageThread;
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
   const last = lastOf(t), other = t.kind === 'channel' ? t.started_by : t.a === me ? t.b : t.a;
   const d = draftOf(t, me);
-  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at, pinned: (O().threadPins[me] ?? []).includes(t.id), draft: d ? { body: d.body, updated_at: d.updated_at } : null };
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at, pinned: (O().threadPins[me] ?? []).includes(t.id), draft: d ? { body: d.body, updated_at: d.updated_at } : null, is_external: !!t.is_external };
 }
 const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me || (t.members ?? []).includes(me));
 const thread = (id: string, me: string) => mine(me).find((t) => t.id === id);
@@ -661,6 +665,87 @@ export const orgHandlers = [
     O().presenceFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(presenceFeaturesState());
   }),
+  http.get(`${B}/messages/external/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, allowed_inviter_roles, guest_session_days, email_bridge, digest_frequency, max_guests_per_channel } = externalFeaturesState();
+    return HttpResponse.json({ enabled, allowed_inviter_roles, guest_session_days, email_bridge, digest_frequency, max_guests_per_channel });
+  }),
+  http.get(`${B}/settings/connect-external-channels`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(externalFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-external-channels`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().externalFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().externalFeatures = { ...externalFeaturesDefault, ...(O().externalFeatures ?? {}), ...(b.value ?? {}) };
+    O().externalFeaturesVersion = (O().externalFeaturesVersion ?? 1) + 1;
+    O().externalFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(externalFeaturesState());
+  }),
+  // 8078: the members tab of an external channel. Guests read for every participant; the mail token and the invites
+  // list only for a qualified inviter (the mock: the creator or an admin).
+  http.get(`${B}/messages/threads/:id/external`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    if (!t.is_external) return problem(422, 'validation_failed', 'Not an external channel');
+    const adm = t.started_by === me || isAdmin();
+    const f = externalFeaturesState();
+    return HttpResponse.json({
+      is_external: true,
+      mail_token: adm && f.email_bridge ? `mock-mail-token-${t.id.slice(0, 8)}` : null,
+      guests: O().externalGuests[t.id] ?? [],
+      invites: adm ? O().externalInvites.filter((i) => i.channel_id === t.id).map((i) => ({ id: i.id, email: i.email, created_at: i.created_at, accepted: i.accepted, revoked: i.revoked })) : null,
+    });
+  }),
+  http.post(`${B}/messages/threads/:id/external/invites`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!extOn()) return problem(403, 'action_forbidden', 'External channels are off');
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    if (!t.is_external) return problem(422, 'validation_failed', 'Not an external channel');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Not allowed to invite guests');
+    const b = (await request.json()) as { email?: string };
+    if (!b.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)) return bad('/email', 'invalid');
+    if (O().externalInvites.some((i) => i.channel_id === t.id && i.email === b.email!.toLowerCase() && !i.accepted && !i.revoked)) return problem(409, 'duplicate', 'An open invitation exists');
+    const inv = { id: crypto.randomUUID(), channel_id: t.id, email: b.email.toLowerCase(), created_at: now(), accepted: false, revoked: false };
+    O().externalInvites.push(inv); save();
+    return HttpResponse.json({ id: inv.id }, { status: 201 });
+  }),
+  http.post(`${B}/messages/external/invites/:inviteId/revoke`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const inv = O().externalInvites.find((i) => i.id === params.inviteId);
+    if (!inv || inv.accepted || inv.revoked) return problem(404, 'not_found', 'No such live invite');
+    inv.revoked = true; save();
+    return HttpResponse.json({ ok: true }, { status: 201 });
+  }),
+  http.delete(`${B}/messages/threads/:id/external/guests/:userId`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Not allowed to remove guests');
+    const gu = (O().externalGuests[t.id] ?? []).find((x) => x.user_id === params.userId && !x.left);
+    if (!gu) return problem(404, 'not_found', 'Not a guest of this channel');
+    gu.left = true; save();
+    return HttpResponse.json({ ok: true });
+  }),
+  // 8078: the public accept door. The mock token is the invite id; every failure of a bad or used token answers alike.
+  http.post(`${B}/messages/external/accept`, async ({ request }) => {
+    const b = (await request.json()) as { token?: string; display_name?: string; password?: string };
+    const inv = O().externalInvites.find((i) => i.id === b.token);
+    if (!inv || inv.accepted || inv.revoked || !extOn()) return problem(400, 'validation_failed', 'This invitation link is invalid or has already been used.');
+    if (!b.display_name?.trim()) return bad('/display_name', 'required');
+    if ((b.password ?? '').length < 8) return problem(422, 'weak_password', 'The password does not meet the policy.');
+    inv.accepted = true;
+    const uid = crypto.randomUUID();
+    (O().externalGuests[inv.channel_id] ??= []).push({ user_id: uid, email: inv.email, display_name: b.display_name.trim(), left: false }); save();
+    return HttpResponse.json({ created: true, channel_id: inv.channel_id });
+  }),
+  http.post(`${B}/messages/external-in`, () => HttpResponse.json({ status: 'refused', reason: 'unknown' })),
   http.get(`${B}/messages/drafts/features`, () => {
     const g = guard(); if (g) return g;
     const { enabled, max_draft_chars, save_debounce_ms } = draftsFeaturesState();
@@ -876,15 +961,16 @@ export const orgHandlers = [
     const g = guard(); if (g) return g;
     const me = meId();
     if (!channelsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Channels are off');
-    const b = (await request.json()) as { member_ids?: string[]; subject?: string; body?: string };
+    const b = (await request.json()) as { member_ids?: string[]; subject?: string; body?: string; external?: boolean };
     if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
+    if (b.external === true && !extOn()) return problem(403, 'action_forbidden', 'External channels are off');
     const ids = [...new Set(b.member_ids ?? [])].filter((id) => id !== me);
     if (ids.length < 2) return bad('/member_ids', 'too_few', 'Pick at least two people');
     if (ids.some((id) => !isActive(id))) return bad('/member_ids', 'invalid');
     if (ids.length + 1 > (channelsFeaturesState().max_members ?? 50)) return bad('/member_ids', 'too_many');
     const at = now(), members = [me, ...ids], t: MockThreadRow = {
-      id: crypto.randomUUID(), kind: 'channel', members, subject: b.subject.trim(), a: me, b: ids[0]!, started_by: me,
+      id: crypto.randomUUID(), kind: 'channel', members, subject: b.subject.trim(), a: me, b: ids[0]!, started_by: me, is_external: b.external === true,
       original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b as { attachment_ids?: string[] }) }, replies: [],
       read: Object.fromEntries(members.map((m) => [m, m === me ? at : null])),
     };

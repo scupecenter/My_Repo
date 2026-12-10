@@ -1419,6 +1419,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/external/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external-channels switch and its limits
+         * @description 0.15.9879. Any signed-in user reads it; while `enabled` is false no channel is external and no guest account is created.
+         */
+        get: operations["getExternalFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/external/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an external-channel guest invite (public)
+         * @description 0.15.9879. Public and rate-limited: the link's token is the authority (the 0.15.90 invitation convention). Creates the limited guest account and the guest participant row; a bad, used, revoked or switched-off link answers the same 400.
+         */
+        post: operations["acceptExternalInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/external/invites/{invite_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a live external-channel invite
+         * @description 0.15.9879. The inviter or a qualified inviter of the channel; audited `connect_external_revoke`. The mailed link dies with it.
+         */
+        post: operations["revokeExternalInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/external-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The mail gateway posts a guest reply here (public)
+         * @description 0.15.9879. Public and rate-limited (the caller is the mail gateway, like 0.15.901's email-in): the per-channel token names the channel and the sender must be one of its guests by invited email. Plain text posts into the channel as the guest; refusals answer `refused` without saying which check failed.
+         */
+        post: operations["receiveExternalMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The channel''s guests and invites (the members tab)
+         * @description 0.15.9879. Any participant of the external channel reads the guests; the invites and the inbound mail token show only to a qualified inviter.
+         */
+        get: operations["getExternalChannelGuests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/external/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a guest by email
+         * @description 0.15.9879. A qualified inviter of the external channel (`allowed_inviter_roles`); the token rides the invite mail, never a response. Audited `connect_external_invite`.
+         */
+        post: operations["inviteExternalGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/external/guests/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a guest from the channel
+         * @description 0.15.9879. A qualified inviter; audited `connect_external_remove`. The guest keeps their messages and loses the channel without other trace.
+         */
+        delete: operations["removeExternalGuest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/uploads": {
         parameters: {
             query?: never;
@@ -1729,6 +1878,30 @@ export interface paths {
          * @description 0.15.9876. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_link_previews_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectLinkPreviewsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-external-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the external-channels settings
+         * @description 0.15.9879. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectExternalChannelsSettings"];
+        /**
+         * Change the external-channels settings
+         * @description 0.15.9879. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_external_channels_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectExternalChannelsSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -22014,6 +22187,8 @@ export interface components {
             stepup_valid_until?: string | null;
             /** Format: date-time */
             expires_at?: string;
+            /** @description 0.15.9879. The account is an external-channel guest: no assignment, it sees exactly its channel. The web hides every module but Connect and lands on the channel. */
+            external_guest?: boolean;
         };
         /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
@@ -24494,6 +24669,8 @@ export interface components {
              * @enum {string}
              */
             kind?: "direct" | "channel";
+            /** @description 0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible. */
+            is_external?: boolean;
             /** @description An archived channel is read only (0.15.2110). */
             archived?: boolean;
             /** @description The members of the thread (0.15.2110). */
@@ -24745,6 +24922,69 @@ export interface components {
             body: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        /** @description 0.15.9879. The guarded setting `connect.features.external_channels` (Settings > Connect > External channels). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectExternalChannels: {
+            enabled?: boolean;
+            /** @description Who may invite guests: the channel's admin and/or a System Admin. */
+            allowed_inviter_roles?: ("channel_admin" | "system_admin")[];
+            /** @description How long a guest's access lasts from acceptance; the jobs tick parts them silently. */
+            guest_session_days?: number;
+            /** @description Whether guests may take part by email (token address per channel, sender must match the invited email). */
+            email_bridge?: boolean;
+            /**
+             * @description How channel messages reach email guests; `immediate` means the next jobs tick.
+             * @enum {string}
+             */
+            digest_frequency?: "immediate" | "hourly" | "daily";
+            max_guests_per_channel?: number;
+        };
+        ConnectExternalChannelsState: components["schemas"]["ConnectExternalChannels"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9879. The members tab of an external channel: guests (active and parted) and, for a qualified inviter, the invites and the inbound mail token. */
+        ExternalChannelGuests: {
+            is_external: boolean;
+            /** @description The channel's inbound mail token (the address is `<token>@<the workspace mail domain>`); only a qualified inviter sees it, only while the bridge is on. */
+            mail_token?: string | null;
+            guests: {
+                /** Format: uuid */
+                user_id: string;
+                /** Format: email */
+                email: string;
+                display_name: string;
+                left: boolean;
+            }[];
+            invites?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: email */
+                email: string;
+                /** Format: date-time */
+                created_at: string;
+                accepted: boolean;
+                revoked: boolean;
+            }[];
+        };
+        ExternalAcceptResult: {
+            created: boolean;
+            /** Format: uuid */
+            channel_id: string | null;
+        };
+        ExternalReceiveResult: {
+            /** @enum {string} */
+            status: "posted" | "refused";
+            /** @description Present on a refusal: off, bridge_off, unknown, sender, empty. */
+            reason?: string;
+            /**
+             * Format: uuid
+             * @description Present on a post.
+             */
+            message_id?: string;
         };
         /** @description 0.15.9876. The guarded setting `connect.features.link_previews` (Settings > Connect > Link previews). Off by default. Every key optional in a write (merged); all present in a read. */
         ConnectLinkPreviews: {
@@ -25045,6 +25285,8 @@ export interface components {
              * @enum {string}
              */
             kind?: "direct" | "channel";
+            /** @description 0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible. */
+            is_external?: boolean;
             /** @description An archived channel is read only (0.15.2110). */
             archived?: boolean;
             /** @description I muted this thread (0.15.2110). */
@@ -38238,6 +38480,8 @@ export interface operations {
                     member_ids: string[];
                     subject: string;
                     body: string;
+                    /** @description 0.15.9879. True opens an external channel (guests by email invite), irreversible; needs `connect.features.external_channels` and the inviter right. Guests join later, by invite. */
+                    external?: boolean;
                     attachment_ids?: string[];
                     links?: components["schemas"]["MessageLinkInput"][];
                 };
@@ -38669,6 +38913,199 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getExternalFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectExternalChannels"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    acceptExternalInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    display_name: string;
+                    /** Format: password */
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The account was created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAcceptResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeExternalInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    receiveExternalMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    from: string;
+                    subject?: string | null;
+                    body?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted or refused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalReceiveResult"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getExternalChannelGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guests and invites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalChannelGuests"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    inviteExternalGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The invite id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeExternalGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     uploadMessageAttachment: {
@@ -39223,6 +39660,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectLinkPreviewsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectExternalChannelsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectExternalChannelsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectExternalChannelsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectExternalChannels"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectExternalChannelsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];

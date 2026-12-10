@@ -1,14 +1,14 @@
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useMe } from '@/api/hooks';
+import { useMe, useSession } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useHideLinkPreview, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft } from '@/api/msg';
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite } from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
 import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
 import { useSites } from '@/api/sites';
@@ -310,6 +310,7 @@ function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: b
         <div className="flex items-center gap-2">
           {th.unread && <span data-testid={`thread-unread-${th.id}`} className="h-2 w-2 shrink-0 rounded-full bg-accent"><span className="sr-only">{t('messages.unread')}</span></span>}
           <span className={`min-w-0 flex-1 truncate ${th.unread ? 'font-bold' : 'font-semibold'}`} dir="auto" data-testid={`thread-subject-${th.id}`}>{th.subject}</span>
+          {th.is_external && <Globe size={12} className="shrink-0 text-accent" aria-hidden data-testid={`thread-external-${th.id}`} />}
           {th.pinned && <Pin size={12} className="shrink-0 text-accent" aria-hidden data-testid={`thread-pinned-${th.id}`} />}
           <span className="shrink-0 text-xs text-mute">{fmtDateTime(th.last_message_at, i18n.language)}</span>
         </div>
@@ -509,6 +510,7 @@ function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
     <div className="card space-y-2 p-3" data-testid="channel-bar">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex items-center gap-1 rounded bg-sideOn px-2 py-0.5 text-xs font-semibold" data-testid="channel-badge"><Hash size={12} aria-hidden />{t('channels.badge')}</span>
+        {th.is_external && <span className="flex items-center gap-1 rounded bg-accentSoft px-2 py-0.5 text-xs font-semibold text-accent" data-testid="channel-external"><Globe size={12} aria-hidden />{t('ext.badge')}</span>}
         {th.archived && <span className="rounded bg-waitBg px-2 py-0.5 text-xs font-semibold text-waitInk" data-testid="channel-archived">{t('channels.archived')}</span>}
         <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="channel-members" onClick={() => setShowMembers((v) => !v)}>
           <Users size={12} aria-hidden />{t('channels.members_count', { count: th.participants.length })}</button>
@@ -527,6 +529,7 @@ function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
             <LogOut size={12} className="rtl:-scale-x-100" aria-hidden />{t('channels.leave')}</button>
         </span>
       </div>
+      {th.is_external && <p className="rounded bg-accentSoft px-2 py-1 text-xs text-accent" data-testid="channel-external-note">{t('ext.banner')}</p>}
       {showMembers && (
         <div className="rounded border border-line p-2" data-testid="channel-member-list">
           <ul className="space-y-1">
@@ -534,12 +537,13 @@ function ChannelBar({ th, meId }: { th: MessageThread; meId: string }) {
               <li key={p.id} className="flex items-center gap-2 text-sm" data-testid={`channel-member-${p.id}`}>
                 <PersonTag name={p.display_name} employeeId={p.employee_id} />
                 {p.id === th.original.author.id && <span className="rounded bg-sideOn px-1 text-xs text-mute">{t('channels.creator')}</span>}
-                {!th.archived && p.id !== th.original.author.id && p.id !== meId && (
+                {!th.archived && !(th.is_external && meId !== th.original.author.id) && p.id !== th.original.author.id && p.id !== meId && (
                   <button type="button" className="btn ms-auto px-1.5 py-0.5 text-xs" data-testid={`channel-remove-${p.id}`}
                     onClick={() => rem.mutate(p.id)}><UserMinus size={12} aria-hidden />{t('channels.remove')}</button>)}
               </li>))}
           </ul>
-          {!th.archived && (adding ? (
+          {th.is_external && <ExternalGuestsPanel th={th} meId={meId} />}
+          {!th.archived && !(th.is_external && meId !== th.original.author.id) && (adding ? (
             <div className="mt-2 flex items-end gap-2">
               <div className="flex-1"><PeoplePicker id="channel-add-picker" single value={picked} onChange={setPicked} /></div>
               <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="channel-add-submit" disabled={!picked[0] || add.isPending}
@@ -570,6 +574,8 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
   const nav = useNavigate();
   const features = useMessageFeatures();
   const start = useStartChannel();
+  const extFx = useExternalFeatures();
+  const [external, setExternal] = useState(false);
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -580,14 +586,71 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
       disabled={picked.length < 2 || !subject.trim() || !body.trim()} error={start.isError ? errText(start.error, t) : null}
       onSubmit={() => {
         const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
-        start.mutate({ member_ids: picked.map((p) => p.id), subject: subject.trim(), body, ...ex }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
+        start.mutate({ member_ids: picked.map((p) => p.id), subject: subject.trim(), body, ...(external ? { external: true } : {}), ...ex }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
       }}>
       <div><span className="text-sm font-semibold">{t('channels.members')}</span><PeoplePicker id="new-channel-picker" value={picked} onChange={setPicked} />
         <span className="text-xs text-mute" data-testid="new-channel-hint">{t('channels.new_hint')}</span></div>
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-channel-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-channel-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-channel" features={features.data} />}
+      {extFx.data?.enabled === true && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" data-testid="new-channel-external" checked={external} onChange={(e) => setExternal(e.target.checked)} />
+          <span><span className="font-semibold">{t('ext.create')}</span><span className="block text-xs text-mute">{t('ext.create_note')}</span></span>
+        </label>)}
     </FormDialog>
+  );
+}
+
+/** 8078: the guests section of an external channel's members tab: guests with their state, the open invites, and the
+ * invite / revoke / remove actions for a qualified inviter. The door enforces the right; a refusal shows inline. */
+function ExternalGuestsPanel({ th, meId }: { th: MessageThread; meId: string }) {
+  const { t } = useTranslation();
+  const q = useExternalGuests(th.id);
+  const invite = useInviteExternal(th.id);
+  const revoke = useRevokeExternalInvite(th.id);
+  const remove = useRemoveExternalGuest(th.id);
+  const [email, setEmail] = useState('');
+  const guests = q.data?.guests ?? [];
+  const invites = q.data?.invites;
+  const admin = invites !== undefined && invites !== null;
+  const err = invite.error ?? revoke.error ?? remove.error ?? (q.isError ? q.error : null);
+  return (
+    <div className="mt-2 rounded border border-line p-2" data-testid="external-guests">
+      <h3 className="flex items-center gap-1 text-xs font-semibold text-mute"><Globe size={12} aria-hidden />{t('ext.guests_title')}</h3>
+      {guests.length === 0 && <p className="mt-1 text-xs text-mute" data-testid="external-guests-empty">{t('ext.guests_empty')}</p>}
+      <ul className="mt-1 space-y-1">
+        {guests.map((g) => (
+          <li key={g.user_id} className="flex items-center gap-2 text-sm" data-testid={`external-guest-${g.user_id}`}>
+            <Globe size={12} className="text-accent" aria-hidden />
+            <span className="truncate">{g.display_name}</span>
+            <span className="truncate text-xs text-mute" dir="ltr">{g.email}</span>
+            {g.left && <span className="rounded bg-waitBg px-1 text-xs text-waitInk" data-testid={`external-guest-left-${g.user_id}`}>{t('ext.guest_left')}</span>}
+            {admin && !g.left && g.user_id !== meId && (
+              <button type="button" className="btn ms-auto px-1.5 py-0.5 text-xs" data-testid={`external-guest-remove-${g.user_id}`}
+                onClick={() => remove.mutate({ userId: g.user_id })}><UserMinus size={12} aria-hidden />{t('ext.guest_remove')}</button>)}
+          </li>))}
+      </ul>
+      {admin && (
+        <>
+          {(invites ?? []).filter((i) => !i.accepted && !i.revoked).length > 0 && (
+            <ul className="mt-2 space-y-1" data-testid="external-invites">
+              {(invites ?? []).filter((i) => !i.accepted && !i.revoked).map((i) => (
+                <li key={i.id} className="flex items-center gap-2 text-sm" data-testid={`external-invite-${i.id}`}>
+                  <span className="truncate text-xs text-mute" dir="ltr">{i.email}</span>
+                  <span className="rounded bg-sideOn px-1 text-xs text-mute">{t('ext.invite_pending')}</span>
+                  <button type="button" className="btn ms-auto px-1.5 py-0.5 text-xs" data-testid={`external-invite-revoke-${i.id}`}
+                    onClick={() => revoke.mutate({ inviteId: i.id })}>{t('ext.invite_revoke')}</button>
+                </li>))}
+            </ul>)}
+          <form className="mt-2 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (email.trim()) invite.mutate({ email: email.trim() }, { onSuccess: () => setEmail('') }); }}>
+            <label className="flex-1 text-xs font-semibold">{t('ext.invite_email')}
+              <input type="email" className="input mt-1 font-normal" data-testid="external-invite-email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <button type="submit" className="btn btn-accent px-2 py-1 text-xs" data-testid="external-invite-submit" disabled={!email.trim() || invite.isPending}>{t('ext.invite_send')}</button>
+          </form>
+        </>)}
+      {err && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="external-guests-error">{errText(err, t)}</p>}
+    </div>
   );
 }
 
@@ -1146,6 +1209,7 @@ function SearchBox({ fixedThread }: { fixedThread?: string }) {
 export function Messages() {
   const { t } = useTranslation();
   const { threadId } = useParams();
+  const extGuest = useSession().data?.external_guest === true; // 8078: a guest sees exactly its channel - no new thread, no new channel
   const features = useMessageFeatures();
   const chFeatures = useChannelsFeatures();
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -1161,9 +1225,9 @@ export function Messages() {
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="me-auto text-2xl font-bold">{t('connect.chat')}</h1>
-        {chFeatures.data?.enabled === true && (
+        {!extGuest && chFeatures.data?.enabled === true && (
           <button className="btn" data-testid="messages-new-channel" onClick={() => setChanneling(true)}><Hash size={16} />{t('channels.new')}</button>)}
-        <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
+        {!extGuest && <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>}
       </div>
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>

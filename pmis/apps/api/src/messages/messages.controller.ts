@@ -1,9 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth } from '../auth/decorators';
+import { Auth, Public } from '../auth/decorators';
+import { RateLimiter } from '../auth/rate-limiter';
+import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
@@ -14,7 +16,7 @@ type Uploaded = { buffer: Buffer; originalname: string } | undefined;
 
 @Controller('messages')
 export class MessagesController {
-  constructor(private readonly messages: MessagesService) {}
+  constructor(private readonly messages: MessagesService, private readonly limiter: RateLimiter) {}
 
   @Get('contacts')
   contacts(@Auth() auth: AuthContext): Promise<MessageContactsDto> {
@@ -165,6 +167,57 @@ export class MessagesController {
   @Get('drafts/features')
   draftsFeatures(): Promise<Record<string, unknown>> {
     return this.messages.draftsFeatures();
+  }
+
+  /** The external-channels switch and its limits, for the creation toggle and the members tab (8078). */
+  @Get('external/features')
+  externalFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.externalFeatures();
+  }
+
+  /** 8078: the channel's guests and invites (the members tab of an external channel). */
+  @Get('threads/:id/external')
+  externalGuests(@Auth() auth: AuthContext, @Param('id') id: string): Promise<Record<string, unknown>> {
+    return this.messages.externalGuests(auth, id);
+  }
+
+  /** 8078: invite a guest by email; the token rides the invite mail, never a response. */
+  @Post('threads/:id/external/invites')
+  inviteExternal(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<{ id: string }> {
+    return this.messages.inviteExternal(auth, id, body);
+  }
+
+  /** 8078: revoke a live invite. */
+  @Post('external/invites/:inviteId/revoke')
+  revokeExternalInvite(@Auth() auth: AuthContext, @Param('inviteId') inviteId: string): Promise<{ ok: true }> {
+    return this.messages.revokeExternalInvite(auth, inviteId);
+  }
+
+  /** 8078: remove a guest (audit connect_external_remove; they keep their messages and lose the channel). */
+  @Delete('threads/:id/external/guests/:userId')
+  removeExternalGuest(@Auth() auth: AuthContext, @Param('id') id: string, @Param('userId') userId: string): Promise<{ ok: true }> {
+    return this.messages.removeExternalGuest(auth, id, userId);
+  }
+
+  /** 8078: the public accept door of an invite link (the token is the authority). Rate limited like every public door. */
+  @Public()
+  @Post('external/accept')
+  @HttpCode(200)
+  async acceptExternal(@Req() req: Request, @Body() body: unknown) {
+    const wait = await this.limiter.hit(`external-accept:${req.ip ?? 'unknown'}`, 30);
+    if (wait) throw problems.rateLimited(wait);
+    return this.messages.acceptExternal(body);
+  }
+
+  /** 8078: the mail gateway posts a guest's email reply here (the per-channel token names the channel; the sender must be
+   * one of its guests). Public on purpose: the caller is the gateway, like 0901's email-in. */
+  @Public()
+  @Post('external-in')
+  @HttpCode(200)
+  async receiveExternal(@Req() req: Request, @Body() body: unknown) {
+    const wait = await this.limiter.hit(`external-in:${req.ip ?? 'unknown'}`, 300);
+    if (wait) throw problems.rateLimited(wait);
+    return this.messages.receiveExternal(body);
   }
 
   /** Start (or open) the thread of a channel flow message, optionally landing the first reply (8071). */
