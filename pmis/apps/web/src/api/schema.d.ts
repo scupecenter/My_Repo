@@ -26102,6 +26102,26 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1560: SLA alerts, each one off by default (Settings > Notifications > SLA). `start_alert`: a step still not started after `start_after_pct` percent of its SLA duration alerts the assignee (`to_assignee`) and the Team Leads (`to_leads`). `missing_attachment` (after `missing_after_pct`), `warn_before_breach` (at `warn_at_pct`), `overdue_escalate` (after `overdue_after_days`) and `clocks` (per-register SLA clocks, up to 20) are the keys of the following parts of the block. */
+        UiSlaAlerts: {
+            start_alert?: boolean;
+            start_after_pct?: number;
+            to_assignee?: boolean;
+            to_leads?: boolean;
+            missing_attachment?: boolean;
+            missing_after_pct?: number;
+            warn_before_breach?: boolean;
+            warn_at_pct?: number;
+            overdue_escalate?: boolean;
+            overdue_after_days?: number;
+            clocks?: {
+                register_key: string;
+                from_field: string;
+                to_field: string;
+                days: number;
+                enabled?: boolean;
+            }[];
+        };
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
             fail_opens_snag?: boolean;
@@ -26195,6 +26215,7 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             field_registers: components["schemas"]["UiFieldRegisters"];
+            sla_alerts?: components["schemas"]["UiSlaAlerts"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -26225,6 +26246,7 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             field_registers?: components["schemas"]["UiFieldRegisters"];
+            sla_alerts?: components["schemas"]["UiSlaAlerts"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
