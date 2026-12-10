@@ -7,7 +7,7 @@ const reason = z.string().trim().min(3).max(1000);
 const channel = z.enum(["rest", "webhook", "file_sftp", "folder", "email"]);
 
 export const integrationGlobalPutSchema = z.object({
-  value: z.record(z.unknown()),
+  value: z.record(z.string(), z.unknown()),
   reason,
 }).strict();
 
@@ -42,8 +42,8 @@ export const integrationLinkSaveSchema = z.object({
     allowed_ops: z.array(z.enum(["constant", "format", "concat"])).max(10).optional(),
   }).strict().optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
-  entity_map: z.record(z.unknown()).optional(),
-  fiscal_periods: z.record(z.unknown()).optional(),
+  entity_map: z.record(z.string(), z.unknown()).optional(),
+  fiscal_periods: z.record(z.string(), z.unknown()).optional(),
   attach: z.object({ enabled: z.boolean().optional(), direction: z.enum(["in", "out", "both"]).optional() }).strict().optional(),
   edi_template: z.string().trim().min(1).max(40).nullable().optional(),
   mtls: z.object({ enabled: z.boolean().optional() }).strict().optional(),
@@ -83,6 +83,7 @@ export const integrationSubscriptionSchema = z.object({
   secret: z.string().min(8).max(200).optional(),
   events: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
   active: z.boolean().optional(),
+  masked_fields: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
   reason,
 }).strict();
 
@@ -91,7 +92,7 @@ export const integrationEdiTemplateSchema = z.object({
   label: z.string().trim().min(1).max(120),
   direction: z.enum(["in", "out", "both"]).optional(),
   format: z.enum(["json", "csv", "fixed", "xml", "edifact"]).optional(),
-  spec: z.record(z.unknown()).optional(),
+  spec: z.record(z.string(), z.unknown()).optional(),
   enabled: z.boolean().optional(),
   reason,
 }).strict();
@@ -108,11 +109,45 @@ export const integrationRunNowSchema = z.object({
 
 export const integrationReasonOnlySchema = z.object({ reason }).strict();
 
+/** POST /integration/links/:id/silence: health alerts for the link stay quiet until the timestamp. */
+export const integrationSilenceSchema = z.object({
+  until: z.string().datetime(),
+  reason,
+}).strict();
+
+/** PUT /integration/ownership: which side owns a field of a register (owner) and whether an edit of a field the other side
+ * owns only warns (owner_warn_on_edit true) or is refused (false). */
+export const integrationOwnershipPutSchema = z.object({
+  register: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  field: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  owner: z.enum(["this_system", "erp", "shared"]),
+  owner_warn_on_edit: z.boolean(),
+  reason,
+}).strict();
+
+/** PUT /integration/links/:id/policies: the per-link operating policies (whole-set, If-Match on the link's row_version). */
+export const integrationLinkPoliciesPutSchema = z.object({
+  schedule: z.object({
+    kind: z.enum(["pull", "push", "reconciliation", "health"]).optional(),
+    every_minutes: z.number().int().min(5).max(10080).optional(),
+  }).strict().nullable().optional(),
+  dlq: z.object({
+    requeue: z.enum(["never", "interval"]).optional(),
+    interval_hours: z.number().int().min(1).max(720).optional(),
+    cap: z.number().int().min(0).max(10).optional(),
+  }).strict().nullable().optional(),
+  idempotency_required: z.boolean().optional(),
+  provenance_enabled: z.boolean().optional(),
+  conflict_policy: z.enum(["queue", "erp_wins", "system_wins", "newest_wins"]).optional(),
+  mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  reason,
+}).strict();
+
 export const integrationReconcileSchema = z.object({
   register_key: z.string().trim().min(1).max(120),
   rows: z.array(z.object({
     ref: z.string().min(1).max(200),
-    fields: z.record(z.unknown()).optional(),
+    fields: z.record(z.string(), z.unknown()).optional(),
   }).strict()).min(1).max(5000),
   reason,
 }).strict();

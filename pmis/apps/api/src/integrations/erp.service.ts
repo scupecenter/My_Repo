@@ -19,10 +19,13 @@ import {
   integrationInboundLinkSchema,
   integrationLinkSaveSchema,
   integrationReconcileSchema,
+  integrationLinkPoliciesPutSchema,
+  integrationOwnershipPutSchema,
   integrationReasonOnlySchema,
   integrationResolveSchema,
   integrationRevokeSchema,
   integrationRunNowSchema,
+  integrationSilenceSchema,
   integrationSubscriptionSchema,
   integrationValueMapsPutSchema,
 } from "./erp.schema";
@@ -133,6 +136,12 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     return this.door<J>("SELECT admin_revoke_integration_identity($1::uuid, $2) AS j", id, b.reason);
   }
 
+  /** GET /settings/integration/identities?link= (the list; tokens are never returned, only their metadata). */
+  async identitiesList(linkId: string | undefined) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>("SELECT integration_identities_json($1::uuid) AS j", linkId ?? null);
+  }
+
   // ------------------------------------------------------------------ value maps
 
   /** PUT /settings/integration/links/:id/value-maps (whole-set, If-Match on the link's row_version) */
@@ -157,8 +166,8 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     const b = parse(integrationSubscriptionSchema, body);
     const secretEnc = b.secret ? encryptSecret(this.key(), id ?? b.link_id, Buffer.from(b.secret, "utf8")) : null;
     return this.door<J>(
-      "SELECT admin_save_integration_subscription($1::uuid, $2::uuid, $3, $4, $5, $6::text[], $7::boolean, $8, $9::int) AS j",
-      id ?? null, b.link_id, b.label, b.target, secretEnc, b.events, b.active ?? null, b.reason, id ? parseIfMatch(ifMatch) : null);
+      "SELECT admin_save_integration_subscription($1::uuid, $2::uuid, $3, $4, $5, $6::text[], $7::boolean, $8, $9::int, $10::text[]) AS j",
+      id ?? null, b.link_id, b.label, b.target, secretEnc, b.events, b.active ?? null, b.reason, id ? parseIfMatch(ifMatch) : null, b.masked_fields ?? null);
   }
 
   /** POST /settings/integration/subscriptions/:id/archive */
@@ -234,6 +243,66 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReasonOnlySchema, body);
     return this.door<J>("SELECT admin_integration_requeue($1::uuid, $2) AS j", id, b.reason);
+  }
+
+  /** POST /integration/deliveries/:id/discard: the dead-letter row is closed without another attempt. */
+  async discard(id: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationReasonOnlySchema, body);
+    return this.door<J>("SELECT admin_integration_discard($1::uuid, $2) AS j", id, b.reason);
+  }
+
+  /** POST /integration/links/:id/pause: scheduled runs of the link stop until it is saved enabled again. */
+  async pauseLink(id: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationReasonOnlySchema, body);
+    return this.door<J>("SELECT admin_pause_integration_link($1::uuid, $2) AS j", id, b.reason);
+  }
+
+  /** POST /integration/links/:id/silence: health alerts for the link stay quiet until the timestamp. */
+  async silenceLink(id: string, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationSilenceSchema, body);
+    return this.door<J>("SELECT admin_silence_integration_link($1::uuid, $2::timestamptz, $3) AS j", id, b.until, b.reason);
+  }
+
+  /** GET /integration/links/:id/policies and PUT (whole-set, If-Match on the link's row_version). */
+  async linkPoliciesGet(id: string) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>("SELECT integration_link_policies_json($1::uuid) AS j", id);
+  }
+
+  async linkPoliciesPut(id: string, ifMatch: string | undefined, body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationLinkPoliciesPutSchema, body);
+    const { reason, ...payload } = b;
+    return this.door<J>("SELECT admin_save_integration_link_policies($1::uuid, $2::jsonb, $3, $4::int) AS j",
+      id, JSON.stringify(payload), reason, parseIfMatch(ifMatch));
+  }
+
+  /** GET /integration/reconciliation?link=&cursor= */
+  async reconciliation(linkId: string | undefined, cursor: string | undefined) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>("SELECT integration_reconciliation_json($1::uuid, $2, 200::int) AS j", linkId ?? null, cursor ?? null);
+  }
+
+  /** GET /integration/graph (G8): the register-link catalogue's ERP columns as nodes and edges. */
+  async graph() {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>("SELECT integration_graph_json() AS j");
+  }
+
+  /** GET /integration/ownership?register= and PUT (field.owner + owner_warn_on_edit). */
+  async ownershipList(register: string | undefined) {
+    await this.access.requireAdmin("admin.integrations", "view");
+    return this.door<J>("SELECT integration_ownership_json($1) AS j", register ?? null);
+  }
+
+  async ownershipPut(body: unknown) {
+    await this.access.requireAdmin("admin.integrations", "edit");
+    const b = parse(integrationOwnershipPutSchema, body);
+    return this.door<J>("SELECT admin_save_integration_ownership($1, $2, $3, $4::boolean, $5) AS j",
+      b.register, b.field, b.owner, b.owner_warn_on_edit, b.reason);
   }
 
   /** GET /integration/conflicts?link=&state= */
