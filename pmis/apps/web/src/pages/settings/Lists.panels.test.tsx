@@ -123,3 +123,33 @@ describe("Settings, lists: quick rename and hide in the row", () => {
     expect(typeof sent[0]!.body.is_active).toBe("boolean");
   });
 });
+
+describe("Settings, lists: deactivate with preview and redirect (0.15.9582, C9)", () => {
+  it("previews the usage, offers a redirect to another active value and posts the disable", async () => {
+    await signIn("pm");
+    const sent: { body: { reason?: string; redirect_value_id?: string | null } }[] = [];
+    server.use(http.post(`${API_BASE}/list-catalogues/:code/values/:id/disable`, async ({ request }) => {
+      sent.push({ body: (await request.json()) as never });
+      return HttpResponse.json({ ok: true });
+    }));
+    const u = userEvent.setup();
+    settings();
+    const rows = await screen.findAllByTestId(/^lists-row-/);
+    await u.click(rows[0]!);
+    const quick = (await screen.findAllByTestId(/^lists-value-quick-/))[0]!;
+    await u.click(quick);
+    const code = quick.getAttribute("data-testid")!.replace("lists-value-quick-", "");
+    await u.click(screen.getByTestId(`lists-row-active-${code}`));
+    const usage = await screen.findByTestId(`lists-row-usage-${code}`);
+    await waitFor(() => expect(usage.textContent).toContain("In use"));
+    const sel = screen.getByTestId(`lists-row-redirect-${code}`) as HTMLSelectElement;
+    const opt = [...sel.options].find((o) => o.value);
+    expect(opt).toBeTruthy();
+    await u.selectOptions(sel, opt!.value);
+    await u.type(screen.getByTestId(`lists-row-reason-${code}`), "retired");
+    await u.click(screen.getByTestId(`lists-row-save-${code}`));
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]!.body.reason).toBe("retired");
+    expect(sent[0]!.body.redirect_value_id).toBe(opt!.value);
+  });
+});

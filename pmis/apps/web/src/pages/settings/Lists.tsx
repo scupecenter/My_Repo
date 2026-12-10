@@ -7,6 +7,8 @@ import {
   useDeleteListValue,
   useImportListValues,
   useListCatalogues,
+  useDisableListValue,
+  useListValueUsage,
   useUpdateList,
   useUpdateListValue,
 } from "@/api/lists";
@@ -61,12 +63,25 @@ export function Lists() {
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const reorderValue = useUpdateListValue();
+  const disableValue = useDisableListValue();
   /** Quick edit in the row: rename and show/hide without opening the panel. Same reason rule and same PATCH as the full edit. */
-  const [rowEd, setRowEd] = useState<{ id: string; label_en: string; label_ar: string; is_active: boolean; reason: string } | null>(null);
+  const [rowEd, setRowEd] = useState<{ id: string; label_en: string; label_ar: string; is_active: boolean; reason: string; redirect: string } | null>(null);
   const saveRow = async (v: ListCatalogue["values"][number]) => {
     if (!cur || !rowEd) return;
     try {
-      await reorderValue.mutateAsync({ code: cur.code, id: v.id, version: v.version, body: { label_en: rowEd.label_en.trim(), label_ar: rowEd.label_ar.trim() || null, is_active: rowEd.is_active, reason: rowEd.reason.trim() } });
+      const deactivate = v.is_active && !rowEd.is_active;
+      const renamed = rowEd.label_en.trim() !== v.label_en || (rowEd.label_ar.trim() || null) !== (v.label_ar ?? null);
+      if (deactivate) {
+        // C9: a deactivation goes through the reviewed disable path (preview + optional redirect); a rename made with it is saved first
+        let ver = v.version;
+        if (renamed) {
+          const res = await reorderValue.mutateAsync({ code: cur.code, id: v.id, version: v.version, body: { label_en: rowEd.label_en.trim(), label_ar: rowEd.label_ar.trim() || null, is_active: true, reason: rowEd.reason.trim() } });
+          ver = res.values.find((x) => x.id === v.id)?.version ?? ver;
+        }
+        await disableValue.mutateAsync({ code: cur.code, id: v.id, version: ver, body: { reason: rowEd.reason.trim(), redirect_value_id: rowEd.redirect || null } });
+      } else {
+        await reorderValue.mutateAsync({ code: cur.code, id: v.id, version: v.version, body: { label_en: rowEd.label_en.trim(), label_ar: rowEd.label_ar.trim() || null, is_active: rowEd.is_active, reason: rowEd.reason.trim() } });
+      }
       setRowEd(null);
       toast(t("settings.audited"));
     } catch (e) { toast(errText(e, t), "err"); }
@@ -80,6 +95,10 @@ export function Lists() {
         .includes(filter.trim().toLowerCase()),
   );
   const cur = all.find((c) => c.code === sel) ?? null;
+  /** C9 (0.15.9582): a deactivation is prepared in the row, so the usage preview and the redirect offer load only then. */
+  const rowVal = rowEd && cur ? cur.values.find((x) => x.id === rowEd.id) ?? null : null;
+  const deactivating = !!rowVal && rowVal.is_active && !!rowEd && !rowEd.is_active;
+  const usageQ = useListValueUsage(cur?.code ?? null, rowEd?.id ?? null, deactivating);
   /** Moves a value to the place of another (drag and drop) or one step (the arrows). Only the values whose position changes are written, each with its own version and reason, so the audit shows every change. */
   const placeValue = async (id: string, targetIndex: number) => {
     if (!cur) return;
@@ -313,6 +332,9 @@ export function Lists() {
                         {t("lists.inactive")}
                       </span>
                     )}
+                    {!v.is_active && v.redirect_code && (
+                      <span className="chip ms-1 bg-card2" data-testid={`lists-redirect-${v.code}`}>{t("lists.redirect_chip", { code: v.redirect_code })}</span>
+                    )}
                     {v.is_default && (
                       <span
                         className="chip ms-1 bg-card2"
@@ -366,6 +388,17 @@ export function Lists() {
                     {!mirrored(cur) && rowEd?.id === v.id && (
                       <span className="inline-flex flex-wrap items-center gap-1">
                         <label className="text-xs"><input type="checkbox" data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} /> {t("lists.active")}</label>
+                        {v.is_active && !rowEd.is_active && (
+                          <>
+                            <select className="input w-44" data-testid={`lists-row-redirect-${v.code}`} aria-label={t("lists.redirect")} value={rowEd.redirect} onChange={(e) => setRowEd({ ...rowEd, redirect: e.target.value })}>
+                              <option value="">{t("lists.redirect_none")}</option>
+                              {cur.values.filter((x) => x.is_active && x.id !== v.id).map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
+                            </select>
+                            <span className="text-xs text-mute" data-testid={`lists-row-usage-${v.code}`}>
+                              {usageQ.data ? t("lists.usage_line", { records: usageQ.data.records, dependents: usageQ.data.dependent_values, grids: usageQ.data.grid_columns, templates: usageQ.data.template_fields }) : t("common.loading")}
+                            </span>
+                          </>
+                        )}
                         <input className="input w-40" data-testid={`lists-row-reason-${v.code}`} aria-label={t("common.reason")} placeholder={t("common.reason")} value={rowEd.reason} onChange={(e) => setRowEd({ ...rowEd, reason: e.target.value })} />
                         <button type="button" className="btn btn-primary p-1" data-testid={`lists-row-save-${v.code}`} disabled={!rowEd.label_en.trim() || rowEd.reason.trim().length < 3} onClick={() => void saveRow(v)}>{t("common.save")}</button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-row-cancel-${v.code}`} onClick={() => setRowEd(null)}>{t("common.cancel")}</button>
@@ -373,7 +406,7 @@ export function Lists() {
                     )}
                     {!mirrored(cur) && rowEd?.id !== v.id && (
                       <>
-                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-quick-${v.code}`} aria-label={t("lists.quick_edit", { code: v.code })} onClick={() => setRowEd({ id: v.id, label_en: v.label_en, label_ar: v.label_ar ?? "", is_active: v.is_active, reason: "" })}><Type size={14} /></button>
+                        <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-quick-${v.code}`} aria-label={t("lists.quick_edit", { code: v.code })} onClick={() => setRowEd({ id: v.id, label_en: v.label_en, label_ar: v.label_ar ?? "", is_active: v.is_active, reason: "", redirect: "" })}><Type size={14} /></button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-up-${v.code}`} aria-label={t("lists.move_up", { code: v.code })} disabled={cur.values[0]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) - 1)}><ArrowUp size={14} /></button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-value-down-${v.code}`} aria-label={t("lists.move_down", { code: v.code })} disabled={cur.values[cur.values.length - 1]?.id === v.id} onClick={() => void placeValue(v.id, cur.values.findIndex((x) => x.id === v.id) + 1)}><ArrowDown size={14} /></button>
                         <button

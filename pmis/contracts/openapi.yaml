@@ -1,9 +1,12 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9584
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9584 (2026-12-09, features review C11): admin-defined rollup fields (migration 9584, mirror `db/sql/9584_rollup_field_definitions.sql`). Additive. A rollup field is a read-only count of the tasks or the snags of a site that match a filter in the shared rule language (ADR 0009 section 7): `GET`/`POST /rollup-fields`, `GET`/`PATCH /rollup-fields/{rollup_id}` (same rights, step-up, reason, If-Match and audit as the custom-field door; the code and the source never change, nothing is deleted) and `GET /sites/{site_id}/rollup-fields` (the computed values; `sites` view in the region). The value is computed at read, never stored, never required, and never in the milestone, gate or Project Status weight calculations.
+    - 0.15.9583 (2026-12-09, features review C10): a custom field of a task can carry a condition (migration 9583, mirror `db/sql/9583_field_condition_rules.sql`). Additive. `CustomFieldDefinition.condition_rule` (the shared rule language, ADR 0009 section 7; task fields only, 422 `validation_failed` on `/condition_rule` otherwise): the field is shown for a task only when the rule matches the task's site, by scenario or scope flag. The rule hides the field; it never deletes it, never changes the gate-required fields, and the Master export is unchanged. `GET /custom-fields` with `site_id` answers `applies` per task field (false = hidden there; the field stays in the list).
+    - 0.15.9582 (2026-12-09, features review C9): deactivate a list value with a preview and an optional redirect (migration 9582, mirror `db/sql/9582_list_value_disable_redirect.sql`). Additive. `GET /list-catalogues/{catalogue_code}/values/{value_id}/usage` previews how the value is used (records, dependent values, grid columns, template fields); `POST .../disable` deactivates it with a reason and an audit row and may name an active value of the same list as the redirect (`ListValue.redirect_code`; informational - stored data keeps its code, nothing is rewritten; re-activating clears it). Hard delete of an unused value is unchanged. No permission change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -23651,6 +23654,65 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /list-catalogues/{catalogue_code}/values/{value_id}/usage:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    - {$ref: '#/components/parameters/ListValueId'}
+    get:
+      tags: [lists]
+      operationId: getListValueUsage
+      summary: The usage preview of a list value (0.15.9582, features review C9)
+      description: "Before a value is deactivated: how many register records, dependent values, child-list columns and template task fields use it (the same sources as the in-use rule). `fields` view (or edit) for all regions."
+      x-db-path: admin_list_value_usage
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records, dependent_values, grid_columns, template_fields, uses]
+                properties:
+                  records: { type: integer }
+                  dependent_values: { type: integer }
+                  grid_columns: { type: integer }
+                  template_fields: { type: integer }
+                  uses: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /list-catalogues/{catalogue_code}/values/{value_id}/disable:
+    parameters:
+    - {$ref: '#/components/parameters/CatalogueCode'}
+    - {$ref: '#/components/parameters/ListValueId'}
+    post:
+      tags: [lists]
+      operationId: disableListValue
+      summary: Deactivate a list value with an optional redirect (0.15.9582, features review C9)
+      description: "The reviewed way to retire a value data points at (hard delete stays for the unused): the value is deactivated with a `reason` and an audit row, and an optional redirect names another active value of the same list (422 `validation_failed` `/redirect_value_id` for itself, an inactive value or a value of another list; 409 `invalid_transition` when the value is already deactivated). Stored data keeps its code; the redirect is a pointer the screens show, nothing is rewritten. If-Match is the value's version. Re-activating the value (PATCH) clears the pointer."
+      x-db-path: admin_disable_list_value
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                redirect_value_id: { type: [string, 'null'], format: uuid }
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200':
+          description: The catalogue after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/legacy-conversion:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -25076,6 +25138,10 @@ paths:
       - name: include_inactive
         in: query
         schema: {type: boolean, default: false}
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+        description: '0.15.9583 (C10): also answer `applies` per task field: whether its condition_rule matches this site.'
       responses:
         '200':
           description: Fields.
@@ -25162,6 +25228,113 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /rollup-fields:
+    get:
+      tags: [custom-fields]
+      operationId: listRollupFields
+      summary: The admin-defined rollup fields (0.15.9584, features review C11)
+      description: "Read-only derived counts of the tasks or snags of a site. The active definitions for everyone signed in; `include_inactive=true` for a System Admin or a delegate of the custom fields for all regions."
+      parameters:
+      - name: include_inactive
+        in: query
+        schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: The definitions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/RollupField'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [custom-fields]
+      operationId: createRollupField
+      summary: Define a rollup field (0.15.9584, C11)
+      description: "System Admin or a delegate of the custom fields for all regions, step-up, a reason; audited (`rollup_field_create`). The value is computed at read and is never stored, never required, never in a gate rule, and never in the milestone, gate or Project Status weight calculations."
+      x-db-path: admin_save_rollup_field
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RollupFieldInput'}
+      responses:
+        '201':
+          description: The field.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RollupField'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /rollup-fields/{rollup_id}:
+    parameters:
+    - name: rollup_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [custom-fields]
+      operationId: getRollupField
+      summary: One rollup field
+      responses:
+        '200':
+          description: The field.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RollupField'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [custom-fields]
+      operationId: updateRollupField
+      summary: Edit a rollup field (labels, filter, order, active)
+      description: "If-Match is the version. The code and the source never change; nothing is deleted (`is_active=false` hides the field). Same rights, step-up, reason and audit (`rollup_field_update`) as the create."
+      x-db-path: admin_save_rollup_field
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RollupFieldPatch'}
+      responses:
+        '200':
+          description: The field.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RollupField'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{site_id}/rollup-fields:
+    parameters:
+    - name: site_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [sites]
+      operationId: getSiteRollupFields
+      summary: The computed rollup values of a site (0.15.9584, C11)
+      description: "The value of every active rollup field for this site, computed when read. `sites` view in the region of the site."
+      responses:
+        '200':
+          description: The values.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/RollupFieldValue'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /notifications:
     get:
       tags: [notifications]
@@ -37448,6 +37621,7 @@ components:
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
         deactivate_reason: { type: [string, 'null'] }
+        redirect_code: { type: [string, 'null'], description: "0.15.9582 (C9): the active value of the same list a deactivated value points at (the admin's redirect choice). Informational: stored data keeps its code, no record is rewritten. Cleared when the value is activated again." }
         version: { type: integer }
     ListCatalogue:
       type: object
@@ -42462,6 +42636,7 @@ components:
         in_lists: { type: boolean }
         master_export_column: { type: [string, 'null'], description: 'Must not collide with the 187 Master columns (422 `validation_failed`).' }
         is_active: { type: boolean }
+        condition_rule: { $ref: '#/components/schemas/ConditionRule', description: "0.15.9583 (C10): task fields only (422 otherwise). The field is shown for a task only when the rule matches the task's site (scenario, scope flags); it hides the field, never deletes it, and never changes the gate-required fields or the Master export." }
     CustomFieldDefinition:
       allOf:
         - $ref: '#/components/schemas/CustomFieldFields'
@@ -42474,6 +42649,7 @@ components:
             code: { type: string }
             data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file] }
             has_values: { type: boolean, description: 'A field holding values cannot be re-typed or re-keyed.' }
+            applies: { type: boolean, description: '0.15.9583 (C10): only when the list is read with site_id: false when the condition_rule of this task field does not match that site (the field stays in the list, hidden, never removed).' }
             version: { type: integer }
     CustomFieldInput:
       allOf:
@@ -42492,6 +42668,55 @@ components:
         - $ref: '#/components/schemas/WithReason'
         - type: object
           minProperties: 2
+    RollupField:
+      type: object
+      required: [id, code, label_en, entity, source, sort_order, is_active, version]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
+        label_en: { type: string }
+        label_ar: { type: [string, 'null'] }
+        entity: { type: string, enum: [site], description: 'The entity the value is computed for; site only for now.' }
+        source: { type: string, enum: [tasks, snags], description: 'What is counted. Set at create only.' }
+        filter: { $ref: '#/components/schemas/ConditionRule' }
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+        version: { type: integer }
+    RollupFieldInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          additionalProperties: false
+          required: [code, label_en, source]
+          properties:
+            code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
+            label_en: { type: string, minLength: 1, maxLength: 200 }
+            label_ar: { type: [string, 'null'] }
+            source: { type: string, enum: [tasks, snags] }
+            filter: { $ref: '#/components/schemas/ConditionRule' }
+            sort_order: { type: integer }
+            is_active: { type: boolean }
+    RollupFieldPatch:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          additionalProperties: false
+          minProperties: 2
+          properties:
+            label_en: { type: string, minLength: 1, maxLength: 200 }
+            label_ar: { type: [string, 'null'] }
+            filter: { $ref: '#/components/schemas/ConditionRule' }
+            sort_order: { type: integer }
+            is_active: { type: boolean }
+    RollupFieldValue:
+      type: object
+      required: [code, label_en, source, value]
+      properties:
+        code: { type: string }
+        label_en: { type: string }
+        label_ar: { type: [string, 'null'] }
+        source: { type: string, enum: [tasks, snags] }
+        value: { type: integer, description: 'The rows of the source, for this site, that the filter matches (computed at read; never stored).' }
     # ---------------------------------------------------------- 0.2.5: notification policy, security log, sessions, retention
     NotificationTypeCode:
       type: string

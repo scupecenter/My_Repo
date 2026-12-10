@@ -7138,6 +7138,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | XL-6e | In progress |  |
 | XL-7 | In progress | #1521 open |
 | XL-8 | In progress |  |
+| fr5-7 | In review | #3779 open (features-review batch 5 PR 6/7 admin-settings half: C9 deactivate a list value with usage preview and redirect (migration 9582), C10 task-field condition rule (migration 9583), C11 admin-defined rollup fields (migration 9584)) |
 | m001 | In progress |  |
 | m002 | Done |  |
 | m003 | Done |  |

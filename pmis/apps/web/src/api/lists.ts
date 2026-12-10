@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, ListCatalogueInput, ListCataloguePatch, ListValueInput, ListValuePatch, RegisterRecord } from './types';
+import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, ListCatalogueInput, ListCataloguePatch, ListValueInput, ListValuePatch, ListValueUsage, RegisterRecord } from './types';
 
 /** Contract 0.12.5 (Q104): the list catalogue. Anyone signed in reads it; the System Admin or a delegate of fields edit writes it. */
 export const useListCatalogues = (includeInactive = true) =>
@@ -48,6 +48,14 @@ export const useImportListValues = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['list-catalogues'] }); void qc.invalidateQueries({ queryKey: ['register-defs'] }); },
   });
 };
+
+/** 0.15.9582 (C9): the usage preview of one value, read only while a deactivation is being prepared. */
+export const useListValueUsage = (code: string | null, id: string | null, enabled: boolean) =>
+  useQuery({ queryKey: ['list-value-usage', code, id], enabled: enabled && !!code && !!id, queryFn: () => api.get<ListValueUsage>(`/list-catalogues/${code}/values/${id}/usage`) });
+
+/** 0.15.9582 (C9): deactivate a value with a reason and an optional redirect to another active value of the same list. */
+export const useDisableListValue = () =>
+  useListWrite<{ code: string; id: string; version: number; body: { redirect_value_id?: string | null; reason: string } }>(({ code, id, version, body }) => api.post(`/list-catalogues/${code}/values/${id}/disable`, { version, body }));
 
 /** Q111: the proposal from the old free text of a meeting (nothing is saved) and the reviewed conversion (once per meeting). */
 export const useLegacyProposal = (key: string, id: string | null, enabled: boolean) =>
