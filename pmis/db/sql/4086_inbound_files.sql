@@ -25,7 +25,7 @@ CREATE INDEX IF NOT EXISTS inbound_files_source_idx ON inbound_files (source_id,
 REVOKE ALL ON inbound_files FROM PUBLIC;
 
 
--- Claude audit on #2142: inbound_store_file and inbound_files_purge are SECURITY DEFINER writers granted to the application role (the receiver is
+-- Audit on #2142: inbound_store_file and inbound_files_purge are SECURITY DEFINER writers granted to the application role (the receiver is
 -- public and the purge runs from the retry timer), and the HMAC/key proof lived only in the Node layer. SQL running as the application role could
 -- hold a file against any accepted push, or purge every held file, without the signature ever being verified. The gate is the signed job context
 -- of 0069: the API opens job_name 'inbound_receive' only after the key, timestamp and HMAC are verified (inbound.service.ts inJob, which also

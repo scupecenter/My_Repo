@@ -29,7 +29,7 @@ async function setup() {
   const [key, note] = r.fields as [string, string];
   await db.query('BEGIN');
   await beginAs(db, adminId);
-  // inbound_store_file / inbound_files_purge need the verified 'inbound_receive' job context (Claude-audit gate in 4086); the superuser test session names it with the plain setting (legacy path).
+  // inbound_store_file / inbound_files_purge need the verified 'inbound_receive' job context (audit gate in 4086); the superuser test session names it with the plain setting (legacy path).
   await db.query(`SELECT set_config('app.job_name', 'inbound_receive', true)`);
   const site = r.site_scoped ? await makeSite(db, REGION, { prefix: 'INX' }) : null;
   const sid = randomUUID();
