@@ -557,7 +557,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
   });
 
   it('accepts the default name, an Arabic name and the allowed punctuation; the name goes back to the default after', async () => {
-    for (const n of ['شركة التسليم', 'Acme & Co. (Libya) - Delivery 2']) {
+    for (const n of ['شركة التسليم', 'Acme & Co. (North) - Delivery 2']) {
       const tag = String((await pub()).body.version);
       const res = await putName(admin, { name: n, reason: 'Name character check' }, tag);
       expect(res.status).toBe(200);
