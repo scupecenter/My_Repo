@@ -10,7 +10,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Connect > Search (migration 8068, contract 0.15.9863; design docs/spec/connect-search.md). OFF by default: while off, the search boxes
+ * Settings > Connect > Search (migration 8068, contract 0.15.8068; design docs/spec/connect-search.md). OFF by default: while off, the search boxes
  * disappear and the search door refuses every request. Every option of the shape is editable here; a change takes a reason and a step-up and is
  * audited (who, when, old and new value). Read-only without the admin.settings right.
  */

@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 import { ConnectPinsSettings } from './settings/ConnectPinsSettings';
 
-// Message and thread pins (8069, contract 0.15.9864; design docs/spec/connect-pins.md). The mock module is OFF by default; a test turns it on.
+// Message and thread pins (8069, contract 0.15.8069; design docs/spec/connect-pins.md). The mock module is OFF by default; a test turns it on.
 const THREAD = '97000000-0000-4000-8000-000000000002';
 const MSG = '98000000-0000-4000-8000-000000000004';
 const BUBBLE = 'msg-original'; // the pinned message is the thread's original

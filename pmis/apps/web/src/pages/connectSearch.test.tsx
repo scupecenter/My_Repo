@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 import { ConnectSearchSettings } from './settings/ConnectSearchSettings';
 
-// Chat search (8068, contract 0.15.9863; design docs/spec/connect-search.md). The mock module is OFF by default; a test turns it on.
+// Chat search (8068, contract 0.15.8068; design docs/spec/connect-search.md). The mock module is OFF by default; a test turns it on.
 const searchOn = async (over: Record<string, unknown> = {}) => {
   await api.post('/__mock/step-up'); // the settings door asks for a recent step-up
   const put = await fetch(`${API_BASE}/settings/connect-search`, {

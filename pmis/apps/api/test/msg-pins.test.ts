@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// Pins (migration 8069, contract 0.15.9864; design docs/spec/connect-pins.md): message pins (the thread's Pinned panel) and
+// Pins (migration 8069, contract 0.15.8069; design docs/spec/connect-pins.md): message pins (the thread's Pinned panel) and
 // private thread pins behind the connect.features.pins switch - the channel-pinners rule, the caps that refuse (never
 // silently drop), content-free system lines, tombstone and archived refusals, and the guarded settings door. OFF by default.
 // Stacked on the M1/M2 + FT-10 + reactions + search chain (2100/2110/4256/8056/8067/8068).

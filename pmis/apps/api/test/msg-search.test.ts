@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// Chat search (migration 8068, contract 0.15.9863; design docs/spec/connect-search.md): one door over my threads and channels,
+// Chat search (migration 8068, contract 0.15.8068; design docs/spec/connect-search.md): one door over my threads and channels,
 // exact pass first then a marked fuzzy pass, filters, keyset paging, and the guarded settings door. OFF by default.
 // Stacked on the M1/M2 + FT-10 + 8067 chain (2100/2110/4256/8056/8067).
 

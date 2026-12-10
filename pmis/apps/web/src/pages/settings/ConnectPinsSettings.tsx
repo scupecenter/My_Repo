@@ -10,7 +10,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Connect > Pins (migration 8069, contract 0.15.9864; design docs/spec/connect-pins.md). OFF by default: while off, no pin action shows
+ * Settings > Connect > Pins (migration 8069, contract 0.15.8069; design docs/spec/connect-pins.md). OFF by default: while off, no pin action shows
  * and the pin doors refuse every request. Every option of the shape is editable here; a change takes a reason and a step-up and is audited (who,
  * when, old and new value). Read-only without the admin.settings right.
  */

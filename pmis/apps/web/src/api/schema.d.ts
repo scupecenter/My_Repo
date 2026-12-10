@@ -19957,7 +19957,7 @@ export interface paths {
         };
         /**
          * The reactions switch and the emoji set
-         * @description 0.15.9861. Any signed-in user reads it.
+         * @description 0.15.8067. Any signed-in user reads it.
          */
         get: operations["getReactionsFeatures"];
         put?: never;
@@ -19981,12 +19981,12 @@ export interface paths {
         put?: never;
         /**
          * React to a message
-         * @description 0.15.9861. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.
+         * @description 0.15.8067. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.
          */
         post: operations["reactToMessage"];
         /**
          * Remove my reaction from a message
-         * @description 0.15.9861. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).
+         * @description 0.15.8067. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).
          */
         delete: operations["removeMyReaction"];
         options?: never;
@@ -20003,12 +20003,12 @@ export interface paths {
         };
         /**
          * The reactions switches (Settings > Connect > Reactions)
-         * @description 0.15.9861. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8067. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getMessagingReactionsSettings"];
         /**
          * Change the reactions switches
-         * @description 0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8067. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setMessagingReactionsSettings"];
         post?: never;
@@ -20027,7 +20027,7 @@ export interface paths {
         };
         /**
          * The chat search switch and paging options
-         * @description 0.15.9863. Any signed-in user reads it; while `enabled` is false the search boxes do not show.
+         * @description 0.15.8068. Any signed-in user reads it; while `enabled` is false the search boxes do not show.
          */
         get: operations["getConnectSearchFeatures"];
         put?: never;
@@ -20047,12 +20047,12 @@ export interface paths {
         };
         /**
          * The chat search settings
-         * @description 0.15.9863. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8068. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getConnectSearchSettings"];
         /**
          * Change the chat search settings
-         * @description 0.15.9863. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8068. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectSearchSettings"];
         post?: never;
@@ -20071,7 +20071,7 @@ export interface paths {
         };
         /**
          * The pins switch and caps
-         * @description 0.15.9864. Any signed-in user reads it; while `enabled` is false no pin action shows.
+         * @description 0.15.8069. Any signed-in user reads it; while `enabled` is false no pin action shows.
          */
         get: operations["getConnectPinsFeatures"];
         put?: never;
@@ -20095,7 +20095,7 @@ export interface paths {
         put?: never;
         /**
          * Pin or unpin a thread in my own list
-         * @description 0.15.9864. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).
+         * @description 0.15.8069. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).
          */
         post: operations["pinMessageThread"];
         delete?: never;
@@ -20117,7 +20117,7 @@ export interface paths {
         put?: never;
         /**
          * Pin or unpin a message in its thread
-         * @description 0.15.9864. A participant of the thread, while `connect.features.pins` is on; in a channel only a channel admin unless `channel_pinners` is `everyone`. A pin shows in the Pinned panel and writes a content-free system line when `show_pin_event_in_thread` is on; re-pinning moves the pin to the top; unpinning removes it. 403 while off, by a non-participant, a muted non-admin against the channel rule, or on an archived channel; 404 for an unknown message; 422 for a tombstoned message or a full panel (`max_pinned_messages_per_thread`).
+         * @description 0.15.8069. A participant of the thread, while `connect.features.pins` is on; in a channel only a channel admin unless `channel_pinners` is `everyone`. A pin shows in the Pinned panel and writes a content-free system line when `show_pin_event_in_thread` is on; re-pinning moves the pin to the top; unpinning removes it. 403 while off, by a non-participant, a muted non-admin against the channel rule, or on an archived channel; 404 for an unknown message; 422 for a tombstoned message or a full panel (`max_pinned_messages_per_thread`).
          */
         post: operations["pinMessage"];
         delete?: never;
@@ -20135,12 +20135,12 @@ export interface paths {
         };
         /**
          * Read the pins settings
-         * @description 0.15.9864. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         * @description 0.15.8069. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
          */
         get: operations["getConnectPinsSettings"];
         /**
          * Change the pins settings
-         * @description 0.15.9864. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.
+         * @description 0.15.8069. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectPinsSettings"];
         post?: never;
@@ -24693,7 +24693,7 @@ export interface components {
             member_count?: number;
             /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
             last_deleted?: boolean;
-            /** @description 0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on. */
+            /** @description 0.15.8069: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on. */
             pinned?: boolean;
         };
         MessageItem: {
@@ -24724,18 +24724,18 @@ export interface components {
             read_by?: components["schemas"]["MessageRead"][];
             /** @description The participants this message mentions, as user refs. */
             mentions?: components["schemas"]["UserRef"][];
-            /** @description 0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none. */
+            /** @description 0.15.8067; only while the messaging.reactions switch is on; a tombstone carries none. */
             reactions?: components["schemas"]["MessageReactionSummary"][];
-            /** @description 0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked. */
+            /** @description 0.15.8069; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked. */
             pinned?: boolean;
             /**
-             * @description 0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.
+             * @description 0.15.8069: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.
              * @enum {string|null}
              */
             system_kind?: "pin" | "unpin" | null;
             /**
              * Format: uuid
-             * @description 0.15.9864: the message the system line is about.
+             * @description 0.15.8069: the message the system line is about.
              */
             system_message_id?: string | null;
         };
@@ -24977,7 +24977,7 @@ export interface components {
             archived?: boolean;
             /** @description I muted this thread (0.15.8057). */
             muted?: boolean;
-            /** @description 0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off. */
+            /** @description 0.15.8069: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off. */
             pinned_ids?: string[];
         };
         AnnouncementAudience: {
@@ -36401,7 +36401,7 @@ export interface components {
             mine: boolean;
             users: components["schemas"]["UserRef"][];
         };
-        /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
+        /** @description 0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
         MessageRead: {
             user: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -36444,7 +36444,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
+        /** @description 0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
         MessageSearchPage: {
             hits: components["schemas"]["MessageSearchHit"][];
             next_cursor: string | null;
@@ -36469,7 +36469,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
+        /** @description 0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
     };
     responses: {
         /** @description Malformed request. */
