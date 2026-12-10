@@ -10,7 +10,7 @@
 --   3. watches.entity_type and user_label_links.kind: the fixed CHECK list becomes a foreign key to entity_kinds. Same two values accepted today.
 -- The expressions are seeded here by migration only (the application role cannot write the table), so they are code, not user input.
 
-CREATE TABLE IF NOT EXISTS entity_kinds (
+CREATE TABLE entity_kinds (
   kind          text PRIMARY KEY CHECK (kind ~ '^[a-z][a-z0-9_]{1,40}$'),
   name_en       text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 2 AND 100),
   name_ar       text,
@@ -39,6 +39,7 @@ ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON entity_kinds FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON entity_kinds FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
+
 INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where_extra, label_expr, state_expr, site_expr, region_expr, module_key, href_template, has_related, sort_order) VALUES
   ('site',           'Site',             'موقع',            'sites',            'id',        NULL,                't.site_code || '' '' || t.name', NULL,                't.id::text', 't.region_id', 'sites',       '/sites/{id}', true, 10),
   ('company',        'Company',          'شركة',            'external_parties', 'id',        NULL,                't.name',                         NULL,                'NULL::text', 'NULL::int',   'contractors', '/companies/{id}', true, 20),
@@ -52,7 +53,8 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
 REVOKE ALL ON entity_kinds FROM PUBLIC;
 GRANT SELECT ON entity_kinds TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT SELECT ON public.entity_kinds TO pmis_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.entity_kinds FROM sham_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON public.entity_kinds FROM pmis_app; END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.entity_kinds TO pmis_reset_owner; END IF;
 END $$;
 
@@ -67,7 +69,8 @@ BEGIN
     k.label_expr, coalesce(k.state_expr, 'NULL::text'), coalesce(k.site_expr, 'NULL::text'), coalesce(k.region_expr, 'NULL::int'),
     k.source_table, k.id_column, coalesce(' AND ' || k.where_extra, ''));
   EXECUTE sql INTO r USING p_id;
-  IF NOT FOUND THEN RETURN; END IF;
+  -- EXECUTE does not set FOUND: a caller-visible miss leaves r NULL, so test the record itself.
+  IF r IS NULL THEN RETURN; END IF;
   kind := k.kind; id := p_id; label := r.label; state := r.state; site_id := r.site_id::uuid; region_id := r.region_id;
   href := CASE WHEN k.href_template IS NULL THEN NULL ELSE replace(replace(k.href_template, '{id}', p_id::text), '{site_id}', coalesce(r.site_id, '')) END;
   RETURN NEXT;
