@@ -590,6 +590,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| wh_reservations | Site reservations of an item ahead of its delivery note (migration 1542; the option is off by default). |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |
