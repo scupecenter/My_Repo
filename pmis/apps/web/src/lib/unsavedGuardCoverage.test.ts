@@ -33,6 +33,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
+  'pages/settings/RecordLocksSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;
