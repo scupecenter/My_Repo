@@ -35,6 +35,8 @@ describe('settings guard of the M-series doors (4089)', () => {
   });
 
   it('meetings.features changes only through its door: a direct write is refused, the door writes with reason, version and audit', async () => {
+    // The suites share one database and the meetings suites switch the key on: start from the seeded default.
+    await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'meetings.features'`);
     await db.query('BEGIN');
     await beginAs(db, userId);
     await refuse(`SELECT admin_set_meetings_features('{"enabled": true}'::jsonb, 'switch it on for a trial', NULL)`);
