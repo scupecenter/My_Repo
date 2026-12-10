@@ -7945,6 +7945,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/site-access-lock-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site Access lock-code ciphertext setting
+         * @description 9471: System Admin or a delegate of `admin.settings` (view or edit). The setting gates the lock-code ciphertext doors
+         *     (`PUT /registers/site_access/records/{record_id}/lock-code` and its reveal); it is off by default and the plaintext lock
+         *     code is never stored or logged.
+         */
+        get: operations["getSiteAccessLockCodesSetting"];
+        /**
+         * Set the Site Access lock-code ciphertext setting
+         * @description 9471: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body
+         *     (`unknown_key`; `max_ciphertext_chars` 64 to 16384). Audited (`site_access_lock_codes_update`, before and after).
+         */
+        put: operations["setSiteAccessLockCodesSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notification-policy": {
         parameters: {
             query?: never;
@@ -13700,6 +13727,57 @@ export interface paths {
          *     a record outside the caller's regions is 404. `RegisterRecord.allowed_actions` lists `cancel_snag` for a System Admin when it applies.
          */
         post: operations["cancelQualitySnagRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/site_access/records/{record_id}/lock-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store the lock-code ciphertext of a Site Access record
+         * @description 9471: ciphertext only, as `v<key_version>:<base64>`; the plaintext lock code never reaches the server. Step-up, a reason,
+         *     the `site_access.lock_codes` setting on, and the register `edit` grant in the record's region are required. Stored in the
+         *     closed `site_access_secrets` table through a SECURITY DEFINER door; audited (`site_access_lock_code_set`, presence and key
+         *     version only, never the ciphertext).
+         */
+        put: operations["setSiteAccessLockCode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/site_access/records/{record_id}/lock-code/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the lock-code ciphertext of a Site Access record
+         * @description 9471: returns the stored ciphertext (never plaintext; decryption is client-side). Step-up, a reason, the
+         *     `site_access.lock_codes` setting on, and the register `view` grant in the record's region are required. Audited
+         *     (`site_access_lock_code_read`, presence and key version only). `present: false` when no ciphertext is stored.
+         */
+        post: operations["revealSiteAccessLockCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21078,7 +21156,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "site_access" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -26359,6 +26437,28 @@ export interface components {
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
         };
+        SiteAccessLockCodesSetting: {
+            /** @description Default false. */
+            enabled: boolean;
+            /** @description Default 4096. */
+            max_ciphertext_chars: number;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        SiteAccessLockCode: {
+            /** Format: uuid */
+            record_id: string;
+            present: boolean;
+            /** @description Reveal only; never plaintext. */
+            ciphertext?: string;
+            key_version?: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            rotated_at?: string | null;
+        };
         ExpiryRadarRegister: {
             register_key: string;
             name_en?: string | null;
@@ -27220,7 +27320,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "site_access" | "tenders";
         RegisterField: {
             code: string;
             label_en: string;
@@ -49499,6 +49599,66 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSiteAccessLockCodesSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteAccessLockCodesSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteAccessLockCodesSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled?: boolean;
+                    max_ciphertext_chars?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteAccessLockCodesSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationPolicy: {
         parameters: {
             query?: never;
@@ -59646,6 +59806,75 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setSiteAccessLockCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Ciphertext only, as v<key_version>:<base64>; never the plaintext lock code. */
+                    ciphertext: string;
+                    key_version: number;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Stored (presence and key version; the ciphertext is not echoed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteAccessLockCode"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revealSiteAccessLockCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description The stored ciphertext, or present false. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteAccessLockCode"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     claimRegisterRecord: {

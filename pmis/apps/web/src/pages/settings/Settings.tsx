@@ -72,6 +72,7 @@ import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
+import { SiteAccessLockCodesPanel } from './SiteAccessLockCodesPanel';
 import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
@@ -449,7 +450,7 @@ export function SettingsRoutes() {
           <Route path="staff" element={<RequireSecurity><StaffVisibility /></RequireSecurity>} />
           <Route path="retention" element={<RequireSecurity><Retention /></RequireSecurity>} />
           <Route path="dlp" element={<RequireSecurity><Dlp /></RequireSecurity>} />
-          <Route path="locks" element={<RequireSecurity><SecurityLocks /></RequireSecurity>} />
+          <Route path="locks" element={<RequireSecurity><><SecurityLocks /><SiteAccessLockCodesPanel /></></RequireSecurity>} />
           <Route path="limits" element={<RequireSecurity><OpsLimits /></RequireSecurity>} />
           <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
           <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
@@ -459,7 +460,7 @@ export function SettingsRoutes() {
           <Route path="staff" element={<StaffVisibility />} />
           <Route path="retention" element={<Retention />} />
           <Route path="dlp" element={<Dlp />} />
-          <Route path="locks" element={<SecurityLocks />} />
+          <Route path="locks" element={<><SecurityLocks /><SiteAccessLockCodesPanel /></>} />
           <Route path="limits" element={<OpsLimits />} />
           <Route path="alerts" element={<AlertSettingsPanel />} />
           <Route path="support" element={<SupportAccess />} />
