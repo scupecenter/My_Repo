@@ -168,7 +168,7 @@ describe('Dashboard', () => {
     await signIn('pm');
     const u = userEvent.setup();
     const asked: string[] = [];
-    server.use(http.get(`${API_BASE}/dashboard/export`, ({ request }) => { asked.push(new URL(request.url).search); return new HttpResponse('section,item,metric,value\r\n', { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="GSDN_Dashboard_2026-10-25.csv"' } }); }));
+    server.use(http.get(`${API_BASE}/dashboard/export`, ({ request }) => { asked.push(new URL(request.url).search); return new HttpResponse('section,item,metric,value\r\n', { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="PMIS_Dashboard_2026-10-25.csv"' } }); }));
     page('/dashboard?region_id=1');
     await u.click(await screen.findByTestId('dash-export'));
     await waitFor(() => expect(asked).toEqual(['?region_id=1&format=xlsx']));

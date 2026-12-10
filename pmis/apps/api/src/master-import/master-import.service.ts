@@ -1,5 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -28,7 +28,7 @@ import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, 
 import { limit } from '../ops/ops-limits';
 
 /**
- * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report of the parallel run.
+ * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.
  * The file passes the same package guard as a template (macros, embedded objects, external links, size, zip bomb). The database identifies it,
  * checks its structure and writes the differences (mi_stage_run); nothing else changes until an admin applies the run (mi_apply_run, reason and
  * step-up), which enters the typed task columns through the TPL-MASTER staging and the normal batch flow. Every use goes to the System Log and the audit.
@@ -48,7 +48,7 @@ const applyBody = z.object({
   historical_load: z.object({
     reason: z.string().trim().min(3).max(2000), approve_directly: z.boolean().optional(), registers: z.boolean().optional(), reapply: z.boolean().optional(),
   }).strict().optional(),
-  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in GSDN Workspace first (a System Admin, or the holder of both L1 and L2 of
+  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in Sham PMIS first (a System Admin, or the holder of both L1 and L2 of
   // the Matrix row site_creation), then enter their task dates and register rows
   create_sites: z.boolean().optional(),
 }).strict().superRefine((b, ctx) => {
@@ -69,7 +69,7 @@ interface RunRow {
   applied_before_id: string | null; applied_before_at: Date | null;
 }
 
-/** 0155: who may use the option "Create the sites that are not in GSDN Workspace from the Master" (mcs_offer, decided by the database). */
+/** 0155: who may use the option "Create the sites that are not in Sham PMIS from the Master" (mcs_offer, decided by the database). */
 interface CreateSitesOffer { allowed: boolean; admin: boolean; regions: number[]; reason: string | null }
 
 interface DiffRow {
@@ -118,7 +118,7 @@ export class MasterImportService {
   async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
@@ -138,11 +138,11 @@ export class MasterImportService {
     try {
       wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
     } catch (e) {
-      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
+      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
       throw e;
     }
     if (wb.sheetNames.includes(TPL_SHEET)) {
-      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by GSDN Workspace (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
     }
     const master = wb.sheet('Master', limit('master_import.max_rows') + 10);
     const headers = master ? masterHeaders(master) : [];
@@ -286,7 +286,7 @@ export class MasterImportService {
       applying: r.applying ?? null,
       // 0122: another run applied the same file (same SHA-256): a plain apply is refused; a System Admin may re-apply it with direct approval
       applied_before: r.applied_before_id ? { run_id: r.applied_before_id, applied_at: r.applied_before_at } : null,
-      // 0155: whether the caller may create the sites of the file that are not in GSDN Workspace (the reason when not)
+      // 0155: whether the caller may create the sites of the file that are not in Sham PMIS (the reason when not)
       create_sites_offer: offer,
     }));
   }
@@ -378,7 +378,7 @@ export class MasterImportService {
   async apply(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
@@ -469,7 +469,7 @@ export class MasterImportService {
     try {
       wb = new OoxmlWorkbook(source, registerSheetNames(maps));
     } catch (e) {
-      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as an Excel workbook.', extra: { reason: 'not_xlsx' } });
+      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
       throw e;
     }
     return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };
@@ -510,7 +510,7 @@ export class MasterImportService {
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    wb.creator = 'Sham PMIS';
     const ws = wb.addWorksheet('Differences');
     ws.columns = [
       { header: 'Site ID', key: 'site', width: 14 }, { header: 'Region', key: 'region', width: 12 }, { header: 'Source (Sheet!row)', key: 'src', width: 16 },

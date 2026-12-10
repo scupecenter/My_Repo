@@ -13,12 +13,12 @@ There are two places where SQL lives, and they are kept the same on purpose.
 
 - Each migration that carries SQL also has a mirror file here. **From migration 1291 the mirror has the same number and name** as the migration (`1291_dash_role_views` is `db/sql/1291_dash_role_views.sql`), and `tools/checks/check-mirrors.sh` (CI, job `contract`) checks that it exists and is **byte-identical**. Older mirrors keep their numbers: most are numbered one less than the migration (`0380_invoices_relation` is `db/sql/379_invoices_relation.sql`), 44 have the same number. The mirror is **byte-identical** to the migration. The review checks this with `cmp` (some mirrors also have a test).
 - The mirror exists so a reviewer or a database engineer can read and run the SQL without the Prisma folder layout.
-- `db/sql/app_grants.sql` is not a mirror. It is the deployment step that narrows the application role `pmis_app`, and the installer runs it after every migration run.
+- `db/sql/app_grants.sql` is not a mirror. It is the deployment step that narrows the application role `sham_app`, and the installer runs it after every migration run.
 
 ## Rules for a change
 
 1. New migration folder and its mirror together, identical, numbers as above.
-2. A new table: a decision in `data_reset_plan`, grants for `pmis_reset_owner`, a row in `docs/ops/data-reset.md`.
+2. A new table: a decision in `data_reset_plan`, grants for `sham_reset_owner`, a row in `docs/ops/data-reset.md`.
 3. **Changing an existing SQL function.** Some functions grow over many migrations (for example the Settings catalogue, the data-reset functions). Never copy an old body into `CREATE OR REPLACE`: it silently drops the parts added later. Patch the stored text instead:
    - read it with `pg_get_functiondef('schema.name(args)'::regprocedure)`;
    - change it with `replace()` or `regexp_replace()` on a fixed anchor (a marker line);
@@ -32,3 +32,10 @@ There are two places where SQL lives, and they are kept the same on purpose.
 ## If a migration fails on a server
 
 See `docs/ops/deploy-and-migrations.md`, section 3.
+
+## Other files in this folder
+
+- `erd.md`: the entity relationship diagram of the core tables (the full list of models is `apps/api/prisma/schema.prisma`).
+- `seed/`: reference data files (public holidays, the staff registry draft). `tools/staff-registry/check_registry.py` validates the staff registry files.
+- `seed-plan.md`: the original plan of the synthetic seed data; the reference data that is actually seeded is in the migrations.
+
