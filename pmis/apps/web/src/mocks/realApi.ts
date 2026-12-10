@@ -801,8 +801,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
-  ['get', '/settings/hlc-declared-link'],
-  ['put', '/settings/hlc-declared-link'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
@@ -877,6 +875,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/workflow/versions/:version/migration-preview'],
   ['get', '/workflow/site-migrations'],
   ['get', '/settings/task-definitions'],
+  ['get', '/settings/hlc-declared-link'],
+  ['put', '/settings/hlc-declared-link'],
   // Contract 0.15.32 (F5, migration 0118; apps/api: kanban): the sites board, the tasks board (read only) and the WIP limits of the sites board.
   ['get', '/boards/sites'],
   ['get', '/boards/tasks'],

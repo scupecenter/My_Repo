@@ -122,7 +122,7 @@ DO $$
 DECLARE keys text := CASE WHEN position('gecol_pr_links' IN pg_get_functiondef('public.hlc_pr_links_copy()'::regprocedure)) > 0 THEN '''hlc'', ''gecol''' ELSE '''hlc''' END;
 BEGIN
   DROP TRIGGER IF EXISTS hlc_pr_links_new_version ON register_records;
-  EXECUTE 'CREATE TRIGGER hlc_pr_links_new_version AFTER INSERT ON register_records FOR EACH ROW WHEN (NEW.register_key IN (' || keys || ') AND (NEW.supersedes_id IS NOT NULL OR (NEW.register_key = ''hlc'' AND NEW.data ? ''procurement_record_id''))) EXECUTE FUNCTION hlc_pr_links_copy()';
+  EXECUTE 'CREATE OR REPLACE TRIGGER hlc_pr_links_new_version AFTER INSERT ON register_records FOR EACH ROW WHEN (NEW.register_key IN (' || keys || ') AND (NEW.supersedes_id IS NOT NULL OR (NEW.register_key = ''hlc'' AND NEW.data ? ''procurement_record_id''))) EXECUTE FUNCTION hlc_pr_links_copy()';
 END $$;
 
 DO $$
