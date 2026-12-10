@@ -122,6 +122,7 @@ describes how to rotate them.
   Keep a copy offline: without it the stored files cannot be read.
 - **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
   `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `sham.env`, and makes the API start after clamd.
+- **PDF engine (Chromium)**, optional: `install-chromium.sh` installs Chromium and fonts so the Report Center can make PDF files on the server (`POST /reports/:key/pdf`). Without it the PDF button answers a clear error and the browser print (Save as PDF) still works. `PDF_CHROMIUM_PATH` names the binary if it is elsewhere; `PDF_CHROMIUM_NO_SANDBOX=1` only if the API runs as root.
 - **Backup of the stored files** (optional; `install-file-backup.sh`): installs restic, asks for the repository (another building: an absolute
   path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `sham-files-backup` at 02:30
   (retention 14 daily, 8 weekly, 12 monthly).
