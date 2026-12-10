@@ -1,5 +1,6 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
+import { MoreRowsNote } from '@/components/MoreRowsNote';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { scanTarget, WarehouseItemQr } from '@/components/QrLabels';
@@ -153,6 +154,7 @@ function Items() {
   ];
   return (
     <div data-testid="wh-items">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-items-more" />
       {admin && <EntityColumnLocks kind="wh_item" testid="wh-column-locks" options={[
         ...(['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'code_source', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code'] as const).map((c) => ({ code: c, label: t(`wh.${c === 'serial_tracked' ? 'serial' : c}`, { defaultValue: c }) })),
         ...cols.map((c) => ({ code: c.code, label: colLabel(c) })),
@@ -274,6 +276,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   ];
   return (
     <div data-testid="wh-movements">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-movements-more" />
       {creating && <NewMovement onClose={() => setCreating(false)} />}
       <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
@@ -467,6 +470,7 @@ function Stock() {
   ];
   return (
     <div data-testid="wh-stock">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-stock-more" />
       {canExit && <div className="mb-2"><button className="btn" data-testid="wh-rc-open" onClick={() => setReceiving(true)}><Plus size={14} />{t('wh.rc_open')}</button></div>}
       <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
@@ -522,6 +526,7 @@ function Dispatch() {
   ];
   return (
     <div data-testid="wh-dispatch">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-dispatch-more" />
       <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-dispatch" noun="items"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-dispatch" value={{ status }} empty={{ status: '' }} onApply={(v) => setStatus(String(v.status ?? ''))} />}
@@ -620,6 +625,7 @@ function GateLog() {
         <p className="text-sm text-mute">{t('wh.gate_note')}</p>
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-gate-more" />
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
         <table className="w-full text-sm" data-testid="wh-gate-table">
           <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>

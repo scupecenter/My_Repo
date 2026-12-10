@@ -20,6 +20,15 @@ describe('field outbox limits', () => {
 });
 
 describe('field sync rules', () => {
+  it('keeps the camera stamp of a photo until it is sent (MB-02)', async () => {
+    const s = memoryStore();
+    const stamp = { site_id: 'S1', captured_at: '2026-12-04T10:00:00Z', device_lat: 32.8, device_lon: 13.1 };
+    await enqueue(s, { ...photo('a'), inAppCamera: true, stamp }, LIM, tick);
+    let seen: Record<string, unknown> | undefined;
+    await syncOutbox(s, async (x) => { seen = x.stamp; return { kind: 'ok' }; });
+    expect(seen).toEqual(stamp);
+  });
+
   it('sends in order and drops the photo bytes once sent', async () => {
     const s = memoryStore();
     await enqueue(s, photo('a'), LIM, tick); await enqueue(s, submit('a'), LIM, tick);
