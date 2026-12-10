@@ -9,6 +9,7 @@ info:
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change.
     - 0.15.9586 (2026-12-09): the AI record reader (BUILD-AI-01 lane B, no migration, no DB object; spec `docs/spec/ai-record-reader.md`). New `GET /ai/records/{kind}/{id}`: one read path for a register record, task, document, company or warehouse item by id, read as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes in `privacy.masked_fields` (scope ai or both, 1843) are omitted from the answer. Needs the ai view right and a mode that is not off. Additive; no table, grant or permission change.
     - 0.15.9610 (2026-12-09): FORCE ROW LEVEL SECURITY on the AI-stack audit and write tables (migration 9610, mirror `db/sql/9610_ai_stack_force_rls.sql`): `audit_log_archive` (1844), `ai_write_keys` and `ai_write_requests` (2020) had ENABLE only. No route, schema or permission change.
+    - 0.15.1703 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Sham.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -27,6 +28,7 @@ info:
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
+    - 0.15.4216 (2026-12-05, G10): generic ready notices (migration 4216, mirror `db/sql/4216_ready_notify_generic.sql`). Additive. New `GET`/`PUT /settings/ready-notify` (the setting `registers.ready_notify`: source register, optional field condition, target register; If-Match, reason, audited). The hard-coded Procurement-HLC notice is the seeded first rule (on); proposals for warehouse, quality, dismantle and issues are seeded off. The notices go to the Matrix entry holders of the target register with the kind `register_assigned`; no new trigger, table, grant, role or permission. Five derive rules for invoices, meetings and contract_boq are proposed and seeded off.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -551,12 +553,12 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
-    - 0.15.1703 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Sham.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.5080 (2026-12-05): the end-to-end CW bounds E2E-B1 / B2 / B3 as data (decision D40; migration 5080, mirror `db/sql/5080_sla_e2e_bounds.sql`). Additive. `GET /settings/sla-e2e-bounds` (`SlaE2eBounds`, ETag) lists the three bounds, fixed for every site, seeded 11-23 (adaption only), 22-38 (tower, rooftop), 38-62 (tower, greenfield) in working days; `PUT /settings/sla-e2e-bounds` (step-up, reason, If-Match; System Admin or a delegate of `task_definitions` edit for all regions, the gate of `PUT /settings/scenario-rules`; audited `sla_e2e_bounds_update`) saves the three together (422 `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`). `GET /sites/{site_id}/sla-e2e` (`SlaE2eSite`) evaluates one site: the variant by scope (adaption only, or a tower by the Master O value RT / GF), the start (the PR date when the CW is outsourced, else the PO / WO date), the end (the CW PAC), the elapsed working days (to today until the PAC), the bound and the colour. No B-5 bound is added when the site has an analysis: the E2E bound is the same with or without one (`b5_bound_added` is always false).
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
+    - 0.15.3706 (2026-12-09): docs only, no migration, no behaviour or data shape change. The descriptions of the site map route and of the `official_calendar_pending` field now say "the bundled outline of the country" and "the official national calendar"; `schema.d.ts` is regenerated from them.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -702,6 +704,471 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /ai/answers:
+    post:
+      operationId: postAiAnswer
+      summary: Save an AI answer as a report (0.15.9589)
+      description: 'Saves the answer text, its question and the records it cited as the caller. Needs the ai view right and the AI mode read_write. Every cited record is read again as the caller; one the caller cannot read answers 422. Audited (ai_answer_save).'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswerInput' } } } }
+      responses:
+        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      operationId: listAiAnswers
+      summary: The caller's saved AI answers, newest first (0.15.9589)
+      tags: [AI]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: The page., content: { application/json: { schema: { type: object, required: [total, items], properties: { total: { type: integer }, items: { type: array, items: { $ref: '#/components/schemas/AiSavedAnswer' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/answers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAiAnswer
+      summary: One saved AI answer of the caller (0.15.9589)
+      description: 'Another person''s id answers 404, the same as an id that does not exist.'
+      tags: [AI]
+      responses:
+        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteAiAnswer
+      summary: Delete one saved AI answer of the caller (0.15.9589)
+      description: 'Audited (ai_answer_delete). Another person''s id answers 404.'
+      tags: [AI]
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /ai/answers/{id}/export:
+    get:
+      operationId: exportAiAnswer
+      summary: Export one saved AI answer as a file (0.15.9589)
+      description: 'Markdown (default) or CSV (one row per cited record; cells starting with = + - @ are prefixed with an apostrophe). A file export: the disable_export lock key applies. Audited (ai_answer_export).'
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [md, csv], default: md } }
+      responses:
+        '200': { description: The file., content: { text/markdown: { schema: { type: string } }, text/csv: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/ask:
+    post:
+      operationId: postAiAsk
+      summary: Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
+      description: 'The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question''s significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
+      responses:
+        '200': { description: 'The answer and the records it read.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/data-quality:
+    post:
+      operationId: postAiDataQuality
+      summary: Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
+      description: Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope], properties: { scope: { type: string, enum: [sites] } } } } } }
+      responses:
+        '200': { description: The suggestions and the flagged sites., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/doc-reading:
+    post:
+      operationId: postAiDocReading
+      summary: Read one photo of a document with the vision model (0.15.5060+, citations spec)
+      description: Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [filename, mime, content_base64], properties: { filename: { type: string, minLength: 1, maxLength: 200 }, mime: { type: string, enum: [image/jpeg, image/png, image/webp] }, content_base64: { type: string, minLength: 8, maxLength: 14000000 }, instruction: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: The extracted fields; the upload is the source., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: The file is over 10 MB. }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/draft-text:
+    post:
+      operationId: postAiDraftText
+      summary: Draft text for one site (0.15.5060+, citations spec)
+      description: The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid }, instruction: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: The draft and its sources., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/aggregate:
+    post:
+      operationId: aiRecordsAggregate
+      summary: Count records of one kind for the AI features (0.15.9587, citations spec)
+      description: 'The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, q: { type: string, maxLength: 200, description: 'Optional text filter on the display columns.' } } } } } }
+      responses:
+        '200': { description: 'The caller-visible count and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordAggregate' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/list:
+    post:
+      operationId: aiRecordsList
+      summary: List records of one kind for the AI features (0.15.9587, citations spec)
+      description: 'The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, q: { type: string, maxLength: 200, description: 'Optional text filter on the display columns.' }, cursor: { type: integer, minimum: 0, default: 0 }, limit: { type: integer, minimum: 1, maximum: 10000, description: 'Requested page size; the answer is capped at the record cap in force.' } } } } } }
+      responses:
+        '200': { description: 'One page of record ids and display labels, the caller-visible total and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/open:
+    post:
+      operationId: aiRecordsOpen
+      summary: Open several records at once for the AI features (0.15.9587, citations spec)
+      description: 'Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, minItems: 1, maxItems: 10000, items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
+      responses:
+        '200': { description: 'The records the caller may see, in request order, and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordOpenResult' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/{kind}/{id}:
+    get:
+      operationId: getAiRecord
+      summary: Read one record for the AI features (0.15.9586, citations spec)
+      description: 'The single AI record read path. kind is register-record, task, document, company or warehouse-item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes listed in privacy.masked_fields (scope ai or both) are omitted from the answer. Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [register-record, task, document, company, warehouse-item] } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'The record as the AI features may quote it: display label and the unmasked fields.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordView' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/search:
+    post:
+      operationId: postAiSearch
+      summary: Natural-language site search (0.15.5060+, citations spec)
+      description: Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: 'The answer with the filter, the total and the sources.', content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiAnswer' }, { type: object, required: [filter, total], properties: { filter: { type: object, properties: { overall_status: { type: [string, 'null'], enum: [not_started, in_progress, on_hold, completed, cancelled, null] }, region_id: { type: [integer, 'null'] }, overdue: { type: [boolean, 'null'] }, q: { type: [string, 'null'] } } }, total: { type: integer } } }] } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/summarize:
+    post:
+      operationId: postAiSummarize
+      summary: Summarize the task status of one site (0.15.5060+, citations spec)
+      description: Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid } } } } } }
+      responses:
+        '200': { description: The summary and its sources., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /audit-log/archive:
+    get:
+      tags: [audit]
+      operationId: listAuditArchive
+      summary: The archived prefix of the Audit Log (migration 1844)
+      description: >-
+        The rows the retention purge moved out of the Audit Log, newest first.
+        System Admin only; every read is itself audited. Filter by `from`, `to`,
+        `action`, `q` (entity id, request id or module) and a cursor.
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: A page of archived rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditArchiveEntry' }
+                  page: { $ref: '#/components/schemas/PageInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /audit-log/archive/exports:
+    post:
+      tags: [audit]
+      operationId: exportAuditArchive
+      summary: Export the archived prefix of the Audit Log as CSV (migration 1845)
+      description: >-
+        System Admin only (403 `action_forbidden` otherwise). Above the row cap the
+        export is refused with the exact count (`too_many_rows`), never cut. Start,
+        refusal, completion and every download ride the Audit Log. Filter by `from`,
+        `to`, `action`, `q`.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                from: { type: string, format: date-time }
+                to: { type: string, format: date-time }
+                action: { type: string, maxLength: 80 }
+                q: { type: string, maxLength: 200 }
+      responses:
+        '202':
+          description: The export job.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /audit-log/archive/exports/{id}/download:
+    get:
+      tags: [audit]
+      operationId: downloadAuditArchiveExport
+      summary: Download an archive export (the requester's own, before it expires)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The CSV.
+          content:
+            text/csv: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/Gone' }
+  /bi/dictionary:
+    get:
+      tags: [reports]
+      operationId: getBiDictionary
+      summary: The metric dictionary of the BI feed (0.15.5072)
+      description: >-
+        0.15.5072. One entry per dataset the caller may read: its curated metrics
+        (code, EN/AR description, unit; [] until the dictionary grows one) and whether
+        it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token
+        scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+      responses:
+        '200':
+          description: The dictionary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, group, title_en, title_ar, metrics, deletes]
+                      properties:
+                        key: {type: string}
+                        group: {type: string}
+                        title_en: {type: string}
+                        title_ar: {type: string}
+                        deletes: {type: boolean, description: 'Whether a <key>__deletes companion dataset exists.'}
+                        metrics:
+                          type: array
+                          items:
+                            type: object
+                            required: [code, description_en, description_ar]
+                            properties:
+                              code: {type: string}
+                              description_en: {type: string}
+                              description_ar: {type: string}
+                              unit: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata:
+    get:
+      tags: [reports]
+      operationId: getBiODataServiceDocument
+      summary: The OData v4 service document of the BI feed (0.15.5067)
+      description: 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+      responses:
+        '200':
+          description: The service document.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, url]
+                      properties:
+                        name: {type: string}
+                        kind: {type: string, enum: [EntitySet]}
+                        url: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/$metadata:
+    get:
+      tags: [reports]
+      operationId: getBiODataMetadata
+      summary: The OData v4 CSDL metadata of the BI feed (0.15.1703)
+      description: 0.15.1703. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+      responses:
+        '200':
+          description: The CSDL document.
+          content:
+            application/xml:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/{set}:
+    get:
+      tags: [reports]
+      operationId: getBiODataEntitySet
+      summary: One page of a BI OData entity set (0.15.5067)
+      description: 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $skip, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: $select, in: query, required: false, schema: {type: string}}
+      - {name: $orderby, in: query, required: false, schema: {type: string}}
+      - {name: $count, in: query, required: false, schema: {type: string, enum: ['true', 'false']}}
+      - {name: $format, in: query, required: false, schema: {type: string, enum: [json]}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  '@odata.count': {type: integer}
+                  '@odata.nextLink': {type: string}
+                  '@sham.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
+                  value:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /bi/odata/{set}/$count:
+    get:
+      tags: [reports]
+      operationId: getBiODataCount
+      summary: The count of a BI OData entity set after $filter (0.15.5067)
+      description: 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      responses:
+        '200':
+          description: The count.
+          content:
+            text/plain:
+              schema: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/ai:
+    get:
+      operationId: getAiSettings
+      summary: The AI configuration (0.15.5060)
+      description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+      tags: [Settings]
+      responses:
+        '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: putAiSettings
+      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
+      description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/ai/calls:
+    get:
+      operationId: getAiCalls
+      summary: The per-use audit of AI calls of one day (admin) (0.15.5060)
+      description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+      tags: [Settings]
+      parameters:
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+          description: The day (default today).
+      responses:
+        '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/key:
+    put:
+      operationId: putAiProviderKey
+      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
+      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -2243,6 +2710,74 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/masked-fields:
+    get:
+      tags: [Settings]
+      operationId: getMaskedFields
+      summary: The masking list (migration 1843)
+      description: >-
+        The one masking list the AI context and the BI feed share: a field whose scope
+        covers a consumer is omitted from everything that consumer receives - never
+        replaced by a placeholder. The known sensitive fields ship on this list.
+        System Admin only.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The masking list.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Settings]
+      operationId: putMaskedFields
+      summary: Replace the masking list (audited, ETag + step-up)
+      description: >-
+        System Admin only; a fresh step-up and a reason apply; the change rides the
+        append-only audit log (action masked_fields_update) and an ETag refuses a stale
+        write. Replaying the list already in force is refused.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: { $ref: '#/components/schemas/Reason' }
+                - type: object
+                  required: [fields]
+                  properties:
+                    fields:
+                      type: array
+                      maxItems: 200
+                      items:
+                        type: object
+                        required: [field, scope]
+                        properties:
+                          field: { $ref: '#/components/schemas/MaskedFieldCode' }
+                          scope: { $ref: '#/components/schemas/MaskedFieldScope' }
+                          note_en: { type: string, maxLength: 200 }
+                          note_ar: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: The masking list as saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -8195,87 +8730,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '410': { $ref: '#/components/responses/Gone' }
-  /audit-log/archive:
-    get:
-      tags: [audit]
-      operationId: listAuditArchive
-      summary: The archived prefix of the Audit Log (migration 1844)
-      description: >-
-        The rows the retention purge moved out of the Audit Log, newest first.
-        System Admin only; every read is itself audited. Filter by `from`, `to`,
-        `action`, `q` (entity id, request id or module) and a cursor.
-      parameters:
-        - { name: from, in: query, schema: { type: string, format: date-time } }
-        - { name: to, in: query, schema: { type: string, format: date-time } }
-        - { name: action, in: query, schema: { type: string } }
-        - { name: q, in: query, schema: { type: string } }
-        - { $ref: '#/components/parameters/Cursor' }
-        - { $ref: '#/components/parameters/Limit' }
-      responses:
-        '200':
-          description: A page of archived rows.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items, page]
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: '#/components/schemas/AuditArchiveEntry' }
-                  page: { $ref: '#/components/schemas/PageInfo' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /audit-log/archive/exports:
-    post:
-      tags: [audit]
-      operationId: exportAuditArchive
-      summary: Export the archived prefix of the Audit Log as CSV (migration 1845)
-      description: >-
-        System Admin only (403 `action_forbidden` otherwise). Above the row cap the
-        export is refused with the exact count (`too_many_rows`), never cut. Start,
-        refusal, completion and every download ride the Audit Log. Filter by `from`,
-        `to`, `action`, `q`.
-      parameters:
-        - { $ref: '#/components/parameters/IdempotencyKey' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                from: { type: string, format: date-time }
-                to: { type: string, format: date-time }
-                action: { type: string, maxLength: 80 }
-                q: { type: string, maxLength: 200 }
-      responses:
-        '202':
-          description: The export job.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Job' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /audit-log/archive/exports/{id}/download:
-    get:
-      tags: [audit]
-      operationId: downloadAuditArchiveExport
-      summary: Download an archive export (the requester's own, before it expires)
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200':
-          description: The CSV.
-          content:
-            text/csv: {}
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '410': { $ref: '#/components/responses/Gone' }
   /audit-log/field-changes:
     get:
       tags: [audit]
@@ -11678,48 +12132,6 @@ paths:
                         title_ar: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /bi/dictionary:
-    get:
-      tags: [reports]
-      operationId: getBiDictionary
-      summary: The metric dictionary of the BI feed (0.15.5072)
-      description: >-
-        0.15.5072. One entry per dataset the caller may read: its curated metrics
-        (code, EN/AR description, unit; [] until the dictionary grows one) and whether
-        it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token
-        scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
-      responses:
-        '200':
-          description: The dictionary.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [entries]
-                properties:
-                  entries:
-                    type: array
-                    items:
-                      type: object
-                      required: [key, group, title_en, title_ar, metrics, deletes]
-                      properties:
-                        key: {type: string}
-                        group: {type: string}
-                        title_en: {type: string}
-                        title_ar: {type: string}
-                        deletes: {type: boolean, description: 'Whether a <key>__deletes companion dataset exists.'}
-                        metrics:
-                          type: array
-                          items:
-                            type: object
-                            required: [code, description_en, description_ar]
-                            properties:
-                              code: {type: string}
-                              description_en: {type: string}
-                              description_ar: {type: string}
-                              unit: {type: string}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /bi/datasets/{key}:
     get:
       tags: [reports]
@@ -11767,110 +12179,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /bi/odata:
-    get:
-      tags: [reports]
-      operationId: getBiODataServiceDocument
-      summary: The OData v4 service document of the BI feed (0.15.5067)
-      description: 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
-      responses:
-        '200':
-          description: The service document.
-          content:
-            application/json;odata.metadata=minimal:
-              schema:
-                type: object
-                required: ['@odata.context', value]
-                properties:
-                  '@odata.context': {type: string}
-                  value:
-                    type: array
-                    items:
-                      type: object
-                      required: [name, kind, url]
-                      properties:
-                        name: {type: string}
-                        kind: {type: string, enum: [EntitySet]}
-                        url: {type: string}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /bi/odata/$metadata:
-    get:
-      tags: [reports]
-      operationId: getBiODataMetadata
-      summary: The OData v4 CSDL metadata of the BI feed (0.15.1703)
-      description: 0.15.1703. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
-      responses:
-        '200':
-          description: The CSDL document.
-          content:
-            application/xml:
-              schema: {type: string}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /bi/odata/{set}:
-    get:
-      tags: [reports]
-      operationId: getBiODataEntitySet
-      summary: One page of a BI OData entity set (0.15.5067)
-      description: 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
-      parameters:
-      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
-      - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
-      - {name: $skip, in: query, required: false, schema: {type: integer, minimum: 0}}
-      - {name: $filter, in: query, required: false, schema: {type: string}}
-      - {name: $select, in: query, required: false, schema: {type: string}}
-      - {name: $orderby, in: query, required: false, schema: {type: string}}
-      - {name: $count, in: query, required: false, schema: {type: string, enum: ['true', 'false']}}
-      - {name: $format, in: query, required: false, schema: {type: string, enum: [json]}}
-      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
-      - {name: from, in: query, required: false, schema: {type: string, format: date}}
-      - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
-      responses:
-        '200':
-          description: The page.
-          content:
-            application/json;odata.metadata=minimal:
-              schema:
-                type: object
-                required: ['@odata.context', value]
-                properties:
-                  '@odata.context': {type: string}
-                  '@odata.count': {type: integer}
-                  '@odata.nextLink': {type: string}
-                  '@sham.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
-                  value:
-                    type: array
-                    items: {type: object, additionalProperties: true}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-  /bi/odata/{set}/$count:
-    get:
-      tags: [reports]
-      operationId: getBiODataCount
-      summary: The count of a BI OData entity set after $filter (0.15.5067)
-      description: 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
-      parameters:
-      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
-      - {name: $filter, in: query, required: false, schema: {type: string}}
-      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
-      - {name: from, in: query, required: false, schema: {type: string, format: date}}
-      - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
-      responses:
-        '200':
-          description: The count.
-          content:
-            text/plain:
-              schema: {type: integer}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
   /settings/bi-feed:
     get:
       tags: [settings]
@@ -12947,83 +13255,12 @@ paths:
                   items: {type: array, items: {$ref: '#/components/schemas/NotificationTypeDef'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/masked-fields:
-    get:
-      tags: [Settings]
-      operationId: getMaskedFields
-      summary: The masking list (migration 1843)
-      description: >-
-        The one masking list the AI context and the BI feed share: a field whose scope
-        covers a consumer is omitted from everything that consumer receives - never
-        replaced by a placeholder. The known sensitive fields ship on this list.
-        System Admin only.
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200':
-          description: The masking list.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    put:
-      tags: [Settings]
-      operationId: putMaskedFields
-      summary: Replace the masking list (audited, ETag + step-up)
-      description: >-
-        System Admin only; a fresh step-up and a reason apply; the change rides the
-        append-only audit log (action masked_fields_update) and an ETag refuses a stale
-        write. Replaying the list already in force is refused.
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - type: object
-                  required: [reason]
-                  properties:
-                    reason: { $ref: '#/components/schemas/Reason' }
-                - type: object
-                  required: [fields]
-                  properties:
-                    fields:
-                      type: array
-                      maxItems: 200
-                      items:
-                        type: object
-                        required: [field, scope]
-                        properties:
-                          field: { $ref: '#/components/schemas/MaskedFieldCode' }
-                          scope: { $ref: '#/components/schemas/MaskedFieldScope' }
-                          note_en: { type: string, maxLength: 200 }
-                          note_ar: { type: string, maxLength: 200 }
-      responses:
-        '200':
-          description: The masking list as saved.
-          headers:
-            ETag: { $ref: '#/components/headers/ETag' }
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/MaskedFieldsSetting' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/log-retention:
     get:
       tags: [settings]
       operationId: getLogRetention
-      summary: Retention of the System Log, the security log and the Audit Log
-      description: >-
-        The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge
-        archives the expired prefix into `audit_log_archive` before deleting it
-        (migration 1844).
+      summary: Retention of the System Log and the security log
+      description: The Audit Log is kept 10 years, is never purged and is **not settable** (`audit_log_years` is read-only).
       responses:
         '200':
           description: Retention.
@@ -13039,7 +13276,7 @@ paths:
       operationId: setLogRetention
       summary: Set the retention days of the System Log and the security log
       description: |
-        Closed schema: any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+        Closed schema: `audit_log_years` or any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
         **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
       x-step-up: when any value is smaller than the current one (retention reduced)
       x-db-path: log_set_retention
@@ -14392,244 +14629,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/ai:
-    get:
-      operationId: getAiSettings
-      summary: The AI configuration (0.15.5060)
-      description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
-      tags: [Settings]
-      responses:
-        '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-    put:
-      operationId: putAiSettings
-      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
-      description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
-      tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
-      responses:
-        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
-  /settings/ai/key:
-    put:
-      operationId: putAiProviderKey
-      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
-      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
-      tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
-      responses:
-        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /settings/ai/calls:
-    get:
-      operationId: getAiCalls
-      summary: The per-use audit of AI calls of one day (admin) (0.15.5060)
-      description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
-      tags: [Settings]
-      parameters:
-        - name: day
-          in: query
-          schema: { type: string, format: date }
-          description: The day (default today).
-      responses:
-        '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /ai/draft-text:
-    post:
-      operationId: postAiDraftText
-      summary: Draft text for one site (0.15.5060+, citations spec)
-      description: The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid }, instruction: { type: string, maxLength: 500 } } } } } }
-      responses:
-        '200': { description: The draft and its sources., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/records/{kind}/{id}:
-    get:
-      operationId: getAiRecord
-      summary: Read one record for the AI features (0.15.9586, citations spec)
-      description: 'The single AI record read path. kind is register-record, task, document, company or warehouse-item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes listed in privacy.masked_fields (scope ai or both) are omitted from the answer. Needs the ai view right and a mode that is not off.'
-      tags: [AI]
-      parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [register-record, task, document, company, warehouse-item] } }
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { description: 'The record as the AI features may quote it: display label and the unmasked fields.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordView' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/answers:
-    post:
-      operationId: postAiAnswer
-      summary: Save an AI answer as a report (0.15.9589)
-      description: 'Saves the answer text, its question and the records it cited as the caller. Needs the ai view right and the AI mode read_write. Every cited record is read again as the caller; one the caller cannot read answers 422. Audited (ai_answer_save).'
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswerInput' } } } }
-      responses:
-        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-    get:
-      operationId: listAiAnswers
-      summary: The caller's saved AI answers, newest first (0.15.9589)
-      tags: [AI]
-      parameters:
-        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
-        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
-      responses:
-        '200': { description: The page., content: { application/json: { schema: { type: object, required: [total, items], properties: { total: { type: integer }, items: { type: array, items: { $ref: '#/components/schemas/AiSavedAnswer' } } } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/answers/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: getAiAnswer
-      summary: One saved AI answer of the caller (0.15.9589)
-      description: 'Another person''s id answers 404, the same as an id that does not exist.'
-      tags: [AI]
-      responses:
-        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    delete:
-      operationId: deleteAiAnswer
-      summary: Delete one saved AI answer of the caller (0.15.9589)
-      description: 'Audited (ai_answer_delete). Another person''s id answers 404.'
-      tags: [AI]
-      responses:
-        '204': { description: Deleted. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-  /ai/answers/{id}/export:
-    get:
-      operationId: exportAiAnswer
-      summary: Export one saved AI answer as a file (0.15.9589)
-      description: 'Markdown (default) or CSV (one row per cited record; cells starting with = + - @ are prefixed with an apostrophe). A file export: the disable_export lock key applies. Audited (ai_answer_export).'
-      tags: [AI]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: format, in: query, required: false, schema: { type: string, enum: [md, csv], default: md } }
-      responses:
-        '200': { description: The file., content: { text/markdown: { schema: { type: string } }, text/csv: { schema: { type: string } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/ask:
-    post:
-      operationId: postAiAsk
-      summary: Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
-      description: 'The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question''s significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.'
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
-      responses:
-        '200': { description: 'The answer and the records it read.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/records/list:
-    post:
-      operationId: aiRecordsList
-      summary: List records of one kind for the AI features (0.15.9587, citations spec)
-      description: 'The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.'
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, q: { type: string, maxLength: 200, description: 'Optional text filter on the display columns.' }, cursor: { type: integer, minimum: 0, default: 0 }, limit: { type: integer, minimum: 1, maximum: 10000, description: 'Requested page size; the answer is capped at the record cap in force.' } } } } } }
-      responses:
-        '200': { description: 'One page of record ids and display labels, the caller-visible total and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordList' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/records/open:
-    post:
-      operationId: aiRecordsOpen
-      summary: Open several records at once for the AI features (0.15.9587, citations spec)
-      description: 'Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.'
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, minItems: 1, maxItems: 10000, items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
-      responses:
-        '200': { description: 'The records the caller may see, in request order, and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordOpenResult' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/records/aggregate:
-    post:
-      operationId: aiRecordsAggregate
-      summary: Count records of one kind for the AI features (0.15.9587, citations spec)
-      description: 'The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.'
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, q: { type: string, maxLength: 200, description: 'Optional text filter on the display columns.' } } } } } }
-      responses:
-        '200': { description: 'The caller-visible count and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordAggregate' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/summarize:
-    post:
-      operationId: postAiSummarize
-      summary: Summarize the task status of one site (0.15.5060+, citations spec)
-      description: Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid } } } } } }
-      responses:
-        '200': { description: The summary and its sources., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/search:
-    post:
-      operationId: postAiSearch
-      summary: Natural-language site search (0.15.5060+, citations spec)
-      description: Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 500 } } } } } }
-      responses:
-        '200': { description: 'The answer with the filter, the total and the sources.', content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiAnswer' }, { type: object, required: [filter, total], properties: { filter: { type: object, properties: { overall_status: { type: [string, 'null'], enum: [not_started, in_progress, on_hold, completed, cancelled, null] }, region_id: { type: [integer, 'null'] }, overdue: { type: [boolean, 'null'] }, q: { type: [string, 'null'] } } }, total: { type: integer } } }] } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/data-quality:
-    post:
-      operationId: postAiDataQuality
-      summary: Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
-      description: Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope], properties: { scope: { type: string, enum: [sites] } } } } } }
-      responses:
-        '200': { description: The suggestions and the flagged sites., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /ai/doc-reading:
-    post:
-      operationId: postAiDocReading
-      summary: Read one photo of a document with the vision model (0.15.5060+, citations spec)
-      description: Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
-      tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [filename, mime, content_base64], properties: { filename: { type: string, minLength: 1, maxLength: 200 }, mime: { type: string, enum: [image/jpeg, image/png, image/webp] }, content_base64: { type: string, minLength: 8, maxLength: 14000000 }, instruction: { type: string, maxLength: 500 } } } } } }
-      responses:
-        '200': { description: The extracted fields; the upload is the source., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '413': { description: The file is over 10 MB. }
-        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/identity:
     get:
       tags: [settings]
@@ -18423,6 +18422,56 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DeriveRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/ready-notify:
+    get:
+      tags: [settings]
+      operationId: getReadyNotify
+      summary: Who is told when an approved record lets the next register start (0.15.4997)
+      description: |
+        0.15.4997. The setting `registers.ready_notify`: each rule names a source register, an optional condition on one field of the source record, and the target register whose
+        entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope HLC to HLC (on, as before) and proposals for warehouse, quality,
+        dismantle and issues (off). Reading needs the Settings screen. `registers` lists the registers and fields a rule may name.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadyNotify'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReadyNotify
+      summary: Save the ready-notice rules (reason, If-Match, audited)
+      description: |
+        0.15.4997. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_register`, `same_register`, `unknown_field`,
+        `duplicate`, `invalid`, `too_long`, `too_many`, `required`.
+      x-db-path: admin_save_ready_notify
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/ReadyNotifyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadyNotify'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -23238,20 +23287,7 @@ paths:
         required: true
         content:
           multipart/form-data:
-            schema:
-              type: object
-              required: [file, reason, code, name_en, doc_code, trigger_task_code, numbering_pattern]
-              properties:
-                file: {type: string, format: binary, description: 'The HTML template (.html, UTF-8, 3 MB at most).'}
-                reason: {type: string}
-                code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
-                name_en: {type: string, maxLength: 200}
-                name_ar: {type: string, maxLength: 200}
-                doc_code: {type: string, description: 'The Document Library type the form produces.'}
-                trigger_task_code: {type: string, description: 'The task that triggers the document: it is due when this task opens.'}
-                numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
-                numbering_reset: {type: string, enum: [never, yearly], default: yearly}
-                bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
+            schema: {$ref: '#/components/schemas/LibraryFormTemplateInput'}
       responses:
         '201':
           description: The draft version.
@@ -26829,7 +26865,7 @@ paths:
       description: |
         0.15.45: `filter` (a `FilterTree`, screen `dashboard`) keeps the sites that match, beside the caller's regions.
         One compact row per active site the caller may see, for the map of the dashboard and of the Site Register (owner request 2026-11-05). The map is drawn in the browser
-        from a bundled outline of Libya; nothing is fetched from outside the internal server (no map tiles).
+        from a bundled outline of the country; nothing is fetched from outside the internal server (no map tiles).
         **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view` (403 `module_forbidden` when the caller has it in no region). The sites
         are those in the regions where the caller holds both; the database row-level filter applies as for `GET /sites`. Cancelled sites are listed with `overall_status`
         `cancelled` (the map hides them unless the status filter asks for them). No custom field, no landlord or contact data is returned. Not audited (a read, like `GET /dashboard`).
@@ -29934,6 +29970,186 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    AiAnswer:
+      type: object
+      required: [id, text, sources]
+      description: 'A feature answer: the audit row id, the draft text and the records it read.'
+      properties:
+        id: { type: string, format: uuid }
+        text: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+    AiCallRow:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        feature: { type: string }
+        provider: { type: string, enum: [local, external] }
+        model: { type: string }
+        status: { type: string, enum: [running, ok, error, refused] }
+        error_code: { type: [string, 'null'] }
+        request_bytes: { type: integer }
+        response_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        user: { $ref: '#/components/schemas/UserRef' }
+        prompt_text: { type: [string, 'null'] }
+        response_text: { type: [string, 'null'] }
+    AiConfig:
+      type: object
+      required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
+      properties:
+        access: { type: string, enum: [off, read, read_write], description: 'The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).' }
+        provider: { type: string, enum: [local, external], description: 'The active provider.' }
+        providers:
+          type: object
+          required: [local, external]
+          properties:
+            local: { $ref: '#/components/schemas/AiProviderCfg' }
+            external: { $ref: '#/components/schemas/AiProviderCfg' }
+        external_allowed: { type: boolean, description: 'The lock that lets data leave the network: while off, every external call (primary or fallback) is refused.' }
+        fallback: { type: boolean, description: 'On: a failed call retries once against the other provider (an external fallback still needs external_allowed).' }
+        features:
+          type: object
+          properties:
+            draft_text: { type: boolean }
+            summarize: { type: boolean }
+            nl_search: { type: boolean }
+            data_quality: { type: boolean }
+            doc_reading: { type: boolean }
+            ask: { type: boolean, description: 'The free-form ask over the record reader (0.15.9588).' }
+        per_user_daily: { type: integer, minimum: 1, maximum: 1000 }
+        global_daily: { type: integer, minimum: 1, maximum: 100000 }
+        keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
+        redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
+        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
+    AiProviderCfg:
+      type: object
+      required: [endpoint_url, models, default_model, timeout_ms]
+      properties:
+        endpoint_url: { type: string, maxLength: 200, description: 'provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address.' }
+        models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
+        default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
+        timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
+    AiRecordAggregate:
+      type: object
+      required: [kind, total, max_records]
+      description: 'The caller-visible count of one record kind (0.15.9587) and the record cap in force.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        total: { type: integer }
+        max_records: { type: integer }
+    AiRecordField:
+      type: object
+      required: [code, value]
+      properties:
+        code: { type: string }
+        value: { type: [string, number, boolean, 'null'] }
+    AiRecordList:
+      type: object
+      required: [kind, items, total, next_cursor, max_records]
+      description: 'One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        items: { type: array, items: { $ref: '#/components/schemas/AiRecordListItem' } }
+        total: { type: integer }
+        next_cursor: { type: [integer, 'null'] }
+        max_records: { type: integer }
+    AiRecordListItem:
+      type: object
+      required: [id, display]
+      properties:
+        id: { type: string, format: uuid }
+        display: { type: string }
+    AiRecordOpenResult:
+      type: object
+      required: [records, max_records]
+      description: 'The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along.'
+      properties:
+        records: { type: array, items: { $ref: '#/components/schemas/AiRecordView' } }
+        max_records: { type: integer }
+    AiRecordView:
+      type: object
+      required: [kind, id, display, fields]
+      description: 'One record as the AI reader returns it (0.15.9586): the kind, the id, a display label and the fields the caller may use, masked field codes omitted.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        id: { type: string, format: uuid }
+        display: { type: string }
+        fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
+    AiSavedAnswer:
+      type: object
+      required: [id, title, question, answer, sources, created_at]
+      description: 'A saved AI answer (0.15.9589): its owner''s report.'
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+        ai_call_id: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+    AiSavedAnswerInput:
+      type: object
+      additionalProperties: false
+      required: [title, question, answer]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        question: { type: string, minLength: 1, maxLength: 2000 }
+        answer: { type: string, minLength: 1, maxLength: 50000 }
+        sources: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/AiSource' } }
+        ai_call_id: { type: string, format: uuid, nullable: true }
+    AiSource:
+      type: object
+      required: [entity, id, display]
+      description: 'One record an AI answer used (the citations spec); entity site links to /sites/:id.'
+      properties:
+        entity: { type: string }
+        id: { type: string }
+        display: { type: string }
+    AiState:
+      allOf:
+        - $ref: '#/components/schemas/AiConfig'
+        - type: object
+          properties:
+            enabled: { type: boolean, description: 'access is not off.' }
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { $ref: '#/components/schemas/UserRef' }
+            version: { type: integer }
+            can_edit: { type: boolean }
+            has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
+            usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+      description: '0.15.5060. Setting `ai.config` (migration 1661).'
+    AuditArchiveEntry:
+      type: object
+      required: [id, at, action, entity_type, is_admin_override, archived_at]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        actor: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        on_behalf_of: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        action: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: [string, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'] }
+        module_key: { type: [string, 'null'] }
+        before: { type: [object, 'null'] }
+        after: { type: [object, 'null'] }
+        reason: { type: [string, 'null'] }
+        is_admin_override: { type: boolean }
+        ip: { type: [string, 'null'] }
+        user_agent: { type: [string, 'null'] }
+        request_id: { type: [string, 'null'] }
+        session_id: { type: [string, 'null'], format: uuid }
+        auth_method: { type: [string, 'null'] }
+        mfa: { type: [boolean, 'null'] }
+        stepup_verified: { type: [boolean, 'null'] }
+        via: { type: [string, 'null'] }
+        batch_id: { type: [string, 'null'], format: uuid }
+        batch_row: { type: [string, 'null'], format: uuid }
+        device: { type: [object, 'null'] }
+        job_name: { type: [string, 'null'] }
+        archived_at: { type: string, format: date-time, description: When the retention purge archived the row. }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
@@ -30152,6 +30368,36 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    MaskedFieldCode:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,59}$'
+      description: A field or column code such as national_id or salary.
+    MaskedFieldItem:
+      type: object
+      required: [field, scope, note_en, note_ar]
+      properties:
+        field: { $ref: '#/components/schemas/MaskedFieldCode' }
+        scope: { $ref: '#/components/schemas/MaskedFieldScope' }
+        note_en: { type: string, maxLength: 200, description: Why the field is masked (English). }
+        note_ar: { type: string, maxLength: 200, description: Why the field is masked (Arabic). }
+    MaskedFieldScope:
+      type: string
+      enum: [ai, feed, both]
+      description: >-
+        Which consumers the field is withheld from: ai (the AI context), feed (the BI
+        feed) or both. Masked means omitted, never a placeholder.
+    MaskedFieldsSetting:
+      type: object
+      required: [fields, updated_at, updated_by, version, can_edit]
+      properties:
+        fields:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/MaskedFieldItem' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { $ref: '#/components/schemas/UserRef' }
+        version: { type: integer }
+        can_edit: { type: boolean, description: Whether the caller may write (a System Admin). }
     StartChecklist:
       type: object
       required: [items, done, total]
@@ -30819,19 +31065,20 @@ components:
         updated_at: {type: [string, 'null'], format: date-time}
     LibraryFormTemplateInput:
       type: object
-      description: 'The fields of a form template (the multipart upload of `POST /library/form-templates` sends them as text, with the HTML as the file).'
+      description: 'The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text).'
       additionalProperties: false
-      required: [code, name_en, doc_code, trigger_task_code, numbering_pattern, html]
+      required: [file, reason, code, name_en, doc_code, trigger_task_code, numbering_pattern]
       properties:
+        file: {type: string, format: binary, description: 'The HTML template (.html, UTF-8, 3 MB at most).'}
+        reason: {type: string}
         code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
         name_en: {type: string, maxLength: 200}
-        name_ar: {type: [string, 'null'], maxLength: 200}
+        name_ar: {type: string, maxLength: 200}
         doc_code: {type: string, description: 'The Document Library type the form produces.'}
         trigger_task_code: {type: string, description: 'The task that triggers the document: it is due when this task opens.'}
         numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
         numbering_reset: {type: string, enum: [never, yearly], default: yearly}
-        html: {type: string, maxLength: 3000000}
-        bindings: {type: object, additionalProperties: {type: string}, description: 'Extra placeholders `fields.<name>`: name to a data path such as `site.tower_owner`.'}
+        bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
     LibraryFormTemplate:
       type: object
       required: [id, code, version, name_en, doc_code, trigger_task_code, numbering_pattern, status]
@@ -32286,155 +32533,6 @@ components:
         nav: { type: array, items: { $ref: '#/components/schemas/ModuleKey' } }
 
     # ---------------------------------------------------------- users, roles, permissions
-    AiProviderCfg:
-      type: object
-      required: [endpoint_url, models, default_model, timeout_ms]
-      properties:
-        endpoint_url: { type: string, maxLength: 200, description: 'provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address.' }
-        models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
-        default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
-        timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
-    AiConfig:
-      type: object
-      required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
-      properties:
-        access: { type: string, enum: [off, read, read_write], description: 'The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).' }
-        provider: { type: string, enum: [local, external], description: 'The active provider.' }
-        providers:
-          type: object
-          required: [local, external]
-          properties:
-            local: { $ref: '#/components/schemas/AiProviderCfg' }
-            external: { $ref: '#/components/schemas/AiProviderCfg' }
-        external_allowed: { type: boolean, description: 'The lock that lets data leave the network: while off, every external call (primary or fallback) is refused.' }
-        fallback: { type: boolean, description: 'On: a failed call retries once against the other provider (an external fallback still needs external_allowed).' }
-        features:
-          type: object
-          properties:
-            draft_text: { type: boolean }
-            summarize: { type: boolean }
-            nl_search: { type: boolean }
-            data_quality: { type: boolean }
-            doc_reading: { type: boolean }
-            ask: { type: boolean, description: 'The free-form ask over the record reader (0.15.9588).' }
-        per_user_daily: { type: integer, minimum: 1, maximum: 1000 }
-        global_daily: { type: integer, minimum: 1, maximum: 100000 }
-        keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
-        redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
-        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
-    AiSource:
-      type: object
-      required: [entity, id, display]
-      description: 'One record an AI answer used (the citations spec); entity site links to /sites/:id.'
-      properties:
-        entity: { type: string }
-        id: { type: string }
-        display: { type: string }
-    AiRecordView:
-      type: object
-      required: [kind, id, display, fields]
-      description: 'One record as the AI reader returns it (0.15.9586): the kind, the id, a display label and the fields the caller may use, masked field codes omitted.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        id: { type: string, format: uuid }
-        display: { type: string }
-        fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
-    AiRecordField:
-      type: object
-      required: [code, value]
-      properties:
-        code: { type: string }
-        value: { type: [string, number, boolean, 'null'] }
-    AiRecordListItem:
-      type: object
-      required: [id, display]
-      properties:
-        id: { type: string, format: uuid }
-        display: { type: string }
-    AiRecordList:
-      type: object
-      required: [kind, items, total, next_cursor, max_records]
-      description: 'One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        items: { type: array, items: { $ref: '#/components/schemas/AiRecordListItem' } }
-        total: { type: integer }
-        next_cursor: { type: [integer, 'null'] }
-        max_records: { type: integer }
-    AiRecordOpenResult:
-      type: object
-      required: [records, max_records]
-      description: 'The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along.'
-      properties:
-        records: { type: array, items: { $ref: '#/components/schemas/AiRecordView' } }
-        max_records: { type: integer }
-    AiRecordAggregate:
-      type: object
-      required: [kind, total, max_records]
-      description: 'The caller-visible count of one record kind (0.15.9587) and the record cap in force.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        total: { type: integer }
-        max_records: { type: integer }
-    AiSavedAnswerInput:
-      type: object
-      additionalProperties: false
-      required: [title, question, answer]
-      properties:
-        title: { type: string, minLength: 1, maxLength: 200 }
-        question: { type: string, minLength: 1, maxLength: 2000 }
-        answer: { type: string, minLength: 1, maxLength: 50000 }
-        sources: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/AiSource' } }
-        ai_call_id: { type: string, format: uuid, nullable: true }
-    AiSavedAnswer:
-      type: object
-      required: [id, title, question, answer, sources, created_at]
-      description: 'A saved AI answer (0.15.9589): its owner''s report.'
-      properties:
-        id: { type: string, format: uuid }
-        title: { type: string }
-        question: { type: string }
-        answer: { type: string }
-        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
-        ai_call_id: { type: string, format: uuid, nullable: true }
-        created_at: { type: string, format: date-time }
-    AiAnswer:
-      type: object
-      required: [id, text, sources]
-      description: 'A feature answer: the audit row id, the draft text and the records it read.'
-      properties:
-        id: { type: string, format: uuid }
-        text: { type: string }
-        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
-    AiState:
-      allOf:
-        - $ref: '#/components/schemas/AiConfig'
-        - type: object
-          properties:
-            enabled: { type: boolean, description: 'access is not off.' }
-            updated_at: { type: [string, 'null'], format: date-time }
-            updated_by: { $ref: '#/components/schemas/UserRef' }
-            version: { type: integer }
-            can_edit: { type: boolean }
-            has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
-            usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
-      description: '0.15.5060. Setting `ai.config` (migration 1661).'
-    AiCallRow:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        feature: { type: string }
-        provider: { type: string, enum: [local, external] }
-        model: { type: string }
-        status: { type: string, enum: [running, ok, error, refused] }
-        error_code: { type: [string, 'null'] }
-        request_bytes: { type: integer }
-        response_bytes: { type: integer }
-        created_at: { type: string, format: date-time }
-        finished_at: { type: [string, 'null'], format: date-time }
-        user: { $ref: '#/components/schemas/UserRef' }
-        prompt_text: { type: [string, 'null'] }
-        response_text: { type: [string, 'null'] }
     UserRef:
       type: object
       required: [id, display_name]
@@ -36296,36 +36394,6 @@ components:
     PerfLevel:
       type: string
       enum: [ok, amber, red, insufficient]
-    MaskedFieldCode:
-      type: string
-      pattern: '^[a-z][a-z0-9_]{0,59}$'
-      description: A field or column code such as national_id or salary.
-    MaskedFieldScope:
-      type: string
-      enum: [ai, feed, both]
-      description: >-
-        Which consumers the field is withheld from: ai (the AI context), feed (the BI
-        feed) or both. Masked means omitted, never a placeholder.
-    MaskedFieldItem:
-      type: object
-      required: [field, scope, note_en, note_ar]
-      properties:
-        field: { $ref: '#/components/schemas/MaskedFieldCode' }
-        scope: { $ref: '#/components/schemas/MaskedFieldScope' }
-        note_en: { type: string, maxLength: 200, description: Why the field is masked (English). }
-        note_ar: { type: string, maxLength: 200, description: Why the field is masked (Arabic). }
-    MaskedFieldsSetting:
-      type: object
-      required: [fields, updated_at, updated_by, version, can_edit]
-      properties:
-        fields:
-          type: array
-          maxItems: 200
-          items: { $ref: '#/components/schemas/MaskedFieldItem' }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { $ref: '#/components/schemas/UserRef' }
-        version: { type: integer }
-        can_edit: { type: boolean, description: Whether the caller may write (a System Admin). }
     BiFeedSetting:
       type: object
       required: [enabled, row_cap, daily_calls, owner_ids, owners, updated_at, updated_by, version, can_edit]
@@ -37516,7 +37584,7 @@ components:
         tentative_reminder_due: { type: boolean, description: 'A tentative date falls within 14 days.' }
         next_year: { type: integer }
         next_year_table_empty: { type: boolean, description: 'Drives the empty-table banner.' }
-        official_calendar_pending: { type: boolean, description: '0.12.0 (Q4). True until the official Libyan calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed.' }
+        official_calendar_pending: { type: boolean, description: '0.12.0 (Q4). True until the official national calendar is entered and confirmed (setting `calendar.official_confirmed`, pending owner data). Drives the "calendar not confirmed" banner. 0.13.1 (Q245): the setting resets to false on 1 January (Africa/Tripoli), so this is true again until the new year is confirmed.' }
         tentative_counted: { type: boolean, description: '0.12.0 (D4b). Tentative dates count as holidays now; the affected due dates carry a "tentative date" badge.' }
         official_confirmed_at: { type: [string, 'null'], format: date-time, description: '0.14.2 (Q440). When the official calendar was confirmed; null while it is not confirmed (or when the setting was set in the database).' }
         official_confirmed_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }], description: '0.14.2 (Q440). Who confirmed it; null while it is not confirmed.' }
@@ -41892,6 +41960,57 @@ components:
         source: { type: string, description: '`external_party` (the company of the source record) or a field code of the source register.' }
         link_field: { type: [string, 'null'], description: 'A field of the target register that holds the record id or entity id of the source record; null = match by site only.' }
         site_fallback: { type: boolean, description: 'With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it).' }
+    ReadyNotifyRule:
+      type: object
+      required: [key, enabled, source_register, when, target_register, message_key]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,59}$' }
+        enabled: { type: boolean }
+        source_register: { type: string, description: 'The register whose approved record sends the notice.' }
+        when:
+          description: 'Optional condition: the source record is only matched when this field equals this text. null = every approved record of the source register.'
+          anyOf:
+          - type: object
+            required: [field, equals]
+            properties:
+              field: { type: string }
+              equals: { type: string, maxLength: 100 }
+          - type: 'null'
+        target_register: { type: string, description: 'Another register; its entry holders (Matrix) are told.' }
+        message_key: { type: string, enum: [hlc_ready, generic] }
+    ReadyNotifyInput:
+      type: object
+      required: [rules]
+      properties:
+        rules: { type: array, maxItems: 40, items: { $ref: '#/components/schemas/ReadyNotifyRule' } }
+    ReadyNotify:
+      description: '0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off).'
+      allOf:
+      - {$ref: '#/components/schemas/ReadyNotifyInput'}
+      - type: object
+        required: [version, registers]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+          registers:
+            type: array
+            items:
+              type: object
+              required: [register_key, name_en, fields]
+              properties:
+                register_key: { type: string }
+                name_en: { type: string }
+                name_ar: { type: [string, 'null'] }
+                fields:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, label_en]
+                    properties:
+                      code: { type: string }
+                      label_en: { type: string }
+                      label_ar: { type: [string, 'null'] }
     DeriveRulesInput:
       type: object
       required: [rules]
@@ -43237,56 +43356,24 @@ components:
         thresholds: { $ref: '#/components/schemas/NotificationThresholds' }
         columns: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyColumn' } }
         matrix: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyRow' } }
-    AuditArchiveEntry:
-      type: object
-      required: [id, at, action, entity_type, is_admin_override, archived_at]
-      properties:
-        id: { type: integer, format: int64 }
-        at: { type: string, format: date-time }
-        actor: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        on_behalf_of: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        action: { type: string }
-        entity_type: { type: string }
-        entity_id: { type: [string, 'null'] }
-        site_id: { type: [string, 'null'], format: uuid }
-        region_id: { type: [integer, 'null'] }
-        module_key: { type: [string, 'null'] }
-        before: { type: [object, 'null'] }
-        after: { type: [object, 'null'] }
-        reason: { type: [string, 'null'] }
-        is_admin_override: { type: boolean }
-        ip: { type: [string, 'null'] }
-        user_agent: { type: [string, 'null'] }
-        request_id: { type: [string, 'null'] }
-        session_id: { type: [string, 'null'], format: uuid }
-        auth_method: { type: [string, 'null'] }
-        mfa: { type: [boolean, 'null'] }
-        stepup_verified: { type: [boolean, 'null'] }
-        via: { type: [string, 'null'] }
-        batch_id: { type: [string, 'null'], format: uuid }
-        batch_row: { type: [string, 'null'], format: uuid }
-        device: { type: [object, 'null'] }
-        job_name: { type: [string, 'null'] }
-        archived_at: { type: string, format: date-time, description: When the retention purge archived the row. }
     LogRetention:
       type: object
-      required: [system_log_days, security_log_days, audit_log_days, version]
+      required: [system_log_days, security_log_days, audit_log_years, version]
       properties:
         system_log_days: { type: integer, minimum: 90, maximum: 3650, default: 365 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650, default: 730 }
-        audit_log_days: { type: integer, minimum: 365, maximum: 3650, default: 365, description: 'Migration 1844: the expired prefix is archived before the purge.' }
+        audit_log_years: { type: integer, const: 10, readOnly: true, description: 'Fixed at 10 years; the Audit Log is never purged and this is not settable.' }
         version: { type: integer }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
     LogRetentionInput:
       type: object
       additionalProperties: false
-      required: [reason, system_log_days, security_log_days, audit_log_days]
+      required: [reason, system_log_days, security_log_days]
       properties:
         reason: { $ref: '#/components/schemas/Reason' }
         system_log_days: { type: integer, minimum: 90, maximum: 3650 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650 }
-        audit_log_days: { type: integer, minimum: 365, maximum: 3650 }
     SecurityEvent:
       type: string
       enum: [sign_in_started, sign_in_succeeded, callback_account_mismatch, sign_in_failed, sign_in_locked, sign_in_rate_limited, signed_out, session_expired, session_ended, session_revoked_by_admin, mfa_exemption_granted, mfa_exemption_revoked, step_up_passed, step_up_failed, break_glass_used, two_factor_passed, two_factor_failed, recovery_code_used, two_factor_enrolled, password_changed, password_reset, project_data_reset]
