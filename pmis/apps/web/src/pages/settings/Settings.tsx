@@ -360,6 +360,13 @@ export function SettingsRoutes() {
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
+        <Route path="connect" element={<TabFrame tab="connect" />}>
+          <Route index element={<Navigate to="messaging" replace />} />
+          <Route path="messaging" element={<MessagingSettings />} />
+          <Route path="channels" element={<ChannelsSettings />} />
+          <Route path="meetings" element={<MeetingsSettings />} />
+          <Route path="reactions" element={<ReactionsSettings />} />
+        </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
           <Route path="mailbox" element={<MailAccountSettings />} />
@@ -371,10 +378,6 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="connect/messaging" element={<MessagingSettings />} />
-          <Route path="connect/channels" element={<ChannelsSettings />} />
-          <Route path="connect/reactions" element={<ReactionsSettings />} />
-          <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />

@@ -206,7 +206,7 @@ export function useForwardMessage() {
   });
 }
 
-// ------------------------------------------------------------------ channels (M2, contract 0.15.2110)
+// ------------------------------------------------------------------ channels (M2, contract 0.15.8057)
 
 export const useChannelsFeatures = (enabled = true) => useQuery({ queryKey: ['channels-features'], enabled, queryFn: () => api.get<ChannelFeatures>('/messages/channels/features') });
 

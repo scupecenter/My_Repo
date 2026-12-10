@@ -87,7 +87,7 @@ export function Site() {
   const stage = sp.get('stage');
   // the Warehouse section (D6) shows only to a caller who may view the Warehouse of the site's region
   const dispatch = useSiteDispatch(siteId);
-  // the Meetings section (M11, folded into M3 / migration 2120) shows only while the meetings module is on
+  // the Meetings section (M11, folded into M3 / migration 8059) shows only while the meetings module is on
   const meetOn = useMeetingsFeatures().data?.enabled === true;
   const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', 'lessons', ...(meetOn ? ['meetings'] : []), ...(dispatch.isSuccess ? ['warehouse'] : [])];
   // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
@@ -175,8 +175,6 @@ export function Site() {
           </div>
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
           {section === 'meetings' && <div className="mt-3"><SiteMeetings siteId={siteId} /></div>}
-          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} /></div>}
-          {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} /></div>}
           {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} highlightId={docId} /></div>}
           {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} highlightId={snagId} /></div>}
           {section === 'compare' && <div className="mt-3"><SiteCompare siteId={siteId} /></div>}
