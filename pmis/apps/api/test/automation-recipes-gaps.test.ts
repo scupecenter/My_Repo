@@ -253,7 +253,7 @@ describe('automation recipes: I-1 gaps (8038)', () => {
 
   it('creates a PM draft from a schedule in the runner', async () => {
     const t = await team(app, db, 'procurement', 'procurement', REGION);
-    const rec = await createRec(t, { ...PROC, pr_no: 'PR-AUTO-GAP-PM' });
+    await createRec(t, { ...PROC, pr_no: 'PR-AUTO-GAP-PM' });
     const sched = {
       id: 'auto-gap-pm', name_en: 'Automation gap PM', register_key: 'procurement', site_id: t.site.id,
       data: { ...PROC, pr_no: 'PR-GAP-PM1', pr_date: '2026-02-01' }, every: 1, unit: 'week', next_due: '2026-01-01', active: true,

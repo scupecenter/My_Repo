@@ -99,13 +99,14 @@ describe('automation recipes (4240)', () => {
     // field_changed: a recipe on remark stamps order_status; the change is seen by the same save
     await db.query('BEGIN');
     await beginAs(db, adminId);
+    let changedId: string;
     try {
       const changed = (await db.query(`SELECT automation_recipe_save(NULL::uuid, $1::jsonb, 'test', true) AS j`, [
         JSON.stringify(recipe({ name: 'Stamp on remark', trigger_event: 'field_changed', trigger_field: 'remark', actions: [{ kind: 'set_field', field: 'order_status', value: 'Closed' }] })),
       ])).rows[0].j as J;
       expect(changed.id).toBeTruthy();
       await db.query('COMMIT');
-      var changedId = changed.id as string;
+      changedId = changed.id as string;
     } catch (e) {
       await db.query('ROLLBACK');
       throw e;
