@@ -465,7 +465,7 @@ describe('hybrid mode list', () => {
       // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
       'GET /settings/documents-qc', 'PUT /settings/documents-qc', 'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code',
       'PATCH /list-catalogues/:code', 'POST /list-catalogues/:code/values', 'PATCH /list-catalogues/:code/values/:valueId',
-      'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion',
+      'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',
       // contract 0.12.6 (P8): email code, phone change and its decision
       'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change', 'GET /phone-change-requests',
       'POST /phone-change-requests/:id/decide',
@@ -478,7 +478,7 @@ describe('hybrid mode list', () => {
       'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
       // contract 0.15.245 (0344): pin a saved view as a personal home card
       // contract 0.15.582 (0655): a default saved view per screen
-      'DELETE /me/dashboard-templates/:id', 'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin', 'GET /me/default-views',
+      'DELETE /me/dashboard-templates/:id', 'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin', 'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
       // contract 0.15.620 (0740): personal coloured labels on records
       'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive',
       'POST /labels/:id/assign', 'POST /labels/:id/unassign',
@@ -501,6 +501,8 @@ describe('hybrid mode list', () => {
       // contract 0.15.804: the sparklines of the dashboard (item 10)
       'PUT /settings/historical-waiver', 'GET /dashboard/site-map', 'GET /dashboard/activity-calendar', 'GET /dashboard/sparklines',
       // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
+      'GET /dashboard/alerts-strip',
+      // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy',
       'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge',
@@ -519,7 +521,7 @@ describe('hybrid mode list', () => {
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block',
       'PUT /settings/signin-block', 'GET /settings/signin-block/public',
       // contract 0.15.595: resource capacity planning
-      'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public', 'GET /settings/capacity-plan',
+      'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public', 'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
