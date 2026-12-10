@@ -19,7 +19,7 @@ export function useReceive() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, ReceiptBody>({
     mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-lots'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-lots'] }); void qc.invalidateQueries({ queryKey: ['wh-store-stock'] }); },
   });
 }
 export const useMovements = (status: string, filter?: string) =>
