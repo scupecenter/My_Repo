@@ -7,7 +7,7 @@
 -- scope is MS1 144, MS2 3, MS3 198, and the SITE 360 current-stage query shows 396 sites waiting on gate_closed:G3: 360 task rows of CW Completion (MS3) are
 -- locked by the gate G3 (it waits for the Access - CW and PTW - CW permits approved and valid on the gate date, and the historical load has no permits), although
 -- the TE work of those sites is approved with later dates; Site RFI (MS4) waits on 407 sites for "Task MS3 is not approved yet". And 123 sites have Site
--- Release (MS1) open with no date: every predecessor is approved or N/A, none carries a date (0126 milestones_without_date), so GSDN Workspace has no date to
+-- Release (MS1) open with no date: every predecessor is approved or N/A, none carries a date (0126 milestones_without_date), so Sham PMIS has no date to
 -- give it and PRE-CW (MS2) waits for it on 12 more.
 --
 -- OWNER DECISIONS (2026-11-19):
