@@ -33,7 +33,19 @@ describe('portfolio rollup (N-133)', () => {
     reader = await actor(app, db, { grants: [['dashboard', 'view']] });
     await buildFixture(db, admin.user.id, viewer.user.id);
     // The fixture sites join the one seeded project; T5 is cancelled (it counts nowhere).
-    await db.query(`UPDATE sites SET project_id = (SELECT id FROM projects WHERE code = 'program')`);
+    await db.query(
+      `UPDATE sites SET project_id = (SELECT id FROM projects WHERE code = 'program')
+        WHERE site_code = ANY (ARRAY['DASH-T1','DASH-T2','DASH-T3','DASH-T4','DASH-T5','DASH-T6','DASH-B1','DASH-B2','DASH-B3'])`,
+    );
+    // The rollup shows a project only to its members and System Admins (2640): the fixture actors join the seeded project.
+    await db.query(
+      `INSERT INTO project_members (project_id, user_id, is_default)
+       SELECT p.id, u.uid, u.def FROM projects p
+        CROSS JOIN (VALUES ($1::uuid, true), ($2::uuid, false)) AS u(uid, def)
+       WHERE p.code = 'program'
+       ON CONFLICT (project_id, user_id) DO NOTHING`,
+      [viewer.user.id, admin.user.id],
+    );
     // The hub setting is opened, so the screen and the rollup are on.
     const settings = await admin.api.call('get', '/settings/dashboard/portfolio');
     expect(settings.status).toBe(200);
@@ -51,7 +63,7 @@ describe('portfolio rollup (N-133)', () => {
     expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
     const p = (await db.query(`SELECT code, name_en, name_ar FROM projects WHERE code = 'program'`)).rows;
     expect(p).toEqual([{ code: 'program', name_en: 'Program', name_ar: 'البرنامج' }]);
-    expect((await db.query(`SELECT count(*)::int AS n FROM projects WHERE code = 'program'`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM projects WHERE code = 'PMIS'`)).rows[0].n).toBe(0);
   });
 
   it('rolls every visible site of the project up for an all-regions caller', async () => {
