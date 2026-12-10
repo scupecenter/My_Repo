@@ -40120,8 +40120,8 @@ components:
         source: { type: string, description: '`external_party` (the company of the source record) or a field code of the source register.' }
         link_field: { type: [string, 'null'], description: 'A field of the target register that holds the record id or entity id of the source record; null = match by site only.' }
         site_fallback: { type: boolean, description: 'With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it).' }
-        mode: { type: string, enum: [show, store], description: '0.15.4998. `show` (default): the value is computed on read and never stored. `store`: the value is written into `target_field` of target records still in entry, at the final approval of the source record and when a target in entry is saved with the field empty. A typed value is never overwritten and an approved target is never touched.' }
-        target_field: { type: [string, 'null'], description: '0.15.4998. Required for `store`: an active field of the target register that people can type in (not derived, not auto-numbered), text for a company value or the type of the source field.' }
+        mode: { type: string, enum: [show, store], description: '0.15.4217. `show` (default): the value is computed on read and never stored. `store`: the value is written into `target_field` of target records still in entry, at the final approval of the source record and when a target in entry is saved with the field empty. A typed value is never overwritten and an approved target is never touched.' }
+        target_field: { type: [string, 'null'], description: '0.15.4217. Required for `store`: an active field of the target register that people can type in (not derived, not auto-numbered), text for a company value or the type of the source field.' }
     DeriveRulesInput:
       type: object
       required: [rules]
