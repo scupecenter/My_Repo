@@ -7315,8 +7315,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The OData v4 service document of the BI feed (0.15.5067)
-         * @description 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+         * The OData v4 service document of the BI feed (0.15.9894)
+         * @description 0.15.9894. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
          */
         get: operations["getBiODataServiceDocument"];
         put?: never;
@@ -7355,8 +7355,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One page of a BI OData entity set (0.15.5067)
-         * @description 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+         * One page of a BI OData entity set (0.15.9894)
+         * @description 0.15.9894. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
          */
         get: operations["getBiODataEntitySet"];
         put?: never;
@@ -7375,7 +7375,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The count of a BI OData entity set after $filter (0.15.5067)
+         * The count of a BI OData entity set after $filter (0.15.9894)
          * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
          */
         get: operations["getBiODataCount"];
@@ -9062,12 +9062,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The AI configuration (0.15.5060)
+         * The AI configuration (0.15.9892)
          * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
          */
         get: operations["getAiSettings"];
         /**
-         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
+         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.9892)
          * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
          */
         put: operations["putAiSettings"];
@@ -9087,7 +9087,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
+         * Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
          * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
          */
         put: operations["putAiProviderKey"];
@@ -9106,7 +9106,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The per-use audit of AI calls of one day (admin) (0.15.5060)
+         * The per-use audit of AI calls of one day (admin) (0.15.9892)
          * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
          */
         get: operations["getAiCalls"];
@@ -9128,7 +9128,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draft text for one site (0.15.5060+, citations spec)
+         * Draft text for one site (0.15.9892+, citations spec)
          * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
          */
         post: operations["postAiDraftText"];
@@ -9168,7 +9168,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Summarize the task status of one site (0.15.5060+, citations spec)
+         * Summarize the task status of one site (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
          */
         post: operations["postAiSummarize"];
@@ -9188,7 +9188,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Natural-language site search (0.15.5060+, citations spec)
+         * Natural-language site search (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
          */
         post: operations["postAiSearch"];
@@ -9208,7 +9208,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
+         * Data-quality suggestions for the visible sites (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
          */
         post: operations["postAiDataQuality"];
@@ -9228,7 +9228,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Read one photo of a document with the vision model (0.15.5060+, citations spec)
+         * Read one photo of a document with the vision model (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
          */
         post: operations["postAiDocReading"];
@@ -21941,7 +21941,7 @@ export interface components {
             text: string;
             sources: components["schemas"]["AiSource"][];
         };
-        /** @description 0.15.5060. Setting `ai.config` (migration 1661). */
+        /** @description 0.15.9892. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {
             /** @description access is not off. */
             enabled?: boolean;
