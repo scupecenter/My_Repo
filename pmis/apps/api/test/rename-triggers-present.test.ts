@@ -17,10 +17,19 @@ describe('renamed workflow objects still exist and are enabled', () => {
     expect(r.rows.map((x) => x.tgname)).toEqual([...TRIGGERS].sort());
     for (const x of r.rows) expect(x.tgenabled).toBe('O');
   });
-  it('every function is present, and each trigger function body names its register with the new names only', async () => {
+  it('every function is present, and legacy names occur only in the approved ready-notice message alias', async () => {
     const r = await db.query(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = ANY($1) ORDER BY 1`, [FUNCTIONS]);
     expect(r.rows.map((x) => x.proname)).toEqual([...FUNCTIONS].sort());
-    const old = await db.query(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND (proname ~* 'gecol|hlc' OR pg_get_functiondef(oid) ~* 'gecol|hlc')`);
+    // 9777 keeps this one quoted message key for existing ready-notice configurations.
+    const readyNotify = await db.query<{ body: string }>(`SELECT prosrc AS body
+      FROM pg_proc WHERE oid = 'public.reg_ready_notify_apply(uuid)'::regprocedure`);
+    expect(readyNotify.rows).toHaveLength(1);
+    expect(readyNotify.rows[0]!.body).toContain(`rule ->> 'message_key' IN ('hlc_ready', 'optical_fiber_ready') THEN title := 'Procurement approved: Optical fiber execution data can be entered'`);
+    const old = await db.query(`SELECT proname FROM pg_proc
+      WHERE pronamespace = 'public'::regnamespace AND (proname ~* 'gecol|hlc' OR
+        (CASE WHEN oid = 'public.reg_ready_notify_apply(uuid)'::regprocedure
+          THEN replace(pg_get_functiondef(oid), quote_literal('hlc_ready'), '')
+          ELSE pg_get_functiondef(oid) END) ~* 'gecol|hlc')`);
     expect(old.rows).toEqual([]);
     const trg = await db.query(`SELECT g.tgname FROM pg_trigger g WHERE NOT g.tgisinternal AND pg_get_triggerdef(g.oid) ~* 'gecol|hlc'`);
     expect(trg.rows).toEqual([]);
