@@ -13188,7 +13188,7 @@
     "png": "Picture",
     "png_hint": "Downloads the report as a PNG picture. Needs the PDF engine to be installed.",
     "sched_title": "Schedule this report",
-    "sched_note": "Sends the report to people of the system every day, week or month, with the options chosen above. It runs as you, at the start of the day (Libya time), and every run is in the delivery log. Removing a schedule only hides it.",
+    "sched_note": "Sends the report to people of the system every day, week or month, with the options chosen above. It runs as you, at the start of the day (local time), and every run is in the delivery log. Removing a schedule only hides it.",
     "sched_off": "Scheduled runs are switched off by a System Admin (Settings > Data > Exports, unattended runs). Schedules are saved and start when it is switched on.",
     "sched_name": "Name",
     "sched_cadence": "Repeat",
