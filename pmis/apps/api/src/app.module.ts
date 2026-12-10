@@ -413,7 +413,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
-      EntityKindsController, LinkTypesController, RollupsController,
+      RollupsController,
 
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
@@ -506,7 +506,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
-      EntityKindsService, LinkTypesService, RollupsService,
+      RollupsService,
 
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
