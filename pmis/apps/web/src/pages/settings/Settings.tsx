@@ -358,6 +358,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="module" replace />} />
           <Route path="module" element={<VoipModuleSettings />} />
           <Route path="cdr" element={<VoipCdrSettings />} />
+        </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
           <Route path="mailbox" element={<MailAccountSettings />} />

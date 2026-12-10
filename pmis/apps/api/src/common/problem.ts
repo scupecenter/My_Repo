@@ -29,7 +29,7 @@ export type ErrorCode =
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2210 (M6): the VoIP section and its CDR import switch
-  | 'voip_off' | 'cdr_off';
+  | 'voip_off' | 'cdr_off'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off';
 
