@@ -19,6 +19,7 @@ export const OUTBOUND_EVENT_KINDS = [
   "sla_not_started",
   "sla_missing_attachment",
   "sla_escalation",
+  "call_logged",
   "sla_near_max",
   "sla_exceeded",
   "sla_record_breach",

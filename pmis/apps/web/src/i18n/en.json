@@ -7611,6 +7611,7 @@
     "event_record_status_changed": "Record status changed",
     "event_record_approved": "Record approved",
     "event_record_deleted": "Record deleted (voided)",
+    "event_call_logged": "Call logged (ids only, no number, off unless listed)",
     "event_sla_not_started": "Step not started (SLA)",
     "event_sla_missing_attachment": "Required attachment missing (SLA)",
     "event_sla_escalation": "SLA escalation",
