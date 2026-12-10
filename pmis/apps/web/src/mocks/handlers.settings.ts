@@ -729,6 +729,8 @@ const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOG
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
 const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
+const FU = { window_minutes: 30, version: 1, updated_at: null as string | null };
+const fieldUndoView = () => ({ window_minutes: FU.window_minutes, updated_at: FU.updated_at, updated_by: null, version: FU.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 /** 0.15.731: API tokens (off by default) and the tokens, kept in memory. A token is read-only with an end date; the secret is shown once. */
 const tokCfg: { enabled: boolean; max_days: number; max_per_user: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { enabled: false, max_days: 90, max_per_user: 5, version: 1, updated_at: null, updated_by: null };
@@ -1453,6 +1455,20 @@ export const settingsHandlers = [
     if (DR.default === b.default && JSON.stringify(DR.registers) === JSON.stringify(b.registers ?? {})) return problem(409, 'invalid_transition', 'These values are already set.');
     Object.assign(DR, { default: b.default as 'first' | 'last', registers: (b.registers ?? {}) as Record<string, 'first' | 'last'>, version: DR.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(dupRowsView(), tag(DR.version));
+  }),
+  http.get(`${B}/settings/field-undo`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fieldUndoView(), tag(FU.version)); }),
+  http.put(`${B}/settings/field-undo`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, FU.version); if (p) return p;
+    const b = await body<{ window_minutes?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.window_minutes) || (b.window_minutes as number) < 1 || (b.window_minutes as number) > 1440) errs.push({ path: '/window_minutes', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (FU.window_minutes === b.window_minutes) return problem(409, 'invalid_transition', 'This value is already set.');
+    Object.assign(FU, { window_minutes: b.window_minutes as number, version: FU.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(fieldUndoView(), tag(FU.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.322: the upload policy of the imports (D49 part 3)

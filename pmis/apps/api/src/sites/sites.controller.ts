@@ -50,6 +50,21 @@ export class SitesController {
     return site;
   }
 
+  /** R3-7 step 2: the custom fields of the site changed inside the undo window, with the value before. */
+  @Get(':id/field-changes')
+  fieldChanges(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.sites.fieldChanges(auth, id);
+  }
+
+  /** R3-7 step 2: put the old value of one custom field back through the normal site edit (If-Match = site version). */
+  @Post(':id/fields/:code/undo')
+  @HttpCode(200)
+  async undoField(@Auth() auth: AuthContext, @Param('id') id: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    const site = await this.sites.undoField(auth, id, code, ifMatch);
+    res.setHeader('ETag', etagHeader(site.version as number));
+    return site;
+  }
+
   /**
    * Q225: propose a change to a site field that requires approval (one Change Control draft per field). Contract 0.14.1 (Q473): the same path changes the identity of
    * the site (names, coordinates, and for a System Admin region and cluster); the Site ID never changes. There is no direct edit of the identity (PATCH writes custom values).

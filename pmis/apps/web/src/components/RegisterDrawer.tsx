@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useFieldChanges, useUndoField, useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -21,6 +21,7 @@ import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, 
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
 import { DuplicateNumberNote } from './DuplicateNumberNote';
+                      {undoable(f.code) && <button type="button" className="btn mt-1 px-2 py-1 text-xs" data-testid={`reg-undo-${f.code}`} disabled={undoField.isPending || dirty} title={t('fieldUndo.hint')} onClick={() => record && undoField.mutate({ record, code: f.code }, { onSuccess: (r) => { setData((d) => ({ ...d, [f.code]: r.data[f.code] })); toast(t('fieldUndo.done')); }, onError: (e) => toast(registerErrorMessage(t, e), 'err') })}>{t('fieldUndo.button')}</button>}
 import { ChangeDiff } from './logs/ChangeDiff';
 import { FieldInput, fieldLabel, issueText, showValue, SiteCodeField, SitePicker } from './RegisterFields';
 import { CommentsPanel } from './Comments';
@@ -233,6 +234,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
   const act = (a: string) => !!record?.allowed_actions?.includes(a as never);
   const editable = !record || act('edit');
+  // R3-7: "Undo last change" of one field, from the audit log, inside the window set in Settings; the old value goes back through the normal edit.
+  const fieldChanges = useFieldChanges(key, record?.id ?? null), undoField = useUndoField(key);
+  const undoable = (code: string) => record && editable ? (fieldChanges.data?.items ?? []).find((c) => c.field === code && JSON.stringify(c.new_value ?? null) === JSON.stringify(record.data[code] ?? null)) : undefined;
   // Q115: unsaved input is a server-side draft of this user only (never a save, a submission or an input of a calculation)
   const dr = useDraft(`record.${rawDef.register_key}.${record?.id ?? (copyOf ? `copy.${copyOf.id}` : 'new')}`, { data, record_type: rtype }, dirty, editable);
   // 0042: the form offers only the scopes the caller may enter (the HLC Fiber Team: scope HLC); a read-only view shows the record as it is
