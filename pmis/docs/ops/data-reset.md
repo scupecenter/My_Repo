@@ -478,6 +478,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_attachments | KEEP | Message attachment records: name, type, size, uploader (8056, written only through the message doors). |
+| message_links | KEEP | Links from a message to a site, register or record (8056). |
+| message_versions | KEEP | Earlier versions of an edited message (8056). |
+| message_reads | KEEP | Per-user read marks of a message (8056). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
