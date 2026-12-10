@@ -21,15 +21,13 @@ async function withSystemLogGrant(fn: () => Promise<void>) {
 }
 
 describe('System Log: the side menu entry', () => {
-  it('shows "System Log" in Logs & monitoring, right after the Security log, to a System Admin', async () => {
+  it('shows "System Log" in Admin, to a System Admin', async () => {
     await signIn('pm');
     shell();
-    const group = await screen.findByTestId('nav-group-logs');
+    const group = await screen.findByTestId('nav-group-admin');
     const link = within(group).getByTestId('nav-logs.system');
     expect(link).toHaveTextContent('System Log');
     expect(link).toHaveAttribute('href', '/admin/logs/system');
-    const keys = [...group.querySelectorAll('a[data-testid^="nav-"]')].map((a) => a.getAttribute('data-testid'));
-    expect(keys.indexOf('nav-logs.system')).toBe(keys.indexOf('nav-admin.security_log') + 1);
   }, 30_000);
 
   it('is hidden from a user without the right, and shows with view on admin.system_log (Arabic label)', async () => {
