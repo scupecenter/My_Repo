@@ -136,6 +136,7 @@ describe('Settings: Document Library', () => {
     const dlg = await screen.findByTestId('doc-dialog');
     await u.type(within(dlg).getByTestId('doc-code'), 'TEST_DOC');
     await u.type(within(dlg).getByTestId('doc-name-en'), 'Test document');
+    fireEvent.change(within(dlg).getByTestId('doc-naming-rule'), { target: { value: '{site_code}-{type_code}-{seq}' } });
     // the placement is picked from the existing list (task definitions), not typed
     await u.type(within(dlg).getByTestId('doc-placement-ref-0'), 'F1');
     fireEvent.change(within(dlg).getByTestId('doc-formats'), { target: { value: 'pdf, exe' } });
@@ -146,6 +147,10 @@ describe('Settings: Document Library', () => {
     await u.click(within(dlg).getByTestId('doc-dialog-submit'));
     const created = await screen.findByTestId('lib-row-TEST_DOC');
     expect(created).toHaveTextContent('Draft changes');
+    // B7: the naming rule rides the draft like every other field
+    await u.click(screen.getByTestId('lib-edit-TEST_DOC'));
+    expect(await within(await screen.findByTestId('doc-dialog')).findByTestId('doc-naming-rule')).toHaveValue('{site_code}-{type_code}-{seq}');
+    await u.keyboard('{Escape}');
     expect(created).toHaveTextContent('Not published');
     // publish: choose the scope
     await api.post('/__mock/step-up'); // a fresh re-authentication, as the publish needs

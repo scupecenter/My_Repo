@@ -5151,6 +5151,7 @@
       "rule_help": "Empty = always required. A rule makes the document conditional: it appears only when the rule holds.",
       "formats": "Formats (extensions)",
       "max_size": "Maximum size (MB)",
+      "naming_rule": "Naming rule (file name template: {site_code}, {type_code}, {date}, {seq}, {original})",
       "min_files": "Minimum files",
       "max_files": "Maximum files",
       "unlimited": "unlimited",

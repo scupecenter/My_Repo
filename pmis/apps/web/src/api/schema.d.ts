@@ -30888,6 +30888,11 @@ export interface components {
             form_kind?: components["schemas"]["FormKind"] | null;
             /** @description Deactivate instead of delete. */
             is_active?: boolean;
+            /**
+             * @description 0.15.9615: the file naming template of the type - text with the tokens {site_code}, {type_code}, {date}, {seq}, {original}. Null keeps the default naming.
+             * @maxLength 120
+             */
+            naming_rule?: string | null;
         };
         DocumentType: components["schemas"]["DocumentTypeFields"] & {
             /** Format: uuid */
