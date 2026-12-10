@@ -4,11 +4,12 @@ import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { MessagesService } from './messages.service';
+import { AskService } from '../ask/ask.service';
 
 /** Settings > Messaging (M1, 8056): the open-messaging switch and every option of it. */
 @Controller()
 export class MessagingSettingsController {
-  constructor(private readonly messages: MessagesService) {}
+  constructor(private readonly messages: MessagesService, private readonly ask: AskService) {}
 
   @Get('settings/messaging-features')
   async messagingSettings(@Res({ passthrough: true }) res: Response) {
@@ -111,6 +112,21 @@ export class MessagingSettingsController {
   @Put('settings/connect-external-channels')
   async setConnectExternalSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = (await this.messages.setExternalSettings(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** Settings > Connect > Ask (8080). */
+  @Get('settings/connect-ask')
+  async connectAskSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.ask.settingsState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/connect-ask')
+  async setConnectAskSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.ask.setSettings(auth, ifMatch, body)) as { version?: number };
     if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

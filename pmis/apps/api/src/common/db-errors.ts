@@ -295,6 +295,9 @@ export function mapDbError(e: unknown): ProblemException | null {
         return new ProblemException(403, 'self_beneficiary', { detail: 'You cannot do this to your own account or rights.' });
       }
       // "System Admin only", "no signed-in actor", "delegation covering ... required", "global scope" and so on.
+      if (/you do not have View on this data/.test(msg)) {
+        return new ProblemException(403, 'action_forbidden', { detail: 'You do not have View on this data.' });
+      }
       return new ProblemException(403, 'action_forbidden', { detail: 'You are not allowed to do this.' });
     }
     case '23505': {
@@ -347,6 +350,21 @@ export function mapDbError(e: unknown): ProblemException | null {
       }
       if (/the draft is longer than the character limit/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The draft is longer than the character limit.' });
+      }
+      if (/the daily question limit is reached/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The daily question limit is reached.' });
+      }
+      if (/the question is empty/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The question is empty.' });
+      }
+      if (/the answer is empty/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The answer is empty.' });
+      }
+      if (/an answer needs its sources/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'An answer needs its sources.' });
+      }
+      if (/a citation is a labelled link into the system/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A citation is a labelled link into the system.' });
       }
       if (/the channel is at its guest limit/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The channel is at its guest limit.' });

@@ -1399,6 +1399,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connect/ask/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Ask switch, the caps and the module scope
+         * @description 0.15.9881. Any signed-in user reads it; while `enabled` is false no Ask entry shows and no question is processed.
+         */
+        get: operations["getAskFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question
+         * @description 0.15.9881. Queues the question in a new conversation (`thread_id` missing) or the caller's own one; the engine answers asynchronously through the answer-writer door. Off 403; past the caller's View scope the plain no-access sentence 403; over the daily cap 422; a stranger's thread 403. Audited `ask_question`.
+         */
+        post: operations["askQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Ask conversations
+         * @description 0.15.9881. Per-person and private: only the caller's own conversations, newest activity first.
+         */
+        get: operations["listAskThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The messages of one of my Ask conversations
+         * @description 0.15.9881. Row-security direct (per-person private); a stranger's id is a 404.
+         */
+        get: operations["listAskMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of my Ask conversations
+         * @description 0.15.9881. Deletes the conversation and its messages; a stranger's id is a 404.
+         */
+        delete: operations["dropAskThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share an answer into a Connect thread
+         * @description 0.15.9881. The answer text plus its citations as links, through the ordinary reply door into a thread the caller is in (participant checks, archived/muted refusals and E2E handling included). Needs `enabled` and `allow_share_to_thread` (403 otherwise); a stranger's conversation or a question instead of an answer is a 404.
+         */
+        post: operations["shareAskAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/drafts/features": {
         parameters: {
             query?: never;
@@ -1902,6 +2022,30 @@ export interface paths {
          * @description 0.15.9879. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_external_channels_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectExternalChannelsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Ask settings
+         * @description 0.15.9881. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectAskSettings"];
+        /**
+         * Change the Ask settings
+         * @description 0.15.9881. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_ask_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectAskSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24909,6 +25053,65 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description 0.15.9881. The guarded setting `connect.features.ask` (Settings > Connect > Ask). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectAsk: {
+            enabled?: boolean;
+            daily_questions_per_user?: number;
+            /** @description How long an idle Ask conversation is kept; the jobs tick sweeps older ones, on or off. */
+            conversation_retention_days?: number;
+            allow_share_to_thread?: boolean;
+            /** @description The register modules the assistant may read; the default is every module that owns an active register. */
+            modules_in_scope?: string[];
+        };
+        ConnectAskState: components["schemas"]["ConnectAsk"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9881. One source of an answer: a labelled link into the system, opening the real screen with the asker's own access. An answer without citations is refused by the writer door - numbers without a source row are not stated. */
+        AskCitation: {
+            /** @description An app-internal path (starts with /). */
+            href: string;
+            label: string;
+        };
+        /** @description 0.15.9881. A question or a cited answer in an Ask conversation; per-person and private. */
+        AskMessage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "question" | "answer";
+            body: string;
+            citations: components["schemas"]["AskCitation"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description 0.15.9881. One Ask conversation of mine in the list. */
+        AskThreadSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_message_at: string;
+            message_count: number;
+        };
+        /** @description 0.15.9881. The queued question: the conversation and the question message. */
+        AskQuestionResult: {
+            /** Format: uuid */
+            thread_id: string;
+            /** Format: uuid */
+            message_id: string;
+        };
+        /** @description 0.15.9881. The shared answer: the Connect thread and the message. */
+        AskShareResult: {
+            /** Format: uuid */
+            thread_id: string;
+            /** Format: uuid */
+            message_id: string;
+        };
         /** @description 0.15.9878. My own unsent draft of a thread: personal and private, restored into the composer on open; a send clears it. */
         MessageDraft: {
             body: string;
@@ -38894,6 +39097,158 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getAskFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAsk"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    askQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    thread_id?: string | null;
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The queued question. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskQuestionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAskThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskThreadSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listAskMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskMessage"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    dropAskThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    shareAskAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    message_id: string;
+                    /** Format: uuid */
+                    target_thread_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The shared message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskShareResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDraftFeatures: {
         parameters: {
             query?: never;
@@ -39722,6 +40077,60 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectAskSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAskState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectAskSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectAsk"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAskState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getConnectDraftsSettings: {

@@ -241,7 +241,23 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // cadence is due get their digest mail, then guests whose access lifetime ran out leave their channels. Never throws.
     const external = await this.externalBridgeTick();
     if (external > 0) result.externalDigests = external;
+    // 8080: the Ask retention sweep on every tick; the door reads the setting itself, so an untouched switch costs one
+    // cheap call. Never throws.
+    await this.askRetentionTick();
     return result;
+  }
+
+  /** 8080: one pass of the Ask retention sweep: conversations idle past the setting's days leave (design
+   * docs/spec/connect-ask.md). */
+  private async askRetentionTick(): Promise<void> {
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('ask_retention'));
+        await tx.$executeRaw`SELECT ask_retention_sweep()`;
+      });
+    } catch (e) {
+      this.log.warn(`ask retention sweep failed: ${(e as Error).message}`);
+    }
   }
 
   /** 8078: one pass of the external-channel email bridge: a digest mail per due guest + channel, then the access sweep.

@@ -78,6 +78,10 @@ const drOn = () => draftsFeaturesState().enabled === true;
 const externalFeaturesDefault = { enabled: false, allowed_inviter_roles: ['channel_admin'], guest_session_days: 30, email_bridge: true, digest_frequency: 'hourly', max_guests_per_channel: 50 };
 const externalFeaturesState = () => ({ ...externalFeaturesDefault, ...(O().externalFeatures ?? {}), version: O().externalFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().externalFeaturesUpdated?.at ?? null, updated_by: O().externalFeaturesUpdated ? refBare(O().externalFeaturesUpdated!.by) : null });
 const extOn = () => externalFeaturesState().enabled === true;
+/** 8080 default: Ask is OFF until a System Admin turns it on; while off no Ask entry shows and no question is processed. */
+const askFeaturesDefault = { enabled: false, daily_questions_per_user: 100, conversation_retention_days: 90, allow_share_to_thread: true, modules_in_scope: ['acceptance_tests', 'incidents'] };
+const askFeaturesState = () => ({ ...askFeaturesDefault, ...(O().askFeatures ?? {}), version: O().askFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().askFeaturesUpdated?.at ?? null, updated_by: O().askFeaturesUpdated ? refBare(O().askFeaturesUpdated!.by) : null });
+const askOn = () => askFeaturesState().enabled === true;
 /** 8077: my own draft of the thread, while the door is on; the row's only reader is its author. */
 const draftOf = (t: MockThreadRow, me: string) => (drOn() ? O().messageDrafts[t.id]?.[me] ?? null : null);
 /** A deterministic stand-in for the door's sha256 url_hash on the cards the mock serves: stable per URL. The hide
@@ -766,6 +770,96 @@ export const orgHandlers = [
     O().draftsFeaturesVersion = (O().draftsFeaturesVersion ?? 1) + 1;
     O().draftsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(draftsFeaturesState());
+  }),
+  http.get(`${B}/connect/ask/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, daily_questions_per_user, conversation_retention_days, allow_share_to_thread, modules_in_scope } = askFeaturesState();
+    return HttpResponse.json({ enabled, daily_questions_per_user, conversation_retention_days, allow_share_to_thread, modules_in_scope });
+  }),
+  http.get(`${B}/settings/connect-ask`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(askFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-ask`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().askFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().askFeatures = { ...askFeaturesDefault, ...(O().askFeatures ?? {}), ...(b.value ?? {}) };
+    O().askFeaturesVersion = (O().askFeaturesVersion ?? 1) + 1;
+    O().askFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(askFeaturesState());
+  }),
+  // 8080: queue a question. Mirrors the door: off 403; the daily cap 422; a stranger's conversation 403. (The View-scope
+  // refusal is not modeled in the mock: a test pins a 403 on this endpoint with server.use for the no-access state.)
+  http.post(`${B}/connect/ask/questions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!askOn()) return problem(403, 'action_forbidden', 'Ask is off');
+    const me = meId();
+    const b = (await request.json()) as { thread_id?: string | null; question?: string };
+    const q = (b.question ?? '').trim();
+    if (!q) return bad('/question', 'required', 'The question is empty');
+    const today = now().slice(0, 10);
+    const askedToday = O().askMessages.filter((m) => m.role === 'question' && m.created_at.slice(0, 10) === today && O().askThreads.find((t) => t.id === m.thread_id)?.user_id === me).length;
+    if (askedToday >= (askFeaturesState().daily_questions_per_user ?? 100)) return problem(422, 'validation_failed', 'The daily question limit is reached');
+    let tid = b.thread_id ?? null;
+    if (tid) {
+      const th = O().askThreads.find((t) => t.id === tid);
+      if (!th || th.user_id !== me) return problem(403, 'action_forbidden', 'Ask thread not found');
+    } else {
+      tid = crypto.randomUUID();
+      O().askThreads.push({ id: tid, user_id: me, title: q.slice(0, 80), created_at: now(), last_message_at: now() });
+    }
+    const mid = crypto.randomUUID();
+    O().askMessages.push({ id: mid, thread_id: tid, role: 'question', body: q, citations: [], created_at: now() });
+    const th = O().askThreads.find((t) => t.id === tid)!; th.last_message_at = now(); save();
+    return HttpResponse.json({ thread_id: tid, message_id: mid });
+  }),
+  http.get(`${B}/connect/ask/threads`, () => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    return HttpResponse.json(O().askThreads.filter((t) => t.user_id === me)
+      .sort((x, y) => y.last_message_at.localeCompare(x.last_message_at))
+      .map((t) => ({ id: t.id, title: t.title, created_at: t.created_at, last_message_at: t.last_message_at, message_count: O().askMessages.filter((m) => m.thread_id === t.id).length })));
+  }),
+  http.get(`${B}/connect/ask/threads/:id/messages`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const th = O().askThreads.find((t) => t.id === params.id);
+    if (!th || th.user_id !== me) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json(O().askMessages.filter((m) => m.thread_id === th.id).sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id)));
+  }),
+  http.delete(`${B}/connect/ask/threads/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const th = O().askThreads.find((t) => t.id === params.id);
+    if (!th || th.user_id !== me) return problem(404, 'not_found', 'Not found');
+    O().askThreads = O().askThreads.filter((t) => t.id !== th.id);
+    O().askMessages = O().askMessages.filter((m) => m.thread_id !== th.id); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // 8080: share an answer into a Connect thread (the ordinary reply door does the checks). Off or share-off 403; a
+  // stranger's conversation, a question or a missing answer 404.
+  http.post(`${B}/connect/ask/threads/:id/share`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!askOn()) return problem(403, 'action_forbidden', 'Ask is off');
+    if (askFeaturesState().allow_share_to_thread === false) return problem(403, 'action_forbidden', 'Sharing answers into threads is off');
+    const me = meId();
+    const th = O().askThreads.find((t) => t.id === params.id);
+    if (!th || th.user_id !== me) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { message_id?: string; target_thread_id?: string };
+    const answer = O().askMessages.find((m) => m.id === b.message_id && m.thread_id === th.id && m.role === 'answer');
+    if (!answer) return problem(404, 'not_found', 'Not found');
+    const target = thread(b.target_thread_id as string, me);
+    if (!target) return problem(404, 'not_found', 'Thread not found');
+    if (target.archived) return problem(422, 'archived', 'The channel is archived');
+    const sources = answer.citations.map((c) => `- ${c.label}: ${c.href}`).join('\n');
+    const body = sources ? `${answer.body}\n\n${sources}` : answer.body;
+    const at = now();
+    target.replies.push({ id: crypto.randomUUID(), author: me, body, created_at: at }); target.read[me] = at; save();
+    return HttpResponse.json({ thread_id: target.id, message_id: target.replies[target.replies.length - 1]!.id });
   }),
   // 8077: save (or, an empty body, clear) my draft. Mirrors the door: off 403, a stranger 404, archived/muted read-only
   // (a non-empty body 422; an empty still clears), over the character cap 422.

@@ -258,6 +258,15 @@ export type MessageDraft = S['MessageDraft'];
 export type MessageDraftMark = S['MessageDraftMark'];
 export type ConnectExternalChannels = S['ConnectExternalChannels'];
 export type ConnectExternalChannelsState = S['ConnectExternalChannelsState'];
+
+/** The Ask assistant surface (8080): the guarded setting, a conversation summary, a cited message and the door results. */
+export type ConnectAsk = S['ConnectAsk'];
+export type ConnectAskState = S['ConnectAskState'];
+export type AskCitation = S['AskCitation'];
+export type AskMessage = S['AskMessage'];
+export type AskThreadSummary = S['AskThreadSummary'];
+export type AskQuestionResult = S['AskQuestionResult'];
+export type AskShareResult = S['AskShareResult'];
 export type ExternalChannelGuests = S['ExternalChannelGuests'];
 export type ExternalAcceptResult = S['ExternalAcceptResult'];
 export type ExternalReceiveResult = S['ExternalReceiveResult'];

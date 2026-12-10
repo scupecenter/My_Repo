@@ -477,6 +477,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | message_link_hides | KEEP | A sender's per-link preview removal (8074): kept with its message. |
 | message_drafts | KEEP | An unsent message draft, one per thread per author (8077, personal): kept with its thread; a send clears it, a reset does not. |
 | external_channel_invites | KEEP | An external-channel guest invite (8078): the invited email, who invited, and the accept/revoke state; kept with its channel. The token itself is never stored. |
+| ask_threads | KEEP | An Ask assistant conversation, per person and private (8080): kept with its asker; the retention sweep drops old ones, a reset does not. |
+| ask_messages | KEEP | A question or a cited answer in an Ask conversation (8080): kept with its thread; the retention sweep drops old ones, a reset does not. |
 | connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
 | connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
 | connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |

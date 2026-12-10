@@ -106,6 +106,10 @@ export function initOrg() {
     externalFeatures: undefined as Record<string, unknown> | undefined, externalFeaturesVersion: undefined as number | undefined,
     externalFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     externalInvites: [] as { id: string; channel_id: string; email: string; created_at: string; accepted: boolean; revoked: boolean }[], // 8078
+    askFeatures: undefined as Record<string, unknown> | undefined, askFeaturesVersion: undefined as number | undefined,
+    askFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    askThreads: [] as { id: string; user_id: string; title: string; created_at: string; last_message_at: string }[], // 8080: per-person, private
+    askMessages: [] as { id: string; thread_id: string; role: 'question' | 'answer'; body: string; citations: { href: string; label: string }[]; created_at: string }[], // 8080
     externalGuests: {} as Record<string, { user_id: string; email: string; display_name: string; left: boolean }[]>, // 8078: channel_id -> guests
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };

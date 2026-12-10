@@ -196,3 +196,4 @@ REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON field_form_submissions, intake_forms, intake_submissions FROM sham_app, pmis_app;  -- 0730 / field forms: written only through intake_form_save / intake_form_delete / intake_submission_log / field_form_submit (owner sham_definer); RL-INV-05
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors

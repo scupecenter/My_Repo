@@ -36,6 +36,7 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
+import { AskButton } from './AskPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
 import { PresenceDot } from './PresenceDot';
@@ -314,6 +315,7 @@ function ShellFrame() {
               {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
             </Link>
           )}
+          <AskButton />
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>
