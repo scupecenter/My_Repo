@@ -114,6 +114,7 @@ describe('Integration ops screens', () => {
     const grid = await screen.findByTestId('integration-health-grid');
     expect(grid.textContent).toContain('Finance ERP');
     await screen.findByTestId('health-status-erp-finance');
+    expect(screen.getByTestId('health-erp-finance')).toHaveTextContent('20%');
     expect(screen.queryByTestId('silence-erp-finance')).toBeNull();
     page('/integration/graph');
     const graph = await screen.findByTestId('integration-graph-table');
