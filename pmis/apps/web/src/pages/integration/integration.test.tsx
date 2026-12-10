@@ -2,6 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { IntegrationRoutes } from './IntegrationLayout';
 
@@ -77,6 +80,29 @@ describe('Integration ops screens', () => {
     await screen.findByTestId('toast');
     page('/integration/runs');
     expect(await screen.findByText('Reconciliation', { selector: 'td' })).toBeInTheDocument();
+  });
+
+  it('reconciliation: replays the opaque next cursor unchanged and sends no limit', async () => {
+    await signIn('pm');
+    const cursor = 'opaque+cursor/=with:punctuation';
+    const row = { link_id: 'lnk-1', register_key: 'procurement', record_id: 'r-118', field_code: 'total', created_at: '2026-12-08T21:00:00Z', current: 130, incoming: 131, state: 'open', resolution: null };
+    const requests: { cursor: string | null; limit: string | null }[] = [];
+    server.use(http.get(`${API_BASE}/integration/reconciliation`, ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      const received = q.get('cursor');
+      requests.push({ cursor: received, limit: q.get('limit') });
+      if (received === null) return HttpResponse.json({ items: [{ ...row, id: 'first' }], next_cursor: cursor });
+      if (received === cursor) return HttpResponse.json({ items: [{ ...row, id: 'second' }], next_cursor: null });
+      return HttpResponse.json({}, { status: 422 });
+    }));
+    page('/integration/reconciliation');
+    await screen.findByTestId('recon-first');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByTestId('recon-second');
+    expect(requests).toEqual([{ cursor: null, limit: null }, { cursor, limit: null }]);
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    await screen.findByTestId('recon-first');
   });
 
   it('health: the grid shows the link state and the graph renders the flow', async () => {
