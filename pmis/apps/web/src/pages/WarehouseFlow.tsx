@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useMaterialsFlow } from '@/api/warehouse';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
-const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 3 }).format(n);
+import { fmtNum } from '@/lib/format';
+const fmtAmount = (n: number, lang: string) => fmtNum(n, lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 3 });
 
 /** FINAL-H4: the materials flow per item (BOQ, ordered, received, issued, returned, installed) with the differences. Derived and read only. */
 export function MaterialsFlowTab() {
