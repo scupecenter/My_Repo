@@ -11318,6 +11318,8 @@
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",
     "extra_skip_link_hint": "Shows a hidden \"Skip to content\" link for keyboard users and announces each page change to screen readers.",
+    "extra_health_chip": "Health score chip",
+    "extra_health_chip_hint": "Shows the site's health score and colour as a small chip beside the site name. Hover for the four factors.",
     "extra_peek_keys": "Row keys and row peek",
     "extra_peek_keys_hint": "Adds Enter, X, E, N and Space on a focused row, a small peek card on hover or Space, and / to focus the list search box. J and K stay on.",
     "extra_filter_folders": "View folders and recent filters",
@@ -12808,6 +12810,11 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "health_chip": {
+    "title": "Health",
+    "hint": "Health score {{score}} ({{band}})",
+    "label": "Site health score {{score}}, {{band}}"
   },
   "mailbox": {
     "title": "Mail",

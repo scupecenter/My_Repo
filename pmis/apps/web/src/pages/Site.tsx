@@ -38,6 +38,7 @@ import { siteSignature } from '@/lib/recordMemory';
 import { SiteNewRecord } from '@/components/SiteNewRecord';
 import { SitePhaseTabs } from '@/components/SitePhaseTabs';
 import { DataGapsChip, LocksChip } from '@/components/WorkflowLocks';
+import { HealthChip } from '@/components/HealthChip';
 import { Pipeline } from '@/components/Pipeline';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { DocumentsPanel, ExportMenu, LinkedRecordsPanel } from '@/components/RecordTools';
@@ -146,6 +147,7 @@ export function Site() {
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
+            <HealthChip siteId={s.id} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />

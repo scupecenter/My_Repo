@@ -52,4 +52,12 @@ describe('Settings > Dashboard: site health weights (0.15.591)', () => {
     await u.click(screen.getByTestId('site-health-weights-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('site-health-weights-version')).toHaveTextContent('1'));
   }, 30_000);
+
+  it('follows the dashboard region filter (DB-B2)', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard?region_id=5' });
+    const card = await screen.findByTestId('dash-site-health', {}, { timeout: 8000 });
+    expect(await screen.findByTestId('dash-site-health-row-0')).toHaveTextContent('BNG-007');
+    expect(card).not.toHaveTextContent('TRP-014');
+  }, 30_000);
 });
