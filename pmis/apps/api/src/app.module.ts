@@ -111,6 +111,8 @@ import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
+import { SiteHealthController } from './dashboard/site-health.controller';
+import { SiteHealthService } from './dashboard/site-health.service';
 import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
 import { SchedulesController } from './schedules/schedules.controller';
@@ -410,6 +412,7 @@ GuestAccessController,
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
+      SiteHealthController, // 0.15.4157 (own line)
       TaskChecklistController, // 0.15.887 (own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
@@ -500,6 +503,7 @@ GuestAccessService,
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
+      SiteHealthService, // 0.15.4157 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538

@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.4157 (2026-12-04): site health score (restore #591; migration 4157, mirror `db/sql/4157_site_health_score.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`) and `GET /dashboard/site-health/{site_id}` (`getSiteHealth`), both `dashboard.view` and limited to the caller's dashboard regions: one score 0 to 100 and a colour per site from four factors (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the new setting `dashboard.site_health_weights` (default 40, 20, 25, 15). No new table.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -18137,6 +18138,53 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/site-health-weights:
+    get:
+      tags: [settings]
+      operationId: getSiteHealthWeights
+      summary: The weights of the site health factors (0.15.591)
+      description: '0.15.591. The setting `dashboard.site_health_weights`: how much tasks, documents, snags and delay count (default 40, 20, 25, 15). `version` is 0 until the first save. Needs `dashboard.view`.'
+      responses:
+        '200':
+          description: The weights.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthWeights'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSiteHealthWeights
+      summary: Save the site health weights (reason, If-Match, audited)
+      description: |
+        0.15.591. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each weight is a whole number from 0 to 100 and at least one must be above 0
+        (422 `invalid`, `all_zero`). One audit row `site_health_weights_update` with before and after values and the reason. The score is computed live, so the new weights apply at once.
+      x-db-path: admin_save_site_health_weights
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SiteHealthWeightsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthWeights'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard/snapshot-schedule:
     get:
       tags: [settings]
@@ -25982,6 +26030,48 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/site-health:
+    get:
+      tags: [dashboard]
+      operationId: listSiteHealth
+      summary: Health score and colour per site (0.15.591)
+      description: |
+        0.15.591. One score (0 to 100, higher is better) and a colour per active site, worst first. Four factors: `tasks` (share of SLA clocks inside the limit), `docs` (approved share of mandatory
+        document slots of approved tasks), `snags` (100 minus 30 per open critical, 15 per open major, 5 per other open snag) and `delay` (100 minus 10 per delay-period day in the last 30 days).
+        A factor with no data is left out and its weight shared by the others. The colour uses `dashboard.health_bands`. Needs `dashboard.view`; only sites of the caller's dashboard regions are listed.
+        422 `invalid_enum_value` for an unknown band.
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1}}
+      - {name: band, in: query, schema: {type: string, enum: [green, amber, red]}}
+      - {name: q, in: query, description: 'Site code or name contains.', schema: {type: string, maxLength: 100}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/site-health/{site_id}:
+    get:
+      tags: [dashboard]
+      operationId: getSiteHealth
+      summary: The factors behind one site's health score (0.15.591)
+      description: '0.15.591. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller''s dashboard regions.'
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /dashboard/issues-trend:
     get:
       tags: [dashboard]
@@ -40661,6 +40751,94 @@ components:
               last_month: { type: integer, minimum: 0 }
               streak_months: { type: integer, minimum: 0 }
               best_streak_months: { type: integer, minimum: 0 }
+    SiteHealthWeightsInput:
+      type: object
+      required: [tasks, docs, snags, delay]
+      additionalProperties: false
+      properties:
+        tasks: { type: integer, minimum: 0, maximum: 100 }
+        docs: { type: integer, minimum: 0, maximum: 100 }
+        snags: { type: integer, minimum: 0, maximum: 100 }
+        delay: { type: integer, minimum: 0, maximum: 100 }
+    SiteHealthWeights:
+      description: '0.15.591. The setting dashboard.site_health_weights (default 40, 20, 25, 15).'
+      allOf:
+      - $ref: '#/components/schemas/SiteHealthWeightsInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    SiteHealthBand:
+      type: string
+      enum: [green, amber, red]
+    SiteHealthItem:
+      type: object
+      required: [site_id, site_code, site_name, region_id, score, band, tasks, docs, snags, delay]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        site_name: { type: string }
+        region_id: { type: integer }
+        score: { type: [number, 'null'], description: '0 to 100. Null when no factor has data.' }
+        band: { anyOf: [{ $ref: '#/components/schemas/SiteHealthBand' }, { type: 'null' }] }
+        tasks: { type: [number, 'null'] }
+        docs: { type: [number, 'null'] }
+        snags: { type: number }
+        delay: { type: number }
+    SiteHealthList:
+      type: object
+      required: [bands, weights, total, counts, items]
+      properties:
+        bands:
+          type: object
+          required: [green, amber]
+          properties: { green: { type: integer }, amber: { type: integer } }
+        weights:
+          type: object
+          required: [tasks, docs, snags, delay, version]
+          properties:
+            tasks: { type: integer }
+            docs: { type: integer }
+            snags: { type: integer }
+            delay: { type: integer }
+            version: { type: integer }
+        total: { type: integer }
+        counts:
+          type: object
+          required: [green, amber, red, unscored]
+          properties:
+            green: { type: integer }
+            amber: { type: integer }
+            red: { type: integer }
+            unscored: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/SiteHealthItem' } }
+    SiteHealthDetail:
+      type: object
+      required: [site_id, site_code, site_name, region_id, score, band, bands, factors]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        site_name: { type: string }
+        region_id: { type: integer }
+        score: { type: [number, 'null'] }
+        band: { anyOf: [{ $ref: '#/components/schemas/SiteHealthBand' }, { type: 'null' }] }
+        bands:
+          type: object
+          required: [green, amber]
+          properties: { green: { type: integer }, amber: { type: integer } }
+        factors:
+          type: array
+          items:
+            type: object
+            required: [code, weight, value, count, excluded]
+            properties:
+              code: { type: string, enum: [tasks, docs, snags, delay] }
+              weight: { type: integer }
+              value: { type: [number, 'null'] }
+              count: { type: integer, description: 'Items behind the value: clocks, mandatory slots, open snags, delay periods.' }
+              excluded: { type: boolean }
     IssuesTrend:
       type: object
       required: [available, weeks, items]

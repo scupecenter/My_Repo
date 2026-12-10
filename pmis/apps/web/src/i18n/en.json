@@ -4597,6 +4597,32 @@
       "no_regions": "No site issues or returns in this period.",
       "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today."
     },
+    "siteHealth": {
+      "title": "Site health",
+      "hint": "One score from 0 to 100 and a colour per site, worst first. It combines tasks on time, documents, open snags and delay periods. Click a site for the numbers behind its score.",
+      "filter_hint": "Show only {{band}} sites. Click again to clear.",
+      "unscored": "{{n}} not scored",
+      "unscored_hint": "Sites with no task, document, snag or delay data yet.",
+      "search": "Search site",
+      "empty": "No site matches.",
+      "col_site": "Site",
+      "col_score": "Score",
+      "shown": "Showing {{n}} of {{total}}",
+      "excluded": "no data, weight shared",
+      "weight_count": "weight {{w}}, {{n}} items",
+      "factor": {
+        "tasks": "Tasks",
+        "docs": "Documents",
+        "snags": "Snags",
+        "delay": "Delay"
+      },
+      "factor_hint": {
+        "tasks": "Share of task SLA clocks inside the limit: finished on time plus open tasks not past their due date.",
+        "docs": "Share of mandatory document slots of approved tasks that are approved.",
+        "snags": "100 minus 30 per open critical snag, 15 per open major and 5 per other open snag.",
+        "delay": "100 minus 10 per delay-period day in the last 30 days."
+      }
+    },
     "pst": {
       "title": "Project Status detail",
       "hint": "{{a}} activities, {{n}} items. Open a row to see its items.",
@@ -7402,6 +7428,11 @@
     "note": "The Project Status activities the CW and TE dashboard tabs count, as codes separated by commas (for example A2, A4). The PMO tab always counts every activity. A tab figure is the weighted mean of its activities that could be measured. A change applies from the next read of the dashboard; stored snapshots are not rewritten. Own save, reason and audit row.",
     "cw": "CW tab activities",
     "te": "TE tab activities"
+  },
+  "siteHealthWeights": {
+    "title": "Site health weights",
+    "note": "How much the four factors count in a site's health score. A factor with no data for a site is left out and its weight is shared by the others. The colours use the health index bands above. Own save, reason and audit row; the score is live, so a change applies at once.",
+    "invalid": "Each weight is a whole number from 0 to 100 and at least one must be above 0."
   },
   "siteComplexity": {
     "title": "Site-complexity weighting",
