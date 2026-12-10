@@ -80,6 +80,8 @@ import { SlaController } from './sla/sla.controller';
 import { SlaService } from './sla/sla.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { SamlController } from './auth/saml.controller';
+import { SamlService } from './auth/saml.service';
 import { LogHmacService } from './auth/log-hmac.service';
 import { PasswordService } from './auth/password.service';
 import { CspReportController } from './security/csp-report.controller';
@@ -226,6 +228,12 @@ import { EmailInController } from './security/email-in.controller';
 import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
+import { SsoController as SsoSigninController } from './auth/sso.controller';
+import { SsoSigninService } from './auth/sso-signin.service';
+import { SsoController } from './settings/sso.controller';
+import { SsoService } from './settings/sso.service';
+import { M365SsoController } from './settings/m365-sso.controller';
+import { M365SsoService } from './settings/m365-sso.service';
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
@@ -408,6 +416,8 @@ GuestAccessController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
+      SsoController, SsoSigninController, // 0.15.906 (N-065): SSO sign-in with OpenID Connect (own line)
+      M365SsoController, // 0.15.8910 (GAP2-05): the Entra preset door (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -427,8 +437,9 @@ GuestAccessController,
       OutboundController, // 0.15.475 (own line)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
-      MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      SamlController, // FT-03 (4264: SAML SSO, own line)
+      MarketplaceRequestsController, // 0.15.5073 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -496,6 +507,8 @@ GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
+      SsoService, SsoSigninService, // 0.15.906 (N-065) (own line)
+      M365SsoService, // 0.15.8910 (GAP2-05) (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
@@ -512,8 +525,9 @@ GuestAccessService,
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       InboundService, // 0.15.4084 (own line)
-      MarketplaceRequestsService, // 0.15.5073 (own line)
       ExternalIntegrationsService, // 4296 (own line)
+      SamlService, // FT-03 (4264: SAML SSO, own line)
+      MarketplaceRequestsService, // 0.15.5073 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,

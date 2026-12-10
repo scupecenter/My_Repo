@@ -20,6 +20,7 @@ datasource db {
 enum AuthMethod {
   local
   m365
+  saml
   break_glass
 }
 

@@ -17,7 +17,8 @@ export function MockM365() {
   useEffect(() => {
     // Ask the mock API exactly like the real flow would; follow its redirect to read state + hint.
     const id = params.get('identifier');
-    void fetch(`${API_BASE}/auth/login${id ? `?identifier=${encodeURIComponent(id)}` : ''}`, { credentials: 'include' }).then((r) => {
+    const flow = params.get('flow') === 'sso' ? '/auth/sso/login' : '/auth/login'; // 0.15.906: the same fake IdP page serves the SSO flow
+    void fetch(`${API_BASE}${flow}${id ? `?identifier=${encodeURIComponent(id)}` : ''}`, { credentials: 'include' }).then((r) => {
       const u = new URL(r.url, window.location.origin);
       setState(u.searchParams.get('state') ?? '');
       setHint(u.searchParams.get('login_hint') ?? '');
