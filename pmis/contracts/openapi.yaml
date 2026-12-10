@@ -913,7 +913,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [user_id, role, reason], properties: {user_id: {type: string, format: uuid}, role: {type: string, enum: [viewer, editor], nullable: true}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+            schema: {type: object, required: [user_id, role, reason], properties: {user_id: {type: string, format: uuid}, role: {type: [string, 'null'], enum: [viewer, editor, null]}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
       responses:
         '200':
           description: OK.
