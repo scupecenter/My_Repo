@@ -430,9 +430,9 @@ BEGIN
   IF m.id IS NULL OR NOT public.msg_is_participant(m.thread_id) THEN
     RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF m.author_id <> a THEN RAISE EXCEPTION 'only the author edits a message' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be edited' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be edited' USING ERRCODE = 'check_violation'; END IF;
   IF clock_timestamp() > m.created_at + make_interval(mins => (f ->> 'edit_window_minutes')::int) THEN
-    RAISE EXCEPTION 'the edit window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    RAISE EXCEPTION 'the edit window has closed' USING ERRCODE = 'check_violation'; END IF;
   IF p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND (f ->> 'max_body_length')::int THEN
     RAISE EXCEPTION 'the message text is empty or too long' USING ERRCODE = 'check_violation'; END IF;
   -- no GROUP BY: the aggregate must return one row even when the message has no versions yet (a GROUP BY over an empty set returns none)
@@ -457,7 +457,7 @@ BEGIN
   IF m.author_id <> a THEN RAISE EXCEPTION 'only the author deletes a message' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF m.deleted_at IS NOT NULL THEN RETURN; END IF;
   IF clock_timestamp() > m.created_at + make_interval(mins => (f ->> 'delete_window_minutes')::int) THEN
-    RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'check_violation'; END IF;
   -- no GROUP BY: the aggregate must return one row even when the message has no versions yet
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
   SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id;
@@ -477,7 +477,7 @@ BEGIN
   SELECT * INTO m FROM public.messages WHERE id = p_message;
   IF m.id IS NULL OR NOT public.msg_is_participant(m.thread_id) THEN
     RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be forwarded' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF m.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'a deleted message cannot be forwarded' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.msg_can_start(a, p_to) THEN
     RAISE EXCEPTION 'you cannot message this person' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT t.id INTO tid FROM public.message_threads t
@@ -537,7 +537,7 @@ BEGIN
   SELECT * INTO r FROM public.message_attachments WHERE id = p_attachment;
   IF r.id IS NULL OR r.message_id IS NULL
      OR NOT EXISTS (SELECT 1 FROM public.messages m WHERE m.id = r.message_id AND public.msg_is_participant(m.thread_id)) THEN
-    RAISE EXCEPTION 'message attachment not found' USING ERRCODE = 'no_data_found'; END IF;
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The attachment does not exist or is not visible to you.')); END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_attachment_download', 'message_attachment', r.id::text,
     jsonb_build_object('message_id', r.message_id, 'original_name', r.original_name, 'size_bytes', r.size_bytes, 'sha256', r.sha256), a);
