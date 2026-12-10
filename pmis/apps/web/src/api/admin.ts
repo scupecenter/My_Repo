@@ -38,7 +38,7 @@ export const useAlerts = (cause: string) => useQuery({ queryKey: key('alerts', c
 export const useEligible = (from: string | undefined, q: string, enabled = true, task?: string, site?: string) =>
   useQuery({
     queryKey: key('eligible', from, q, task, site), enabled,
-    queryFn: () => api.get<Page<UserPickerItem>>('/reassignments/eligible-users', { query: task ? { task_id: task, q } : { from_user_id: from, site_id: site, q } }).then((r) => r.items),
+    queryFn: () => api.get<Page<EligibleUserItem>>('/reassignments/eligible-users', { query: task ? { task_id: task, q } : { from_user_id: from, site_id: site, q } }).then((r) => r.items),
   });
 export const usePicker = (q: string) =>
   useQuery({ queryKey: key('picker', q), enabled: q.trim().length >= 2, queryFn: () => api.get<Page<UserPickerItem>>('/users/picker', { query: { q: q.trim() } }).then((r) => r.items) });
