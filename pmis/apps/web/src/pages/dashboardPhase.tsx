@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card, pct } from "./dashboardBits";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 
@@ -12,9 +13,7 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-phase-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-phase-loading" height={217} />
     );
   const p = ops.phase_scope;
   const label = (phase: string | null) => phase ?? t("dash.phase.none");
