@@ -1,4 +1,4 @@
-# Settings > Security > Identity (GAP2-05, migrations 8910, 9202; contract 0.15.9348)
+# Settings > Security > Identity (GAP2-05, migrations 8910, 9202; contract 0.15.9128)
 
 One page for every way people sign in or are provisioned. Panels:
 
