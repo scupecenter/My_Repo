@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterRules, useSetRegisterRules, type RegisterRules, type RuleSpec } from '@/api/registerRules';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { LoadingSkeleton } from '@/components/States';
 
 type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string };
 
@@ -31,7 +32,7 @@ export function RegisterRulesPanel() {
     <div className="card space-y-3 p-4" data-testid="register-rules-panel">
       <h2 className="font-bold">{t('regrules.title')}</h2>
       <p className="text-sm text-mute">{t('regrules.note')}</p>
-      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+      {q.isLoading && <LoadingSkeleton rows={3} />}
       {items.map((r) => (
         <div key={r.register_key} className="space-y-2" data-testid={`regrules-${r.register_key}`}>
           <h3 className="font-semibold">{(ar && r.name_ar) || r.name_en}</h3>
