@@ -128,6 +128,7 @@ type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled:
 const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
   && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice'].includes(x.type) && typeof x.required === 'boolean' && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
+export const ASSIGN_RULES: { id: string; applies_to: string; region_id: number | null; item_key: string | null; level_kind: string | null; user_id: string; user_name: string; enabled: boolean; note: string | null; version: number; removed?: boolean }[] = [];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -3299,6 +3300,31 @@ export const settingsHandlers = [
     return HttpResponse.json({ id: p.id, status: 'dismissed' });
   }),
   // ------------------------------------------------------------------ alert rules (0.15.242, migration 0342): notifications only
+  http.get(`${B}/settings/assignment-rules`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: ASSIGN_RULES.filter((x) => !x.removed) });
+  }),
+  http.post(`${B}/settings/assignment-rules`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    if (!b.user_id) return fields({ path: '/user_id', code: 'invalid' });
+    if (b.applies_to !== 'task' && b.applies_to !== 'record') return fields({ path: '/applies_to', code: 'invalid' });
+    const id = `00000000-0000-4000-8000-${String(900000000000 + ASSIGN_RULES.length + 1)}`;
+    ASSIGN_RULES.push({ id, applies_to: b.applies_to as string, region_id: (b.region_id as number | null) ?? null, item_key: (b.item_key as string | null) ?? null, level_kind: (b.level_kind as string | null) ?? null, user_id: b.user_id as string, user_name: 'Picked user', enabled: b.enabled !== false, note: (b.note as string | null) ?? null, version: 1 });
+    return HttpResponse.json({ id, version: 1 }, { status: 201 });
+  }),
+  http.patch(`${B}/settings/assignment-rules/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const row = ASSIGN_RULES.find((x) => x.id === params.id && !x.removed);
+    if (!row) return problem(404, 'not_found', 'The rule.');
+    const p = ver(request, row.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    if (b.removed === true) row.removed = true;
+    else if (typeof b.enabled === 'boolean') row.enabled = b.enabled;
+    row.version += 1;
+    return HttpResponse.json({ id: row.id, version: row.version });
+  }),
   http.get(`${B}/settings/alert-rules/link-orphans`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ links: [
