@@ -4,6 +4,8 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4259 (2026-12-07): the administrator side of the calendar sync and the read only events overlay (FT-17, migration 4259, mirror `db/sql/4259_calendar_sync_admin.sql`). Additive. `GET/PUT /settings/calendar-sync` (If-Match, reason, audited) and `PUT /settings/calendar-sync/apps/{provider}` (Settings, SLA and time, Calendar; the client secret is encrypted, write only, never returned); `GET /me/calendar-sync` also answers `enabled` and `providers`; `GET /me/calendar-sync/events`. The sync is OFF until an administrator turns it on; the client set in Settings wins over the environment client. New table `calendar_sync_apps` (definer only, RLS forced, no access for the app role; KEEP in the data reset).
+    - 0.15.9156 (2026-12-08): calendar sync hardening (migration 9162). `GET /me/calendar-sync/callback` takes a random, single-use OAuth state that expires after 10 minutes and must come back with the HttpOnly cookie `sham_calstate` set by `POST /me/calendar-sync/auth/{provider}` (same 401 `unauthorized` for unknown, used, expired or wrong-browser states), and answers 429 when one address calls it too often. The Outlook delta and next links are followed only on `graph.microsoft.com` over https. The calendar sync database functions work only for the signed-in owner. Additive. New table `calendar_oauth_states`. No grant, role or permission change.
     - 0.15.4252 (2026-12-05): the caller's own two-way calendar sync with Google and Outlook (FT-17, migration 4252, mirror `db/sql/4252_calendar_sync.sql`). Additive. `GET /me/calendar-sync`, `POST /me/calendar-sync/auth/{provider}`, `GET /me/calendar-sync/callback` (no session; the signed state names the person; rate limited per address, 429), `POST /me/calendar-sync/{id}/sync`, `DELETE /me/calendar-sync/{id}`. Problem codes `unauthorized` and `calendar_not_configured`. Tables `calendar_connections` and `calendar_task_links`. Off until the provider client is set in the server environment. No grant, role or permission change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
@@ -768,6 +770,25 @@ paths:
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/calendar-sync/events:
+    get:
+      tags: [notifications]
+      operationId: listMyCalendarSyncEvents
+      summary: The caller's own provider events (read only overlay)
+      description: 0.15.4259 (FT-17). Only the caller's own upcoming events (the next `pull_days` days), read live from the connected calendars and never stored; events of our own copies are left out. Empty while the sync or the pull switch is off.
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExternalEvent' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /me/calendar-sync/{id}:
     delete:
       tags: [notifications]
@@ -814,6 +835,88 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /settings/calendar-sync:
+    get:
+      tags: [settings]
+      operationId: getCalendarSync
+      summary: Calendar sync with Google and Outlook, the switch and the settings (0.15.4259)
+      description: 0.15.4259 (FT-17). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCalendarSync
+      summary: Change the calendar sync settings (reason, If-Match, audited)
+      description: 0.15.4259 (FT-17). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Nothing is synced while the `disable_export` lock is on.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, poll_minutes, push, pull, pull_days]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+                  poll_minutes: {type: integer, minimum: 5, maximum: 1440}
+                  push: {type: boolean}
+                  pull: {type: boolean}
+                  pull_days: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/calendar-sync/apps/{provider}:
+    put:
+      tags: [settings]
+      operationId: setCalendarSyncApp
+      summary: Save the OAuth client of a provider (reason, audited)
+      description: 0.15.4259 (FT-17). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, outlook]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [client_id, client_secret]
+                additionalProperties: false
+                properties:
+                  client_id: {type: string, minLength: 3, maxLength: 300}
+                  client_secret: {type: string, minLength: 3, maxLength: 500, writeOnly: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalendarSyncState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -29557,6 +29660,36 @@ components:
         last_sync_at: { type: [string, 'null'], format: date-time }
         last_error: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
+    CalendarSyncState:
+      type: object
+      required: [enabled, locked, poll_minutes, push, pull, pull_days, version, apps, redirect_uri]
+      properties:
+        enabled: {type: boolean}
+        locked: {type: boolean, description: 'The disable_export lock is on: nothing is synced.'}
+        poll_minutes: {type: integer}
+        push: {type: boolean}
+        pull: {type: boolean}
+        pull_days: {type: integer}
+        version: {type: integer}
+        redirect_uri: {type: [string, 'null']}
+        apps:
+          type: array
+          items:
+            type: object
+            required: [provider, configured]
+            properties:
+              provider: {type: string, enum: [google, outlook]}
+              configured: {type: boolean}
+              client_id: {type: [string, 'null']}
+    ExternalEvent:
+      type: object
+      required: [id, title, starts_on, ends_on, provider]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        provider: { type: string, enum: [google, outlook] }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
