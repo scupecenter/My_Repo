@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import request from 'supertest';
@@ -8,6 +9,7 @@ import { SmtpError, buildMessage, encodeHeader, smtpSend } from '../src/mail/smt
 import { FakeSmtp } from './fake-smtp';
 import { TEST_CONTEXT_KEY } from './global-setup';
 import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser, startApp } from './helpers';
+import { makeSite } from './wf-helpers';
 
 /**
  * The outbound mail service (owner answer Q167, migration 0055, contract 0.12.3) against a fake SMTP server on the loopback interface. Runs on its own
@@ -36,10 +38,10 @@ afterAll(async () => {
 
 const mail = (): MailService => app.get(MailService);
 const outbox = async (id: string): Promise<Record<string, any>> => (await db.query('SELECT * FROM mail_outbox WHERE id = $1', [id])).rows[0];
-/** Makes a waiting mail due now (the outbox guard lets only pmis_definer change a row). */
+/** Makes a waiting mail due now (the outbox guard lets only sham_definer change a row). */
 async function makeDue(id: string): Promise<void> {
   await db.query('BEGIN');
-  await db.query('SET LOCAL ROLE pmis_definer');
+  await db.query('SET LOCAL ROLE sham_definer');
   await db.query('UPDATE mail_outbox SET next_attempt_at = now() WHERE id = $1', [id]);
   await db.query('COMMIT');
 }
@@ -256,7 +258,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
     expect(await mail().sendToUser('00000000-0000-4000-8000-000000000001', { kind: 'identity.notice', subject: 's', text: 't' })).toBeNull();
   });
 
-  it('pmis_app cannot read, change or empty the outbox directly', async () => {
+  it('sham_app cannot read, change or empty the outbox directly', async () => {
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_P9M });
     await app2.connect();
     try {
@@ -412,5 +414,67 @@ describe('without SMTP the service records what it would have sent', () => {
     expect(t.body.code).toBe('mail_not_configured');
     const st = await api.call('get', '/admin/mail/status');
     expect(st.body).toMatchObject({ enabled: false, state: 'disabled', settings: null });
+  });
+});
+
+describe('the typed record context (0.15.4285, links and relations gap 27)', () => {
+  const enqueue = (source: Record<string, unknown>) => db.query(
+    `SELECT public.mail_enqueue_internal('notice', 'gap27-' || gen_random_uuid()::text || '@example.test', NULL, 's', 'b',
+       'gap27-' || gen_random_uuid()::text, false, $1::jsonb) AS id`, [JSON.stringify(source)]);
+  const ctx = async (id: string) =>
+    (await db.query('SELECT register_key, record_id, task_id FROM mail_outbox WHERE id = $1', [id])).rows[0];
+
+  it('the door promotes the caller source context, drops a bad id and a key without an id', async () => {
+    const taskId = randomUUID(), recordId = randomUUID();
+    const base = await enqueue({ task_id: taskId, register_key: 'issues', record_id: recordId });
+    expect(await ctx(base.rows[0].id)).toMatchObject({ register_key: 'issues', record_id: recordId, task_id: taskId });
+    const bad = await enqueue({ task_id: 'not-a-uuid', record_id: 'also-not', register_key: 'issues' });
+    expect(await ctx(bad.rows[0].id)).toMatchObject({ register_key: null, record_id: null, task_id: null });
+    const keyless = await enqueue({ register_key: 'issues' });
+    expect(await ctx(keyless.rows[0].id)).toMatchObject({ register_key: null, record_id: null });
+  });
+
+  it('a task notification mail carries the task id', async () => {
+    await setSetting('mail.notification_kinds', ['task_assigned']);
+    const u = await makeUser(db);
+    const tid = randomUUID();
+    const n = await db.query(
+      `INSERT INTO notifications (user_id, channel, kind, title, body, link, task_id) VALUES ($1, 'in_app', 'task_assigned', 't', 'b', '/x', $2) RETURNING id`,
+      [u.id, tid]);
+    const row = (await db.query('SELECT register_key, record_id, task_id FROM mail_outbox WHERE dedup_key = $1', [`notification:${n.rows[0].id}`])).rows[0];
+    expect(row).toMatchObject({ register_key: null, record_id: null, task_id: tid });
+  });
+
+  it('a record event mail carries the register key and the record id', async () => {
+    await setSetting('integrations.outbound_enabled', true);
+    const u = await makeUser(db);
+    const site = await makeSite(db, 7, { prefix: 'GAP27' });
+    const dest = await db.query(
+      `INSERT INTO outbound_destinations (id, kind, label, target, events, registers, active, created_by)
+       VALUES (gen_random_uuid(), 'email', 'gap27 mail', 'gap27@example.test', $1, $2, true, $3) RETURNING id`,
+      [['record_created'], ['issues'], u.id]);
+    const rec = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, updated_at)
+       VALUES (gen_random_uuid(), 'issues', $1, 7, false, true, 'entry', 1, 3, 0, $2, now()) RETURNING id`, [site.id, u.id]);
+    const row = (await db.query(
+      `SELECT register_key, record_id, task_id FROM mail_outbox WHERE kind = 'outbound.event' ORDER BY created_at DESC LIMIT 1`)).rows[0];
+    expect(row).toMatchObject({ register_key: 'issues', record_id: rec.rows[0].id, task_id: null });
+    await db.query('DELETE FROM outbound_deliveries WHERE destination_id = $1', [dest.rows[0].id]);
+    await db.query('DELETE FROM outbound_destinations WHERE id = $1', [dest.rows[0].id]);
+    await setSetting('integrations.outbound_enabled', false);
+  });
+
+  it('the admin outbox filters by the context and rejects a bad task id', async () => {
+    const { api } = await adminApi(app, db);
+    const taskId = randomUUID(), recordId = randomUUID();
+    await enqueue({ task_id: taskId, register_key: 'issues', record_id: recordId });
+    const byTask = await api.call('get', `/admin/mail/outbox?task_id=${taskId}`);
+    expect(byTask.body.items).toHaveLength(1);
+    expect(byTask.body.items[0]).toMatchObject({ task_id: taskId, register_key: 'issues', record_id: recordId });
+    const byRecord = await api.call('get', `/admin/mail/outbox?register_key=issues&record_id=${recordId}`);
+    expect(byRecord.body.items).toHaveLength(1);
+    expect(byRecord.body.items[0].task_id).toBe(taskId);
+    const bad = await api.call('get', '/admin/mail/outbox?task_id=nope');
+    expect(bad.status).toBe(422);
   });
 });
