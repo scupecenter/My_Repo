@@ -601,3 +601,21 @@ describe('holiday import needs a reason', () => {
     expect(screen.getByTestId('toast')).toHaveTextContent('imported');
   });
 });
+
+describe('audit log live months (9184)', () => {
+  it('shows 12 months by default, refuses below 12, and the audit log still reads as never deleted', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    settings('security/retention');
+    expect(await screen.findByTestId('ret-audit-months')).toHaveValue(12);
+    expect(screen.getByTestId('ret-audit')).toHaveTextContent('10');
+    await u.clear(screen.getByTestId('ret-audit-months')); await u.type(screen.getByTestId('ret-audit-months'), '11');
+    expect(screen.getByTestId('ret-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('ret-audit-months')); await u.type(screen.getByTestId('ret-audit-months'), '24');
+    expect(screen.getByTestId('ret-save')).toBeEnabled();
+    await u.click(screen.getByTestId('ret-save'));
+    await reasonAndSave(u, 'ret-dialog');
+    await waitFor(() => expect(screen.queryByTestId('ret-dialog')).toBeNull());
+    expect((await api.get<{ audit_log_months: number }>('/settings/log-retention')).audit_log_months).toBe(24);
+  });
+});

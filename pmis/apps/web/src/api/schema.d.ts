@@ -32422,10 +32422,15 @@ export interface components {
             /** @default 730 */
             security_log_days: number;
             /**
-             * @description Fixed at 10 years; the Audit Log is never purged and this is not settable.
+             * @description Fixed at 10 years: the Audit Log (live table plus archive) is never deleted and this is not settable.
              * @constant
              */
             readonly audit_log_years: 10;
+            /**
+             * @description Months the Audit Log stays in the live table. Older rows move to the archive table, never deleted.
+             * @default 12
+             */
+            audit_log_months?: number;
             version: number;
             /** Format: date-time */
             updated_at?: string;
@@ -32435,6 +32440,8 @@ export interface components {
             reason: components["schemas"]["Reason"];
             system_log_days: number;
             security_log_days: number;
+            /** @description Optional. Shortening it needs a recent step-up. */
+            audit_log_months?: number;
         };
         /** @enum {string} */
         SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";

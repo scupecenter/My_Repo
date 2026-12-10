@@ -550,3 +550,67 @@ describe('performance of the field-change trigger', () => {
 });
 
 void PASSWORD;
+
+/** Migration 9184: the Audit Log keeps a live window; older rows move to an archive table (never deleted) and the chain still verifies. Last in the file: it archives rows. */
+describe('audit log archive (9184)', () => {
+  it('the setting defaults to 12 months, is bounded 12 to 120, and shortening needs a step-up', async () => {
+    const { api } = await adminApi(app, db);
+    const cur = await api.call('get', '/settings/log-retention');
+    expect(cur.body.audit_log_months).toBe(12);
+    expect(cur.body.audit_log_years).toBe(10);
+    const put = async (m: number) => api.call('put', '/settings/log-retention', { reason: 'archive window', system_log_days: cur.body.system_log_days, security_log_days: cur.body.security_log_days, audit_log_months: m }, { 'If-Match': String((await api.call('get', '/settings/log-retention')).headers.etag) });
+    expect((await put(11)).status).toBe(422);
+    expect((await put(121)).status).toBe(422);
+    const raised = await put(24);
+    expect(raised.status).toBe(200);
+    expect(raised.body.audit_log_months).toBe(24);
+    expect((await lastAudit('log_audit_retention_set')).after.months).toBe(24);
+    expect((await put(12)).status).toBe(403); // shortening: step-up required, none done
+    await db.query(`UPDATE settings SET value = '{"months": 12}'::jsonb WHERE key = 'logs.audit_retention'`);
+  });
+
+  it('moves rows to audit_log_archive, keeps the chain whole and verifiable, and nobody else can delete', async () => {
+    const { api } = await adminApi(app, db);
+    const live = (await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n as number;
+    expect(live).toBeGreaterThan(0);
+    const keepSeq = (await db.query(`SELECT count(*)::int AS n FROM audit_log_chain`)).rows[0].n as number;
+    // the scheduled entry with the real window (12 months) moves nothing: every row here is young
+    expect((await app.get(JobRunsService).archiveAuditLog())).toBe(0);
+    // the door itself: a plain session (no signed job context) is refused
+    await expect(db.query('SELECT log_archive_audit_log()')).rejects.toThrow(/runs from the job only/);
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n).toBe(live);
+    // the helper (pmis_definer only) with a cut-off after every row: all rows move
+    const moved = Number((await db.query(`SELECT log_archive_audit_log_before(now() + interval '1 minute') AS n`)).rows[0].n);
+    expect(moved).toBe(live);
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n).toBe(0);
+    const arch = (await db.query('SELECT count(*)::int AS n, count(archived_at)::int AS a FROM audit_log_archive')).rows[0];
+    expect(arch).toEqual({ n: live, a: live });
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_log_chain')).rows[0].n).toBe(keepSeq);
+    expect((await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through).toBeGreaterThan(0);
+    // a second run moves nothing; new rows land in the live table and the chain verifies from the anchor
+    expect(Number((await db.query(`SELECT log_archive_audit_log_before(now() + interval '1 minute') AS n`)).rows[0].n)).toBe(0);
+    await api.call('post', '/departments', { code: `a${uid()}`.slice(0, 30), name_en: 'Archive probe', reason: 'archive test' });
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n).toBeGreaterThan(0);
+    const ok = await api.call('get', '/audit-log/integrity');
+    expect(ok.body.status).toBe('ok');
+    // the guard: no delete and no update, on either side, outside the job
+    await expect(db.query('DELETE FROM audit_log')).rejects.toThrow(/append-only/);
+    await expect(db.query('DELETE FROM audit_log_archive')).rejects.toThrow(/append-only/);
+    await expect(db.query(`UPDATE audit_log_archive SET action = 'x'`)).rejects.toThrow(/append-only/);
+    await expect(db.query('TRUNCATE audit_log_archive')).rejects.toThrow(/append-only/);
+  });
+
+  it('pmis_app holds no privilege on the archive, row-level security is on, and the helper is not callable by it', async () => {
+    for (const t of ['audit_log_archive', 'audit_field_changes_archive']) {
+      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES']) {
+        const r = await db.query(`SELECT has_table_privilege('pmis_app', $1, $2) AS ok`, [`public.${t}`, p]);
+        expect(r.rows[0].ok, `${t} ${p}`).toBe(false);
+      }
+      expect((await db.query(`SELECT relrowsecurity FROM pg_class WHERE oid = $1::regclass`, [`public.${t}`])).rows[0].relrowsecurity).toBe(true);
+    }
+    expect((await db.query(`SELECT has_function_privilege('pmis_app', 'log_archive_audit_log_before(timestamptz)', 'EXECUTE') AS ok`)).rows[0].ok).toBe(false);
+    expect((await db.query(`SELECT has_function_privilege('pmis_app', 'log_archive_audit_log()', 'EXECUTE') AS ok`)).rows[0].ok).toBe(true);
+    const { api } = await adminApi(app, db);
+    expect((await api.call('get', '/audit-log/integrity')).status).toBe(200);
+  });
+});

@@ -2169,7 +2169,9 @@
     "security": "Security log (days)",
     "audit": "Audit log",
     "audit_fixed": "{{years}} years",
-    "audit_note": "Fixed. Never purged.",
+    "audit_note": "Fixed. Live table plus archive, never deleted.",
+    "audit_months": "Audit log, live months",
+    "audit_months_note": "Minimum {{min}} months. Older rows move to the archive, they are never deleted.",
     "minimum": "Minimum {{min}} days",
     "warning": "Reducing a value needs step-up and raises a mandatory alert to the System Admins.",
     "saved_reduced": "Saved. The mandatory alert was raised."

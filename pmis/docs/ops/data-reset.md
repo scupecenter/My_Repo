@@ -497,9 +497,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
-| audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
+| audit_log | KEEP | Audit Log, live window (default 12 months, then moved to audit_log_archive), 10 years in all, never deleted. Grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
+| audit_log_archive | KEEP | Audit Log rows older than the live window (default 12 months, migration 9184), moved here by the daily job, never deleted. |
+| audit_field_changes_archive | KEEP | The field-level rows of the archived Audit Log rows. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |
 | security_log_chain | KEEP | Its hash chain. |
 | log_chain_heads | KEEP | Heads of both chains (they move forward). |
