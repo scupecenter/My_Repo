@@ -7,7 +7,8 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { problems } from '../common/problem';
-import { emptyFlow, FACTORS, MEASURES, scoreOf, type CustomFactor, type Flow, type ManualAdjustment, type PerfRow, type ScoreConfig, type Weights } from './company-score.engine';
+import { FACTORS, MEASURES, type CustomFactor, type Flow, type ManualAdjustment, type PerfRow, type ScoreConfig, type Weights } from './company-score.engine';
+import { aggregateTasks, flowsOf, rankedRows, scoreRows } from './company-score.core';
 import { monthStart, withTrend, type HistoryRow } from './company-score.history';
 import { ContractorPerformanceService } from './contractor-performance.service';
 
@@ -63,8 +64,6 @@ export class CompanyScoreService {
 
   /** The flow of every company (or one) from the records the caller may read: SLA tasks, access permits, assignment dates, PO value and the penalty rate. */
   private async flows(party: string | null, cfg: ScoreConfig, thresholds: unknown): Promise<Map<string, Flow>> {
-    const out = new Map<string, Flow>();
-    const get = (id: string) => out.get(id) ?? (out.set(id, emptyFlow()), out.get(id)!);
     const tasks = await this.db.tx.$queryRaw<{ id: string; site_id: string; party_id: string; start: string | null; late: number }[]>(Prisma.sql`
       SELECT t.id::text AS id, t.site_id::text AS site_id, t.external_party_id::text AS party_id, t.actual_start::text AS start,
              CASE WHEN t.sla_end_date IS NOT NULL THEN greatest(0, t.sla_end_date - coalesce(t.due_date, t.sla_target_date))
@@ -78,52 +77,14 @@ export class CompanyScoreService {
     const assigned = await this.db.tx.$queryRaw<{ task_id: string; assigned_at: Date }[]>(Prisma.sql`SELECT task_id::text AS task_id, assigned_at FROM company_score_assign_dates()`);
     const accessBy = new Map(access.map((a) => [a.site_id, a.d]));
     const assignedBy = new Map(assigned.map((a) => [a.task_id, a.assigned_at]));
-    const day = (d: string | Date) => Math.floor(new Date(d).getTime() / 86400000);
-    const perSite = new Map<string, { party: string; start: number | null; assigned: number | null }>();
-    for (const t of tasks) {
-      const f = get(t.party_id);
-      f.tasks += 1;
-      if (t.late > 0) { f.late_tasks += 1; f.late_days += t.late; }
-      const k = `${t.party_id}|${t.site_id}`;
-      const cur = perSite.get(k) ?? { party: t.party_id, start: null, assigned: null };
-      if (t.start) { const s = day(t.start); cur.start = cur.start === null || s < cur.start ? s : cur.start; }
-      const as = assignedBy.get(t.id);
-      if (as) { const a = day(as); cur.assigned = cur.assigned === null || a < cur.assigned ? a : cur.assigned; }
-      perSite.set(k, cur);
-    }
-    const today = day(new Date());
-    const toStart = new Map<string, number[]>();
-    const toAccess = new Map<string, number[]>();
-    for (const [k, v] of perSite) {
-      const acc = accessBy.get(k.split('|')[1]!);
-      if (!acc) continue; // no access date: this site says nothing about the company
-      const a = day(acc);
-      const f = get(v.party);
-      f.sites += 1;
-      const wait = v.start === null ? today - a : Math.max(0, v.start - a);
-      if (wait <= cfg.grace_days) f.started_in_time += 1;
-      if (v.start !== null) toStart.set(v.party, [...(toStart.get(v.party) ?? []), wait]);
-      if (v.assigned !== null) toAccess.set(v.party, [...(toAccess.get(v.party) ?? []), Math.max(0, a - v.assigned)]);
-    }
-    const avg = (xs: number[] | undefined) => (xs?.length ? Math.round((xs.reduce((p, c) => p + c, 0) / xs.length) * 10) / 10 : null);
-    for (const [id, f] of out) { f.avg_days_access_to_start = avg(toStart.get(id)); f.avg_days_assigned_to_access = avg(toAccess.get(id)); }
     // PO value of the orders (column added by K2b) and the daily penalty rate (setting of the SLA penalty), when they exist
+    let po: { party_id: string; v: string }[] = [];
     const col = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'procurement_records' AND column_name = 'po_value'`);
     if (col[0]!.n > 0) {
-      const po = await this.db.tx.$queryRaw<{ party_id: string; v: string }[]>(Prisma.sql`
+      po = await this.db.tx.$queryRaw<{ party_id: string; v: string }[]>(Prisma.sql`
         SELECT external_party_id::text AS party_id, sum(po_value)::text AS v FROM procurement_records WHERE external_party_id IS NOT NULL AND po_value IS NOT NULL GROUP BY external_party_id`);
-      for (const r of po) if (out.has(r.party_id)) out.get(r.party_id)!.po_value = Number(r.v);
     }
-    const pen = (thresholds as { penalty?: { rate_per_day?: number; currency?: string; overrides?: Record<string, number | { rate_per_day?: number }> } } | null)?.penalty;
-    if (pen && typeof pen.rate_per_day === 'number') {
-      for (const [id, f] of out) {
-        const o = pen.overrides?.[id];
-        const rate = typeof o === 'number' ? o : o && typeof o.rate_per_day === 'number' ? o.rate_per_day : pen.rate_per_day;
-        f.rate_per_day = rate;
-        f.currency = pen.currency ?? null;
-      }
-    }
-    return out;
+    return flowsOf(aggregateTasks(tasks, accessBy, assignedBy), po, cfg, thresholds);
   }
 
   private async scores(party: string | null) {
@@ -135,9 +96,7 @@ export class CompanyScoreService {
     const cu = await this.db.tx.$queryRaw<{ j: { factors: CustomFactor[] } }[]>(Prisma.sql`SELECT company_score_custom_json() AS j`);
     const custom = cu[0]!.j.factors;
     const flows = await this.flows(party, cfg, rep.thresholds);
-    const rows = (rep.items as unknown as PerfRow[]).filter((r) => !party || r.party_id === party);
-    const items = rows.map((r) => scoreOf(r, flows.get(r.party_id) ?? emptyFlow(), cfg, adjustments.find((a) => a.party_id === r.party_id) ?? null, custom));
-    return { cfg, items };
+    return { cfg, items: scoreRows(rep.items as unknown as PerfRow[], flows, cfg, adjustments, custom, party) };
   }
 
   /** K7: freeze the score of every active company as the month `period` (YYYY-MM). Needs the settings edit right for all regions, a reason; a month already frozen for a company is skipped. */
@@ -152,9 +111,7 @@ export class CompanyScoreService {
   /** The rows to freeze now: every active company, best first, with its rank. */
   private async frozenRows() {
     const { items } = await this.scores(null);
-    items.sort((x, y) => (y.total ?? -1) - (x.total ?? -1) || x.name.localeCompare(y.name));
-    const ranked = items.filter((i) => i.total !== null).length;
-    return items.map((i, n) => ({ party_id: i.party_id, total: i.total, base: i.base, rank: i.total === null ? null : n + 1, rank_of: ranked, factors: i.factors, adjustment: i.adjustment }));
+    return rankedRows(items);
   }
 
   /** K7: the frozen months of one company, newest first, each with its change against the month before. */
