@@ -4,6 +4,7 @@ import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { applyContext, jobContext } from './context';
+import { gated } from '../jobs/job-gate';
 
 export const ALERT_EVERY_MS = 5 * 60_000;
 /** 0240: the backup check runs every 6 hours (it raises at most one alert a calendar day). */
@@ -23,23 +24,23 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const a = setInterval(() => void this.evaluateAlerts(), ALERT_EVERY_MS);
-    const p = setInterval(() => void this.purge(), PURGE_EVERY_MS);
-    const w = setInterval(() => void this.expireHistoricalWaiver(), ALERT_EVERY_MS);
+    const a = setInterval(() => void gated(this.db, 'security_alerts', () => this.evaluateAlerts()), ALERT_EVERY_MS);
+    const p = setInterval(() => void gated(this.db, 'log_purge', () => this.purge()), PURGE_EVERY_MS);
+    const w = setInterval(() => void gated(this.db, 'historical_waiver_expire', () => this.expireHistoricalWaiver()), ALERT_EVERY_MS);
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
-    const dp = setInterval(() => void this.dailyPlanTick(), ALERT_EVERY_MS);
+    const dp = setInterval(() => void gated(this.db, 'daily_plan', () => this.dailyPlanTick()), ALERT_EVERY_MS);
     // 0240: the backup check (alert `backup_missing`, one alert a day; the dedup key makes every run after the first of the day a no-op)
-    const bk = setInterval(() => void this.backupMissingCheck(), BACKUP_CHECK_EVERY_MS);
+    const bk = setInterval(() => void gated(this.db, 'backup_check', () => this.backupMissingCheck()), BACKUP_CHECK_EVERY_MS);
     bk.unref();
     this.timers.push(bk);
-    setTimeout(() => void this.backupMissingCheck(), 120_000).unref();
+    setTimeout(() => void gated(this.db, 'backup_check', () => this.backupMissingCheck()), 120_000).unref();
     dp.unref();
     this.timers.push(dp);
     a.unref();
     p.unref();
     w.unref();
     this.timers.push(a, p, w);
-    setTimeout(() => void this.purge(), 60_000).unref();
+    setTimeout(() => void gated(this.db, 'log_purge', () => this.purge()), 60_000).unref();
   }
 
   onModuleDestroy(): void {
@@ -121,9 +122,8 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   purge(): Promise<number | null> {
     return this.run('log_purge', async (tx) => {
       // migration 0055: the mail outbox (sent, given up, logged and suppressed mails older than mail.retention_days) goes with the logs
-      // migration 1844: the audit log's expired prefix archives and purges with the logs (logs.retention.audit_log_days, floor 365)
-      const r = await tx.$queryRaw<{ a: bigint; b: bigint; c: bigint; d: bigint }[]>`SELECT log_purge_system_log() AS a, log_purge_security_log() AS b, mail_purge() AS c, log_purge_audit_log() AS d`;
-      return Number(r[0]?.a ?? 0) + Number(r[0]?.b ?? 0) + Number(r[0]?.c ?? 0) + Number(r[0]?.d ?? 0);
+      const r = await tx.$queryRaw<{ a: bigint; b: bigint; c: bigint }[]>`SELECT log_purge_system_log() AS a, log_purge_security_log() AS b, mail_purge() AS c`;
+      return Number(r[0]?.a ?? 0) + Number(r[0]?.b ?? 0) + Number(r[0]?.c ?? 0);
     });
   }
 }
