@@ -19,6 +19,7 @@ import { TasksBoard } from '@/components/TasksBoard';
 import { SavedViews } from '@/components/SavedViews';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { useFormatRules, type FormatApi } from '@/components/useFormatRules';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { ExportMenu } from '@/components/RecordTools';
@@ -55,7 +56,7 @@ const SLA_TONE: Record<string, string> = { red: 'bg-lateInk', amber: 'bg-waitInk
 const slaOf = (x: TaskSummary): string => (x.sla?.colour && SLA_KEYS.includes(x.sla.colour as (typeof SLA_KEYS)[number]) ? x.sla.colour : 'none');
 const BUCKETS = [['late', AlertTriangle], ['do_now', Pencil], ['waiting', Clock], ['pool', HandMetal]] as const;
 
-function Row({ task, n, tbl, onOpen, checked, onCheck }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; checked: boolean; onCheck: () => void }) {
+function Row({ task, n, tbl, onOpen, checked, onCheck, fmt }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; checked: boolean; onCheck: () => void; fmt: FormatApi<TaskSummary> }) {
   const { t, i18n } = useTranslation();
   const name = i18n.language === 'ar' && task.name_ar ? task.name_ar : task.name_en;
   const claimed = task.ball_in_court?.claimed_by;
@@ -70,10 +71,11 @@ function Row({ task, n, tbl, onOpen, checked, onCheck }: { task: TaskSummary; n:
       default: return <span className="flex flex-wrap items-center gap-1"><BallSince task={task} /><StaleBadge task={task} /></span>;
     }
   };
+  const rf = fmt.rowRule(task);
   return (
-    <div role="listitem" data-testid={`task-card-${task.id}`} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid cursor-pointer items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
-      style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a,input,label')) onOpen(task.id); }}>
-      {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); return <div key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{cell(c.id)}</div>; })}
+    <div role="listitem" data-fmt-row={rf?.tone} title={rf ? fmt.text(rf, t) : undefined} data-testid={`task-card-${task.id}`} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid cursor-pointer items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
+      style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false), ...fmt.style(rf, false) }} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a,input,label')) onOpen(task.id); }}>
+      {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); const cf = c.id === 'rowno' ? undefined : fmt.cellRule(task, c.id); return <div key={c.id} data-col={c.id} data-fmt={cf?.tone} title={cf ? fmt.text(cf, t) : undefined} className={`min-w-0 px-2 ${p.className}`} style={{ ...p.style, ...fmt.style(cf, true) }}>{cell(c.id)}</div>; })}
     </div>
   );
 }
@@ -109,13 +111,18 @@ export function MyWork() {
   const active = !!(q.trim() || adv);
   const tbl = useTablePrefs('my-work', DEFS);
   const label = (id: string) => t(LABEL[id] ?? id);
+  // R3-40: the person's conditional formatting rules of this table (display only; none unless the person adds one)
+  const fmt = useFormatRules<TaskSummary>(tbl, DEFS.filter((d) => d.id !== 'rowno').map((d) => ({ id: d.id, label: label(d.id), kind: d.id === 'since' ? 'date' : 'text' })), (x, c) => {
+    const v = c === 'site' ? x.site_code : c === 'task' ? ((i18n.language === 'ar' && x.name_ar) || x.name_en) : c === 'sla' ? x.sla?.colour : c === 'ball' ? (x.ball_in_court?.claimed_by?.display_name ?? x.ball_in_court?.holders?.[0]?.label) : c === 'since' ? x.ball_in_court?.since : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const clearAll = () => setParams({ q: '', adv: '' });
   const myViews: ViewOption[] = [
     { id: 'list', label: t('board.list'), hint: t('view.mywork_list_hint'), icon: <List size={14} />, testid: 'my-work-layout-list' },
     { id: 'board', label: t('board.board'), hint: t('view.mywork_board_hint'), icon: <Columns3 size={14} />, testid: 'my-work-layout-board' },
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
-  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
+  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} formatCols={fmt.formatCols} grouped />;
   const everyTask = [late, doNow, waiting, pool].flatMap((x) => x.data?.items ?? []);
   const pickedTasks = everyTask.filter((x) => pick.has(x.id));
   let n = 0;
@@ -170,7 +177,7 @@ export function MyWork() {
                   <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><input type="checkbox" aria-label={t('mywork_bulk.select_group', { group: t(`myWork.${id}`) })} data-testid={`mywork-select-${id}`} checked={items.length > 0 && items.every((x) => pick.has(x.id))} onChange={() => setPick((c) => { const x = new Set(c); const all = items.every((y) => x.has(y.id)); for (const y of items) { if (all) x.delete(y.id); else x.add(y.id); } return x; })} /><Icon size={16} />{t(`myWork.${id}`)}
                     <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
-                  {items.length ? <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} checked={pick.has(x.id)} onCheck={() => flip(x.id)} />)}</div> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                  {items.length ? <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} checked={pick.has(x.id)} onCheck={() => flip(x.id)} fmt={fmt} />)}</div> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
                 </section>
               </Fragment>
             );

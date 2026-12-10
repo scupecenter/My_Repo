@@ -18,6 +18,7 @@ import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { ExportMenu } from '@/components/RecordTools';
 import { TemplateExportMenu } from '@/components/TemplateExportMenu';
+import { useFormatRules } from '@/components/useFormatRules';
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { useRememberedView } from '@/lib/viewPreference';
 import { SavedViews } from '@/components/SavedViews';
@@ -338,6 +339,17 @@ export function Sites() {
     }
   };
 
+  // R3-40: the person's conditional formatting rules of this table (display only; none unless the person adds one)
+  type FmtRow = SiteListItem | { site_code: string; values: Record<string, string | null> };
+  const fmtIds = fromRows ? mCols.map((c) => `c${c.ord}`) : tbl.cols.map((c) => c.id).filter((id) => id !== 'rowno' && id !== 'pipeline');
+  const fmt = useFormatRules<FmtRow>(tbl, fmtIds.map((id) => ({ id, label: label(id), kind: id === 'progress' || id === 'late' || id === 'gaps' ? 'number' : 'text' })), (r, id) => {
+    if ('values' in r) { const c = mCol(id); const shown = c ? mText(c.ord, r) : ''; return { v: shown || undefined, shown }; }
+    const st = statusOf(r.streams, stream);
+    const shown = ({ code: r.site_code, name: r.name, region: rname(r.region_id), scenario: r.delivery_scenario ? t(`scenario.${r.delivery_scenario}`) : '', status: t(`status.${r.overall_status}`), stream_status: t(`streamState.${st?.state ?? 'na'}`), stage: stageName(st?.current_stage), progress: st ? `${st.done_tasks}/${st.total_tasks}` : '', milestone: st?.milestone_date ?? '', locks: t(r.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked'), gaps: r.data_gaps ? String(r.data_gaps) : '', late: String((real ? st?.late_count : r.late_task_count) ?? 0) } as Record<string, string>)[id] ?? '';
+    const num = id === 'late' ? (real ? st?.late_count : r.late_task_count) ?? 0 : id === 'gaps' ? r.data_gaps ?? 0 : id === 'progress' ? st?.done_tasks : undefined;
+    return { v: id === 'status' ? r.overall_status : id === 'stream_status' ? st?.state : id === 'late' || id === 'gaps' || id === 'progress' ? num : shown || undefined, shown };
+  });
+
   return (
     <div data-testid="page-sites">
       <PageHeader title={subMenu ? `${t('sites.title')}: ${subMenu}` : t('sites.title')} subtitle={t('sites.subtitle')} context={<>{(canCreate || newTpl) && (
@@ -398,7 +410,7 @@ export function Sites() {
             </label>
           ) : undefined}
           cards={asBoard ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
-          table={asBoard || asMap || asTimeline || asCalendar ? undefined : tbl} />}
+          table={asBoard || asMap || asTimeline || asCalendar ? undefined : tbl} formatCols={fmt.formatCols} />}
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         exporter={menuTpl ? <TemplateExportMenu testid="sites-tools" exportTestid="sites-export-view" source="sites" filters={viewFilters} columns={SITE_COLUMNS} hasTemplate
           onBlank={() => void downloadTemplate(menuTpl.template_id).then((n) => toast(t('grid.downloaded', { name: n })), (e) => toast(registerErrorMessage(t, e), 'err'))}
@@ -459,12 +471,13 @@ export function Sites() {
               {mRows.slice(v.start, v.end).map((r, k) => {
                 const on = picked.has(r.site_code), cur = sel === r.site_code;
                 const g = gxRow(v.start + k, { picked: on, current: cur });
+                const rf = fmt.rowRule(r);
                 return (
-                  <div key={r.site_id} role="listitem" aria-current={on || cur ? 'true' : undefined} data-selected={cur || undefined} data-zebra={g['data-zebra']} data-picked={g['data-picked']} className={`absolute inset-x-0 border-b border-line text-sm ${g.className}`} style={{ insetBlockStart: (v.start + k) * ROW, height: ROW }}>
+                  <div key={r.site_id} role="listitem" aria-current={on || cur ? 'true' : undefined} data-selected={cur || undefined} data-zebra={g['data-zebra']} data-picked={g['data-picked']} className={`absolute inset-x-0 border-b border-line text-sm ${g.className}`} style={{ insetBlockStart: (v.start + k) * ROW, height: ROW, ...fmt.style(rf, false) }} data-fmt-row={rf?.tone}>
                     <div className="sticky start-0 z-20 h-0 w-9"><span className="absolute start-0 top-0 flex w-9 items-center justify-center bg-inherit" style={{ height: ROW }}><SelectBox checked={on} onChange={() => flip(r.site_code)} label={t('table.select_row', { code: r.site_code })} testid={`site-select-${r.site_code}`} /></span></div>
                     <Link to={`/sites/${r.site_id}`} data-testid={`site-row-${r.site_code}`} onClick={() => setParams({ sel: r.site_code })} className="grid h-full items-center bg-inherit" style={{ gridTemplateColumns: tracks(cols, true) }}>
                       <span aria-hidden />
-                      {cols.map((c) => { const p = pin(c, true, cols); const col = mCol(c.id); const txt = col ? mText(col.ord, r) : ''; return <span key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={r.row_no ?? v.start + k + 1} /> : col?.ord === 2 ? <b className="mono">{txt}</b> : col?.ord === 182 && txt ? <StatusChip tone={TONE[r.values['182'] ?? '']} text={txt}>{txt}</StatusChip> : txt ? <Trunc text={txt} /> : <Empty />}</span>; })}
+                      {cols.map((c) => { const p = pin(c, true, cols); const col = mCol(c.id); const txt = col ? mText(col.ord, r) : ''; const cf = c.id === 'rowno' ? undefined : fmt.cellRule(r, c.id); return <span key={c.id} data-col={c.id} data-fmt={cf?.tone} title={cf ? fmt.text(cf, t) : undefined} className={`min-w-0 px-2 ${p.className}`} style={{ ...p.style, ...fmt.style(cf, true) }}>{c.id === 'rowno' ? <RowNo n={r.row_no ?? v.start + k + 1} /> : col?.ord === 2 ? <b className="mono">{txt}</b> : col?.ord === 182 && txt ? <StatusChip tone={TONE[r.values['182'] ?? '']} text={txt}>{txt}</StatusChip> : txt ? <Trunc text={txt} /> : <Empty />}</span>; })}
                     </Link>
                   </div>
                 );
@@ -485,13 +498,14 @@ export function Sites() {
                 const st = statusOf(s.streams, stream);
                 const na = real && st?.state === 'na', on = picked.has(s.site_code), cur = sel === s.site_code;
                 const g = gxRow(v.start + k, { picked: on, current: cur, muted: na });
+                const rf = fmt.rowRule(s);
                 return (
-                  <div key={s.id} role="listitem" aria-current={on || cur ? 'true' : undefined} data-selected={cur || undefined} data-zebra={g['data-zebra']} data-picked={g['data-picked']} className={`absolute inset-x-0 border-b border-line text-sm ${g.className}`} style={{ insetBlockStart: (v.start + k) * ROW, height: ROW }}>
+                  <div key={s.id} role="listitem" aria-current={on || cur ? 'true' : undefined} data-selected={cur || undefined} data-zebra={g['data-zebra']} data-picked={g['data-picked']} className={`absolute inset-x-0 border-b border-line text-sm ${g.className}`} style={{ insetBlockStart: (v.start + k) * ROW, height: ROW, ...fmt.style(rf, false) }} data-fmt-row={rf?.tone}>
                     {/* the checkbox cell is frozen with the identity columns; it has no height of its own, so the link below fills the row */}
                     <div className="sticky start-0 z-20 h-0 w-9"><span className="absolute start-0 top-0 flex w-9 items-center justify-center bg-inherit" style={{ height: ROW }}><SelectBox checked={on} onChange={() => flip(s.site_code)} label={t('table.select_row', { code: s.site_code })} testid={`site-select-${s.site_code}`} /></span></div>
                     <Link to={linkTo(s)} data-testid={`site-row-${s.site_code}`} data-stream-state={st?.state} onClick={() => setParams({ sel: s.site_code })} className="grid h-full items-center bg-inherit" style={{ gridTemplateColumns: tracks(cols, true) }}>
                       <span aria-hidden />
-                      {cols.map((c) => { const p = pin(c, true, cols); return <span key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={v.start + k + 1} /> : cell(c.id, s)}</span>; })}
+                      {cols.map((c) => { const p = pin(c, true, cols); const cf = c.id === 'rowno' ? undefined : fmt.cellRule(s, c.id); return <span key={c.id} data-col={c.id} data-fmt={cf?.tone} title={cf ? fmt.text(cf, t) : undefined} className={`min-w-0 px-2 ${p.className}`} style={{ ...p.style, ...fmt.style(cf, true) }}>{c.id === 'rowno' ? <RowNo n={v.start + k + 1} /> : cell(c.id, s)}</span>; })}
                     </Link>
                   </div>
                 );

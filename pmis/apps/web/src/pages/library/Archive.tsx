@@ -10,6 +10,7 @@ import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetti
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
 import { PageHeader } from '@/components/PageHeader';
+import { useFormatRules, type FormatApi } from '@/components/useFormatRules';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback, LoadingSkeleton } from '@/components/States';
@@ -140,7 +141,7 @@ function MarkChip({ yes, needed, label, id }: { yes?: boolean | null; needed?: b
 }
 
 /** One row of the Archive list. */
-function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: number; tbl: TableApi; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
+function Row({ r, n, tbl, fmt, onPreview, onHistory }: { r: LibraryArchiveRow; n: number; tbl: TableApi; fmt: FormatApi<LibraryArchiveRow>; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
   const gate = useDownloadGate();
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -174,10 +175,11 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
       );
     }
   };
+  const rf = fmt.rowRule(r);
   return (
-    <div role="row" data-testid={`lib-row-${r.key}`} data-status={r.status} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
-      style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}>
-      {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{cell(c.id)}</div>; })}
+    <div role="row" title={rf ? fmt.text(rf, t) : undefined} data-fmt-row={rf?.tone} data-testid={`lib-row-${r.key}`} data-status={r.status} data-zebra={n % 2 === 0 ? '1' : '0'} className={`gx-row grid items-center border-b border-line text-sm ${rowPad(tbl.density)}`}
+      style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false), ...fmt.style(rf, false) }}>
+      {tbl.cols.map((c) => { const p = pin(c, false, tbl.cols); const cf = c.id === 'actions' || c.id === 'rowno' ? undefined : fmt.cellRule(r, c.id); return <div key={c.id} role="cell" data-col={c.id} data-fmt={cf?.tone} title={cf ? fmt.text(cf, t) : undefined} className={`min-w-0 px-2 ${p.className}`} style={{ ...p.style, ...fmt.style(cf, true) }}>{cell(c.id)}</div>; })}
     </div>
   );
 }
@@ -202,6 +204,11 @@ export function ArchiveList() {
   const [history, setHistory] = useState<LibraryArchiveRow | null>(null);
   const [zipping, setZipping] = useState(false);
   const label = (id: string) => t(`lib.col.${id}`);
+  // R3-40: the person's conditional formatting rules of this table (display only; none unless the person adds one)
+  const fmt = useFormatRules<LibraryArchiveRow>(tbl, COLS.filter((c) => c.id !== 'actions' && c.id !== 'rowno').map((c) => ({ id: c.id, label: label(c.id), kind: c.id === 'version' ? 'number' : c.id.endsWith('_at') ? 'date' : 'text' })), (r, id) => {
+    const shown = ({ site: r.site_code, site_name: r.site_name ?? '', region: r.region_name ?? '', cluster: r.cluster ?? '', doc_type: `${r.doc_code} ${r.doc_name_en}`, doc_number: r.doc_number ?? '', version: r.version ? String(r.version) : '', status: t(`lib.status.${r.status}`), task: r.task_code ?? r.register_key ?? '', uploaded_by: r.uploaded_by?.display_name ?? '', uploaded_at: r.uploaded_at ? String(r.uploaded_at).slice(0, 10) : '', approved_by: r.approved_by?.display_name ?? '', approved_at: r.approved_at ? String(r.approved_at).slice(0, 10) : '', signed: r.signed ? t('common.yes') : '', stamped: r.stamped ? t('common.yes') : '' } as Record<string, string>)[id] ?? '';
+    return { v: id === 'version' ? r.version : id === 'status' ? r.status : shown || undefined, shown };
+  });
   const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const items = rows.data?.pages.flatMap((p) => p.items) ?? [];
   const counts = rows.data?.pages[0]?.counts;
@@ -246,12 +253,12 @@ export function ArchiveList() {
         count={<TableCount testid="lib-archive-count" noun="documents" total={counts?.total} filtered={counts?.filtered} active={active} onClear={() => setParams({ q: '', adv: '', superseded: '' })} />}
         primary={<Tip text={t('lib.zip')}><button type="button" className="btn" data-testid="lib-archive-zip" aria-label={t('lib.zip')} disabled={zipping || gate.exportLocked || !items.some((r) => r.file_id)} title={gate.note(gate.exportLocked)} onClick={() => void zip()}><FileArchive size={16} /></button></Tip>}
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
-        layout={<LayoutPanel testid="lib-archive-layout" table={tbl} />}
+        layout={<LayoutPanel testid="lib-archive-layout" table={tbl} formatCols={fmt.formatCols} />}
         exporter={<Tip text={t('tstd.export_view')}><button type="button" className="btn" data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></button></Tip>} />
       <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
-          {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} onPreview={setPreview} onHistory={setHistory} />)}
+          {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} fmt={fmt} onPreview={setPreview} onHistory={setHistory} />)}
         </div>
         {rows.isSuccess && !items.length && <EmptyState testid="lib-archive-none" title={t('lib.no_rows')} />}
         {!rows.data && <QueryFallback queries={[rows]} />}
