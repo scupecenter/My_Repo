@@ -1,6 +1,6 @@
 # feat(whiteboard): personal visual canvas (FT-37, migration 8075, contract 0.15.8075)
 
-Status: BUILT as a ready PR from main. Product: Telecom Site Delivery Workspace.
+Status: BUILT as a ready PR from main. Product: Sham PMIS.
 
 The whiteboard (FT-37). Migration 8075, db/sql 8075, contract label 0.15.8075.
 
