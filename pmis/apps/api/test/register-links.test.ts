@@ -6,6 +6,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
+/** The door (9505) refuses a bare session: this reads under the signed job context, in a transaction that is rolled back. */
+const qj = async <T = Record<string, unknown>>(db: PgClient, text: string, params: unknown[] = []): Promise<T[]> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { via: 'job', jobName: 'test_door' });
+    return (await db.query(text, params)).rows as T[];
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+
 /**
  * Migration 0409 (D60, phase 1): the generic link declaration. register_links declares a link field; record_related() reads it, register_link_options() is
  * the generic picker, register_link_rules() checks an enforced link in entry, register_link_orphans() reports ids that point nowhere. Every case runs inside
@@ -33,8 +45,8 @@ describe('register links (migration 0409)', () => {
   it('declares the existing links, with the check off', async () => {
     const r = await db.query(`SELECT field_code, enforce FROM register_links WHERE register_key = 'invoices' AND field_code = 'procurement_record_id'`);
     expect(r.rows).toEqual([{ field_code: 'procurement_record_id', enforce: false }]);
-    const l = await db.query(`SELECT register_links_of('financial_advances') AS j`);
-    expect((l.rows[0].j as { field: string }[]).map((x) => x.field)).toEqual(expect.arrayContaining(['procurement_record_id', 'advance_id']));
+    const l = { rows: await qj<{ j: unknown }>(db, `SELECT register_links_of('financial_advances') AS j`) };
+    expect((l.rows[0]!.j as { field: string }[]).map((x) => x.field)).toEqual(expect.arrayContaining(['procurement_record_id', 'advance_id']));
   });
 
   it('checks an enforced link in entry, offers the picker, lists the relation and reports orphans', async () => {
