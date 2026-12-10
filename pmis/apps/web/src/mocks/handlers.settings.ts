@@ -503,8 +503,10 @@ const importsView = () => {
   return { async_rows: c.async_rows, default_async_rows: 50, min: 10, max: 500, updated_at: c.updated_at, updated_by: c.updated_by ? ref(c.updated_by) : null, version: c.version, can_edit: isAdmin() };
 };
 /** D49 part 3 (0.15.322): imports.upload_policy. */
+
 const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
+
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
@@ -1488,6 +1490,7 @@ export const settingsHandlers = [
     Object.assign(MATCH, { auto: b.auto!, review: b.review!, gap: b.gap!, version: MATCH.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(matchView(), tag(MATCH.version));
   }),
+
   http.get(`${B}/settings/imports/merge`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mergeView(), tag(MERGE.version)); }),
   http.put(`${B}/settings/imports/merge`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -1501,10 +1504,29 @@ export const settingsHandlers = [
     Object.assign(MERGE, { templates_owner: b.templates_owner!, version: MERGE.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(mergeView(), tag(MERGE.version));
   }),
+  http.get(`${B}/settings/contractor-merge/preview`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url);
+    const keep = u.searchParams.get('keep') ?? '', duplicate = u.searchParams.get('duplicate') ?? '';
+    const conflicts = keep.toLowerCase() === duplicate.toLowerCase() ? [{ code: 'same_contractor' }] : [];
+    return HttpResponse.json({ ok: conflicts.length === 0, keep: { id: '00000000-0000-4000-8000-0000000000c1', name: keep, type: 'cw_contractor' }, duplicate: { id: '00000000-0000-4000-8000-0000000000c2', name: duplicate, type: 'cw_contractor' },
+      moves: [{ table: 'external_teams', column: 'party_id', rows: 2 }, { table: 'task_instances', column: 'party_id', rows: 5 }], aliases: 1, conflicts });
+  }),
+  http.post(`${B}/settings/contractor-merge`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ keep?: string; duplicate?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ ok: true, keep: { id: '00000000-0000-4000-8000-0000000000c1', name: b.keep, type: 'cw_contractor' }, duplicate: { id: '00000000-0000-4000-8000-0000000000c2', name: b.duplicate, type: 'cw_contractor' }, moved: [], aliases: 1 });
+  }),
+  http.get(`${B}/settings/contractor-merge/log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [{ duplicate_id: '00000000-0000-4000-8000-0000000000c3', duplicate_name: 'Acme Telecom Ltd', keep_id: '00000000-0000-4000-8000-0000000000c1', keep_name: 'Acme Telecom', merged_at: '2026-11-20T10:00:00Z', merged_by: 'Admin' }] });
+  }),
   http.get(`${B}/settings/site-merge/log`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ items: [{ duplicate_id: '00000000-0000-4000-8000-0000000000a1', duplicate_code: 'TRP-001-DUP', duplicate_name: 'Tripoli Central', keep_id: '00000000-0000-4000-8000-000000000001', keep_code: 'TRP-001', keep_name: 'Tripoli Central', merged_at: '2026-11-20T09:00:00Z', merged_by: 'Project Manager' }] });
   }),
+
   http.post(`${B}/settings/imports/match/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ kind?: string; values?: string[] }>(request);

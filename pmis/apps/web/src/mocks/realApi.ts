@@ -191,10 +191,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
+
   ['get', '/import-header-aliases'], ['put', '/import-header-aliases'],
-  ['get', '/import-intake'],
+  ['get', '/import-intake'], ['get', '/import-intake/duplicates'],
   ['post', '/import-intake/stage'],
   ['post', '/import-intake/decide'],
+
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -815,6 +817,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.1851 (migration 1851): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],

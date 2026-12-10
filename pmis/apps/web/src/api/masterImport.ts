@@ -15,6 +15,7 @@ export type ImportAlias = S['ImportAlias'];
 export type ImportAliasInput = S['ImportAliasInput'];
 export type IntakeRow = S['IntakeRow'];
 export type IntakeQueue = S['IntakeQueue'];
+export type IntakeDuplicates = S['IntakeDuplicates'];
 export type IntakeStageInput = S['IntakeStageInput'];
 export type IntakeStageResult = S['IntakeStageResult'];
 export type IntakeDecideInput = S['IntakeDecideInput'];
@@ -138,3 +139,7 @@ export function useDecideIntake() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
   });
 }
+
+/** DI-5: pairs of records that look like one. Read only. */
+export const useIntakeDuplicates = (kind: 'site' | 'contractor' | 'user', enabled: boolean) =>
+  useQuery({ queryKey: ['import-duplicates', kind], retry: false, enabled, queryFn: () => api.get<IntakeDuplicates>('/import-intake/duplicates', { query: { kind } }) });

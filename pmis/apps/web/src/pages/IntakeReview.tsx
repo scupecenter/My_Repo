@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { DraftRegion } from '@/components/DraftRegion';
-import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
+import { useDecideIntake, useIntakeDuplicates, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -105,6 +105,45 @@ export function IntakeReview() {
         {!items.length && <EmptyState title={t('tmap.review_empty')} />}
       </div>
       </DraftRegion>
+      <Duplicates />
     </section>
+  );
+}
+
+/** DI-5: records that look like one. Only a list: nothing is merged here. */
+function Duplicates() {
+  const { t } = useTranslation();
+  const [kind, setKind] = useState<(typeof KINDS)[number]>('site');
+  const [open, setOpen] = useState(false);
+  const d = useIntakeDuplicates(kind, open);
+  return (
+    <div className="card p-3" data-testid="intake-duplicates">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold">{t('tmap.dup_title')}</h3>
+        <select className="input px-2 py-1 text-sm" aria-label={t('tmap.review_kind')} data-testid="dup-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          {KINDS.map((k) => <option key={k} value={k}>{t(`tmap.tab_${k}`)}</option>)}
+        </select>
+        <button className="btn px-2 py-1 text-xs" data-testid="dup-show" onClick={() => setOpen(true)}>{t('tmap.dup_show')}</button>
+      </div>
+      <p className="mt-1 text-xs text-mute">{t('tmap.dup_hint')}</p>
+      {open && d.isLoading && <LoadingSkeleton />}
+      {open && d.data && (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm" data-testid="dup-table">
+            <tbody>
+              {d.data.pairs.map((p) => (
+                <tr key={`${p.a_id}:${p.b_id}`} className="border-t border-line">
+                  <td className="p-2">{p.a_label} <span className="mono text-mute">({p.a_code})</span></td>
+                  <td className="p-2">{p.b_label} <span className="mono text-mute">({p.b_code})</span></td>
+                  <td className="p-2">{p.score}</td>
+                  <td className="p-2 text-mute">{t(`tmap.dup_why_${p.why}`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!d.data.pairs.length && <EmptyState title={t('tmap.dup_none')} />}
+        </div>
+      )}
+    </div>
   );
 }

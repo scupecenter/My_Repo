@@ -125,6 +125,11 @@ export class TemplateMappingController {
     return this.mapping.intakeQueue(auth, q);
   }
 
+  @Get('import-intake/duplicates')
+  intakeDuplicates(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.mapping.intakeDuplicates(auth, q);
+  }
+
   @Post('import-intake/stage')
   @HttpCode(200)
   intakeStage(@Auth() auth: AuthContext, @Body() body: unknown) {
