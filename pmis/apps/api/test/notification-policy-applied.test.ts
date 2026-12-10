@@ -167,3 +167,51 @@ describe('notif_digest_due', () => {
     await setPolicy({});
   });
 });
+
+
+describe('R11 alerts digest through the final scheduler', () => {
+  it('delivers one enabled digest and does not repeat it on the same day', async () => {
+    await db.query('BEGIN');
+    try {
+      const user = await makeUser(db, { status: 'active' });
+      await setPolicy({ enabled: true, digest_hour: 0, timezone: 'UTC' });
+      // A clean database has no persisted row until the first settings write.
+      // Use the first-save storage shape and roll all fixture writes back below.
+      await db.query(`INSERT INTO settings (key, value, description, updated_at)
+        VALUES ('ui.features', jsonb_build_object('sections', '{}'::jsonb, 'version', 0), 'R11 test fixture', now())
+        ON CONFLICT (key) DO NOTHING`);
+      const feature = await db.query(`SELECT 1 FROM settings WHERE key = 'ui.features' FOR UPDATE`);
+      expect(feature.rowCount).toBe(1);
+      const setDigest = async (enabled: boolean) => {
+        await db.query(`UPDATE settings SET value = jsonb_set(value, '{sections,alerts_digest}', $1::jsonb)
+          WHERE key = 'ui.features'`, [JSON.stringify({ enabled, expiry: true, sla: false, due: false, manager: false })]);
+      };
+      const readDigests = async () => (await db.query(`SELECT channel, link, body FROM notifications
+        WHERE user_id = $1 AND kind = 'alerts_digest'`, [user.id])).rows;
+
+      await setDigest(false);
+      await notice(user.id, 'expiry_radar', 'Synthetic expiry item for R11');
+      expect(await count(user.id, 'expiry_radar')).toBe(1);
+      await db.query('SELECT public.notif_policy_tick(now())');
+      expect(await readDigests()).toEqual([]);
+
+      await setDigest(true);
+      await db.query('SELECT public.notif_policy_tick(now())');
+      const day = (await db.query('SELECT public.cal_today()::text AS day')).rows[0].day;
+      const first = await readDigests();
+      expect(first).toEqual([{
+        channel: 'in_app', link: `/notifications#digest-${day}`, body: '1 expiry in the last 24 hours.',
+      }]);
+
+      // Model a later scheduler transaction's distinct insert timestamp without
+      // committing global policy changes. The generic transaction-level duplicate
+      // guard alone must not make this same-day test pass.
+      await db.query(`UPDATE notifications SET created_at = created_at - interval '1 minute'
+        WHERE user_id = $1 AND kind = 'alerts_digest'`, [user.id]);
+      await db.query('SELECT public.notif_policy_tick(now())');
+      expect(await readDigests()).toEqual(first);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  }, TICK_MS);
+});

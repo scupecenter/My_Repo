@@ -26102,6 +26102,14 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1576: one daily digest of expiry, SLA and due date notices, off by default (Settings > Notifications > Digest). `manager` adds a regional digest for Team Leads. */
+        UiAlertsDigest: {
+            enabled?: boolean;
+            expiry?: boolean;
+            sla?: boolean;
+            due?: boolean;
+            manager?: boolean;
+        };
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
             fail_opens_snag?: boolean;
@@ -26195,6 +26203,7 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             field_registers: components["schemas"]["UiFieldRegisters"];
+            alerts_digest?: components["schemas"]["UiAlertsDigest"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -26225,6 +26234,7 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             field_registers?: components["schemas"]["UiFieldRegisters"];
+            alerts_digest?: components["schemas"]["UiAlertsDigest"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
