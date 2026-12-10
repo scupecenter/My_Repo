@@ -21708,7 +21708,9 @@ export interface components {
         BulkAssignRequest: {
             user_ids: string[];
             role_ids: string[];
-            defaults: components["schemas"]["AssignmentPatch"] & Record<string, never>;
+            defaults: components["schemas"]["AssignmentPatch"] & {
+                permission_level: components["schemas"]["PermissionLevel"];
+            };
             reason: components["schemas"]["Reason"];
             /** @default false */
             dry_run: boolean;
@@ -24247,7 +24249,7 @@ export interface components {
             employee_id: components["schemas"]["EmployeeId"];
         };
         /** @description `employee_id` cannot change; deactivate and add a new row instead. */
-        StaffMemberPatch: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        StaffMemberPatch: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"];
         /** @description Hover-card payload. The server applies field visibility; a hidden field is null and named in `hidden_fields`, and the UI shows "Not visible to you". */
         StaffCard: {
             employee_id: components["schemas"]["EmployeeId"];
@@ -31091,7 +31093,7 @@ export interface components {
         DocumentTypeInput: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & {
             code: string;
         };
-        DocumentTypePatch: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        DocumentTypePatch: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"];
         DocumentTypeVersion: {
             version_no: number;
             /** Format: date-time */
@@ -31197,7 +31199,7 @@ export interface components {
             /** Format: uuid */
             site_id: string;
         };
-        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"] & Record<string, never>;
+        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"];
         GeneratedForm: components["schemas"]["GeneratedFormFields"] & {
             /** Format: uuid */
             id: string;
@@ -31431,7 +31433,7 @@ export interface components {
         WarehouseItemInput: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & {
             code: string;
         };
-        WarehouseItemPatch: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        WarehouseItemPatch: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"];
         StockLevel: {
             /** Format: uuid */
             item_id: string;
@@ -31780,7 +31782,7 @@ export interface components {
             /** @enum {string} */
             section: "cw" | "te";
         };
-        AsBuiltItemPatch: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        AsBuiltItemPatch: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"];
         SnagType: {
             /** Format: uuid */
             id: string;
@@ -32270,7 +32272,7 @@ export interface components {
             /** @enum {string} */
             data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
         };
-        CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"];
         /** @enum {string} */
         NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced";
         /** @enum {string} */
@@ -62381,7 +62383,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NumberSequenceFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+                "application/json": components["schemas"]["NumberSequenceFields"] & components["schemas"]["WithReason"];
             };
         };
         responses: {
@@ -63816,7 +63818,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SnagTypeFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+                "application/json": components["schemas"]["SnagTypeFields"] & components["schemas"]["WithReason"];
             };
         };
         responses: {
