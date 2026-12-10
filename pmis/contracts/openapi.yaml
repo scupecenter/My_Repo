@@ -7,6 +7,7 @@ info:
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
+    - 0.15.4207 (2026-12-05): typed record relations, stage 1 and 1b (migrations 4207 and 4208, mirror `db/sql/4208_blocked_by_open_warning.sql`: the `blocked_by_open` reviewer warning; the types are a catalogue: `GET`/`PUT /settings/relation-types`, `getRelationTypes`, `setRelationTypes`, `RelationTypes`) (migration 4207, mirror `db/sql/4207_record_relations.sql`; records review gap I-3). Additive. `GET`/`POST /registers/{register_key}/records/{entity_id}/relations` (`listRecordRelations`, `addRecordRelation`) and `DELETE .../relations/{relation_id}` (`removeRecordRelation`): blocks, duplicates, relates between two records of the same site; edit right on the source record; no cycle of blocks; audited; a relation changes no record. `RecordRelation`, `RecordRelationInput`.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9371 (2026-12-04): the bounds of the derived site-complexity coefficient as Settings fields (DAY1-16b; migration 9371, mirror `db/sql/9371_dash_site_complexity_clamp.sql`). Additive. 0.15.593 clamps every coefficient to [0.25, 4] with the numbers written in the build functions. The new setting `dashboard.site_complexity_clamp` (default the same two numbers, so nothing changes until a save) holds them; `GET`/`PUT /settings/dashboard/site-complexity-weighting` gain optional `min_coefficient` (0.05 to 1) and `max_coefficient` (1 to 20), left out keeps the current bound. Same guards and audit row as 4682. The derivation of the coefficient is unchanged.
@@ -13957,6 +13958,55 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/relation-types:
+    get:
+      tags: [settings]
+      operationId: getRelationTypes
+      summary: The relation types of record relations (0.15.4996)
+      description: |
+        0.15.4996. The catalogue kept in the settings table as `registers.relation_types`: the seeded types `blocks`, `duplicates` and `relates` and the ones added in
+        Settings. A `blocking` type drives the loop check and the `blocked_by_open` reviewer warning. Any signed-in user reads it (the record screen shows the labels).
+      responses:
+        '200':
+          description: The types.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationTypes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setRelationTypes
+      summary: Save the relation types (reason, If-Match, audited, versioned)
+      description: |
+        0.15.4996. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The body replaces the whole list. The
+        three seeded types cannot be removed and `blocks` stays blocking; a type that relations use cannot be removed (switch it off). Field errors (422
+        `validation_failed`): `unknown_key`, `invalid`, `duplicate`, `required_type`, `blocks_must_block`, `type_in_use`, `too_many`. One audit row per save.
+      x-db-path: admin_save_relation_types
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/RelationTypesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationTypes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /pm-schedules/{schedule_id}/generate:
     post:
       tags: [registers]
@@ -17153,6 +17203,71 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/{entity_id}/relations:
+    parameters:
+    - {name: register_key, in: path, required: true, schema: {type: string}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [registers]
+      operationId: listRecordRelations
+      summary: Typed relations of a register record, both directions (I-3 stage 1)
+      description: |
+        0.15.4996. Read only. The relations (`blocks`, `duplicates`, `relates`) this record has with other records, both directions (`direction` `to`: this record is the source; `from`: the
+        other record names this one). The other end is listed only when the caller holds the view right of its register in its region. Needs the view right of `register_key`.
+      responses:
+        '200':
+          description: The relations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RecordRelation' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [registers]
+      operationId: addRecordRelation
+      summary: Relate this record to another one (needs edit on this record)
+      description: |
+        0.15.4996. Needs the edit right on this record (register, region) and the view right on the other. Both records must belong to the same site. A relation changes no record.
+        Field errors at `/to_entity_id`: `not_found`, `other_site`, `self_relation`, `duplicate`, `cycle` (`blocks` may not form a loop); `/relation_type`: `invalid`. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordRelationInput'}
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/{entity_id}/relations/{relation_id}:
+    parameters:
+    - {name: register_key, in: path, required: true, schema: {type: string}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: relation_id, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      tags: [registers]
+      operationId: removeRecordRelation
+      summary: Remove a relation (needs edit on the source record)
+      description: '0.15.4996. Only from the source record of the relation. Needs the edit right on it. Audited.'
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema: { type: object, required: [id, removed], properties: { id: { type: string, format: uuid }, removed: { type: boolean } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /entities/{kind}/{id}/related:
     get:
       tags: [registers]
@@ -41323,6 +41438,60 @@ components:
                 code: { type: string }
                 label_en: { type: string }
                 label_ar: { type: [string, 'null'] }
+    RecordRelationInput:
+      type: object
+      required: [to_register_key, to_entity_id, relation_type]
+      properties:
+        to_register_key: { type: string }
+        to_entity_id: { type: string, format: uuid }
+        relation_type: { type: string, description: 'A key of the relation types catalogue (GET /settings/relation-types), active when added.' }
+    RelationType:
+      type: object
+      required: [key, label_en, label_ar, inverse_label_en, inverse_label_ar, blocking, active]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{1,29}$' }
+        label_en: { type: string, maxLength: 60 }
+        label_ar: { type: string, maxLength: 60 }
+        inverse_label_en: { type: string, maxLength: 60 }
+        inverse_label_ar: { type: string, maxLength: 60 }
+        blocking: { type: boolean }
+        active: { type: boolean }
+    RelationTypes:
+      type: object
+      required: [version, types, updated_at, updated_by]
+      properties:
+        version: { type: integer }
+        types:
+          type: array
+          items: {$ref: '#/components/schemas/RelationType'}
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [id, display_name]
+            properties: { id: { type: string, format: uuid }, display_name: { type: string } }
+    RelationTypesInput:
+      type: object
+      required: [types]
+      properties:
+        types:
+          type: array
+          maxItems: 30
+          items: {$ref: '#/components/schemas/RelationType'}
+    RecordRelation:
+      type: object
+      required: [id, relation_type, direction, register_key, entity_id, record_id, state, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        relation_type: { type: string, description: 'A key of the relation types catalogue (GET /settings/relation-types), active when added.' }
+        direction: { type: string, enum: [to, from] }
+        register_key: { type: string }
+        entity_id: { type: string, format: uuid }
+        record_id: { type: string, format: uuid }
+        state: { type: string }
+        site_code: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
     RegisterRecordStep:
       type: object
       required: [id, level, action, created_at]

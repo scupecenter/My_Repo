@@ -610,6 +610,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mi_apply_jobs | Master import apply jobs. |
 | hrf_stage_marks | Staging marks of a Master load (transient). |
 | hgd_marks | Transaction markers (transient). |
+| record_relations | Typed relations between register records (4207); a relation goes with its from record. |
 | notifications | Inbox. |
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |
