@@ -13684,7 +13684,7 @@ paths:
   /settings/ai:
     get:
       operationId: getAiSettings
-      summary: The AI configuration (0.15.5060)
+      summary: The AI configuration (0.15.9892)
       description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
       tags: [Settings]
       responses:
@@ -13692,7 +13692,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       operationId: putAiSettings
-      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
+      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.9892)
       description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
@@ -13707,7 +13707,7 @@ paths:
   /settings/ai/key:
     put:
       operationId: putAiProviderKey
-      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
+      summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
       description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
@@ -13719,7 +13719,7 @@ paths:
   /settings/ai/calls:
     get:
       operationId: getAiCalls
-      summary: The per-use audit of AI calls of one day (admin) (0.15.5060)
+      summary: The per-use audit of AI calls of one day (admin) (0.15.9892)
       description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
       tags: [Settings]
       parameters:
@@ -13734,7 +13734,7 @@ paths:
   /ai/draft-text:
     post:
       operationId: postAiDraftText
-      summary: Draft text for one site (0.15.5060+, citations spec)
+      summary: Draft text for one site (0.15.9892+, citations spec)
       description: The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid }, instruction: { type: string, maxLength: 500 } } } } } }
@@ -13747,7 +13747,7 @@ paths:
   /ai/summarize:
     post:
       operationId: postAiSummarize
-      summary: Summarize the task status of one site (0.15.5060+, citations spec)
+      summary: Summarize the task status of one site (0.15.9892+, citations spec)
       description: Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid } } } } } }
@@ -13760,7 +13760,7 @@ paths:
   /ai/search:
     post:
       operationId: postAiSearch
-      summary: Natural-language site search (0.15.5060+, citations spec)
+      summary: Natural-language site search (0.15.9892+, citations spec)
       description: Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 500 } } } } } }
@@ -13772,7 +13772,7 @@ paths:
   /ai/data-quality:
     post:
       operationId: postAiDataQuality
-      summary: Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
+      summary: Data-quality suggestions for the visible sites (0.15.9892+, citations spec)
       description: Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope], properties: { scope: { type: string, enum: [sites] } } } } } }
@@ -13784,7 +13784,7 @@ paths:
   /ai/doc-reading:
     post:
       operationId: postAiDocReading
-      summary: Read one photo of a document with the vision model (0.15.5060+, citations spec)
+      summary: Read one photo of a document with the vision model (0.15.9892+, citations spec)
       description: Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [filename, mime, content_base64], properties: { filename: { type: string, minLength: 1, maxLength: 200 }, mime: { type: string, enum: [image/jpeg, image/png, image/webp] }, content_base64: { type: string, minLength: 8, maxLength: 14000000 }, instruction: { type: string, maxLength: 500 } } } } } }
@@ -31483,7 +31483,7 @@ components:
         global_daily: { type: integer, minimum: 1, maximum: 100000 }
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
         redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
-        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
+        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893).' }
     AiSource:
       type: object
       required: [entity, id, display]
@@ -31512,7 +31512,7 @@ components:
             can_edit: { type: boolean }
             has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
             usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
-      description: '0.15.5060. Setting `ai.config` (migration 1661).'
+      description: '0.15.9892. Setting `ai.config` (migration 1661).'
     AiCallRow:
       type: object
       properties:
