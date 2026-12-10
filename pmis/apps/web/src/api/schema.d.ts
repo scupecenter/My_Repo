@@ -1337,6 +1337,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/presence/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The presence switch, the thresholds and the visibility defaults
+         * @description 0.15.9875. Any signed-in user reads it; while `enabled` is false no dot, menu or hover card shows and no heartbeat is sent.
+         */
+        get: operations["getConnectPresenceFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/uploads": {
         parameters: {
             query?: never;
@@ -1601,6 +1621,30 @@ export interface paths {
          * @description 0.15.9866. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_channel_threads_update`. The PUT merges the sent keys into the shape in force.
          */
         put: operations["setConnectChannelThreadsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the presence settings
+         * @description 0.15.9875. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectPresenceSettings"];
+        /**
+         * Change the presence settings
+         * @description 0.15.9875. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_presence_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectPresenceSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1909,7 +1953,11 @@ export interface paths {
          * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
          */
         put: operations["setMyPresence"];
-        post?: never;
+        /**
+         * The presence heartbeat
+         * @description 0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.
+         */
+        post: operations["touchMyPresence"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22085,11 +22133,24 @@ export interface components {
             }[];
             nav: components["schemas"]["ModuleKey"][];
         };
+        /** @description 0.15.9875. A presence snapshot on a user ref, only while `connect.features.presence` is on and the visibility rules let the caller see it. */
+        PresenceRef: {
+            /** @enum {string} */
+            status: "available" | "away" | "busy" | "dnd";
+            /** @description The held status note (Busy or DND). */
+            message: string | null;
+            /**
+             * Format: date-time
+             * @description Only while `show_last_seen` is on.
+             */
+            last_active_at?: string | null;
+        };
         UserRef: {
             /** Format: uuid */
             id: string;
             display_name: string;
             employee_id?: string | null;
+            presence?: components["schemas"]["PresenceRef"];
         };
         User: components["schemas"]["UserRef"] & {
             /** Format: email */
@@ -24515,6 +24576,28 @@ export interface components {
             max_thread_panel_messages?: number;
         };
         ConnectChannelThreadsState: components["schemas"]["ConnectChannelThreads"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9875. The guarded setting `connect.features.presence` (Settings > Connect > Presence). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectPresence: {
+            enabled?: boolean;
+            /** @description Silent past this many minutes reads Away. */
+            away_after_minutes?: number;
+            /** @description Floors the away window: one timestamp cannot tell an idle tab from a closed one. */
+            offline_grace_seconds?: number;
+            /**
+             * @description The organization default; a personal override lives in ui_prefs `connect.presence_visibility`. `everyone` and `organization` read the same until external contacts exist.
+             * @enum {string}
+             */
+            default_visibility?: "everyone" | "organization" | "nobody";
+            /** @description true: reads carry `last_active_at`. */
+            show_last_seen?: boolean;
+        };
+        ConnectPresenceState: components["schemas"]["ConnectPresence"] & {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -29350,6 +29433,16 @@ export interface components {
         UiPrefsSelf: components["schemas"]["UiPrefs"] & {
             /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */
             sidebar?: components["schemas"]["UiNav"];
+            /** @description 0.15.9875 (8072): the personal connect preferences. Never an organization default; a `ui_prefs` body without it keeps the stored connect preferences, and a body that names only `connect` keeps the stored appearance dimensions and sidebar. While `identity.allow_user_choice` is false a connect-only change stays allowed. An empty object clears the key. */
+            connect?: components["schemas"]["UiConnectPrefs"];
+        };
+        /** @description 0.15.9875. The personal connect preferences (`ui_prefs` key `connect`; ui_connect_check). */
+        UiConnectPrefs: {
+            /**
+             * @description Who sees my presence; overrides the organization default. `nobody` reads as absence.
+             * @enum {string}
+             */
+            presence_visibility?: "everyone" | "organization" | "nobody";
         };
         /** @description 0.15.41. Settings, Identity & themes (setting `ui.identity`, migration 0130). */
         UiIdentity: {
@@ -38265,6 +38358,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getConnectPresenceFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPresence"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     uploadMessageAttachment: {
         parameters: {
             query?: never;
@@ -38728,6 +38842,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectChannelThreadsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectPresenceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPresenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectPresenceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectPresence"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPresenceState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -39296,6 +39465,25 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    touchMyPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Touched. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getChannelsFeaturesSettings: {
