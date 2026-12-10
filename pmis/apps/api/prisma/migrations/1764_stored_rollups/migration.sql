@@ -67,6 +67,7 @@ END $$;
 CREATE TRIGGER rollup_enqueue AFTER INSERT OR UPDATE OR DELETE ON register_records FOR EACH ROW EXECUTE FUNCTION rollup_enqueue_trg();
 
 -- One value: the latest non-voided version of each linked source record decides.
+-- grant-gate: no GRANT to pmis_app. Callers are rollup_refresh (definer) and admin tooling as owner.
 CREATE OR REPLACE FUNCTION rollup_compute(p_code text, p_host uuid, OUT o_value jsonb, OUT o_count integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE d public.rollup_defs%ROWTYPE; n integer; acc numeric; t text; num boolean;
@@ -112,6 +113,7 @@ BEGIN
 END $$;
 
 -- Drain the queue (p_hosts NULL = every host). Returns how many values were written.
+-- grant-gate: no GRANT to pmis_app. Only the hourly rollup worker calls it, as owner via = job (no session).
 CREATE OR REPLACE FUNCTION rollup_refresh_worker(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e record; r record; n integer := 0;
@@ -243,6 +245,15 @@ BEGIN
   ALTER TABLE rollup_defs OWNER TO pmis_definer;
   ALTER TABLE rollup_values OWNER TO pmis_definer;
   ALTER TABLE rollup_events OWNER TO pmis_definer;
+  ALTER TABLE rollup_defs ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE rollup_defs FORCE ROW LEVEL SECURITY;
+  ALTER TABLE rollup_values ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE rollup_values FORCE ROW LEVEL SECURITY;
+  ALTER TABLE rollup_events ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE rollup_events FORCE ROW LEVEL SECURITY;
+  CREATE POLICY rls_definer ON rollup_defs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  CREATE POLICY rls_definer ON rollup_values FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  CREATE POLICY rls_definer ON rollup_events FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
   FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_refresh_worker(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

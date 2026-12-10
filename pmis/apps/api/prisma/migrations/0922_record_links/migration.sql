@@ -30,6 +30,7 @@ COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_li
 -- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
 -- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE link_types FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
@@ -58,6 +59,7 @@ CREATE POLICY rls_select ON record_links FOR SELECT USING (
 CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 3. The sync: rebuild the register_field links of one entity, of one register, or of all (NULL, NULL).
+-- grant-gate: trigger door. Runs from record_links_sync_trg on record_links writes (definer); not granted to pmis_app.
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
