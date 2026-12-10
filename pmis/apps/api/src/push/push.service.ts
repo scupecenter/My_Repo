@@ -9,6 +9,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 
 export const PUSH_EVERY_MS = 30_000;
@@ -53,7 +54,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled || !this.enabled) return;
-    this.timer = setInterval(() => { void this.sendDue().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
+    this.timer = setInterval(() => { void gated(this.db, 'web_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 
