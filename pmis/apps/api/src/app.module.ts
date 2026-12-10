@@ -376,6 +376,8 @@ import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
+import { CollaborationController } from './collaboration/collaboration.controller'; // 8060 (own line)
+import { CollaborationService } from './collaboration/collaboration.service'; // 8060 (own line)
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
@@ -385,6 +387,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
+      CollaborationController, // 8060 collaboration lane (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
       IntakeFormsController,
@@ -475,6 +478,7 @@ GuestAccessController,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
+      CollaborationService, // 8060 collaboration lane (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,

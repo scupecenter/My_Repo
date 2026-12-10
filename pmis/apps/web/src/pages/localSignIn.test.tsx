@@ -234,6 +234,15 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
+      'GET /collaboration/settings', 'PUT /collaboration/settings/:key', 'GET /collaboration/canvas',
+      'POST /collaboration/canvas', 'PUT /collaboration/canvas/:id', 'POST /collaboration/canvas/:id/members',
+      'DELETE /collaboration/canvas/:id', 'GET /collaboration/gallery', 'POST /collaboration/gallery',
+      'PUT /collaboration/gallery/:id', 'POST /collaboration/gallery/:id/instantiate', 'GET /collaboration/channels',
+      'POST /collaboration/channels', 'PUT /collaboration/channels/:id', 'POST /collaboration/channels/:id/join',
+      'GET /collaboration/channels/:id/messages', 'POST /collaboration/channels/:id/messages', 'POST /collaboration/channels/:id/calls',
+      'POST /collaboration/calls/:id/end', 'GET /collaboration/video-comments', 'POST /collaboration/video-comments',
+      'POST /collaboration/video-comments/:id/resolve', 'GET /collaboration/agents', 'POST /collaboration/agents',
+      'PUT /collaboration/agents/:id', 'POST /collaboration/agents/:id/proposals', 'POST /collaboration/proposals/:id/decide',
       'GET /settings/advanced-ops', 'PUT /settings/advanced-ops', 'POST /approval-quorum/policies', 'POST /approval-quorum/evaluate',
       'POST /approval-quorum/votes', 'POST /vendor-sla/rules', 'POST /vendor-sla/assess', 'POST /vendor-sla/scorecards/generate',
       'GET /vendor-sla/scorecards', 'POST /document-review/compare', 'POST /document-review/stamps', 'GET /document-review/files/:file_id/stamps',

@@ -463,6 +463,17 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| collaboration_settings | KEEP | Collaboration feature switches (system and project): configuration. (migration 8060, patched by 9182.) |
+| canvas_documents | KEEP | Mind maps: a kept record of the team, not project register data. (migration 8060, patched by 9182.) |
+| canvas_members | KEEP | Who may open a mind map. (migration 8060, patched by 9182.) |
+| gallery_templates | KEEP | Mind map templates. (migration 8060, patched by 9182.) |
+| chat_channels | KEEP | Chat channels (migration 8060). (migration 8060, patched by 9182.) |
+| chat_channel_members | KEEP | Members of the chat channels. (migration 8060, patched by 9182.) |
+| chat_channel_messages | KEEP | Chat channel messages. (migration 8060, patched by 9182.) |
+| call_sessions | KEEP | Call session records. (migration 8060, patched by 9182.) |
+| video_comments | KEEP | Comments on a video file. (migration 8060, patched by 9182.) |
+| agent_definitions | KEEP | Agent instructions (System Admin only). (migration 8060, patched by 9182.) |
+| agent_proposals | KEEP | Agent proposals (System Admin only). (migration 8060, patched by 9182.) |
 
 ### Master data of companies, between users, preferences (KEEP)
 

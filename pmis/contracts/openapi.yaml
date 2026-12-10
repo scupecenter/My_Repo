@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8060 (2026-12-06): FT-35/36/37/40/41/44, the collaboration lane (migration 8060, mirror `db/sql/8060_collaboration_lane.sql`; RLS 9182, mirror `db/sql/9182_collaboration_rls.sql`). Additive; calls and the autonomous agents are off by default (`GET /collaboration/settings`; a System Admin flips a switch with `PUT /collaboration/settings/{key}`, reason, audited). Canvas, mind maps and whiteboards (FT-35): `GET`/`POST /collaboration/canvas`, `PUT`/`DELETE /collaboration/canvas/{canvas_id}` (If-Match on the saves, 412; reason everywhere) and `POST /collaboration/canvas/{canvas_id}/members` (a member role viewer or editor, null removes). Template gallery (FT-36): `GET`/`POST /collaboration/gallery`, `PUT /collaboration/gallery/{template_id}` (If-Match) and `POST /collaboration/gallery/{template_id}/instantiate` (makes a live copy of a published template). Chat channels and calls (FT-37/40): `GET`/`POST /collaboration/channels`, `PUT /collaboration/channels/{channel_id}`, `POST /collaboration/channels/{channel_id}/join`, `GET`/`POST /collaboration/channels/{channel_id}/messages` (bodies 1 to 4000 characters, optional parent), `POST /collaboration/channels/{channel_id}/calls` (409 `conflict` while the calls switch is off; the API never contacts a provider, it records the join URL) and `POST /collaboration/calls/{call_id}/end`. Video comments (FT-41): `GET /collaboration/video-comments?media_ref=`, `POST /collaboration/video-comments` (a timestamp and an optional pin) and `POST /collaboration/video-comments/{comment_id}/resolve` (reason, audited). Proposal-only agents (FT-44): `GET`/`POST /collaboration/agents` and `PUT /collaboration/agents/{agent_id}` (admin; enabling is refused while the `autonomous_agents` switch is off), `POST /collaboration/agents/{agent_id}/proposals` (creates a pending proposal, executes nothing) and `POST /collaboration/proposals/{proposal_id}/decide` (an admin approves or rejects; the approval records the decision and executes nothing - there is no execution door). No role or grant change beyond the new tables.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -701,6 +702,588 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /collaboration/agents:
+    get:
+      tags: [collaboration]
+      operationId: listAgents
+      summary: The proposal-only agents
+      description: |
+        0.15.8060. FT-44. `Cache-Control: no-store`.
+
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [collaboration]
+      operationId: createAgent
+      summary: Create a proposal-only agent (admin; refused while the switch is off)
+      description: |
+        0.15.8060. FT-44. Admin only (403 `action_forbidden` otherwise); enabling is refused while the `autonomous_agents` switch is off. Trigger manual, schedule or event; instructions at most 8000 characters. `reason` 3 to 500 characters. If-Match, 412 on a stale version.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, reason], properties: {name: {type: string, minLength: 1, maxLength: 120}, description: {type: string, maxLength: 2000}, trigger_kind: {type: string, enum: [manual, schedule, event]}, schedule: {type: string, maxLength: 200}, instructions: {type: string, maxLength: 8000}, enabled: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/agents/{agent_id}:
+    put:
+      tags: [collaboration]
+      operationId: saveAgent
+      summary: Save a proposal-only agent (admin, reason, If-Match)
+      description: |
+        0.15.8060. FT-44. Admin only. 404 `not_found` for an unknown id. The same body as the create. If-Match, 412 on a stale version.
+      parameters:
+      - {name: agent_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, reason], properties: {name: {type: string, minLength: 1, maxLength: 120}, description: {type: string, maxLength: 2000}, trigger_kind: {type: string, enum: [manual, schedule, event]}, schedule: {type: string, maxLength: 200}, instructions: {type: string, maxLength: 8000}, enabled: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/agents/{agent_id}/proposals:
+    post:
+      tags: [collaboration]
+      operationId: createAgentProposal
+      summary: Create a pending proposal of an agent (executes nothing)
+      description: |
+        0.15.8060. FT-44. 404 `not_found` for an unknown agent. Proposal only: creates a pending proposal for a human decision; executes nothing.
+      parameters:
+      - {name: agent_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [title], properties: {title: {type: string, minLength: 1, maxLength: 200}, action: {type: object, additionalProperties: true}, rationale: {type: string, maxLength: 4000}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/calls/{call_id}/end:
+    post:
+      tags: [collaboration]
+      operationId: endCall
+      summary: End a recorded call
+      description: |
+        0.15.8060. FT-40. 404 `not_found` for an unknown call.
+      parameters:
+      - {name: call_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/canvas:
+    get:
+      tags: [collaboration]
+      operationId: listCanvas
+      summary: The canvases the caller may see
+      description: |
+        0.15.8060. FT-35. `Cache-Control: no-store`.
+
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [collaboration]
+      operationId: createCanvas
+      summary: Create a canvas - mind map or whiteboard (reason, If-Match)
+      description: |
+        0.15.8060. FT-35. `kind` mind_map or whiteboard, a title, the document and private or shared visibility. `reason` 3 to 500 characters. If-Match, 412 `precondition_failed` on a stale version.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [kind, title, document, reason], properties: {kind: {type: string, enum: [mind_map, whiteboard]}, title: {type: string, minLength: 1, maxLength: 200}, document: {type: object, additionalProperties: true}, visibility: {type: string, enum: [private, shared]}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/canvas/{canvas_id}:
+    put:
+      tags: [collaboration]
+      operationId: saveCanvas
+      summary: Save a canvas (reason, If-Match)
+      description: |
+        0.15.8060. FT-35. 404 `not_found` for an unknown id. The same body as the create. If-Match, 412 on a stale version.
+      parameters:
+      - {name: canvas_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [kind, title, document, reason], properties: {kind: {type: string, enum: [mind_map, whiteboard]}, title: {type: string, minLength: 1, maxLength: 200}, document: {type: object, additionalProperties: true}, visibility: {type: string, enum: [private, shared]}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [collaboration]
+      operationId: deleteCanvas
+      summary: Delete a canvas (reason, audited)
+      description: |
+        0.15.8060. FT-35. 404 `not_found` for an unknown id. `reason` 3 to 500 characters.
+      parameters:
+      - {name: canvas_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/canvas/{canvas_id}/members:
+    post:
+      tags: [collaboration]
+      operationId: saveCanvasMember
+      summary: Add, change or remove a canvas member (reason, audited)
+      description: |
+        0.15.8060. FT-35. 404 `not_found` for an unknown canvas. `role` viewer or editor; null removes the member. `reason` 3 to 500 characters.
+      parameters:
+      - {name: canvas_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [user_id, role, reason], properties: {user_id: {type: string, format: uuid}, role: {type: [string, 'null'], enum: [viewer, editor, null]}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/channels:
+    get:
+      tags: [collaboration]
+      operationId: listChannels
+      summary: The chat channels the caller may see
+      description: |
+        0.15.8060. FT-37. `Cache-Control: no-store`.
+
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [collaboration]
+      operationId: createChannel
+      summary: Create a chat channel (reason, audited)
+      description: |
+        0.15.8060. FT-37. Name: lowercase letters, digits and dashes. Public or private. `reason` 3 to 500 characters.
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, reason], properties: {name: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,79}$'}, topic: {type: string, maxLength: 500}, visibility: {type: string, enum: [public, private]}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/channels/{channel_id}:
+    put:
+      tags: [collaboration]
+      operationId: saveChannel
+      summary: Save a chat channel (reason, audited)
+      description: |
+        0.15.8060. FT-37. 404 `not_found` for an unknown id. The same body as the create.
+      parameters:
+      - {name: channel_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, reason], properties: {name: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,79}$'}, topic: {type: string, maxLength: 500}, visibility: {type: string, enum: [public, private]}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/channels/{channel_id}/calls:
+    post:
+      tags: [collaboration]
+      operationId: startChannelCall
+      summary: Record a call for a channel (409 while the calls switch is off)
+      description: |
+        0.15.8060. FT-40. 409 `conflict` while the calls switch is off. The API never contacts a provider: it records the provider name and an optional https join URL. `reason` 3 to 500 characters.
+      parameters:
+      - {name: channel_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [provider, reason], properties: {provider: {type: string, minLength: 1, maxLength: 80}, join_url: {type: string, pattern: '^https://'}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/channels/{channel_id}/join:
+    post:
+      tags: [collaboration]
+      operationId: joinChannel
+      summary: Join a chat channel
+      description: |
+        0.15.8060. FT-37. 404 `not_found` for an unknown id.
+      parameters:
+      - {name: channel_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Joined.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /collaboration/channels/{channel_id}/messages:
+    get:
+      tags: [collaboration]
+      operationId: listChannelMessages
+      summary: The messages of a chat channel
+      description: |
+        0.15.8060. FT-37. 404 `not_found` for an unknown channel. `Cache-Control: no-store`.
+      parameters:
+      - {name: channel_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [collaboration]
+      operationId: postChannelMessage
+      summary: Post a message to a chat channel
+      description: |
+        0.15.8060. FT-37. 404 `not_found` for an unknown channel. Body 1 to 4000 characters, optional `parent_id` for a thread.
+      parameters:
+      - {name: channel_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [body], properties: {body: {type: string, minLength: 1, maxLength: 4000}, parent_id: {type: string, format: uuid}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/gallery:
+    get:
+      tags: [collaboration]
+      operationId: listGallery
+      summary: The template gallery
+      description: |
+        0.15.8060. FT-36. `Cache-Control: no-store`.
+
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [collaboration]
+      operationId: createGalleryTemplate
+      summary: Add a template to the gallery (reason, If-Match)
+      description: |
+        0.15.8060. FT-36. `kind` register, document or board; title, description, category, up to 20 tags, the payload and a published flag. `reason` 3 to 500 characters. If-Match, 412 on a stale version.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/gallery/{template_id}:
+    put:
+      tags: [collaboration]
+      operationId: saveGalleryTemplate
+      summary: Save a gallery template (reason, If-Match)
+      description: |
+        0.15.8060. FT-36. 404 `not_found` for an unknown id. The same body as the create. If-Match, 412 on a stale version.
+      parameters:
+      - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/gallery/{template_id}/instantiate:
+    post:
+      tags: [collaboration]
+      operationId: instantiateGalleryTemplate
+      summary: Make a live copy of a published template
+      description: |
+        0.15.8060. FT-36. 404 `not_found` for an unknown id.
+      parameters:
+      - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/proposals/{proposal_id}/decide:
+    post:
+      tags: [collaboration]
+      operationId: decideAgentProposal
+      summary: Approve or reject a proposal (admin; records the decision, executes nothing)
+      description: |
+        0.15.8060. FT-44. Admin decision (403 `action_forbidden` otherwise). 404 `not_found` for an unknown proposal. The approval records the decision and executes nothing - there is no execution door. `reason` 3 to 500 characters.
+      parameters:
+      - {name: proposal_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [decision, reason], properties: {decision: {type: string, enum: [approved, rejected]}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/settings:
+    get:
+      tags: [collaboration]
+      operationId: getCollaborationSettings
+      summary: The collaboration feature switches
+      description: |
+        0.15.8060. `Cache-Control: no-store`.
+
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /collaboration/settings/{key}:
+    put:
+      tags: [collaboration]
+      operationId: saveCollaborationSetting
+      summary: Flip a collaboration feature switch (System Admin, reason, audited)
+      description: |
+        0.15.8060. System Admin (403 `action_forbidden` otherwise). Calls and autonomous_agents default off. `reason` 3 to 500 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [enabled, reason], properties: {enabled: {type: boolean}, config: {type: object, additionalProperties: true}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/video-comments:
+    get:
+      tags: [collaboration]
+      operationId: listVideoComments
+      summary: The comments of one media
+      description: |
+        0.15.8060. FT-41. Query `media_ref` names the media. `Cache-Control: no-store`.
+      parameters:
+      - {name: media_ref, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [collaboration]
+      operationId: postVideoComment
+      summary: Comment on a timestamp of a media, with an optional pin
+      description: |
+        0.15.8060. FT-41. `media_ref`, `timestamp_ms`, an optional pin (x and y, 0 to 1), the body (1 to 4000 characters) and an optional `parent_id`.
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [media_ref, timestamp_ms, body], properties: {media_ref: {type: string, minLength: 1, maxLength: 300}, timestamp_ms: {type: integer, minimum: 0}, pin_x: {type: number, minimum: 0, maximum: 1}, pin_y: {type: number, minimum: 0, maximum: 1}, body: {type: string, minLength: 1, maxLength: 4000}, parent_id: {type: string, format: uuid}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /collaboration/video-comments/{comment_id}/resolve:
+    post:
+      tags: [collaboration]
+      operationId: resolveVideoComment
+      summary: Resolve or reopen a video comment (reason, audited)
+      description: |
+        0.15.8060. FT-41. 404 `not_found` for an unknown id. `resolved` plus `reason` (3 to 500 characters).
+      parameters:
+      - {name: comment_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [resolved, reason], properties: {resolved: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 500}}, additionalProperties: false}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external:
     get:
       tags: [settings]
