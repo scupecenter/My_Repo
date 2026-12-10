@@ -28,6 +28,7 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { LoadingSkeleton } from '@/components/States';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -80,7 +81,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
       </label>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div data-testid="sla-preview-result" className="space-y-2 text-sm">
