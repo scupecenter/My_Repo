@@ -1176,6 +1176,7 @@
   },
   "comment": {
     "reply_cancel": "Cancel reply",
+    "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
     "reply_label": "Your reply",
     "about": "About: {{field}}",
