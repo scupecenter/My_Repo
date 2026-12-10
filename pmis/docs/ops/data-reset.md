@@ -314,6 +314,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
