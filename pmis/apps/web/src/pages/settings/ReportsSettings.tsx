@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePublicShareSwitch, useReportContactsSetting, useReportsSettings, useSetPublicShareSwitch, useSetReportContacts, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
+import { useReportsSettings, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -13,105 +13,8 @@ const from = (c: Cfg): Draft => ({ logo: c.logo, header_en: c.header_en, header_
 const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
 
 /**
- * The switch "send to company contacts" and its file options (contract 0.15.8404, migration 8404; options 0.15.8405, migration 8405). OFF by default. While OFF nothing leaves the system
- * for a company contact; ON lets a report notice go to the saved contacts of a company, by hand or from a schedule: as text, and only when the owner allows it as the report PDF or an
- * uploaded file (a closed list of types, a size limit, no executables unless that is switched on). Only a System Admin changes it, with a reason and step-up, and the change is audited.
- */
-interface CDraft { text_enabled: boolean; attachments_enabled: boolean; allow_upload: boolean; allow_executables: boolean; allowed_types: string[]; max_kb: string }
-function CompanyContactsSwitch() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const q = useReportContactsSetting(), set = useSetReportContacts();
-  const [pending, setPending] = useState<{ enabled: boolean; d: CDraft } | null>(null);
-  const [draft, setDraft] = useState<CDraft | null>(null);
-  if (!q.data) return null;
-  const cur = q.data;
-  const d: CDraft = draft ?? { text_enabled: cur.text_enabled, attachments_enabled: cur.attachments_enabled, allow_upload: cur.allow_upload, allow_executables: cur.allow_executables, allowed_types: cur.allowed_types, max_kb: String(cur.max_attachment_kb) };
-  const kbOk = whole(d.max_kb, 100, 10240);
-  const upd = (x: Partial<CDraft>) => setDraft({ ...d, ...x });
-  const types = Object.entries(cur.file_types).filter(([, g]) => cur.can_edit && (d.allow_executables || g !== 'executable'));
-  const body = (p: { enabled: boolean; d: CDraft }, reason: string) => ({ enabled: p.enabled, reason, text_enabled: p.d.text_enabled, attachments_enabled: p.d.attachments_enabled, allow_upload: p.d.allow_upload, allow_executables: p.d.allow_executables, allowed_types: p.d.allowed_types, max_attachment_kb: Number(p.d.max_kb) });
-  return (
-    <fieldset className="space-y-2" data-testid="rs-contacts">
-      <legend className="font-semibold">{t('reportSettings.contacts_title')}</legend>
-      <p className="text-xs text-mute">{t('reportSettings.contacts_note')}</p>
-      <p className="text-sm" data-testid="rs-contacts-state">{cur.enabled ? t('reportSettings.contacts_on') : t('reportSettings.contacts_off')}</p>
-      {cur.can_edit && (
-        <div className="space-y-1" data-testid="rs-contacts-options">
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="rs-contacts-text" checked={d.text_enabled} onChange={(e) => upd({ text_enabled: e.target.checked })} />{t('reportSettings.contacts_text_enabled')}</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="rs-contacts-attachments" checked={d.attachments_enabled} onChange={(e) => upd({ attachments_enabled: e.target.checked })} />{t('reportSettings.contacts_attachments_enabled')}</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="rs-contacts-upload" checked={d.allow_upload} onChange={(e) => upd({ allow_upload: e.target.checked })} />{t('reportSettings.contacts_allow_upload')}</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="rs-contacts-exec" checked={d.allow_executables} onChange={(e) => upd({ allow_executables: e.target.checked, allowed_types: e.target.checked ? d.allowed_types : d.allowed_types.filter((x) => cur.file_types[x] !== 'executable') })} />{t('reportSettings.contacts_allow_executables')}</label>
-          <fieldset className="flex flex-wrap gap-3 text-sm">
-            <legend className="text-sm">{t('reportSettings.contacts_allowed_types')}</legend>
-            {types.map(([ext]) => (
-              <label key={ext} className="flex items-center gap-1"><input type="checkbox" data-testid={`rs-contacts-type-${ext}`} checked={d.allowed_types.includes(ext)} onChange={(e) => upd({ allowed_types: e.target.checked ? [...d.allowed_types, ext] : d.allowed_types.filter((x) => x !== ext) })} />{ext}</label>))}
-          </fieldset>
-          <label className="block text-sm">{t('reportSettings.contacts_max_kb')}
-            <input className="input block w-32" inputMode="numeric" data-testid="rs-contacts-kb" value={d.max_kb} onChange={(e) => upd({ max_kb: e.target.value })} />
-          </label>
-          {!kbOk && <p className="text-sm text-danger" role="alert">{t('reportSettings.contacts_kb_range')}</p>}
-          <div className="flex gap-2">
-            <button type="button" className="btn" data-testid="rs-contacts-save" disabled={!kbOk || !d.text_enabled && !d.attachments_enabled} onClick={() => setPending({ enabled: cur.enabled, d })}>{t('reportSettings.contacts_save')}</button>
-            <button type="button" className={`btn ${cur.enabled ? '' : 'btn-accent'}`} data-testid="rs-contacts-toggle" disabled={!kbOk} onClick={() => setPending({ enabled: !cur.enabled, d })}>
-              {cur.enabled ? t('reportSettings.contacts_turn_off') : t('reportSettings.contacts_turn_on')}
-            </button>
-          </div>
-        </div>
-      )}
-      {pending && (
-        <FormDialog open onClose={() => setPending(null)} testid="rs-contacts-dialog" title={t('reportSettings.contacts_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: cur.version, body: body(pending, reason) }, { onSuccess: () => { toast(t('settings.audited')); setPending(null); setDraft(null); } })}>
-          <p className="text-sm text-mute">{pending.enabled ? t('reportSettings.contacts_confirm_on') : t('reportSettings.contacts_confirm_off')}</p>
-        </FormDialog>
-      )}
-    </fieldset>
-  );
-}
-
-/**
- * The switch "public report links" (contract 0.15.614, migration 9456). OFF by default. While OFF no link can be made and every link answers "not found". ON lets a person make
- * an expiring read-only link to the saved figures of a report; `days` is how long a new link lives (1 to 14). Only a System Admin (or an all-regions Settings delegate)
- * changes it, with a reason, and the change is audited.
- */
-function PublicShareSwitch() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const q = usePublicShareSwitch(), set = useSetPublicShareSwitch();
-  const [mode, setMode] = useState<'toggle' | 'days' | null>(null);
-  const [days, setDays] = useState<string | null>(null);
-  if (!q.data) return null;
-  const cur = q.data;
-  const d = days ?? String(cur.days);
-  const okDays = whole(d, 1, 14);
-  return (
-    <fieldset className="space-y-2" data-testid="rs-share">
-      <legend className="font-semibold">{t('reportSettings.share_title')}</legend>
-      <p className="text-xs text-mute">{t('reportSettings.share_note')}</p>
-      <p className="text-sm" data-testid="rs-share-state">{cur.enabled ? t('reportSettings.share_on', { days: cur.days }) : t('reportSettings.share_off')}</p>
-      {cur.can_edit && (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-sm">{t('reportSettings.share_days')}
-            <input className="input block w-24" inputMode="numeric" data-testid="rs-share-days" value={d} onChange={(e) => setDays(e.target.value)} aria-invalid={!okDays} />
-          </label>
-          <button type="button" className={`btn ${cur.enabled ? '' : 'btn-accent'}`} data-testid="rs-share-toggle" disabled={!okDays && !cur.enabled} onClick={() => setMode('toggle')}>
-            {cur.enabled ? t('reportSettings.share_turn_off') : t('reportSettings.share_turn_on')}
-          </button>
-          {cur.enabled && Number(d) !== cur.days && okDays && <button type="button" className="btn" data-testid="rs-share-save" onClick={() => setMode('days')}>{t('reportSettings.share_save')}</button>}
-        </div>
-      )}
-      {mode && (
-        <FormDialog open onClose={() => setMode(null)} testid="rs-share-dialog" title={t('reportSettings.share_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: cur.version, enabled: mode === 'days' ? true : !cur.enabled, days: mode === 'days' || !cur.enabled ? Number(d) : cur.days, reason }, { onSuccess: () => { toast(t('settings.audited')); setMode(null); setDays(null); } })}>
-          <p className="text-sm text-mute">{mode === 'days' ? t('reportSettings.share_confirm_days', { days: d }) : cur.enabled ? t('reportSettings.share_confirm_off') : t('reportSettings.share_confirm_on', { days: d })}</p>
-        </FormDialog>
-      )}
-    </fieldset>
-  );
-}
-
-/**
- * Settings, Data, Reports (Report Center step 5, contract 0.15.8403, migration 8403): the logo and header of a report, the formats each role may use (a role not
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 9424): the logo and header of a report, the formats each role may use (a role not
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1848): the logo and header of a report, the formats each role may use (a role not
  * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
  * signed in sees the values; a System Admin or an all-regions delegate of settings edit changes them with a reason (audited). The defaults are today's behaviour.
  */
@@ -172,8 +75,6 @@ export function ReportsSettingsScreen() {
           <label key={r.key} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`rs-hide-${r.key}`} checked={d.hidden.includes(r.key)}
             onChange={(e) => upd({ hidden: e.target.checked ? [...d.hidden, r.key] : d.hidden.filter((k) => k !== r.key) })} />{ar ? r.title_ar : r.title_en}</label>))}
       </fieldset>
-      <CompanyContactsSwitch />
-      <PublicShareSwitch />
       {!valid && <p role="alert" className="text-sm text-lateInk" data-testid="rs-error">{t('reportSettings.range')}</p>}
       <p className="text-xs text-mute" data-testid="rs-updated">
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}

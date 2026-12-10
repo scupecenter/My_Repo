@@ -144,23 +144,12 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     try {
       const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
-      const attachment = m.kind === 'report_company_contact' ? await this.attachmentOf(m.id) : undefined;
-      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}`, ...(attachment ? { attachment } : {}) });
+      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
       return { outcome: e instanceof SmtpError && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg), messageId: null };
     }
-  }
-
-  /** The stored file of a mail (m166, migration 1114), if it has one. */
-  private async attachmentOf(id: string): Promise<{ filename: string; mime: string; content: Buffer } | undefined> {
-    const rows = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('mail_send'));
-      return tx.$queryRaw<{ filename: string; mime_type: string; content: Buffer }[]>(Prisma.sql`SELECT filename, mime_type, content FROM mail_attachment_of(${id}::uuid)`);
-    });
-    const a = rows[0];
-    return a ? { filename: a.filename, mime: a.mime_type, content: Buffer.from(a.content) } : undefined;
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
@@ -221,16 +210,26 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     if (kind && !/^[a-z][a-z0-9_.]{1,59}$/.test(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is a lower-case code.' }]);
     const c = decodeCursor(oneParam(q, 'cursor'), 2);
     if (c && (!TS_RE.test(c[0] as string) || !uuidSchema.safeParse(c[1]).success)) throw problems.badRequest('The cursor is not valid.');
-    const f = { ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(c ? { cursor_at: c[0], cursor_id: c[1] } : {}) };
+    // 0.15.4285 (gap 27): the typed record context, written by the callers through the one door (migration 4285)
+    const registerKey = oneParam(q, 'register_key');
+    if (registerKey && !/^[a-z][a-z0-9_]{1,59}$/.test(registerKey)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'register_key is a lower-case register code.' }]);
+    const recordId = oneParam(q, 'record_id');
+    if (recordId && !uuidSchema.safeParse(recordId).success) throw problems.validation([{ path: '/record_id', code: 'invalid', message: 'record_id is a uuid.' }]);
+    const taskId = oneParam(q, 'task_id');
+    if (taskId && !uuidSchema.safeParse(taskId).success) throw problems.validation([{ path: '/task_id', code: 'invalid', message: 'task_id is a uuid.' }]);
+    const f = { ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(c ? { cursor_at: c[0], cursor_id: c[1] } : {}),
+      ...(registerKey ? { register_key: registerKey } : {}), ...(recordId ? { record_id: recordId } : {}), ...(taskId ? { task_id: taskId } : {}) };
     const rows = await this.db.tx.$queryRaw<{ id: string; created_text: string; kind: string; to_address: string; to_user_id: string | null; subject: string; sensitive: boolean;
-      status: string; attempts: number; next_attempt_at: Date; last_error: string | null; sent_at: Date | null }[]>(Prisma.sql`
+      status: string; attempts: number; next_attempt_at: Date; last_error: string | null; sent_at: Date | null;
+      register_key: string | null; record_id: string | null; task_id: string | null }[]>(Prisma.sql`
       SELECT m.id::text AS id, log_ts_text(m.created_at) AS created_text, m.kind, m.to_address, m.to_user_id::text AS to_user_id, m.subject, m.sensitive, m.status, m.attempts,
-             m.next_attempt_at, m.last_error, m.sent_at
+             m.next_attempt_at, m.last_error, m.sent_at, m.register_key, m.record_id::text AS record_id, m.task_id::text AS task_id
       FROM mail_outbox_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int) m`);
     const items = rows.slice(0, limit).map((r) => ({
       id: r.id, created_at: r.created_text, kind: r.kind, to: r.to_address, to_user_id: r.to_user_id, subject: r.subject, sensitive: r.sensitive,
       status: r.status === 'queued' && r.attempts > 0 ? 'retrying' : r.status, attempts: r.attempts,
       next_attempt_at: r.status === 'queued' ? r.next_attempt_at : null, last_error: r.last_error, sent_at: r.sent_at,
+      register_key: r.register_key, record_id: r.record_id, task_id: r.task_id,
     }));
     const last = items[items.length - 1];
     return { items, page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.created_at, last.id]) : null } };

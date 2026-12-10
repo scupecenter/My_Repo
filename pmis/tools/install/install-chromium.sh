@@ -6,10 +6,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 if apt-cache show chromium >/dev/null 2>&1; then apt-get install -y -qq chromium; else apt-get install -y -qq chromium-browser; fi
-# Arabic reports need an Arabic font: without one the browser prints empty boxes. fonts-noto-core carries Noto Sans Arabic.
-apt-get install -y -qq fontconfig fonts-noto-core fonts-noto-ui-core fonts-dejavu-core
-fc-cache -f >/dev/null 2>&1 || true
-fc-list :lang=ar family | grep -qi 'arabic' || { echo "No Arabic font is installed (expected Noto Sans Arabic from fonts-noto-core)." >&2; exit 1; }
+apt-get install -y -qq fonts-noto-core fonts-noto-ui-core fonts-dejavu-core || true
 BIN=$(command -v chromium || command -v chromium-browser || true)
 [ -n "$BIN" ] || { echo "Chromium was not installed." >&2; exit 1; }
 "$BIN" --version

@@ -22,15 +22,10 @@ const itemSchema = z.object({
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     company_id: z.string().uuid().optional(),
     group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
-    /** Sort the rows by one column of the report (0.15.1742). */
-    sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
-    sort_dir: z.enum(['asc', 'desc']).optional(),
     join: joinSchema.optional(),
     ...layoutShape,
   }).strict().default({}),
   recipients: z.array(z.string().uuid()).min(1).max(20),
-  /** 8404: saved company contacts that also get a text notice (only while Settings > Data > Reports > company contacts is ON; the schedule can be saved while it is OFF). */
-  contact_ids: z.array(z.string().uuid()).max(20).default([]),
   note: z.string().max(500).optional(),
   cadence: z.enum(['daily', 'weekly', 'monthly']),
   weekday: z.number().int().min(0).max(6).optional(),
@@ -49,11 +44,12 @@ export function alertHit(v: number | null, a: ReportAlert): boolean {
   return a.op === 'gt' ? v > a.value : a.op === 'gte' ? v >= a.value : a.op === 'lt' ? v < a.value : v <= a.value;
 }
 
-interface DueRow { id: string; owner_id: string; name: string; report_key: string; params: Record<string, unknown>; recipients: string[]; contact_ids?: string[]; note: string | null; alert?: ReportAlert | null; next_due_at: string }
+interface DueRow { id: string; owner_id: string; name: string; report_key: string; params: Record<string, unknown>; recipients: string[]; note: string | null; alert?: ReportAlert | null; next_due_at: string }
 const EVERY_MS = 60 * 60 * 1000;
 
 /**
- * Report schedules (Report Center step 4b, migration 8402). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
+ * Report schedules (Report Center step 4b, migration 9423). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
+ * Report schedules (Report Center step 4b, migration 1847). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
  * click on "Send by email": the owner's grants and region rules are derived live, the lock `disable_export` stops it, and the run lands in the delivery log with a
  * snapshot. Runs only while the system switch export.unattended (0659) is ON. A failure is recorded on the schedule, which moves to its next due day.
  */
@@ -125,9 +121,7 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
           return this.db.runIn(tx, async () => {
             const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
             if (lock[0]?.on) return false;
-            // no session: the registers read the user id and the admin flag of the actor, so the flag is read for the owner (never taken as true)
-            const adm = await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT app_user_is_system_admin(${s.owner_id}::uuid) AS a`);
-            const auth = { user: { id: s.owner_id }, state: { isAdmin: adm[0]?.a === true, hasAssignment: true, mustChange: false, pending: false, guest: null } } as unknown as AuthContext;
+            const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT report_sched`;
             try {
               if (s.alert) {
@@ -143,20 +137,7 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
               }
               const r = await this.reports.send(auth, s.report_key, { ...s.params, recipients: s.recipients, ...(s.note ? { note: s.note } : {}) });
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_sched`;
-              // 8404: the contacts of the schedule get their notice only while the switch is ON; while OFF the run records that they were skipped, and the users still got theirs
-              let contactNote: string | null = null;
-              if (s.contact_ids?.length) {
-                await this.db.tx.$executeRaw`SAVEPOINT report_sched_contacts`;
-                try {
-                  await this.reports.sendToContacts(auth, s.report_key, { ...s.params, contact_ids: s.contact_ids, ...(s.note ? { note: s.note } : {}) });
-                  await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_sched_contacts`;
-                } catch (e) {
-                  await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT report_sched_contacts`;
-                  const m = e instanceof ProblemException ? ((e.getResponse() as { detail?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
-                  contactNote = `Company contacts skipped: ${String(m)}`.slice(0, 300);
-                }
-              }
-              await this.db.tx.$executeRaw(Prisma.sql`SELECT report_schedule_mark(${s.id}::uuid, ${r.id}::uuid, ${contactNote}::text)`);
+              await this.db.tx.$executeRaw(Prisma.sql`SELECT report_schedule_mark(${s.id}::uuid, ${r.id}::uuid, NULL)`);
             } catch (e) {
               await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT report_sched`;
               const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');

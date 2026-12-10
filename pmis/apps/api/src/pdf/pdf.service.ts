@@ -1,5 +1,5 @@
-import { execFile, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,34 +17,6 @@ export interface PdfOptions {
 const CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
 const TIMEOUT_MS = 30_000;
 const MAX_PARALLEL = 2;
-const PROBE_TIMEOUT_MS = 20_000;
-/** One probe result per binary path for the life of the process: a binary that is found but cannot print a page (no sandbox rights, missing libraries) counts as not installed. */
-const probed = new Map<string, boolean>();
-
-function printArgs(dir: string, src: string, out: string, noSandbox: string[]): string[] {
-  return [
-    '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
-    '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--no-pdf-header-footer', '--run-all-compositor-stages-before-draw',
-    `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...noSandbox, `file://${src}`,
-  ];
-}
-
-/** Prints a one-line page with the binary; true only when a PDF comes out. */
-function probeBinary(bin: string): boolean {
-  const dir = mkdtempSync(join(tmpdir(), 'pmis-pdfprobe-'));
-  try {
-    const src = join(dir, 'in.html');
-    const out = join(dir, 'out.pdf');
-    writeFileSync(src, '<!doctype html><html><body>probe</body></html>', 'utf8');
-    const r = spawnSync(bin, printArgs(dir, src, out, pdfChromiumNoSandbox() ? ['--no-sandbox'] : []), { timeout: PROBE_TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir }, stdio: 'ignore' });
-    if (r.error || r.status !== 0) return false;
-    try { return readFileSync(out).subarray(0, 4).toString() === '%PDF'; } catch { return false; }
-  } catch {
-    return false;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
 export const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -70,14 +42,11 @@ export class PdfService {
   private warnedNoSandbox = false;
   private waiting: (() => void)[] = [];
 
-  /** The browser binary, or null when none is installed or the one found cannot print a page (probed once per process). */
+  /** The browser binary, or null when none is installed. */
   binary(): string | null {
     const own = process.env.PDF_CHROMIUM_PATH?.trim();
-    const found = own ? (existsSync(own) ? own : null) : (CANDIDATES.find((p) => existsSync(p)) ?? null);
-    if (!found) return null;
-    let ok = probed.get(found);
-    if (ok === undefined) { ok = probeBinary(found); probed.set(found, ok); }
-    return ok ? found : null;
+    if (own) return existsSync(own) ? own : null;
+    return CANDIDATES.find((p) => existsSync(p)) ?? null;
   }
 
   available(): boolean {
@@ -94,7 +63,11 @@ export class PdfService {
       const src = join(dir, 'in.html');
       const out = join(dir, 'out.pdf');
       await writeFile(src, this.wrap(html, opts), 'utf8');
-      const args = printArgs(dir, src, out, this.noSandboxArgs());
+      const args = [
+        '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
+        '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--no-pdf-header-footer', '--run-all-compositor-stages-before-draw',
+        `--user-data-dir=${join(dir, 'profile')}`, `--print-to-pdf=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
+      ];
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
       }).catch(() => {
@@ -107,17 +80,6 @@ export class PdfService {
       await rm(dir, { recursive: true, force: true });
       this.release();
     }
-  }
-
-  private readonly logger = new Logger('PdfService');
-
-  private noSandboxArgs(): string[] {
-    if (!pdfChromiumNoSandbox()) return [];
-    if (!this.warnedNoSandbox) {
-      this.warnedNoSandbox = true;
-      this.logger.warn(PDF_NO_SANDBOX_WARNING);
-    }
-    return ['--no-sandbox'];
   }
 
   /** A PNG picture of the same page (the report sheet), made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
@@ -134,7 +96,7 @@ export class PdfService {
       const args = [
         '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
         '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--run-all-compositor-stages-before-draw',
-        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...this.noSandboxArgs(), `file://${src}`,
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
       ];
       await new Promise<void>((resolve, reject) => {
         execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
@@ -148,6 +110,17 @@ export class PdfService {
       await rm(dir, { recursive: true, force: true });
       this.release();
     }
+  }
+
+  private readonly logger = new Logger('PdfService');
+
+  private noSandboxArgs(): string[] {
+    if (!pdfChromiumNoSandbox()) return [];
+    if (!this.warnedNoSandbox) {
+      this.warnedNoSandbox = true;
+      this.logger.warn(PDF_NO_SANDBOX_WARNING);
+    }
+    return ['--no-sandbox'];
   }
 
   private wrap(body: string, opts: PdfOptions): string {

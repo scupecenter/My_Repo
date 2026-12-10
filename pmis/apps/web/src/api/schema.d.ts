@@ -2728,90 +2728,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a report to system users by email (0.15.8401)
-         * @description 0.15.8401. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         * Send a report to system users by email (0.15.601)
+         * @description 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
          */
         post: operations["sendReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/{key}/send-contacts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send a text notice of a report to saved company contacts (0.15.8404)
-         * @description 0.15.8404. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
-         */
-        post: operations["sendReportToContacts"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/{key}/send-contacts/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview the notice to company contacts (0.15.8405)
-         * @description 0.15.8405. The exact subject, text, addresses and file a send would use. Sends and saves nothing. Same rules and refusals as the send. JSON, or multipart with the field `payload` and the file for the upload format.
-         */
-        post: operations["previewReportContact"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/{key}/send-contacts/preview-file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The PDF a send to company contacts would attach (0.15.8405)
-         * @description 0.15.8405. The generated report PDF (format pdf). Nothing is sent or saved. The export lock applies.
-         */
-        post: operations["previewReportContactFile"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/{key}/share": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Make an expiring read-only link to the saved figures of a run (0.15.614)
-         * @description 0.15.614. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF) and the e-mail format for the caller's role. Runs the report as the caller (grants, regions and row rules apply), saves the figures and returns the secret path once; only its hash is stored. The link lives the days set in Settings (1 to 14, default 3). A file-out action, so the export lock applies. At most 20 live links per person (422 `invalid_transition`).
-         */
-        post: operations["shareReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6723,27 +6643,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/reports/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Open a report link, no sign-in (0.15.614)
-         * @description 0.15.614. Public. Returns an HTML page with the saved figures of one run, read-only. The same 404 for a wrong secret, a revoked or expired link and a switch that is OFF. 429 above 30 per minute per address.
-         *     The response is never cached (`Cache-Control: no-store`), carries `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow` and a Content-Security-Policy that allows no script and no outside load.
-         */
-        get: operations["openReportShare"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reassignments/alerts": {
         parameters: {
             query?: never;
@@ -7497,26 +7396,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/company-contacts/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What the send form offers for one company (0.15.8405)
-         * @description 0.15.8405. Needs view and edit of Contractors (or System Admin). While the switch is OFF it offers nothing.
-         */
-        get: operations["getReportContactOptions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/company-score": {
         parameters: {
             query?: never;
@@ -8148,8 +8027,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The delivery log (0.15.8401)
-         * @description 0.15.8401. The caller's own sends, newest first; a System Admin with Settings view sees all.
+         * The delivery log (0.15.601)
+         * @description 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
          */
         get: operations["listReportDeliveries"];
         put?: never;
@@ -8168,8 +8047,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The saved figures of a delivery (0.15.8401)
-         * @description 0.15.8401. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+         * The saved figures of a delivery (0.15.601)
+         * @description 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
          */
         get: operations["getReportSnapshot"];
         put?: never;
@@ -12128,63 +12007,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Report Center settings (0.15.8403)
-         * @description 0.15.8403. Any signed-in user reads it. The response carries an ETag.
+         * Report Center settings (0.15.603)
+         * @description 0.15.603. Any signed-in user reads it. The response carries an ETag.
          */
         get: operations["getReportsSettings"];
         /**
-         * Change the Report Center settings (0.15.8403)
-         * @description 0.15.8403. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+         * Change the Report Center settings (0.15.603)
+         * @description 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
          */
         put: operations["setReportsSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/reports/company-contacts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The switch "send to company contacts" (0.15.8404)
-         * @description 0.15.8404. Any signed-in user reads it. OFF by default. The response carries an ETag.
-         */
-        get: operations["getReportsCompanyContacts"];
-        /**
-         * Switch sending to company contacts ON or OFF (0.15.8404)
-         * @description 0.15.8404, changed in 0.15.8405. System Admin only, with step-up. A reason of 3 or more characters, If-Match required. A key that is not sent keeps its value. Audited as reports_company_contacts_update.
-         */
-        put: operations["setReportsCompanyContacts"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/reports/public-share": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The switch "public report links" (0.15.614)
-         * @description 0.15.614. Any signed-in user reads it. OFF by default. `days` is the life of a new link. The response carries an ETag.
-         */
-        get: operations["getReportsPublicShare"];
-        /**
-         * Switch public report links ON or OFF and set their life (0.15.614)
-         * @description 0.15.614. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required, `days` 1 to 14. Audited as reports_public_share_update. Switching OFF closes every link at once.
-         */
-        put: operations["setReportsPublicShare"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17057,13 +16888,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Report schedules (0.15.8402)
-         * @description 0.15.8402. The caller's own live schedules, with the state of the unattended switch.
+         * Report schedules (0.15.602)
+         * @description 0.15.602. The caller's own live schedules, with the state of the unattended switch.
          */
         get: operations["listReportSchedules"];
         /**
-         * Create or change a report schedule (0.15.8402)
-         * @description 0.15.8402. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+         * Create or change a report schedule (0.15.602)
+         * @description 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
          */
         put: operations["saveReportSchedule"];
         post?: never;
@@ -17084,50 +16915,10 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove (hide) a report schedule (0.15.8402)
-         * @description 0.15.8402. The row stays, hidden.
+         * Remove (hide) a report schedule (0.15.602)
+         * @description 0.15.602. The row stays, hidden.
          */
         delete: operations["removeReportSchedule"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/shares": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The caller's report links (0.15.614)
-         * @description 0.15.614. The caller's own links of the last 60 days, newest first (a System Admin with Settings view sees all). Never the secret and never the figures.
-         */
-        get: operations["listReportShares"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/shares/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Revoke a report link (0.15.614)
-         * @description 0.15.614. Its maker, or a System Admin with Settings view. The link answers 404 from then on. Audited as report_share_revoke.
-         */
-        delete: operations["revokeReportShare"];
         options?: never;
         head?: never;
         patch?: never;
@@ -31124,41 +30915,6 @@ export interface components {
             op: "gt" | "gte" | "lt" | "lte";
             value: number;
         } | null;
-        ReportContactOptions: {
-            enabled: boolean;
-            text_enabled: boolean;
-            attachments_enabled: boolean;
-            allowed_types: string[];
-            allow_upload: boolean;
-            pdf_available: boolean;
-            max_attachment_kb: number;
-            contacts: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-                role?: string | null;
-                email: string;
-                is_primary: boolean;
-            }[];
-        };
-        ReportContactPreview: {
-            subject: string;
-            body: string;
-            /** @enum {string} */
-            format: "text" | "pdf" | "upload";
-            attachment: {
-                filename: string;
-                size_bytes: number;
-                /** @enum {string} */
-                source: "generated" | "upload";
-            } | null;
-            recipients: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-                email: string;
-            }[];
-        };
         ReportDeliveries: {
             items: {
                 /** Format: uuid */
@@ -31180,16 +30936,6 @@ export interface components {
                     /** Format: uuid */
                     user_id: string;
                     name: string;
-                    /** @enum {string} */
-                    status: "queued" | "skipped" | "failed";
-                    error?: string | null;
-                }[];
-                /** @description 0.15.8404. The company contacts that got a notice. */
-                contacts?: {
-                    /** Format: uuid */
-                    contact_id: string;
-                    name: string;
-                    company: string;
                     /** @enum {string} */
                     status: "queued" | "skipped" | "failed";
                     error?: string | null;
@@ -31252,12 +30998,6 @@ export interface components {
             }[];
         };
         ReportRun: {
-            /** @description The logo switch and header lines of Settings > Reports, as the PDF and the other files print them. */
-            brand: {
-                logo: boolean;
-                header_en: string;
-                header_ar: string;
-            };
             key: string;
             /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
             register?: string | null;
@@ -31297,7 +31037,7 @@ export interface components {
                 width?: "narrow" | "normal" | "wide";
             }[];
             truncated: boolean;
-            /** @description 0.15.4932. Cells painted by the colour rules of the run. */
+            /** @description 0.15.4931. Cells painted by the colour rules of the run. */
             cell_colours?: {
                 row: number;
                 column: string;
@@ -31358,7 +31098,7 @@ export interface components {
                  */
                 type: "inner" | "left";
             };
-            /** @description 0.15.4932. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
+            /** @description 0.15.4931. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
             calc?: {
                 label_en: string;
                 label_ar?: string;
@@ -31367,7 +31107,7 @@ export interface components {
                 a: string;
                 b: string;
             }[];
-            /** @description 0.15.4932. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
+            /** @description 0.15.4931. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
             colours?: {
                 column: string;
                 /** @enum {string} */
@@ -31376,13 +31116,6 @@ export interface components {
                 /** @enum {string} */
                 colour: "red" | "amber" | "green";
             }[];
-            /** @description Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column. */
-            sort_by?: string;
-            /**
-             * @description Ascending when omitted.
-             * @enum {string}
-             */
-            sort_dir?: "asc" | "desc";
         };
         ReportSchedule: {
             /** Format: uuid */
@@ -31406,10 +31139,6 @@ export interface components {
             last_error?: string | null;
             /** Format: uuid */
             last_delivery_id?: string | null;
-            contact_ids?: string[];
-            alert?: components["schemas"]["ReportAlert"];
-            last_alert_hit?: boolean | null;
-            last_alert_value?: number | null;
             /** Format: date-time */
             next_due_at: string;
         };
@@ -31420,8 +31149,6 @@ export interface components {
             report_key: string;
             params?: components["schemas"]["ReportRunInput"];
             recipients: string[];
-            /** @description 0.15.8404. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON. */
-            contact_ids?: string[];
             note?: string;
             /** @enum {string} */
             cadence: "daily" | "weekly" | "monthly";
@@ -31433,45 +31160,6 @@ export interface components {
         ReportSchedules: {
             unattended: boolean;
             items: components["schemas"]["ReportSchedule"][];
-        };
-        ReportSendContactsForm: {
-            /** @description The ReportSendContactsInput as JSON text. */
-            payload: string;
-            /** Format: binary */
-            file?: string;
-        };
-        ReportSendContactsInput: {
-            contact_ids: string[];
-            note?: string;
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** Format: uuid */
-            company_id?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-            /**
-             * @description 0.15.8405. text is the notice only; pdf attaches the generated report; upload attaches the file sent with the request.
-             * @default text
-             * @enum {string}
-             */
-            format: "text" | "pdf" | "upload";
-            /** @description Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column. */
-            sort_by?: string;
-            /**
-             * @description Ascending when omitted.
-             * @enum {string}
-             */
-            sort_dir?: "asc" | "desc";
-        };
-        ReportSendContactsResult: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            as_of: string;
-            contacts: number;
         };
         ReportSendInput: {
             recipients: string[];
@@ -31485,13 +31173,6 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
-            /** @description Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column. */
-            sort_by?: string;
-            /**
-             * @description Ascending when omitted.
-             * @enum {string}
-             */
-            sort_dir?: "asc" | "desc";
         };
         ReportSendResult: {
             /** Format: uuid */
@@ -31499,72 +31180,6 @@ export interface components {
             /** Format: date-time */
             as_of: string;
             recipients: number;
-        };
-        ReportShareList: {
-            items: {
-                /** Format: uuid */
-                id: string;
-                report_key: string;
-                /** Format: date-time */
-                as_of: string;
-                row_count: number;
-                /** Format: uuid */
-                created_by: string;
-                created_by_name: string;
-                /** Format: date-time */
-                created_at: string;
-                /** Format: date-time */
-                expires_at: string;
-                /** Format: date-time */
-                revoked_at?: string | null;
-                open_count: number;
-                /** Format: date-time */
-                last_opened_at?: string | null;
-                /** @enum {string} */
-                state: "live" | "expired" | "revoked";
-            }[];
-        };
-        ReportShareResult: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            expires_at: string;
-            /** Format: date-time */
-            as_of: string;
-            /** @description The secret path, relative to the API base. Shown once. */
-            path: string;
-        };
-        ReportsCompanyContacts: {
-            /** @description OFF by default. Nothing is sent to a company contact while OFF. */
-            enabled: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
-            version: number;
-            /** @description True only for a System Admin (0.15.8405). */
-            can_edit: boolean;
-            text_enabled: boolean;
-            /** @description OFF by default. */
-            attachments_enabled: boolean;
-            allowed_types: string[];
-            allow_upload: boolean;
-            allow_executables: boolean;
-            max_attachment_kb: number;
-            file_types: {
-                [key: string]: string;
-            };
-        };
-        ReportsPublicShare: {
-            /** @description OFF by default. No link can be made, and every link answers 404, while OFF. */
-            enabled: boolean;
-            days: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
-            version: number;
-            can_edit: boolean;
         };
         ReportsSettings: {
             logo: boolean;

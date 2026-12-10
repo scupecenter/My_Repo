@@ -1,6 +1,3 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,7 +25,8 @@ describe('report html', () => {
     const html = reportHtml({
       key: 'k', title_en: 'T <b>', title_ar: 'ع', as_of: '2026-11-28T10:00:00.000Z', freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
       columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: '<script>x</script>' }], truncated: false,
-      groups: [{ key: 's', label: 's', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [] }, brand: { logo: false, header_en: '', header_ar: '' },
+      groups: [{ key: 's', label: 's', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [] },
+      brand: { logo: false, header_en: '', header_ar: '' },
     } as never);
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
@@ -77,25 +75,5 @@ describe('report other formats (R7)', () => {
     expect((await api.call('post', '/reports/procurement_status/docx', {})).status).toBe(200);
     expect((await api.call('post', '/reports/procurement_status/png', {})).status).toBe(engine ? 200 : 503);
     expect((await api.call('post', '/reports/nope/xlsx', {})).status).toBe(404);
-  });
-});
-
-describe('a browser that is found but cannot print', () => {
-  it('counts as not installed: no binary, not available, and a render answers 503', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'pmis-badchrome-'));
-    const bad = join(dir, 'chrome');
-    writeFileSync(bad, '#!/bin/sh\nkill -ABRT $$\n');
-    chmodSync(bad, 0o755);
-    const was = process.env.PDF_CHROMIUM_PATH;
-    process.env.PDF_CHROMIUM_PATH = bad;
-    try {
-      const svc = new PdfService();
-      expect(svc.binary()).toBeNull();
-      expect(svc.available()).toBe(false);
-      await expect(svc.renderHtml('<h1>x</h1>')).rejects.toMatchObject({ status: 503 });
-    } finally {
-      if (was === undefined) delete process.env.PDF_CHROMIUM_PATH; else process.env.PDF_CHROMIUM_PATH = was;
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

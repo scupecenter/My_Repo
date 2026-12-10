@@ -4,26 +4,20 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.604 (2026-11-28): Report Center, step 6, the contractor and company ranking as the first ready report. No migration and no new path. `GET /reports/library` lists `contractor_ranking` (group `projects`) to anyone with the contractors view; `POST /reports/contractor_ranking/run` (and the send, schedule and PDF paths of 0.15.601 to 0.15.603) answers the ranking of the scoring engine of 0.15.4929 (`GET /reports/company-score`): best total first, one column per factor with its weight, the bounded manual adjustment, the band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) as the grouping, and the as-of stamp of the read. Region, period and company options do not apply to it. Settings > Reports (row limit, hide, formats per role) apply.
     - 0.15.599 (2026-11-28): Report Center, step 3, PDF engine B (no migration). Additive. `POST /reports/{key}/pdf` (`getReportPdf`): the same body as a run, answered as an A4 landscape PDF made by Chromium on the server (product name, title, filters, as-of stamp, groups with totals, rows, page footer; English and Arabic labels). A file out of the system, so the admin export lock `disable_export` applies (403 `export_locked`). 503 when Chromium is not installed on the host.
     - 0.15.598 (2026-11-28): Report Center, step 1 (spec `docs/plans/2026-11-28-report-center.md`; no migration). Additive. `GET /reports/library` (`getReportLibrary`): the ready reports the caller may run (a report whose register the caller cannot view in any region is left out). `POST /reports/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?}`; the answer holds `as_of` (the instant the rows were read), `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series for the chart. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `from` and `to` filter on the creation date of the record.
-    - 0.15.8404 (2026-11-28): Report Center, step 7, a text notice to the saved contacts of a company, behind a switch that is OFF (migration 8404, db/sql 8404). Additive. `GET/PUT /settings/reports/company-contacts` (`getReportsCompanyContacts`, `setReportsCompanyContacts`, ETag, If-Match, a reason; System Admin or an all-regions Settings delegate; audited `reports_company_contacts_update`): the switch, default OFF. `POST /reports/{key}/send-contacts` (`sendReportToContacts`): a notice to 1 to 20 saved contacts (`company_contacts`, active, with an address, of an active company); the mail holds the report name, the as-of time and the note, no figures, no file, no link; refuses with 403 `action_forbidden` while the switch is OFF, before the report is run; needs view on Companies; the export lock applies. `ReportSchedule` and its input gain `contact_ids` (a schedule may be saved while OFF; its run records "Company contacts skipped" while OFF and the system users still get their mail). `ReportDeliveries.items[].contacts` lists each contact with its status. Nothing external is sent unless a System Admin switches it ON.
-    - 0.15.8405 (2026-12-06): Report Center, step 7, a file on the notice to company contacts, behind its own switches (migration 8405, db/sql 8405). Additive. `ReportsCompanyContacts` gains `text_enabled`, `attachments_enabled` (OFF), `allowed_types`, `allow_upload`, `allow_executables`, `max_attachment_kb` and `file_types`; `PUT /settings/reports/company-contacts` takes them, is System Admin only, needs step-up and a reason (`can_edit` is true only for a System Admin). `GET /reports/company-contacts/options` (`getReportContactOptions`): what the send form offers for one company. `POST /reports/{key}/send-contacts` takes `format` text, pdf or upload (multipart: field `payload` plus `file`); `POST /reports/{key}/send-contacts/preview` (`previewReportContact`) and `POST /reports/{key}/send-contacts/preview-file` (`previewReportContactFile`, a PDF) show the exact mail first. The send needs view and edit of Contractors (or System Admin). The mail kind is `report_company_contact` and stays held back by the Mail policy until the owner sets it to internal_external. The file is stored only for a queued mail (`mail_attachments`).
-    - 0.15.610 (2026-11-29): Report Center, data source catalogue (R2, no migration). Additive. `GET /reports/library` also lists, in the group `sources` (Data sources), one source per enabled register the caller may view in at least one region that has no ready report of its own; its key is `src_<register_key>` and it runs, prints, exports, sends, schedules and saves designs like any report, with the register's list columns. It reads through the same register list service, so the grants, regions and row rules are the register screen's own; unknown or disabled registers answer 404. No new path, table or permission.
-    - 0.15.609 (2026-11-29): Report Center, saved report designs (R3, migration 9455, db/sql 9455). Additive. `GET /reports/designs` (`listReportDesigns`, optional `report_key`), `PUT /reports/designs` (`saveReportDesign`, create or change one of the caller's own; at most 30 per person), `DELETE /reports/designs/{id}` (`removeReportDesign`, hides it). A design is the options of one report (display, period, grouping, calculated columns and colour rules of 0.15.608), private or shared read only with every signed-in user. It holds no figures, so a shared design never widens access: the run still reads under the reader's own grants, regions and row rules. No permission logic changed.
-    - 0.15.606 (2026-11-29): Report Center, more formats (R7, no migration). Additive. `POST /reports/{key}/xlsx` (`getReportXlsx`), `/docx` (`getReportDoc`), `/png` (`getReportPng`): the same body as a run, answered as an Excel workbook, a Word document or a PNG picture. Each follows the existing format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock; no permission or setting changed.
-    - 0.15.607 (2026-11-29): Report Center, alert me (R9, migration 9454, db/sql 9454). Additive. `ReportScheduleInput.alert` and `ReportSchedule.alert`, `last_alert_hit`, `last_alert_value`: a schedule may carry a condition (`metric` = `count` or a number column code, `op` gt, gte, lt or lte, `value`). The hourly job still runs the schedule on its cadence as its owner, under the same switch `export.unattended` and lock `disable_export`, but sends the report only when the total of the metric meets the condition; otherwise it records the value checked and sends nothing. PUT without `alert` clears it. No new route, switch or job.
+    - 0.15.603 (2026-11-28): Report Center, step 5, Settings > Reports (migration 9424, db/sql 9424_report_settings). Additive. `GET /settings/reports` (`getReportsSettings`, ETag): logo on or off, header text EN and AR, formats per role, row limit 100 to 5000 (default 5000), hidden reports, delivery log retention 30 to 3650 days (default 365), the roles and reports to pick from, and the formats the caller may use. `PUT /settings/reports` (`setReportsSettings`, If-Match, a reason): System Admin or an all-regions delegate of settings edit, audited. A hidden report leaves the library and its run answers 404; a role with formats listed may use only those for PDF and email (403 otherwise); a run carries `brand`; the delivery log shows the last retention days (rows stay). The defaults keep today's behaviour.
+    - 0.15.602 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 9423, db/sql 9423_report_schedules). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.601, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
+    - 0.15.601 (2026-11-28): Report Center, step 4a, send by email with a delivery log and a saved snapshot (migration 9422, db/sql 9422_report_deliveries). Additive. `POST /reports/{key}/send` (`sendReport`): runs the report as the caller (same body as a run, plus `recipients`, 1 to 20 active system users, and an optional `note`), saves the figures as a snapshot with the as-of time, logs each recipient and queues one plain text mail (kind `report_ready`) with a link and no data; the recipient opens the report under their own grants and regions, so nothing is widened. `GET /reports/deliveries` (`listReportDeliveries`): the caller's own sends, all of them for a System Admin with Settings view. `GET /reports/deliveries/{id}/snapshot` (`getReportSnapshot`): the saved run, for its sender or such an admin; anyone else gets 404. New tables are door tables (RLS, KEEP in the data reset).
     - 0.15.612 (2026-11-29): Report Center, canvas layout (R3, no migration). Additive. `ReportRunInput.canvas` (up to 40 `{code, width}`: the columns the report shows, in order, `narrow`, `normal` or `wide`; also in schedule params and saved design options) is applied last, after the join, calculated columns and colour rules, so the page, CSV, PDF, Word, Excel and picture show the same placement. `ReportRun.columns` then holds the placed columns (each with its `width`) and `ReportRun.available_columns` the full list. Rows keep every value. A code the report does not have is skipped. No path, table or permission change.
     - 0.15.611 (2026-11-29): Report Center, join between two sources (no migration). Additive. `ReportRunInput.join` `{source, left, right, type}` (also in schedule params and saved design options): the report is joined with a second register report (a `src_<register>` source or a ready report that reads a register, not the ranking). Each side is read through its own register list service under the caller's own grants, regions and row rules, then rows are matched in memory on one column of each side (text, ignoring case and spaces); `type` `left` (default) keeps every left row, `inner` keeps matches only. Right columns are added as `r_<code>`; the row limit of Settings > Reports caps the result. A missing key column or a same or ranking source is 422. No new path, table, RLS or permission change.
-    - 0.15.4932 (2026-11-29): Report Center, calculated columns and colour rules (R4, no migration). Additive. `ReportRunInput.calc` (up to 5: add, sub, mul, div or pct of two number columns, added as `calc_1`.. with group and total figures) and `ReportRunInput.colours` (up to 10 rules: column, comparison, limit, red, amber or green) on run, PDF, Word, Excel, picture, send and schedule params; `ReportRun.cell_colours` lists the painted cells. Both only read figures the run already holds, so no grant, region rule or export lock is touched; the PDF, Word and Excel files paint the same cells.
+    - 0.15.609 (2026-11-29): Report Center, saved report designs (R3, migration 9426, db/sql 9426_report_designs). Additive. `GET /reports/designs` (`listReportDesigns`, optional `report_key`), `PUT /reports/designs` (`saveReportDesign`, create or change one of the caller's own; at most 30 per person), `DELETE /reports/designs/{id}` (`removeReportDesign`, hides it). A design is the options of one report (display, period, grouping, calculated columns and colour rules of 0.15.4931), private or shared read only with every signed-in user. It holds no figures, so a shared design never widens access: the run still reads under the reader's own grants, regions and row rules. No permission logic changed.
+    - 0.15.606 (2026-11-29): Report Center, more formats (R7, no migration). Additive. `POST /reports/{key}/xlsx` (`getReportXlsx`), `/docx` (`getReportDoc`), `/png` (`getReportPng`): the same body as a run, answered as an Excel workbook, a Word document or a PNG picture. Each follows the existing format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock; no permission or setting changed.
+    - 0.15.607 (2026-11-29): Report Center, alert me (R9, migration 9425, db/sql 9425_report_alerts). Additive. `ReportScheduleInput.alert` and `ReportSchedule.alert`, `last_alert_hit`, `last_alert_value`: a schedule may carry a condition (`metric` = `count` or a number column code, `op` gt, gte, lt or lte, `value`). The hourly job still runs the schedule on its cadence as its owner, under the same switch `export.unattended` and lock `disable_export`, but sends the report only when the total of the metric meets the condition; otherwise it records the value checked and sends nothing. PUT without `alert` clears it. No new route, switch or job.
+    - 0.15.4931 (2026-11-29): Report Center, calculated columns and colour rules (R4, no migration). Additive. `ReportRunInput.calc` (up to 5: add, sub, mul, div or pct of two number columns, added as `calc_1`.. with group and total figures) and `ReportRunInput.colours` (up to 10 rules: column, comparison, limit, red, amber or green) on run, PDF, Word, Excel, picture, send and schedule params; `ReportRun.cell_colours` lists the painted cells. Both only read figures the run already holds, so no grant, region rule or export lock is touched; the PDF, Word and Excel files paint the same cells.
     - 0.15.605 (2026-11-29): Report Center, drill-down (no migration). Additive. `ReportRun.register` (optional) names the register the rows come from; each row already carries `id`, so the report page opens the record behind a row. No path, permission or grant change: the record page applies its own grants.
-    - 0.15.614 (2026-11-29): Report Center, R2-12, an expiring read-only link to a saved report, behind a switch that is OFF (migration 9456, db/sql 9456). Additive. `GET/PUT /settings/reports/public-share` (`getReportsPublicShare`, `setReportsPublicShare`, ETag, If-Match, a reason, `days` 1 to 14; System Admin or an all-regions Settings delegate; audited `reports_public_share_update`). `POST /reports/{key}/share` (`shareReport`), `GET /reports/shares`, `DELETE /reports/shares/{id}`, and the public `GET /public/reports/{token}` (`openReportShare`): the saved figures of one run as an HTML page, no sign-in, never live data. The secret is random and stored only as a hash; the same 404 for a wrong, revoked or expired link and for a switch that is OFF; no cache, no referrer, no search engine, no script. The export lock applies to making a link. No permission, grant or rule is changed.
-    - 0.15.604 (2026-11-28): Report Center, step 6, the contractor and company ranking as the first ready report. No migration and no new path. `GET /reports/library` lists `contractor_ranking` (group `projects`) to anyone with the contractors view; `POST /reports/contractor_ranking/run` (and the send, schedule and PDF paths of 0.15.601 to 0.15.603) answers the ranking of the scoring engine of 0.15.600 (`GET /reports/company-score`): best total first, one column per factor with its weight, the bounded manual adjustment, the band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) as the grouping, and the as-of stamp of the read. Region, period and company options do not apply to it. Settings > Reports (row limit, hide, formats per role) apply.
-    - 0.15.1741 (2026-12-02): Report Center sort option and region/company pickers (m076; no migration, no path or schema change). `POST /reports/{key}/run` now applies the `company_id` of its body (accepted before, never applied): a register report run keeps only the records whose `external_party_id` matches. `region_id` already applied. The page gains region and company pickers (shared by run, download, print, send and schedule) and a client-side sort (column, asc/desc) over the shown rows. Additive.
-    - 0.15.1742 (2026-12-02): Report Center server-side sort (m076). Additive, no migration. `ReportRunInput` and `ReportSendInput` (and so a schedule's params) gain `sort_by` (the code of one column of the report) and `sort_dir` (`asc` default, or `desc`). The rows are sorted by that column (numbers as numbers, text with numeric collation, empty values last, stable); groups, totals and the chart do not depend on the row order. 422 when the report has no such column.
-    - 0.15.8403 (2026-11-28): Report Center, step 5, Settings > Reports (migration 8403, db/sql 8403). Additive. `GET /settings/reports` (`getReportsSettings`, ETag): logo on or off, header text EN and AR, formats per role, row limit 100 to 5000 (default 5000), hidden reports, delivery log retention 30 to 3650 days (default 365), the roles and reports to pick from, and the formats the caller may use. `PUT /settings/reports` (`setReportsSettings`, If-Match, a reason): System Admin or an all-regions delegate of settings edit, audited. A hidden report leaves the library and its run answers 404; a role with formats listed may use only those for PDF and email (403 otherwise); a run carries `brand`; the delivery log shows the last retention days (rows stay). The defaults keep today's behaviour.
-    - 0.15.8402 (2026-11-28): Report Center, step 4b, schedule a report to system users (migration 8402, db/sql 8402). Additive. `GET /reports/schedules` (`listReportSchedules`): the caller's own live schedules (all for a System Admin with Settings view) and whether the unattended switch is on. `PUT /reports/schedules` (`saveReportSchedule`): create (no `id`) or change one of the caller's own schedules (report, options, 1 to 20 active system users, cadence daily, weekly with a weekday, or monthly with a day 1 to 28; at most 20 per person). `DELETE /reports/schedules/{id}` (`removeReportSchedule`): hides it, the row stays. The hourly job runs a due schedule as its owner through the send path of 0.15.8401, only while the system switch `export.unattended` is ON and the lock `disable_export` is off; each run is in the delivery log with its snapshot.
-    - 0.15.8401 (2026-11-28): Report Center, step 4a, send by email with a delivery log and a saved snapshot (migration 8401, db/sql 8401). Additive. `POST /reports/{key}/send` (`sendReport`): runs the report as the caller (same body as a run, plus `recipients`, 1 to 20 active system users, and an optional `note`), saves the figures as a snapshot with the as-of time, logs each recipient and queues one plain text mail (kind `report_ready`) with a link and no data; the recipient opens the report under their own grants and regions, so nothing is widened. `GET /reports/deliveries` (`listReportDeliveries`): the caller's own sends, all of them for a System Admin with Settings view. `GET /reports/deliveries/{id}/snapshot` (`getReportSnapshot`): the saved run, for its sender or such an admin; anyone else gets 404. New tables are door tables (RLS, KEEP in the data reset).
-    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -421,6 +415,7 @@ info:
     - 0.15.875 (2026-11-29): blocking photo minimum per document type (review backlog N-100; no migration, no table). Additive. `PhotoRules` gains `blocks_send` (set in Settings > Documents > Document types, off by default) and now lists `camera_only`. When on together with `min_count`, `POST /tasks/{id}/submit` (and the lead's act-on-behalf submit, and bulk submit) is refused with 422 `mandatory_slots_missing` (`errors[].path` `/slots/<code>`) until every photo slot of the type on the task has the minimum of current image files; `TaskDetail.missing_for_submit` lists the gaps. Slots built from an earlier version of the type, and tasks accepted under the historical-load waiver, are exempt. No permission or right changes.
     - 0.15.460 (2026-11-28): the personal, revocable calendar feed (D4, spec #520; migration 0600, mirror `db/sql/599_calendar_feed.sql`). Additive. `GET/POST/DELETE /me/calendar-feed` (own settings: state, turn on or rotate with the link shown once, revoke) and `GET /me/calendar-feed/{file}` (the feed, secret link, no session; 404 when wrong, rotated or revoked). Table `calendar_feed_tokens` (SHA-256 hash only, one row per person, KEEP in the data reset). Nothing is public by default. Lists only the owner's own dated items.
     - 0.15.600 (2026-11-28): public intake forms (expert suggestion list, owner approval 2026-11-28 13:16 "implement fully"; migration 0730, mirror `db/sql/730_public_intake_forms.sql`). A manager makes a shareable form for one triage-enabled register (Issue Log, Change Control Log) and one site: `GET/POST /intake-forms`, `PATCH/DELETE /intake-forms/{id}`, `POST /intake-forms/{id}/replace-link`, `GET /intake-forms/{id}/submissions`. Outsiders open `GET /public/intake/{token}` and send `POST /public/intake/{token}` without a session. A submission creates the register record as the form owner (the register's own rules, the owner's live rights, the audit and the triage queue apply), and is limited per form, per sender and per address. The link is shown once, stored hashed, refused while the lock `block_public_sharing` is on. Additive.
+    - 0.15.610 (2026-11-29): Report Center, data source catalogue (R2, no migration). Additive. `GET /reports/library` also lists, in the group `sources` (Data sources), one source per enabled register the caller may view in at least one region that has no ready report of its own; its key is `src_<register_key>` and it runs, prints, exports, sends, schedules and saves designs like any report, with the register's list columns. It reads through the same register list service, so the grants, regions and row rules are the register screen's own; unknown or disabled registers answer 404. No new path, table or permission.
     - 0.15.640 (2026-11-28): Settings screen of the expiry radar (migration 0760, mirror `db/sql/759_expiry_radar_screen.sql`). `GET` and `PUT /settings/expiry-radar` read and save the existing setting `expiry.radar` (the switch, and for each register the date field and the lead times in days, 1 to 6 times of 1 to 365). The notice job (0360), its recipients and the mail kind are unchanged. Additive.
     - 0.15.584 (2026-11-28): scheduled export, unattended run and mail (Data entry proposal P7(b); migration 0659, mirror `db/sql/658_scheduled_export_mail.sql`). Additive. A schedule (`/exports/schedules`) gains `mail` (the owner gets a text mail, kind `export_ready`, when the export is done or failed, no file attached) and `unattended` (an hourly API job starts it when due, as the owner with `via = job`, rights derived live), and `spec.view` (one register or Master view, the body of `POST /exports/master`). New `GET`/`PUT /exports/unattended`: the system switch `export.unattended` (default OFF; reason, If-Match, audited `export_unattended_update`). No permission change: the export start path and the lock `disable_export` apply unchanged.
     - 0.15.461 (2026-11-28): the site pack (D5, spec #521; no migration, the reserved 0601 stays unused). Additive. `POST /exports/master` takes `site_pack: { site_id, parts? }` (alone): the job writes a zip with one workbook per part for that site and a README, `kind` = `site_pack`, downloaded with `GET /exports/master/{id}/download` (`application/zip`). Same export lock, same per part and per region export grant, same column rules as the other exports (a hidden site custom field and a column of a part the caller may not export are left out); voided records, project-wide figures and the dismantle part are not in the pack. Start, completion and download are audited with the site id. Settings: no new setting; which columns a register exports is the existing Settings > Registers > columns (`in_export`), and who may export is the export grant of the Matrix.
@@ -570,6 +565,7 @@ info:
     - 0.15.4285 (2026-12-03): the mail queue carries a typed record context (links and relations gap 27; migration 8110, mirror `db/sql/8110_mail_record_context.sql`; spec `docs/plans/specs/mail-record-context.md`). Additive. `mail_outbox` gains `register_key` + `record_id` (a pair, both or neither) and `task_id`, filled by the one door from the caller's `source`; `to_user_id` and `created_by` gain a FOREIGN KEY to users(id) (0182 pattern: NOT VALID, VALIDATE only with no orphans). `GET /admin/mail/outbox` gains the filters `register_key`, `record_id` and `task_id`, and `MailOutboxItem` the three fields. No grant, role or permission change.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
+    - 0.15.3010 (2026-12-01): the delay card of the dashboard looks its suspension and delay-period rows up once per call (migration 3010, mirror `db/sql/3010_dash_delay_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.5080 (2026-12-05): the end-to-end CW bounds E2E-B1 / B2 / B3 as data (decision D40; migration 5080, mirror `db/sql/5080_sla_e2e_bounds.sql`). Additive. `GET /settings/sla-e2e-bounds` (`SlaE2eBounds`, ETag) lists the three bounds, fixed for every site, seeded 11-23 (adaption only), 22-38 (tower, rooftop), 38-62 (tower, greenfield) in working days; `PUT /settings/sla-e2e-bounds` (step-up, reason, If-Match; System Admin or a delegate of `task_definitions` edit for all regions, the gate of `PUT /settings/scenario-rules`; audited `sla_e2e_bounds_update`) saves the three together (422 `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`). `GET /sites/{site_id}/sla-e2e` (`SlaE2eSite`) evaluates one site: the variant by scope (adaption only, or a tower by the Master O value RT / GF), the start (the PR date when the CW is outsourced, else the PO / WO date), the end (the CW PAC), the elapsed working days (to today until the PAC), the bound and the colour. No B-5 bound is added when the site has an analysis: the E2E bound is the same with or without one (`b5_bound_added` is always false).
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
@@ -719,49 +715,12 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
-  /public/reports/{token}:
-    get:
-      tags: [reports]
-      operationId: openReportShare
-      summary: Open a report link, no sign-in (0.15.614)
-      description: |
-        0.15.614. Public. Returns an HTML page with the saved figures of one run, read-only. The same 404 for a wrong secret, a revoked or expired link and a switch that is OFF. 429 above 30 per minute per address.
-        The response is never cached (`Cache-Control: no-store`), carries `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow` and a Content-Security-Policy that allows no script and no outside load.
-      security: []
-      parameters:
-      - {name: token, in: path, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
-      responses:
-        '200':
-          description: The saved report.
-          content:
-            text/html:
-              schema: {type: string}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '429': {$ref: '#/components/responses/TooManyRequests'}
-  /reports/company-contacts/options:
-    get:
-      tags: [reports]
-      operationId: getReportContactOptions
-      summary: What the send form offers for one company (0.15.8405)
-      description: 0.15.8405. Needs view and edit of Contractors (or System Admin). While the switch is OFF it offers nothing.
-      parameters:
-      - {name: party_id, in: query, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: The options.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportContactOptions'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/deliveries:
     get:
       tags: [reports]
       operationId: listReportDeliveries
-      summary: The delivery log (0.15.8401)
-      description: 0.15.8401. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      summary: The delivery log (0.15.601)
+      description: 0.15.601. The caller's own sends, newest first; a System Admin with Settings view sees all.
       parameters:
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
       responses:
@@ -775,8 +734,8 @@ paths:
     get:
       tags: [reports]
       operationId: getReportSnapshot
-      summary: The saved figures of a delivery (0.15.8401)
-      description: 0.15.8401. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      summary: The saved figures of a delivery (0.15.601)
+      description: 0.15.601. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -851,8 +810,8 @@ paths:
     get:
       tags: [reports]
       operationId: listReportSchedules
-      summary: Report schedules (0.15.8402)
-      description: 0.15.8402. The caller's own live schedules, with the state of the unattended switch.
+      summary: Report schedules (0.15.602)
+      description: 0.15.602. The caller's own live schedules, with the state of the unattended switch.
       responses:
         '200':
           description: The schedules.
@@ -863,8 +822,8 @@ paths:
     put:
       tags: [reports]
       operationId: saveReportSchedule
-      summary: Create or change a report schedule (0.15.8402)
-      description: 0.15.8402. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      summary: Create or change a report schedule (0.15.602)
+      description: 0.15.602. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
       requestBody:
         required: true
         content:
@@ -883,37 +842,12 @@ paths:
     delete:
       tags: [reports]
       operationId: removeReportSchedule
-      summary: Remove (hide) a report schedule (0.15.8402)
-      description: 0.15.8402. The row stays, hidden.
+      summary: Remove (hide) a report schedule (0.15.602)
+      description: 0.15.602. The row stays, hidden.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '204': {description: Removed.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-  /reports/shares:
-    get:
-      tags: [reports]
-      operationId: listReportShares
-      summary: The caller's report links (0.15.614)
-      description: 0.15.614. The caller's own links of the last 60 days, newest first (a System Admin with Settings view sees all). Never the secret and never the figures.
-      responses:
-        '200':
-          description: The links.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportShareList'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-  /reports/shares/{id}:
-    delete:
-      tags: [reports]
-      operationId: revokeReportShare
-      summary: Revoke a report link (0.15.614)
-      description: 0.15.614. Its maker, or a System Admin with Settings view. The link answers 404 from then on. Audited as report_share_revoke.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '204': {description: Revoked.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
   /reports/{key}/docx:
@@ -1015,8 +949,8 @@ paths:
     post:
       tags: [reports]
       operationId: sendReport
-      summary: Send a report to system users by email (0.15.8401)
-      description: 0.15.8401. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      summary: Send a report to system users by email (0.15.601)
+      description: 0.15.601. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -1030,102 +964,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportSendResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /reports/{key}/send-contacts:
-    post:
-      tags: [reports]
-      operationId: sendReportToContacts
-      summary: Send a text notice of a report to saved company contacts (0.15.8404)
-      description: 0.15.8404. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
-          multipart/form-data:
-            schema: {$ref: '#/components/schemas/ReportSendContactsForm'}
-      responses:
-        '201':
-          description: Queued.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /reports/{key}/send-contacts/preview:
-    post:
-      tags: [reports]
-      operationId: previewReportContact
-      summary: Preview the notice to company contacts (0.15.8405)
-      description: 0.15.8405. The exact subject, text, addresses and file a send would use. Sends and saves nothing. Same rules and refusals as the send. JSON, or multipart with the field `payload` and the file for the upload format.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
-          multipart/form-data:
-            schema: {$ref: '#/components/schemas/ReportSendContactsForm'}
-      responses:
-        '200':
-          description: The preview.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportContactPreview'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /reports/{key}/send-contacts/preview-file:
-    post:
-      tags: [reports]
-      operationId: previewReportContactFile
-      summary: The PDF a send to company contacts would attach (0.15.8405)
-      description: 0.15.8405. The generated report PDF (format pdf). Nothing is sent or saved. The export lock applies.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
-      responses:
-        '200':
-          description: The PDF.
-          content:
-            application/pdf:
-              schema: {type: string, format: binary}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /reports/{key}/share:
-    post:
-      tags: [reports]
-      operationId: shareReport
-      summary: Make an expiring read-only link to the saved figures of a run (0.15.614)
-      description: 0.15.614. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF) and the e-mail format for the caller's role. Runs the report as the caller (grants, regions and row rules apply), saves the figures and returns the secret path once; only its hash is stored. The link lives the days set in Settings (1 to 14, default 3). A file-out action, so the export lock applies. At most 20 live links per person (422 `invalid_transition`).
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ReportRunInput'}
-      responses:
-        '201':
-          description: The link. `path` is relative to the API base; it is shown once.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportShareResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -2699,8 +2537,8 @@ paths:
     get:
       tags: [reports]
       operationId: getReportsSettings
-      summary: Report Center settings (0.15.8403)
-      description: 0.15.8403. Any signed-in user reads it. The response carries an ETag.
+      summary: Report Center settings (0.15.603)
+      description: 0.15.603. Any signed-in user reads it. The response carries an ETag.
       responses:
         '200':
           description: The settings.
@@ -2711,8 +2549,8 @@ paths:
     put:
       tags: [reports]
       operationId: setReportsSettings
-      summary: Change the Report Center settings (0.15.8403)
-      description: 0.15.8403. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+      summary: Change the Report Center settings (0.15.603)
+      description: 0.15.603. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -2729,96 +2567,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/reports/company-contacts:
-    get:
-      tags: [reports]
-      operationId: getReportsCompanyContacts
-      summary: The switch "send to company contacts" (0.15.8404)
-      description: 0.15.8404. Any signed-in user reads it. OFF by default. The response carries an ETag.
-      responses:
-        '200':
-          description: The switch.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [reports]
-      operationId: setReportsCompanyContacts
-      summary: Switch sending to company contacts ON or OFF (0.15.8404)
-      description: 0.15.8404, changed in 0.15.8405. System Admin only, with step-up. A reason of 3 or more characters, If-Match required. A key that is not sent keeps its value. Audited as reports_company_contacts_update.
-      parameters:
-      - {name: If-Match, in: header, required: true, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [enabled, reason]
-              additionalProperties: false
-              properties:
-                enabled: {type: boolean}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-                text_enabled: {type: boolean}
-                attachments_enabled: {type: boolean}
-                allowed_types: {type: array, maxItems: 30, items: {type: string, maxLength: 10}}
-                allow_upload: {type: boolean}
-                allow_executables: {type: boolean}
-                max_attachment_kb: {type: integer, minimum: 100, maximum: 10240}
-      responses:
-        '200':
-          description: The switch after the change.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/reports/public-share:
-    get:
-      tags: [reports]
-      operationId: getReportsPublicShare
-      summary: The switch "public report links" (0.15.614)
-      description: 0.15.614. Any signed-in user reads it. OFF by default. `days` is the life of a new link. The response carries an ETag.
-      responses:
-        '200':
-          description: The switch.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportsPublicShare'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [reports]
-      operationId: setReportsPublicShare
-      summary: Switch public report links ON or OFF and set their life (0.15.614)
-      description: 0.15.614. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required, `days` 1 to 14. Audited as reports_public_share_update. Switching OFF closes every link at once.
-      parameters:
-      - {name: If-Match, in: header, required: true, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [enabled, days, reason]
-              additionalProperties: false
-              properties:
-                enabled: {type: boolean}
-                days: {type: integer, minimum: 1, maximum: 14}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-      responses:
-        '200':
-          description: The switch after the change.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ReportsPublicShare'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -30236,56 +29984,6 @@ components:
         metric: {type: string, minLength: 1, maxLength: 40}
         op: {type: string, enum: [gt, gte, lt, lte]}
         value: {type: number}
-    ReportContactOptions:
-      type: object
-      required: [enabled, text_enabled, attachments_enabled, allowed_types, allow_upload, pdf_available, max_attachment_kb, contacts]
-      additionalProperties: false
-      properties:
-        enabled: {type: boolean}
-        text_enabled: {type: boolean}
-        attachments_enabled: {type: boolean}
-        allowed_types: {type: array, items: {type: string}}
-        allow_upload: {type: boolean}
-        pdf_available: {type: boolean}
-        max_attachment_kb: {type: integer}
-        contacts:
-          type: array
-          items:
-            type: object
-            required: [id, name, email, is_primary]
-            additionalProperties: false
-            properties:
-              id: {type: string, format: uuid}
-              name: {type: string}
-              role: {type: [string, 'null']}
-              email: {type: string}
-              is_primary: {type: boolean}
-    ReportContactPreview:
-      type: object
-      required: [subject, body, format, attachment, recipients]
-      additionalProperties: false
-      properties:
-        subject: {type: string}
-        body: {type: string}
-        format: {type: string, enum: [text, pdf, upload]}
-        attachment:
-          type: [object, 'null']
-          required: [filename, size_bytes, source]
-          additionalProperties: false
-          properties:
-            filename: {type: string}
-            size_bytes: {type: integer}
-            source: {type: string, enum: [generated, upload]}
-        recipients:
-          type: array
-          items:
-            type: object
-            required: [id, name, email]
-            additionalProperties: false
-            properties:
-              id: {type: string, format: uuid}
-              name: {type: string}
-              email: {type: string}
     ReportDeliveries:
       type: object
       required: [items]
@@ -30316,19 +30014,6 @@ components:
                   properties:
                     user_id: {type: string, format: uuid}
                     name: {type: string}
-                    status: {type: string, enum: [queued, skipped, failed]}
-                    error: {type: [string, 'null']}
-              contacts:
-                type: array
-                description: '0.15.8404. The company contacts that got a notice.'
-                items:
-                  type: object
-                  required: [contact_id, name, company, status]
-                  additionalProperties: false
-                  properties:
-                    contact_id: {type: string, format: uuid}
-                    name: {type: string}
-                    company: {type: string}
                     status: {type: string, enum: [queued, skipped, failed]}
                     error: {type: [string, 'null']}
     ReportDesign:
@@ -30400,10 +30085,9 @@ components:
               default_view: {type: string, enum: [table, grouped, chart, cards]}
     ReportRun:
       type: object
-      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart, brand]
+      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
       additionalProperties: false
       properties:
-        brand: {type: object, required: [logo, header_en, header_ar], additionalProperties: false, properties: {logo: {type: boolean}, header_en: {type: string}, header_ar: {type: string}}, description: 'The logo switch and header lines of Settings > Reports, as the PDF and the other files print them.'}
         key: {type: string}
         register: {type: [string, 'null'], description: '0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records.'}
         title_en: {type: string}
@@ -30451,7 +30135,7 @@ components:
         truncated: {type: boolean}
         cell_colours:
           type: array
-          description: '0.15.4932. Cells painted by the colour rules of the run.'
+          description: '0.15.4931. Cells painted by the colour rules of the run.'
           items:
             type: object
             required: [row, column, colour]
@@ -30524,7 +30208,7 @@ components:
         calc:
           type: array
           maxItems: 5
-          description: '0.15.4932. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell.'
+          description: '0.15.4931. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell.'
           items:
             type: object
             required: [label_en, op, a, b]
@@ -30538,7 +30222,7 @@ components:
         colours:
           type: array
           maxItems: 10
-          description: '0.15.4932. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`.'
+          description: '0.15.4931. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`.'
           items:
             type: object
             required: [column, op, value, colour]
@@ -30548,8 +30232,6 @@ components:
               op: {type: string, enum: [gt, gte, lt, lte, eq]}
               value: {type: number}
               colour: {type: string, enum: [red, amber, green]}
-        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: 'Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column.'}
-        sort_dir: {type: string, enum: [asc, desc], description: 'Ascending when omitted.'}
     ReportSchedule:
       type: object
       required: [id, name, report_key, recipients, cadence, enabled, owner_id, next_due_at]
@@ -30569,10 +30251,6 @@ components:
         last_run_at: {type: [string, 'null'], format: date-time}
         last_error: {type: [string, 'null']}
         last_delivery_id: {type: [string, 'null'], format: uuid}
-        contact_ids: {type: array, items: {type: string, format: uuid}}
-        alert: {$ref: '#/components/schemas/ReportAlert'}
-        last_alert_hit: {type: [boolean, 'null']}
-        last_alert_value: {type: [number, 'null']}
         next_due_at: {type: string, format: date-time}
     ReportScheduleInput:
       type: object
@@ -30584,7 +30262,6 @@ components:
         report_key: {type: string, maxLength: 60}
         params: {$ref: '#/components/schemas/ReportRunInput'}
         recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
-        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.8404. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
         note: {type: string, maxLength: 500}
         cadence: {type: string, enum: [daily, weekly, monthly]}
         weekday: {type: integer, minimum: 0, maximum: 6}
@@ -30598,36 +30275,6 @@ components:
       properties:
         unattended: {type: boolean}
         items: {type: array, items: {$ref: '#/components/schemas/ReportSchedule'}}
-    ReportSendContactsForm:
-      type: object
-      required: [payload]
-      additionalProperties: false
-      properties:
-        payload: {type: string, description: 'The ReportSendContactsInput as JSON text.'}
-        file: {type: string, format: binary}
-    ReportSendContactsInput:
-      type: object
-      required: [contact_ids]
-      additionalProperties: false
-      properties:
-        contact_ids: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
-        note: {type: string, maxLength: 500}
-        region_id: {type: integer, minimum: 1, maximum: 99}
-        from: {type: string, format: date}
-        to: {type: string, format: date}
-        company_id: {type: string, format: uuid}
-        group_by: {type: string, enum: [state, region, record_type, site_code]}
-        format: {type: string, enum: [text, pdf, upload], default: text, description: '0.15.8405. text is the notice only; pdf attaches the generated report; upload attaches the file sent with the request.'}
-        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: 'Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column.'}
-        sort_dir: {type: string, enum: [asc, desc], description: 'Ascending when omitted.'}
-    ReportSendContactsResult:
-      type: object
-      required: [id, as_of, contacts]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        as_of: {type: string, format: date-time}
-        contacts: {type: integer}
     ReportSendInput:
       type: object
       required: [recipients]
@@ -30640,8 +30287,6 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
-        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: 'Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column.'}
-        sort_dir: {type: string, enum: [asc, desc], description: 'Ascending when omitted.'}
     ReportSendResult:
       type: object
       required: [id, as_of, recipients]
@@ -30650,67 +30295,6 @@ components:
         id: {type: string, format: uuid}
         as_of: {type: string, format: date-time}
         recipients: {type: integer}
-    ReportShareList:
-      type: object
-      required: [items]
-      additionalProperties: false
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            required: [id, report_key, as_of, row_count, created_by, created_by_name, created_at, expires_at, open_count, state]
-            additionalProperties: false
-            properties:
-              id: {type: string, format: uuid}
-              report_key: {type: string}
-              as_of: {type: string, format: date-time}
-              row_count: {type: integer}
-              created_by: {type: string, format: uuid}
-              created_by_name: {type: string}
-              created_at: {type: string, format: date-time}
-              expires_at: {type: string, format: date-time}
-              revoked_at: {type: [string, 'null'], format: date-time}
-              open_count: {type: integer}
-              last_opened_at: {type: [string, 'null'], format: date-time}
-              state: {type: string, enum: [live, expired, revoked]}
-    ReportShareResult:
-      type: object
-      required: [id, expires_at, as_of, path]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        expires_at: {type: string, format: date-time}
-        as_of: {type: string, format: date-time}
-        path: {type: string, description: 'The secret path, relative to the API base. Shown once.'}
-    ReportsCompanyContacts:
-      type: object
-      required: [enabled, version, can_edit, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, file_types]
-      additionalProperties: false
-      properties:
-        enabled: {type: boolean, description: 'OFF by default. Nothing is sent to a company contact while OFF.'}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {type: [string, 'null'], format: uuid}
-        version: {type: integer}
-        can_edit: {type: boolean, description: 'True only for a System Admin (0.15.8405).'}
-        text_enabled: {type: boolean}
-        attachments_enabled: {type: boolean, description: 'OFF by default.'}
-        allowed_types: {type: array, items: {type: string}}
-        allow_upload: {type: boolean}
-        allow_executables: {type: boolean}
-        max_attachment_kb: {type: integer}
-        file_types: {type: object, additionalProperties: {type: string}}
-    ReportsPublicShare:
-      type: object
-      required: [enabled, days, version, can_edit]
-      additionalProperties: false
-      properties:
-        enabled: {type: boolean, description: 'OFF by default. No link can be made, and every link answers 404, while OFF.'}
-        days: {type: integer, minimum: 1, maximum: 14}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {type: [string, 'null'], format: uuid}
-        version: {type: integer}
-        can_edit: {type: boolean}
     ReportsSettings:
       type: object
       required: [logo, header_en, header_ar, formats, row_limit, hidden, retention_days, roles, reports, allowed_formats, version, can_edit]

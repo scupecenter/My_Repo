@@ -1,13 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// The helpers load the whole app module first. Loading the schedules service first enters the sites <-> registers import cycle from the wrong side
-// (RegistersService is undefined when SitesService is decorated), and Nest aborts the worker at start-up (SIGABRT) instead of failing the test.
-import { startApp, superDb } from './helpers';
 import { alertHit, alertValue, ReportSchedulesService } from '../src/reports/report-schedules.service';
+import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.8402 (migration 8402): schedule a report to system users; the hourly job runs it as its owner while the unattended switch is ON. */
+/** Contract 0.15.602 (migration 9423): schedule a report to system users; the hourly job runs it as its owner while the unattended switch is ON. */
+/** Contract 0.15.602 (migration 1847): schedule a report to system users; the hourly job runs it as its owner while the unattended switch is ON. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -48,12 +47,6 @@ describe('report schedules', () => {
     const made = await a.api.call('put', '/reports/schedules', { name: 'Daily procurement', report_key: 'procurement_status', recipients: [b.user.id], cadence: 'daily' });
     expect(made.status).toBe(200);
     await db.query(`UPDATE report_schedules SET created_at = now() - interval '3 days' WHERE id = $1`, [made.body.id]);
-    // a current record must exist so the run goes through the row view of the registers, which reads the admin flag of the actor
-    await db.query(
-      `INSERT INTO register_records (entity_id, register_key, is_global, is_current, state, current_level, levels_required, level_round, created_by)
-       VALUES (gen_random_uuid(), 'procurement', true, true, 'entry', 1, 3, 0, $1)`,
-      [a.user.id],
-    );
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
     await svc.runUnattended();
     expect((await db.query(`SELECT last_run_at FROM report_schedules WHERE id = $1`, [made.body.id])).rows[0].last_run_at).toBeNull();   // switch OFF: nothing ran
@@ -71,7 +64,7 @@ describe('report schedules', () => {
   });
 });
 
-/** Contract 0.15.607 (migration 9454): alert me, the schedule sends only when a figure meets a condition. */
+/** Contract 0.15.607 (migration 9425): alert me, the schedule sends only when a figure meets a condition. */
 describe('report alerts', () => {
   it('the condition compares the metric total; an unknown metric never fires', () => {
     const run = { totals: { count: 12, sums: { amount: 40.5 } } };

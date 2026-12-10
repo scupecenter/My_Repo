@@ -484,8 +484,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
-| report_designs | KEEP | Saved Report Center designs (9455): the options of one report, kept like saved views. |
-| report_shares | KEEP | Report Center public links (9456): the saved snapshot and the expiring link of a report; evidence of what was shared, never deleted by a reset. |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
@@ -493,7 +491,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
-| report_schedules | KEEP | Report Center schedules (8402): configuration of the user, like saved views. Removing a schedule only hides it; the runs stay in the delivery log. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 
 ### Logs (KEEP, append-only)
@@ -517,11 +514,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| report_deliveries | KEEP | The Report Center delivery log (9422): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
+| report_delivery_recipients | KEEP | One row per recipient of a delivery (9422), with the outcome of its mail; kept with the delivery. |
+| report_schedules | KEEP | The Report Center schedules (9423): removing one hides it (removed_at), the row stays. |
+| report_designs | KEEP | The Report Center saved designs (9426): the display, grouping and colour rules of one report, private or shared; removing one hides it (removed_at), the row stays. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
-| report_deliveries | KEEP | The Report Center delivery log (8401): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
-| report_delivery_recipients | KEEP | The recipients of each report delivery (8401); part of the same evidence. |
-| report_delivery_contacts | KEEP | The company contacts of each report delivery (8404), with the address as it was when sent; part of the same evidence. |
-| mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8405); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 
 ### MIXED
 

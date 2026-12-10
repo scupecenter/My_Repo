@@ -22,7 +22,7 @@ const itemSchema = z.object({
   // 0659: `view` is one register or Master view, the same body as POST /exports/master (checked again when the schedule starts)
   spec: z.object({
     parts: z.array(z.string().max(60)).max(40).optional(),
-    regions: z.array(z.number().int().min(1).max(99)).min(1).optional(),
+    regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.literal('weekly').optional(),
@@ -169,9 +169,8 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
           return this.db.runIn(tx, async () => {
             const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
             if (lock[0]?.on) return false;
-            // no session: the worker and the start path read the user id and the admin flag of the actor (the register parts go through the row view of the registers), so the flag is read for the owner and never assumed
-            const adm = await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT app_user_is_system_admin(${s.owner_id}::uuid) AS a`);
-            const auth = { user: { id: s.owner_id }, state: { isAdmin: adm[0]?.a === true, hasAssignment: true, mustChange: false, pending: false, guest: null } } as unknown as AuthContext;
+            // no session: the worker and the start path read only the user id of the actor
+            const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
               const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);

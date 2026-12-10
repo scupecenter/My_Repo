@@ -19,10 +19,6 @@ REVOKE ALL ON local_credentials FROM sham_app, pmis_app;                    -- 0
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_sessions FROM sham_app, pmis_app;  -- 013: created only by auth_session_create, never deleted
 GRANT UPDATE (last_activity_at, stepup_at, current_screen, revoked_at, revoked_by, revoke_reason) ON user_sessions TO sham_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON departments, message_threads, message_participants, messages, announcements,
-REVOKE ALL ON mail_attachments FROM sham_app, pmis_app;  -- 8405: attachment bytes are written only through report_company_mail_result and read by the mail worker through mail_attachment_of
-REVOKE ALL ON report_deliveries, report_delivery_recipients, report_delivery_contacts, report_schedules FROM sham_app, pmis_app;  -- 8401, 8402, 8404: the delivery log, its recipients and contacts and the schedules only through their definer doors (owner pmis_definer)
-REVOKE ALL ON report_deliveries, report_delivery_recipients, report_schedules, report_delivery_contacts, report_shares FROM sham_app, pmis_app;  -- 8621 / 8622 / 9340 / 9456 / 9457: the delivery log, its recipients, the schedules, the notice contacts and the public report links only through the report doors (owner pmis_definer, forced row security, audited); RLS policies are TO pmis_definer only and 0 direct reads in apps/api/src
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_designs FROM sham_app, pmis_app;  -- 9455: saved report designs are written only through the report_design_* doors (owner pmis_definer, audited)
   announcement_targets, announcement_recipients, announcement_responses FROM sham_app, pmis_app;  -- 010: only through idm_*, msg_*, ann_*
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM sham_app, pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
@@ -143,6 +139,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON issue_task_map FROM sham_app, pmis_ap
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM sham_app, pmis_app;  -- 0255: the file text only through document_text_put (owner sham_definer)
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
+REVOKE ALL ON report_deliveries, report_delivery_recipients, report_schedules FROM sham_app, pmis_app;  -- 9422 / 9423: the Report Center door tables only through the report_delivery_* and report_schedule_* doors (owner pmis_definer, row security forced)
+REVOKE ALL ON report_designs FROM sham_app, pmis_app;  -- 9426: saved report designs only through report_design_list, report_design_save and report_design_remove (owner pmis_definer, row security on)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
 REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM sham_app, pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner sham_definer, audited)

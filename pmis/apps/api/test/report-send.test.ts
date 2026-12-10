@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** Contract 0.15.8401 (migration 8401): send a report to system users, the delivery log and the saved snapshot. */
+/** Contract 0.15.601 (migration 9422): send a report to system users, the delivery log and the saved snapshot. */
+/** Contract 0.15.601 (migration 1839): send a report to system users, the delivery log and the saved snapshot. */
 let app: NestExpressApplication;
 let db: PgClient;
 
