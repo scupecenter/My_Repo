@@ -27,10 +27,17 @@ CREATE TABLE link_types (
 );
 COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
 -- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). link_types is a global catalogue with no site data:
--- the app role reads it (record_links_of runs as the caller), nothing else changes. The writes run as pmis_definer, whose BYPASSRLS attribute (not ownership) exempts them from the policies
+-- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
 -- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE link_types FORCE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON link_types;
+    CREATE POLICY rls_definer ON link_types FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
 CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
@@ -62,7 +69,7 @@ CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WI
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  -- grant-gate: trigger-only sync; runs from the z_record_links_sync / z_record_links_gone triggers on register_records and register_links, never called by the API directly. Rebuilds the derived register_field links of the touched rows only.
+  -- grant-gate: internal-only function. REVOKE ALL FROM PUBLIC; owner pmis_definer; never granted to pmis_app; called only by record_links_sync_trg().
   DELETE FROM public.record_links l
    WHERE l.link_type = 'register_field'
      AND (p_entity IS NULL OR l.from_id = p_entity)
@@ -180,8 +187,9 @@ BEGIN
   REVOKE ALL ON FUNCTION record_links_of(text, uuid) FROM PUBLIC;
   REVOKE ALL ON link_types, record_links FROM PUBLIC;
   GRANT SELECT ON link_types, record_links TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.link_types, public.record_links FROM sham_app; END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON public.record_links TO pmis_app;
+    REVOKE ALL ON public.link_types, public.record_links FROM pmis_app;
     GRANT EXECUTE ON FUNCTION public.link_types_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_link_type(text, jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.record_links_of(text, uuid) TO pmis_app;
