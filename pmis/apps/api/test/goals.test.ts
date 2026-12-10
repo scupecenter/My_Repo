@@ -27,7 +27,7 @@ const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[]
 describe("goals (contract 0.15.160)", () => {
   it("lists the catalogue, writes admin-only, validates, versions, audits and counts progress", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
 
     const cur = await admin.api.call("get", "/settings/goals");
     expect(cur.status).toBe(200);

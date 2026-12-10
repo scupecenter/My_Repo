@@ -161,7 +161,7 @@ describe("enum value lists on GET /saved-views/filter-fields", () => {
     expect(values.every((v) => v.trim() !== "")).toBe(true);
     expect(values.length).toBeLessThanOrEqual(500);
     // the scope flags are fixed yes or na; every field of the dropdown carries its group
-    expect(cat.get("scope_gecol_power")!.options!.map((o) => o.value)).toEqual([
+    expect(cat.get("scope_grid_power")!.options!.map((o) => o.value)).toEqual([
       "yes",
       "na",
     ]);

@@ -24,8 +24,8 @@ SCEN = [("New Build", 70), ("Expansion", 10), ("Cold Swap", 8), ("Hot Swap", 7),
 CONTR = ["Al-Bunyan Co.", "Sahara Civil", "Medina Works", "Atlas Construct", "Green Mountain Eng."]
 VEND = ["Cambium", "Intracom"]
 SE = ["A. Salem", "M. Faraj", "K. Omar", "H. Nasser", "R. Ali"]
-ISSUES = [("Access denied by landlord", "Tower Owner"), ("GECOL meter pending", "GECOL"),
-          ("HLC fiber route not ready", "HLC"), ("Awaiting DN approval", "AAT"),
+ISSUES = [("Access denied by landlord", "Tower Owner"), ("Grid power meter pending", "GRID_POWER"),
+          ("Optical fiber route not ready", "OPTICAL_FIBER"), ("Awaiting DN approval", "AAT"),
           ("Material shortage (cabinet)", "Vendor"), ("Security restriction in area", "Authority"),
           ("Design change requested", "AAT"), ("Contractor team not mobilized", "Contractor")]
 MS = ["V", "AW", "BP", "BZ", "CU", "DP", "EL", "ES", "EY", "FM"]          # 10 milestones
@@ -318,8 +318,8 @@ for i in range(N):
 # Risk Register
 rk = wb["Risk Register"]
 risks = [("Landlord access disputes delay CW start", "Permit / Access", 4, 4, "Escalate via AAT legal"),
-         ("GECOL meter installation backlog", "Power", 4, 5, "Weekly GECOL coordination"),
-         ("HLC fiber routes late in GM Area", "Fiber", 3, 4, "Microwave fallback design"),
+         ("Grid power meter installation backlog", "Power", 4, 5, "Weekly Grid power coordination"),
+         ("Optical fiber routes late in GM Area", "Fiber", 3, 4, "Microwave fallback design"),
          ("Cabinet supply shortfall Q4", "Supply Chain", 3, 3, "Expedite second shipment"),
          ("Security restrictions south region", "External / Security", 3, 5, "Escort plan with authority"),
          ("Contractor team shortage", "Contractor", 2, 3, "Add two teams"),

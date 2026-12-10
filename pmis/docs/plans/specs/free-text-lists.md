@@ -14,5 +14,5 @@ WarehouseExitKind is open on purpose: the quarantine exit writes its own wording
 
 Values already typed in records are seeded as choices, so no saved value becomes invalid. Suggestions are seeded editable and can be switched off in Settings.
 
-Already done, not touched: deliverables task_code and gate_code (1089), car booking vehicle (1088), hlc team (1111 in the S2 chain), meetings attendees (0056).
+Already done, not touched: deliverables task_code and gate_code (1089), car booking vehicle (1088), optical_fiber team (1111 in the S2 chain), meetings attendees (0056).
 Rollout: lessons learned and warehouse (quarantine exit). Does not apply to other text fields.

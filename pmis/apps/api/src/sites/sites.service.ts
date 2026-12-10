@@ -539,8 +539,8 @@ export class SitesService {
         s.overall_status::text AS overall_status, s.current_milestone AS current_milestone_col, s.next_milestone AS next_milestone_col,
         wd.version AS workflow_version, s.workflow_version_id::text AS workflow_id, s.owner_site_id, s.sub_region, s.latitude::float8 AS latitude,
         s.longitude::float8 AS longitude, s.address, s.site_type, s.project_phase, s.tower_owner, s.tower_type, s.tower_height_m::float8 AS tower_height_m, s.delivery_batch, s.cw_delivery_model,
-        s.scope_tower_erection::text AS scope_tower_erection, s.scope_site_adaption::text AS scope_site_adaption, s.scope_gecol_power::text AS scope_gecol_power,
-        s.scope_hlc_fiber::text AS scope_hlc_fiber, s.scope_te_full::text AS scope_te_full, s.scope_te_ip_router_only::text AS scope_te_ip_router_only,
+        s.scope_tower_erection::text AS scope_tower_erection, s.scope_site_adaption::text AS scope_site_adaption, s.scope_grid_power::text AS scope_grid_power,
+        s.scope_optical_fiber::text AS scope_optical_fiber, s.scope_te_full::text AS scope_te_full, s.scope_te_ip_router_only::text AS scope_te_ip_router_only,
         s.updated_at, s.custom, s.workflow_locks, site_data_gap_count(s.id) AS data_gaps, s.workflow_locks_changed_at, s.workflow_locks_reason,
         s.workflow_locks_changed_by::text AS workflow_locks_changed_by, swl_can_manage(s.id) AS workflow_locks_can_manage, site_data_gaps(s.id) AS data_gap_detail, 1::bigint AS total
       FROM sites s JOIN workflow_definitions wd ON wd.id = s.workflow_version_id LEFT JOIN clusters c ON c.id = s.cluster_id
@@ -583,8 +583,8 @@ export class SitesService {
       scope_flags: {
         tower_erection: flag(site.scope_tower_erection),
         site_adaption: flag(site.scope_site_adaption),
-        gecol_power: flag(site.scope_gecol_power),
-        hlc_fiber: flag(site.scope_hlc_fiber),
+        grid_power: flag(site.scope_grid_power),
+        optical_fiber: flag(site.scope_optical_fiber),
         te_full: flag(site.scope_te_full),
         te_ip_router_only: flag(site.scope_te_ip_router_only),
       },

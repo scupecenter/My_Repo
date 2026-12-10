@@ -139,7 +139,7 @@ describe('follow a register record', () => {
     expect((await wrongModule.api.call('put', url)).status).toBe(403);
     expect((await wrongRegion.api.call('put', url)).status).toBe(404);
     expect((await w.api.call('put', recPath('nope', rec.id, '/follow'))).status).toBe(404);
-    expect((await w.api.call('put', recPath('gecol', rec.id, '/follow'))).status).toBe(403); // a register the caller has no right on
+    expect((await w.api.call('put', recPath('grid_power', rec.id, '/follow'))).status).toBe(403); // a register the caller has no right on
     expect(await watches(wrongModule.user.id)).toEqual([]);
     expect(await watches(wrongRegion.user.id)).toEqual([]);
     const ok = await w.api.call('put', url);

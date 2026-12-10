@@ -21,7 +21,7 @@ As an Company employee, I sign in with my company M365 account and link my 4-dig
 - **Given** a token from a tenant other than the Company Entra tenant
   **When** it reaches the API
   **Then** it is refused and the refusal is written to the System Log.
-- **Given** an external party (vendor, contractor, GECOL, HLC or supplier)
+- **Given** an external party (vendor, contractor, Grid power, Optical fiber or supplier)
   **When** a staff member records data for that party
   **Then** the external party is stored as the `responsible_party` of the task, not as a user. External parties never get an account.
 
@@ -93,7 +93,7 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** the seed runs
   **Then** it creates the 6 main roles and 9 sub-roles with the agreed mapping:
   - RF Engineer, MW Engineer and Acquisition Team under RF & Design / Acquisition TL.
-  - Power Engineer, GECOL Power Team, HLC Fiber Team and Site Engineers (CW) under CW TL.
+  - Power Engineer, Grid power Team, Optical fiber Team and Site Engineers (CW) under CW TL.
   - Site Engineers (TE) and HOTO Engineer under TE TL.
   - Project Procurement Team under Project Support.
 - **Given** that mapping
@@ -147,4 +147,4 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** that user next makes a request
   **Then** access is refused.
   **And** the user's open claimed tasks return to their group or Matrix cell, with an audit entry.
-  - ASSUMPTION: claimed tasks are released this way.
+  - DONE (migration 5087): a trigger on users releases the open claimed tasks (states open, entry, in_review, in_approval) when the status becomes disabled, by any path, one audit row per task (task_claim_returned) and one summary row (user_claims_returned). A suspended account keeps its claims. Setting: users.return_claims_on_deactivation (1 on, default; 0 off) in Settings > Security > Limits.

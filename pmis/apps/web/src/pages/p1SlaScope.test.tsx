@@ -13,7 +13,7 @@ import { SettingsRoutes } from './settings/Settings';
 
 /** Contract 0.12.0 (P1, migration 0052): scope by scenario (Q15, Q3), the Swap D-1 exclusion (Q2), the gate history (Q9), Pending SLA Confirmation (Q135) and the tentative-date badge (D4b). */
 const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /></Routes>;
-// site 3 is a Cold Swap with GECOL = Yes in the mock (the Q3 conflict); site 2 is a Hot Swap without it; site 1 has a gate history
+// site 3 is a Cold Swap with Grid power = Yes in the mock (the Q3 conflict); site 2 is a Hot Swap without it; site 1 has a gate history
 const CONFLICT = siteIdOf(3), SWAP = siteIdOf(2), HISTORY = siteIdOf(1);
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 const stepUpDone = () => api.post('/__mock/step-up');
@@ -40,13 +40,13 @@ describe('Q15 and Q3: the Scope section of a site', () => {
     const u = userEvent.setup();
     renderApp(<SiteAt />, { route: `/sites/${CONFLICT}?tab=scope` });
     await u.click(await screen.findByTestId('scope-exception-MS4'));
-    await u.type(screen.getByTestId('scope-exc-dlg-reason'), 'GECOL power is needed on this Swap');
+    await u.type(screen.getByTestId('scope-exc-dlg-reason'), 'Grid power is needed on this Swap');
     await u.click(screen.getByTestId('scope-exc-dlg-submit'));
     await waitFor(() => expect(screen.queryByTestId('scope-conflicts')).not.toBeInTheDocument());
     expect(screen.getByTestId('scope-rfi-applies')).toHaveTextContent('Applies');
     expect(screen.getByTestId('scope-apply')).toBeEnabled();
     const a = await api.get<SiteApplicability>(`/sites/${CONFLICT}/applicability`);
-    expect(a.exceptions[0]).toMatchObject({ task_code: 'MS4', reason: 'GECOL power is needed on this Swap', revoked_at: null });
+    expect(a.exceptions[0]).toMatchObject({ task_code: 'MS4', reason: 'Grid power is needed on this Swap', revoked_at: null });
     expect(screen.getByTestId(`scope-revoke-${a.exceptions[0]!.id}`)).toBeInTheDocument();
   });
 

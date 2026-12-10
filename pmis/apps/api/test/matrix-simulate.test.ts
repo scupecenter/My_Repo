@@ -9,7 +9,7 @@ let app: NestExpressApplication;
 let db: PgClient;
 
 /**
- * Deterministic fixture: a private register key no other suite knows. The gecol cells of region 7 are shared - reg-helpers regCell, matrix.test and
+ * Deterministic fixture: a private register key no other suite knows. The grid_power cells of region 7 are shared - reg-helpers regCell, matrix.test and
  * others delete and rewrite them, not all under the advisory lock - and the holder and count assertions here broke whenever one of them ran in
  * parallel. With a key only this file writes, no lock is needed and every assertion is scoped to rows this file created.
  */
@@ -42,16 +42,16 @@ describe('GET /matrix/simulate', () => {
     const a = await actor(app, db, { grants: [['sites', 'view']] });
     expect((await a.api.call('get', '/matrix/simulate?site_id=x&kind=task&code=y')).status).toBe(422);
     const site = await makeSite(db, 77);
-    expect((await a.api.call('get', `/matrix/simulate?site_id=${site.id}&kind=register&code=gecol`)).status).toBe(403);
+    expect((await a.api.call('get', `/matrix/simulate?site_id=${site.id}&kind=register&code=grid_power`)).status).toBe(403);
     const api = await loggedIn(app, await makeAdmin(db));
-    expect((await api.call('get', `/matrix/simulate?site_id=${site.id}&kind=other&code=gecol`)).status).toBe(422);
+    expect((await api.call('get', `/matrix/simulate?site_id=${site.id}&kind=other&code=grid_power`)).status).toBe(422);
     expect((await api.call('get', `/matrix/simulate?site_id=${site.id}&kind=register&code=no_such_register`)).status).toBe(404);
   });
 
   it('answers L1 and L2 for a register, lists the named holder, falls back to the admins when a cell is empty, and writes nothing', async () => {
     await probeRegister();
     const site = await makeSite(db, 77);
-    const l1 = await actor(app, db, { level: 'entry', regions: [77], grants: [['gecol', 'view']] });
+    const l1 = await actor(app, db, { level: 'entry', regions: [77], grants: [['grid_power', 'view']] });
     await db.query('DELETE FROM matrix_cells WHERE register_key = $1', [REG]);
     const c = await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ($1, 1, 'any_one', 77, false, now()) RETURNING id`, [REG]);
     await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user', $2)`, [c.rows[0].id, l1.user.id]);

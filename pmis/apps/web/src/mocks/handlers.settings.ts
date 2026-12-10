@@ -37,7 +37,7 @@ const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEE
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
 interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
-const PTM = (): PtmState => { const c = C() as ReturnType<typeof C> & { partyTypeMap?: PtmState }; return (c.partyTypeMap ??= { map: [{ source: 'cwcontractor', party_type: 'cw_contractor' }, { source: 'tevendor', party_type: 'te_vendor' }, { source: 'gecol', party_type: 'gecol' }, { source: 'gecolcontractor', party_type: 'gecol' }, { source: 'hlc', party_type: 'hlc' }, { source: 'supplier', party_type: 'supplier' }, { source: 'landlord', party_type: 'landlord' }, { source: 'other', party_type: 'other' }], party_types: ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'], company_types: ['CW Contractor', 'TE Vendor', 'GECOL Contractor', 'Dismantle Contractor', 'In-House', 'Other'], version: 8, can_edit: isAdmin() }); };
+const PTM = (): PtmState => { const c = C() as ReturnType<typeof C> & { partyTypeMap?: PtmState }; return (c.partyTypeMap ??= { map: [{ source: 'cwcontractor', party_type: 'cw_contractor' }, { source: 'tevendor', party_type: 'te_vendor' }, { source: 'grid_power', party_type: 'grid_power' }, { source: 'grid_powercontractor', party_type: 'grid_power' }, { source: 'optical_fiber', party_type: 'optical_fiber' }, { source: 'supplier', party_type: 'supplier' }, { source: 'landlord', party_type: 'landlord' }, { source: 'other', party_type: 'other' }], party_types: ['cw_contractor', 'te_vendor', 'grid_power', 'optical_fiber', 'supplier', 'landlord', 'other'], company_types: ['CW Contractor', 'TE Vendor', 'Grid power Contractor', 'Dismantle Contractor', 'In-House', 'Other'], version: 8, can_edit: isAdmin() }); };
 const CR = () => (C().contractorRules ??= initCfg().contractorRules);
 /** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
 const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
@@ -97,13 +97,13 @@ const PERF_ROWS = [
     contract: { active: 1, end_date: '2027-09-01', days_left: 279, level: 'ok' as const }, level: 'ok' as const },
 ];
 
-/** GET /reports/gecol-hlc-counts (contract 0.15.84): demo numbers only. */
-const GECOL_HLC_COUNTS = {
+/** GET /reports/grid-power-optical-fiber-counts (contract 0.15.84): demo numbers only. */
+const GRID_POWER_OPTICAL_FIBER_COUNTS = {
   as_of: '2026-11-26T12:00:00.000Z',
-  gecol: { total: 5, with_pr_no: 3, with_request_date: 4, by_state: [{ state: 'approved', count: 3 }, { state: 'entry', count: 2 }] },
-  hlc: { total: 4, linked_to_procurement: 2, not_linked: 2, by_state: [{ state: 'approved', count: 2 }, { state: 'entry', count: 2 }] },
-  procurement: { total: 6, by_scope_state: [{ scope: 'CW', state: 'approved', count: 3 }, { scope: 'HLC', state: 'approved', count: 2 }, { scope: null, state: 'entry', count: 1 }] },
-  sites: { with_gecol_scope: 5, with_hlc_scope: 4 },
+  grid_power: { total: 5, with_pr_no: 3, with_request_date: 4, by_state: [{ state: 'approved', count: 3 }, { state: 'entry', count: 2 }] },
+  optical_fiber: { total: 4, linked_to_procurement: 2, not_linked: 2, by_state: [{ state: 'approved', count: 2 }, { state: 'entry', count: 2 }] },
+  procurement: { total: 6, by_scope_state: [{ scope: 'CW', state: 'approved', count: 3 }, { scope: 'OPTICAL_FIBER', state: 'approved', count: 2 }, { scope: null, state: 'entry', count: 1 }] },
+  sites: { with_grid_power_scope: 5, with_optical_fiber_scope: 4 },
 };
 
 /** The field rules of PUT /settings/contractor-rules (admin_save_contractor_rules of migration 0061). Exported for unit tests. */
@@ -150,6 +150,9 @@ const svOut = (group: string) => {
   return { group, version: svState.version, items: items.map((c) => ({ ...c, group: undefined, value: svState.values[c.key] ?? c.default, is_set: c.key in svState.values })), updated_at: null, updated_by: null };
 };
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
+const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
+const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
+const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -336,6 +339,7 @@ const locks: { block_public_sharing: boolean; disable_export: boolean; version: 
   { block_public_sharing: false, disable_export: false, version: 1, updated_at: null, updated_by: null };
 /** 0.15.312: the operational limits (catalogue and defaults as ops_limits_catalogue() in migration 0402); a limit that was never saved reads as its default. */
 const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
+  { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
@@ -419,7 +423,7 @@ const guestCfg: { enabled: boolean; max_days: number; default_days: number; vers
   { enabled: false, max_days: 30, default_days: 7, version: 1, updated_at: null, updated_by: null };
 type GuestRow = { user_id: string; display_name: string; email: string; note: string | null; expires_at: string; created_at: string; ended_at: string | null; end_reason: string | null; regions: number[]; modules: string[] };
 const guestRows: GuestRow[] = [];
-const GUEST_MODULES = ['sites', 'dashboard', 'reports', 'procurement', 'contractors', 'rf_design', 'acquisition', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings'];
+const GUEST_MODULES = ['sites', 'dashboard', 'reports', 'procurement', 'contractors', 'rf_design', 'acquisition', 'grid_power', 'optical_fiber', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings'];
 const guestView = () => ({ ...guestCfg, modules: GUEST_MODULES, can_edit: true });
 const guestDto = (g: GuestRow) => ({ ...g, created_by: null, state: g.ended_at ? 'ended' : new Date(g.expires_at) <= new Date() ? 'expired' : 'active' });
 const newDeviceView = () => ({ enabled: newDeviceState.enabled, code_minutes: newDeviceState.code_minutes, include_admins: newDeviceState.include_admins, mail_ready: true, updated_at: newDeviceState.updated_at, updated_by: newDeviceState.updated_by, version: newDeviceState.version, can_edit: true });
@@ -584,7 +588,7 @@ const DASH_CATALOGUE = {
     { code: 'warehouse_stock', label_en: 'Warehouse stock: received, issued, returned, on hand and available per item group', label_ar: 'مخزون المستودع: المستلم والمصروف والمرتجع والمتوفر لكل مجموعة أصناف' },
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
-    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
+    { code: 'ops_grid_power_optical_fiber', label_en: 'Power and fiber readiness: Grid power and Optical fiber waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع الشبكة الكهربائية والألياف الضوئية المنتظرة حسب العمر' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
@@ -623,7 +627,7 @@ const snapView = () => ({ ...snapState });
 let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
 const tabView = () => ({ ...tabState });
 /** The site-complexity weighting switch (contract 0.15.4682): on until saved off. */
-let cxState = { version: 0, enabled: true, updated_at: null as string | null, updated_by: null as null };
+let cxState = { version: 0, enabled: true, min_coefficient: 0.25, max_coefficient: 4, updated_at: null as string | null, updated_by: null as null };
 const cxView = () => ({ ...cxState });
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
 const RAG_CAT = [
@@ -660,6 +664,9 @@ const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
+type InSrc = import('@/api/inbound').InboundSource;
+let inState = { sources: [] as InSrc[] };
+const inView = () => ({ sources: inState.sources });
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
@@ -693,7 +700,7 @@ const BIN = {
   retention_days: 90, version: 1,
   items: [
     { id: '00000000-0000-4000-8000-0000000000a1', register_key: 'procurement', register_name_en: 'Procurement', register_name_ar: null, label: 'GN-0012 / Procurement v1', site_id: null, site_code: 'GN-0012', version: 4, version_no: 1, voided_at: '2026-11-20T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Entered on the wrong site', restorable_until: '2027-02-18T09:00:00.000Z', blocked: null as string | null },
-    { id: '00000000-0000-4000-8000-0000000000a2', register_key: 'gecol', register_name_en: 'GECOL', register_name_ar: null, label: 'GN-0031 / GECOL v1', site_id: null, site_code: 'GN-0031', version: 3, version_no: 1, voided_at: '2026-11-22T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Duplicate', restorable_until: '2027-02-20T09:00:00.000Z', blocked: 'site_slot_taken' },
+    { id: '00000000-0000-4000-8000-0000000000a2', register_key: 'grid_power', register_name_en: 'Grid power', register_name_ar: null, label: 'GN-0031 / Grid power v1', site_id: null, site_code: 'GN-0031', version: 3, version_no: 1, voided_at: '2026-11-22T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Duplicate', restorable_until: '2027-02-20T09:00:00.000Z', blocked: 'site_slot_taken' },
   ],
 };
 
@@ -708,7 +715,7 @@ const MATRIX_COVERAGE = {
     { kind: 'stage', code: 'MS1', name_en: 'Site acquisition', name_ar: null, module: 'sites', gaps: 1, cells: [
       { region_id: 1, level_code: 'L1', source: 'default', assignees: 1, holders: 2, status: 'ok' }, { region_id: 1, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' },
       { region_id: 2, level_code: 'L1', source: 'region', assignees: 1, holders: 1, status: 'ok' }, { region_id: 2, level_code: 'L2', source: 'none', assignees: 0, holders: 0, status: 'empty' } ] },
-    { kind: 'register', code: 'gecol', name_en: 'GECOL', name_ar: null, module: 'gecol', gaps: 2, cells: [
+    { kind: 'register', code: 'grid_power', name_en: 'GRID_POWER', name_ar: null, module: 'grid_power', gaps: 2, cells: [
       { region_id: 1, level_code: 'L1', source: 'default', assignees: 1, holders: 0, status: 'no_active_holder' }, { region_id: 1, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' },
       { region_id: 2, level_code: 'L1', source: 'none', assignees: 0, holders: 0, status: 'empty' }, { region_id: 2, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' } ] },
   ],
@@ -1025,15 +1032,56 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, cxState.version); if (p) return p;
-    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    const b = (await request.json()) as { enabled?: boolean; min_coefficient?: number; max_coefficient?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (b.min_coefficient !== undefined && !(b.min_coefficient >= 0.05 && b.min_coefficient <= 1)) errs.push({ path: '/min_coefficient', code: 'out_of_range' });
+    if (b.max_coefficient !== undefined && !(b.max_coefficient >= 1 && b.max_coefficient <= 20)) errs.push({ path: '/max_coefficient', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    cxState = { ...cxState, version: cxState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
+    cxState = { ...cxState, version: cxState.version + 1, enabled: b.enabled!, min_coefficient: b.min_coefficient ?? cxState.min_coefficient, max_coefficient: b.max_coefficient ?? cxState.max_coefficient, updated_at: new Date().toISOString() };
     return HttpResponse.json(cxView(), tag(cxState.version));
   }),
   // ------------------------------------------------------------------ progress figure colours (contract 0.15.432, settings review gap 5)
+  // ------------------------------------------------------------------ inbound integrations (contract 0.15.4084, gap 12): off by default
+  http.get(`${B}/settings/integrations/inbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(inView()); }),
+  http.post(`${B}/settings/integrations/inbound/sources`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { code?: string; label?: string; register_key?: string; reason?: string };
+    if (!/^[a-z][a-z0-9_-]{2,39}$/.test(b.code ?? '')) return fields({ path: '/code', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    inState = { sources: [...inState.sources, { id: `e0000000-0000-4000-8000-00000000000${inState.sources.length + 1}`, code: b.code!, label: b.label ?? '', register_key: b.register_key ?? '', record_type: null, site_id: null, field_map: (b.field_map as { from: string; to: string }[]) ?? [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], archived: false, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] };
+    return HttpResponse.json(inView());
+  }),
+  http.put(`${B}/settings/integrations/inbound/sources/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, enabled: b.enabled === true, dry_run: b.dry_run !== false, label: (b.label as string) ?? x.label, rev: x.rev + 1 } : x)) };
+    return HttpResponse.json(inView());
+  }),
+  http.post(`${B}/settings/integrations/inbound/sources/:id/archive`, async ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, archived: true } : x)) };
+    return HttpResponse.json(inView());
+  }),
+  http.post(`${B}/settings/integrations/inbound/sources/:id/keys`, async ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const keyId = `ik_${String(inState.sources.reduce((n, x) => n + x.keys.length, 1)).padStart(16, '0')}`;
+    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, keys: [...x.keys, { key_id: keyId, status: 'active' as const, created_at: new Date().toISOString(), expires_at: null, last_used_at: null }] } : x)) };
+    return HttpResponse.json({ key_id: keyId, secret: 'demo-secret-shown-once', overview: inView() });
+  }),
+  http.post(`${B}/settings/integrations/inbound/keys/:keyId/revoke`, async ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    inState = { sources: inState.sources.map((x) => ({ ...x, keys: x.keys.map((k) => (k.key_id === params.keyId ? { ...k, status: 'revoked' as const } : k)) })) };
+    return HttpResponse.json(inView());
+  }),
+  http.get(`${B}/settings/integrations/inbound/sources/:id/requests`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.post(`${B}/settings/integrations/inbound/sources/:id/preview`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { body?: Record<string, unknown> };
+    return HttpResponse.json({ mapped: b.body ?? {}, errors: [], register_key: 'issues' });
+  }),
   // ------------------------------------------------------------------ outbound notifications (contract 0.15.475, D8): off by default
   http.get(`${B}/settings/integrations/outbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(obView(), tag(obState.version)); }),
   http.put(`${B}/settings/integrations/outbound/enabled`, async ({ request }) => {
@@ -2253,6 +2301,49 @@ export const settingsHandlers = [
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
+  // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
+  http.get(`${B}/settings/scoped`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url); const scope = u.searchParams.get('scope') ?? '';
+    if (!SC_SCOPES.includes(scope)) return fields({ path: '/scope', code: 'invalid' });
+    if (scope === 'global') return HttpResponse.json({ scope, items: [{ key: 'files.limits', value: { company_file_max_mb: flState.company_file_max_mb }, updated_at: null }] });
+    const own = scOwner(scope, u.searchParams.get('project'), u.searchParams.get('user'), u.searchParams.get('device'));
+    if (scope !== 'system' && !own) return fields({ path: `/${scope}`, code: 'required' });
+    return HttpResponse.json({ scope, items: scRows.filter((r) => r.scope === scope && r.owner === own).map(({ key, value, owner, updated_at }) => ({ key, value, scope_project: scope === 'project' ? owner : null, scope_user: scope === 'user' ? owner : null, scope_device: scope === 'device' ? owner : null, updated_at })) });
+  }),
+  http.put(`${B}/settings/scoped`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; key?: string; scope?: string; project?: string; user?: string; device?: string; value?: unknown };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!b.key || !b.key.trim()) errs.push({ path: '/key', code: 'invalid' });
+    if (!b.scope || !SC_SCOPES.includes(b.scope) || b.scope === 'global') errs.push({ path: '/scope', code: 'invalid' });
+    if (b.value === undefined) errs.push({ path: '/value', code: 'required' });
+    const own = scOwner(b.scope ?? '', b.project, b.user, b.device);
+    if (b.scope && b.scope !== 'system' && b.scope !== 'global' && !own) errs.push({ path: `/${b.scope}`, code: 'required' });
+    if (errs.length) return fields(...errs);
+    const i = scRows.findIndex((r) => r.scope === b.scope && r.owner === own && r.key === b.key);
+    const row = { key: b.key as string, scope: b.scope as string, owner: own, value: b.value, updated_at: new Date().toISOString() };
+    if (i >= 0) scRows[i] = row; else scRows.push(row);
+    return HttpResponse.json({ key: row.key, scope: row.scope, value: row.value });
+  }),
+  http.delete(`${B}/settings/scoped`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; key?: string; scope?: string; project?: string; user?: string; device?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const own = scOwner(b.scope ?? '', b.project, b.user, b.device);
+    const i = scRows.findIndex((r) => r.scope === b.scope && r.owner === own && r.key === b.key);
+    if (i >= 0) scRows.splice(i, 1);
+    return HttpResponse.json({ key: b.key, scope: b.scope, deleted: i >= 0 });
+  }),
+  http.get(`${B}/settings/resolved`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url); const key = u.searchParams.get('key') ?? '';
+    const v = viewer(); const me = v ? uid(v.employee_id ?? '9999') : null; // the session user id (sessionBody)
+    const pick = (scope: string, own: string | null) => scRows.find((r) => r.scope === scope && r.owner === own && r.key === key);
+    const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
+    return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
+  }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
   http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
@@ -3073,7 +3164,7 @@ export const settingsHandlers = [
     row.mode = b.no_sla ? 'none' : 'undecided'; row.none_reason = b.no_sla ? b.reason.trim() : null;
     return HttpResponse.json({ task_code: row.task_code, is_none: !!b.no_sla });
   }),
-  http.get(`${B}/reports/gecol-hlc-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GECOL_HLC_COUNTS); }),
+  http.get(`${B}/reports/grid-power-optical-fiber-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GRID_POWER_OPTICAL_FIBER_COUNTS); }),
   http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: perf.thresholds, items: PERF_ROWS }); }),
   http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(perf.version)); }),
   http.put(`${B}/settings/contractor-performance`, async ({ request }) => {
@@ -3349,14 +3440,93 @@ export const settingsHandlers = [
     Object.assign(C().visibility.fields, b.fields); C().visibility.version += 1; save();
     return HttpResponse.json(C().visibility, tag(C().visibility.version));
   }),
+  // -------------------------------------------------------------- staff registry list + create (9102)
+  http.get(`${B}/staff-registry`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url).searchParams;
+    const q = (u.get('q') ?? '').trim().toLowerCase(), team = u.get('team'), region = u.get('region'), status = u.get('status');
+    const limit = Math.min(Number(u.get('limit') ?? 50), 200), start = Number(u.get('cursor') ?? 0);
+    const all = STAFF.filter((s) =>
+      (!q || `${s.employee_id} ${s.name_en} ${s.name_ar} ${s.email} ${s.phone}`.toLowerCase().includes(q)) &&
+      (!team || s.team === team) && (!region || s.region === region) && (!status || s.status === status));
+    return HttpResponse.json({ items: all.slice(start, start + limit).map((s) => ({ ...s, version: 1 })), page: { limit, next_cursor: start + limit < all.length ? String(start + limit) : null, total: all.length } });
+  }),
+  http.post(`${B}/staff-registry`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ employee_id?: string; name_en?: string; name_ar?: string; email?: string; phone?: string; position?: string; team?: string; region?: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const eid = (b.employee_id ?? '').trim();
+    if (!/^[0-9]{4}$/.test(eid)) return fields({ path: '/employee_id', code: 'invalid' });
+    if (STAFF.some((s) => s.employee_id === eid) || STAFF.some((s) => s.email.toLowerCase() === (b.email ?? '').toLowerCase()) || STAFF.some((s) => s.phone === b.phone)) return problem(409, 'duplicate', 'Another registry row has this employee ID, email or phone.');
+    const row = { employee_id: eid, name_en: b.name_en ?? '', name_ar: b.name_ar ?? '', email: b.email ?? '', phone: b.phone ?? '', position: b.position ?? '', team: b.team ?? 'none', region: b.region ?? 'All', status: 'active', main_role: (b as Record<string, unknown>).main_role ?? null, notes: (b as Record<string, unknown>).notes ?? null, hidden_fields: (b as Record<string, unknown>).hidden_fields ?? [] };
+    STAFF.push(row);
+    return HttpResponse.json({ ...row, version: 1 }, { status: 201, headers: { ETag: '"1"' } });
+  }),
+  // -------------------------------------------------------------- staff status, bulk, import (9103)
+  http.post(`${B}/staff-registry/bulk-deactivate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ employee_ids?: string[]; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const done: unknown[] = []; const skipped: unknown[] = []; const failed: unknown[] = [];
+    for (const id of [...new Set(b.employee_ids ?? [])]) {
+      const row = STAFF.find((x) => x.employee_id === id);
+      if (!row) failed.push({ employee_id: id, code: 'not_found', message: 'This employee ID is not in the staff registry.' });
+      else if (row.status === 'inactive') skipped.push({ employee_id: id, code: 'invalid_transition', message: 'Already inactive.' });
+      else { row.status = 'inactive'; done.push({ employee_id: id, version: 2, already_inactive: false, sessions_revoked: 0 }); }
+    }
+    save();
+    return HttpResponse.json({ bulk_action_id: crypto.randomUUID(), summary: { requested: [...new Set(b.employee_ids ?? [])].length, done: done.length, skipped: skipped.length, failed: failed.length }, done, skipped, failed });
+  }),
+  http.get(`${B}/staff-registry/import/template`, () => {
+    const g = needAdmin(); if (g) return g;
+    return new HttpResponse('TPL-STAFF', { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="TPL-STAFF.xlsx"' } });
+  }),
+  http.post(`${B}/staff-registry/import`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const form = await request.formData().catch(() => null);
+    const mode = form?.get('mode') === 'apply' ? 'apply' : 'preview';
+    const rows = [{ row_no: 2, employee_id: '9098', action: 'new', errors: [] }];
+    if (mode === 'apply' && !STAFF.some((x) => x.employee_id === '9098')) {
+      STAFF.push({ employee_id: '9098', name_en: 'Imported Staff', name_ar: 'موظف مستورد', email: 'imported.staff@example.com', phone: '+218 91 234 5698', position: 'Site Engineer', team: 'cw', region: 'Tripoli', status: 'active' });
+      save();
+    }
+    return HttpResponse.json({ batch_id: mode === 'apply' ? crypto.randomUUID() : null, applied: mode === 'apply', template_id: 'TPL-STAFF', template_version: 1, summary: { new: 1, changed: 0, unchanged: 0, error: 0 }, rows });
+  }),
+  http.post(`${B}/staff-registry/:emp/deactivate`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const row = STAFF.find((x) => x.employee_id === params.emp);
+    if (!row) return problem(404, 'not_found', 'Not in the registry');
+    row.status = 'inactive'; save();
+    return HttpResponse.json({ ...row, hidden_fields: [], version: 2 }, tag(2));
+  }),
+  http.post(`${B}/staff-registry/:emp/reactivate`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const row = STAFF.find((x) => x.employee_id === params.emp);
+    if (!row) return problem(404, 'not_found', 'Not in the registry');
+    row.status = 'active'; save();
+    return HttpResponse.json({ ...row, hidden_fields: [], version: 3 }, tag(3));
+  }),
   http.patch(`${B}/staff-registry/:emp`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!byIdSafe(params.emp as string)) return problem(404, 'not_found', 'Not in the registry');
     if (!stepUpValid()) return stepUp();
-    const b = await body<{ hidden_fields?: string[]; reason?: string }>(request);
+    const b = await body<{ hidden_fields?: string[]; reason?: string } & Record<string, unknown>>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    C().hidden[params.emp as string] = b.hidden_fields ?? []; save();
-    return HttpResponse.json({ employee_id: params.emp, hidden_fields: C().hidden[params.emp as string], version: 2 });
+    if (b.hidden_fields) C().hidden[params.emp as string] = b.hidden_fields;
+    // 9102: the save door also takes the row fields; the mock applies them to the seeded row, as people_save_staff does.
+    const row = STAFF.find((s) => s.employee_id === params.emp);
+    if (row) { for (const k of ['name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'region'] as const) if (typeof b[k] === 'string') row[k] = b[k] as string; const extra = row as unknown as Record<string, unknown>; for (const k of ['main_role', 'notes', 'hidden_fields']) if (k in b) extra[k] = b[k]; }
+    save();
+    return HttpResponse.json({ ...(row ?? { employee_id: params.emp }), hidden_fields: C().hidden[params.emp as string] ?? [], version: 2 });
   }),
 
   // ------------------------------------------------------------------ security log, integrity, jobs

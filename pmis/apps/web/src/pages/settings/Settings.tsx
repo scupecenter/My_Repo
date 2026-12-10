@@ -19,12 +19,14 @@ import { WeightSets } from './WeightSets';
 import { StaffVisibility } from './StaffVisibility';
 import { TeamScopeMatch } from './TeamScopeMatch';
 import { DeriveRulesScreen } from './DeriveRules';
-import { GecolOrderWarnings } from './GecolOrderWarnings';
+import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
+import { GridPowerOrderWarnings } from './GridPowerOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { OutboundSettings } from './OutboundSettings';
+import { InboundSettings } from './InboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
 import { useSecurityPagesAccess } from '@/api/settings';
@@ -43,7 +45,7 @@ import { MatrixCoverageScreen } from './MatrixCoverage';
 import { MatrixSimulateScreen } from './MatrixSimulate';
 import { ApprovalLevelsScreen } from './ApprovalLevels';
 import { AdvancedOpsScreen } from './AdvancedOps';
-import { GecolHlcCounts } from './GecolHlcCounts';
+import { GridPowerOpticalFiberCounts } from './GridPowerOpticalFiberCounts';
 import { Lists } from './Lists';
 import { RegisterColumns } from './RegisterColumns';
 import { CustomRegisters } from './CustomRegisters';
@@ -74,6 +76,7 @@ import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
+import { ScopedSettings } from './ScopedSettings';
 import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
 import { OpsLimits } from './OpsLimits';
@@ -140,14 +143,14 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
-  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
+  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'grid_power' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
+  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
-  { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
+  { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'inbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
   // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
@@ -183,7 +186,7 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'my-work/daily-plan': 'screens/daily-plan',
   'sla/dlp': 'security/dlp',
   'contractor-rules': 'registers/contractors',
-  'gecol-order': 'registers/gecol',
+  'grid-power-order': 'registers/grid_power',
   'register-columns': 'registers/columns',
   'mail-kinds': 'alerts/mail',
   'documents/mail': 'alerts/mail',
@@ -265,7 +268,7 @@ function TabFrame({ tab }: { tab: string }) {
   );
 }
 
-/** Keeps the search and hash of an old URL, so `register-columns?register=gecol` still opens that register. */
+/** Keeps the search and hash of an old URL, so `register-columns?register=grid_power` still opens that register. */
 function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: `/admin/settings/${to}`, search, hash }} replace />;
@@ -366,6 +369,7 @@ export function SettingsRoutes() {
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="outbound" element={<OutboundSettings />} />
+          <Route path="inbound" element={<InboundSettings />} />
           <Route path="access-requests" element={<AccessRequestTexts />} />
           <Route path="rules" element={<AlertRules />} />
           <Route path="triggers" element={<LinkTriggers />} />
@@ -400,8 +404,9 @@ export function SettingsRoutes() {
           <Route path="warehouse-lots" element={<WarehouseLots />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
-          <Route path="gecol" element={<GecolOrderWarnings />} />
+          <Route path="grid_power" element={<GridPowerOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
+          <Route path="ready" element={<ReadyNotifyRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
@@ -423,7 +428,7 @@ export function SettingsRoutes() {
           <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><HeaderAliases /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
-          <Route path="counts" element={<GecolHlcCounts />} />
+          <Route path="counts" element={<GridPowerOpticalFiberCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
@@ -435,6 +440,7 @@ export function SettingsRoutes() {
           <Route path="training" element={<TrainingModeSettings />} />
           <Route path="schedules" element={<SchedulesSettings />} />
           <Route path="file-limits" element={<FileLimitsSettings />} />
+          <Route path="scoped" element={<ScopedSettings />} />
           <Route path="values" element={<SystemValues />} />
           <Route path="changes" element={<ConfigChanges />} />
         </Route>

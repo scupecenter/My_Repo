@@ -36,13 +36,14 @@ describe('the layout model (lib/navLayout)', () => {
 
   it('the catalogue of the migration lists exactly the screens of the menu (so a saved layout is never refused for a real screen)', () => {
     const read = (m: string) => readFileSync(path(process.cwd(), `../api/prisma/migrations/${m}/migration.sql`), 'utf8');
-    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1));
+    const renamed = (k: string) => (k === 'gecol' ? 'grid_power' : k === 'hlc' ? 'optical_fiber' : k); // migration 7500 renames these two catalogue keys
+    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => renamed(s.slice(1, -1)));
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
 
-    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '1130_contract_boq_register', '1131_acceptance_tests_register', '1137_warranty_dlp_register', '8260_tenders_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0666_capacity_plan', '2200_mail_section', '1452_time_tracking', '8066_wiki_pages_history_sites'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
+    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '1130_contract_boq_register', '1131_acceptance_tests_register', '1137_warranty_dlp_register', '8260_tenders_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0981_library_menu', '0666_capacity_plan', '2200_mail_section', '1452_time_tracking', '8066_wiki_pages_history_sites'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
       .flatMap((x) => [...x[1]!.matchAll(/\('([^']+)',\s*'([^']+)'/g)].map((y) => ({ key: y[1]!, group: y[2]! }))));
-    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'acceptance_tests', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'tenders', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'capacity', group: 'work' }, { key: 'mail', group: 'work' }, { key: 'timesheet', group: 'work' }, { key: 'library.wiki', group: 'library' }, { key: 'library.docs', group: 'library' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
+    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'acceptance_tests', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'tenders', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'library.templates', group: 'library' }, { key: 'library.media', group: 'library' }, { key: 'capacity', group: 'work' }, { key: 'mail', group: 'work' }, { key: 'timesheet', group: 'work' }, { key: 'library.wiki', group: 'library' }, { key: 'library.docs', group: 'library' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
 
     expect([...list, ...added.map((a) => a.key)].filter((k) => k !== 'contractor_reports').sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
     for (const a of added) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
@@ -91,16 +92,16 @@ describe('the layout model (lib/navLayout)', () => {
   it('drops with the pointer: reorders, moves into another heading or sub-heading, moves a sub-heading under another main heading, never into itself', () => {
     let l = addSub(defaultLayout(), 'registers', { name_en: 'Power', name_ar: 'الطاقة', icon: 'power' });
     const sub = (l.headings[3]!.children.at(-1) as { id: string }).id;
-    l = dropOn(l, itemRef('gecol'), `end:${sub}`)!;
-    expect(l.headings[3]!.children).not.toContain('gecol');
-    expect(l.headings[3]!.children.at(-1)).toMatchObject({ children: ['gecol'] });
+    l = dropOn(l, itemRef('grid_power'), `end:${sub}`)!;
+    expect(l.headings[3]!.children).not.toContain('grid_power');
+    expect(l.headings[3]!.children.at(-1)).toMatchObject({ children: ['grid_power'] });
     l = dropOn(l, itemRef('my_work'), itemRef('approvals'))!; // the same list: takes the place of the target
     expect(l.headings[1]!.children.slice(0, 4)).toEqual(['daily_plan', 'inbox', 'mail', 'approvals']);
     l = dropOn(l, itemRef('templates'), itemRef('sites'))!; // another list: before the target
     expect(l.headings[2]!.children).toEqual(['templates', 'sites']);
     l = dropOn(l, headRef(sub), headRef('logs'))!;
     expect(l.headings[7]!.children.at(-1)).toMatchObject({ id: sub });
-    expect(dropOn(l, headRef(sub), itemRef('gecol'))).toBeNull();
+    expect(dropOn(l, headRef(sub), itemRef('grid_power'))).toBeNull();
     expect(dropOn(l, headRef('work'), headRef('logs'))!.headings.map((h) => h.id).at(-1)).toBe('work');
   });
 

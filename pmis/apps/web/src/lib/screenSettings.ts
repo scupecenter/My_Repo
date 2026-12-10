@@ -14,7 +14,7 @@ export const SCREEN_SETTINGS = {
   sites: { tab: 'workflow', section: 'columns' },
   site_locks: { tab: 'workflow', section: 'sequence' },
   register: { tab: 'registers', section: 'columns' },
-  register_gecol: { tab: 'registers', section: 'gecol' },
+  register_grid_power: { tab: 'registers', section: 'grid_power' },
   register_issues: { tab: 'registers', section: 'issue-map' },
   register_contractors: { tab: 'registers', section: 'contractors' },
   contractor_reports: { tab: 'registers', section: 'contractors' },
@@ -43,6 +43,11 @@ export const SCREEN_SETTINGS = {
   warehouse: { tab: 'screens', section: 'tables' },
   my_work: { tab: 'workflow', section: 'board' },
   site: { tab: 'workflow', section: 'freeze' },
+  system_log: { tab: 'security', section: 'retention' },
+  field_changes: { tab: 'security', section: 'retention' },
+  job_runs: { tab: 'security', section: 'retention' },
+  mail_delivery: { tab: 'security', section: 'retention' },
+  integrity_runs: { tab: 'security', section: 'retention' },
   profile: { tab: 'security', section: 'newdevice' },
 } as const satisfies Record<string, ScreenSettingsTarget>;
 

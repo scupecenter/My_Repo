@@ -1,4 +1,4 @@
-// Mock of the structure proposals (contract 0.15.401, migration 0560), synthetic data only. Two proposals are seeded for the register `gecol`: a pending one with a
+// Mock of the structure proposals (contract 0.15.401, migration 0560), synthetic data only. Two proposals are seeded for the register `grid_power`: a pending one with a
 // rename and a new column, and a pending one with a blocked item. `POST /structure-proposals/:id/decision` applies a pending proposal (approve needs the step-up
 // and refuses a blocked one with 409), `POST /structure-proposals/upload` makes a pending one, `POST /structure-proposals/:id/revert` the opposite one.
 import { http, HttpResponse } from 'msw';
@@ -12,11 +12,11 @@ const states = new WeakMap<object, StructureProposal[]>();
 const who = { id: '00000000-0000-4000-8000-000000009002', display_name: 'Second Admin (synthetic)' };
 
 function seed(): StructureProposal[] {
-  const base = { register_key: 'gecol', source: 'excel' as const, template_version: 3, submitted_by: who, submitted_at: '2026-11-27T08:00:00Z', reason: 'Names from the site team', needs_two_people: false, reverts_id: null, decided_by: null, decided_at: null, decide_note: null, applied_at: null, version: 1 };
+  const base = { register_key: 'grid_power', source: 'excel' as const, template_version: 3, submitted_by: who, submitted_at: '2026-11-27T08:00:00Z', reason: 'Names from the site team', needs_two_people: false, reverts_id: null, decided_by: null, decided_at: null, decide_note: null, applied_at: null, version: 1 };
   return [
     { ...base, id: '00000000-0000-4000-8000-0000000000a1', status: 'pending', summary: { rename: 1, add: 1 }, blocked_count: 0,
       items: [
-        { code: 'contractor', create: false, changes: ['rename'], patch: { label_en: 'Contractor company' }, from: { label_en: 'GECOL Contractor' }, blocked: null, impact: { usage: { records_with_value: 12 }, conversion: null } },
+        { code: 'contractor', create: false, changes: ['rename'], patch: { label_en: 'Contractor company' }, from: { label_en: 'Grid power Contractor' }, blocked: null, impact: { usage: { records_with_value: 12 }, conversion: null } },
         { code: 'x_new', create: true, changes: ['add'], patch: { label_en: 'Permit ref', field_type: 'text' }, from: null, blocked: null, impact: null },
       ] },
     { ...base, id: '00000000-0000-4000-8000-0000000000a2', status: 'pending', summary: { type: 1 }, blocked_count: 1, needs_two_people: true,
@@ -80,5 +80,5 @@ export const structureHandlers = [
     list().unshift(r);
     return HttpResponse.json(r, { status: 201 });
   }),
-  http.get(`${B}/structure-proposals/:id/differences`, () => new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="structure-differences-gecol.xlsx"' } })),
+  http.get(`${B}/structure-proposals/:id/differences`, () => new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="structure-differences-grid-power.xlsx"' } })),
 ];

@@ -195,7 +195,7 @@ export const masterImportHandlers = [
       outcome.batches.push(
         { id: uid('batch'), kind: 'register', sheet: 'RF & Design', ref: 'rf_design', template_id: 'TPL-RF', rows: 3, submitted: 2, saved: 0, held: 0, failed: 0, errors: 1, skipped: 0, approved: direct ? 2 : 0 },
         { id: uid('batch'), kind: 'register', sheet: 'Acquisition', ref: 'acquisition', template_id: 'TPL-ACQUISITION', rows: 2, submitted: 2, saved: 0, held: 0, failed: 0, errors: 0, skipped: 0, approved: direct ? 2 : 0 });
-      for (const [sheet, ref] of [['Permission Log', 'permits_hse'], ['PR-PO', 'procurement'], ['GECOL', 'gecol'], ['HLC', 'hlc'], ['As-Built', 'as_built'], ['Risk Register', 'risks']]) {
+      for (const [sheet, ref] of [['Permission Log', 'permits_hse'], ['PR-PO', 'procurement'], ['Grid power', 'grid_power'], ['Optical fiber', 'optical_fiber'], ['As-Built', 'as_built'], ['Risk Register', 'risks']]) {
         outcome.skipped.push({ sheet, kind: 'register', ref, reason: 'sheet_missing', detail: `The file has no sheet "${sheet}".` });
       }
     }

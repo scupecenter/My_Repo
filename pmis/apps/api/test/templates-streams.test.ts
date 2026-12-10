@@ -76,9 +76,9 @@ describe('catalogue and download', () => {
     expect(list.body.items.find((i: { template_id: string }) => i.template_id === 'TPL-MASTER')).toMatchObject({ template_kind: 'master', stream: null });
     expect(ids.indexOf('TPL-MASTER')).toBeLessThan(ids.indexOf('TPL-DESIGN-ACQ'));
 
-    const regOnly = await actor(app, db, { grants: [...G('gecol', 'view'), ...G('templates', 'view')], regions: [SR], modules: null });
+    const regOnly = await actor(app, db, { grants: [...G('grid_power', 'view'), ...G('templates', 'view')], regions: [SR], modules: null });
     const mine: string[] = (await regOnly.api.call('get', '/templates')).body.items.map((i: { template_id: string }) => i.template_id);
-    expect(mine).toContain('TPL-GECOL');
+    expect(mine).toContain('TPL-GRID-POWER');
     expect(mine.filter((i) => i.startsWith('TPL-SITE') || i === 'TPL-MASTER')).toEqual([]);
   });
 
@@ -119,7 +119,7 @@ describe('catalogue and download', () => {
     expect(how.get('B7 CW DN Submitted')).toBe('never read (grey)');
     expect(how.get('B13 CW As-Built Submitted (As-Built register)')).toBe('never read (grey)');
     expect(how.get('MS2 PRE-CW Completion (milestone)')).toBe('never read (grey)');
-    expect(how.get('C1 Actual Date')).toBe('never read (grey)');          // its date comes from the GECOL register
+    expect(how.get('C1 Actual Date')).toBe('never read (grey)');          // its date comes from the GRID_POWER register
     const cols = cs.getColumn(2);
     expect(cols).toBeTruthy();
     expect((ws as unknown as { sheetProtection: unknown }).sheetProtection).toBeTruthy();

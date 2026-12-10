@@ -15,7 +15,7 @@ A System Admin makes a **view-only account with an end date** for a person outsi
 - Rate limit 10 creations a minute; every action writes an audit row.
 
 ## Covered / excluded
-- Covered: read of the allow-listed modules (`sites, dashboard, reports, procurement, contractors, rf_design, acquisition, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings`) inside the chosen regions.
+- Covered: read of the allow-listed modules (`sites, dashboard, reports, procurement, contractors, rf_design, acquisition, grid_power, optical_fiber, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings`) inside the chosen regions.
 - Excluded: any write, export, download, message, upload, delegation, group, user or settings screen. Nothing public: a guest signs in with a password like everyone else; there are no public links.
 
 ## Known gaps (for the reviewer)
