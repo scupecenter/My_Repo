@@ -66,6 +66,8 @@ type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'n
 type Item = Record<string, unknown>;
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
+  /** The register the rows come from, so a row opens its record (drill-down); null when the rows are not register records. */
+  register?: string | null;
   params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
   columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
@@ -265,12 +267,12 @@ export class ReportsService {
     const when = run.as_of.slice(0, 16).replace('T', ' ');
     const co = flat(company).slice(0, 80);
     const en = file
-      ? `Telecom Site Delivery Workspace: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
-      : `Telecom Site Delivery Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+      ? `Sham PMIS: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
+      : `Sham PMIS: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
     const ar = file
       ? `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co}: "${nmAr}"، كما في ${when} بالتوقيت العالمي. التقرير مرفق كملف.${note ? ` ملاحظة: ${flat(note)}` : ''}`
       : `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
-    return { subject: `Telecom Site Delivery Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}` };
+    return { subject: `Sham PMIS: report notice, ${nm}`, text: `${en}\n\n${ar}` };
   }
 
   /** The common start of a preview and a send: the right, the switch and the contacts are checked before anything is run. */
@@ -388,7 +390,7 @@ export class ReportsService {
     }
     const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', register: def.register,
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
       brand: { logo: cfg.logo, header_en: cfg.header_en, header_ar: cfg.header_ar },
       columns, rows, truncated, groups: list, totals,

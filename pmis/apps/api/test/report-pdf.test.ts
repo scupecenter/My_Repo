@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { reportHtml } from '../src/reports/report-html';
+import ExcelJS from 'exceljs';
+import { reportHtml, reportWordDoc } from '../src/reports/report-html';
+import { reportXlsx } from '../src/reports/report-xlsx';
 import { escapeHtml, PdfService } from '../src/pdf/pdf.service';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
@@ -68,5 +70,32 @@ describe('a browser that is found but cannot print', () => {
       if (was === undefined) delete process.env.PDF_CHROMIUM_PATH; else process.env.PDF_CHROMIUM_PATH = was;
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('report other formats (R7)', () => {
+  const run = {
+    key: 'k', title_en: 'T', title_ar: 'ع', as_of: '2026-11-28T10:00:00.000Z', freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+    columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }, { code: 'n', label_en: 'N', label_ar: 'ن', kind: 'number' }], rows: [{ a: '=1+1', n: 5 }], truncated: false,
+    groups: [{ key: 's', label: 's', count: 1, sums: { n: 5 } }], totals: { count: 1, sums: { n: 5 } }, chart: { type: 'bar', series: [] },
+  } as never;
+  it('the workbook has a rows sheet and a groups sheet, and a text cell never starts a formula', async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await reportXlsx(run)) as unknown as ExcelJS.Buffer);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Rows', 'Groups']);
+    expect(String(wb.getWorksheet('Rows')?.getRow(2).getCell(1).value)).toBe("'=1+1");
+    expect(wb.getWorksheet('Groups')?.getRow(3).getCell(3).value).toBe(5);
+  });
+  it('the Word file carries the same content as the PDF html', () => {
+    const doc = reportWordDoc(run);
+    expect(doc).toContain('urn:schemas-microsoft-com:office:word');
+    expect(doc).toContain('Total / المجموع');
+  });
+  it('the routes answer a file or 503 without the engine (png); an unknown report is 404', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    expect((await api.call('post', '/reports/procurement_status/xlsx', {})).status).toBe(200);
+    expect((await api.call('post', '/reports/procurement_status/docx', {})).status).toBe(200);
+    expect((await api.call('post', '/reports/procurement_status/png', {})).status).toBe(engine ? 200 : 503);
+    expect((await api.call('post', '/reports/nope/xlsx', {})).status).toBe(404);
   });
 });

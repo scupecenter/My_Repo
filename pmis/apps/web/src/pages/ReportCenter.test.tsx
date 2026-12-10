@@ -22,7 +22,22 @@ describe('Report Center', () => {
     expect(screen.getByTestId('rc-table')).toBeInTheDocument();
     expect(screen.getByTestId('rc-download')).toHaveAttribute('aria-label', 'Download');
     expect(screen.getByTestId('rc-pdf')).toHaveAttribute('aria-label', 'PDF');
+    expect(screen.getByTestId('rc-xlsx')).toHaveAttribute('aria-label', 'Spreadsheet');
+    expect(screen.getByTestId('rc-docx')).toHaveAttribute('aria-label', 'Word');
+    expect(screen.getByTestId('rc-png')).toHaveAttribute('aria-label', 'Picture');
     expect(screen.getByTestId('rc-print')).toBeInTheDocument();
+  });
+
+  it('opens the record behind a row (drill-down) from the table', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-mode-table'));
+    const link = await screen.findByTestId('rc-drill-0');
+    expect(link.getAttribute('href')).toMatch(/^\/registers\/[^/]+\/records\/.+/);
+    expect(link).toHaveAttribute('aria-label', 'Open the record behind this row');
   });
 
   it('sends to a picked system user, shows it in the delivery log and opens the saved figures', async () => {

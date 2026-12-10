@@ -14,7 +14,13 @@ export function reportHtml(run: ReportRun, logo?: string | null): string {
   const rows = `<table><thead><tr>${run.columns.map((c) => `<th>${escapeHtml(c.label_en)}<br>${escapeHtml(c.label_ar)}</th>`).join('')}</tr></thead><tbody>`
     + run.rows.map((r) => `<tr>${run.columns.map((c) => `<td>${escapeHtml(r[c.code])}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
   const head = [run.brand.header_en, run.brand.header_ar].filter((h) => h).map((h) => escapeHtml(h)).join(' | ');
-  return `${logo ? `<img src="${logo}" alt="" style="max-height:48px">` : ''}<div style="font-weight:bold">Telecom Site Delivery Workspace</div>${head ? `<div>${head}</div>` : ''}<h1>${escapeHtml(run.title_en)} | <span dir="rtl">${escapeHtml(run.title_ar)}</span></h1>`
+  return `${logo ? `<img src="${logo}" alt="" style="max-height:48px">` : ''}<div style="font-weight:bold">Sham PMIS</div>${head ? `<div>${head}</div>` : ''}<h1>${escapeHtml(run.title_en)} | <span dir="rtl">${escapeHtml(run.title_ar)}</span></h1>`
     + `<p>${escapeHtml(filters)}<br>As of / كما في: ${escapeHtml(run.as_of)}${run.truncated ? ` | first ${run.rows.length} rows only` : ''}</p>`
     + `${groups}<h2 style="font-size:13px;margin-top:14px">Rows / الصفوف (${run.rows.length})</h2>${rows}`;
+}
+
+/** The report as a Word document: an HTML file that Word opens (`.doc`), with the same content as the PDF. No library is added. */
+export function reportWordDoc(run: ReportRun, logo?: string | null): string {
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">`
+    + `<title>${escapeHtml(run.title_en)}</title><style>@page { size: A4 landscape; margin: 14mm 12mm } body { font-family: Calibri, Arial, sans-serif; font-size: 10pt } table { border-collapse: collapse; width: 100% } th, td { border: 1px solid #bbb; padding: 3px 5px } th { background: #eee }</style></head><body>${reportHtml(run, logo)}</body></html>`;
 }
