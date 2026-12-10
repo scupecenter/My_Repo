@@ -10,6 +10,8 @@
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/master-import/register-maps', 'dist/master-import/register-maps', { recursive: true })\"",
     "start": "node dist/main.js",
+    "start:api": "PROCESS_ROLE=api node dist/main.js",
+    "start:worker": "PROCESS_ROLE=worker node dist/main.js",
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "test": "vitest run",
     "test:perf": "vitest run test/dashboard-perf.test.ts",
