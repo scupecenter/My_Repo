@@ -26,7 +26,7 @@ describe('Mail delivery screen', () => {
     const u = userEvent.setup();
     renderApp(<MailDelivery />);
     expect(await screen.findByTestId('mail-state')).toHaveAttribute('data-state', 'unverified');
-    expect(screen.getByTestId('mail-settings')).toHaveTextContent('relay.aljeel.local:587');
+    expect(screen.getByTestId('mail-settings')).toHaveTextContent('relay.sham.local:587');
     await u.click(screen.getByTestId('mail-test'));
     await waitFor(() => expect(screen.getByTestId('mail-state')).toHaveAttribute('data-state', 'verified'));
     expect(screen.getByTestId('mail-verified-at')).not.toHaveTextContent('—');
@@ -65,6 +65,14 @@ describe('Mail delivery screen', () => {
     await u.click(screen.getByTestId('mail-filter-sent'));
     await waitFor(() => expect(screen.queryByTestId('mail-row-9c000000-0000-4000-8000-000000000002')).toBeNull());
     expect(screen.getByTestId('mail-row-9c000000-0000-4000-8000-000000000001')).toBeInTheDocument();
+  });
+
+  it('shows the typed record context on an outbox row (0.15.4285, links and relations gap 27)', async () => {
+    await signIn('pm');
+    renderApp(<MailDelivery />);
+    const link = (await screen.findByTestId('mail-record-9c000000-0000-4000-8000-000000000004'));
+    expect(link).toHaveAttribute('href', '/registers/issues/records/9e000000-0000-4000-8000-000000000004');
+    expect(screen.getByTestId('mail-task-9c000000-0000-4000-8000-000000000002')).toHaveTextContent(en.mail.ctx_task);
   });
 
   it('explains a missing SMTP configuration and disables the test', async () => {

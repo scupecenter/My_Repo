@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import request from 'supertest';
@@ -8,12 +9,13 @@ import { SmtpError, buildMessage, encodeHeader, smtpSend } from '../src/mail/smt
 import { FakeSmtp } from './fake-smtp';
 import { TEST_CONTEXT_KEY } from './global-setup';
 import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser, startApp } from './helpers';
+import { makeSite } from './wf-helpers';
 
 /**
  * The outbound mail service (owner answer Q167, migration 0055, contract 0.12.3) against a fake SMTP server on the loopback interface. Runs on its own
  * database (TEST_DATABASE_URL_P9M). Nothing here depends on the weekday, the time zone or the collation.
  */
-const fake = new FakeSmtp({ user: 'pmis-relay', pass: 'relay-secret-Pass-1' });
+const fake = new FakeSmtp({ user: 'sham-relay', pass: 'relay-secret-Pass-1' });
 let app: NestExpressApplication;
 let db: PgClient;
 let mailCfg: MailConfig;
@@ -21,10 +23,10 @@ let mailCfg: MailConfig;
 beforeAll(async () => {
   await fake.listen();
   mailCfg = {
-    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'pmis-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@aljeel.test',
-    fromHeader: 'GSDN Workspace <pmis@aljeel.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
+    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
+    fromHeader: 'Sham PMIS <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
   };
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.aljeel.test' });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_P9M });
   await db.connect();
 });
@@ -36,10 +38,10 @@ afterAll(async () => {
 
 const mail = (): MailService => app.get(MailService);
 const outbox = async (id: string): Promise<Record<string, any>> => (await db.query('SELECT * FROM mail_outbox WHERE id = $1', [id])).rows[0];
-/** Makes a waiting mail due now (the outbox guard lets only pmis_definer change a row). */
+/** Makes a waiting mail due now (the outbox guard lets only sham_definer change a row). */
 async function makeDue(id: string): Promise<void> {
   await db.query('BEGIN');
-  await db.query('SET LOCAL ROLE pmis_definer');
+  await db.query('SET LOCAL ROLE sham_definer');
   await db.query('UPDATE mail_outbox SET next_attempt_at = now() WHERE id = $1', [id]);
   await db.query('COMMIT');
 }
@@ -53,7 +55,7 @@ async function deliveredTo(address: string) {
 }
 
 const BASE_ENV = {
-  NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, PMIS_CONTEXT_KEY: TEST_CONTEXT_KEY,
+  NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
 describe('SMTP settings from the environment', () => {
@@ -64,42 +66,42 @@ describe('SMTP settings from the environment', () => {
   });
 
   it('reads host, port, TLS mode, credentials and the sender with its display name', () => {
-    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.aljeel.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'GSDN Workspace <pmis@example.test>', APP_BASE_URL: 'https://pmis.aljeel.local/' });
-    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.aljeel.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
-      fromHeader: 'GSDN Workspace <pmis@example.test>', rejectUnauthorized: true });
-    expect(c.appBaseUrl).toBe('https://pmis.aljeel.local');
+    const c = loadConfig({ ...BASE_ENV, SMTP_HOST: 'relay.sham.local', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Sham PMIS <pmis@example.test>', APP_BASE_URL: 'https://pmis.sham.local/' });
+    expect(c.mail).toMatchObject({ enabled: true, host: 'relay.sham.local', port: 587, tls: 'starttls', user: 'u', pass: 'p', fromAddress: 'pmis@example.test',
+      fromHeader: 'Sham PMIS <pmis@example.test>', rejectUnauthorized: true });
+    expect(c.appBaseUrl).toBe('https://pmis.sham.local');
     expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_PORT: '465', SMTP_FROM: 'pmis@example.test' }).mail).toMatchObject({ tls: 'tls', port: 465 });
   });
 
   it('refuses a half or unsafe configuration with one readable error', () => {
     expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r' })).toThrow(/SMTP_FROM/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <pmis@example.test>' })).toThrow(/SMTP_FROM/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <sham@example.test>' })).toThrow(/SMTP_FROM/);
   });
 });
 
 describe('the SMTP client', () => {
   it('encodes an Arabic subject and refuses a header with a line break', () => {
-    const enc = encodeHeader('تنبيه أمني من نظام إدارة المشاريع GSDN Workspace');
+    const enc = encodeHeader('تنبيه أمني من نظام إدارة المشاريع PMIS Workspace');
     expect(enc).toMatch(/^=\?UTF-8\?B\?/);
     expect(() => encodeHeader('a\r\nBcc: someone@example.test')).toThrow(SmtpError);
     const { data } = buildMessage(mailCfg, { to: 'a@example.test', subject: 'Hello', text: 'line 1\n.line 2' });
-    expect(data).toMatch(/^From: "GSDN Workspace" <pmis@aljeel\.test>\r\nTo: <a@example\.test>\r\nSubject: Hello\r\n/);
+    expect(data).toMatch(/^From: "Sham PMIS" <pmis@sham\.test>\r\nTo: <a@example\.test>\r\nSubject: Hello\r\n/);
     expect(data).toContain('Content-Transfer-Encoding: base64');
     expect(() => buildMessage(mailCfg, { to: 'a@example.test\r\nBcc: b@example.test', subject: 'x', text: 'y' })).toThrow(SmtpError);
   });
 
   it('sends one mail with AUTH PLAIN; the fake reads the body back', async () => {
     const r = await smtpSend(mailCfg, { to: 'reader@example.test', subject: 'رسالة اختبار', text: 'سطر أول\n.dot line', kind: 'mail.test' });
-    expect(r.messageId).toMatch(/@aljeel\.test$/);
+    expect(r.messageId).toMatch(/@sham\.test$/);
     const got = fake.received.find((x) => x.to.includes('reader@example.test'))!;
-    expect(got.auth).toBe('PLAIN pmis-relay');
-    expect(got.from).toBe('pmis@aljeel.test');
+    expect(got.auth).toBe('PLAIN sham-relay');
+    expect(got.from).toBe('pmis@sham.test');
     expect(got.subject).toBe('رسالة اختبار');
     expect(got.text).toBe('سطر أول\r\n.dot line');
-    expect(got.headers['x-pmis-kind']).toBe('mail.test');
+    expect(got.headers['x-sham-kind']).toBe('mail.test');
     expect(got.headers['auto-submitted']).toBe('auto-generated');
   });
 
@@ -136,7 +138,7 @@ describe('the SMTP client', () => {
     expect((err as SmtpError).code).toBe(535);
     expect((err as Error).message).toMatch(/^AUTH refused: 535/);
     expect((err as Error).message).not.toContain('wrong-Secret-9');
-    expect((err as Error).message).not.toContain(Buffer.from('\0pmis-relay\0wrong-Secret-9').toString('base64'));
+    expect((err as Error).message).not.toContain(Buffer.from('\0sham-relay\0wrong-Secret-9').toString('base64'));
   });
 });
 
@@ -149,8 +151,8 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
     const runsBefore = Number((await db.query(`SELECT count(*) FROM job_runs WHERE name = 'mail_send'`)).rows[0].count);
     const got = await deliveredTo(u.email);
     expect(got).toHaveLength(1);
-    expect(got[0]!.text).toBe('Hello. Open https://pmis.aljeel.test/me/profile to see it.');
-    expect(got[0]!.headers['message-id']).toBe(`<${id}@aljeel.test>`);
+    expect(got[0]!.text).toBe('Hello. Open https://pmis.sham.test/me/profile to see it.');
+    expect(got[0]!.headers['message-id']).toBe(`<${id}@sham.test>`);
     const row = await outbox(id!);
     expect(row.status).toBe('sent');
     expect(row.attempts).toBe(1);
@@ -256,7 +258,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
     expect(await mail().sendToUser('00000000-0000-4000-8000-000000000001', { kind: 'identity.notice', subject: 's', text: 't' })).toBeNull();
   });
 
-  it('pmis_app cannot read, change or empty the outbox directly', async () => {
+  it('sham_app cannot read, change or empty the outbox directly', async () => {
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_P9M });
     await app2.connect();
     try {
@@ -279,7 +281,7 @@ describe('security alerts and notifications by mail', () => {
     const got = (await deliveredTo(admin.email)).filter((m) => m.text.includes(alert.id));
     expect(got).toHaveLength(1);
     expect(got[0]!.subject).toBe('[PMIS] HIGH security alert: The System Admins changed');
-    expect(got[0]!.text).toContain(`https://pmis.aljeel.test/admin/logs/alerts?id=${alert.id}`);
+    expect(got[0]!.text).toContain(`https://pmis.sham.test/admin/logs/alerts?id=${alert.id}`);
     expect(got[0]!.text).toContain('Rule: admin_set_changed');
     expect(got[0]!.text).not.toContain('do-not-mail');
     const rows = await db.query(`SELECT count(*) FROM mail_outbox WHERE kind = 'security_alert' AND source ->> 'alert_id' = $1`, [alert.id]);
@@ -309,6 +311,7 @@ describe('security alerts and notifications by mail', () => {
 
   it('a notification kind listed in mail.notification_kinds is also mailed to its recipient', async () => {
     const u = await makeUser(db, { assigned: true });
+    await setSetting('mail.notification_kinds', []); // 8108 seeds a default list; this test sets its own below
     await db.query(`INSERT INTO notifications (user_id, kind, title, body, link) VALUES ($1, 'task_assigned', 'Not mailed yet', 'b', '/tasks/1')`, [u.id]);
     expect((await db.query(`SELECT count(*) FROM mail_outbox WHERE to_user_id = $1`, [u.id])).rows[0].count).toBe('0');
     await setSetting('mail.notification_kinds', ['task_assigned']);
@@ -317,7 +320,7 @@ describe('security alerts and notifications by mail', () => {
       const got = await deliveredTo(u.email);
       expect(got).toHaveLength(1);
       expect(got[0]!.subject).toBe('[PMIS] Task B5 is yours');
-      expect(got[0]!.text).toContain('Open: https://pmis.aljeel.test/tasks/2');
+      expect(got[0]!.text).toContain('Open: https://pmis.sham.test/tasks/2');
     } finally {
       await setSetting('mail.notification_kinds', []);
     }
@@ -329,7 +332,7 @@ describe('the admin endpoints and the health check', () => {
     const { admin, api } = await adminApi(app, db);
     let st = await api.call('get', '/admin/mail/status');
     expect(st.status).toBe(200);
-    expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'GSDN Workspace <pmis@aljeel.test>', auth: true } });
+    expect(st.body).toMatchObject({ enabled: true, settings: { host: '127.0.0.1', port: fake.port, tls: 'none', from: 'Sham PMIS <pmis@sham.test>', auth: true } });
     expect(JSON.stringify(st.body)).not.toContain('relay-secret');
     expect(['unverified', 'verified', 'failing']).toContain(st.body.state);
     const t = await api.call('post', '/admin/mail/test');
@@ -411,5 +414,67 @@ describe('without SMTP the service records what it would have sent', () => {
     expect(t.body.code).toBe('mail_not_configured');
     const st = await api.call('get', '/admin/mail/status');
     expect(st.body).toMatchObject({ enabled: false, state: 'disabled', settings: null });
+  });
+});
+
+describe('the typed record context (0.15.4285, links and relations gap 27)', () => {
+  const enqueue = (source: Record<string, unknown>) => db.query(
+    `SELECT public.mail_enqueue_internal('notice', 'gap27-' || gen_random_uuid()::text || '@example.test', NULL, 's', 'b',
+       'gap27-' || gen_random_uuid()::text, false, $1::jsonb) AS id`, [JSON.stringify(source)]);
+  const ctx = async (id: string) =>
+    (await db.query('SELECT register_key, record_id, task_id FROM mail_outbox WHERE id = $1', [id])).rows[0];
+
+  it('the door promotes the caller source context, drops a bad id and a key without an id', async () => {
+    const taskId = randomUUID(), recordId = randomUUID();
+    const base = await enqueue({ task_id: taskId, register_key: 'issues', record_id: recordId });
+    expect(await ctx(base.rows[0].id)).toMatchObject({ register_key: 'issues', record_id: recordId, task_id: taskId });
+    const bad = await enqueue({ task_id: 'not-a-uuid', record_id: 'also-not', register_key: 'issues' });
+    expect(await ctx(bad.rows[0].id)).toMatchObject({ register_key: null, record_id: null, task_id: null });
+    const keyless = await enqueue({ register_key: 'issues' });
+    expect(await ctx(keyless.rows[0].id)).toMatchObject({ register_key: null, record_id: null });
+  });
+
+  it('a task notification mail carries the task id', async () => {
+    await setSetting('mail.notification_kinds', ['task_assigned']);
+    const u = await makeUser(db);
+    const tid = randomUUID();
+    const n = await db.query(
+      `INSERT INTO notifications (user_id, channel, kind, title, body, link, task_id) VALUES ($1, 'in_app', 'task_assigned', 't', 'b', '/x', $2) RETURNING id`,
+      [u.id, tid]);
+    const row = (await db.query('SELECT register_key, record_id, task_id FROM mail_outbox WHERE dedup_key = $1', [`notification:${n.rows[0].id}`])).rows[0];
+    expect(row).toMatchObject({ register_key: null, record_id: null, task_id: tid });
+  });
+
+  it('a record event mail carries the register key and the record id', async () => {
+    await setSetting('integrations.outbound_enabled', true);
+    const u = await makeUser(db);
+    const site = await makeSite(db, 7, { prefix: 'GAP27' });
+    const dest = await db.query(
+      `INSERT INTO outbound_destinations (id, kind, label, target, events, registers, active, created_by)
+       VALUES (gen_random_uuid(), 'email', 'gap27 mail', 'gap27@example.test', $1, $2, true, $3) RETURNING id`,
+      [['record_created'], ['issues'], u.id]);
+    const rec = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, updated_at)
+       VALUES (gen_random_uuid(), 'issues', $1, 7, false, true, 'entry', 1, 3, 0, $2, now()) RETURNING id`, [site.id, u.id]);
+    const row = (await db.query(
+      `SELECT register_key, record_id, task_id FROM mail_outbox WHERE kind = 'outbound.event' ORDER BY created_at DESC LIMIT 1`)).rows[0];
+    expect(row).toMatchObject({ register_key: 'issues', record_id: rec.rows[0].id, task_id: null });
+    await db.query('DELETE FROM outbound_deliveries WHERE destination_id = $1', [dest.rows[0].id]);
+    await db.query('DELETE FROM outbound_destinations WHERE id = $1', [dest.rows[0].id]);
+    await setSetting('integrations.outbound_enabled', false);
+  });
+
+  it('the admin outbox filters by the context and rejects a bad task id', async () => {
+    const { api } = await adminApi(app, db);
+    const taskId = randomUUID(), recordId = randomUUID();
+    await enqueue({ task_id: taskId, register_key: 'issues', record_id: recordId });
+    const byTask = await api.call('get', `/admin/mail/outbox?task_id=${taskId}`);
+    expect(byTask.body.items).toHaveLength(1);
+    expect(byTask.body.items[0]).toMatchObject({ task_id: taskId, register_key: 'issues', record_id: recordId });
+    const byRecord = await api.call('get', `/admin/mail/outbox?register_key=issues&record_id=${recordId}`);
+    expect(byRecord.body.items).toHaveLength(1);
+    expect(byRecord.body.items[0].task_id).toBe(taskId);
+    const bad = await api.call('get', '/admin/mail/outbox?task_id=nope');
+    expect(bad.status).toBe(422);
   });
 });
