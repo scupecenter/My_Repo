@@ -80,9 +80,9 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
     <p className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-xs" data-testid={`slot-generated-${slot.id}`}>
       <span className="chip bg-waitBg text-waitInk">{t('docs.generated_copy')}</span>
       {row.doc_number && <span className="mono">{row.doc_number}</span>}
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</button>
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(() => undefined)}><Download size={12} className="me-1 inline" />{t('lib.download')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.opener = null; w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(() => undefined)}><Download size={12} className="me-1 inline" />{t('lib.download')}</button>
     </p>
   );
 }
@@ -117,9 +117,9 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const fileLine = (f: (typeof slot.files)[number], old: boolean) => (
     <li key={f.id} className={`flex flex-wrap items-center gap-2 ${old ? 'opacity-75' : ''}`} data-testid={`file-${f.id}`}>
       <button type="button" className="mono truncate text-link hover:underline" data-testid={`file-dl-${f.id}`} title={f.download_name} onClick={() => void downloadDocument(f.id)}><Download size={12} className="me-1 inline" />{f.original_name}</button>
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`file-open-${f.id}`} title={t('docs.open_hint')} onClick={() => void openDocument(f.id, f.mime_type).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`file-open-${f.id}`} title={t('docs.open_hint')} onClick={() => void openDocument(f.id, f.mime_type).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
       {canUpload && !old && onReplace && (
-        <label className="btn cursor-pointer px-1 py-0.5 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
+        <label className="btn cursor-pointer min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}
           <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`file-replace-input-${f.id}`} disabled={busy}
             onChange={(e) => { const file = e.target.files?.[0]; if (file) onReplace(file, f.file_group_id); e.target.value = ''; }} />
@@ -131,7 +131,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
-      {canUpload && !old && <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
+      {canUpload && !old && <button type="button" className="btn ms-auto min-h-6 min-w-6 px-2 py-1 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
     </li>
   );
   return (
