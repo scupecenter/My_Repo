@@ -19454,7 +19454,7 @@ paths:
     get:
       tags: [settings]
       operationId: getReportContactsSetting
-      summary: The setting for reports to company contacts (m166)
+      summary: The setting for reports to company contacts (0.15.3012)
       description: '0.15.3012. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.'
       responses:
         '200':
@@ -19469,7 +19469,7 @@ paths:
     put:
       tags: [settings]
       operationId: setReportContactsSetting
-      summary: Save the setting (System Admin, step-up, reason, If-Match, audited)
+      summary: Save the setting (System Admin, step-up, reason, If-Match, audited) (0.15.3012)
       description: '0.15.3012. Field errors (422 `validation_failed`): `/enabled`, `/reports[/i]` (`unknown_report`, `duplicate`), `unknown_key`. Audited as `report_contacts_update`.'
       x-step-up: true
       x-db-path: admin_save_report_contacts
@@ -19510,7 +19510,7 @@ paths:
     get:
       tags: [reports]
       operationId: listReportContactOptions
-      summary: The contacts of a company that can receive a report (m166)
+      summary: The contacts of a company that can receive a report (0.15.3012)
       description: '0.15.3012. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.'
       parameters:
       - {name: party_id, in: query, required: true, schema: {type: string, format: uuid}}
@@ -19527,7 +19527,7 @@ paths:
     post:
       tags: [reports]
       operationId: previewReportToContacts
-      summary: The exact text and addresses a send would use (sends nothing)
+      summary: The exact text and addresses a send would use (sends nothing) (0.15.3012)
       description: '0.15.3012. 409 `feature_off` while the switch is off; 422 `not_allowed` for a report that is not listed in the setting, `contact_not_allowed` for a contact that is not an active contact of the company with an email.'
       requestBody:
         required: true
@@ -19550,7 +19550,7 @@ paths:
     post:
       tags: [reports]
       operationId: previewReportFileToContacts
-      summary: The PDF a send would attach (sends nothing)
+      summary: The PDF a send would attach (sends nothing) (0.15.3013)
       description: '0.15.3013. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.'
       requestBody:
         required: true
@@ -19571,7 +19571,7 @@ paths:
     post:
       tags: [reports]
       operationId: sendReportToContacts
-      summary: Send a report to contacts of a company
+      summary: Send a report to contacts of a company (0.15.3013)
       description: |
         0.15.3012. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
         One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.3013) one file is attached, checked against the Settings.
