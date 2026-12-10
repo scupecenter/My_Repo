@@ -16,6 +16,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
+import { gated } from "../jobs/job-gate";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const TIMEOUT_MS = 10_000;

@@ -6,6 +6,7 @@ import { DbService, Tx } from '../db/db.service';
 import { LoopHandle, startLoop } from '../common/loop';
 import { limit } from '../ops/ops-limits';
 import { applyContext, jobContext } from './context';
+import { gated } from '../jobs/job-gate';
 
 /**
  * The job run log (migration 0045, `GET /admin/job-runs`) and the two log jobs: the security alert rules (every 5 minutes) and the retention purge of
@@ -31,7 +32,7 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     setTimeout(() => void this.backupMissingCheck(), 120_000).unref();
     this.timers.push(dp);
     this.timers.push(a, p, w);
-    setTimeout(() => void this.purge(), 60_000).unref();
+    setTimeout(() => void gated(this.db, 'log_purge', () => this.purge()), 60_000).unref();
   }
 
   onModuleDestroy(): void {
