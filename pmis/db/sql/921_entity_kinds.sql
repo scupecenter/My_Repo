@@ -60,7 +60,8 @@ BEGIN
     k.label_expr, coalesce(k.state_expr, 'NULL::text'), coalesce(k.site_expr, 'NULL::text'), coalesce(k.region_expr, 'NULL::int'),
     k.source_table, k.id_column, coalesce(' AND ' || k.where_extra, ''));
   EXECUTE sql INTO r USING p_id;
-  IF NOT FOUND THEN RETURN; END IF;
+  -- EXECUTE does not set FOUND: a caller-visible miss leaves r NULL, so test the record itself.
+  IF r IS NULL THEN RETURN; END IF;
   kind := k.kind; id := p_id; label := r.label; state := r.state; site_id := r.site_id::uuid; region_id := r.region_id;
   href := CASE WHEN k.href_template IS NULL THEN NULL ELSE replace(replace(k.href_template, '{id}', p_id::text), '{site_id}', coalesce(r.site_id, '')) END;
   RETURN NEXT;
