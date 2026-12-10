@@ -126,11 +126,11 @@ DECLARE ev text[] := '{}'; k text; d record; pl jsonb; did uuid;
 BEGIN
   IF NOT public.outbound_enabled_now() THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN
-    IF NEW.supersedes_id IS NULL THEN ev := ev || 'record_created'; END IF;
+    IF NEW.supersedes_id IS NULL THEN ev := ev || 'record_created'::text; END IF;
   ELSE
     IF OLD.state IS DISTINCT FROM NEW.state THEN ev := ev || 'record_status_changed'; END IF;
-    IF OLD.approved_at IS NULL AND NEW.approved_at IS NOT NULL THEN ev := ev || 'record_approved'; END IF;
-    IF OLD.voided_at IS NULL AND NEW.voided_at IS NOT NULL THEN ev := ev || 'record_deleted'; END IF;
+    IF OLD.approved_at IS NULL AND NEW.approved_at IS NOT NULL THEN ev := ev || 'record_approved'::text; END IF;
+    IF OLD.voided_at IS NULL AND NEW.voided_at IS NOT NULL THEN ev := ev || 'record_deleted'::text; END IF;
   END IF;
   IF NEW.register_key = 'risks' THEN IF TG_OP = 'INSERT' THEN ev := ev || (CASE WHEN NEW.supersedes_id IS NULL THEN 'risk_raised' ELSE 'risk_changed' END); ELSIF OLD.state IS DISTINCT FROM NEW.state THEN ev := ev || 'risk_changed'; END IF; END IF;
   IF cardinality(ev) = 0 THEN RETURN NEW; END IF;
