@@ -121,6 +121,7 @@ CREATE TABLE public.message_reactions (
   PRIMARY KEY (message_id, user_id)
 );
 ALTER TABLE public.message_reactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.message_reactions FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.message_reactions FOR SELECT USING (
   public.app_is_seeding()
   OR EXISTS (SELECT 1 FROM public.messages m JOIN public.message_participants p ON p.thread_id = m.thread_id
