@@ -3211,7 +3211,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What cancelling the site touches (SC-1, 0.15.5084)
+         * What cancelling the site touches (SC-1, 0.15.1504)
          * @description Read-only counts for the warning on the Cancellation approval screen: the site's open tasks and open snags, and the record count
          *     of every register the caller can see (the same visibility as the Linked records view). Display only; no side effects.
          */
@@ -3236,7 +3236,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change the Site ID (0.15.5084)
+         * Change the Site ID (0.15.1504)
          * @description System Admin only, and only with the right `sites.edit_site_code` (administer), which is seeded granted to nobody; plus a reason and a
          *     step-up (403 `action_forbidden` / `step_up_required`). Audited `site_code_changed` with before and after and flagged as an admin override
          *     (kind `site_code_change`); reversing it is a second change. Records and tasks link by the site's id and are untouched. 409
