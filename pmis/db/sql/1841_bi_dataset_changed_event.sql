@@ -10,11 +10,13 @@ SELECT set_config('app.region_ids', '*', true);
 
 GRANT SELECT ON outbound_destinations TO pmis_definer;
 
+-- Union repair (A4 finding on #3807): the rebuild carries main's full 5066 catalog (approval_due, sla_escalation included)
+-- plus this migration's bi_dataset_changed, so nothing main added after the fork is lost.
 CREATE OR REPLACE FUNCTION outbound_event_kinds() RETURNS text[]
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT ARRAY['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved',
                'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted',
-               'bi_dataset_changed']::text[]
+               'approval_due', 'sla_escalation', 'bi_dataset_changed']::text[]
 $$;
 
 -- Queue the event for every destination that listens to it. Never raises into the caller: an emit failure must not stop a data change.
