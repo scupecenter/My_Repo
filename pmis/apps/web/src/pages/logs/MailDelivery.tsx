@@ -51,7 +51,7 @@ export function MailDelivery() {
   };
   return (
     <div data-testid="page-mail" className="space-y-3">
-      <PageHeader title={t('nav.logs.mail')} subtitle={t('mail.subtitle')} settings="mail_delivery" />
+      <PageHeader title={t('nav.logs.mail')} subtitle={t('mail.subtitle')} />
       {!s ? <LoadingSkeleton /> : (
         <section className="card space-y-2 p-4" aria-labelledby="mail-state-h" data-testid="mail-status">
           <div className="flex flex-wrap items-center gap-2">

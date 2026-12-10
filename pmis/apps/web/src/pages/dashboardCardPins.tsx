@@ -1,4 +1,3 @@
-import { LoadingSkeleton } from '@/components/States';
 import { ArrowDown, ArrowUp, Star, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { usePinList } from "@/api/pins";
@@ -61,7 +60,7 @@ export function PinnedCardsCard() {
   return (
     <Card title={t("dash.pins.cards_title")} testid="dash-pinned-cards" basisNote={t("dash.pins.cards_hint")}>
       {!ready ? (
-        <LoadingSkeleton rows={2} testid="dash-card-pins-loading" />
+        <p className="text-mute" role="status" data-testid="dash-card-pins-loading">{t("common.loading")}</p>
       ) : keys.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-card-pins-empty">{t("dash.pins.cards_empty")}</p>
       ) : (

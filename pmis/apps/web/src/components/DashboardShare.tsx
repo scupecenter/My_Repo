@@ -1,4 +1,3 @@
-import { LoadingSkeleton } from './States';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -102,7 +101,7 @@ export function SharedDashboard() {
     }
   }, [q.data, setSp]);
 
-  if (q.isLoading) return <LoadingSkeleton rows={3} testid="shared-loading" />;
+  if (q.isLoading) return <p className="p-4" data-testid="shared-loading">{t('common.loading')}</p>;
   if (q.isError) {
     const status = (q.error as { status?: number })?.status;
     return (
@@ -142,7 +141,7 @@ export function ShareLinksCard() {
     <section className="card space-y-3 p-4" data-testid="dsettings-shares">
       <h2 className="font-semibold">{t('dashshare.settings_title')}</h2>
       <p className="text-sm text-mute">{t('dashshare.settings_hint')}</p>
-      {links.isLoading && <LoadingSkeleton rows={2} testid="dsettings-shares-loading" />}
+      {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
         <table className="w-full text-sm" data-testid="dsettings-shares-table">

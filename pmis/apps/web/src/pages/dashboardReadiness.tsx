@@ -4,7 +4,6 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
-import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Part = NonNullable<NonNullable<Ops>["gecol_hlc"]["gecol"]>;
@@ -76,7 +75,9 @@ export function OpsReadinessCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <LoadingSkeleton rows={3} testid="dash-readiness-loading" height={246} />
+      <p className="text-mute" role="status" data-testid="dash-readiness-loading">
+        {t("common.loading")}
+      </p>
     );
   const g = ops.gecol_hlc;
   return (
