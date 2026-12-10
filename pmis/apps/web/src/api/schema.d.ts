@@ -11040,7 +11040,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/registers/{register_key}/{entity_id}/relations": {
+    "/registers/{register_key}/records/{entity_id}/relations": {
         parameters: {
             query?: never;
             header?: never;
@@ -11069,7 +11069,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/registers/{register_key}/{entity_id}/relations/{relation_id}": {
+    "/registers/{register_key}/records/{entity_id}/relations/{relation_id}": {
         parameters: {
             query?: never;
             header?: never;

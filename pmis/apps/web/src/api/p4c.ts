@@ -106,19 +106,19 @@ export type RelationType = S['RecordRelationInput']['relation_type'];
 export const useRecordRelations = (key: string | null | undefined, entityId: string | null | undefined) =>
   useQuery({
     queryKey: ['record-relations', key, entityId], enabled: !!key && !!entityId,
-    queryFn: () => api.get<{ items: RecordRelation[] }>(`/registers/${key}/${entityId}/relations`).then((r) => r.items),
+    queryFn: () => api.get<{ items: RecordRelation[] }>(`/registers/${key}/records/${entityId}/relations`).then((r) => r.items),
   });
 export function useAddRecordRelation(key: string, entityId: string) {
   const qc = useQueryClient();
   return useMutation<{ id: string }, ApiError, { to_register_key: string; to_entity_id: string; relation_type: RelationType }>({
-    mutationFn: (body) => api.post(`/registers/${key}/${entityId}/relations`, { body }),
+    mutationFn: (body) => api.post(`/registers/${key}/records/${entityId}/relations`, { body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['record-relations'] }),
   });
 }
 export function useRemoveRecordRelation(key: string, entityId: string) {
   const qc = useQueryClient();
   return useMutation<{ id: string; removed: boolean }, ApiError, string>({
-    mutationFn: (id) => api.del(`/registers/${key}/${entityId}/relations/${id}`),
+    mutationFn: (id) => api.del(`/registers/${key}/records/${entityId}/relations/${id}`),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['record-relations'] }),
   });
 }

@@ -249,7 +249,7 @@ export const registerHandlers = [
     return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
   }),
   // I-3 stage 1: typed relations of a record (blocks, duplicates, relates); same site, edit right on the source, no loop of blocks
-  http.get(`${B}/registers/:key/:entity/relations`, ({ params }) => {
+  http.get(`${B}/registers/:key/records/:entity/relations`, ({ params }) => {
     const g = guard(); if (g) return g;
     const key = params.key as string, ent = params.entity as string;
     const rows = relCfg();
@@ -261,7 +261,7 @@ export const registerHandlers = [
     });
     return key ? HttpResponse.json({ items }) : HttpResponse.json({ items: [] });
   }),
-  http.post(`${B}/registers/:key/:entity/relations`, async ({ params, request }) => {
+  http.post(`${B}/registers/:key/records/:entity/relations`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const ent = params.entity as string;
     const b = (await request.json().catch(() => ({}))) as { to_register_key?: string; to_entity_id?: string; relation_type?: string };
@@ -286,7 +286,7 @@ export const registerHandlers = [
     save();
     return HttpResponse.json({ id }, { status: 201 });
   }),
-  http.delete(`${B}/registers/:key/:entity/relations/:rid`, ({ params }) => {
+  http.delete(`${B}/registers/:key/records/:entity/relations/:rid`, ({ params }) => {
     const g = guard(); if (g) return g;
     const rows = relCfg(), i = rows.findIndex((x) => x.id === params.rid && x.from_entity === params.entity);
     if (i < 0) return problem(404, 'not_found', 'Not found');

@@ -151,18 +151,18 @@ export class P4cController {
   }
 
   /** I-3 stage 1 (4207): typed relations between register records (blocks, duplicates, relates). */
-  @Get(':register_key/:entity_id/relations')
+  @Get(':register_key/records/:entity_id/relations')
   relations(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string) {
     return this.p4c.recordRelations(auth, key, entityId);
   }
 
-  @Post(':register_key/:entity_id/relations')
+  @Post(':register_key/records/:entity_id/relations')
   @HttpCode(201)
   addRelation(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Body() body: unknown) {
     return this.p4c.addRecordRelation(auth, key, entityId, body);
   }
 
-  @Delete(':register_key/:entity_id/relations/:relation_id')
+  @Delete(':register_key/records/:entity_id/relations/:relation_id')
   removeRelation(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Param('relation_id') relationId: string) {
     return this.p4c.removeRecordRelation(auth, key, entityId, relationId);
   }

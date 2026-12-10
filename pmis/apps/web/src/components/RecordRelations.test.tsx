@@ -23,15 +23,15 @@ describe('I-3 stage 1: typed record relations', () => {
     await u.click(screen.getByTestId('rel-go'));
     const row = await screen.findByTestId(/^rel-(?!none|list|add|remove|go|type|register|entity|error)/);
     expect(row).toHaveTextContent('Blocks');
-    const back = await api.get<{ items: RecordRelation[] }>(`/registers/procurement/${h.entity_id}/relations`);
+    const back = await api.get<{ items: RecordRelation[] }>(`/registers/procurement/records/${h.entity_id}/relations`);
     expect(back.items).toHaveLength(1);
     expect(back.items[0]).toMatchObject({ direction: 'from', relation_type: 'blocks', register_key: 'procurement' });
-    const post = (from: RegisterRecord, to: RegisterRecord, key: string, type: string) => api.post(`/registers/${key}/${from.entity_id}/relations`, { body: { to_register_key: to.register_key, to_entity_id: to.entity_id, relation_type: type } });
+    const post = (from: RegisterRecord, to: RegisterRecord, key: string, type: string) => api.post(`/registers/${key}/records/${from.entity_id}/relations`, { body: { to_register_key: to.register_key, to_entity_id: to.entity_id, relation_type: type } });
     expect(await errs(post(g, g, 'procurement', 'relates'))).toContain('self_relation');
     expect(await errs(post(g, far, 'procurement', 'relates'))).toContain('other_site');
     expect(await errs(post(g, h, 'procurement', 'blocks'))).toContain('duplicate');
     expect(await errs(post(h, g, 'procurement', 'blocks'))).toContain('cycle');
     await u.click(screen.getByTestId(`rel-remove-${back.items[0]!.id}`));
-    await waitFor(async () => expect((await api.get<{ items: RecordRelation[] }>(`/registers/procurement/${g.entity_id}/relations`)).items).toHaveLength(0));
+    await waitFor(async () => expect((await api.get<{ items: RecordRelation[] }>(`/registers/procurement/records/${g.entity_id}/relations`)).items).toHaveLength(0));
   });
 });

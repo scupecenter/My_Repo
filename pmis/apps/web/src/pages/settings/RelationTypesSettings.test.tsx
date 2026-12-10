@@ -40,6 +40,6 @@ describe('relation types catalogue (4207)', () => {
     await waitFor(() => expect(within(sel).queryAllByRole('option').length).toBe(2));
     expect(within(sel).queryByText('Duplicates')).toBeNull();
     const b = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id: siteIdOf(5), data: { scope: 'HLC', delivery: 'Outsourced', pr_no: 'PR-RT2', pr_date: '2026-09-20', order_status: 'Open' } } });
-    await expect(api.post(`/registers/procurement/${a.entity_id}/relations`, { body: { to_register_key: 'procurement', to_entity_id: b.entity_id, relation_type: 'duplicates' } })).rejects.toMatchObject({ status: 422 });
+    await expect(api.post(`/registers/procurement/records/${a.entity_id}/relations`, { body: { to_register_key: 'procurement', to_entity_id: b.entity_id, relation_type: 'duplicates' } })).rejects.toMatchObject({ status: 422 });
   });
 });
