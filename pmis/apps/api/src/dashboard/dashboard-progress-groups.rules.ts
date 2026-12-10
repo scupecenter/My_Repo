@@ -103,3 +103,57 @@ export function progressByGroup(
   }
   return results.sort((a, b) => (a.spi ?? 99) - (b.spi ?? 99) || a.group_key.localeCompare(b.group_key));
 }
+
+/**
+ * R2-2: baseline against actual per group and milestone. One row per (group, milestone) over the units that have a baseline.
+ * `wd` is the working days from the baseline date to the actual date (achieved units, negative = early) or, for an open
+ * unit, to the reference date (positive only when the baseline has passed). The working-day count comes from the database
+ * calendar; this function only aggregates.
+ */
+export interface VarianceUnit {
+  group_key: string;
+  site_id: string;
+  milestone_code: string;
+  baseline_date: string;
+  actual_date: string | null;
+  wd: number | null;
+}
+
+export interface VarianceRow {
+  group_key: string;
+  milestone_code: string;
+  units: number;
+  achieved: number;
+  on_time: number; // achieved with wd <= 0
+  overdue_open: number; // open, baseline before the reference date
+  avg_variance_wd: number | null; // over achieved units
+  max_overdue_wd: number | null; // worst open unit past its baseline
+}
+
+export function varianceByGroup(units: VarianceUnit[], refDate: string): VarianceRow[] {
+  const map = new Map<string, VarianceUnit[]>();
+  for (const u of units) {
+    const k = `${u.group_key}\u0000${u.milestone_code}`;
+    const l = map.get(k) ?? [];
+    l.push(u);
+    map.set(k, l);
+  }
+  const rows: VarianceRow[] = [];
+  for (const list of map.values()) {
+    const achieved = list.filter((u) => u.actual_date !== null);
+    const open = list.filter((u) => u.actual_date === null && u.baseline_date < refDate);
+    const vs = achieved.flatMap((u) => (u.wd === null ? [] : [u.wd]));
+    const overdue = open.flatMap((u) => (u.wd === null ? [] : [u.wd]));
+    rows.push({
+      group_key: list[0]!.group_key,
+      milestone_code: list[0]!.milestone_code,
+      units: list.length,
+      achieved: achieved.length,
+      on_time: achieved.filter((u) => u.wd !== null && u.wd <= 0).length,
+      overdue_open: open.length,
+      avg_variance_wd: vs.length ? round1(vs.reduce((a, b) => a + b, 0) / vs.length) : null,
+      max_overdue_wd: overdue.length ? Math.max(...overdue) : null,
+    });
+  }
+  return rows.sort((a, b) => a.group_key.localeCompare(b.group_key) || a.milestone_code.localeCompare(b.milestone_code, undefined, { numeric: true }));
+}
