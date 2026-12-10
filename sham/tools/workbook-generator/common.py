@@ -1,4 +1,4 @@
-"""Shared helpers for the Sham PMIS workbook builder: colours, styles, tables, names."""
+"""Shared helpers for the PMIS workbook builder: colours, styles, tables, names."""
 import re
 import colorsys
 from copy import copy

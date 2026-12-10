@@ -11,7 +11,6 @@ sham/apps/web/playwright-report/
 
 # Plugin session state (local only)
 .anchor/
-.claude-flow/
 
 # Generated outputs (regenerate locally)
 sham/apps/api/src/generated/
