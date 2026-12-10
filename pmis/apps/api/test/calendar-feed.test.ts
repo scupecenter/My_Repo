@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RateLimiter } from '../src/auth/rate-limiter';
 import { buildFeedIcs } from '../src/workflow/ics';
 import { Api, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
@@ -62,5 +63,25 @@ describe('personal calendar feed', () => {
   });
   it('answers 404 for a malformed link', async () => {
     expect((await new Api(app).raw('get', '/me/calendar-feed/nope.ics')).status).toBe(404);
+  });
+  it('AI-3: an address that keeps asking for wrong links is slowed down; right links and other addresses are not', async () => {
+    const a = await actor(app, db, { level: 'entry', regions: [7] });
+    const good = (await a.api.call('post', '/me/calendar-feed', {})).body.path as string;
+    const noisy = new Api(app);
+    const limiter = app.get(RateLimiter);
+    limiter.reset();
+    try {
+      const wrong = `/me/calendar-feed/${'A'.repeat(43)}.ics`;
+      for (let i = 0; i < 20; i++) expect((await noisy.raw('get', wrong)).status).toBe(404);
+      const refused = await noisy.raw('get', wrong);
+      expect(refused.status).toBe(429);
+      expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+      expect((await new Api(app).raw('get', good)).status).toBe(200);   // another address is not affected
+      expect((await noisy.raw('get', good)).status).toBe(429);         // the same address waits, even for a right link, while the wait runs
+    } finally {
+      limiter.reset();
+    }
+    expect((await noisy.raw('get', good)).status).toBe(200);
+    expect((await a.api.call('delete', '/me/calendar-feed')).status).toBe(200);
   });
 });
