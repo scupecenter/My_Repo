@@ -12,6 +12,7 @@ const EXCLUDED: Record<string, string> = {
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',
   'pages/TemplateMapping.tsx': 'row selector for a FormDialog',
+  'pages/StaffRegistry.tsx': 'row selector and filters for FormDialogs (add, edit); the form drafts live inside the dialogs, which are guarded',
   'pages/settings/ReportContactsSettings.tsx': 'row selector for a FormDialog',
   'components/SendReportToContact.tsx': 'the draft is typed inside a FormDialog, which guards its own input',
   'pages/Warehouse.tsx': 'row selector for a FormDialog; the cell editing state is the single-cell edit below',
@@ -33,6 +34,7 @@ const EXCLUDED: Record<string, string> = {
   // OPEN GAPS found by this scan, still to be wired (listed so the test stays honest; remove the entry when wired). None left: SlaRules and NavLayoutEditor are wired.
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;
