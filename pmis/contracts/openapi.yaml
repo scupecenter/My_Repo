@@ -34,7 +34,6 @@ info:
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1636 (2026-12-01): data intake DI-7, the file inbox (migration 1636, mirror `db/sql/1636_file_inbox.sql`; builds on 1629 and the DI-6 reader). Additive, no new permission key. `POST /import-intake/inbox` takes one spreadsheet, reads each table, classifies it by the rules of the setting `imports.inbox` (header words per kind, a minimum score) and puts its names in the review queue (`dry=1` shows the plan only). Nothing is linked or accepted by itself; the reviewers are the same as for the queue. `GET` and `PUT /settings/imports/inbox` read and change the rules (System Admin, reason, If-Match, audited).
-    - 0.15.9665 (2026-12-01): data intake DI-5, who may merge duplicate sites (migration 1635, mirror `db/sql/1635_merge_gate.sql`; builds on 0823 and 0931). Additive, no new permission key. The merge of 0823 stays as it is; its gate now also admits a holder of `templates` edit while the setting `imports.merge.templates_owner` is on (default on); the System Admin path is unchanged and cannot be switched off. `GET` and `PUT /settings/imports/merge` (read by every signed-in user, changed by System Admin, reason, If-Match, audited) and `GET /settings/site-merge/log` (who merged which duplicate into which site, and when). No automatic merge. Contractors and people have no merge step.
     - 0.15.1635 (2026-12-01): data intake DI-5, who may merge duplicate sites (migration 1635, mirror `db/sql/1635_merge_gate.sql`; builds on 0823 and 0931). Additive, no new permission key. The merge of 0823 stays as it is; its gate now also admits a holder of `templates` edit while the setting `imports.merge.templates_owner` is on (default on); the System Admin path is unchanged and cannot be switched off. `GET` and `PUT /settings/imports/merge` (read by every signed-in user, changed by System Admin, reason, If-Match, audited) and `GET /settings/site-merge/log` (who merged which duplicate into which site, and when). No automatic merge. Contractors and people have no merge step.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -64,8 +63,6 @@ info:
 
     ## Versions
     - 0.15.1642 (2026-12-01): data intake, contractor merge (migration 1642, mirror `db/sql/1642_contractor_merge.sql`; builds on 0935 and 0930). Additive, no new permission key. `GET /settings/contractor-merge/preview`, `POST /settings/contractor-merge` and `GET /settings/contractor-merge/log` merge a duplicate contractor into the one that stays, the way 0823 does for sites: every column that references the contractor (found from the catalog) is repointed in one transaction, the entity aliases of the duplicate follow, the duplicate is hidden with `merged_into_party_id` (never deleted), a reason is required and the counts are audited. Same door as the site merge (`merge_allowed()`, setting `imports.merge`). A unique clash refuses the whole merge. The match engine no longer offers a hidden contractor.
-    - 0.15.1636 (2026-12-01): data intake DI-7, the file inbox (migration 1636, mirror `db/sql/1636_file_inbox.sql`; builds on 1629 and the DI-6 reader). Additive, no new permission key. `POST /import-intake/inbox` takes one spreadsheet, reads each table, classifies it by the rules of the setting `imports.inbox` (header words per kind, a minimum score) and puts its names in the review queue (`dry=1` shows the plan only). Nothing is linked or accepted by itself; the reviewers are the same as for the queue. `GET` and `PUT /settings/imports/inbox` read and change the rules (System Admin, reason, If-Match, audited).
-    - 0.15.1635 (2026-12-01): data intake DI-5, who may merge duplicate sites (migration 1635, mirror `db/sql/1635_merge_gate.sql`; builds on 0823 and 0931). Additive, no new permission key. The merge of 0823 stays as it is; its gate now also admits a holder of `templates` edit while the setting `imports.merge.templates_owner` is on (default on); the System Admin path is unchanged and cannot be switched off. `GET` and `PUT /settings/imports/merge` (read by every signed-in user, changed by System Admin, reason, If-Match, audited) and `GET /settings/site-merge/log` (who merged which duplicate into which site, and when). No automatic merge. Contractors and people have no merge step.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -1559,7 +1556,7 @@ paths:
         code past its end is 401 `enrol_code_expired`; both count toward the same lock as wrong TOTP codes (5 in a row lock the account for 15
         minutes and end every pending sign-in). The code is not used up here (the QR code may be redrawn); it is used up at the confirm step.
         With the right code it makes a new secret, stores it encrypted (AES-256-GCM, key from the server environment) as the pending secret and
-        returns it once: the `otpauth_uri` (issuer "GSDN Workspace") for the QR code and the `secret` as the manual key. Calling it again replaces the
+        returns it once: the `otpauth_uri` (issuer "PMIS") for the QR code and the `secret` as the manual key. Calling it again replaces the
         pending secret. The answer is never cached. A user who is already enrolled cannot start again; an admin reset is needed.
       x-db-path: auth_totp_begin_enrol
       security: []
@@ -8411,7 +8408,7 @@ paths:
       tags: [settings]
       operationId: getImportsInbox
       summary: The rules of the file inbox (imports.inbox)
-      description: '0.15.4990. Every signed-in user may read it.'
+      description: '0.15.1636. Every signed-in user may read it.'
       responses:
         '200':
           description: The setting.
@@ -8425,7 +8422,7 @@ paths:
       tags: [settings]
       operationId: setImportsInbox
       summary: Change the rules of the file inbox (reason, If-Match, audited)
-      description: '0.15.4990. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
+      description: '0.15.1636. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
       x-db-path: admin_set_imports_inbox
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -30935,8 +30932,8 @@ components:
       required: [secret, otpauth_uri, issuer, account, algorithm, digits, period]
       properties:
         secret: { type: string, description: 'Base32 manual key. Shown only in this answer.' }
-        otpauth_uri: { type: string, description: 'otpauth://totp/GSDN%20Workspace:<account>?secret=...&issuer=GSDN%20Workspace&algorithm=SHA1&digits=6&period=30, for the QR code.' }
-        issuer: { type: string, const: GSDN Workspace }
+        otpauth_uri: { type: string, description: 'otpauth://totp/PMIS:<account>?secret=...&issuer=PMIS&algorithm=SHA1&digits=6&period=30, for the QR code.' }
+        issuer: { type: string, const: PMIS }
         account: { type: string, description: The user's email. }
         algorithm: { type: string, const: SHA1 }
         digits: { type: integer, const: 6 }

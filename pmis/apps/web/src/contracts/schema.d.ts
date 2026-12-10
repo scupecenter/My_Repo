@@ -673,7 +673,7 @@ export interface paths {
          *     code past its end is 401 `enrol_code_expired`; both count toward the same lock as wrong TOTP codes (5 in a row lock the account for 15
          *     minutes and end every pending sign-in). The code is not used up here (the QR code may be redrawn); it is used up at the confirm step.
          *     With the right code it makes a new secret, stores it encrypted (AES-256-GCM, key from the server environment) as the pending secret and
-         *     returns it once: the `otpauth_uri` (issuer "GSDN Workspace") for the QR code and the `secret` as the manual key. Calling it again replaces the
+         *     returns it once: the `otpauth_uri` (issuer "PMIS") for the QR code and the `secret` as the manual key. Calling it again replaces the
          *     pending secret. The answer is never cached. A user who is already enrolled cannot start again; an admin reset is needed.
          */
         post: operations["startTwoFactorEnrolment"];
@@ -5311,12 +5311,12 @@ export interface paths {
         };
         /**
          * The rules of the file inbox (imports.inbox)
-         * @description 0.15.4990. Every signed-in user may read it.
+         * @description 0.15.1636. Every signed-in user may read it.
          */
         get: operations["getImportsInbox"];
         /**
          * Change the rules of the file inbox (reason, If-Match, audited)
-         * @description 0.15.4990. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         * @description 0.15.1636. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
          */
         put: operations["setImportsInbox"];
         post?: never;
@@ -20963,10 +20963,10 @@ export interface components {
         TwoFactorEnrolment: {
             /** @description Base32 manual key. Shown only in this answer. */
             secret: string;
-            /** @description otpauth://totp/GSDN%20Workspace:<account>?secret=...&issuer=GSDN%20Workspace&algorithm=SHA1&digits=6&period=30, for the QR code. */
+            /** @description otpauth://totp/PMIS:<account>?secret=...&issuer=PMIS&algorithm=SHA1&digits=6&period=30, for the QR code. */
             otpauth_uri: string;
             /** @constant */
-            issuer: "GSDN Workspace";
+            issuer: "PMIS";
             /** @description The user's email. */
             account: string;
             /** @constant */
