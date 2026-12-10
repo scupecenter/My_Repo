@@ -138,6 +138,17 @@ describe('Report Center', () => {
     localStorage.clear();
   });
 
+  it('lists the data sources as a group of the library and runs one', async () => {
+    await signIn('pm');
+    page();
+    const sel = (await screen.findByTestId('rc-report')) as HTMLSelectElement;
+    await waitFor(() => expect(sel.querySelector('option[value="src_site_master"]')).not.toBeNull());
+    expect(sel.querySelector('optgroup[label="Data sources"]')).not.toBeNull();
+    fireEvent.change(sel, { target: { value: 'src_site_master' } });
+    fireEvent.click(screen.getByTestId('rc-view'));
+    expect(await screen.findByTestId('rc-asof')).toBeInTheDocument();
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');

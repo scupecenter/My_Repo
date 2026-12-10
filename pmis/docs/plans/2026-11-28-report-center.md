@@ -1,6 +1,6 @@
 # Report Center (spec)
 
-Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, and the company ranking as the first ready report. Outside this chain's first steps (later steps, see the PR list): a drag-and-drop designer, calculated fields. Not built: public share links, external BI, AI.
+Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, the company ranking as the first ready report, and the later sections of this file (drill-down, formats, alert me, calculated columns and colours, saved designs, data sources). Not built: drag-and-drop placement of columns on a canvas, joins between two sources, public share links, external BI, AI.
 
 ## Goal
 Management asks for a report on contractors, sites, procurement, warehouse, issues or equipment. The user picks a ready report, picks region, company and period, and gets it on screen or as a file or by mail, with one click. Everything is read from the live records, nothing is typed in.
@@ -39,14 +39,14 @@ Additive migrations only; no permission widened; a report never shows more than 
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
 
-## Step 4b: schedule to system users (contract 0.15.602, migration 1847)
+## Step 4b: schedule to system users (contract 0.15.602, migration 1632)
 
 - Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
 - The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
 - Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.
 
-## Step 5: Settings > Data > Reports (contract 0.15.603, migration 1848)
+## Step 5: Settings > Data > Reports (contract 0.15.603, migration 1633)
 
 - One setting `reports.config` (no new table). Defaults equal today's behaviour, so nothing changes until a System Admin edits it.
 - Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.
@@ -75,3 +75,6 @@ Two run options. `calc` (up to 5): `{label_en, label_ar?, op, a, b}`, `op` add, 
 
 ## Saved designs (R3, migration 1670, contract 0.15.609)
 A design is a named set of options for one report: the display (table, cards, groups, chart), the period, the grouping, the calculated columns and the colour rules of R4. Table `report_designs` (door table, RLS on, read and written only through `report_design_list`, `report_design_save`, `report_design_remove`; removing hides, data reset keeps). Private to its owner; `shared` lists it to every signed-in user, read only. Only the owner changes or hides it. At most 30 per owner, options up to 8000 bytes, validated by the same schema as a run. A design holds no rows and no figures, so opening a shared design never widens what its reader sees: the run still reads under the reader's own access. The page has a Saved designs panel (save, update, open, remove, a share box), with a hover hint, EN and AR. The personal layout kept in the browser (R4) stays as the working copy; a design is the saved and shareable version. Not included: designs for the builder (`/reports`), which has its own saved views.
+
+## Data source catalogue (R2, contract 0.15.610, no migration)
+Besides the ready reports, the library lists every enabled, active register (kind register) the caller may view in at least one region as a source report with the key `src_<register_key>`, in the group Data sources, that has no ready report of its own. A source report shows the register's list columns after the four built-in ones, groups by state (the caller can change it) and opens as a table. It runs through the same register list service as a ready report, so grants, regions and row rules are the register screen's own; it works with the period and grouping options, the formats (CSV, PDF, Excel, Word, picture), send, schedules, alerts, calculated columns, colour rules, saved designs and drill-down. An unknown, disabled or unreadable register is 404 or absent. Not included: choosing columns outside the list columns, and joining two sources (the Report Builder at `/reports` covers column choice for a register).

@@ -11,7 +11,7 @@ import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
 import { applyLayout, layoutShape } from './report-layout';
-import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
+import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
 export const MAX_ROWS = 5000;
@@ -121,7 +121,7 @@ export class ReportsService {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const { reason, ...config } = parse(configBody, raw);
-    const unknown = config.hidden.filter((k) => !reportByKey(k));
+    const unknown = config.hidden.filter((k) => !reportByKey(k) && !isSourceKey(k));
     if (unknown.length) throw problems.validation(unknown.map((k) => ({ path: '/hidden', code: 'unknown_report', message: `Not a ready report: ${k.slice(0, 40)}.` })));
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_config(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int)`);
     return this.getConfig();
@@ -141,6 +141,14 @@ export class ReportsService {
       const { register: _register, source: _source, ...pub } = r;
       void _register; void _source;
       items.push(pub);
+    }
+    const taken = new Set(REPORTS.filter((r) => !r.source).map((r) => r.register));
+    for (const d of await this.sourceDefs()) {
+      if (cfg.hidden.includes(d.key) || taken.has(d.register)) continue;
+      const mod = d.module;
+      const regs = await this.access.regions(mod, 'view');
+      if (regs !== null && regs.length === 0) continue;
+      items.push({ key: d.key, group: 'sources', title_en: d.title_en, title_ar: d.title_ar, group_by: d.group_by, default_view: 'table' });
     }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
     return { groups, items };
@@ -198,7 +206,7 @@ export class ReportsService {
   }
 
   private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
-    const def = reportByKey(key);
+    const def = await this.defOf(key);
     const cfg = (await this.configJson()).config;
     if (!def || cfg.hidden.includes(key)) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
@@ -310,6 +318,27 @@ export class ReportsService {
     out.record_type = it.record_type ?? null;
     out.id = it.id ?? it.entity_id ?? null;
     return out;
+  }
+
+  /** The source definitions (R2): every enabled, active register with a view module, as a report keyed src_<register>. Grants are applied by the caller (library) or by the list service (run). */
+  private async sourceDefs(only?: string): Promise<(ReportDef & { module: string })[]> {
+    const rows = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
+      SELECT register_key, name_en, name_ar, module_key FROM register_definitions
+      WHERE is_active AND enabled AND kind = 'register' ${only ? Prisma.sql`AND register_key = ${only}` : Prisma.empty} ORDER BY sort_order, register_key`);
+    return rows.map((r) => ({ key: `${SOURCE_PREFIX}${r.register_key}`, register: r.register_key, module: r.module_key, group: 'sources' as const, title_en: r.name_en, title_ar: r.name_ar ?? r.name_en, group_by: 'state' as const, default_view: 'table' as const }));
+  }
+
+  /** A ready report of the catalogue, or a data source report (src_<register>) when that register is enabled; undefined otherwise. */
+  async defOf(key: string): Promise<ReportDef | undefined> {
+    const ready = reportByKey(key);
+    if (ready) return ready;
+    const reg = sourceRegisterOf(key);
+    if (!reg) return undefined;
+    const d = (await this.sourceDefs(reg))[0];
+    if (!d) return undefined;
+    const { module: _m, ...def } = d;
+    void _m;
+    return def;
   }
 
   private async moduleOf(keys: string[]): Promise<Map<string, string>> {
