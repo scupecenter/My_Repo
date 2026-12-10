@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, FileSignature, PackageOpen, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -9,9 +9,13 @@ import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import { useUiFeatures } from '@/api/uiFeatures';
-import type { RegisterDefinition, RegisterRecord, TaskSummary } from '@/api/types';
+import type { RegisterDefinition, RegisterRecord, TaskSummary, WarehouseItem } from '@/api/types';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
+import { FieldEquipment } from '@/components/FieldEquipment';
+import { FieldReceipt } from '@/components/FieldReceipt';
+import { CUSTODY_KIND, registerCustody, type CustodyPayload } from '@/lib/fieldCustody';
+import { RECEIPT_KIND, registerReceipt, type ReceiptLine, type ReceiptPayload } from '@/lib/fieldReceipt';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
@@ -27,7 +31,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'forms' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'forms' | 'equipment' | 'receiving' | 'queue';
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -140,6 +144,10 @@ export function Field() {
     const first = nearestFirst(sites, coords.data.data, p)[0];
     if (first && first.km !== null) setSiteId(first.id);
   };
+  // the extra kinds of action the System Admin switched on (Settings > Screens > Field mode); none by default
+  const custodyOn = cfg.enabled && (cfg.queue_kinds ?? []).includes('equipment_custody');
+  useEffect(() => { if (custodyOn) registerCustody(); }, [custodyOn]);
+  const equipment = useKept<RegisterRecord[]>(store, 'equipment', cfg.cache_hours, custodyOn, async () => (await api.get<Page<RegisterRecord>>('/registers/tools_equipment/records', { query: { limit: 200 } })).items.filter((r) => r.state !== 'voided'));
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
 
   /** MB-02: what the camera writes on the photo; empty values are left out. */
@@ -149,6 +157,9 @@ export function Field() {
     if (pos) { s.device_lat = pos.lat; s.device_lon = pos.lon; }
     return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== '' && v !== null));
   };
+  const receiptOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(RECEIPT_KIND);
+  useEffect(() => { if (receiptOn) registerReceipt(); }, [receiptOn]);
+  const items = useKept<WarehouseItem[]>(store, 'wh-items', cfg.cache_hours, receiptOn, async () => (await api.get<Page<WarehouseItem>>('/warehouse/items', { query: { limit: 200 } })).items.filter((r) => r.is_active !== false));
 
   // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
   // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
@@ -187,6 +198,23 @@ export function Field() {
     if (online) void sync();
     return true;
   }
+  async function custody(rec: RegisterRecord, op: 'check_out' | 'check_in', code: string) {
+    if (!store || !me) return;
+    const d = rec.data as { equipment_no?: string; name?: string };
+    const r = await enqueue(store, { kind: CUSTODY_KIND, groupId: rec.id, label: `${d.equipment_no ?? ''} ${d.name ?? ''}`.trim(), payload: { op, code: code.slice(0, 200), person: { id: me.user.id, display_name: me.user.display_name } } satisfies CustodyPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function receipt(po: string, docNo: string, lines: ReceiptLine[]) {
+    if (!store) return;
+    const r = await enqueue(store, { kind: RECEIPT_KIND, groupId: po, label: po, payload: { po, ...(docNo ? { doc_no: docNo } : {}), lines } satisfies ReceiptPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -205,6 +233,8 @@ export function Field() {
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
     { key: 'forms', label: t('field.tab_forms'), icon: FileSignature, badge: 0 },
+    ...(custodyOn ? [{ key: 'equipment' as FieldTab, label: t('field.tab_equipment'), icon: Wrench, badge: 0 }] : []),
+    ...(receiptOn ? [{ key: 'receiving' as FieldTab, label: t('field.tab_receiving'), icon: PackageOpen, badge: 0 }] : []),
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -247,6 +277,10 @@ export function Field() {
           </ul>
         ))}
       </section>}
+
+      {tab === 'equipment' && custodyOn && <FieldEquipment records={equipment.data?.data ?? []} meId={me?.user.id} pending={(id) => queue.filter((a) => a.kind === CUSTODY_KIND && a.groupId === id && a.state !== 'done').length} onAct={(r, op, c) => void custody(r, op, c)} />}
+
+      {tab === 'receiving' && receiptOn && <FieldReceipt items={items.data?.data ?? []} pending={(po) => queue.filter((a) => a.kind === RECEIPT_KIND && a.groupId === po && a.state !== 'done').length} onAct={(po, d, ls) => void receipt(po, d, ls)} />}
 
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
