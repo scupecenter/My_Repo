@@ -245,7 +245,8 @@ describe('hybrid mode list', () => {
       'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
       'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset',
       'POST /users/:id/two-factor/enrol-code', 'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups',
-      'GET /groups/:id', 'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId', 'GET /departments',
+      'GET /groups/:id', 'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId',
+      'PATCH /groups/:id/members/:userId', 'GET /departments',
       'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org', 'GET /messages/contacts',
       'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
       'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id',
@@ -499,7 +500,6 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
-      'PATCH /groups/:id/members/:userId',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
