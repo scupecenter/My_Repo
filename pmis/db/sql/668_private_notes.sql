@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS private_notes (
 );
 COMMENT ON TABLE private_notes IS 'Private notes (contract 0.15.597): one note per person and record, readable only by its author. Door table: written and read only by private_note_get() and private_note_set().';
 ALTER TABLE private_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_notes FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'private_notes' AND policyname = 'private_notes_door') THEN
     CREATE POLICY private_notes_door ON private_notes FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -63,6 +64,12 @@ END $$;
 
 ALTER TABLE public.private_notes OWNER TO pmis_definer;
 REVOKE ALL ON public.private_notes FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.private_notes FROM sham_app, pmis_app;
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON public.private_notes TO pmis_definer;
 GRANT SELECT ON public.task_instances, public.register_records TO pmis_definer;
 GRANT SELECT, UPDATE ON public.private_notes TO pmis_reset_owner;
