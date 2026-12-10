@@ -47,7 +47,8 @@ export function renderForm(tpl: string, data: Ctx): RenderResult {
     const top = stack[stack.length - 1];
     return top ? (top.inElse ? top.otherwise : top.then) : root;
   };
-  const re = /\{\{\{([^{}]{1,512}?)\}\}\}|\{\{#(each|if) ([^{}]{1,512}?)\}\}|\{\{([^{}]{1,512}?)\}\}/g;
+  // Tag bodies stay on one line and bounded (main's L-4 rule: a `.` never crosses a line break; the old expressions matched the same set).
+  const re = /\{\{\{([^{}\n\r\u2028\u2029]{1,512}?)\}\}\}|\{\{#(each|if) ([^{}\n\r\u2028\u2029]{1,512}?)\}\}|\{\{([^{}\n\r\u2028\u2029]{1,512}?)\}\}/g;
   let i = 0;
   let tags = 0;
   let m: RegExpExecArray | null;
