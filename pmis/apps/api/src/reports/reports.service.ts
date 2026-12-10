@@ -216,11 +216,11 @@ export class ReportsService {
     const when = run.as_of.slice(0, 16).replace('T', ' ');
     for (const c of contacts) {
       const co = flat(c.company).slice(0, 80);
-      const en = `Telecom Site Delivery Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+      const en = `Sham PMIS: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
       const ar = `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
       await this.db.tx.$executeRaw`SAVEPOINT pmis_report_company_mail`;
       try {
-        const mailId = await this.mail.sendToAddress(c.email, { kind: 'report_ready', subject: `Telecom Site Delivery Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_company:${id}:${c.id}` });
+        const mailId = await this.mail.sendToAddress(c.email, { kind: 'report_ready', subject: `Sham PMIS: report notice, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_company:${id}:${c.id}` });
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_report_company_mail`;
         await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, ${mailId ? 'queued' : 'skipped'}::text, ${mailId}::text, ${mailId ? null : 'The mail was not queued.'}::text)`);
       } catch (e) {
