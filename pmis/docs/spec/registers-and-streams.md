@@ -6,7 +6,6 @@ Owner request of 2026-10-29 (owner-answers-2026-11-04.md "Site Master and stream
 3. Every register, and the Site Master, accepts **manual entry** or an **approved template** (download, fill, upload the same file). Both go through Entry → Review → Approve.
 
 Sources and how they are cited:
-- **CLAUDE.md**: the binding recorded decisions.
 - **owner-answers-2026-11-04.md**: the binding owner decisions.
 - **BP §nn**: Blueprint v1.1, `docs/reference/PMIS_Workspace_Blueprint_v1.1.html`.
 - **Dnn**: the decisions log, `docs/reference/GSDN_Rebuild_Decisions.md`.
@@ -302,8 +301,6 @@ Pattern for counts (D67): Scope = Done + Pending (its turn has come, including u
 | | Project Status activity 8 (HOTO item 8.2) | Project Status row 25 |
 | | DLP ending in the next 30 days (ASSUMPTION, uses the Expiring alert of D13) | Setting B8 |
 
-### 2.6 Work views CW / TE / O&M (recorded decision 2026-10-31)
-Source: `docs/plans/2026-10-31-dismantle-stream-views-documents.md` §2; CLAUDE.md. Site Master shows all work per site. Under it are three views, and each view shows only its own steps.
 ### 2.6 Work views CW / TE / O&M (owner decision 2026-10-31)
 Source: `docs/plans/2026-10-31-dismantle-stream-views-documents.md` §2; owner-answers-2026-11-04.md. Site Master shows all work per site. Under it are three views, and each view shows only its own steps.
 

@@ -1,6 +1,5 @@
 # Workspace: business rules (P0)
 
-Sources: Blueprint v1.1 (the Blueprint file in `docs/reference/`, cited as "BP §nn"), the decisions log (the decisions file in `docs/reference/`, cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/CLAUDE.md` (cited as "CLAUDE.md", binding product-recorded decisions of 2026-10-24).
 Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, cited as "BP §nn"), the decisions log (cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
@@ -8,7 +7,6 @@ Sources: Blueprint v1.1 (`docs/reference/PMIS_Workspace_Blueprint_v1.1.html`, ci
 Anything not stated in a source is marked **ASSUMPTION** and is listed in `open-questions.md` when it matters.
 Task codes are those in `task-catalogue.csv` (BP §03 step table).
 
-Precedence when sources disagree: CLAUDE.md (newest recorded decisions) > Master formulas > BP v1.1 text. Every disagreement found is written down here or in `open-questions.md`.
 Sources: Blueprint v1.1 (the Blueprint file in `docs/reference/`, cited as "BP §nn"), the decisions log (the decisions file in `docs/reference/`, cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 Sources: Blueprint v1.1 (the Blueprint file in `docs/reference/`, cited as "BP §nn"), the decisions log (the decisions file in `docs/reference/`, cited as Dnn), the Master (cited by sheet and column; its reference is now the system itself — the `master_columns` table and the Master export, `POST /exports/master` — and the citations were read from the retired repository-root `GSDN_Site_Master.xlsx`), and `pmis/docs/spec/owner-answers-2026-11-04.md` (cited as "owner-answers-2026-11-04.md", binding product-owner decisions of 2026-10-24).
