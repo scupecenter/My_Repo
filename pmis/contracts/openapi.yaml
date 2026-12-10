@@ -705,6 +705,114 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /auth/saml/acs:
+    post:
+      tags: [auth]
+      operationId: samlAcs
+      summary: The SAML Assertion Consumer Service (public; IdP form POST)
+      description: |
+        0.15.4264. FT-03. Public. The IdP POSTs the Response as a form field; a SAMLResponse in the query string is never read. On success sets the
+        session cookie and 302 to the app root. A failed assertion answers the same 401 as local sign-in.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                SAMLResponse: {type: string}
+                RelayState: {type: string}
+      responses:
+        '302': {description: Signed in; redirect to the app root.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /auth/saml/login/{idp_id}:
+    get:
+      tags: [auth]
+      operationId: startSamlLogin
+      summary: Start a SAML sign-in at one identity provider (public, 302)
+      description: |
+        0.15.4264. FT-03. Public. 302 to the IdP with the AuthnRequest; binds the request to the browser with an HttpOnly, SameSite=None, Secure cookie
+        (15 minutes; the ACS answer is a cross-site POST from the IdP).
+      parameters:
+      - {name: idp_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the identity provider.}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /auth/saml/metadata:
+    get:
+      tags: [auth]
+      operationId: getSamlMetadata
+      summary: The SAML service-provider metadata document (public)
+      description: |
+        0.15.4264. FT-03. Public. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The metadata XML.
+          content:
+            application/xml:
+              schema: {type: string}
+  /auth/saml/providers:
+    get:
+      tags: [auth]
+      operationId: getSamlProviders
+      summary: The enabled SAML identity providers for the sign-in page (public)
+      description: |
+        0.15.4264. FT-03. Public; labels only. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+  /auth/sso/callback:
+    get:
+      tags: [auth]
+      operationId: authSsoCallback
+      summary: Finish an SSO sign-in (the issuer redirects here) (0.15.906)
+      description: |
+        No session. The state is checked and consumed (a replay never gets a session), the code is exchanged (`client_secret_post`), and the
+        RS256 identity token is verified against the issuer's JWKS: signature, issuer, audience, expiry and the nonce of the attempt. When the
+        provider's account email is not the email the identifier on the sign-in form resolved to, the sign-in is refused and logged
+        (`callback_account_mismatch`). A first SSO sign-in provisions the account by email with status `pending_assignment` (a System Admin
+        assigns roles later; migration 0906, `oidc_user_upsert`). On success the session cookie `pmis_session` is set (`HttpOnly`, `Secure`,
+        `SameSite=Strict`, path `/api`, 12 hours, `auth_method` `oidc`) and the answer is 302 to the app (`return_to` of the attempt).
+        Failures answer 400 `validation_failed` (unknown, used or expired attempt) or 401 `invalid_credentials` (exchange or token check).
+        While the sign-in block (0.15.904) is on, the session create raises `sign_in_paused` for everyone except a System Admin, exactly as
+        the local sign-in. Rate limited per address (429 `rate_limited` with `Retry-After`).
+      security: []
+      parameters:
+      - { name: code, in: query, required: true, schema: { type: string } }
+      - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        '302':
+          description: Signed in; redirect to the app.
+          headers:
+            Set-Cookie: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+      x-db-path: oidc_state_consume
+  /auth/sso/login:
+    get:
+      tags: [auth]
+      operationId: authSsoLogin
+      summary: Start an SSO sign-in (302 to the configured OpenID Connect issuer) (0.15.906)
+      description: |
+        No session. Answers 302 to the issuer's authorize URL while SSO is on (Settings > Security > SSO), 404 `not_found` while it is off.
+        `identifier` (optional) is the same identifier as the sign-in box; only when it is email-shaped does it reach the provider as `login_hint`
+        (ADR 0002 section 9b: the resolution stays server-side). `return_to` (optional) is a path on this app the callback returns to
+        (default `/my-work`; anything else is ignored, so the flow is never an open redirect). The attempt lives server-side (state, nonce,
+        10 minutes, single use; migration 0906, table `oidc_states`). Rate limited per address (429 `rate_limited` with `Retry-After`).
+      security: []
+      parameters:
+      - { name: identifier, in: query, required: false, schema: { type: string, maxLength: 254 } }
+      - { name: return_to, in: query, required: false, schema: { type: string, maxLength: 512 } }
+      responses:
+        '302': { description: Redirect to the issuer's authorize URL. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+      x-db-path: oidc_state_create
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -2246,6 +2354,311 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/integrations/saml:
+    get:
+      tags: [settings]
+      operationId: getSamlOverview
+      summary: The SAML service provider row plus every identity provider
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). For Settings > Integrations > SAML. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The overview.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/saml/idps/{idp_id}:
+    put:
+      tags: [settings]
+      operationId: saveSamlIdp
+      summary: Create or save a SAML identity provider (reason, If-Match, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). `new` creates an IdP, any other id saves it (404 `not_found` for an unknown
+        one). URLs are https only. An empty or missing `certificate` on an update keeps the stored one; a create must bring one (422 otherwise). `reason` 3
+        to 500 characters. If-Match, 412 `precondition_failed` on a stale version.
+      x-db-path: saml_idp_save
+      parameters:
+      - {name: idp_id, in: path, required: true, schema: {type: string}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_id, label, sso_url, nameid_format, email_attribute, first_name_attribute, last_name_attribute, jit_provision, enforce_sso, enabled, reason]
+              properties:
+                entity_id: {type: string, minLength: 1, maxLength: 512}
+                label: {type: string, minLength: 1, maxLength: 120}
+                sso_url: {type: string, pattern: '^https://'}
+                slo_url: {type: string, nullable: true}
+                certificate: {type: string, maxLength: 8192, nullable: true}
+                nameid_format: {type: string, enum: ['urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient', 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified']}
+                email_attribute: {type: string, minLength: 1, maxLength: 128}
+                first_name_attribute: {type: string, minLength: 1, maxLength: 128}
+                last_name_attribute: {type: string, minLength: 1, maxLength: 128}
+                jit_provision: {type: boolean}
+                enforce_sso: {type: boolean}
+                allowed_domains: {type: array, maxItems: 50, items: {type: string, maxLength: 253}}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteSamlIdp
+      summary: Delete a SAML identity provider (reason, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown id. Refused 409 `conflict` while accounts link
+        to it. `reason` 3 to 500 characters.
+      x-db-path: saml_idp_delete
+      parameters:
+      - {name: idp_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/saml/sp:
+    put:
+      tags: [settings]
+      operationId: setSamlSp
+      summary: Save the SAML service-provider row (reason, If-Match, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). Entity id, https ACS URL and enabled; `reason` 3 to 500 characters. If-Match,
+        412 `precondition_failed` on a stale version.
+      x-db-path: saml_sp_save
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_id, acs_url, enabled, reason]
+              properties:
+                entity_id: {type: string, minLength: 1, maxLength: 512}
+                acs_url: {type: string, pattern: '^https://'}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/saml/users/{user_id}/link:
+    put:
+      tags: [settings]
+      operationId: allowSamlLink
+      summary: Allow or take back the first SAML link of one account (reason, audited)
+      description: |
+        0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). `allowed` true lets the named existing account make its first SAML link; false
+        takes the allowance back. `reason` 3 to 500 characters.
+      x-db-path: saml_allow_link
+      parameters:
+      - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowed, reason]
+              properties:
+                allowed: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/m365-sso:
+    get:
+      tags: [settings]
+      operationId: getM365Sso
+      summary: The Microsoft 365 / Entra ID preset (0.15.8910)
+      description: System Admin or `admin.settings` view. GAP2-05 (migration 8910). `can_edit` is true for a System Admin.
+      x-db-path: m365_sso_state
+      responses:
+        '200':
+          description: The preset.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/M365Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setM365Sso
+      summary: Change the Microsoft 365 / Entra ID preset (System Admin, reason, step-up, If-Match, audited) (0.15.8910)
+      description: |
+        System Admin only (403 `action_forbidden`). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Turning the preset on needs a tenant; a carrier (`oidc_enabled`, `saml_enabled`, `scim_enabled`) can be chosen only while it is on (422 `validation_failed`).
+        Saving the preset already in force is 409 `invalid_transition`. Audited `m365_sso_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_m365_sso
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/M365SsoInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/M365Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/sso:
+    get:
+      tags: [settings]
+      operationId: getSso
+      summary: The SSO (OpenID Connect) settings (System Admin only) (0.15.906)
+      description: System Admin only (403 `action_forbidden` otherwise). The client secret is never returned; `has_secret` says one is stored. N-065 (migration 0906).
+      x-db-path: sso_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSso
+      summary: Change the SSO settings (System Admin, reason, step-up, If-Match, audited) (0.15.906)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Turning SSO on needs an https issuer URL and a client id (422 `invalid` / `required`). An empty `client_secret` keeps the stored
+        secret; a new value is encrypted by the API (AES-256-GCM, `TOTP_ENC_KEY`) before it is stored, and is never returned. Saving the configuration
+        already in force is 409 `invalid_transition`. Audited `sso_update` with before and after (the secret as `has_secret`, never the envelope).
+      x-step-up: true
+      x-db-path: admin_set_sso
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SsoInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/sso/public:
+    get:
+      tags: [settings]
+      operationId: getSsoPublic
+      summary: The public SSO button config (no session) (0.15.906)
+      description: |
+        No session: the little the sign-in page shows before anyone signs in - `enabled` and the button texts, nothing else. No version, no urls,
+        no audit data. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address (429 `rate_limited` with `Retry-After`).
+      x-db-path: sso_public
+      responses:
+        '200':
+          description: The public SSO button config.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SsoPublic'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /settings/sso/users/{user_id}/link:
+    put:
+      tags: [settings]
+      operationId: allowOidcLink
+      summary: Allow or take back linking an existing account to an OIDC identity (System Admin, step-up, audited)
+      description: |
+        0.15.9351. System Admin only, with a fresh step-up (403 `action_forbidden` otherwise); a System Admin account is never a target. `allowed` true
+        lets the named existing account be linked to an OIDC identity by its email claim on its next sign-in; false takes the allowance back. `reason`
+        required. Audited `oidc_link_allow`.
+      x-db-path: oidc_link_allow
+      parameters:
+      - {name: user_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowed, reason]
+              properties:
+                allowed: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
