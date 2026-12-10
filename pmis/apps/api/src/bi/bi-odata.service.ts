@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
