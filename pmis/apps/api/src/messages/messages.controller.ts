@@ -149,6 +149,12 @@ export class MessagesController {
     return this.messages.channelThreadsFeatures();
   }
 
+  /** The presence switch, the thresholds and the visibility defaults for the dots and the menu (8072). */
+  @Get('presence/features')
+  connectPresenceFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.connectPresenceFeatures();
+  }
+
   /** Start (or open) the thread of a channel flow message, optionally landing the first reply (8071). */
   @Post(':id/thread')
   @HttpCode(200)

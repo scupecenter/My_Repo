@@ -70,6 +70,21 @@ export class MessagingSettingsController {
     return r;
   }
 
+  /** Settings > Connect > Presence (8072). */
+  @Get('settings/connect-presence')
+  async connectPresenceSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.connectPresenceSettingsState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/connect-presence')
+  async setConnectPresenceSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.setConnectPresenceSettings(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Put('settings/connect-search')
   async setConnectSearchSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = (await this.messages.setConnectSearchSettings(auth, ifMatch, body)) as { version?: number };

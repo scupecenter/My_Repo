@@ -815,6 +815,39 @@ export class MessagesService {
     }
   }
 
+  /** The presence switch, the thresholds and the visibility defaults (8072; 403-free: any signed-in user reads the closed shape). */
+  async connectPresenceFeatures(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_presence() AS f`;
+      return rows[0]!.f;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Settings > Connect > Presence (8072): the whole shape with version, for admins. */
+  async connectPresenceSettingsState(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_presence_state() AS r`;
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setConnectPresenceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_set_connect_presence(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
   /** A channel's thread roots (8071): the door enforces the switch, membership, the filter and the cursor; archived channels read. */
   async channelThreads(auth: AuthContext, channelId: string, q: Query): Promise<{ items: ChannelThreadRootDto[]; next_cursor: string | null }> {
     if (!uuidSchema.safeParse(channelId).success) throw problems.notFound();
