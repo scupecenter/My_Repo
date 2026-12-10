@@ -4975,63 +4975,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/audit-log/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The archived prefix of the Audit Log (migration 1844)
-         * @description The rows the retention purge moved out of the Audit Log, newest first. System Admin only; every read is itself audited. Filter by `from`, `to`, `action`, `q` (entity id, request id or module) and a cursor.
-         */
-        get: operations["listAuditArchive"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/audit-log/archive/exports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Export the archived prefix of the Audit Log as CSV (migration 1845)
-         * @description System Admin only (403 `action_forbidden` otherwise). Above the row cap the export is refused with the exact count (`too_many_rows`), never cut. Start, refusal, completion and every download ride the Audit Log. Filter by `from`, `to`, `action`, `q`.
-         */
-        post: operations["exportAuditArchive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/audit-log/archive/exports/{id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download an archive export (the requester's own, before it expires) */
-        get: operations["downloadAuditArchiveExport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/audit-log/field-changes": {
         parameters: {
             query?: never;
@@ -6342,7 +6285,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6427,46 +6370,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/staff-registry/bulk-deactivate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Deactivate selected rows (admin only, one step-up)
-         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
-         */
-        post: operations["bulkDeactivateStaff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/staff-registry/import/template": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Download the issued TPL-STAFF template (admin only)
-         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
-         */
-        get: operations["downloadStaffTemplate"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6477,8 +6380,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (preview, then apply)
-         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
+         * Upload the TPL-STAFF template (creates an import batch)
+         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -7295,30 +7198,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The datasets of the BI feed (0.15.5070)
-         * @description 0.15.5070. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         * The datasets of the BI feed (0.15.1702)
+         * @description 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
          */
         get: operations["getBiDatasets"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/dictionary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The metric dictionary of the BI feed (0.15.5072)
-         * @description 0.15.5072. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
-         */
-        get: operations["getBiDictionary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7335,90 +7218,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One page of a BI dataset (0.15.5066)
-         * @description 0.15.5066. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+         * One page of a BI dataset (0.15.1702)
+         * @description 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
          */
         get: operations["getBiDatasetRows"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The OData v4 service document of the BI feed (0.15.5067)
-         * @description 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
-         */
-        get: operations["getBiODataServiceDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/$metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The OData v4 CSDL metadata of the BI feed (0.15.1703)
-         * @description 0.15.1703. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
-         */
-        get: operations["getBiODataMetadata"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/{set}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One page of a BI OData entity set (0.15.5067)
-         * @description 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
-         */
-        get: operations["getBiODataEntitySet"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/{set}/$count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The count of a BI OData entity set after $filter (0.15.5067)
-         * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
-         */
-        get: operations["getBiODataCount"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7435,13 +7238,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The BI feed setting (0.15.5065)
-         * @description 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+         * The BI feed setting (0.15.1702)
+         * @description 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
          */
         get: operations["getBiFeedSetting"];
         /**
-         * Change the BI feed setting (0.15.5065)
-         * @description 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+         * Change the BI feed setting (0.15.1702)
+         * @description 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
          */
         put: operations["putBiFeedSetting"];
         post?: never;
@@ -8198,30 +8001,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/masked-fields": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The masking list (migration 1843)
-         * @description The one masking list the AI context and the BI feed share: a field whose scope covers a consumer is omitted from everything that consumer receives - never replaced by a placeholder. The known sensitive fields ship on this list. System Admin only.
-         */
-        get: operations["getMaskedFields"];
-        /**
-         * Replace the masking list (audited, ETag + step-up)
-         * @description System Admin only; a fresh step-up and a reason apply; the change rides the append-only audit log (action masked_fields_update) and an ETag refuses a stale write. Replaying the list already in force is refused.
-         */
-        put: operations["putMaskedFields"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/log-retention": {
         parameters: {
             query?: never;
@@ -8230,13 +8009,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Retention of the System Log, the security log and the Audit Log
-         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
+         * Retention of the System Log and the security log
+         * @description The Audit Log is kept 10 years, is never purged and is **not settable** (`audit_log_years` is read-only).
          */
         get: operations["getLogRetention"];
         /**
          * Set the retention days of the System Log and the security log
-         * @description Closed schema: any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+         * @description Closed schema: `audit_log_years` or any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
          *     **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
          */
         put: operations["setLogRetention"];
@@ -21167,7 +20946,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -24711,53 +24490,6 @@ export interface components {
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
         };
-        StaffBulkResult: {
-            /** Format: uuid */
-            bulk_action_id?: string;
-            summary?: {
-                requested?: number;
-                done?: number;
-                skipped?: number;
-                failed?: number;
-            };
-            done?: {
-                employee_id?: string;
-                version?: number;
-                already_inactive?: boolean;
-                sessions_revoked?: number;
-            }[];
-            skipped?: components["schemas"]["StaffBulkIssues"];
-            failed?: components["schemas"]["StaffBulkIssues"];
-        };
-        StaffBulkIssues: {
-            employee_id?: string;
-            code?: string;
-            message?: string;
-        }[];
-        StaffImportResult: {
-            /** Format: uuid */
-            batch_id?: string | null;
-            applied?: boolean;
-            template_id?: string;
-            template_version?: number;
-            summary?: {
-                new?: number;
-                changed?: number;
-                unchanged?: number;
-                error?: number;
-            };
-            rows?: {
-                row_no?: number;
-                employee_id?: string;
-                /** @enum {string} */
-                action?: "new" | "changed" | "unchanged" | "error";
-                errors?: {
-                    field?: string;
-                    code?: string;
-                    message?: string;
-                }[];
-            }[];
-        };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
@@ -26112,35 +25844,9 @@ export interface components {
         };
         /** @enum {string} */
         PerfLevel: "ok" | "amber" | "red" | "insufficient";
-        /** @description A field or column code such as national_id or salary. */
-        MaskedFieldCode: string;
-        /**
-         * @description Which consumers the field is withheld from: ai (the AI context), feed (the BI feed) or both. Masked means omitted, never a placeholder.
-         * @enum {string}
-         */
-        MaskedFieldScope: "ai" | "feed" | "both";
-        MaskedFieldItem: {
-            field: components["schemas"]["MaskedFieldCode"];
-            scope: components["schemas"]["MaskedFieldScope"];
-            /** @description Why the field is masked (English). */
-            note_en: string;
-            /** @description Why the field is masked (Arabic). */
-            note_ar: string;
-        };
-        MaskedFieldsSetting: {
-            fields: components["schemas"]["MaskedFieldItem"][];
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: components["schemas"]["UserRef"];
-            version: number;
-            /** @description Whether the caller may write (a System Admin). */
-            can_edit: boolean;
-        };
         BiFeedSetting: {
             enabled: boolean;
             row_cap: number;
-            /** @description Daily call budget per owner over the UTC day; 0 = no budget (migration 1821). */
-            daily_calls: number;
             owner_ids: string[];
             owners: {
                 [key: string]: unknown;
@@ -30862,7 +30568,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
-            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.5071 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
+            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events. */
             event_kinds: string[];
             /** @description 0.15.860. Active register keys a destination may be limited to. */
             register_keys: string[];
@@ -32921,55 +32627,16 @@ export interface components {
             columns?: components["schemas"]["NotificationPolicyColumn"][];
             matrix: components["schemas"]["NotificationPolicyRow"][];
         };
-        AuditArchiveEntry: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            at: string;
-            actor?: components["schemas"]["UserRef"] | null;
-            on_behalf_of?: components["schemas"]["UserRef"] | null;
-            action: string;
-            entity_type: string;
-            entity_id?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            region_id?: number | null;
-            module_key?: string | null;
-            before?: Record<string, never> | null;
-            after?: Record<string, never> | null;
-            reason?: string | null;
-            is_admin_override: boolean;
-            ip?: string | null;
-            user_agent?: string | null;
-            request_id?: string | null;
-            /** Format: uuid */
-            session_id?: string | null;
-            auth_method?: string | null;
-            mfa?: boolean | null;
-            stepup_verified?: boolean | null;
-            via?: string | null;
-            /** Format: uuid */
-            batch_id?: string | null;
-            /** Format: uuid */
-            batch_row?: string | null;
-            device?: Record<string, never> | null;
-            job_name?: string | null;
-            /**
-             * Format: date-time
-             * @description When the retention purge archived the row.
-             */
-            archived_at: string;
-        };
         LogRetention: {
             /** @default 365 */
             system_log_days: number;
             /** @default 730 */
             security_log_days: number;
             /**
-             * @description Migration 1844: the expired prefix is archived before the purge.
-             * @default 365
+             * @description Fixed at 10 years; the Audit Log is never purged and this is not settable.
+             * @constant
              */
-            audit_log_days: number;
+            readonly audit_log_years: 10;
             version: number;
             /** Format: date-time */
             updated_at?: string;
@@ -32979,7 +32646,6 @@ export interface components {
             reason: components["schemas"]["Reason"];
             system_log_days: number;
             security_log_days: number;
-            audit_log_days: number;
         };
         /** @enum {string} */
         SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";
@@ -44597,102 +44263,6 @@ export interface operations {
             410: components["responses"]["Gone"];
         };
     };
-    listAuditArchive: {
-        parameters: {
-            query?: {
-                from?: string;
-                to?: string;
-                action?: string;
-                q?: string;
-                /** @description Opaque cursor from `page.next_cursor`. */
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of archived rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["AuditArchiveEntry"][];
-                        page: components["schemas"]["PageInfo"];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    exportAuditArchive: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: date-time */
-                    from?: string;
-                    /** Format: date-time */
-                    to?: string;
-                    action?: string;
-                    q?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The export job. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    downloadAuditArchiveExport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSV. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": unknown;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            410: components["responses"]["Gone"];
-        };
-    };
     listFieldChanges: {
         parameters: {
             query?: {
@@ -47048,63 +46618,12 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    bulkDeactivateStaff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    employee_ids: string[];
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done, skipped and failed rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffBulkResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    downloadStaffTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The TPL-STAFF workbook. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -47113,23 +46632,22 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
-                    /**
-                     * @default preview
-                     * @enum {string}
-                     */
-                    mode?: "preview" | "apply";
-                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description The preview diff, or the applied batch with its counts. */
-            200: {
+            /** @description Batch accepted; parsing runs as a job. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StaffImportResult"];
+                    "application/json": components["schemas"]["ImportBatch"] & {
+                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
+                        parts?: components["schemas"]["ImportBatch"][];
+                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
+                        warnings?: components["schemas"]["UploadWarning"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -48833,52 +48351,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         row_cap: number;
-                        /** @description The daily call budget per owner over the UTC day; 0 = no budget. */
-                        daily_budget: number;
-                        /** @description The reads already counted against the budget today (UTC). */
-                        daily_used: number;
                         datasets: {
                             key: string;
                             group: string;
                             title_en: string;
                             title_ar: string;
-                        }[];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getBiDictionary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The dictionary. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        entries: {
-                            key: string;
-                            group: string;
-                            title_en: string;
-                            title_ar: string;
-                            /** @description Whether a <key>__deletes companion dataset exists. */
-                            deletes: boolean;
-                            metrics: {
-                                code: string;
-                                description_en: string;
-                                description_ar: string;
-                                unit?: string;
-                            }[];
                         }[];
                     };
                 };
@@ -48895,8 +48372,6 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
-                /** @description 0.15.5069. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
-                since?: string;
             };
             header?: never;
             path: {
@@ -48915,11 +48390,6 @@ export interface operations {
                     "application/json": {
                         dataset: string;
                         as_of: string;
-                        /**
-                         * Format: date-time
-                         * @description The incremental-read watermark of this run (same value as as_of); pass it back as the since parameter of the next read.
-                         */
-                        watermark: string;
                         page: number;
                         page_size: number;
                         row_cap: number;
@@ -48940,143 +48410,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getBiODataServiceDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The service document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json;odata.metadata=minimal": {
-                        "@odata.context": string;
-                        value: {
-                            name: string;
-                            /** @enum {string} */
-                            kind: "EntitySet";
-                            url: string;
-                        }[];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getBiODataMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSDL document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/xml": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getBiODataEntitySet: {
-        parameters: {
-            query?: {
-                $top?: number;
-                $skip?: number;
-                $filter?: string;
-                $select?: string;
-                $orderby?: string;
-                $count?: "true" | "false";
-                $format?: "json";
-                region_id?: number;
-                from?: string;
-                to?: string;
-                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
-                since?: string;
-            };
-            header?: never;
-            path: {
-                set: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json;odata.metadata=minimal": {
-                        "@odata.context": string;
-                        "@odata.count"?: number;
-                        "@odata.nextLink"?: string;
-                        /**
-                         * Format: date-time
-                         * @description The incremental-read watermark of this run; pass it back as the since parameter.
-                         */
-                        "@sham.watermark"?: string;
-                        value: {
-                            [key: string]: unknown;
-                        }[];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getBiODataCount: {
-        parameters: {
-            query?: {
-                $filter?: string;
-                region_id?: number;
-                from?: string;
-                to?: string;
-                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
-                since?: string;
-            };
-            header?: never;
-            path: {
-                set: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The count. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": number;
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
         };
     };
     getBiFeedSetting: {
@@ -49115,8 +48448,6 @@ export interface operations {
                 "application/json": {
                     enabled: boolean;
                     row_cap: number;
-                    /** @description 0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget. */
-                    daily_calls: number;
                     owner_ids: string[];
                     reason: string;
                 };
@@ -50435,71 +49766,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    getMaskedFields: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The masking list. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaskedFieldsSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putMaskedFields: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: components["schemas"]["Reason"];
-                } & {
-                    fields: {
-                        field: components["schemas"]["MaskedFieldCode"];
-                        scope: components["schemas"]["MaskedFieldScope"];
-                        note_en?: string;
-                        note_ar?: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The masking list as saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaskedFieldsSetting"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     getLogRetention: {
