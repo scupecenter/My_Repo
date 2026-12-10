@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# GSDN Workspace: reset (or switch off) a user's two-factor on the server, for the case where the only System Admin lost the authenticator
+# Sham PMIS: reset (or switch off) a user's two-factor on the server, for the case where the only System Admin lost the authenticator
 # and no other admin can do it in Users & Roles (ADR 0014). Run as root on the server:
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com            reset: the user enrols again with a new one-time code
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com --disable   switch two-factor off for the user
 #
 # A reset also issues a one-time enrolment code (owner decision 2026-11-02): a password alone can never enrol a phone. The code is made here
-# with the API's own key (TOTP_ENC_KEY from pmis.env), only its keyed hash goes to the database, and the code is printed once, below.
+# with the API's own key (TOTP_ENC_KEY from sham.env), only its keyed hash goes to the database, and the code is printed once, below.
 # Hand it to the user in person or by phone. It expires after the setting two_factor.enrol_code_hours (default 72 hours).
-# Environment overrides for a non-standard installation: CONF_DIR (default /etc/gsdn-pmis), API_ROOT (default /opt/gsdn-pmis/api),
+# Environment overrides for a non-standard installation: CONF_DIR (default /etc/sham), API_ROOT (default /opt/sham/api),
 # PSQL_CMD (default: sudo -u postgres psql), used by the tests.
 set -euo pipefail
 
-CONF_DIR=${CONF_DIR:-/etc/gsdn-pmis}
-API_ROOT=${API_ROOT:-/opt/gsdn-pmis/api}
+CONF_DIR=${CONF_DIR:-/etc/sham}
+API_ROOT=${API_ROOT:-/opt/sham/api}
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 EMAIL=${1-}; MODE=${2-}
 [[ -n $EMAIL && $EMAIL == *@* ]] || die "usage: sudo bash $0 <email> [--disable]"
 [[ -z $MODE || $MODE == --disable ]] || die "unknown option $MODE (only --disable)"
 [[ -n ${PSQL_CMD-} || $EUID -eq 0 ]] || die "Run as root: sudo bash $0 $EMAIL ${MODE}"
-[[ -r $CONF_DIR/pmis.env ]] || die "No installation found ($CONF_DIR/pmis.env is missing)."
+[[ -r $CONF_DIR/sham.env ]] || die "No installation found ($CONF_DIR/sham.env is missing)."
 
-URL=$(sed -n 's/^DATABASE_URL=//p' "$CONF_DIR/pmis.env")
+URL=$(sed -n 's/^DATABASE_URL=//p' "$CONF_DIR/sham.env")
 read -r DB_PORT DB_NAME < <(python3 -c '
 import sys, urllib.parse as u
 p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"))' <<<"$URL")
-KEY=$(sed -n 's/^TOTP_ENC_KEY=//p' "$CONF_DIR/pmis.env")
-[[ -n $KEY ]] || die "TOTP_ENC_KEY is missing in $CONF_DIR/pmis.env."
+KEY=$(sed -n 's/^TOTP_ENC_KEY=//p' "$CONF_DIR/sham.env")
+[[ -n $KEY ]] || die "TOTP_ENC_KEY is missing in $CONF_DIR/sham.env."
 
 psql_su() {
   if [[ -n ${PSQL_CMD-} ]]; then $PSQL_CMD -v ON_ERROR_STOP=1 -qAt "$@"
