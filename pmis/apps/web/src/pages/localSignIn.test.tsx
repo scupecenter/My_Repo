@@ -367,10 +367,8 @@ describe('hybrid mode list', () => {
       'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
       // contract 0.15.245 (0344): pin a saved view as a personal home card
       'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin',
-      // Contract 0.15.582 (0655): the default saved view per screen.
       // contract 0.15.582 (0655): a default saved view per screen
       'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
-      // Contract 0.15.620 (0740): personal coloured labels on records.
       // contract 0.15.620 (0740): personal coloured labels on records
       'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive',
       'POST /labels/:id/assign', 'POST /labels/:id/unassign',
@@ -388,20 +386,14 @@ describe('hybrid mode list', () => {
       'PUT /settings/mail-notification-kinds',
       // contract 0.14.3: the one-time historical-load document waiver (Q462)
       'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
-      // Contract 0.14.5 (apps/api: dashboard, site-map.service): the site map of the dashboard (OV-12, SC-10). `GET /sites?coordinates=` and the tower fields of the site use
-      // the paths above.
       // contract 0.14.5: the site map of the dashboard (OV-12)
       'GET /dashboard/site-map',
-      // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
       // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
       'GET /dashboard/activity-calendar',
-      // Contract 0.15.804: the sparklines of the dashboard (item 10).
       // contract 0.15.804: the sparklines of the dashboard (item 10)
       'GET /dashboard/sparklines',
-      // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
       // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
       'GET /dashboard/alerts-strip',
-      // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy',
       'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge',
@@ -421,8 +413,6 @@ describe('hybrid mode list', () => {
       'PUT /settings/signin-block', 'GET /settings/signin-block/public',
       // contract 0.15.595: resource capacity planning
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
-      // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
-      // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
