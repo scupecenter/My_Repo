@@ -508,6 +508,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | job_runs | KEEP | Job runs (append-only). |
+| public_forms | KEEP | The public intake form definitions (migration 4243): configuration with the hash of the link token only, written by the public_form_* definer functions. A reset leaves them as they are. |
+| public_form_submissions | LOG | The submissions of the public intake forms (4243): a journal, one row per submission, written only by the public_form_* definer functions. The reset plan lists it with the logs, so a reset leaves it as it is. |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |

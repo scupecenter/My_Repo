@@ -4,6 +4,127 @@
  */
 
 export interface paths {
+    "/public-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The public intake forms (settings administrator; link tokens are never listed, only their SHA-256 hash is stored) (0.15.4243) */
+        get: operations["listPublicForms"];
+        put?: never;
+        /**
+         * Create a public intake form (System Admin, reason, step-up, audited) (0.15.4243)
+         * @description A form needs a site; the token is made by the database (32 hex characters), returned once in this response, and only its SHA-256 hash is stored.
+         */
+        post: operations["createPublicForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-forms/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The submissions a person may review (0.15.4243)
+         * @description An admin sees all; an entry holder of the register in the form's site region sees those of that form.
+         */
+        get: operations["listPublicFormSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-forms/submissions/{submission_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject a pending submission (0.15.4243)
+         * @description Accept makes an entry-state record from the submission after the register's own data checks; reject records the note. Both need a reason and are audited.
+         */
+        post: operations["reviewPublicFormSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-forms/{form_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a public intake form (System Admin, reason, step-up, audited) (0.15.4243) */
+        put: operations["updatePublicForm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The definition of a public intake form (public, no session) (0.15.4243)
+         * @description Answers the name, the fields (labels in both languages, type, options, required) and the expiry. Never the token and never the site. While the switch of
+         *     Settings > Registers > Public forms is off, or the form is disabled, expired or unknown, the answer is the same 404. Rate limited per address (429).
+         */
+        get: operations["getPublicForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/forms/{token}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a public intake form (public, no session) (0.15.4243)
+         * @description Nothing is written to a register: the submission waits as `pending` until an entry holder or an admin accepts it. Limits (Settings): per address per hour
+         *     (429), per form per hour, pending rows per form, 20000 bytes per submission, a character cap per value. A filled hidden trap field `website` answers like a
+         *     success and stores nothing.
+         */
+        post: operations["submitPublicForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -1144,6 +1265,30 @@ export interface paths {
          * @description Same rights as create. A department is never deleted; deactivating it keeps its members' link.
          */
         patch: operations["updateDepartment"];
+        trace?: never;
+    };
+    "/settings/public-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public form switch and limits (0.15.4243)
+         * @description Every signed-in user reads them; `can_edit` is true for a System Admin only. Off by default.
+         */
+        get: operations["getPublicFormsSettings"];
+        /**
+         * Change the public form switch and limits (System Admin, reason, step-up, If-Match, audited) (0.15.4243)
+         * @description Audit action `public_forms_config_update`. Saving what is already in force is 409 `invalid_transition`.
+         */
+        put: operations["setPublicFormsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/users/{user_id}/org": {
@@ -19458,6 +19603,108 @@ export interface components {
                 is_active?: boolean;
             }[];
         };
+        PublicFormAdmin: {
+            /** Format: uuid */
+            id: string;
+            register_key: string;
+            name: string;
+            fields: string[];
+            required: string[];
+            /** Format: uuid */
+            site_id?: string | null;
+            enabled: boolean;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_submissions?: number | null;
+            pending: number;
+            total: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description 0.15.4243. What a stranger sees of a public form. */
+        PublicFormDefinition: {
+            register_key: string;
+            name: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_value_chars?: number;
+            fields: ({
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                field_type: "text" | "number" | "date" | "list" | "yes_no";
+                options?: unknown;
+                required: boolean;
+            } & {
+                [key: string]: unknown;
+            })[];
+        };
+        PublicFormInput: components["schemas"]["WithReason"] & {
+            reason?: components["schemas"]["Reason"];
+            /** @description Create only. */
+            register_key?: string;
+            name: string;
+            fields: string[];
+            required: string[];
+            /** Format: uuid */
+            site_id: string;
+            enabled?: boolean;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_submissions?: number | null;
+        };
+        PublicFormReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            status: "pending";
+        };
+        PublicFormSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            form_id: string;
+            form_name: string;
+            register_key: string;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected";
+            data: {
+                [key: string]: unknown;
+            };
+            note?: string | null;
+            /** Format: uuid */
+            record_id?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            reviewed_at?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description 0.15.4243. The setting `public_forms.config` (migration 4243). Off by default. */
+        PublicFormsSettings: {
+            enabled: boolean;
+            honeypot: boolean;
+            per_form_per_hour: number;
+            per_ip_per_hour: number;
+            max_pending: number;
+            max_value_chars: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        PublicFormsSettingsInput: components["schemas"]["WithReason"] & {
+            reason?: components["schemas"]["Reason"];
+            enabled: boolean;
+            honeypot: boolean;
+            per_form_per_hour: number;
+            per_ip_per_hour: number;
+            max_pending: number;
+            max_value_chars: number;
+        };
         StartChecklist: {
             done: number;
             total: number;
@@ -35384,6 +35631,209 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listPublicForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormAdmin"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicFormInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPublicFormSubmissions: {
+        parameters: {
+            query?: {
+                status?: "pending" | "accepted" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, at most 100. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormSubmission"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    reviewPublicFormSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "accept" | "reject";
+                    note?: string;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Reviewed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updatePublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                form_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicFormInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormDefinition"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    submitPublicForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Field code to a single value (text, number, date YYYY-MM-DD, list option, yes or no). */
+                    data: {
+                        [key: string]: unknown;
+                    };
+                    /** @description The hidden trap field. Leave empty. */
+                    website?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Received, pending review. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormReceipt"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;
@@ -37210,6 +37660,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPublicFormsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPublicFormsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicFormsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFormsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };
