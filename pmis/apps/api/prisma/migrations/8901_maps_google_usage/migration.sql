@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS maps_google_usage (
 REVOKE ALL ON maps_google_usage FROM PUBLIC;
 -- Deny by default: RLS is on and the only policy is for pmis_definer (the owner of the functions below). Every other role, pmis_app included, sees no row.
 ALTER TABLE maps_google_usage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE maps_google_usage FORCE ROW LEVEL SECURITY;  -- the table owner obeys the same policy: only the definer doors reach the rows
 DROP POLICY IF EXISTS maps_google_usage_definer ON maps_google_usage;
 CREATE POLICY maps_google_usage_definer ON maps_google_usage FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 

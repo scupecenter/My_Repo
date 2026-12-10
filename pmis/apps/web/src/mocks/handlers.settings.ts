@@ -1201,7 +1201,7 @@ export const settingsHandlers = [
   http.get(`${B}/maps/google/geocode`, ({ request }) => {
     const g = guard(); if (g) return g;
     googleMock.calls.push(new URL(request.url).pathname);
-    return HttpResponse.json({ results: [{ lat: 32.8872, lon: 13.1913, label: 'Tripoli, Libya' }] });
+    return HttpResponse.json({ results: [{ lat: 32.8872, lon: 13.1913, label: 'Tripoli' }] });
   }),
   http.get(`${B}/maps/google/reverse`, ({ request }) => {
     const g = guard(); if (g) return g;

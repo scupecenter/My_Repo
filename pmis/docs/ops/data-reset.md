@@ -298,6 +298,13 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | Table | Decision | Reason |
 |---|---|---|
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
+| ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
+| esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
+| sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
+| sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
+| releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
+| release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -365,6 +372,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
 | mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
 | mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
+| goals | KEEP | Goals (I-7, migration 4245): company configuration. |
+| goal_key_results | KEEP | Key results of the goals. |
+| goal_links | KEEP | Links of the goals. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -513,6 +523,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
 | document_record_snapshots | of kept records | Snapshot of a record's documents. |
+| record_pages | pages of kept records | A record's page (migration 4245) is kept when its record is kept. |
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |

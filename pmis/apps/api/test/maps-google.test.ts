@@ -30,7 +30,7 @@ beforeAll(async () => {
     if (!/googleapis\.com/.test(url)) return real(u, init);
     calls.push({ url, init });
     const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
-    if (url.includes('/geocode/json')) return json({ results: [{ formatted_address: 'Tripoli, Libya', place_id: 'ChIJabcdefghij', geometry: { location: { lat: 32.88, lng: 13.19 } }, secret: 'x' }] });
+    if (url.includes('/geocode/json')) return json({ results: [{ formatted_address: 'Tripoli', place_id: 'ChIJabcdefghij', geometry: { location: { lat: 32.88, lng: 13.19 } }, secret: 'x' }] });
     if (url.includes('places:autocomplete')) return json({ suggestions: [{ placePrediction: { placeId: 'ChIJabcdefghij', text: { text: 'Tripoli Tower' } } }] });
     if (url.includes('/v1/places/')) return json({ id: 'ChIJabcdefghij', displayName: { text: 'Tripoli Tower' }, formattedAddress: 'Tripoli', location: { latitude: 32.9, longitude: 13.2 } });
     if (url.includes('computeRoutes')) return json({ routes: [{ distanceMeters: 12000, duration: '900s', polyline: { encodedPolyline: '_p~iF~ps|U_ulLnnqC' } }] });
@@ -75,7 +75,7 @@ describe('Google Maps provider', () => {
     calls.length = 0;
     const g = await plain.api.call('get', `/maps/google/geocode?q=Tripoli tower`);
     expect(g.status).toBe(200);
-    expect(g.body.results).toEqual([{ lat: 32.88, lon: 13.19, label: 'Tripoli, Libya', place_id: 'ChIJabcdefghij' }]);
+    expect(g.body.results).toEqual([{ lat: 32.88, lon: 13.19, label: 'Tripoli', place_id: 'ChIJabcdefghij' }]);
     expect(calls[0]!.url).toContain('https://maps.googleapis.com/maps/api/geocode/json');
     expect(calls[0]!.url).toContain('region=ly');
     const r = await plain.api.call('get', `/maps/google/reverse?lat=32.88&lon=13.19`);
