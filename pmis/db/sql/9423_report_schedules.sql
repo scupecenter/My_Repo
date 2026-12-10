@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS report_schedules (
 CREATE INDEX IF NOT EXISTS report_schedules_by_owner ON report_schedules (owner_id) WHERE removed_at IS NULL;
 COMMENT ON TABLE report_schedules IS 'Report Center schedules (contract 0.15.602): a report sent to system users on a cadence by the unattended job. Door table; hidden, never deleted.';
 ALTER TABLE report_schedules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_schedules FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_schedules' AND policyname = 'report_schedules_door') THEN
     CREATE POLICY report_schedules_door ON report_schedules FOR ALL TO pmis_definer USING (true) WITH CHECK (true);

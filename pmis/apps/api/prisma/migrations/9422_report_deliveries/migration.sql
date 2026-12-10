@@ -36,6 +36,8 @@ COMMENT ON TABLE report_deliveries IS 'Report Center deliveries (contract 0.15.6
 COMMENT ON TABLE report_delivery_recipients IS 'Report Center delivery log (contract 0.15.601): one row per recipient with the outcome of its mail. Door table.';
 ALTER TABLE report_deliveries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_delivery_recipients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_deliveries FORCE ROW LEVEL SECURITY;
+ALTER TABLE report_delivery_recipients FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_deliveries' AND policyname = 'report_deliveries_door') THEN
     CREATE POLICY report_deliveries_door ON report_deliveries FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
