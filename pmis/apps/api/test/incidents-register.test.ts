@@ -38,7 +38,8 @@ describe('incidents register', () => {
 
   it('seeds no matrix holder and no permission grant (assignment stays with the matrix)', async () => {
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'incidents' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    // 4148: the default global L1 and L3 cells exist (no assignee is named by the migration); the owner names holders in Settings
+    expect(holders.rows[0].n).toBe(2);
   });
 
   it('runs entry to approval and keeps the required fields and the actual-date rule', async () => {

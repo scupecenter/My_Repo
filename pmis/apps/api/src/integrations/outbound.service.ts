@@ -14,6 +14,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
+import { gated } from "../jobs/job-gate";
 import { AdapterRegistry, ChannelKey, createAdapters, recipientOk, renderMessage } from "./channels";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
@@ -289,7 +290,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, "outbound_send", () => this.processQueue()), EVERY_MS);
     this.timer.unref();
   }
 
