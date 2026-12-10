@@ -24,6 +24,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS inbound_files_dup_uq ON inbound_files (request
 CREATE INDEX IF NOT EXISTS inbound_files_source_idx ON inbound_files (source_id, created_at DESC);
 REVOKE ALL ON inbound_files FROM PUBLIC;
 
+-- Row security forced, one definer-only policy (the standard of 9178): only the door-owner roles reach the rows; pmis_app sees and writes none.
+ALTER TABLE inbound_files ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inbound_files FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON inbound_files;
+CREATE POLICY rls_definer ON inbound_files TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true);
+
 
 -- Audit on #2142: inbound_store_file and inbound_files_purge are SECURITY DEFINER writers granted to the application role (the receiver is
 -- public and the purge runs from the retry timer), and the HMAC/key proof lived only in the Node layer. SQL running as the application role could
