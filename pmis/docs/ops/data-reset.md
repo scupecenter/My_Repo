@@ -420,6 +420,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | doc_number_issues | KEEP | Every number issued, also of deleted forms: kept so a number is never reused. |
 | warehouse_items | KEEP | Warehouse item master. |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
+| warehouse_item_bins | KEEP | Bin or shelf per item per store (1491), read-only pick list aid. Configuration, seeded empty. |
+| wh_stores | KEEP | Warehouse stores per site (1540). Configuration, seeded empty. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
@@ -553,6 +555,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_site_qty | Stock per site. |
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
+| wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| order_lines | Procurement order lines (1630). |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

@@ -387,3 +387,5 @@ BEGIN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movement_lots FROM pmis_app;
   END IF;
 END $$;
+
+GRANT SELECT, DELETE ON public.wh_movement_lots TO pmis_reset_owner;
