@@ -17,7 +17,9 @@
     "test:perf": "vitest run test/dashboard-perf.test.ts",
     "test:load": "LOAD_TEST=1 vitest run test/load-test.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "eslint src test --max-warnings 0"
+    "lint": "eslint src test --max-warnings 0",
+    "check:definer-grants": "node ../../tools/checks/check-definer-callee-grants.mjs",
+    "test:definer-grants": "node --test ../../tools/checks/check-definer-callee-grants.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1161.0",

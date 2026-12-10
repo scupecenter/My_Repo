@@ -1,0 +1,16 @@
+# Pinned write grants on public.audit_log (clean build with 9498+9507, verified 2026-12-09). A new writer fails
+# check-definer-callee-grants.mjs; remove a line when the grant is revoked. postgres is the bootstrap superuser;
+# sham_/pmis_definer INSERT is load-bearing for ~101 legacy doors that write audit_log inline (master list F13);
+# the identity owners write through idm_audit/log_audit_write; the reset owners record the data-reset audit trail.
+postgres:INSERT
+postgres:UPDATE
+postgres:DELETE
+postgres:TRUNCATE
+sham_definer:INSERT
+sham_identity_owner:INSERT
+sham_reset_owner:INSERT
+sham_reset_owner:UPDATE
+pmis_definer:INSERT
+pmis_identity_owner:INSERT
+pmis_reset_owner:INSERT
+pmis_reset_owner:UPDATE

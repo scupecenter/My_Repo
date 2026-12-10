@@ -178,3 +178,22 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+-- 9519: the reset roles fire the INVOKER guard triggers on list_values and workflow_definitions, so they hold EXECUTE on the helpers those guards call (reset roles only; not sham_app, not pmis_app, not PUBLIC).
+DO $$
+DECLARE
+  fn regprocedure;
+  r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN CONTINUE; END IF;
+    FOR fn IN
+      SELECT x FROM unnest(ARRAY[
+        to_regprocedure('public.wf_err(text,jsonb)'),
+        to_regprocedure('public.reg_err_item(text,text,text)'),
+        to_regprocedure('public.wf_version_delete_open(uuid)')]) AS x
+      WHERE x IS NOT NULL
+    LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', fn, r);
+    END LOOP;
+  END LOOP;
+END $$;
