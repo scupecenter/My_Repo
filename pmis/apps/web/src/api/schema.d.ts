@@ -1499,8 +1499,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Comms search over the messages of my threads
-         * @description 0.15.8056. Row-level security keeps the result inside the caller's threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.
+         * Chat search over the messages of my threads (door-backed)
+         * @description 0.15.8068. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.
          */
         get: operations["searchMessages"];
         put?: never;
@@ -24842,16 +24842,25 @@ export interface components {
             status: "available" | "busy" | "away" | "dnd";
             message: string | null;
         };
+        /** @description 0.15.8068. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass. */
         MessageSearchHit: {
             /** Format: uuid */
             message_id: string;
             /** Format: uuid */
             thread_id: string;
-            subject: string;
-            snippet: string;
+            thread_subject: string | null;
+            author: components["schemas"]["UserRef"];
             /** Format: date-time */
             created_at: string;
-            author: components["schemas"]["UserRef"];
+            body: string;
+            ranges: [
+                number,
+                number
+            ][];
+            fuzzy: boolean;
+            has_attachment: boolean;
+            has_link: boolean;
+            has_voice: boolean;
         };
         MessageThread: {
             /** Format: uuid */
@@ -36340,7 +36349,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.8067. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
+        /** @description 0.15.8068. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass. */
         MessageSearchPage: {
             hits: components["schemas"]["MessageSearchHit"][];
             next_cursor: string | null;
@@ -71666,6 +71675,13 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                thread_id?: string;
+                from_user_id?: string;
+                date_from?: string;
+                date_to?: string;
+                has?: "attachment" | "link" | "voice";
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -71673,18 +71689,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Hits. */
+            /** @description A page of hits. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        items: components["schemas"]["MessageSearchHit"][];
-                    };
+                    "application/json": components["schemas"]["MessageSearchPage"];
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     setChannelsFeaturesSettings: {
