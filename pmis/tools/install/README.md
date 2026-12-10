@@ -7,8 +7,6 @@ runs the installer again with every answer taken from the last run. Answers are 
     sudo bash pmis/tools/install/install-ubuntu.sh   # first time, or to change an answer
     sudo bash pmis/tools/install/update.sh           # later updates, no questions
 
-Docker instead of this installer: `infra/docker/README.md`. It reuses `lib-migrate.sh` (migrations), `lib-csp.sh` (security policy header) and the nginx template.
-
 ## HTTPS certificate (step 2 of 6)
 
 The first question of the certificate step is the menu. Options 0 to 3 keep their numbers.
@@ -93,14 +91,6 @@ update) and the renewal hook (created, idempotent, foreign hooks left alone). It
 
     bash pmis/tools/install/test-le-existing.sh
 
-## Config templates
-
-The files the installers write (nginx site, systemd units for the API, MinIO, file backup and database jobs, pgBackRest config) live in
-`pmis/infra/templates/*.tpl`. A placeholder is written `@@NAME@@`; `lib-render.sh` (`render_template TEMPLATE DEST NAME=value ...`) fills them,
-fails if a value is missing or a name is unknown, and replaces the destination only after the whole file rendered. Values are never
-shell-expanded. `test-templates.sh` renders every template with sample values.
-
-    bash pmis/tools/install/test-templates.sh
 ## Update safety: copy, rollback, restore drill
 
 When the database already exists, the installer (and so `update.sh`) first runs `pre-update-backup.sh`: a `pg_dump` in `/var/backups/sham/pre-update`
