@@ -42,6 +42,7 @@ import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge,
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
 import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
+import { DuplicateDialog } from './DuplicateDialog';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
@@ -293,6 +294,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     clearDuplicateSource();
     if (r.region_id) void api.post(`/registers/${key}/records/${r.id}/comments`, { body: t('registers.dup_note', { code: copyOf.site_code ?? copyOf.id.slice(0, 8) }) }).catch(() => undefined);
   };
+  // R3-9: the Duplicate button opens the options dialog; "Edit before saving" in it is this older flow.
+  const [dupOpen, setDupOpen] = useState(false);
   const duplicate = () => { if (!record) return; setDuplicateSource(key, record); nav(`/registers/${key}?record=new`); };
   const fail = (e: unknown) => { setServer(serverFieldIssues(e)); const m = reservedMessage(t, e) ?? registerErrorMessage(t, e); if (m) toast(m, 'err'); };
   const name = (i18n.language === 'ar' && def.name_ar) || def.name_en;
@@ -587,7 +590,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          {record && <button className="btn" data-testid="reg-duplicate" title={t('registers.duplicate_hint')} disabled={busy} onClick={duplicate}><Copy size={16} />{t('registers.duplicate')}</button>}
+          {record && <button className="btn" data-testid="reg-duplicate" title={t('registers.duplicate_hint')} disabled={busy} onClick={() => setDupOpen(true)}><Copy size={16} />{t('registers.duplicate')}</button>}
+          {record && dupOpen && <DuplicateDialog registerKey={key} recordId={record.id} siteScoped={!!def.site_scoped} onClose={() => setDupOpen(false)} onEditFirst={duplicate} />}
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
           {record && act('void') && <button className="btn" data-testid="reg-void" disabled={busy} onClick={() => setVoiding(true)}><Ban size={16} />{t('registers.void')}</button>}

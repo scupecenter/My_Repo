@@ -782,6 +782,8 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+const RD = { max_copies: 10, version: 1, updated_at: null as string | null };
+const recDupView = () => ({ max_copies: RD.max_copies, updated_at: RD.updated_at, updated_by: null, version: RD.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -900,6 +902,20 @@ export const settingsHandlers = [
     const me = uid(viewer()?.employee_id ?? '9999');
     if (!BI().owner_ids.includes(me)) return problem(403, 'action_forbidden', 'This account is not an owner of the BI feed.');
     return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap });
+  }),
+  http.get(`${B}/settings/record-duplicate`, () => { const g = guard(); if (g) return g; return HttpResponse.json(recDupView(), tag(RD.version)); }),
+  http.put(`${B}/settings/record-duplicate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RD.version); if (p) return p;
+    const b = await body<{ max_copies?: number; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!Number.isInteger(b.max_copies) || (b.max_copies as number) < 1 || (b.max_copies as number) > 50) errs.push({ path: '/max_copies', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (RD.max_copies === b.max_copies) return problem(409, 'invalid_transition', 'This value is already set.');
+    Object.assign(RD, { max_copies: b.max_copies as number, version: RD.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(recDupView(), tag(RD.version));
   }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),

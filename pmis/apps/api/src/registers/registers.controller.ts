@@ -42,6 +42,13 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
+  /** R3-9: Duplicate a record with options (copies, files, links, another site). */
+  @Post(':key/records/:id/duplicate')
+  @HttpCode(201)
+  duplicate(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.registers.duplicate(auth, key, id, body);
+  }
+
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));

@@ -137,6 +137,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
   ['post', '/registers/:key/records'],
+  ['post', '/registers/:key/records/:id/duplicate'],
   ['get', '/registers/:key/records/:id'],
   ['patch', '/registers/:key/records/:id'],
   ['post', '/registers/:key/records/:id/submit'],
@@ -572,6 +573,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/imports'],
   ['get', '/settings/duplicate-rows'],
   ['put', '/settings/duplicate-rows'],
+  ['get', '/settings/record-duplicate'],
+  ['put', '/settings/record-duplicate'],
   // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).
   ['get', '/settings/imports/upload-policy'],
   ['put', '/settings/imports/upload-policy'],

@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { DuplicateDialog } from "@/components/DuplicateDialog";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -518,10 +519,17 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
   };
+  // R3-9: Duplicate opens the options dialog; "Edit before saving" there is the older flow (the new-record form, filled from the record, nothing saved yet).
+  const [dupId, setDupId] = useState<string | null>(null);
   const startCopy = (id: string) => {
+    if (!real.find((x) => x.id === id)) return;
+    setDupId(id);
+  };
+  const editCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
     if (!src) return;
     setDuplicateSource(key, src);
+    setDupId(null);
     setRecord("new");
   };
   useEffect(() => {
@@ -1623,6 +1631,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {t("registers.more")}
         </button>
       )}
+      {dupId && <DuplicateDialog registerKey={key} recordId={dupId} siteScoped={!!def.site_scoped} onClose={() => setDupId(null)} onEditFirst={() => editCopy(dupId)} />}
       <RegisterDrawer
         def={def}
         recordId={recordId}
