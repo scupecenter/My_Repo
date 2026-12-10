@@ -196,6 +196,10 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.assignment_rules_json(), public.assignment_rule_save(uuid, integer, jsonb) TO pmis_app;
     REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.assignment_rules FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      REVOKE ALL ON FUNCTION public.assign_rule_pick_task(uuid, text), public.assign_rule_pick_record(uuid, text) FROM sham_app;
+      REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.assignment_rules FROM sham_app;
+    END IF;
     GRANT SELECT ON public.assignment_rules TO pmis_app;
   END IF;
 END $$;

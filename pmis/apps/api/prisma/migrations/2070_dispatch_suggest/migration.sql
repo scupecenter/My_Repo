@@ -195,5 +195,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.dispatch_skills_state(), public.admin_set_dispatch_skills(jsonb,text,integer),
       public.assign_suggest_task(uuid,text), public.assign_suggest_record(uuid,text) TO pmis_app;
     REVOKE ALL ON FUNCTION public.dispatch_skills_cfg(), public.dispatch_task_skill(uuid) FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      REVOKE ALL ON FUNCTION public.dispatch_skills_cfg(), public.dispatch_task_skill(uuid) FROM sham_app;
+    END IF;
   END IF;
 END $$;
