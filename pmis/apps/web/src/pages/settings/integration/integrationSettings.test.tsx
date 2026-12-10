@@ -2,7 +2,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { api } from '@/api/client';
+import { http, HttpResponse } from 'msw';
+import { API_BASE, api } from '@/api/client';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from '../Settings';
 
@@ -46,6 +48,14 @@ describe('Integration settings', () => {
     await u.type(screen.getByTestId('policies-reason'), 'The HR ERP is slow');
     await u.click(screen.getByTestId('policies-save'));
     await waitFor(async () => expect((await api.get<{ dlq: {cap: number} }>('/integration/links/lnk-2/policies')).dlq.cap).toBe(5));
+  });
+
+  it('link policies: an absent read version does not expose a writable editor', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/integration/links/lnk-1/policies`, () => HttpResponse.json({ id: 'lnk-1', schedule: null, mask_list: [] })));
+    page('/admin/settings/integration/links?link=lnk-1');
+    await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByTestId('policies-save')).toBeNull();
   });
 
   it('templates: the shipped template lists; a new local template saves with a reason', async () => {

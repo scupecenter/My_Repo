@@ -93,7 +93,7 @@ export interface ReconRow {
   link_id: string;
   link_label: string;
   register_key: string;
-  record_id: string;
+  record_id: string | null;
   field: string;
   incoming: string | null;
   current: string | null;
@@ -249,7 +249,7 @@ export const useReconciliation = (q: { link?: string; cursor?: string }) =>
       const labels = new Map(links.map((l) => [l.id, l.label]));
       const items = raw.items.map((r): ReconRow => ({
         id: String(r.id), link_id: String(r.link_id), link_label: labels.get(String(r.link_id)) ?? '-', register_key: String(r.register_key),
-        record_id: String(r.record_id), field: String(r.field_code), incoming: str(r.incoming), current: str(r.current), state: String(r.state),
+        record_id: str(r.record_id), field: String(r.field_code), incoming: str(r.incoming), current: str(r.current), state: String(r.state),
         resolution: str(r.resolution), created_at: String(r.created_at),
       }));
       return { items, page: { limit: items.length, next_cursor: raw.next_cursor } };
@@ -475,7 +475,11 @@ export type LinkPolicies = Record<string, unknown> & { id: string; version: numb
 export const useLinkPolicies = (id: string | null) =>
   useQuery({
     queryKey: ['integration', 'link-policies', id], enabled: !!id,
-    queryFn: async () => { const p = await api.get<J>(`/integration/links/${id}/policies`); return { ...p, id: String(p.id ?? id), version: num(p.version ?? p.rev ?? p.row_version, 1) } as LinkPolicies; },
+    queryFn: async () => {
+      const p = await api.get<J>(`/integration/links/${id}/policies`);
+      if (p.id !== id || typeof p.version !== 'number' || !Number.isInteger(p.version) || p.version < 1) throw new Error('No current link policy version.');
+      return { ...p, id, version: p.version } as LinkPolicies;
+    },
   });
 
 export const useSaveLinkPolicies = () => {

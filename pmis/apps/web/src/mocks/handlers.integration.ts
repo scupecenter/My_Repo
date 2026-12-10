@@ -131,7 +131,7 @@ export const integrationHandlers = [
     db.globals = { ...db.globals, ...rest, version: db.globals.version + 1 };
     return HttpResponse.json({ ...db.globals });
   }),
-  http.get(`${B}/integration/links/:id/policies`, () => guard() ?? HttpResponse.json({ ...db.policies })),
+  http.get(`${B}/integration/links/:id/policies`, ({ params }) => guard() ?? HttpResponse.json({ ...db.policies, id: params.id })),
   http.put(`${B}/integration/links/:id/policies`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as Record<string, unknown> & { version?: number };

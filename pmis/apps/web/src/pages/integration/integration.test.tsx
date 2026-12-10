@@ -95,13 +95,13 @@ describe('Integration ops screens', () => {
       const received = q.get('cursor');
       requests.push({ cursor: received, limit: q.get('limit') });
       if (received === null) return HttpResponse.json({ items: [{ ...row, id: 'first' }], next_cursor: cursor });
-      if (received === cursor) return HttpResponse.json({ items: [{ ...row, id: 'second' }], next_cursor: null });
+      if (received === cursor) return HttpResponse.json({ items: [{ ...row, id: 'second', record_id: null }], next_cursor: null });
       return HttpResponse.json({}, { status: 422 });
     }));
     page('/integration/reconciliation');
     await screen.findByTestId('recon-first');
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    await screen.findByTestId('recon-second');
+    expect((await screen.findByTestId('recon-second')).querySelectorAll('td')[3]).toHaveTextContent(/^[-]$/);
     expect(requests).toEqual([{ cursor: null, limit: null }, { cursor, limit: null }]);
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));

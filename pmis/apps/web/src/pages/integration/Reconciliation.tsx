@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtTs, LinkFilter, ReasonDialog } from './shared';
 
-/** Reconciliation (34): counts and checksums per register per period, the mismatch list, run now and export. */
+/** Paged reconciliation mismatches and the run-now override. */
 export function IntegrationReconciliation() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -34,7 +34,7 @@ export function IntegrationReconciliation() {
             {recon.data.items.map((r) => (
               <tr key={r.id} data-testid={`recon-${r.id}`}>
                 <td>{fmtTs(r.created_at)}</td><td>{r.link_label}</td><td>{t(`register.${r.register_key}`, r.register_key)}</td>
-                <td className="font-mono text-xs" title={r.record_id}>{r.record_id.slice(0, 8)}</td><td>{r.field}</td><td>{r.incoming ?? '-'}</td><td>{r.current ?? '-'}</td>
+                <td className="font-mono text-xs" title={r.record_id ?? undefined}>{r.record_id?.slice(0, 8) ?? '-'}</td><td>{r.field}</td><td>{r.incoming ?? '-'}</td><td>{r.current ?? '-'}</td>
                 <td>{r.resolution ? t(`integration.res_${r.resolution}`, r.resolution) : t(`integration.state_${r.state}`, r.state)}</td>
               </tr>
             ))}
