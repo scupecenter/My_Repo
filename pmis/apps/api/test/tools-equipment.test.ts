@@ -76,7 +76,7 @@ describe('tools and equipment register', () => {
     expect(out.body.data).toMatchObject({ equipment_status: 'InUse', custodian: t.entry.user.id });
     const sub = await t.entry.api.call('post', `${recPath(t.key, nv.body.id)}/submit`, {}, { 'If-Match': `"${out.body.version}"` });
     expect(sub.status, JSON.stringify(sub.body)).toBe(200);
-    expect(sub.body.state).toBe('in_review');
+    expect(sub.body.state).toBe('in_approval'); // 2 levels (L1 entry, L2 approver): a submit goes straight to the approver
     const versions = await t.entry.api.call('get', `${recPath(t.key, rec.id)}/versions`);
     expect(versions.body.items[0].id).toBe(nv.body.id);
     // check-in: custodian null clears the key
