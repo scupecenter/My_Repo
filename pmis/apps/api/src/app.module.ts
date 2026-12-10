@@ -54,6 +54,8 @@ import { PresenceController } from './presence/presence.controller';
 import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
+import { WhiteboardsController } from './whiteboards/whiteboards.controller';
+import { WhiteboardsService } from './whiteboards/whiteboards.service';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
 import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
 import { WikiService } from './wiki/wiki.service';
@@ -459,6 +461,7 @@ GuestAccessController,
       RecordTemplatesController, // 0.15.621 (personal record templates)
       WikiController, // 0.15.4250 (FT-08 wiki)
       WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
+      WhiteboardsController, // 0.15.8075 (FT-37 whiteboard)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -544,6 +547,7 @@ GuestAccessService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
+      WhiteboardsService, // 0.15.8075
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)

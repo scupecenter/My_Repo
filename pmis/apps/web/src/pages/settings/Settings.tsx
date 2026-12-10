@@ -10,6 +10,7 @@ import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
+import { WhiteboardSettings } from './WhiteboardSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -155,7 +156,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }] },
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'whiteboard' }, { key: 'marketplace-approvals', adminOnly: true }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
@@ -351,6 +352,7 @@ export function SettingsRoutes() {
           <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="map" element={<MapSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
+          <Route path="whiteboard" element={<WhiteboardSettings />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
