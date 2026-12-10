@@ -35,8 +35,8 @@ beforeAll(async () => {
   );
   // region-scoped records: region 1 (10, 20), region 2 (40, 80)
   await db.query(
-    `INSERT INTO register_records (entity_id, register_key, is_global, region_id, state, levels_required, data, created_at, updated_at)
-     SELECT gen_random_uuid(), $1, false, reg, 'entry', 3, jsonb_build_object('title', $2::text || '-r' || reg || '-' || g, $3::text, val, $4::text, 'x'), now(), now()
+    `INSERT INTO register_records (entity_id, register_key, is_global, region_id, site_id, state, levels_required, data, created_at, updated_at)
+     SELECT gen_random_uuid(), $1, false, reg, gen_random_uuid(), 'entry', 3, jsonb_build_object('title', $2::text || '-r' || reg || '-' || g, $3::text, val, $4::text, 'x'), now(), now()
      FROM (SELECT 1 AS reg, 10 AS val, 1 AS g UNION ALL SELECT 1, 20, 2 UNION ALL SELECT 2, 40, 1 UNION ALL SELECT 2, 80, 2) x`,
     [KEY, TAG, NUM, TEXT],
   );
