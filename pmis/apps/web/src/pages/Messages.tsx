@@ -8,8 +8,7 @@ import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras,
-} from '@/api/msg';
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, usePresenceFeatures } from '@/api/msg';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
 import { usePicker } from '@/api/admin';
@@ -17,6 +16,7 @@ import type { MessageItem, MessageLink, MessageLinkInput, MessageSearchHit, Mess
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
+import { PresenceDot } from '@/components/PresenceDot';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
@@ -300,6 +300,7 @@ function ComposerExtras({ extras, setExtras, testid, features }: {
 function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: boolean; pinsOn: boolean }) {
   const { t, i18n } = useTranslation();
   const pinThread = usePinThread();
+  const presOn = usePresenceFeatures().data?.enabled === true; // 8072: the dot on the direct partner
   return (
     <li className="flex items-stretch border-b border-line">
       <Link to={`/connect/chat/${th.id}`} data-testid={`thread-${th.id}`} aria-current={active ? 'true' : undefined} data-unread={th.unread ? 'true' : 'false'}
@@ -313,7 +314,7 @@ function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: b
         <div className="mt-0.5 flex items-center gap-1 text-sm text-mute">
           {th.kind === 'channel'
             ? <span className="flex min-w-0 items-center gap-1" data-testid={`thread-kind-${th.id}`}><Hash size={12} aria-hidden /><span className="truncate">{t('channels.members_count', { count: th.member_count ?? 0 })}</span>{th.archived && <span className="shrink-0 rounded bg-waitBg px-1 text-xs text-waitInk" data-testid={`thread-archived-${th.id}`}>{t('channels.archived')}</span>}</span>
-            : <><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></>}
+            : <><PresenceDot show={presOn} presence={th.other.presence} /><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></>}
         </div>
         {th.last_deleted
           ? <p className="mt-0.5 truncate text-sm italic text-mute" data-testid={`thread-deleted-${th.id}`}>{t('messages.deleted')}</p>
@@ -677,6 +678,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const me = useMe(true);
   const nav = useNavigate();
   const listThreads = useMessageThreads(false);
+  const presOn = usePresenceFeatures().data?.enabled === true; // 8072: dots on the participants strip
   const contacts = useMessageContacts();
   const q = useThread(id);
   const read = useMarkRead();
@@ -778,7 +780,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
             </button>
           )}
         </div>
-        <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
+        <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id} className="inline-flex items-center gap-1">{i > 0 && <span className="me-1">·</span>}<PresenceDot show={presOn} presence={p.presence} /><PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
       {panel && pinsFx.data?.enabled === true && (
         <aside className="card space-y-2 border-accent p-3" data-testid="pins-panel" aria-label={t('pins.panel')}>

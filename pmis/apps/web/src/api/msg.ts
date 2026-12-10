@@ -2,8 +2,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
+import { useEffect, useRef } from 'react';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -392,6 +393,55 @@ export function useSetConnectChannelThreadsSettings() {
     mutationFn: ({ version, reason, value }) => api.put('/settings/connect-channel-threads', { version, body: { reason, value } }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-channel-threads-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-channel-threads-features'] }); },
   });
+}
+
+/** The presence switch, the thresholds and the visibility defaults (8072): every dot, the menu and the heartbeat gate on it. */
+export const usePresenceFeatures = (enabled = true) => useQuery({ queryKey: ['connect-presence-features'], enabled, queryFn: () => api.get<ConnectPresence>('/messages/presence/features'), staleTime: 30_000 });
+
+/** Settings > Connect > Presence (8072). */
+export const useConnectPresenceSettings = (enabled = true) => useQuery({ queryKey: ['connect-presence-settings'], enabled, queryFn: () => api.get<ConnectPresenceState>('/settings/connect-presence'), staleTime: 30_000 });
+
+export function useSetConnectPresenceSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectPresenceState, ApiError, { version: number; reason: string; value: ConnectPresence }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-presence', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-presence-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-presence-features'] }); },
+  });
+}
+
+/** 8072: my own row (status, note, clear-after) through the 2120 door; the menu reads and writes it. */
+export const useMyPresence = (meId: string | undefined, on: boolean) => useQuery({
+  queryKey: ['my-presence', meId], enabled: on && !!meId, staleTime: 30_000,
+  queryFn: () => api.get<Record<string, PresenceRef>>('/meetings/presence', { query: { users: meId! } }),
+});
+
+export function useSetMyPresence() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { status: string; message?: string | null; until?: string | null }>({
+    mutationFn: (body) => api.put('/me/presence', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['my-presence'] }); void qc.invalidateQueries({ queryKey: ['threads'] }); },
+  });
+}
+
+/**
+ * 8072: the heartbeat. While the door is on and the tab is visible, a user gesture or ~30s of visibility marks me active
+ * (POST /me/presence/touch; the door no-ops while off and a held Busy/DND survives). Gestures are throttled to one touch a minute.
+ */
+export function usePresenceHeartbeat() {
+  const f = usePresenceFeatures();
+  const on = f.data?.enabled === true;
+  const last = useRef(0);
+  useEffect(() => {
+    if (!on) return;
+    const beat = () => { void api.post('/me/presence/touch').catch(() => undefined); };
+    const gesture = () => { const n = Date.now(); if (n - last.current < 60_000) return; last.current = n; beat(); };
+    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') beat(); }, 30_000);
+    const opts: AddEventListenerOptions = { passive: true };
+    window.addEventListener('pointerdown', gesture, opts);
+    window.addEventListener('keydown', gesture, opts);
+    beat();
+    return () => { window.clearInterval(tick); window.removeEventListener('pointerdown', gesture); window.removeEventListener('keydown', gesture); };
+  }, [on]);
 }
 
 /** Settings > Connect > Search (8068). */

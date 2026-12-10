@@ -24,9 +24,15 @@ function meId(): string {
   return u ? uref(u).id : uid(v.employee_id ?? '9999');
 }
 /** UserRef of an id; works for registry people and for local accounts. */
-function refOf(id: string) {
+/** UserRef without the 8072 attachment: the *FeaturesState builders use it so refOf -> presenceOfUser -> featuresState -> refOf cannot cycle. */
+function refBare(id: string) {
   const u = A().users.find((x) => uref(x).id === id);
   return u ? uref(u) : { id, display_name: '?', employee_id: null };
+}
+function refOf(id: string) {
+  const base = refBare(id);
+  const pr = presenceOfUser(id); // 8072: presence rides the user refs of the messaging payloads while the door is on
+  return pr ? { ...base, presence: pr } : base;
 }
 const isActive = (id: string) => A().users.some((x) => uref(x).id === id && x.status === 'active');
 const activeIds = () => A().users.filter((x) => x.status === 'active').map((x) => uref(x).id);
@@ -55,6 +61,24 @@ const isChannelPinner = (t: MockThreadRow, me: string) => t.kind !== 'channel' |
 const cthFeaturesDefault = { enabled: false, follow_on_reply: true, follow_on_start: true, follow_on_mention: true, show_reply_marks_in_flow: true, max_thread_panel_messages: 200 };
 const cthFeaturesState = () => ({ ...cthFeaturesDefault, ...(O().channelThreadsFeatures ?? {}), version: O().channelThreadsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelThreadsFeaturesUpdated?.at ?? null, updated_by: O().channelThreadsFeaturesUpdated?.by ? refOf(O().channelThreadsFeaturesUpdated!.by) : null });
 const cthOn = () => cthFeaturesState().enabled === true;
+/** 8072 default: presence is OFF until a System Admin turns it on; while off nothing is collected and no payload carries it. */
+const presenceFeaturesDefault = { enabled: false, away_after_minutes: 10, offline_grace_seconds: 60, default_visibility: 'organization' as 'everyone' | 'organization' | 'nobody', show_last_seen: false };
+const presenceFeaturesState = () => ({ ...presenceFeaturesDefault, ...(O().presenceFeatures ?? {}), version: O().presenceFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().presenceFeaturesUpdated?.at ?? null, updated_by: O().presenceFeaturesUpdated ? refBare(O().presenceFeaturesUpdated!.by) : null });
+const presOn = () => presenceFeaturesState().enabled === true;
+/** 8072: the snapshot a caller sees of a user, or null (door off, or the user hides with `nobody` - reads as absence, never as hidden). */
+const presenceOfUser = (id: string) => {
+  if (!presOn() || (O().presenceVisibility[id] ?? presenceFeaturesState().default_visibility) === 'nobody') return null;
+  const p = O().presence[id];
+  const expired = p?.until && new Date(p.until).getTime() <= Date.now();
+  const held = p && !expired && (p.status === 'busy' || p.status === 'dnd');
+  const lastActive = p?.last_active ?? null;
+  const away = !lastActive || Date.now() - new Date(lastActive).getTime() > Math.max(presenceFeaturesState().away_after_minutes * 60_000, presenceFeaturesState().offline_grace_seconds * 1000);
+  return {
+    status: held ? p.status : away ? 'away' : 'available',
+    message: held ? p.message : null,
+    ...(presenceFeaturesState().show_last_seen ? { last_active_at: lastActive } : {}),
+  };
+};
 const followAdd = (me: string, tid: string) => { O().threadFollows[me] = [...new Set([...(O().threadFollows[me] ?? []), tid])]; };
 /** The flow mark of a channel message that has a thread (8071), or null. */
 const cthMarkOf = (t: MockThreadRow, x: MockMsg) => {
@@ -559,21 +583,48 @@ export const orgHandlers = [
   http.get(`${B}/meetings/presence`, ({ request }) => {
     const g = guard(); if (g) return g;
     const ids = (new URL(request.url).searchParams.get('users') ?? '').split(',').filter(Boolean).slice(0, 200);
-    const out: Record<string, { status: string; message: string | null }> = {};
-    for (const id of ids) {
-      const p = O().presence[id];
-      const expired = p?.until && new Date(p.until).getTime() <= Date.now();
-      out[id] = { status: p && !expired ? p.status : 'available', message: p && !expired ? p.message : null };
-    }
+    const out: Record<string, unknown> = {};
+    for (const id of ids) { const pr = presenceOfUser(id); if (pr) out[id] = pr; }
     return HttpResponse.json(out);
   }),
   http.put(`${B}/me/presence`, async ({ request }) => {
     const g = guard(); if (g) return g;
+    if (!presOn()) return problem(403, 'forbidden', 'Presence is off'); // 8072: the master door
     const b = (await request.json()) as { status?: string; message?: string | null; until?: string | null };
     if (!b.status || !['available', 'busy', 'away', 'dnd'].includes(b.status)) return bad('/status', 'invalid');
     if (b.message != null && b.message.length > 140) return bad('/message', 'too_long');
-    O().presence[meId()] = { status: b.status, message: b.message ?? null, until: b.until ?? null }; save();
+    if (b.until && new Date(b.until).getTime() <= Date.now()) return bad('/until', 'in_the_past');
+    O().presence[meId()] = { status: b.status, message: b.message ?? null, until: b.until ?? null, last_active: now() }; save();
     return new HttpResponse(null, { status: 204 });
+  }),
+  // 8072: the heartbeat; a no-op that writes no row while the door is off.
+  http.post(`${B}/me/presence/touch`, () => {
+    const g = guard(); if (g) return g;
+    if (!presOn()) return new HttpResponse(null, { status: 204 });
+    const me = meId();
+    O().presence[me] = { status: O().presence[me]?.status ?? 'available', message: O().presence[me]?.message ?? null, until: O().presence[me]?.until ?? null, last_active: now() }; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/messages/presence/features`, () => {
+    const g = guard(); if (g) return g;
+    const { enabled, away_after_minutes, offline_grace_seconds, default_visibility, show_last_seen } = presenceFeaturesState();
+    return HttpResponse.json({ enabled, away_after_minutes, offline_grace_seconds, default_visibility, show_last_seen });
+  }),
+  http.get(`${B}/settings/connect-presence`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(presenceFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-presence`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().presenceFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().presenceFeatures = { ...presenceFeaturesDefault, ...(O().presenceFeatures ?? {}), ...(b.value ?? {}) };
+    O().presenceFeaturesVersion = (O().presenceFeaturesVersion ?? 1) + 1;
+    O().presenceFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(presenceFeaturesState());
   }),
   // 2121: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
   // site's region against the session and write one audit row per read.
