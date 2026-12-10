@@ -6285,7 +6285,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6370,6 +6370,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6380,8 +6420,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (creates an import batch)
-         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+         * Upload the TPL-STAFF template (preview, then apply)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -6816,7 +6856,7 @@ export interface paths {
         };
         /**
          * The Create-plan candidates of a region (every site that needs action)
-         * @description 0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+         * @description 0.15.9872 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
          */
         get: operations["dailyPlanNeedsAction"];
         put?: never;
@@ -11116,7 +11156,7 @@ export interface paths {
         put?: never;
         /**
          * Request a vehicle, an advance and/or an assignment letter from any plan step or visit
-         * @description 0.15.803 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
+         * @description 0.15.9871 (migration 0824). Wherever a site and an engineer are known - the Daily Plan row (primary), a task
          *     data-entry form, the site page (ad-hoc) - one action opens, in one transaction and once only per open record, one draft booking in the Car
          *     Dispatcher and/or one draft individual advance per engineer in Financial Advances (the drafts are the request; the registers' normal
          *     two-level approvals still gate everything). Who may request: the matrix decides; a task origin needs its data-entry holder, a plan or site
@@ -11141,7 +11181,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The plan-row request dots of one site (0.15.803)
+         * The plan-row request dots of one site (0.15.9871)
          * @description One status per request kind of the site `green` done (booking/advance approved, the signed letter scan in its
          *     slot), `yellow` waiting, `red` late (past the trip dates by more than the `trip.settings` `red_after_days` threshold) or rejected. Each
          *     kind carries the record id, the holder for the hover hint and the assigned engineer. A kind is null when the site has no such request.
@@ -11165,7 +11205,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Escalate a waiting field trip request one level up (0.15.803)
+         * Escalate a waiting field trip request one level up (0.15.9871)
          * @description The assigned engineer or the requester escalates a request that still waits. The automatic message (request type, site, what is missing,
          *     who holds it, how late - the `trip.settings` `escalate_en`/`escalate_ar` templates) goes to the holders of the record's NEXT matrix
          *     level, plus the requester and one manually picked user; an optional note is appended. Kind `trip_escalation`; email mirroring follows
@@ -11187,7 +11227,7 @@ export interface paths {
         };
         /**
          * The already-open advances and bookings of one engineer at one site (the extend-instead prompt)
-         * @description 0.15.803. Drafts included: the latest version of each record decides. The advance amount follows the amounts-visibility rule of Financial
+         * @description 0.15.9871. Drafts included: the latest version of each record decides. The advance amount follows the amounts-visibility rule of Financial
          *     Advances (absent for a caller who may not see amounts). Needs `financial_advances` view for the advance rows.
          */
         get: operations["listFieldTripOpen"];
@@ -20762,7 +20802,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -24202,6 +24242,53 @@ export interface components {
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
         };
+        StaffBulkResult: {
+            /** Format: uuid */
+            bulk_action_id?: string;
+            summary?: {
+                requested?: number;
+                done?: number;
+                skipped?: number;
+                failed?: number;
+            };
+            done?: {
+                employee_id?: string;
+                version?: number;
+                already_inactive?: boolean;
+                sessions_revoked?: number;
+            }[];
+            skipped?: components["schemas"]["StaffBulkIssues"];
+            failed?: components["schemas"]["StaffBulkIssues"];
+        };
+        StaffBulkIssues: {
+            employee_id?: string;
+            code?: string;
+            message?: string;
+        }[];
+        StaffImportResult: {
+            /** Format: uuid */
+            batch_id?: string | null;
+            applied?: boolean;
+            template_id?: string;
+            template_version?: number;
+            summary?: {
+                new?: number;
+                changed?: number;
+                unchanged?: number;
+                error?: number;
+            };
+            rows?: {
+                row_no?: number;
+                employee_id?: string;
+                /** @enum {string} */
+                action?: "new" | "changed" | "unchanged" | "error";
+                errors?: {
+                    field?: string;
+                    code?: string;
+                    message?: string;
+                }[];
+            }[];
+        };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
@@ -25507,15 +25594,15 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
-            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            /** @description 0.15.9869. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
             progress_pct: number | null;
-            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            /** @description 0.15.9869. Earned value = planned x progress. null when progress is null. */
             ev: number | null;
-            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            /** @description 0.15.9869. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
             cpi: number | null;
-            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            /** @description 0.15.9869. Estimate at completion = planned / CPI; null when CPI is null or zero. */
             eac: number | null;
-            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            /** @description 0.15.9869. Variance at completion = planned minus EAC. */
             vac: number | null;
             /** @enum {string} */
             scope: "site" | "party";
@@ -30292,7 +30379,7 @@ export interface components {
             /** @enum {string} */
             kind: "webhook" | "email" | "chat";
             label: string;
-            /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
+            /** @description The https URL or the email address. For a `chat` destination (0.15.5066) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
             target: string;
             has_secret: boolean;
             events: string[];
@@ -31828,7 +31915,7 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
-            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp. */
             stamp?: {
                 [key: string]: unknown;
             } | null;
@@ -46348,12 +46435,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    bulkDeactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    employee_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, skipped and failed rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadStaffTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The TPL-STAFF workbook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -46362,22 +46500,23 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /**
+                     * @default preview
+                     * @enum {string}
+                     */
+                    mode?: "preview" | "apply";
+                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description Batch accepted; parsing runs as a job. */
-            202: {
+            /** @description The preview diff, or the applied batch with its counts. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"] & {
-                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
-                        parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
-                        warnings?: components["schemas"]["UploadWarning"][];
-                    };
+                    "application/json": components["schemas"]["StaffImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
