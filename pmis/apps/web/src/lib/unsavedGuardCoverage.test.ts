@@ -11,6 +11,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',
+  'pages/PortfolioDetail.tsx': 'the edit state only opens the edit FormDialog, which guards its own typed input',
   'pages/TemplateMapping.tsx': 'row selector for a FormDialog',
   'pages/StaffRegistry.tsx': 'row selector and filters for FormDialogs (add, edit); the form drafts live inside the dialogs, which are guarded',
   'pages/Warehouse.tsx': 'row selector for a FormDialog; the cell editing state is the single-cell edit below',
@@ -64,3 +65,4 @@ describe('unsaved-changes guard coverage (Decision 11)', () => {
     expect(stale).toEqual([]);
   });
 });
+
