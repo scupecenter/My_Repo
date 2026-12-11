@@ -961,6 +961,33 @@ export const useExportSchedule = () => {
   });
 };
 
+/** Jira tracker sync (FT-42, migration 9625): generic sync links plus the scheduled/manual run-now and the run history. */
+export type SyncLink = { id: string; system: string; entity_type: string; local_id: string; external_id: string; external_key: string | null; direction: string; status: string; local_version: string | null; external_version: string | null; last_synced_at: string | null; last_error: string | null; updated_at: string };
+export type JiraSyncRun = { id: string; trigger: string; direction: string; status: string; counts: Record<string, number>; note: string | null; started_at: string; finished_at: string | null };
+export const useJiraLinks = () => useQuery({ queryKey: ['jira-links'], queryFn: () => api.get<{ items: SyncLink[]; events: unknown[] }>('/settings/integrations/external/jira/sync/links') });
+export const useSaveJiraLink = () => {
+  const qc = useQueryClient();
+  return useMutation<SyncLink, ApiError, { entity_type: string; local_id: string; external_id: string; external_key?: string; direction?: string; local_version?: string; external_version?: string; payload?: Record<string, unknown>; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/sync/links', { body }),
+    onSettled: () => refresh(qc, 'jira-links'),
+  });
+};
+export const usePushJiraLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ event_id: string; status: string; note: string }, ApiError, { id: string; payload?: Record<string, unknown>; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/integrations/external/jira/sync/links/${id}/push`, { body }),
+    onSettled: () => refresh(qc, 'jira-links'),
+  });
+};
+export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync/runs') });
+export const useJiraSyncNow = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/sync', { body }),
+    onSettled: () => { refresh(qc, 'jira-sync-runs'); refresh(qc, 'jira-links'); },
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {
