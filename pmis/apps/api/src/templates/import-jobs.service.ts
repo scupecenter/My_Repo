@@ -5,6 +5,7 @@ import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
 export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
@@ -82,11 +83,11 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const t = setInterval(() => void this.resumeAll(IMPORT_RESUME_IDLE_S), IMPORT_RESUME_EVERY_MS);
+    const t = setInterval(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(IMPORT_RESUME_IDLE_S)), IMPORT_RESUME_EVERY_MS);
     t.unref();
     this.timers.push(t);
     // after a restart: the runs this process was doing are idle now
-    const s = setTimeout(() => void this.resumeAll(0), 10_000);
+    const s = setTimeout(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(0)), 10_000);
     s.unref();
     this.timers.push(s);
   }
