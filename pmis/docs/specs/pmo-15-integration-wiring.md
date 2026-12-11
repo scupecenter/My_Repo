@@ -39,15 +39,15 @@ against the live trees of the thirteen sibling PRs (their file lists and migrati
 | Entry + portfolio dashboard | #3870 | — (no migration) | Web only (`Pmo.tsx`, `api/pmo.ts`): no database object to probe |
 | Intake + scoring + funding | #3863 | 9612 | `pmo_demands`, `pmo_demand_scores`, `pmo_funding_scenarios` |
 | Stage gates | #3871 | 9795 | `pmo_stage_gate_definitions`, `pmo_stage_gate_decisions` |
-| Allocation | #3868 | 9612 | `pmo_allocations`, `pmo_allocation_simulations` |
+| Allocation | #3868 | 9647 | `pmo_allocations`, `pmo_allocation_simulations` |
 | Cross-project risk | #3869 | 9794 | `pmo_risk_responses`, `pmo_risk_exposure_snapshots` |
-| WBS + scheduling | #3873 | 9613 | `pmo_wbs_nodes`, `pmo_wbs_dependencies`, `pmo_schedule_runs` |
+| WBS + scheduling | #3873 | 9648 | `pmo_wbs_nodes`, `pmo_wbs_dependencies`, `pmo_schedule_runs` |
 | Finance | #3872 | 9613 | `pmo_funding_sources`, `pmo_ledger_entries`, `pmo_fx_rates` |
-| Reports | #3874 | 9794 | `pmo_report_runs`, `pmo_reports_state()` |
-| Export | #3866 | 9612 | `pmo_export_settings_json()` (settings key `pmo_exports`, no table) |
-| Benefits (BRM) | #3864 | 9612 | `benefits_realization_rules()` (generic registers, no new table) |
-| Contracts | #3867 | 9612 | `pmo_contracts`, `pmo_contract_events` |
-| PMO type setting | #3865 | 9612 | `pmo_type_get()`, `pmo_types_all()` (settings key `pmo.type`) |
+| Reports | #3874 | 9649 | `pmo_report_runs`, `pmo_reports_state()` |
+| Export | #3866 | 9630 | `pmo_export_settings_json()` (settings key `pmo_exports`, no table) |
+| Benefits (BRM) | #3864 | 9628 | `benefits_realization_rules()` (generic registers, no new table) |
+| Contracts | #3867 | 9636 | `pmo_contracts`, `pmo_contract_events` |
+| PMO type setting | #3865 | 9629 | `pmo_type_get()`, `pmo_types_all()` (settings key `pmo.type`) |
 | ERP verification fixes | #3862 | 9793 | `integration_links` (9569) |
 
 A link is `verified` only when both of its ends are verified; `pending` while an end is
@@ -88,24 +88,17 @@ must never render as an empty portfolio, a zero budget or a green health score.
 - [ ] A verify run is journaled (`pmo_wiring_checks`, 24 rows per run) and readable back.
 - [ ] The PMO dashboard renders data-unavailable (not zero) for every item the endpoint flags.
 
-## 5. Merge-time renumbering plan (migration collisions — do not edit the other PRs)
+## 5. Merge-time renumbering (migration collisions — resolved 2026-12-12)
 
-Verified from the live file lists of all thirteen siblings (2026-12-11):
+Verified from the live file lists of all thirteen siblings (2026-12-11); the renumbers landed in the sibling PRs on 2026-12-12:
 
-- **9612 is claimed by six PRs:** PMO-02 #3863, PMO-04 #3868, PMO-10 #3866, PMO-11 #3864,
-  PMO-12 #3867, PMO-13 #3865. Only one of them can keep 9612; the other five renumber at merge
-  time (each renumber touches its `prisma/migrations/<n>_…/migration.sql` mirror pair and every
-  mention of the number in its spec, changelog fragment, openapi Versions entry and tests).
-- **9613 is claimed by two PRs:** PMO-06 #3873 and PMO-07 #3872. One keeps 9613; the other
-  renumbers at merge time.
-- **9794 is claimed by two PRs:** PMO-05 #3869 and PMO-09 #3874. One keeps 9794; the other
-  renumbers at merge time.
+- **9612 stays with PMO-02 #3863.** PMO-04 #3868 is 9647, PMO-10 #3866 is 9630, PMO-11 #3864 is 9628, PMO-12 #3867 is 9636, PMO-13 #3865 is 9629.
+- **9613 stays with PMO-07 #3872.** PMO-06 #3873 is 9648.
+- **9794 stays with PMO-05 #3869.** PMO-09 #3874 is 9649.
 - **9614 (this PR) is free** on main (highest migration on main is 9611) and in every sibling
   tree checked, so this PR keeps 9614. Contract 0.15.9614 likewise.
-- Merge order decides who keeps each number: the first of a colliding group to merge keeps it.
-  The wiring endpoint does not depend on the numbers — it probes object names, so a renumber
-  changes nothing here. The relations map and this spec record the plan; the renumbers themselves
-  happen in the sibling PRs at merge time, not in this PR.
+- The wiring endpoint does not depend on the numbers — it probes object names, so a renumber
+  changes nothing here. The module table in §3 carries the renumbered values.
 
 ## 6. What this PR does not do
 

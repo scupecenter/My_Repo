@@ -6,10 +6,12 @@
   unmerged — and a state changes only through the guarded, audited writer.
 - The wiring verification (`GET /pmo-integration/wiring`, `POST /pmo-integration/wiring/verify`):
   all 13 PMO modules and all 11 cross-module links (intake → gates → allocation → WBS → finance →
-  risk → reports → export → contracts → benefits → PMO type) with live probes; a link is verified
-  only when both ends exist. Each verify run is journaled in `pmo_wiring_checks`.
+  risk → reports → export → contracts → benefits → PMO type) with live probes and per-link flow
+  checks; a link is verified only when both ends exist and its flow query runs (flow_proven, with
+  the flowing rows as flow_rows). Each verify run is journaled in `pmo_wiring_checks`.
 - The unified error states (`GET /pmo-integration/error-states`): one entry per module, link and
   connector that is not verified. Dashboard rule: show data-unavailable, never zero.
 - Settings > Screens > PMO integration: the registry, the checklist and the state change (reason,
-  audit). Migration-number plan recorded in the spec: 9612 is claimed by six PRs, 9613 by two,
-  9794 by two — only one per number keeps it; the others renumber at merge time. 9614 is free.
+  audit). Migration numbers renumbered 2026-12-12 (spec §5): 9612 stays with #3863, #3868 is 9647,
+  #3866 is 9630, #3864 is 9628, #3867 is 9636, #3865 is 9629; 9613 stays with #3872, #3873 is
+  9648; 9794 stays with #3869, #3874 is 9649. 9614 is free.

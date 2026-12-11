@@ -30,11 +30,11 @@
 -- the database. On a database with none of the sibling PRs merged every link reports pending with
 -- the missing probe as evidence; nothing is ever reported verified on a promise.
 --
--- Migration-number note (merge-time plan, see the spec): 9612 is claimed by six sibling PRs
--- (PMO-02 #3863, PMO-04 #3868, PMO-10 #3866, PMO-11 #3864, PMO-12 #3867, PMO-13 #3865), 9613 by two
--- (PMO-06 #3873, PMO-07 #3872) and 9794 by two (PMO-05 #3869, PMO-09 #3874). Only one PR per number
--- can keep it; the others renumber at merge time. 9614 is free on main (highest migration on main is
--- 9611) and in every sibling tree checked 2026-12-11, so this PR keeps 9614.
+-- Migration-number note (renumbered 2026-12-12, see the spec §5): 9612 stays with PMO-02 #3863
+-- (PMO-04 #3868 is 9647, PMO-10 #3866 is 9630, PMO-11 #3864 is 9628, PMO-12 #3867 is 9636, PMO-13 #3865
+-- is 9629); 9613 stays with PMO-07 #3872 (PMO-06 #3873 is 9648); 9794 stays with PMO-05 #3869
+-- (PMO-09 #3874 is 9649). 9614 is free on main (highest migration on main is 9611) and in every
+-- sibling tree checked 2026-12-11, so this PR keeps 9614.
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE TABLE public.pmo_connectors (
