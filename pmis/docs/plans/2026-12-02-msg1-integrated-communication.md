@@ -8,17 +8,17 @@ Source of the scope: the MSG-1 and M1 to M11 rows of the master list, as relayed
 
 | Module | Scope | PR | Migration |
 |---|---|---|---|
-| M1 Comms core | open 1:1 messaging any-to-any, attachments, record links, edit/delete with versions, forward, per-message read state, search, `message_received` notice, Settings > Connect > Messaging | #1916 | 2100 |
-| M2 Channels | group channels (3 to N members), membership, rename, archive, mute, `channels.admin` | #1918 | 2110 |
-| M3 Meetings | meetings with invites, RSVP, Zoom/Meet/Teams join link, minutes, decisions linked to tasks, calendar feed, availability picker (M7 picker), site-side minutes list (M11) | #1920 | 2120 |
+| M1 Comms core | open 1:1 messaging any-to-any, attachments, record links, edit/delete with versions, forward, per-message read state, search, `message_received` notice, Settings > Connect > Messaging | #1916 | 8056 |
+| M2 Channels | group channels (3 to N members), membership, rename, archive, mute, `channels.admin` | #1918 | 8057 |
+| M3 Meetings | meetings with invites, RSVP, Zoom/Meet/Teams join link, minutes, decisions linked to tasks, calendar feed, availability picker (M7 picker), site-side minutes list (M11) | #1920 | 8059 |
 | M4 Attendance | GPS clock-in and clock-out, radius, off-site refused or marked, exceptions queue, `attendance.read`, webhook `attendance_punched`, dashboard card | #1915 | 2150 |
 | M5 Mail | per-employee company mailbox inside the system, shared inboxes, `mail.self` | #1917 | 2200 |
 | M6 VoIP | click-to-call, call log, PBX CDR import, `calls.log` | #1919 | 2210 |
-| M7 Presence | status picker built in #1920; quiet hours (DND) not built, waits for an owner decision | #1920 | 2120 |
+| M7 Presence | status picker built in #1920; quiet hours (DND) not built, waits for an owner decision | #1920 | 8059 |
 | M8 Shifts | shifts and the Libya holiday calendar | #1989 | 2250 |
 | M9 Off-site approval | approval flow for out-of-range punches | #1990 | 2260 |
 | M10 Payroll CSV | payroll CSV from attendance | #1991 | 2270 |
-| M11 Minutes on the site | folded into M3 (site Meetings section) | #1920 | 2120 |
+| M11 Minutes on the site | folded into M3 (site Meetings section) | #1920 | 8059 |
 
 ## Coverage, line by line
 
