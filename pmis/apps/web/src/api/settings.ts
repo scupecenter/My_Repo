@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  EmailInSettings, EmailInDrafts,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
@@ -513,6 +514,65 @@ export const useHideStaffFields = () => {
   });
 };
 
+// ---------------------------------------------------------------- staff registry admin (list/create/edit, 9102)
+export type StaffRow = StaffCard & { notes?: string | null; main_role?: string | null };
+export type StaffListQuery = { q?: string; team?: string; region?: string; status?: string; limit?: number; cursor?: number };
+export const useStaffRegistry = (p: StaffListQuery) =>
+  useQuery({ queryKey: ['staff-registry', p], placeholderData: keepPreviousData, queryFn: () => api.get<Page<StaffRow> & { page: { total?: number } }>('/staff-registry', { query: { q: p.q || undefined, team: p.team || undefined, region: p.region || undefined, status: p.status || undefined, limit: p.limit ?? 50, cursor: p.cursor || undefined } }) });
+export const useCreateStaff = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffRow, ApiError, Record<string, unknown> & { reason: string }>({
+    mutationFn: (body) => api.post('/staff-registry', { body }),
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+export type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
+export type StaffImportResult = { batch_id: string | null; applied: boolean; template_id: string; template_version: number; summary: { new: number; changed: number; unchanged: number; error: number }; rows: StaffImportRow[] };
+export type StaffBulkResult = { bulk_action_id: string; summary: { requested: number; done: number; skipped: number; failed: number }; done: { employee_id: string; version: number; already_inactive: boolean; sessions_revoked: number }[]; skipped: { employee_id: string; code: string; message: string }[]; failed: { employee_id: string; code: string; message: string }[] };
+/** Deactivate or reactivate one row (9103): If-Match from the card version, reason, step-up; audited server side. */
+export const useSetStaffStatus = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffRow, ApiError, { employee_id: string; status: 'active' | 'inactive'; reason: string }>({
+    mutationFn: async ({ employee_id, status, reason }) => {
+      const card = await api.get<StaffCard>(`/staff-registry/${employee_id}`);
+      return api.post(`/staff-registry/${employee_id}/${status === 'inactive' ? 'deactivate' : 'reactivate'}`, { version: card.version, body: { reason } });
+    },
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+/** Bulk deactivation (9103): one step-up covers the batch; done/skipped/failed come back listed. */
+export const useBulkDeactivateStaff = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffBulkResult, ApiError, { employee_ids: string[]; reason: string }>({
+    mutationFn: (body) => api.post('/staff-registry/bulk-deactivate', { body }),
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+/** TPL-STAFF import (9103): preview diffs without writing; apply imports the valid rows only. */
+export const useImportStaff = () => {
+  const qc = useQueryClient();
+  return useMutation<StaffImportResult, ApiError, { file: File; mode: 'preview' | 'apply'; reason?: string }>({
+    mutationFn: ({ file, mode, reason }) => {
+      const fd = new FormData(); fd.append('file', file); fd.append('mode', mode);
+      if (reason) fd.append('reason', reason);
+      return api.post('/staff-registry/import', { body: fd });
+    },
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+export const downloadStaffTemplate = () => downloadFile('/staff-registry/import/template');
+export const useSaveStaff = () => {
+  const qc = useQueryClient();
+  // PATCH /staff-registry/{employee_id} needs If-Match (contract): the row version is read from the card first.
+  return useMutation<unknown, ApiError, { employee_id: string; patch: Record<string, unknown>; reason: string }>({
+    mutationFn: async ({ employee_id, patch, reason }) => {
+      const card = await api.get<StaffCard>(`/staff-registry/${employee_id}`);
+      return api.patch(`/staff-registry/${employee_id}`, { version: card.version, body: { ...patch, reason } });
+    },
+    onSettled: () => refresh(qc, 'staff-registry', 'staff'),
+  });
+};
+
 // ---------------------------------------------------------------- security log, integrity, sessions
 export type SecFilter = { from: string; to: string; event: string[]; outcome: string; q: string };
 export const useSecurityLog = (f: SecFilter, adv?: string) =>
@@ -833,6 +893,24 @@ export const useRevokeApiToken = () => {
   const qc = useQueryClient();
   return useMutation<ApiToken, ApiError, { id: string; reason: string }>({
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
+  });
+};
+/** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
+export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
+export const useSetEmailInSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
+  });
+};
+export const useEmailInDrafts = (status: string | null) => useQuery({
+  queryKey: ['email-in-drafts', status],
+  queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
+});
+export const useReviewEmailInDraft = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
   });
 };
 

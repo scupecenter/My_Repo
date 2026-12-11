@@ -2,8 +2,10 @@
 # GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
+
 #   - PostgreSQL 16 with the Sham PMIS database, the sham_app role and every migration not applied yet
 #   - the API (apps/api, NestJS) as the systemd service sham-api: local sign-in, users and groups
+
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
@@ -411,8 +413,10 @@ Summary
   App URL:        $APP_URL
   HTTP port:      $HTTP_PORT (redirect)
   Certificate:    $( case $TLS_MODE in 0) echo "keep $PREV_CERT_PATH";; 1) echo "Let's Encrypt ($LE_EMAIL)";; 2) echo "$CERT_FILE";; 3) echo "self-signed";; 4) echo "existing Let's Encrypt $TLS_LE_NAME, in place ($LE_DIR/live/$TLS_LE_NAME)";; esac )
+
   Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role sham_app
   API:            127.0.0.1:$API_PORT (service sham-api)
+
   Documents:      $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT, data in $MINIO_DIR, bucket pmis" || echo "local disk, $STORAGE_DIR" )
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
   Firewall:       $( (( USE_UFW )) && echo "ufw on, SSH port $SSH_PORT" || echo "not changed" )
@@ -481,12 +485,17 @@ systemctl restart postgresql@16-main
 if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'") == 1 ]]; then
   printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 elif [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
+  # Compatibility (live update): a database with the legacy pmis_app role
+  # upgrades it in place to sham_app (the OID is kept, so every grant and
+  # object owner is preserved), and migration 8853 then only adds the
+  # NOLOGIN alias. The ALTER below resets the password.
+  printf 'ALTER ROLE pmis_app RENAME TO sham_app;\n' | psql_su >/dev/null
+  echo "Role sham_app ready."
   # The pmis_app role still holds every grant, so keep it as sham_app
   # instead of creating an empty sham_app. The role keeps its OID, hence
   # every grant and object owner, and migration 8853 then only adds the
   # NOLOGIN pmis_app role. The ALTER below resets the password (the
   # ALTER alone would carry the old password over).
-  printf 'ALTER ROLE pmis_app RENAME TO sham_app;\n' | psql_su >/dev/null
   echo "Role sham_app is in place."
   printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 else
@@ -561,8 +570,10 @@ printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_
 psql_su --single-transaction -d "$DB_NAME" -f - < "$SHAM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
+
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in sham.env);
 # the database keeps the same key in pmis_context_keys (readable only by sham_definer) and verifies. Created once; an update keeps it, and loads it again
+
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
 PMIS_CONTEXT_KEY=${PREV_PMIS_CONTEXT_KEY:-$(openssl rand -hex 32)}
 [[ $PMIS_CONTEXT_KEY =~ ^[0-9a-fA-F]{64}$ ]] || { echo "PMIS_CONTEXT_KEY in $CONF_DIR/sham.env is not 64 hex characters; fix or remove it and run again." >&2; exit 1; }
@@ -898,7 +909,7 @@ say "Configuring nginx"
 # SEC-3: Content-Security-Policy (mode resolved above, before install.conf is written). Style elements may only
 # come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
 # sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
+CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
   report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
   enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
@@ -998,6 +1009,19 @@ server {
     proxy_set_header X-Forwarded-Proto https;
     proxy_read_timeout 300s;
     client_max_body_size 25m;
+  }
+  # L-2: the personal calendar feed carries its secret in the URL path, so nginx writes no access log line for it (the app log already masks it).
+  location ^~ /api/v1/me/calendar-feed/ {
+    access_log off;
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
   }
   location /api/ {
     limit_req zone=gsdn_api burst=60 nodelay;
