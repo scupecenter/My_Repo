@@ -8,6 +8,7 @@ Migration 8860 (mirror `db/sql/8860_backup_drive_values.sql`, contract 0.15.8860
   - `backup.drive_upload_enabled`: off by default. With it off, the script does nothing.
   - `backup.drive_keep_copies`: 1 to 60, default 7.
 - `infra/backup/db-drive-upload.sh` (run as postgres after the nightly backup) and its stand-in test `infra/backup/test-db-drive-upload.sh`.
+- Settings > Data > Backup shows the schedule, the retention, the last successful backup and the Drive provisioning; the two settings above stay on the System values card.
 - The migration adds two rows to `system_values_catalogue()` and nothing else: no table, no RLS change, no role, no permission key, no grant. A change of the setting goes through the existing guarded writer
   (admin.settings edit for all regions, a reason, If-Match, one audit row).
 
