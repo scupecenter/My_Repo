@@ -5,6 +5,16 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9690 (2026-12-11): PMO bundle J-4, wave 1 structure (migration 9690, mirror `db/sql/9690_pmo_programmes.sql`; spec `docs/specs/pmo-bundle-j4-features.md`). Programme management (H-01): programmes over any number of projects, lifecycle and manager, programme-level rollup. The settings document `pmo.features.settings` (GET/PUT `/settings/pmo-features`) holds every toggle and number of the bundle, and GET `/pmo-features/refs` is the live dependency record. Merge order J-1 first, then J-2/J-3, then J-4.
+    - 0.15.9691 (2026-12-11): PMO bundle J-4, wave 1 structure (migration 9691, mirror `db/sql/9691_pmo_project_dependencies.sql`). Cross-project dependencies (H-03): typed links reusing the #3722 vocabulary (FS/SS/FF/SF), impact propagation with cycles cut, the dependencies board. A project sits in at most one programme.
+    - 0.15.9692 (2026-12-11): PMO bundle J-4, wave 1 structure (migration 9692, mirror `db/sql/9692_pmo_change_control.sql`). Change control and CCB (H-07): boards with named members, change requests with automatic codes, decisions, the portfolio change log, Kill/Hold enforcement (D-05: a decision is a will, enforcement is a separate step; before J-1 merges enforcement records the decision and answers `blocked_until_j1`) and baseline re-freeze.
+    - 0.15.9693 (2026-12-11): PMO bundle J-4, wave 2 analytics (migration 9693, mirror `db/sql/9693_pmo_monte_carlo.sql`). Portfolio-level Monte Carlo (H-04): seeded, deterministic, correlated simulation with P50/P80/P95 for finish days and cost, fed from manual inputs or actuals (H-08 consumer side only; H-08 itself lives in J-3).
+    - 0.15.9694 (2026-12-11): PMO bundle J-4, wave 2 analytics (migration 9694, mirror `db/sql/9694_pmo_portfolio_optimization.sql`). Portfolio balancing and optimization (H-05): portfolio scenarios with funded projects and value scores, efficient-frontier and constrained optimization under a budget cap (the stored chosen funding never exceeds the cap).
+    - 0.15.9695 (2026-12-11): PMO bundle J-4, wave 2 analytics (migration 9695, mirror `db/sql/9695_pmo_capacity_heatmaps.sql`). Capacity heatmaps, resource charts and future resource forecast (H-06): weekly allocations, four-week heatmaps from the #1550 plan when it answers (empty buckets with `unavailable_capacity_plan` otherwise), forecasts from the last four weeks.
+    - 0.15.9696 (2026-12-11): PMO bundle J-4, wave 2 analytics (migration 9696, mirror `db/sql/9696_pmo_ai_planning.sql`). AI-assisted planning and forecast (H-09): delay forecast from progress, next-best actions, the PMO assistant (no live AI call is made by this bundle). A cost forecast has no live model yet and is always recorded with `basis: unavailable_until_3872` and a null value.
+    - 0.15.9697 (2026-12-11): PMO bundle J-4, wave 2 analytics (migration 9697, mirror `db/sql/9697_pmo_stakeholders.sql`). Stakeholder and communications management (H-02): the register with influence and interest, the 25-cell map, communication plans and items (planning only; sending stays with the notification system).
+    - 0.15.9698 (2026-12-11): PMO bundle J-4, wave 3 light (migration 9698, mirror `db/sql/9698_pmo_audit_packages.sql`). Scheduled audit and compliance report packages (H-10): gate, approval, audit-log and retention evidence bundles with a SHA-256 seal; controlled documents and gate evidence (H-14): evidence linked to document files, documents moving draft to controlled to superseded.
+    - 0.15.9699 (2026-12-11): PMO bundle J-4, wave 3 light (migration 9699, mirror `db/sql/9699_pmo_roadmap_lessons_benefits_portal.sql`). Interactive portfolio roadmap (H-11): draggable dates inside scenarios; lessons learned (H-13): capture at gate or closure, mandatory-capture check, auto-suggest; portfolio-level benefits realization rollup (H-15): aggregates the J-1 benefit reviews, `unavailable_until_j1` with null totals before J-1; comments and @-mentions on PMO records (H-12); the read-only executive/funder portal (H-16).
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -18598,6 +18608,1815 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-features:
+    get:
+      tags: [settings]
+      operationId: getPmoFeaturesSettings
+      summary: The PMO features settings document (0.15.9690)
+      description: |
+        0.15.9690. One versioned document over the `pmo.features.*` settings sections. Reads need `dashboard.view`. The ETag is the version.
+      responses:
+        '200':
+          description: The result.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFeaturesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setPmoFeaturesSettings
+      summary: Save the PMO features settings document (reason, If-Match, audited, versioned)
+      description: |
+        0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each section merges with the stored one, so a section left out keeps its values. Reason 3 to 1000 characters, audited as `pmo_features_settings_update`.
+      x-db-path: admin_save_pmo_features_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFeaturesSettingsPutInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFeaturesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/refs:
+    get:
+      tags: [pmo]
+      operationId: getPmoFeaturesRefs
+      summary: The PMO features dependency record (0.15.9690)
+      description: |
+        0.15.9690. Which carriers this bundle builds on (J-1, #3722, #3393, #1550, #3799, #2928/#3829, #1933, #3864, J-2, J-3) and whether each one is present in the running database. The record is probed live, not hard-coded.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFeaturesRefs'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/programmes:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgrammes
+      summary: The programmes the caller may view (0.15.9690)
+      description: |
+        0.15.9690. A System Admin sees every programme; anyone else sees only the programmes of portfolios they belong to.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProgrammesList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoProgramme
+      summary: Create a programme (reason, audited)
+      description: |
+        0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_programme_create`. A programme holds any number of projects; the portfolio link stays unresolved until J-1 merges.
+      x-db-path: pmo_programme_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProgramme'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/programmes/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgramme
+      summary: One programme with its projects (0.15.9690)
+      description: |
+        0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise). Project codes resolve only once J-1 merges.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProgramme'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [pmo]
+      operationId: setPmoProgramme
+      summary: Save a programme (reason, If-Match, audited)
+      description: |
+        0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_programme_update`.
+      x-db-path: pmo_programme_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProgramme'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/programmes/{id}/projects:
+    post:
+      tags: [pmo]
+      operationId: addPmoProgrammeProject
+      summary: Add a project to a programme (reason, audited)
+      description: |
+        0.15.9690. A project sits in at most one programme (409 `duplicate` otherwise). Reason 3 to 1000 characters, audited as `pmo_programme_project_add`.
+      x-db-path: pmo_programme_project_add
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeProjectInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProgramme'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/programmes/{id}/projects/remove:
+    post:
+      tags: [pmo]
+      operationId: removePmoProgrammeProject
+      summary: Remove a project from a programme (reason, audited)
+      description: |
+        0.15.9690. Reason 3 to 1000 characters, audited as `pmo_programme_project_remove`.
+      x-db-path: pmo_programme_project_remove
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeProjectInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProgramme'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/programmes/{id}/rollup:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgrammeRollup
+      summary: A programme rollup (0.15.9690)
+      description: |
+        0.15.9690. Project and site counts, the status split and the benefits basis. Before J-1 merges the site count is null and the benefits basis is `unavailable_until_j1` — no number is invented.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProgrammeRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/dependencies:
+    get:
+      tags: [pmo]
+      operationId: getPmoDependencies
+      summary: The cross-project dependencies the caller may view (0.15.9690)
+      description: |
+        0.15.9690. A dependency is listed only when both ends are viewable. `project_id` narrows to the links of one project.
+      parameters:
+      - {name: project_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDependenciesList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoDependency
+      summary: Create a cross-project dependency (reason, audited)
+      description: |
+        0.15.9690. Link types reuse the #3722 vocabulary (FS/SS/FF/SF). A link from a project to itself is refused (422 `validation_failed`); the same source, target and link type cannot be active twice (409 `duplicate`).
+      x-db-path: pmo_project_dependency_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoDependencyInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDependency'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/dependencies/board:
+    get:
+      tags: [pmo]
+      operationId: getPmoDependencyBoard
+      summary: The dependencies board (0.15.9690)
+      description: |
+        0.15.9690. Every viewable project with its outgoing and incoming counts, plus the rows. `portfolio` narrows to the projects of that portfolio once J-1 merges; before that it narrows to nothing the caller may not view.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDependencyBoard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/dependencies/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoDependency
+      summary: One dependency with its impacts (0.15.9690)
+      description: |
+        0.15.9690. A System Admin or a caller who may view both ends (404 `not_found` otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDependency'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [pmo]
+      operationId: setPmoDependency
+      summary: Save a dependency (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_dependency_update`.
+      x-db-path: pmo_project_dependency_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoDependencyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDependency'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/dependencies/{id}/propagate:
+    post:
+      tags: [pmo]
+      operationId: propagatePmoDependency
+      summary: Propagate a dependency impact (reason, audited)
+      description: |
+        0.15.9690. Walks the chain from the dependency target (recursive, cycles cut, depth at most 50) and records one impact row per reached project. Needs `dependencies.board_enabled` on (422 `validation_failed` otherwise).
+      x-db-path: pmo_dependency_propagate
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoReasonInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDependencyPropagateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/dependencies/{id}/closure:
+    get:
+      tags: [pmo]
+      operationId: getPmoDependencyClosure
+      summary: The transitive closure of a dependency (0.15.9690)
+      description: |
+        0.15.9690. Every project reached from the dependency source through active dependencies, with depth and path.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDependencyClosure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/change-boards:
+    get:
+      tags: [pmo]
+      operationId: getPmoChangeBoards
+      summary: The change control boards (0.15.9690)
+      description: |
+        0.15.9690. Boards with their named members and open-change counts. `portfolio` narrows to one portfolio.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoChangeBoardsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoChangeBoard
+      summary: Create a change control board (reason, audited)
+      description: |
+        0.15.9690. Reason 3 to 1000 characters, audited as `pmo_change_board_create`.
+      x-db-path: pmo_change_board_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoChangeBoardInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/change-boards/{id}/members:
+    post:
+      tags: [pmo]
+      operationId: savePmoCcbMember
+      summary: Save a CCB member (reason, audited)
+      description: |
+        0.15.9690. A board member is a chair, a member or a secretary. Reason 3 to 1000 characters, audited as `pmo_ccb_member_save`.
+      x-db-path: pmo_ccb_member_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCcbMemberInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCcbMember'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/changes:
+    get:
+      tags: [pmo]
+      operationId: getPmoChanges
+      summary: The change requests (0.15.9690)
+      description: |
+        0.15.9690. `portfolio`, `board`, `project` and `status` narrow the list.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: board, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: project, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: status, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoChangesList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoChange
+      summary: Create a change request (reason, audited)
+      description: |
+        0.15.9690. The code is automatic (`PCC-0001`, …). Reason 3 to 1000 characters, audited as `pmo_change_create`.
+      x-db-path: pmo_change_request_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoChangeInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoChange'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/changes/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoChange
+      summary: One change request with its decisions (0.15.9690)
+      description: |
+        0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoChange'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [pmo]
+      operationId: setPmoChange
+      summary: Save a change request (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_change_update`.
+      x-db-path: pmo_change_request_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoChangeInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoChange'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/changes/{id}/decide:
+    post:
+      tags: [pmo]
+      operationId: decidePmoChange
+      summary: Decide a change request (reason, audited)
+      description: |
+        0.15.9690. A decision is a will, not an enforcement (D-05): approve, reject, hold or kill. A change that answers a gate refuses the decision while a mandatory gate lesson is missing (422 `validation_failed`).
+      x-db-path: pmo_change_decide
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoChangeDecideInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoChange'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/changes/enforce:
+    post:
+      tags: [pmo]
+      operationId: enforcePmoGate
+      summary: Enforce a Kill/Hold decision (reason, audited)
+      description: |
+        0.15.9690. The CCB decision becomes a project state: Kill terminates, Hold holds. Needs a CCB decision record when `change_control.require_ccb_decision` is on and `change_control.enforcement_enabled` on. Before J-1 merges there is no project row to move: the call still writes the decision and the log and answers `enforced: false` with basis `blocked_until_j1`.
+      x-db-path: pmo_gate_enforce
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoGateEnforceInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoGateEnforceResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/changes/refreeze:
+    post:
+      tags: [pmo]
+      operationId: refreezePmoBaseline
+      summary: Re-freeze a baseline (reason, audited)
+      description: |
+        0.15.9690. The approved baseline is superseded and a new draft version opens (version max + 1). Only an approved baseline can be re-frozen; the change must be approved.
+      x-db-path: pmo_baseline_refreeze
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBaselineRefreezeInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineRefreezeResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/change-log:
+    get:
+      tags: [pmo]
+      operationId: getPmoChangeLog
+      summary: The portfolio change log (0.15.9690)
+      description: |
+        0.15.9690. The decided, enforced and re-frozen actions of one portfolio, newest first.
+      parameters:
+      - {name: portfolio, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoChangeLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/monte-carlo/runs:
+    post:
+      tags: [pmo]
+      operationId: createPmoMonteCarloRun
+      summary: Create a portfolio Monte Carlo run (reason, audited)
+      description: |
+        0.15.9690. Seeded and deterministic: the same seed and the same inputs give the same percentiles. Correlated inputs share one draw per iteration per correlation group. Actuals shrink the remaining likely days. Needs `monte_carlo.enabled` on.
+      x-db-path: pmo_monte_carlo_run_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoMonteCarloRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMonteCarloRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [pmo]
+      operationId: getPmoMonteCarloRuns
+      summary: The Monte Carlo runs of a portfolio (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` narrows to one portfolio.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMonteCarloRunsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/monte-carlo/runs/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoMonteCarloRun
+      summary: One Monte Carlo run with its inputs and results (0.15.9690)
+      description: |
+        0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMonteCarloRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/scenarios:
+    get:
+      tags: [pmo]
+      operationId: getPmoScenarios
+      summary: The portfolio scenarios (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` narrows to one portfolio.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolioScenariosList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoScenario
+      summary: Create a portfolio scenario (reason, audited)
+      description: |
+        0.15.9690. A scenario may link to a #1933 what-if scenario; the link stays `unresolved_until_1933` until #1933 merges.
+      x-db-path: pmo_portfolio_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPortfolioScenarioInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolioScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/scenarios/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoScenario
+      summary: One portfolio scenario with its projects and runs (0.15.9690)
+      description: |
+        0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolioScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [pmo]
+      operationId: setPmoScenario
+      summary: Save a portfolio scenario (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_scenario_update`.
+      x-db-path: pmo_portfolio_scenario_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPortfolioScenarioInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolioScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/scenarios/{id}/projects:
+    post:
+      tags: [pmo]
+      operationId: savePmoScenarioProject
+      summary: Save a scenario project (reason, audited)
+      description: |
+        0.15.9690. Funded, funding amount and value score of one project inside a scenario. Reason 3 to 1000 characters, audited as `pmo_scenario_project_save`.
+      x-db-path: pmo_scenario_project_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoScenarioProjectInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolioScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/scenarios/{id}/optimize:
+    post:
+      tags: [pmo]
+      operationId: optimizePmoScenario
+      summary: Optimize a portfolio scenario (reason, audited)
+      description: |
+        0.15.9690. The efficient frontier, greedy by value per funding unit under the cap; the stored chosen funding never exceeds the cap. Needs `optimization.enabled` on.
+      x-db-path: pmo_optimization_run_store
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoOptimizationRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoOptimizationRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/optimization-runs/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoOptimizationRun
+      summary: One optimization run (0.15.9690)
+      description: |
+        0.15.9690. The stored result of one optimization run.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoOptimizationRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/capacity/allocations:
+    post:
+      tags: [pmo]
+      operationId: savePmoCapacityAllocation
+      summary: Save a capacity allocation (reason, audited)
+      description: |
+        0.15.9690. One person, one project, one week, 0 to 168 hours. Reason 3 to 1000 characters, audited as `pmo_capacity_allocation_save`.
+      x-db-path: pmo_capacity_allocation_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCapacityAllocationInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCapacityAllocation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/capacity/heatmap:
+    get:
+      tags: [pmo]
+      operationId: getPmoCapacityHeatmaps
+      summary: The capacity heatmaps of a portfolio (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` narrows to one portfolio.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCapacityHeatmapsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/capacity/heatmap/compute:
+    post:
+      tags: [pmo]
+      operationId: computePmoCapacityHeatmap
+      summary: Compute a capacity heatmap (reason, audited)
+      description: |
+        0.15.9690. Four weeks from the reference date, one bucket per person and week. Person capacity is read from the #1550 people list when it answers, else the plan default, else 40 hours; when the plan is absent the heatmap records `basis: unavailable_capacity_plan` with empty buckets. Needs `capacity.heatmap_enabled` on.
+      x-db-path: pmo_capacity_heatmap_compute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCapacityHeatmapComputeInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCapacityHeatmap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/capacity/forecast:
+    post:
+      tags: [pmo]
+      operationId: createPmoResourceForecast
+      summary: Create a resource forecast (reason, audited)
+      description: |
+        0.15.9690. The average weekly allocated hours per person over the last four weeks, carried forward over the horizon. No allocations means an empty forecast, never a zero presented as a plan.
+      x-db-path: pmo_resource_forecast_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoResourceForecastInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoResourceForecast'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/capacity/forecasts:
+    get:
+      tags: [pmo]
+      operationId: getPmoCapacityForecasts
+      summary: The resource forecasts of a portfolio (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` narrows to one portfolio.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoResourceForecastsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/ai/forecasts/compute:
+    post:
+      tags: [pmo]
+      operationId: computePmoAiForecast
+      summary: Compute an AI forecast (reason, audited)
+      description: |
+        0.15.9690. The delay forecast extrapolates progress (elapsed days over progress); with no progress there is no forecast. The cost forecast is always unavailable until the finance carrier lands — no finance data to forecast from. Needs `ai.forecast_enabled` on.
+      x-db-path: pmo_ai_forecast_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAiForecastComputeInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiForecast'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/ai/forecasts:
+    post:
+      tags: [pmo]
+      operationId: savePmoAiForecast
+      summary: Save an AI forecast (reason, audited)
+      description: |
+        0.15.9690. A forecast computed elsewhere, stored with its basis. An unavailable forecast carries no value, and a forecast with a value carries a real basis. A cost forecast is always unavailable until the finance carrier lands.
+      x-db-path: pmo_ai_forecast_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAiForecastInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiForecast'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [pmo]
+      operationId: getPmoAiForecasts
+      summary: The AI forecasts (0.15.9690)
+      description: |
+        0.15.9690. `portfolio`, `project` and `kind` narrow the list.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: project, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: kind, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiForecastsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/ai/next-actions:
+    post:
+      tags: [pmo]
+      operationId: createPmoAiNextAction
+      summary: Create a next-best action (reason, audited)
+      description: |
+        0.15.9690. Reason 3 to 1000 characters, audited as `pmo_ai_next_action_create`.
+      x-db-path: pmo_ai_next_action_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAiNextActionInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiNextActionSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [pmo]
+      operationId: getPmoAiNextActions
+      summary: The next-best actions (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` and `status` narrow the list; open actions come first by priority.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: status, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiNextActionsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/ai/next-actions/{id}:
+    put:
+      tags: [pmo]
+      operationId: setPmoAiNextAction
+      summary: Save a next-best action (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Only open actions move to done or dismissed. Reason 3 to 1000 characters, audited as `pmo_ai_next_action_update`.
+      x-db-path: pmo_ai_next_action_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAiNextActionInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiNextActionSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/ai/assistant:
+    post:
+      tags: [pmo]
+      operationId: runPmoAiAssistant
+      summary: Ask the PMO assistant (reason, audited)
+      description: |
+        0.15.9690. The assistant composes its answer from live portfolio data (programmes, open next actions, stored forecasts) and records the turn as an assist link. No live AI call is made here. Needs `ai.assistant_enabled` on; the link stays `unlinked_until_3799` until #3799 merges.
+      x-db-path: pmo_ai_assist_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAiAssistantInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiAssistant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/ai/assist-links:
+    post:
+      tags: [pmo]
+      operationId: linkPmoAiAssist
+      summary: Link an assistant turn to an ask call (reason, audited)
+      description: |
+        0.15.9690. Records the link between a PMO assistant turn and a #3799 ask call. Needs `ai.assistant_enabled` on.
+      x-db-path: pmo_ai_assist_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAiAssistLinkInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAiAssistLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/stakeholders:
+    get:
+      tags: [pmo]
+      operationId: getPmoStakeholders
+      summary: The stakeholders (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` and `project` narrow the list, ordered by influence then interest.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: project, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStakeholdersList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoStakeholder
+      summary: Create a stakeholder (reason, audited)
+      description: |
+        0.15.9690. Influence and interest are 1 to 5; only a contact note is stored, no e-mails or phone numbers. Reason 3 to 1000 characters, audited as `pmo_stakeholder_create`.
+      x-db-path: pmo_stakeholder_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoStakeholderInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStakeholderSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/stakeholders/{id}:
+    put:
+      tags: [pmo]
+      operationId: setPmoStakeholder
+      summary: Save a stakeholder (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_stakeholder_update`.
+      x-db-path: pmo_stakeholder_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoStakeholderInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStakeholderSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/stakeholder-map:
+    get:
+      tags: [pmo]
+      operationId: getPmoStakeholderMap
+      summary: The stakeholder influence/interest map (0.15.9690)
+      description: |
+        0.15.9690. The 25-cell influence/interest grid with the manage-closely / keep-satisfied / keep-informed / monitor counts of one portfolio.
+      parameters:
+      - {name: portfolio, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStakeholderMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/communication-plans:
+    get:
+      tags: [pmo]
+      operationId: getPmoCommunicationPlans
+      summary: The communication plans (0.15.9690)
+      description: |
+        0.15.9690. Plans with their items. `portfolio` narrows to one portfolio.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCommunicationPlansList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoCommunicationPlan
+      summary: Create a communication plan (reason, audited)
+      description: |
+        0.15.9690. Reason 3 to 1000 characters, audited as `pmo_communication_plan_create`.
+      x-db-path: pmo_communication_plan_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCommunicationPlanInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/communication-plans/{id}:
+    put:
+      tags: [pmo]
+      operationId: setPmoCommunicationPlan
+      summary: Save a communication plan (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_communication_plan_update`.
+      x-db-path: pmo_communication_plan_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCommunicationPlanInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/communication-plans/{id}/items:
+    post:
+      tags: [pmo]
+      operationId: createPmoCommunicationItem
+      summary: Create a communication item (reason, audited)
+      description: |
+        0.15.9690. Planning only: sending stays with the notification system. Reason 3 to 1000 characters, audited as `pmo_communication_item_create`.
+      x-db-path: pmo_communication_item_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCommunicationItemInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCommunicationItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/audit-packages:
+    get:
+      tags: [pmo]
+      operationId: getPmoAuditPackages
+      summary: The audit packages (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` and `kind` narrow the list.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: kind, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAuditPackagesList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: buildPmoAuditPackage
+      summary: Build an audit package (reason, audited)
+      description: |
+        0.15.9690. One summary item per evidence kind with counts and id ranges, never per-row copies. An audit-log package covers at most 31 days and 5000 rows. A retention package cites the #2928 archive when it exists, otherwise `retention_basis: unavailable_until_2928`. Needs `audit.packages_enabled` on.
+      x-db-path: pmo_audit_package_build
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAuditPackageInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAuditPackage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/audit-packages/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoAuditPackage
+      summary: One audit package with its items (0.15.9690)
+      description: |
+        0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAuditPackage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/audit-packages/{id}/seal:
+    post:
+      tags: [pmo]
+      operationId: sealPmoAuditPackage
+      summary: Seal an audit package (reason, audited)
+      description: |
+        0.15.9690. The seal is the SHA-256 over the package items. A sealed package cannot be sealed again.
+      x-db-path: pmo_audit_package_seal
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoReasonInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAuditPackage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/gate-evidence:
+    get:
+      tags: [pmo]
+      operationId: getPmoGateEvidence
+      summary: The gate evidence (0.15.9690)
+      description: |
+        0.15.9690. `gate_code`, `project` and `site` narrow the list.
+      parameters:
+      - {name: gate_code, in: query, required: false, schema: {type: string}}
+      - {name: project, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: site, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoGateEvidenceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: savePmoGateEvidence
+      summary: Save gate evidence (reason, audited)
+      description: |
+        0.15.9690. Links a document file to a gate as evidence, approval or minutes. Reason 3 to 1000 characters, audited as `pmo_gate_evidence_save`.
+      x-db-path: pmo_gate_evidence_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoGateEvidenceInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoGateEvidence'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/controlled-documents:
+    get:
+      tags: [pmo]
+      operationId: getPmoControlledDocuments
+      summary: The controlled documents (0.15.9690)
+      description: |
+        0.15.9690. `portfolio`, `gate_code` and `status` narrow the list.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: gate_code, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoControlledDocumentsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoControlledDocument
+      summary: Create a controlled document (reason, audited)
+      description: |
+        0.15.9690. Needs `documents.controlled_enabled` on. Reason 3 to 1000 characters, audited as `pmo_controlled_document_create`.
+      x-db-path: pmo_controlled_document_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoControlledDocumentInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoControlledDocument'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/controlled-documents/{id}:
+    put:
+      tags: [pmo]
+      operationId: setPmoControlledDocument
+      summary: Save a controlled document (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. A controlled document only moves forward: draft to controlled to superseded (422 `validation_failed` otherwise).
+      x-db-path: pmo_controlled_document_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoControlledDocumentInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoControlledDocument'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/roadmap:
+    get:
+      tags: [pmo]
+      operationId: getPmoRoadmap
+      summary: The portfolio roadmap (0.15.9690)
+      description: |
+        0.15.9690. The roadmap items and scenarios of one portfolio, items ordered by planned date.
+      parameters:
+      - {name: portfolio, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRoadmap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/roadmap/items:
+    post:
+      tags: [pmo]
+      operationId: createPmoRoadmapItem
+      summary: Create a roadmap item (reason, audited)
+      description: |
+        0.15.9690. Reason 3 to 1000 characters, audited as `pmo_roadmap_item_create`.
+      x-db-path: pmo_roadmap_item_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRoadmapItemInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/roadmap/items/{id}:
+    put:
+      tags: [pmo]
+      operationId: setPmoRoadmapItem
+      summary: Save a roadmap item (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_roadmap_item_update`.
+      x-db-path: pmo_roadmap_item_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRoadmapItemInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/roadmap/scenarios:
+    post:
+      tags: [pmo]
+      operationId: createPmoRoadmapScenario
+      summary: Create a roadmap scenario (reason, audited)
+      description: |
+        0.15.9690. Reason 3 to 1000 characters, audited as `pmo_roadmap_scenario_create`.
+      x-db-path: pmo_roadmap_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRoadmapScenarioInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/roadmap/scenarios/{id}/moves:
+    post:
+      tags: [pmo]
+      operationId: savePmoRoadmapMove
+      summary: Save a roadmap move (reason, audited)
+      description: |
+        0.15.9690. Dragging a date is a move inside a scenario; nothing moves until the scenario is applied. Reason 3 to 1000 characters, audited as `pmo_roadmap_move_save`.
+      x-db-path: pmo_roadmap_move_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRoadmapMoveInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRoadmapMove'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/roadmap/scenarios/{id}/apply:
+    post:
+      tags: [pmo]
+      operationId: applyPmoRoadmapScenario
+      summary: Apply a roadmap scenario (reason, audited)
+      description: |
+        0.15.9690. Moves the planned dates of the scenario items. Needs `roadmap.enabled` on.
+      x-db-path: pmo_roadmap_scenario_apply
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoReasonInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRoadmapApplyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/lessons:
+    get:
+      tags: [pmo]
+      operationId: getPmoLessons
+      summary: The lessons learned (0.15.9690)
+      description: |
+        0.15.9690. `portfolio`, `project` and `source_kind` narrow the list; each lesson carries its suggestions.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: project, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: source_kind, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLessonsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoLesson
+      summary: Create a lesson (reason, audited)
+      description: |
+        0.15.9690. A lesson from a gate, a closure or elsewhere. Reason 3 to 1000 characters, audited as `pmo_lesson_create`.
+      x-db-path: pmo_lesson_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLessonInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/lessons/{id}:
+    put:
+      tags: [pmo]
+      operationId: setPmoLesson
+      summary: Save a lesson (reason, If-Match, audited)
+      description: |
+        0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_lesson_update`.
+      x-db-path: pmo_lesson_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLessonInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoIdResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-features/lessons/{id}/suggest:
+    post:
+      tags: [pmo]
+      operationId: suggestPmoLesson
+      summary: Suggest a lesson for a project (reason, audited)
+      description: |
+        0.15.9690. An auto-suggested lesson for another project, drawn from a lesson already recorded. Reason 3 to 1000 characters, audited as `pmo_lesson_suggest`.
+      x-db-path: pmo_lesson_suggest
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLessonSuggestInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLessonSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/lessons/suggestions/{id}/status:
+    post:
+      tags: [pmo]
+      operationId: setPmoLessonSuggestionStatus
+      summary: Set a lesson suggestion status (reason, audited)
+      description: |
+        0.15.9690. A suggestion is open, applied or dismissed. Reason 3 to 1000 characters, audited as `pmo_lesson_suggestion_set_status`.
+      x-db-path: pmo_lesson_suggestion_set_status
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLessonSuggestionStatusInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLessonSuggestionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/lessons/required:
+    get:
+      tags: [pmo]
+      operationId: getPmoLessonRequired
+      summary: Whether a lesson is mandatory (0.15.9690)
+      description: |
+        0.15.9690. Answers from the `lessons.mandatory_at_gate` / `mandatory_at_closure` switches (both default off) and whether a lesson is missing for the project (and the gate, for a gate lesson).
+      parameters:
+      - {name: project, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: gate_code, in: query, required: false, schema: {type: string}}
+      - {name: kind, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLessonRequired'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/benefits/rollup:
+    post:
+      tags: [pmo]
+      operationId: computePmoBenefitsRollup
+      summary: Compute a benefits rollup (reason, audited)
+      description: |
+        0.15.9690. Aggregates the J-1 benefit reviews through the benefit-goal links, with the goal target from the goal key results. Before J-1 merges it stores `basis: unavailable_until_j1` with null totals — never zero. Needs `benefits.rollup_enabled` on.
+      x-db-path: pmo_benefits_rollup_compute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBenefitsRollupInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBenefitsRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [pmo]
+      operationId: getPmoBenefitsRollup
+      summary: The benefits rollups (0.15.9690)
+      description: |
+        0.15.9690. `portfolio` and `goal` narrow the list, newest first.
+      parameters:
+      - {name: portfolio, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: goal, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBenefitsRollupsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/comments:
+    post:
+      tags: [pmo]
+      operationId: linkPmoComment
+      summary: Link a comment to a PMO record (reason, audited)
+      description: |
+        0.15.9690. Attaches a `comments` row to one of the eleven PMO record types. Mentions stay in `comment_mentions`. Needs `comments.enabled` on.
+      x-db-path: pmo_comment_link_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCommentLinkInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCommentLink'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [pmo]
+      operationId: getPmoComments
+      summary: The comments linked to a PMO record (0.15.9690)
+      description: |
+        0.15.9690. `record_type` and `record_id` select the record; each comment carries its @-mentions.
+      parameters:
+      - {name: record_type, in: query, required: true, schema: {type: string}}
+      - {name: record_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCommentLinks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-features/portal/grants:
+    post:
+      tags: [pmo]
+      operationId: savePmoPortalGrant
+      summary: Save a portal grant (reason, audited)
+      description: |
+        0.15.9690. A grant admits reads only; one grant per portfolio, user and role. Needs `portal.enabled` on. Reason 3 to 1000 characters, audited as `pmo_portal_grant_save`.
+      x-db-path: pmo_portal_grant_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPortalGrantInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortalGrant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/portal/view:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortalView
+      summary: The executive/funder portal view (0.15.9690)
+      description: |
+        0.15.9690. Read-only: programme and project counts, the next ten milestones, the latest benefits rollup and the open next-action count. A grant admits reads only; an expired grant admits nothing; a System Admin needs no grant. There is no write route for the portal.
+      parameters:
+      - {name: portfolio, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortalView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -41098,6 +42917,1602 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PmoFeaturesSettings:
+      type: object
+      required: [version, programmes, dependencies, change_control, monte_carlo, optimization, capacity, ai, stakeholders, audit, roadmap, lessons, benefits, comments, documents, portal, updated_at, updated_by]
+      properties:
+        version: {type: integer, minimum: 0}
+        programmes:
+          type: object
+          required: [rollup_enabled]
+          properties:
+            rollup_enabled: {type: boolean}
+        dependencies:
+          type: object
+          required: [board_enabled]
+          properties:
+            board_enabled: {type: boolean}
+        change_control:
+          type: object
+          required: [require_ccb_decision, enforcement_enabled]
+          properties:
+            require_ccb_decision: {type: boolean}
+            enforcement_enabled: {type: boolean}
+        monte_carlo:
+          type: object
+          required: [enabled, iterations, confidence_pct]
+          properties:
+            enabled: {type: boolean}
+            iterations: {type: integer, minimum: 100, maximum: 20000}
+            confidence_pct: {type: integer, minimum: 50, maximum: 99}
+        optimization:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        capacity:
+          type: object
+          required: [heatmap_enabled, forecast_horizon_weeks]
+          properties:
+            heatmap_enabled: {type: boolean}
+            forecast_horizon_weeks: {type: integer, minimum: 1, maximum: 52}
+        ai:
+          type: object
+          required: [forecast_enabled, assistant_enabled]
+          properties:
+            forecast_enabled: {type: boolean}
+            assistant_enabled: {type: boolean}
+        stakeholders:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        audit:
+          type: object
+          required: [packages_enabled]
+          properties:
+            packages_enabled: {type: boolean}
+        roadmap:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        lessons:
+          type: object
+          required: [mandatory_at_gate, mandatory_at_closure, auto_suggest_enabled]
+          properties:
+            mandatory_at_gate: {type: boolean}
+            mandatory_at_closure: {type: boolean}
+            auto_suggest_enabled: {type: boolean}
+        benefits:
+          type: object
+          required: [rollup_enabled]
+          properties:
+            rollup_enabled: {type: boolean}
+        comments:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        documents:
+          type: object
+          required: [controlled_enabled]
+          properties:
+            controlled_enabled: {type: boolean}
+        portal:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PmoFeaturesSettingsPutInput:
+      type: object
+      required: [reason, programmes, dependencies, change_control, monte_carlo, optimization, capacity, ai, stakeholders, audit, roadmap, lessons, benefits, comments, documents, portal]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        programmes:
+          type: object
+          required: [rollup_enabled]
+          additionalProperties: false
+          properties:
+            rollup_enabled: {type: boolean}
+        dependencies:
+          type: object
+          required: [board_enabled]
+          additionalProperties: false
+          properties:
+            board_enabled: {type: boolean}
+        change_control:
+          type: object
+          required: [require_ccb_decision, enforcement_enabled]
+          additionalProperties: false
+          properties:
+            require_ccb_decision: {type: boolean}
+            enforcement_enabled: {type: boolean}
+        monte_carlo:
+          type: object
+          required: [enabled, iterations, confidence_pct]
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+            iterations: {type: integer, minimum: 100, maximum: 20000}
+            confidence_pct: {type: integer, minimum: 50, maximum: 99}
+        optimization:
+          type: object
+          required: [enabled]
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+        capacity:
+          type: object
+          required: [heatmap_enabled, forecast_horizon_weeks]
+          additionalProperties: false
+          properties:
+            heatmap_enabled: {type: boolean}
+            forecast_horizon_weeks: {type: integer, minimum: 1, maximum: 52}
+        ai:
+          type: object
+          required: [forecast_enabled, assistant_enabled]
+          additionalProperties: false
+          properties:
+            forecast_enabled: {type: boolean}
+            assistant_enabled: {type: boolean}
+        stakeholders:
+          type: object
+          required: [enabled]
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+        audit:
+          type: object
+          required: [packages_enabled]
+          additionalProperties: false
+          properties:
+            packages_enabled: {type: boolean}
+        roadmap:
+          type: object
+          required: [enabled]
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+        lessons:
+          type: object
+          required: [mandatory_at_gate, mandatory_at_closure, auto_suggest_enabled]
+          additionalProperties: false
+          properties:
+            mandatory_at_gate: {type: boolean}
+            mandatory_at_closure: {type: boolean}
+            auto_suggest_enabled: {type: boolean}
+        benefits:
+          type: object
+          required: [rollup_enabled]
+          additionalProperties: false
+          properties:
+            rollup_enabled: {type: boolean}
+        comments:
+          type: object
+          required: [enabled]
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+        documents:
+          type: object
+          required: [controlled_enabled]
+          additionalProperties: false
+          properties:
+            controlled_enabled: {type: boolean}
+        portal:
+          type: object
+          required: [enabled]
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+    PmoFeaturesRefs:
+      type: object
+      required: [dependencies]
+      properties:
+        dependencies:
+          type: array
+          items:
+            type: object
+            required: [key, carrier, present, note]
+            properties:
+              key: {type: string}
+              carrier: {type: string}
+              present: {type: boolean}
+              note: {type: string}
+    PmoIdResult:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+    PmoProgramme:
+      type: object
+      required: [id, portfolio_id, code, name_en, name_ar, manager_id, status, lifecycle_stage, row_version, created_at, updated_at, portfolio_basis, projects, project_count]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        manager_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [draft, active, on_hold, closed]}
+        lifecycle_stage: {type: string, enum: [initiating, planning, executing, closing, closed]}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        portfolio_basis: {type: string}
+        projects:
+          type: array
+          items:
+            type: object
+            required: [project_id, code, name_en, status]
+            properties:
+              project_id: {type: string, format: uuid}
+              code: {type: [string, 'null']}
+              name_en: {type: [string, 'null']}
+              status: {type: [string, 'null']}
+        project_count: {type: integer, minimum: 0}
+    PmoProgrammesList:
+      type: object
+      required: [programmes, total]
+      properties:
+        programmes:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, code, name_en, name_ar, manager_id, status, lifecycle_stage, row_version, created_at, updated_at, project_count]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              manager_id: {type: [string, 'null'], format: uuid}
+              status: {type: string, enum: [draft, active, on_hold, closed]}
+              lifecycle_stage: {type: string, enum: [initiating, planning, executing, closing, closed]}
+              row_version: {type: integer, minimum: 0}
+              created_at: {type: [string, 'null'], format: date-time}
+              updated_at: {type: [string, 'null'], format: date-time}
+              project_count: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+    PmoProgrammeInput:
+      type: object
+      required: [reason, portfolio_id, code, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 40}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: string, maxLength: 200}
+        manager_id: {type: string, format: uuid}
+        status: {type: string, enum: [draft, active, on_hold, closed]}
+        lifecycle_stage: {type: string, enum: [initiating, planning, executing, closing, closed]}
+    PmoProgrammeProjectInput:
+      type: object
+      required: [reason, project_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        project_id: {type: string, format: uuid}
+    PmoProgrammeRollup:
+      type: object
+      required: [id, portfolio_id, code, name_en, status, project_count, site_count, site_basis, by_status, benefits]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        status: {type: string, enum: [draft, active, on_hold, closed]}
+        project_count: {type: integer, minimum: 0}
+        site_count: {type: [integer, 'null']}
+        site_basis: {type: string}
+        by_status:
+          type: array
+          items:
+            type: object
+            required: [status, projects]
+            properties:
+              status: {type: string}
+              projects: {type: integer}
+        benefits:
+          type: object
+          required: [basis, realized_total]
+          properties:
+            basis: {type: string}
+            realized_total: {type: ['number', 'null']}
+    PmoDependency:
+      type: object
+      required: [id, source_project_id, target_project_id, link_type, lag_days, status, row_version, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        source_project_id: {type: string, format: uuid}
+        target_project_id: {type: string, format: uuid}
+        link_type: {type: string, enum: [FS, SS, FF, SF]}
+        lag_days: {type: integer, minimum: -365, maximum: 365}
+        status: {type: string, enum: [active, resolved]}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        impacts:
+          type: array
+          items:
+            type: object
+            required: [impacted_project_id, impact_kind, depth, note, computed_at]
+            properties:
+              impacted_project_id: {type: string, format: uuid}
+              impact_kind: {type: string}
+              depth: {type: integer}
+              note: {type: string}
+              computed_at: {type: string, format: date-time}
+    PmoDependenciesList:
+      type: object
+      required: [dependencies, total]
+      properties:
+        dependencies:
+          type: array
+          items: {$ref: '#/components/schemas/PmoDependency'}
+        total: {type: integer, minimum: 0}
+    PmoDependencyInput:
+      type: object
+      required: [reason, source_project_id, target_project_id, link_type]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        source_project_id: {type: string, format: uuid}
+        target_project_id: {type: string, format: uuid}
+        link_type: {type: string, enum: [FS, SS, FF, SF]}
+        lag_days: {type: integer, minimum: -365, maximum: 365}
+        status: {type: string, enum: [active, resolved]}
+    PmoDependencyBoard:
+      type: object
+      required: [projects, dependencies, total, board_basis]
+      properties:
+        projects:
+          type: array
+          items:
+            type: object
+            required: [project_id, code, name_en, status, outgoing, incoming]
+            properties:
+              project_id: {type: string, format: uuid}
+              code: {type: [string, 'null']}
+              name_en: {type: [string, 'null']}
+              status: {type: [string, 'null']}
+              outgoing: {type: integer, minimum: 0}
+              incoming: {type: integer, minimum: 0}
+        dependencies:
+          type: array
+          items: {$ref: '#/components/schemas/PmoDependency'}
+        total: {type: integer, minimum: 0}
+        board_basis: {type: string}
+    PmoDependencyClosure:
+      type: object
+      required: [project_id, reached, total]
+      properties:
+        project_id: {type: string, format: uuid}
+        reached:
+          type: array
+          items:
+            type: object
+            required: [project_id, depth, path]
+            properties:
+              project_id: {type: string, format: uuid}
+              depth: {type: integer, minimum: 0}
+              path:
+                type: array
+                items: {type: string, format: uuid}
+        total: {type: integer, minimum: 0}
+    PmoDependencyPropagateResult:
+      type: object
+      required: [dependency_id, impacted, impacts]
+      properties:
+        dependency_id: {type: string, format: uuid}
+        impacted: {type: integer, minimum: 0}
+        impacts:
+          type: array
+          items:
+            type: object
+            required: [impacted_project_id, impact_kind, depth, note, computed_at]
+            properties:
+              impacted_project_id: {type: string, format: uuid}
+              impact_kind: {type: string}
+              depth: {type: integer}
+              note: {type: string}
+              computed_at: {type: string, format: date-time}
+    PmoChangeBoard:
+      type: object
+      required: [id, portfolio_id, code, name_en, name_ar, status, row_version, created_at, updated_at, members, open_changes]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        status: {type: string, enum: [active, archived]}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        members:
+          type: array
+          items:
+            type: object
+            required: [user_id, role]
+            properties:
+              user_id: {type: string, format: uuid}
+              role: {type: string, enum: [chair, member, secretary]}
+        open_changes: {type: integer, minimum: 0}
+    PmoChangeBoardsList:
+      type: object
+      required: [boards, total]
+      properties:
+        boards:
+          type: array
+          items: {$ref: '#/components/schemas/PmoChangeBoard'}
+        total: {type: integer, minimum: 0}
+    PmoChangeBoardInput:
+      type: object
+      required: [reason, portfolio_id, code, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 40}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: string, maxLength: 200}
+        status: {type: string, enum: [active, archived]}
+    PmoCcbMemberInput:
+      type: object
+      required: [reason, user_id, role]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        user_id: {type: string, format: uuid}
+        role: {type: string, enum: [chair, member, secretary]}
+    PmoCcbMember:
+      type: object
+      required: [board_id, user_id, role]
+      properties:
+        board_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        role: {type: string, enum: [chair, member, secretary]}
+    PmoChange:
+      type: object
+      required: [id, code, board_id, portfolio_id, programme_id, project_id, gate_code, baseline_version_id, title, kind, description, impact_jsonb, status, requested_by, decided_by, decided_at, row_version, created_at, updated_at, decisions]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        board_id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        programme_id: {type: [string, 'null'], format: uuid}
+        project_id: {type: [string, 'null'], format: uuid}
+        gate_code: {type: [string, 'null']}
+        baseline_version_id: {type: [string, 'null'], format: uuid}
+        title: {type: string}
+        kind: {type: string, enum: [scope, schedule, cost, quality, other]}
+        description: {type: [string, 'null']}
+        impact_jsonb:
+          type: array
+          items: {type: object}
+        status: {type: string, enum: [draft, submitted, under_review, approved, rejected, withdrawn, implemented]}
+        requested_by: {type: [string, 'null'], format: uuid}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decided_at: {type: [string, 'null'], format: date-time}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        decisions:
+          type: array
+          items:
+            type: object
+            required: [id, decision, decided_by, reason, decided_at]
+            properties:
+              id: {type: string, format: uuid}
+              decision: {type: string, enum: [approve, reject, hold, kill]}
+              decided_by: {type: [string, 'null'], format: uuid}
+              reason: {type: [string, 'null']}
+              decided_at: {type: [string, 'null'], format: date-time}
+    PmoChangesList:
+      type: object
+      required: [changes, total]
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            required: [id, code, board_id, portfolio_id, programme_id, project_id, gate_code, baseline_version_id, title, kind, status, row_version, created_at, updated_at]
+            properties:
+              id: {type: string, format: uuid}
+              code: {type: string}
+              board_id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              programme_id: {type: [string, 'null'], format: uuid}
+              project_id: {type: [string, 'null'], format: uuid}
+              gate_code: {type: [string, 'null']}
+              baseline_version_id: {type: [string, 'null'], format: uuid}
+              title: {type: string}
+              kind: {type: string, enum: [scope, schedule, cost, quality, other]}
+              status: {type: string, enum: [draft, submitted, under_review, approved, rejected, withdrawn, implemented]}
+              row_version: {type: integer, minimum: 0}
+              created_at: {type: [string, 'null'], format: date-time}
+              updated_at: {type: [string, 'null'], format: date-time}
+        total: {type: integer, minimum: 0}
+    PmoChangeInput:
+      type: object
+      required: [reason, board_id, portfolio_id, title, kind, description]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        board_id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        programme_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        gate_code: {type: string, maxLength: 40}
+        baseline_version_id: {type: string, format: uuid}
+        title: {type: string, minLength: 1, maxLength: 300}
+        kind: {type: string, enum: [scope, schedule, cost, quality, other]}
+        description: {type: string, minLength: 1, maxLength: 2000}
+        impact_jsonb:
+          type: array
+          items: {type: object}
+        status: {type: string, enum: [draft, submitted, under_review, approved, rejected, withdrawn, implemented]}
+    PmoChangeDecideInput:
+      type: object
+      required: [reason, decision]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        decision: {type: string, enum: [approve, reject, hold, kill]}
+    PmoGateEnforceInput:
+      type: object
+      required: [reason, project_id, gate_code, decision, change_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        project_id: {type: string, format: uuid}
+        gate_code: {type: string, minLength: 1, maxLength: 40}
+        decision: {type: string, enum: [kill, hold]}
+        change_id: {type: string, format: uuid}
+    PmoGateEnforceResult:
+      type: object
+      required: [project_id, gate_code, decision, enforced, basis, project_status, change_id]
+      properties:
+        project_id: {type: string, format: uuid}
+        gate_code: {type: string}
+        decision: {type: string, enum: [kill, hold]}
+        enforced: {type: boolean}
+        basis: {type: string}
+        project_status: {type: [string, 'null']}
+        change_id: {type: string, format: uuid}
+    PmoBaselineRefreezeInput:
+      type: object
+      required: [reason, baseline_version_id, change_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        baseline_version_id: {type: string, format: uuid}
+        change_id: {type: string, format: uuid}
+    PmoBaselineRefreezeResult:
+      type: object
+      required: [old_baseline_version_id, new_baseline_version_id, new_version, status, change_id]
+      properties:
+        old_baseline_version_id: {type: string, format: uuid}
+        new_baseline_version_id: {type: string, format: uuid}
+        new_version: {type: integer}
+        status: {type: string, enum: [draft]}
+        change_id: {type: string, format: uuid}
+    PmoChangeLog:
+      type: object
+      required: [log, total]
+      properties:
+        log:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, change_id, action, actor_id, detail, at]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              change_id: {type: [string, 'null'], format: uuid}
+              action: {type: string}
+              actor_id: {type: [string, 'null'], format: uuid}
+              detail: {type: object}
+              at: {type: string, format: date-time}
+        total: {type: integer, minimum: 0}
+    PmoMonteCarloInputItem:
+      type: object
+      required: [project_id, optimistic_days, likely_days, pessimistic_days, cost_low, cost_likely, cost_high]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        optimistic_days: {type: number, minimum: 0}
+        likely_days: {type: number, minimum: 0}
+        pessimistic_days: {type: number, minimum: 0}
+        cost_low: {type: number, minimum: 0}
+        cost_likely: {type: number, minimum: 0}
+        cost_high: {type: number, minimum: 0}
+        correlation_group: {type: string, maxLength: 100}
+        actuals_jsonb: {type: object}
+        source: {type: string, enum: [manual, schedule_risk_3393]}
+    PmoMonteCarloRunInput:
+      type: object
+      required: [reason, portfolio_id, inputs]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        iterations: {type: integer, minimum: 100, maximum: 20000}
+        confidence_pct: {type: integer, minimum: 50, maximum: 99}
+        seed: {type: integer}
+        correlation: {type: object}
+        inputs:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/PmoMonteCarloInputItem'}
+    PmoMonteCarloRun:
+      type: object
+      required: [id, portfolio_id, status, iterations, confidence_pct, seed, correlation, feed_basis, created_at, inputs, results]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        status: {type: string}
+        iterations: {type: integer}
+        confidence_pct: {type: integer}
+        seed: {type: integer}
+        correlation: {type: object}
+        feed_basis: {type: string}
+        created_at: {type: [string, 'null'], format: date-time}
+        inputs:
+          type: array
+          items:
+            type: object
+            required: [project_id, optimistic_days, likely_days, pessimistic_days, cost_low, cost_likely, cost_high, correlation_group, actuals_jsonb, source]
+            properties:
+              project_id: {type: string, format: uuid}
+              optimistic_days: {type: number}
+              likely_days: {type: number}
+              pessimistic_days: {type: number}
+              cost_low: {type: number}
+              cost_likely: {type: number}
+              cost_high: {type: number}
+              correlation_group: {type: string}
+              actuals_jsonb: {type: object}
+              source: {type: string, enum: [manual, schedule_risk_3393]}
+        results:
+          type: [object, 'null']
+          required: [p50_finish_days, p80_finish_days, p95_finish_days, p50_cost, p80_cost, p95_cost, finish_date_p80, basis, stored_at]
+          properties:
+            p50_finish_days: {type: number}
+            p80_finish_days: {type: number}
+            p95_finish_days: {type: number}
+            p50_cost: {type: number}
+            p80_cost: {type: number}
+            p95_cost: {type: number}
+            finish_date_p80: {type: [string, 'null'], format: date}
+            basis: {type: string}
+            stored_at: {type: [string, 'null'], format: date-time}
+    PmoMonteCarloRunsList:
+      type: object
+      required: [runs, total]
+      properties:
+        runs:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, status, iterations, confidence_pct, seed, feed_basis, created_at, input_count, has_results]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              status: {type: string}
+              iterations: {type: integer}
+              confidence_pct: {type: integer}
+              seed: {type: integer}
+              feed_basis: {type: string}
+              created_at: {type: [string, 'null'], format: date-time}
+              input_count: {type: integer, minimum: 0}
+              has_results: {type: boolean}
+        total: {type: integer, minimum: 0}
+    PmoPortfolioScenario:
+      type: object
+      required: [id, portfolio_id, name_en, name_ar, status, what_if_scenario_id, what_if_basis, row_version, created_at, updated_at, projects, runs]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        status: {type: string, enum: [draft, approved]}
+        what_if_scenario_id: {type: [string, 'null'], format: uuid}
+        what_if_basis: {type: string}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        projects:
+          type: array
+          items:
+            type: object
+            required: [id, project_id, funded, funding_amount, value_score, note]
+            properties:
+              id: {type: string, format: uuid}
+              project_id: {type: string, format: uuid}
+              funded: {type: boolean}
+              funding_amount: {type: number}
+              value_score: {type: number}
+              note: {type: [string, 'null']}
+        runs:
+          type: array
+          items:
+            type: object
+            required: [id, method, budget_cap, status, result_jsonb, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              method: {type: string, enum: [efficient_frontier, constrained]}
+              budget_cap: {type: number}
+              status: {type: string, enum: [complete]}
+              result_jsonb: {type: object}
+              created_at: {type: [string, 'null'], format: date-time}
+    PmoPortfolioScenariosList:
+      type: object
+      required: [scenarios, total]
+      properties:
+        scenarios:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, name_en, name_ar, status, what_if_scenario_id, row_version, created_at, updated_at, project_count, funded_total]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              status: {type: string, enum: [draft, approved]}
+              what_if_scenario_id: {type: [string, 'null'], format: uuid}
+              row_version: {type: integer, minimum: 0}
+              created_at: {type: [string, 'null'], format: date-time}
+              updated_at: {type: [string, 'null'], format: date-time}
+              project_count: {type: integer, minimum: 0}
+              funded_total: {type: number}
+        total: {type: integer, minimum: 0}
+    PmoPortfolioScenarioInput:
+      type: object
+      required: [reason, portfolio_id, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: string, maxLength: 200}
+        status: {type: string, enum: [draft, approved]}
+        what_if_scenario_id: {type: string, format: uuid}
+    PmoScenarioProjectInput:
+      type: object
+      required: [reason, project_id, funded, funding_amount, value_score]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        project_id: {type: string, format: uuid}
+        funded: {type: boolean}
+        funding_amount: {type: number, minimum: 0}
+        value_score: {type: number, minimum: 0, maximum: 100}
+        note: {type: string, maxLength: 500}
+    PmoOptimizationRunInput:
+      type: object
+      required: [reason, method]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        method: {type: string, enum: [efficient_frontier, constrained]}
+        budget_cap: {type: number, minimum: 0}
+    PmoOptimizationRun:
+      type: object
+      required: [id, scenario_id, method, budget_cap, status, result_jsonb, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        scenario_id: {type: string, format: uuid}
+        method: {type: string, enum: [efficient_frontier, constrained]}
+        budget_cap: {type: number}
+        status: {type: string, enum: [complete]}
+        result_jsonb:
+          type: object
+          required: [frontier, chosen, chosen_funding]
+          properties:
+            frontier:
+              type: array
+              items:
+                type: object
+                required: [cost, value]
+                properties:
+                  cost: {type: number}
+                  value: {type: number}
+            chosen:
+              type: array
+              items: {type: string, format: uuid}
+            chosen_funding: {type: number}
+            chosen_value: {type: number}
+            budget_cap: {type: ['number', 'null']}
+            excluded:
+              type: array
+              items: {type: string, format: uuid}
+        chosen_funding: {type: number}
+        created_at: {type: [string, 'null'], format: date-time}
+    PmoCapacityAllocationInput:
+      type: object
+      required: [reason, portfolio_id, project_id, user_id, week_start, hours]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        week_start: {type: string, format: date}
+        hours: {type: number, minimum: 0, maximum: 168}
+    PmoCapacityAllocation:
+      type: object
+      required: [portfolio_id, project_id, user_id, week_start, hours]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        week_start: {type: string, format: date}
+        hours: {type: number}
+    PmoCapacityHeatmap:
+      type: object
+      required: [id, portfolio_id, ref_date, bucket_jsonb, basis]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        ref_date: {type: string, format: date}
+        bucket_jsonb:
+          type: object
+          required: [weeks_from, buckets]
+          properties:
+            weeks_from: {type: string, format: date}
+            buckets:
+              type: array
+              items:
+                type: object
+                required: [user_id, week_start, allocated_hours, capacity_hours, utilization, overloaded]
+                properties:
+                  user_id: {type: string, format: uuid}
+                  week_start: {type: string, format: date}
+                  allocated_hours: {type: number}
+                  capacity_hours: {type: number}
+                  utilization: {type: ['number', 'null']}
+                  overloaded: {type: boolean}
+        basis: {type: string}
+    PmoCapacityHeatmapsList:
+      type: object
+      required: [heatmaps, total]
+      properties:
+        heatmaps:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, ref_date, bucket_jsonb, basis, computed_at]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              ref_date: {type: string, format: date}
+              bucket_jsonb: {type: object}
+              basis: {type: string}
+              computed_at: {type: [string, 'null'], format: date-time}
+        total: {type: integer, minimum: 0}
+    PmoCapacityHeatmapComputeInput:
+      type: object
+      required: [reason, portfolio_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        ref_date: {type: string, format: date}
+    PmoResourceForecastInput:
+      type: object
+      required: [reason, portfolio_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        horizon_weeks: {type: integer, minimum: 1, maximum: 52}
+    PmoResourceForecast:
+      type: object
+      required: [id, portfolio_id, horizon_weeks, forecast_jsonb, basis]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        horizon_weeks: {type: integer}
+        forecast_jsonb:
+          type: object
+          required: [weeks, average_weekly_hours]
+          properties:
+            weeks:
+              type: array
+              items:
+                type: object
+                required: [week_start, expected_hours]
+                properties:
+                  week_start: {type: string, format: date}
+                  expected_hours: {type: number}
+            average_weekly_hours: {type: number}
+        basis: {type: string}
+    PmoResourceForecastsList:
+      type: object
+      required: [forecasts, total]
+      properties:
+        forecasts:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, horizon_weeks, forecast_jsonb, basis, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              horizon_weeks: {type: integer}
+              forecast_jsonb: {type: object}
+              basis: {type: string}
+              created_at: {type: [string, 'null'], format: date-time}
+        total: {type: integer, minimum: 0}
+    PmoAiForecastComputeInput:
+      type: object
+      required: [reason, portfolio_id, forecast_kind, horizon_date]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        forecast_kind: {type: string, enum: [delay, cost]}
+        horizon_date: {type: string, format: date}
+        planned_duration_days: {type: number, minimum: 0}
+        elapsed_days: {type: number, minimum: 0}
+        progress_pct: {type: number, minimum: 0, maximum: 100}
+    PmoAiForecastInput:
+      type: object
+      required: [reason, portfolio_id, forecast_kind, horizon_date, predicted_value, confidence_pct, basis]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        forecast_kind: {type: string, enum: [delay, cost]}
+        horizon_date: {type: string, format: date}
+        predicted_value: {type: ['number', 'null']}
+        confidence_pct: {type: integer, minimum: 0, maximum: 100}
+        basis: {type: string, minLength: 1, maxLength: 100}
+        method: {type: string, enum: [rules, ask_linked]}
+    PmoAiForecast:
+      type: object
+      required: [id, portfolio_id, project_id, forecast_kind, horizon_date, predicted_value, confidence_pct, basis, method, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: [string, 'null'], format: uuid}
+        forecast_kind: {type: string, enum: [delay, cost]}
+        horizon_date: {type: string, format: date}
+        predicted_value: {type: ['number', 'null']}
+        confidence_pct: {type: integer}
+        basis: {type: string}
+        method: {type: string}
+        created_at: {type: [string, 'null'], format: date-time}
+    PmoAiForecastsList:
+      type: object
+      required: [forecasts, total]
+      properties:
+        forecasts:
+          type: array
+          items: {$ref: '#/components/schemas/PmoAiForecast'}
+        total: {type: integer, minimum: 0}
+    PmoAiNextActionInput:
+      type: object
+      required: [reason, portfolio_id, action, priority, rationale]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        action: {type: string, minLength: 1, maxLength: 500}
+        priority: {type: string, enum: [high, medium, low]}
+        rationale: {type: string, minLength: 1, maxLength: 1000}
+        status: {type: string, enum: [open, done, dismissed]}
+    PmoAiNextAction:
+      type: object
+      required: [id, portfolio_id, project_id, action, priority, rationale, status, row_version, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: [string, 'null'], format: uuid}
+        action: {type: string}
+        priority: {type: string, enum: [high, medium, low]}
+        rationale: {type: [string, 'null']}
+        status: {type: string, enum: [open, done, dismissed]}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+    PmoAiNextActionSaved:
+      type: object
+      required: [id, status]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [open, done, dismissed]}
+    PmoAiNextActionsList:
+      type: object
+      required: [next_actions, total]
+      properties:
+        next_actions:
+          type: array
+          items: {$ref: '#/components/schemas/PmoAiNextAction'}
+        total: {type: integer, minimum: 0}
+    PmoAiAssistantInput:
+      type: object
+      required: [reason, portfolio_id, question]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        question: {type: string, minLength: 1, maxLength: 1000}
+        ask_call_id: {type: string, format: uuid}
+    PmoAiAssistant:
+      type: object
+      required: [summary, prompt_ref, link]
+      properties:
+        summary: {type: string}
+        prompt_ref: {type: string}
+        link:
+          type: object
+          required: [id, ask_call_id, feature, prompt_ref, basis]
+          properties:
+            id: {type: string, format: uuid}
+            ask_call_id: {type: [string, 'null'], format: uuid}
+            feature: {type: string, enum: [forecast, next_action, assistant]}
+            prompt_ref: {type: string}
+            basis: {type: string}
+    PmoAiAssistLinkInput:
+      type: object
+      required: [reason, feature, prompt_ref]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        ask_call_id: {type: string, format: uuid}
+        feature: {type: string, enum: [forecast, next_action, assistant]}
+        prompt_ref: {type: string, minLength: 1, maxLength: 200}
+    PmoAiAssistLink:
+      type: object
+      required: [id, ask_call_id, feature, prompt_ref, basis]
+      properties:
+        id: {type: string, format: uuid}
+        ask_call_id: {type: [string, 'null'], format: uuid}
+        feature: {type: string, enum: [forecast, next_action, assistant]}
+        prompt_ref: {type: string}
+        basis: {type: string}
+    PmoStakeholderInput:
+      type: object
+      required: [reason, portfolio_id, name, role, influence, interest]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 200}
+        role: {type: string, minLength: 1, maxLength: 200}
+        influence: {type: integer, minimum: 1, maximum: 5}
+        interest: {type: integer, minimum: 1, maximum: 5}
+        contact_note: {type: string, maxLength: 500}
+    PmoStakeholder:
+      type: object
+      required: [id, portfolio_id, project_id, name, role, influence, interest, contact_note, row_version, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: [string, 'null'], format: uuid}
+        name: {type: string}
+        role: {type: [string, 'null']}
+        influence: {type: integer}
+        interest: {type: integer}
+        contact_note: {type: [string, 'null']}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+    PmoStakeholderSaved:
+      type: object
+      required: [id, name, influence, interest]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        influence: {type: integer}
+        interest: {type: integer}
+    PmoStakeholdersList:
+      type: object
+      required: [stakeholders, total]
+      properties:
+        stakeholders:
+          type: array
+          items: {$ref: '#/components/schemas/PmoStakeholder'}
+        total: {type: integer, minimum: 0}
+    PmoStakeholderMap:
+      type: object
+      required: [portfolio_id, cells, total, manage_closely, keep_satisfied, keep_informed, monitor]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        cells:
+          type: array
+          items:
+            type: object
+            required: [influence, interest, count]
+            properties:
+              influence: {type: integer}
+              interest: {type: integer}
+              count: {type: integer}
+        total: {type: integer, minimum: 0}
+        manage_closely: {type: integer, minimum: 0}
+        keep_satisfied: {type: integer, minimum: 0}
+        keep_informed: {type: integer, minimum: 0}
+        monitor: {type: integer, minimum: 0}
+    PmoCommunicationPlanInput:
+      type: object
+      required: [reason, portfolio_id, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: string, maxLength: 200}
+        status: {type: string, enum: [draft, active]}
+    PmoCommunicationPlan:
+      type: object
+      required: [id, portfolio_id, name_en, name_ar, status, row_version, created_at, updated_at, items]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        status: {type: string, enum: [draft, active]}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PmoCommunicationItem'}
+    PmoCommunicationPlansList:
+      type: object
+      required: [plans, total]
+      properties:
+        plans:
+          type: array
+          items: {$ref: '#/components/schemas/PmoCommunicationPlan'}
+        total: {type: integer, minimum: 0}
+    PmoCommunicationItemInput:
+      type: object
+      required: [reason, audience, channel, cadence]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        audience: {type: string, minLength: 1, maxLength: 200}
+        channel: {type: string, enum: [in_app, email, sms, whatsapp]}
+        cadence: {type: string, enum: [daily, weekly, monthly, on_event]}
+        report_ref: {type: string, maxLength: 200}
+        next_due: {type: string, format: date}
+    PmoCommunicationItem:
+      type: object
+      required: [id, plan_id, audience, channel, cadence, report_ref, next_due]
+      properties:
+        id: {type: string, format: uuid}
+        plan_id: {type: string, format: uuid}
+        audience: {type: string}
+        channel: {type: string, enum: [in_app, email, sms, whatsapp]}
+        cadence: {type: string, enum: [daily, weekly, monthly, on_event]}
+        report_ref: {type: [string, 'null']}
+        next_due: {type: [string, 'null'], format: date}
+    PmoAuditPackageInput:
+      type: object
+      required: [reason, portfolio_id, kind, period_start, period_end]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        kind: {type: string, enum: [gate, approval, audit_log, retention]}
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+    PmoAuditPackage:
+      type: object
+      required: [id, portfolio_id, kind, status, period_start, period_end, evidence_jsonb, retention_basis, sealed_by, sealed_at, created_at, items]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        kind: {type: string, enum: [gate, approval, audit_log, retention]}
+        status: {type: string, enum: [draft, sealed]}
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+        evidence_jsonb: {type: object}
+        retention_basis: {type: [string, 'null']}
+        sealed_by: {type: [string, 'null'], format: uuid}
+        sealed_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: [string, 'null'], format: date-time}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, evidence_kind, ref_id, detail, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              evidence_kind: {type: string}
+              ref_id: {type: string}
+              detail: {type: object}
+              created_at: {type: [string, 'null'], format: date-time}
+    PmoAuditPackagesList:
+      type: object
+      required: [packages, total]
+      properties:
+        packages:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, kind, status, period_start, period_end, evidence_jsonb, retention_basis, sealed_at, created_at, item_count]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              kind: {type: string, enum: [gate, approval, audit_log, retention]}
+              status: {type: string, enum: [draft, sealed]}
+              period_start: {type: string, format: date}
+              period_end: {type: string, format: date}
+              evidence_jsonb: {type: object}
+              retention_basis: {type: [string, 'null']}
+              sealed_at: {type: [string, 'null'], format: date-time}
+              created_at: {type: [string, 'null'], format: date-time}
+              item_count: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+    PmoGateEvidenceInput:
+      type: object
+      required: [reason, gate_code, document_file_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        gate_code: {type: string, minLength: 1, maxLength: 40}
+        site_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        document_file_id: {type: string, format: uuid}
+        kind: {type: string, enum: [evidence, approval, minutes]}
+    PmoGateEvidence:
+      type: object
+      required: [id, gate_code, site_id, project_id, document_file_id, kind]
+      properties:
+        id: {type: string, format: uuid}
+        gate_code: {type: string}
+        site_id: {type: [string, 'null'], format: uuid}
+        project_id: {type: [string, 'null'], format: uuid}
+        document_file_id: {type: string, format: uuid}
+        kind: {type: string, enum: [evidence, approval, minutes]}
+        added_at: {type: [string, 'null'], format: date-time}
+    PmoGateEvidenceList:
+      type: object
+      required: [evidence, total]
+      properties:
+        evidence:
+          type: array
+          items: {$ref: '#/components/schemas/PmoGateEvidence'}
+        total: {type: integer, minimum: 0}
+    PmoControlledDocumentInput:
+      type: object
+      required: [reason, portfolio_id, document_file_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        document_file_id: {type: string, format: uuid}
+        control_status: {type: string, enum: [draft, controlled, superseded]}
+        gate_code: {type: string, maxLength: 40}
+    PmoControlledDocument:
+      type: object
+      required: [id, portfolio_id, document_file_id, control_status, gate_code]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        document_file_id: {type: string, format: uuid}
+        control_status: {type: string, enum: [draft, controlled, superseded]}
+        gate_code: {type: [string, 'null']}
+        row_version: {type: integer, minimum: 0}
+        added_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+    PmoControlledDocumentsList:
+      type: object
+      required: [documents, total]
+      properties:
+        documents:
+          type: array
+          items: {$ref: '#/components/schemas/PmoControlledDocument'}
+        total: {type: integer, minimum: 0}
+    PmoRoadmapItemInput:
+      type: object
+      required: [reason, portfolio_id, milestone, planned_date]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        milestone: {type: string, minLength: 1, maxLength: 300}
+        planned_date: {type: string, format: date}
+        kind: {type: string, enum: [milestone, phase]}
+        sort_order: {type: integer}
+    PmoRoadmapScenarioInput:
+      type: object
+      required: [reason, portfolio_id, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+    PmoRoadmapMoveInput:
+      type: object
+      required: [reason, roadmap_item_id, new_date, move_reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        roadmap_item_id: {type: string, format: uuid}
+        new_date: {type: string, format: date}
+        move_reason: {type: string, minLength: 3, maxLength: 500}
+    PmoRoadmapMove:
+      type: object
+      required: [id, scenario_id, roadmap_item_id, new_date]
+      properties:
+        id: {type: string, format: uuid}
+        scenario_id: {type: string, format: uuid}
+        roadmap_item_id: {type: string, format: uuid}
+        new_date: {type: string, format: date}
+    PmoRoadmapApplyResult:
+      type: object
+      required: [id, status, moved_items]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [applied]}
+        moved_items: {type: integer, minimum: 0}
+    PmoRoadmap:
+      type: object
+      required: [portfolio_id, items, item_count, scenarios]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, project_id, milestone, planned_date, kind, sort_order, row_version, created_at, updated_at]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              project_id: {type: [string, 'null'], format: uuid}
+              milestone: {type: string}
+              planned_date: {type: string, format: date}
+              kind: {type: string, enum: [milestone, phase]}
+              sort_order: {type: integer}
+              row_version: {type: integer}
+              created_at: {type: [string, 'null'], format: date-time}
+              updated_at: {type: [string, 'null'], format: date-time}
+        item_count: {type: integer, minimum: 0}
+        scenarios:
+          type: array
+          items:
+            type: object
+            required: [id, portfolio_id, name_en, status, row_version, created_at, moves]
+            properties:
+              id: {type: string, format: uuid}
+              portfolio_id: {type: string, format: uuid}
+              name_en: {type: string}
+              status: {type: string}
+              row_version: {type: integer}
+              created_at: {type: [string, 'null'], format: date-time}
+              moves:
+                type: array
+                items:
+                  type: object
+                  required: [id, roadmap_item_id, new_date, reason, created_at]
+                  properties:
+                    id: {type: string, format: uuid}
+                    roadmap_item_id: {type: string, format: uuid}
+                    new_date: {type: string, format: date}
+                    reason: {type: [string, 'null']}
+                    created_at: {type: [string, 'null'], format: date-time}
+    PmoLessonInput:
+      type: object
+      required: [reason, portfolio_id, source_kind, source_ref, title, body]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        source_kind: {type: string, enum: [gate, closure, other]}
+        source_ref: {type: string, minLength: 1, maxLength: 200}
+        title: {type: string, minLength: 1, maxLength: 300}
+        body: {type: string, minLength: 1, maxLength: 5000}
+        category: {type: string, minLength: 1, maxLength: 100}
+    PmoLesson:
+      type: object
+      required: [id, portfolio_id, project_id, source_kind, source_ref, title, body, category, row_version, created_at, suggestions]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        project_id: {type: [string, 'null'], format: uuid}
+        source_kind: {type: string, enum: [gate, closure, other]}
+        source_ref: {type: [string, 'null']}
+        title: {type: string}
+        body: {type: string}
+        category: {type: [string, 'null']}
+        row_version: {type: integer, minimum: 0}
+        created_at: {type: [string, 'null'], format: date-time}
+        suggestions:
+          type: array
+          items:
+            type: object
+            required: [id, project_id, suggestion, status, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              project_id: {type: [string, 'null'], format: uuid}
+              suggestion: {type: string}
+              status: {type: string, enum: [open, applied, dismissed]}
+              created_at: {type: [string, 'null'], format: date-time}
+    PmoLessonsList:
+      type: object
+      required: [lessons, total]
+      properties:
+        lessons:
+          type: array
+          items: {$ref: '#/components/schemas/PmoLesson'}
+        total: {type: integer, minimum: 0}
+    PmoLessonSuggestInput:
+      type: object
+      required: [reason, project_id, suggestion]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        project_id: {type: string, format: uuid}
+        suggestion: {type: string, minLength: 1, maxLength: 1000}
+    PmoLessonSuggestion:
+      type: object
+      required: [id, lesson_id, project_id, status]
+      properties:
+        id: {type: string, format: uuid}
+        lesson_id: {type: string, format: uuid}
+        project_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [open, applied, dismissed]}
+    PmoLessonSuggestionStatusInput:
+      type: object
+      required: [reason, status]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        status: {type: string, enum: [open, applied, dismissed]}
+    PmoLessonRequired:
+      type: object
+      required: [project_id, kind, gate_code, required, missing]
+      properties:
+        project_id: {type: string, format: uuid}
+        kind: {type: string, enum: [gate, closure]}
+        gate_code: {type: [string, 'null']}
+        required: {type: boolean}
+        missing: {type: boolean}
+    PmoBenefitsRollupInput:
+      type: object
+      required: [reason, portfolio_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        goal_id: {type: string, format: uuid}
+    PmoBenefitsRollup:
+      type: object
+      required: [id, portfolio_id, goal_id, realized_total, target_total, variance, basis]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        goal_id: {type: [string, 'null'], format: uuid}
+        realized_total: {type: ['number', 'null']}
+        target_total: {type: ['number', 'null']}
+        variance: {type: ['number', 'null']}
+        basis: {type: string}
+        computed_at: {type: [string, 'null'], format: date-time}
+    PmoBenefitsRollupsList:
+      type: object
+      required: [rollups, total]
+      properties:
+        rollups:
+          type: array
+          items: {$ref: '#/components/schemas/PmoBenefitsRollup'}
+        total: {type: integer, minimum: 0}
+    PmoCommentLinkInput:
+      type: object
+      required: [reason, comment_id, record_type, record_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        comment_id: {type: string, format: uuid}
+        record_type: {type: string, enum: [programme, dependency, change, scenario, forecast, stakeholder, audit_package, roadmap_item, lesson, controlled_document, benefit]}
+        record_id: {type: string, format: uuid}
+    PmoCommentLink:
+      type: object
+      required: [id, comment_id, record_type, record_id]
+      properties:
+        id: {type: string, format: uuid}
+        comment_id: {type: string, format: uuid}
+        record_type: {type: string}
+        record_id: {type: string, format: uuid}
+    PmoCommentLinks:
+      type: object
+      required: [record_type, record_id, total, comments]
+      properties:
+        record_type: {type: string}
+        record_id: {type: string, format: uuid}
+        total: {type: integer, minimum: 0}
+        comments:
+          type: array
+          items:
+            type: object
+            required: [id, body, author_id, created_at, mentions]
+            properties:
+              id: {type: string, format: uuid}
+              body: {type: string}
+              author_id: {type: [string, 'null'], format: uuid}
+              created_at: {type: string, format: date-time}
+              mentions:
+                type: array
+                items: {type: string, format: uuid}
+    PmoPortalGrantInput:
+      type: object
+      required: [reason, portfolio_id, user_id, role]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        role: {type: string, enum: [executive, funder]}
+        scope_jsonb: {type: object}
+        expires_at: {type: string, format: date-time}
+    PmoPortalView:
+      type: object
+      required: [portfolio_id, role, programme_count, project_count, next_milestones, latest_benefits_rollup, open_next_actions]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        role: {type: string, enum: [read_only]}
+        programme_count: {type: integer, minimum: 0}
+        project_count: {type: integer, minimum: 0}
+        next_milestones:
+          type: array
+          items:
+            type: object
+            required: [id, project_id, milestone, planned_date, kind]
+            properties:
+              id: {type: string, format: uuid}
+              project_id: {type: string, format: uuid}
+              milestone: {type: string}
+              planned_date: {type: string, format: date}
+              kind: {type: string, enum: [milestone, phase]}
+        latest_benefits_rollup:
+          type: [object, 'null']
+          required: [basis, realized_total, target_total, variance]
+          properties:
+            basis: {type: string}
+            realized_total: {type: ['number', 'null']}
+            target_total: {type: ['number', 'null']}
+            variance: {type: ['number', 'null']}
+            computed_at: {type: [string, 'null'], format: date-time}
+            goal_id: {type: [string, 'null'], format: uuid}
+        open_next_actions: {type: integer, minimum: 0}
+    PmoReasonInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoLessonSuggestionStatus:
+      type: object
+      required: [id, status]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [open, applied, dismissed]}
+    PmoPortalGrant:
+      type: object
+      required: [id, portfolio_id, user_id, role]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        role: {type: string, enum: [executive, funder]}
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]
