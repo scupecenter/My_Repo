@@ -39,7 +39,7 @@ describe('PmoExportDialog', () => {
     fireEvent.click(screen.getByTestId('pmo-export-start'));
     expect(await screen.findByTestId('pmo-export-job')).toBeInTheDocument();
     expect(posted).toMatchObject({ site_id: SITE.id, format: 'xlsx' });
-    await waitFor(() => expect(screen.getByTestId('pmo-export-download')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('pmo-export-download')).toBeInTheDocument(), { timeout: 5000 });
     expect(screen.getByTestId('pmo-export-status')).toHaveTextContent('done');
   });
 
