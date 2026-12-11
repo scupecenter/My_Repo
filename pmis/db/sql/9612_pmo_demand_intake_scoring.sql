@@ -16,7 +16,9 @@
 --   4. Settings key pmo.demand: the PMO type (supportive, controlling, directive, strategic), the scoring criteria
 --      with their weights (weights must add to 100), and the funding ceiling (null = no ceiling). The type is a
 --      setting only: no door, no list and no decision in this migration branches on it, so every feature and every
---      setting is available under every type.
+--      setting is available under every type. CG-07: the type itself is read live from pmo_type_get() (PMO-13,
+--      #3865) whenever that function exists, with the stored value only as the fallback until then; a save that
+--      disagrees with the live type is refused, so the type has one home.
 -- DECISION RIGHTS. No new gate logic is built here. Scoring and deciding are System Admin doors with a reason and
 -- If-Match, the requester may not decide an own demand (the 9402 role separation), and the decision records an
 -- optional governance_decision_id: when the governance/quorum engine records a decision, its id is attached here
@@ -29,6 +31,11 @@
 -- SAFE TO REPEAT. Additive only; the settings seed is ON CONFLICT DO NOTHING.
 
 CREATE SEQUENCE IF NOT EXISTS pmo_demand_code_seq AS integer START WITH 1;
+
+-- The demand code sequence is read by me_pmo_demand_submit() (SECURITY DEFINER, owner pmis_definer):
+-- without USAGE the submit fails with "permission denied for sequence" (403 in the API, 3 tests in
+-- pmo-demand.test.ts).
+GRANT USAGE, SELECT ON SEQUENCE pmo_demand_code_seq TO pmis_definer;
 
 CREATE TABLE IF NOT EXISTS pmo_demands (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -106,7 +113,14 @@ BEGIN
     RAISE EXCEPTION 'pmo demand settings: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.demand';
-  RETURN coalesce(v, '{}'::jsonb);
+  v := coalesce(v, '{}'::jsonb);
+  -- CG-07: the PMO type is read live from pmo_type_get() (PMO-13, #3865) whenever it exists; the stored
+  -- pmo.demand value is only the fallback until #3865 lands. pmo_type_get() needs the same
+  -- admin.settings view already required above, so no new gate is introduced.
+  IF to_regprocedure('public.pmo_type_get()') IS NOT NULL THEN
+    v := jsonb_set(v, '{pmo_type}', to_jsonb((public.pmo_type_get() ->> 'type')::text));
+  END IF;
+  RETURN v;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_save_pmo_settings(p_json jsonb, p_reason text, p_version integer) RETURNS jsonb
@@ -123,6 +137,11 @@ BEGIN
   END IF;
   IF NOT ((p_json ->> 'pmo_type') IN ('supportive', 'controlling', 'directive', 'strategic')) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'supportive, controlling, directive or strategic.'))));
+  END IF;
+  -- CG-07: once pmo_type_get() exists (#3865 merged), the PMO type lives there alone (PMO-13 owns the
+  -- write); a PMO-02 save carrying a different type is refused instead of storing a dead copy.
+  IF to_regprocedure('public.pmo_type_get()') IS NOT NULL AND (p_json ->> 'pmo_type') <> (public.pmo_type_get() ->> 'type') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'The PMO type lives in the PMO type settings (PMO-13); change it there.'))));
   END IF;
   crit := p_json -> 'scoring_criteria';
   IF jsonb_typeof(crit) <> 'array' OR jsonb_array_length(crit) < 1 OR jsonb_array_length(crit) > 12 THEN

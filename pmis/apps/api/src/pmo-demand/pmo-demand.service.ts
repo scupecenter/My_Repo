@@ -58,7 +58,8 @@ type Json = Record<string, unknown>;
  * PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, migration 9612).
  * The database decides every rule; writes go through the audited admin_* / me_* functions (owner pmis_definer).
  * The PMO type is a setting only: nothing in this service branches on it, so every feature and every setting is
- * available under every type. Decision rights hook into the existing gates (System Admin + step-up + reason, the
+ * available under every type. CG-07: the type is read live from pmo_type_get() (PMO-13) inside pmo_settings_json()
+ * whenever it exists, with the stored pmo.demand value only as the fallback until #3865 lands. Decision rights hook into the existing gates (System Admin + step-up + reason, the
  * requester never decides an own demand); a governance/quorum decision attaches by id when one exists instead of
  * duplicating gate logic. The project/site structure (site_id) and the capacity data (crews per region in the
  * scenario read) are consumed, not rebuilt.
