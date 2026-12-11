@@ -7987,7 +7987,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/gecol-hlc-counts": {
+    "/reports/grid-power-optical-fiber-counts": {
         parameters: {
             query?: never;
             header?: never;
@@ -7995,12 +7995,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Counts of the GECOL, HLC and Procurement records (read only, admin)
-         * @description 0.15.84. Read only. Counts the latest version of every GECOL, HLC and Procurement register record by state (Procurement also by `scope`),
-         *     the GECOL records with a PR number or a request date, the HLC records linked or not linked to a Procurement request, and the sites with the
-         *     GECOL (`scope_gecol_power`) or HLC (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
+         * Counts of the Grid power, Optical fiber and Procurement records (read only, admin)
+         * @description 0.15.84. Read only. Counts the latest version of every Grid power, Optical fiber and Procurement register record by state (Procurement also by `scope`),
+         *     the Grid power records with a PR number or a request date, the Optical fiber records linked or not linked to a Procurement request, and the sites with the
+         *     Grid power (`scope_gecol_power`) or Optical fiber (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
          */
-        get: operations["getGecolHlcCounts"];
+        get: operations["getGridPowerOpticalFiberCounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11563,7 +11563,7 @@ export interface paths {
         patch: operations["setSiteMasterColumnSections"];
         trace?: never;
     };
-    "/settings/gecol-order-warnings": {
+    "/settings/grid-power-order-warnings": {
         parameters: {
             query?: never;
             header?: never;
@@ -11571,18 +11571,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The order warnings of the GECOL register (Q151)
-         * @description 0.12.11. Each chain lists GECOL date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
+         * The order warnings of the Grid power register (Q151)
+         * @description 0.12.11. Each chain lists Grid power date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
          *     reviewer warning `gecol_order` (never blocking). `billing_after` names the contract event the billing conversion follows (`billing_before_event`).
-         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the GECOL team confirms it. Reading needs the Settings screen.
+         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the Grid power team confirms it. Reading needs the Settings screen.
          */
-        get: operations["getGecolOrderWarnings"];
+        get: operations["getGridPowerOrderWarnings"];
         /**
-         * Save the GECOL order warnings (reason, If-Match, audited)
-         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a GECOL date
+         * Save the Grid power order warnings (reason, If-Match, audited)
+         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a Grid power date
          *     field; `billing_after` cannot be the billing conversion itself), `duplicate`, `invalid`, `too_many`.
          */
-        put: operations["setGecolOrderWarnings"];
+        put: operations["setGridPowerOrderWarnings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -25809,20 +25809,20 @@ export interface components {
                 in_draft: number;
             };
         };
-        GecolHlcCounts: {
+        GridPowerOpticalFiberCounts: {
             /** Format: date-time */
             as_of: string;
-            gecol: {
+            grid_power: {
                 total: number;
                 with_pr_no: number;
                 with_request_date: number;
-                by_state: components["schemas"]["GecolHlcCountState"][];
+                by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
             };
-            hlc: {
+            optical_fiber: {
                 total: number;
                 linked_to_procurement: number;
                 not_linked: number;
-                by_state: components["schemas"]["GecolHlcCountState"][];
+                by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
             };
             procurement: {
                 total: number;
@@ -25833,11 +25833,11 @@ export interface components {
                 }[];
             };
             sites: {
-                with_gecol_scope: number;
-                with_hlc_scope: number;
+                with_grid_power_scope: number;
+                with_optical_fiber_scope: number;
             };
         };
-        GecolHlcCountState: {
+        GridPowerOpticalFiberCountState: {
             state: string;
             count: number;
         };
@@ -31023,19 +31023,19 @@ export interface components {
                 }[];
             }[];
         };
-        GecolOrderWarningsInput: {
+        GridPowerOrderWarningsInput: {
             enabled: boolean;
             chains: string[][];
-            /** @description The GECOL date field the billing conversion follows (the contract event), or null. */
+            /** @description The Grid power date field the billing conversion follows (the contract event), or null. */
             billing_after: string | null;
         };
         /** @description 0.12.11 (Q151). Seed: enabled false; chains [request_date, survey_date, layout_received, layout_approved] and [installation_finish, aat_acceptance_date, power_on_date]; billing_after null. */
-        GecolOrderWarnings: components["schemas"]["GecolOrderWarningsInput"] & {
+        GridPowerOrderWarnings: components["schemas"]["GridPowerOrderWarningsInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The GECOL date fields a chain may name. */
+            /** @description The Grid power date fields a chain may name. */
             fields: {
                 code: string;
                 label_en: string;
@@ -49662,7 +49662,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getGecolHlcCounts: {
+    getGridPowerOpticalFiberCounts: {
         parameters: {
             query?: never;
             header?: never;
@@ -49677,7 +49677,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolHlcCounts"];
+                    "application/json": components["schemas"]["GridPowerOpticalFiberCounts"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -55750,7 +55750,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getGecolOrderWarnings: {
+    getGridPowerOrderWarnings: {
         parameters: {
             query?: never;
             header?: never;
@@ -55766,14 +55766,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolOrderWarnings"];
+                    "application/json": components["schemas"]["GridPowerOrderWarnings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-    setGecolOrderWarnings: {
+    setGridPowerOrderWarnings: {
         parameters: {
             query?: never;
             header: {
@@ -55785,7 +55785,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["GecolOrderWarningsInput"];
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["GridPowerOrderWarningsInput"];
             };
         };
         responses: {
@@ -55796,7 +55796,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolOrderWarnings"];
+                    "application/json": components["schemas"]["GridPowerOrderWarnings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
