@@ -14,6 +14,11 @@
 #   {entity_id} is a uuid, never link-suggest/fields/sections/records.
 # - /site-master/{menu}/rows vs /site-master/columns/{ord}: {menu} is one of master, design_acq, sow, cw, te,
 #   hoto, dismantle, om (site-master.service.ts), never "columns"; {ord} is an integer, never "rows".
+# - /messages/threads/{thread_id} vs /messages/{message_id}/forward|read|reactions|pin: both
+#   ids are uuids (format: uuid), so "threads" can never be a message_id and
+#   "forward"/"read"/"reactions"/"pin" can never be a thread_id; a request to
+#   /messages/threads/<uuid> matches only the threads path, and /messages/<uuid>/<action>
+#   matches only the action path.
 # A new ambiguous pair is not covered by these entries and fails the contract job (rule is error in redocly.yaml).
 openapi.yaml:
   no-ambiguous-paths:
@@ -32,6 +37,9 @@ openapi.yaml:
     - '#/paths/~1registers~1{register_key}~1duplicate-check'
     - '#/paths/~1registers~1{register_key}~1records'
     - '#/paths/~1registers~1{register_key}~1records~1{record_id}'
+    - '#/paths/~1messages~1{message_id}~1forward'
+    - '#/paths/~1messages~1{message_id}~1read'
+    - '#/paths/~1messages~1{message_id}~1reactions'
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'
