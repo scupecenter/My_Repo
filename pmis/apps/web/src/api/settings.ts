@@ -7,7 +7,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, FieldUndoSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -848,6 +848,15 @@ export const useSetDuplicateRowsSettings = () => {
   const qc = useQueryClient();
   return useMutation<DuplicateRowsSettings, ApiError, { version: number; default: 'first' | 'last'; registers: Record<string, 'first' | 'last'>; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/duplicate-rows', { version, body }), onSettled: () => refresh(qc, 'duplicate-rows-settings'),
+  });
+};
+
+/** R3-7 (migration 0973): minutes after a change in which one field of a register record can be undone (registers.field_undo). Read by everyone; changed with a reason by a System Admin or an all-regions delegate of settings. */
+export const useFieldUndoSettings = () => useQuery({ queryKey: ['field-undo-settings'], queryFn: () => api.get<FieldUndoSettings>('/settings/field-undo') });
+export const useSetFieldUndoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<FieldUndoSettings, ApiError, { version: number; window_minutes: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/field-undo', { version, body }), onSettled: () => refresh(qc, 'field-undo-settings', 'register-field-changes'),
   });
 };
 

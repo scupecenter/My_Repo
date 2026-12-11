@@ -379,6 +379,8 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { FieldUndoSettingsController } from './settings/field-undo-settings.controller';
+import { FieldUndoSettingsService } from './settings/field-undo-settings.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -455,6 +457,7 @@ GuestAccessController,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
+      FieldUndoSettingsController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       WikiController, // 0.15.4250 (FT-08 wiki)
@@ -539,6 +542,7 @@ GuestAccessService,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
       CompanyScoreService,
+      FieldUndoSettingsService,
       AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620

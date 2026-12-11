@@ -86,6 +86,21 @@ export class CompanyRecordsController {
     return r;
   }
 
+  /** R3-7 step 4: the entry fields of a company document changed inside the undo window, with the value before. */
+  @Get('companies/:id/documents/:doc_id/field-changes')
+  docFieldChanges(@Auth() auth: AuthContext, @Param('id') id: string, @Param('doc_id') did: string) {
+    return this.svc.docFieldChanges(auth, id, did);
+  }
+
+  /** R3-7 step 4: put the old value of one entry field back through the normal document save (If-Match = document version). */
+  @Post('companies/:id/documents/:doc_id/fields/:code/undo')
+  @HttpCode(200)
+  async undoDocField(@Auth() auth: AuthContext, @Param('id') id: string, @Param('doc_id') did: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.undoDocField(auth, id, did, code, ifMatch) as { version: number };
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
   @ExportAction({ category: 'uploaded_files' })
   @Get('companies/:id/documents/:doc_id/file')
   async file(@Auth() auth: AuthContext, @Param('id') id: string, @Param('doc_id') did: string, @Res({ passthrough: true }) res: Response) {

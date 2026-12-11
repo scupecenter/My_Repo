@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Download, EyeOff, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
-  downloadCompanyDocument, useCompanyCompliance, useCompanyContacts, useCompanyDocuments, useCompanyDocumentTypes, useSaveCompanyContact, useSaveCompanyDocument,
+  downloadCompanyDocument, useCompanyCompliance, useCompanyContacts, useCompanyDocFieldChanges, useCompanyDocuments, useCompanyDocumentTypes, useSaveCompanyContact, useSaveCompanyDocument, useUndoCompanyDocField,
   type CompanyContact, type CompanyDocument,
 } from '@/api/companies';
 import { QueryFallback } from './States';
@@ -73,6 +73,32 @@ function Contacts({ party, canEdit }: { party: string; canEdit: boolean }) {
   );
 }
 
+/** R3-7 step 4: one document row. A changed entry field gets an "Undo last change" button while it sits inside the undo window and still holds the new value. */
+function DocRow({ party, d, canEdit, label }: { party: string; d: CompanyDocument; canEdit: boolean; label: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useSaveCompanyDocument(party);
+  const changes = useCompanyDocFieldChanges(party, d.id, canEdit && d.is_active);
+  const undo = useUndoCompanyDocField(party, d.id);
+  const cur: Record<string, unknown> = { title: d.title, doc_number: d.doc_number, issued_on: d.issued_on, expires_on: d.expires_on, notes: d.notes };
+  const undoable = (changes.data?.items ?? []).filter((c) => JSON.stringify(c.new_value ?? null) === JSON.stringify(cur[c.field] ?? null));
+  return (
+    <li className={`flex flex-wrap items-center gap-3 py-2 ${d.is_active ? '' : 'opacity-60'}`} data-testid={`company-doc-${d.id}`}>
+      <span className="font-semibold">{label}</span>
+      <span className="mono text-sm text-mute">{d.doc_number}</span>
+      <span className="text-sm text-mute">{d.expires_on ? t('companyDocs.expires', { date: d.expires_on }) : t('companyDocs.no_expiry')}</span>
+      {d.is_active && <span data-testid={`company-doc-status-${d.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${chip[d.status]}`}>{t(`companyDocs.status_${d.status}`)}</span>}
+      {d.is_active && undoable.map((c) => (
+        <button key={c.field} type="button" className="text-sm text-link hover:underline" data-testid={`company-doc-undo-${d.id}-${c.field}`} disabled={undo.isPending} title={t('fieldUndo.hint')}
+          onClick={() => undo.mutate({ version: d.version, code: c.field }, { onSuccess: () => toast(t('fieldUndo.done')) })}>{t('fieldUndo.button')}</button>
+      ))}
+      {d.has_file && <button type="button" className="text-link hover:underline" data-testid={`company-doc-dl-${d.id}`} onClick={() => void downloadCompanyDocument(party, d.id)}><Download size={12} className="me-1 inline" />{d.original_name}</button>}
+      {!d.is_active && <span className="text-xs text-mute">{t('companyDocs.hidden')}</span>}
+      {canEdit && <button type="button" className="ms-auto text-sm text-link hover:underline" data-testid={`company-doc-toggle-${d.id}`} onClick={() => save.mutate({ id: d.id, version: d.version, fields: { is_active: !d.is_active } })}><EyeOff size={12} className="me-1 inline" />{d.is_active ? t('companyDocs.hide') : t('companyDocs.show')}</button>}
+    </li>
+  );
+}
+
 function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -93,15 +119,7 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
       {q.data.length === 0 && <p className="text-mute" data-testid="company-docs-none">{t('companyDocs.documents_none')}</p>}
       <ul className="divide-y">
         {q.data.map((d) => (
-          <li key={d.id} className={`flex flex-wrap items-center gap-3 py-2 ${d.is_active ? '' : 'opacity-60'}`} data-testid={`company-doc-${d.id}`}>
-            <span className="font-semibold">{label(d)}</span>
-            <span className="mono text-sm text-mute">{d.doc_number}</span>
-            <span className="text-sm text-mute">{d.expires_on ? t('companyDocs.expires', { date: d.expires_on }) : t('companyDocs.no_expiry')}</span>
-            {d.is_active && <span data-testid={`company-doc-status-${d.id}`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${chip[d.status]}`}>{t(`companyDocs.status_${d.status}`)}</span>}
-            {d.has_file && <button type="button" className="text-link hover:underline" data-testid={`company-doc-dl-${d.id}`} onClick={() => void downloadCompanyDocument(party, d.id)}><Download size={12} className="me-1 inline" />{d.original_name}</button>}
-            {!d.is_active && <span className="text-xs text-mute">{t('companyDocs.hidden')}</span>}
-            {canEdit && <button type="button" className="ms-auto text-sm text-link hover:underline" data-testid={`company-doc-toggle-${d.id}`} onClick={() => save.mutate({ id: d.id, version: d.version, fields: { is_active: !d.is_active } })}><EyeOff size={12} className="me-1 inline" />{d.is_active ? t('companyDocs.hide') : t('companyDocs.show')}</button>}
-          </li>
+          <DocRow key={d.id} party={party} d={d} canEdit={canEdit} label={label(d)} />
         ))}
       </ul>
       {canEdit && (
