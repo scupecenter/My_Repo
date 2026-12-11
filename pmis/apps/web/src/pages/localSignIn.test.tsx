@@ -450,6 +450,14 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/inbound/sources/:id/archive', 'POST /settings/integrations/inbound/sources/:id/keys', 'POST /settings/integrations/inbound/sources/:id/preview',
       'GET /settings/integrations/inbound/sources/:id/requests', 'POST /settings/integrations/inbound/requests/:id/retry', 'POST /settings/integrations/inbound/keys/:keyId/revoke',
       'POST /inbound/:code',
+      'GET /settings/integration/global', 'PUT /settings/integration/global', 'GET /settings/integration/links', 'POST /settings/integration/links', 'PUT /settings/integration/links/:id', 'POST /settings/integration/links/:id/archive',
+      'GET /settings/integration/identities', 'POST /settings/integration/identities', 'POST /settings/integration/identities/:id/revoke', 'PUT /settings/integration/links/:id/value-maps', 'GET /settings/integration/subscriptions', 'POST /settings/integration/subscriptions',
+      'PUT /settings/integration/subscriptions/:id', 'POST /settings/integration/subscriptions/:id/archive', 'GET /settings/integration/templates', 'POST /settings/integration/templates', 'PUT /settings/integration/templates/:id', 'POST /settings/integration/templates/:id/archive',
+      'PUT /settings/integration/inbound-sources/:id/link', 'GET /integration/links', 'GET /integration/runs', 'POST /integration/links/:id/run-now', 'GET /integration/journal', 'GET /integration/dead-letter',
+      'POST /integration/deliveries/:id/requeue', 'POST /integration/deliveries/:id/discard', 'POST /integration/links/:id/pause', 'POST /integration/links/:id/silence', 'GET /integration/links/:id/policies', 'PUT /integration/links/:id/policies',
+      'GET /integration/reconciliation', 'GET /integration/graph', 'GET /integration/ownership', 'PUT /integration/ownership', 'GET /integration/conflicts', 'POST /integration/conflicts/:id/resolve',
+      'GET /integration/health', 'GET /integration/links/:id/health', 'GET /integration/runs/:id/rollback-preview', 'POST /integration/runs/:id/rollback', 'GET /integration/record-refs', 'GET /integration/records/:id/provenance',
+      'GET /integration/attachments', 'POST /integration/links/:id/reconcile', 'GET /integration/feeds/delta', 'GET /integration/feeds/tombstones',
       'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind', 'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id', 'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id', 'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes', 'GET /integrations/esign/envelopes/:id', 'POST /integrations/esign/envelopes/:id/send', 'POST /integrations/esign/callback', 'POST /integrations/sync/:kind/webhook', 'GET /releases', 'GET /releases/hub', 'POST /releases', 'PUT /releases/:id', 'POST /releases/:id/items',
       'GET /settings/dashboard/forecast-window', 'PUT /settings/dashboard/forecast-window',
       'GET /settings/warranty-default-months', 'PUT /settings/warranty-default-months', 'GET /settings/weather', 'PUT /settings/weather', 'GET /weather/forecast', 'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source', 'PUT /settings/dashboard/curve-source',
@@ -540,3 +548,4 @@ describe('Users & Roles tabs', () => {
     expect(firstPeopleTab(me(['sites']))).toBeNull();
   });
 });
+
