@@ -29419,11 +29419,11 @@ export interface components {
             /** @description Omitted = default_hours. */
             hours?: number;
         };
-        /** @description 0.15.194. The passkey setting (`security.passkeys`, migration 0294). */
+        /** @description 0.15.194. The passkey setting (`security.passkeys`, migration 0294; base URL as a setting 0.15.9634, migration 9634). */
         PasskeySetting: {
             /** @description false until a System Admin turns it on. */
             enabled: boolean;
-            /** @description Whether the workspace address (APP_BASE_URL, https) is set, so a relying party exists. */
+            /** @description Whether a usable workspace address is set, so a relying party exists. */
             ready: boolean;
             /** Format: date-time */
             updated_at?: string | null;
@@ -29431,9 +29431,19 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+            /** @description The address stored in the setting, or null when none is stored. */
+            base_url: string | null;
+            /** @description The address the relying party uses: the stored address first, APP_BASE_URL second, or null. */
+            effective_base_url: string | null;
+            /** @description Where the effective address comes from, or null when neither is set. */
+            base_url_source: "setting" | "env" | null;
+            /** @description The server address (APP_BASE_URL), or null when the server sets none. */
+            env_base_url: string | null;
         };
         PasskeySettingInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
+            /** @description Omitted = keep the stored address. null = clear it back to APP_BASE_URL. https, or http for localhost only. */
+            base_url?: string | null;
         };
         PasskeyItem: {
             /** Format: uuid */

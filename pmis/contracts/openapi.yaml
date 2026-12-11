@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9634 (2026-12-11): the public address of the workspace as a passkey setting (migration 9634, mirror `db/sql/9634_passkeys_base_url.sql`). Additive, off by default. `PasskeySetting` gains `base_url` (the stored address, or null), `effective_base_url` (the stored address first, `APP_BASE_URL` second, or null), `base_url_source` (`setting`, `env` or null) and `env_base_url` (the server address, or null); `PasskeySettingInput` gains optional `base_url` (omitted = keep the stored address, null = clear it back to the server address; an unusable address is 400 `validation_failed`, https or http for localhost only). The relying party reads the stored address first and `APP_BASE_URL` second, so passkeys can be turned on without a server change; the mail links keep reading `APP_BASE_URL` from the environment only. No new path, table, grant or permission key.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -15941,8 +15942,8 @@ paths:
     get:
       tags: [settings]
       operationId: getPasskeys
-      summary: The passkey setting (0.15.194)
-      description: Every signed-in user reads `enabled` and `ready` (`ready` is false when `APP_BASE_URL` is not an https address, so passkeys cannot be turned on). `updated_by` is shown to a System Admin only. `enabled` is `false` until a System Admin turns it on.
+      summary: The passkey setting (0.15.194; base URL as a setting 0.15.9634)
+      description: Every signed-in user reads `enabled` and `ready` (`ready` is false when no usable address is set, so passkeys cannot be turned on). `base_url` is the address stored in the setting (or null); `effective_base_url` is the address the relying party uses (the stored address first, `APP_BASE_URL` second, or null); `base_url_source` says which one it is; `env_base_url` is the server address (or null). `updated_by` is shown to a System Admin only. `enabled` is `false` until a System Admin turns it on.
       x-db-path: passkey_state
       responses:
         '200':
@@ -15956,9 +15957,9 @@ paths:
     put:
       tags: [settings]
       operationId: setPasskeys
-      summary: Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194)
+      summary: Turn passkeys on or off (System Admin, reason, step-up, If-Match, audited) (0.15.194; base URL 0.15.9634)
       description: |
-        System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Turning it on needs `ready` (409 `invalid_transition` otherwise). Saving the value already in force is 409. Turning it off stops the passkey option at sign-in and keeps every passkey row; the authenticator code is never affected. Audited `passkeys_update`.
+        System Admin only. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Turning it on needs `ready` (409 `invalid_transition` otherwise). `base_url` (optional, 0.15.9634) sets the public address of the workspace: omitted keeps the stored address, null clears it back to `APP_BASE_URL`; an unusable address is 400 `validation_failed` (https, or http for localhost only). Saving the value already in force is 409. Turning it off stops the passkey option at sign-in and keeps every passkey row; the authenticator code is never affected. Audited `passkeys_update`.
       x-step-up: true
       x-db-path: admin_set_passkeys
       parameters:
@@ -39528,15 +39529,19 @@ components:
             hours: { type: integer, minimum: 1, maximum: 168, description: Omitted = default_hours. }
     PasskeySetting:
       type: object
-      description: '0.15.194. The passkey setting (`security.passkeys`, migration 0294).'
-      required: [enabled, ready, version, can_edit]
+      description: '0.15.194. The passkey setting (`security.passkeys`, migration 0294; base URL as a setting 0.15.9634, migration 9634).'
+      required: [enabled, ready, version, can_edit, base_url, effective_base_url, base_url_source, env_base_url]
       properties:
         enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
-        ready: { type: boolean, description: 'Whether the workspace address (APP_BASE_URL, https) is set, so a relying party exists.' }
+        ready: { type: boolean, description: 'Whether a usable workspace address is set, so a relying party exists.' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+        base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The address stored in the setting, or null when none is stored.' }
+        effective_base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The address the relying party uses: the stored address first, APP_BASE_URL second, or null.' }
+        base_url_source: { type: [string, 'null'], enum: [setting, env], description: 'Where the effective address comes from, or null when neither is set.' }
+        env_base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'The server address (APP_BASE_URL), or null when the server sets none.' }
     PasskeySettingInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -39544,6 +39549,7 @@ components:
           required: [enabled]
           properties:
             enabled: { type: boolean }
+            base_url: { type: [string, 'null'], format: uri, maxLength: 253, description: 'Omitted = keep the stored address. null = clear it back to APP_BASE_URL. https, or http for localhost only.' }
     PasskeyItem:
       type: object
       required: [id, label, created_at, last_used_at, device_type, backed_up]
