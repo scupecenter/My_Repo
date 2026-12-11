@@ -633,6 +633,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/signin-block'],
   ['put', '/settings/signin-block'],
   ['get', '/settings/signin-block/public'],
+  // 0.15.9633 (audit gap P10, Q621; migration 9633): the global MFA switch.
+  ['get', '/settings/security-mfa'],
+  ['put', '/settings/security-mfa'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
