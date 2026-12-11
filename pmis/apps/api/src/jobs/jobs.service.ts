@@ -6,12 +6,15 @@ import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { jobEnabled } from './job-gate';
+import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
 const POLICY_TICK_MS = 3_600_000;
+/** FT-42 (migration 9625): the Jira sync tick, every 5 minutes; the stored sync_interval_minutes decides whether a pass is due. */
+const JIRA_SYNC_TICK_MS = 300_000;
 
 export interface DailyJobResult {
   /** open tasks whose SLA terms changed because a future-dated SLA version took effect */
@@ -79,6 +82,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private policyTimer: NodeJS.Timeout | undefined;
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
+  private jiraSyncTimer: NodeJS.Timeout | undefined;
+  private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
   private offHours: (() => void) | undefined;
@@ -92,6 +97,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly ext: ExternalIntegrationsService,
   ) {}
 
   get enabled(): boolean {
@@ -106,6 +112,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
     this.policyTimer.unref();
     void this.runPolicyTick();
+    this.jiraSyncTimer = setInterval(() => void this.runJiraSyncTick(), JIRA_SYNC_TICK_MS);   // FT-42 (9625): the Jira sync, every 5 minutes
+    this.jiraSyncTimer.unref();
+    void this.runJiraSyncTick();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -114,6 +123,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.policyTimer) clearInterval(this.policyTimer);
     this.policyTimer = undefined;
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
+    if (this.jiraSyncTimer) clearInterval(this.jiraSyncTimer);
+    this.jiraSyncTimer = undefined;
+    if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     if (this.inflight) await this.inflight.catch(() => undefined);
@@ -197,6 +209,40 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     });
     this.policyInflight = p;
     return p;
+  }
+
+  /**
+   * FT-42 (migration 9625): the Jira sync tick, every 5 minutes (registry code jira_sync). The stored
+   * sync_interval_minutes decides whether a pass is due; the pass itself honours direction and
+   * conflict_policy. A switched-off registry row or a not-yet-due interval writes a `skipped` run row
+   * and does no work. Never throws; null when gated off or failed.
+   */
+  runJiraSyncTick(): Promise<Record<string, unknown> | null> {
+    if (this.jiraSyncInflight) return this.jiraSyncInflight;
+    const p = this.jiraSyncStep().finally(() => {
+      this.jiraSyncInflight = undefined;
+    });
+    this.jiraSyncInflight = p;
+    return p;
+  }
+
+  private async jiraSyncStep(): Promise<Record<string, unknown> | null> {
+    if (!(await this.jobEnabled('jira_sync'))) return null;
+    const run = await this.runs.start('jira_sync');
+    try {
+      const r = (await this.ext.jiraSyncTick()) as unknown as Record<string, unknown>;
+      const due = r.due === true;
+      const counts = r.counts as Record<string, number> | undefined;
+      const n = counts ? Object.values(counts).reduce((x, y) => x + Number(y), 0) : null;
+      await this.runs.finish(run, due ? 'ok' : 'skipped', n, null,
+        due ? null : { reason: typeof r.reason === 'string' ? r.reason : 'not due' });
+      return r;
+    } catch (e) {
+      const message = e instanceof Error ? (e.message.split('\n')[0] ?? 'jira sync tick failed') : 'jira sync tick failed';
+      await this.runs.finish(run, 'failed', null, message);
+      this.log.warn(`jira sync tick failed: ${message}`);
+      return null;
+    }
   }
 
   /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
