@@ -9,6 +9,7 @@ import {
   type OutboundDestination,
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { SmsChannelCard } from "./SmsChannelCard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 
@@ -71,6 +72,7 @@ export function OutboundSettings() {
           ))}
         </ul>
       </section>
+      <SmsChannelCard />
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
         <p className="text-xs text-mute">{t("outbound.note")}</p>
