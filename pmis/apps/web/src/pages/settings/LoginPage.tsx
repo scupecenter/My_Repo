@@ -169,7 +169,7 @@ export function LoginPageSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="lp-readonly">{t('loginPage.readonly')}</p>
-        : <div className="flex flex-wrap gap-2"><button className="btn btn-accent" data-testid="lp-save" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <div className="flex flex-wrap gap-2"><button className="btn btn-accent" data-testid="lp-save" data-sui-save="" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn gap-1" data-testid="lp-preview-open" onClick={() => setPrev(true)}><Eye size={15} aria-hidden />{t('loginPage.preview')}</button>
           <button type="button" className="btn gap-1" data-testid="lp-reset" onClick={() => setResetOpen(true)}><RotateCcw size={15} aria-hidden />{t('loginPage.reset')}</button></div>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />

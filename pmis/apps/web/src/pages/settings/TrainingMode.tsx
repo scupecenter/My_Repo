@@ -50,7 +50,7 @@ export function TrainingModeSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="training-readonly">{t('training.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="training-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="training-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('training.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

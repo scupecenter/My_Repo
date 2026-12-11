@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { useTranslation } from 'react-i18next';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import { useUiFeatures } from '@/api/uiFeatures';
+import type { PendingChange } from '@/components/SaveBar';
 
 /**
  * Decision 11: ONE guard for unsaved input, everywhere data can be edited. A screen (Settings page, inline edit, composer) registers its dirty state
@@ -21,6 +22,8 @@ export interface GuardSource {
   /** The save needs a reason (Settings doors): the leave dialog then asks for it (3 characters at least) and passes it to onSave. */
   needsReason?: boolean;
   label?: string;
+  /** What changed, old and new value, for the Review list of the Settings save bar. Without it the review lists the section by its label. */
+  changes?: PendingChange[];
 }
 
 interface Pending { sources: GuardSource[]; proceed: () => void }
@@ -30,9 +33,14 @@ interface Api {
   register: (id: string, s: GuardSource) => void;
   unregister: (id: string) => void;
   enabledFor: (scope: GuardScope) => boolean;
+  /** The screens that are dirty now (read when `dirtyKey` changes): the Settings save bar lists and saves them. */
+  dirtyList: (scope: GuardScope) => GuardSource[];
 }
 
 const Ctx = createContext<Api | null>(null);
+const KeyCtx = createContext('');
+/** Changes whenever the set of dirty screens changes: a component that lists them reads it to re-render. */
+export const useDirtyKey = (): string => useContext(KeyCtx);
 const isDirty = (s: GuardSource): boolean => (typeof s.dirty === 'function' ? s.dirty() : s.dirty);
 
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
@@ -40,6 +48,12 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const nav = useContext(UNSAFE_NavigationContext);
   const sources = useRef(new Map<string, GuardSource>());
   const [pending, setPending] = useState<Pending | null>(null);
+  const [dirtyKey, setDirtyKey] = useState('');
+  const lastKey = useRef('');
+  const refreshKey = useCallback(() => {
+    const k = [...sources.current.entries()].filter(([, s]) => isDirty(s)).map(([id, s]) => `${id}:${s.scope}:${s.changes?.length ?? 0}`).join('|');
+    if (k !== lastKey.current) { lastKey.current = k; setDirtyKey(k); }
+  }, []);
   const skip = useRef(false);
   const enabledFor = useCallback((scope: GuardScope) => ui.enabled && ui[scope], [ui]);
   const live = useCallback(() => [...sources.current.values()].filter((s) => isDirty(s) && enabledFor(s.scope)), [enabledFor]);
@@ -51,9 +65,10 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   }, [enabledFor]);
   const api = useMemo<Api>(() => ({
     askLeave, enabledFor,
-    register: (id, s) => { sources.current.set(id, s); },
-    unregister: (id) => { sources.current.delete(id); },
-  }), [askLeave, enabledFor]);
+    dirtyList: (scope) => [...sources.current.values()].filter((s) => s.scope === scope && isDirty(s)),
+    register: (id, s) => { sources.current.set(id, s); refreshKey(); },
+    unregister: (id) => { sources.current.delete(id); refreshKey(); },
+  }), [askLeave, enabledFor, refreshKey]);
 
   // in-app navigation: every link and navigate() call goes through the router's navigator
   // eslint-disable-next-line react-hooks/immutability
@@ -98,7 +113,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', h);
   }, [ui.enabled, ui.navigation, live]);
 
-  return <Ctx.Provider value={api}>{children}<LeaveDialog pending={pending} onClose={() => setPending(null)} /></Ctx.Provider>;
+  return <Ctx.Provider value={api}><KeyCtx.Provider value={dirtyKey}>{children}</KeyCtx.Provider><LeaveDialog pending={pending} onClose={() => setPending(null)} /></Ctx.Provider>;
 }
 
 function LeaveDialog({ pending, onClose }: { pending: Pending | null; onClose: () => void }) {
@@ -149,7 +164,7 @@ function LeaveDialog({ pending, onClose }: { pending: Pending | null; onClose: (
   );
 }
 
-const NOOP: Api = { askLeave: (_s, p) => p(), register: () => undefined, unregister: () => undefined, enabledFor: () => false };
+const NOOP: Api = { askLeave: (_s, p) => p(), register: () => undefined, unregister: () => undefined, enabledFor: () => false, dirtyList: () => [] };
 export const useGuardApi = (): Api => useContext(Ctx) ?? NOOP;
 
 /** Registers the dirty state of a screen. The newest `onSave` is always used; the entry goes away when the screen unmounts. */

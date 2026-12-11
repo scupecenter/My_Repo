@@ -74,14 +74,14 @@ describe('F19: Settings tabs and old routes', () => {
   it('a tab with sections opens its first section by default', async () => {
     at('/admin/settings/registers');
     await waitFor(() => expect(probe()).toBe('/admin/settings/registers/columns'));
-    expect(screen.getByTestId('settings-tab-registers')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-tab-registers')).toHaveAttribute('aria-current', 'page');
   });
 
   it('W3: no SiteMaster tab; the old SiteMaster routes open Workflow > Columns', async () => {
     at('/admin/settings/site360-columns');
     expect(await screen.findByTestId('site-master-columns')).toBeInTheDocument();
     expect(screen.queryByTestId('settings-tab-site360')).toBeNull();
-    expect(screen.getByTestId('settings-tab-workflow')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-tab-workflow')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('btn-accent');
     expect(screen.getByTestId('page-settings')).not.toHaveTextContent(/SiteMaster|SITE 360|Site 360/);
   });
