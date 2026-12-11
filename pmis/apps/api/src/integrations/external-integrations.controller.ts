@@ -143,6 +143,36 @@ export class SyncWebhookController {
   }
 }
 
+/** Team chat (migration 9619): channel messages out, channel events in (public, HMAC-signed). */
+@Controller('integrations/teams')
+export class TeamsWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest, @Headers('authorization') auth: string | undefined) {
+    return this.svc.teamsWebhook(auth, req.rawBody, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Team chat settings (System Admin): post a notification now, read the message log. */
+@Controller('settings/integrations/external/teams')
+export class TeamsSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  notify(@Body() body: unknown) {
+    return this.svc.teamsNotify(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.teamsMessages();
+  }
+}
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {

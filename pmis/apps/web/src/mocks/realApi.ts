@@ -930,6 +930,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  // Team chat (migration 9619).
+  ['post', '/settings/integrations/external/teams/notify'],
+  ['get', '/settings/integrations/external/teams/messages'],
+  ['post', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
   ['patch', '/scim/v2/Users/:id'],
