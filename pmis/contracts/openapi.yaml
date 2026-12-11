@@ -33221,7 +33221,7 @@ components:
             - $ref: '#/components/schemas/PmoWbsBaselineVersion'
             - type: 'null'
         nodes: { type: array, items: { $ref: '#/components/schemas/PmoWbsCpmNode' } }
-        critical_path: { type: array, items: { type: string }, description: The codes of the open nodes with no float, in early-start order. }
+        critical_path: { type: array, items: { type: string }, description: 'The codes of the open nodes with no float, in early-start order.' }
     PmoWbsAdjustment:
       type: object
       description: '0.15.9613 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days.'
@@ -33359,7 +33359,7 @@ components:
               from_week: { type: integer }
               to_week: { type: integer }
               days: { type: number }
-        levelled: { type: boolean, description: False while the levelling setting is off (the preview is still shown, with no moves). }
+        levelled: { type: boolean, description: 'False while the levelling setting is off (the preview is still shown, with no moves).' }
     CommentThreadSettings:
       type: object
       description: '0.15.833. The setting `comments.threads` (migration 0833).'

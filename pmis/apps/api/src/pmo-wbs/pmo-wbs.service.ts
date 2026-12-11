@@ -108,6 +108,7 @@ export class PmoWbsService {
     const b = parse(levelSchema, body ?? {});
     const preview = (await this.call(Prisma.sql`SELECT pmo_wbs_level_preview(${site}::uuid, ${b.baseline_version_id ?? null}::uuid,
       ${b.horizon_weeks ?? null}::integer) AS j`)) as {
+        site_id: string; site_code: string;
         levelling_enabled: boolean; max_moves: number; horizon_weeks: number; weeks: string[];
         skills: { skill: string; capacity_days: number }[]; nodes: LevelWbsNode[];
       };

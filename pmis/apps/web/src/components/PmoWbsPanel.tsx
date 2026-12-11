@@ -327,7 +327,7 @@ function PmoWbsBody({ region }: { region: string }) {
                     <h4 className="text-sm font-semibold">{s.name_en} · {t('pmo_wbs.capacity')}: {s.capacity_days}</h4>
                     <table className="w-full text-sm" data-testid={`pmo-wbs-skill-${s.skill}`}>
                       <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.week')}</th><th>{t('pmo_wbs.demand')}</th><th>{t('pmo_wbs.state')}</th></tr></thead>
-                      <tbody>{s.cells.map((c) => (
+                      <tbody>{(s.cells ?? []).map((c) => (
                         <tr key={c.week}><td>{c.week}</td><td className="text-center">{c.demand_days}</td><td>{t(`pmo_wbs.cell_${c.status}`)}</td></tr>
                       ))}</tbody>
                     </table>
