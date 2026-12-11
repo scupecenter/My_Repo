@@ -35,7 +35,8 @@ describe('warranty_dlp register', () => {
 
   it('seeds no matrix holder and is a part of the data reset', async () => {
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'warranty_dlp' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    // 4148: the default global L1 and L3 cells exist (no assignee is named by the migration); the owner names holders in Settings
+    expect(holders.rows[0].n).toBe(2);
     const part = await db.query(`SELECT 1 FROM data_reset_parts() p WHERE p.code = 'warranty_dlp'`);
     expect(part.rowCount).toBe(1);
   });
