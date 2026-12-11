@@ -9530,6 +9530,28 @@
     "incident_investigation_hint": "Structured root-cause analysis, CAPA closure and safety indicators.",
     "save_failed": "The change could not be saved."
   },
+  "stageGates": {
+    "title": "Stage gates",
+    "note": "One documented decision per gate moves a project or a site. Decision rights read the live PMO type; the type itself is edited in Settings.",
+    "type": "PMO type",
+    "type_supportive": "Supportive",
+    "type_controlling": "Controlling",
+    "type_directive": "Directive",
+    "type_strategic": "Strategic",
+    "maturity_target": "Maturity target level",
+    "maturity_target_hint": "1 to 5. The ladder target every project and site is assessed against.",
+    "gates": "Gates",
+    "evidence": "{{entry}} entry evidence · {{exit}} exit evidence",
+    "quorum": "Quorum",
+    "no_quorum": "No quorum",
+    "inactive": "Inactive",
+    "ladder": "Maturity ladder",
+    "target_level": "Target",
+    "confirm": "Save the new maturity target?",
+    "updated": "Updated {{when}}",
+    "never": "Never updated",
+    "readonly": "You can view the gates. Only a settings admin can change the maturity target."
+  },
     "docReview": {
     "title": "Document review",
     "review": "Review",
