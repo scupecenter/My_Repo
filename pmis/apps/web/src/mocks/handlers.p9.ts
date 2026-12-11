@@ -11,6 +11,7 @@ const needAdmin = () => guard() ?? (viewer()?.key === 'pm' ? null : problem(403,
 
 let status: MailStatus = {
   enabled: true, state: 'unverified', verified_at: null, last_sent_at: '2026-11-03T08:00:00.000000Z', last_error: '451 4.3.0 try later',
+  policy: { enabled: true, mode: 'internal_only', kinds_off: [] },
   settings: { host: 'relay.sham.local', port: 587, tls: 'starttls', from: 'Sham PMIS <pmis@example.com>', auth: true, verify_certificate: true },
   counts: { queued: 1, retrying: 1, sending: 0, dead: 1, dead_24h: 1, sent_24h: 12, logged_24h: 0, suppressed_24h: 0 },
 };
@@ -34,7 +35,7 @@ let runs: LogIntegrityRun[] = [
 
 /** Resets the state between tests. */
 export function resetP9Mocks(): void {
-  status = { ...status, state: 'unverified', verified_at: null };
+  status = { ...status, state: 'unverified', verified_at: null, policy: { enabled: true, mode: 'internal_only', kinds_off: [] } };
   outbox = outbox.map((m) => (m.id.endsWith('3') ? { ...m, status: 'dead' } : m));
   runs = runs.slice(-1);
 }

@@ -170,10 +170,20 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${this.fingerprint()}::text) AS j`))[0]!.j;
     const n = (k: string): number => Number(s[k] ?? 0);
     const verifiedAt = (s.verified_at as string | null) ?? null;
+    // REP2-A4: the mail policy (0364) is the admin's off switch, but the status never reported it: with SMTP set and
+    // the policy off, this screen still called the channel verified while every notification mail was suppressed at
+    // enqueue. The policy is read here so the off state is visible; a missing row means the policy defaults (on).
+    const p = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_policy_json() AS j`))[0]?.j ?? {};
+    const kinds = (p.kinds ?? {}) as Record<string, { enabled?: boolean }>;
+    const kindsOff = Object.entries(kinds)
+      .filter(([, v]) => v !== null && typeof v === 'object' && v.enabled === false)
+      .map(([k]) => k)
+      .sort();
     return {
       enabled: this.cfg.enabled,
       // the channel is described as working only after a test mail went out with these settings (owner answer Q167)
       state: !this.cfg.enabled ? 'disabled' : n('dead_24h') > 0 ? 'failing' : verifiedAt ? 'verified' : 'unverified',
+      policy: { enabled: (p.enabled as boolean | undefined) ?? true, mode: (p.mode as string | undefined) ?? 'internal_only', kinds_off: kindsOff },
       settings: this.cfg.enabled
         ? { host: this.cfg.host, port: this.cfg.port, tls: this.cfg.tls, from: this.cfg.fromHeader, auth: !!this.cfg.user, verify_certificate: this.cfg.rejectUnauthorized }
         : null,

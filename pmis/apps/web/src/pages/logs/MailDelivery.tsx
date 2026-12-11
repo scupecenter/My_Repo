@@ -70,6 +70,8 @@ export function MailDelivery() {
               })}><Send size={14} />{t('mail.test')}</button>
           </div>
           <p className="text-sm text-mute" data-testid="mail-state-hint">{t(`mail.hint_${s.state}`)}</p>
+          {s.policy && !s.policy.enabled && <p role="status" className="text-sm text-lateInk" data-testid="mail-policy-off">{t('mail.policy_off')}</p>}
+          {s.policy && s.policy.kinds_off.length > 0 && <p className="text-sm text-mute" data-testid="mail-policy-kinds-off">{t('mail.policy_kinds_off', { kinds: s.policy.kinds_off.join(', ') })}</p>}
           {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="mail-test-error">{errText(test.error, t)}</p>}
           {test.data?.outcome === 'failed' && <p role="alert" className="text-sm text-lateInk" data-testid="mail-test-failed" dir="ltr">{test.data.error}</p>}
           {s.settings && (

@@ -6056,7 +6056,9 @@
     "h_error": "Last error",
     "hidden": "Hidden (holds a secret)",
     "retry": "Send again",
-    "retried": "The mail is queued again."
+    "retried": "The mail is queued again.",
+    "policy_off": "Mail is switched off in Settings > Mail policy: notification mail is held, not sent. Security alerts and test mails still go out.",
+    "policy_kinds_off": "Kinds switched off: {{kinds}}"
   },
   "integ": {
     "subtitle": "Each chain is checked every night, and on demand. The result stays, with its range and the check of the external anchor.",

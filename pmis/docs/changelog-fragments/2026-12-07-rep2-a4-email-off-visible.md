@@ -1,0 +1,3 @@
+## REP2-A4: email off is visible on the Mail delivery screen
+
+`GET /admin/mail/status` now reports the mail policy (`policy`: the `mail.policy` switch, the mode, and the notification kinds switched off; contract 0.15.9346). Before, with SMTP set and the policy off, the screen still called the channel verified while every notification mail was suppressed at enqueue; the Mail delivery page now says mail is switched off in Settings > Mail policy and names the kinds switched off. Mandatory mail is unchanged: security alerts and test mails still go out, because the policy never stops them (0364). No migration, no permission, RLS or grant change. Tests: `mail-status-policy.test.ts` (API) and the Mail delivery screen test in `p9.test.tsx` (web).
