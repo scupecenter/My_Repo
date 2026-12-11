@@ -221,6 +221,13 @@ export const profileHandlers = [
       if (p === null || typeof p !== 'object' || Array.isArray(p)) errors.push({ path: '/ui_prefs', code: 'invalid' });
       else for (const [k, v] of Object.entries(p)) {
         if (k === 'sidebar') { if (v === null || typeof v !== 'object' || Array.isArray(v) || !navOk(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; } continue; }
+        if (k === 'connect') { // 8072: the personal connect preferences; an empty object clears the key
+          const ck = v as Record<string, unknown>;
+          if (v === null || typeof v !== 'object' || Array.isArray(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; }
+          const vis = ck.presence_visibility;
+          if (vis !== undefined && !['everyone', 'organization', 'nobody'].includes(vis as string)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; }
+          continue;
+        }
         const opts = (APPEARANCE_OPTIONS as Record<string, readonly string[]>)[k];
         if (!opts || typeof v !== 'string' || !opts.includes(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; }
       }
@@ -229,7 +236,7 @@ export const profileHandlers = [
     if (b.ui_brand != null && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_brand', code: 'brand_choice_locked' }] });
     }
-    if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar') && !identity().allow_user_choice) {
+    if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect') && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked' }] });
     }
     if ('ui_brand' in b) o.ui_brand = isBrand(b.ui_brand) ? b.ui_brand : null;
@@ -238,9 +245,13 @@ export const profileHandlers = [
     if (b.ui_prefs != null) {
       const p = b.ui_prefs as Record<string, unknown>;
       const cur = { ...(o.ui_prefs ?? {}) };
-      const hasDim = Object.keys(p).some((k) => k !== 'sidebar');
-      const next: Record<string, unknown> = hasDim ? {} : Object.fromEntries(Object.entries(cur).filter(([k]) => k in APPEARANCE_OPTIONS));
-      for (const [k, v] of Object.entries(p)) if (k !== 'sidebar') next[k] = v;
+      const hasDim = Object.keys(p).some((k) => k !== 'sidebar' && k !== 'connect');
+      const next: Record<string, unknown> = hasDim ? {} : Object.fromEntries(Object.entries(cur).filter(([k]) => k in APPEARANCE_OPTIONS || k === 'connect'));
+      for (const [k, v] of Object.entries(p)) if (k !== 'sidebar' && k !== 'connect') next[k] = v;
+      if ('connect' in p) { // 8072: the connect key is replaced; an empty object drops it
+        const cv = p.connect as Record<string, unknown>;
+        if (cv && typeof cv === 'object' && Object.keys(cv).length) next.connect = cv; else delete next.connect;
+      }
       const side = 'sidebar' in p ? p.sidebar : cur.sidebar;
       if (side !== null && typeof side === 'object' && !Array.isArray(side) && Object.keys(side).length) next.sidebar = side;
       o.ui_prefs = next;

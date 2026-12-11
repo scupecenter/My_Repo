@@ -38,6 +38,8 @@ export interface UserState {
   pending: boolean;
   /** Set for a guest account (migration 0872): its end date and whether an admin ended it. Null for everyone else. */
   guest: { expiresAt: Date; ended: boolean } | null;
+  /** 8078: a live external-channel guest participant row (a limited account with no assignment). */
+  externalGuest: boolean;
 }
 
 export interface AuthContext {

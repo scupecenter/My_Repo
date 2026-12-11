@@ -6,13 +6,13 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, GraduationCap, MessagesSquare, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
-import { useMenuCounts, useUnreadTotal } from '@/api/msg';
+import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
@@ -37,8 +37,11 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
+import { AskButton } from './AskPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
+import { PresenceDot } from './PresenceDot';
+import { PresenceMenu } from './PresenceMenu';
 import { QuickTour } from './QuickTour';
 import { NavGadgets } from './NavGadgets';
 import { useFocusMode } from '@/lib/navGadgets';
@@ -77,6 +80,10 @@ function ShellFrame() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);
+  // 8072: the presence door gates the top-bar dot and the menu; the heartbeat marks me active while it is on.
+  const presenceFeatures = usePresenceFeatures();
+  const myPresence = useMyPresence(me.data?.user.id, presenceFeatures.data?.enabled === true);
+  usePresenceHeartbeat();
   const notes = useNotifications(true);
   const session = useSession();
   const nav = useNavigate();
@@ -305,16 +312,29 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <QuickCreate me={me.data} allowed={allowed} />
+          {allowed.has('messages') && (
+            <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>
+              <MessagesSquare size={16} />
+              {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
+            </Link>
+          )}
+          <AskButton />
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>
               <button className="flex items-center gap-2 rounded-full border border-line px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
-                <Avatar name={me.data?.user.display_name} size="sm" />
+                <span className="relative inline-flex">
+                  <Avatar name={me.data?.user.display_name} size="sm" />
+                  {presenceFeatures.data?.enabled === true && myPresence.data?.[me.data?.user.id ?? ''] && (
+                    <PresenceDot show presence={myPresence.data[me.data!.user.id]} className="absolute -bottom-0.5 -end-0.5" />
+                  )}
+                </span>
                 {me.data?.user.display_name}
               </button>
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`card z-50 ${MENU_W} p-2`}>
+                <PresenceMenu />
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
