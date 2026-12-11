@@ -76,6 +76,8 @@ export function ConnectE2eSettings() {
         { onSuccess: (r) => ok(r), onError: (e) => bad(e) },
       ));
       await storeDeviceKey(created.id, dev.devicePrivateKey);
+      // The thread view needs to know which device this browser is, to open its own envelopes.
+      localStorage.setItem('sham-e2e-device-id', created.id);
       toast(t('eset.device_registered'));
     } catch {
       setLocalError(t('eset.setup_failed'));
