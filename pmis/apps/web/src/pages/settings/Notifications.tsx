@@ -18,7 +18,7 @@ import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
-/** The eight channels of the matrix (migration 9620): in-app and email as before, plus sms, whatsapp, telegram, web push, webhook and chat. All six new ones are off by default. */
+/** The eight channels of the matrix (migration 9623): in-app and email as before, plus sms, whatsapp, telegram, web push, webhook and chat. All six new ones are off by default. */
 const MATRIX_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'] as const;
 type MatrixChannel = (typeof MATRIX_CHANNELS)[number];
 const CHANNEL_DEFAULTS: Record<MatrixChannel, boolean> = { in_app: true, email: false, sms: false, whatsapp: false, telegram: false, web_push: false, webhook: false, chat: false };
