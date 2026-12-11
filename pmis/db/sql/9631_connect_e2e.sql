@@ -403,7 +403,7 @@ END $$;
 
 -- Start an encrypted thread with someone I may message (the msg_can_start rule): the thread, the first channel key (version 1) and
 -- the first encrypted message, in one call. The other person needs an identity key and an active device first.
-CREATE OR REPLACE FUNCTION public.e2e_msg_start(p_to uuid, p_subject text, p_ciphertext text, p_key_version int, p_envelopes jsonb) RETURNS uuid
+CREATE OR REPLACE FUNCTION public.e2e_msg_start(p_thread_id uuid, p_to uuid, p_subject text, p_ciphertext text, p_key_version int, p_envelopes jsonb) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.app_actor(); tid uuid;
 BEGIN
@@ -426,7 +426,9 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM public.e2e_devices WHERE user_id = p_to AND state = 'active') THEN
     RAISE EXCEPTION 'the other person needs an identity key and an active device first' USING ERRCODE = 'check_violation';
   END IF;
-  INSERT INTO public.message_threads (subject, created_by, e2e) VALUES (btrim(p_subject), a, true) RETURNING id INTO tid;
+  -- The client chooses the thread id (a random uuid) so it can encrypt the first message under it before the call:
+  -- the message AAD is '<thread id>:1', and the id is known only after the thread exists unless the client picks it.
+  INSERT INTO public.message_threads (id, subject, created_by, e2e) VALUES (p_thread_id, btrim(p_subject), a, true) RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   PERFORM public.e2e_check_envelopes(tid, 1, p_envelopes);
   INSERT INTO public.e2e_channel_keys (thread_id, version, envelopes, created_by) VALUES (tid, 1, p_envelopes, a);
@@ -520,14 +522,14 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['e2e_key_ok(text)','e2e_ciphertext_ok(text)','e2e_settings()','e2e_settings_open()','e2e_settings_state()',
     'admin_set_e2e_settings(jsonb,text,integer)','e2e_check_envelopes(uuid,integer,jsonb)','e2e_identity_create(text)','e2e_identity_backup(text)',
     'e2e_device_register(text,text,text)','e2e_device_approve(uuid)','e2e_device_revoke(uuid)','e2e_thread_upgrade(uuid)',
-    'e2e_key_distribute(uuid,integer,jsonb)','e2e_msg_start(uuid,text,text,integer,jsonb)','e2e_msg_reply(uuid,text,integer)','e2e_directory_json(uuid[])'] LOOP
+    'e2e_key_distribute(uuid,integer,jsonb)','e2e_msg_start(uuid,uuid,text,text,integer,jsonb)','e2e_msg_reply(uuid,text,integer)','e2e_directory_json(uuid[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['e2e_settings()','e2e_settings_open()','e2e_settings_state()','admin_set_e2e_settings(jsonb,text,integer)',
       'e2e_identity_create(text)','e2e_identity_backup(text)','e2e_device_register(text,text,text)','e2e_device_approve(uuid)','e2e_device_revoke(uuid)',
-      'e2e_thread_upgrade(uuid)','e2e_key_distribute(uuid,integer,jsonb)','e2e_msg_start(uuid,text,text,integer,jsonb)','e2e_msg_reply(uuid,text,integer)',
+      'e2e_thread_upgrade(uuid)','e2e_key_distribute(uuid,integer,jsonb)','e2e_msg_start(uuid,uuid,text,text,integer,jsonb)','e2e_msg_reply(uuid,text,integer)',
       'e2e_directory_json(uuid[])'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
