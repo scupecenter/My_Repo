@@ -84,6 +84,7 @@ import { MailDelivery } from '@/pages/logs/MailDelivery';
 import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
 import { SystemLog } from '@/pages/logs/SystemLog';
 import { SettingsRoutes } from '@/pages/settings/Settings';
+import { SettingsTransferPage } from '@/pages/settings/SettingsTransfer';
 import { FaviconSync } from '@/components/PublicLogo';
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
@@ -228,6 +229,7 @@ function staffRoutes() {
         <Route path="admin/logs/mail" element={<MailDelivery />} />
         <Route path="admin/logs/system" element={<SystemLog />} />
         <Route path="admin/logs/integrity" element={<IntegrityRuns />} />
+        <Route path="settings/transfer" element={<SettingsTransferPage />} />
         <Route path="settings/*" element={<SettingsAlias />} />
         <Route path="*" element={<Soon />} />
       </Route>
