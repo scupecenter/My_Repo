@@ -97,13 +97,13 @@ const PERF_ROWS = [
     contract: { active: 1, end_date: '2027-09-01', days_left: 279, level: 'ok' as const }, level: 'ok' as const },
 ];
 
-/** GET /reports/gecol-hlc-counts (contract 0.15.84): demo numbers only. */
-const GECOL_HLC_COUNTS = {
+/** GET /reports/grid-power-optical-fiber-counts (contract 0.15.84): demo numbers only. */
+const GRID_POWER_OPTICAL_FIBER_COUNTS = {
   as_of: '2026-11-26T12:00:00.000Z',
-  gecol: { total: 5, with_pr_no: 3, with_request_date: 4, by_state: [{ state: 'approved', count: 3 }, { state: 'entry', count: 2 }] },
-  hlc: { total: 4, linked_to_procurement: 2, not_linked: 2, by_state: [{ state: 'approved', count: 2 }, { state: 'entry', count: 2 }] },
+  grid_power: { total: 5, with_pr_no: 3, with_request_date: 4, by_state: [{ state: 'approved', count: 3 }, { state: 'entry', count: 2 }] },
+  optical_fiber: { total: 4, linked_to_procurement: 2, not_linked: 2, by_state: [{ state: 'approved', count: 2 }, { state: 'entry', count: 2 }] },
   procurement: { total: 6, by_scope_state: [{ scope: 'CW', state: 'approved', count: 3 }, { scope: 'HLC', state: 'approved', count: 2 }, { scope: null, state: 'entry', count: 1 }] },
-  sites: { with_gecol_scope: 5, with_hlc_scope: 4 },
+  sites: { with_grid_power_scope: 5, with_optical_fiber_scope: 4 },
 };
 
 /** The field rules of PUT /settings/contractor-rules (admin_save_contractor_rules of migration 0061). Exported for unit tests. */
@@ -3164,7 +3164,7 @@ export const settingsHandlers = [
     row.mode = b.no_sla ? 'none' : 'undecided'; row.none_reason = b.no_sla ? b.reason.trim() : null;
     return HttpResponse.json({ task_code: row.task_code, is_none: !!b.no_sla });
   }),
-  http.get(`${B}/reports/gecol-hlc-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GECOL_HLC_COUNTS); }),
+  http.get(`${B}/reports/grid-power-optical-fiber-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GRID_POWER_OPTICAL_FIBER_COUNTS); }),
   http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: perf.thresholds, items: PERF_ROWS }); }),
   http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(perf.version)); }),
   http.put(`${B}/settings/contractor-performance`, async ({ request }) => {
