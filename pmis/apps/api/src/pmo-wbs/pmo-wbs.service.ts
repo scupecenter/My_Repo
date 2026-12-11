@@ -51,7 +51,7 @@ const levelSchema = z.object({
 }).strict();
 
 /**
- * PMO-06 (migration 9613): the hierarchical WBS, the critical path, the what-if simulation and the resource-levelled preview. Every rule (the switch,
+ * PMO-06 (migration 9648): the hierarchical WBS, the critical path, the what-if simulation and the resource-levelled preview. Every rule (the switch,
  * the regions, the grant, the validation of each node, dependency and adjustment, the working-day math) lives in the database functions; this layer only
  * shapes the call. A simulation never writes the plan; the level moves are suggestions only.
  */

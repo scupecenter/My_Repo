@@ -33,11 +33,9 @@ before it, and no PMO code at all exists on `main` yet.
 - **Gantt / CPM conventions (#1533 / #1532).** Critical path, float and near-critical states follow the
   site timeline: float 0 is critical, float up to `near_days` (default 5) is near critical.
 
-## What it builds (migration 9613)
+## What it builds (migration 9648)
 
-Migration number 9613: 9612 is already taken by six parallel PMO builds (PMO-02, PMO-04, PMO-07, PMO-10,
-PMO-12, PMO-13). The merge order decides the renumbering of the whole 9612 cluster; this file follows
-the same renumber-at-merge rule.
+Migration number renumbered 9648 -> 9648 on 2026-12-11 (verified free live against main, highest 9611, and open PRs): 9648 is kept by PMO-07 (#3872, first in merge order) and 9612 by PMO-02 (#3863).
 
 ### Tables
 
@@ -153,4 +151,4 @@ skill, suggested moves, suggestions-only note).
 - #1933, #3179, #2958 and #795 are unmerged, so the scenario link, the baseline writer and the
   capacity levelling they carry are consumed by convention, not by call. When they merge, the scenario
   link becomes live with no code change (the `pg_class` guard).
-- Migration 9613 may need renumbering with the 9612 cluster at merge time.
+- Migration renumbered 9648 -> 9648 on 2026-12-11 (verified free live); 9648 is kept by PMO-07 (#3872).

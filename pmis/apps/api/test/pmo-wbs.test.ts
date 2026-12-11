@@ -7,7 +7,7 @@ import { actor, makeSite, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
 /**
- * PMO-06 (migration 9613): the hierarchical WBS with what-if and resource-levelled scheduling. Off by default (404); a tree with levels and
+ * PMO-06 (migration 9648): the hierarchical WBS with what-if and resource-levelled scheduling. Off by default (404); a tree with levels and
  * dependencies; the critical path in working days (Sun-Thu) against the approved baseline; a simulation that never writes the plan; a level preview
  * against the capacity plan; reads are region-limited; saving needs the reassign grant; hide keeps the rows. Region 8.
  */

@@ -1,5 +1,5 @@
--- 9613_pmo_wbs_scheduling: PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling.
--- Mirror: db/sql/9613_pmo_wbs_scheduling.sql (kept byte-identical).
+-- 9648_pmo_wbs_scheduling: PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling.
+-- Mirror: db/sql/9648_pmo_wbs_scheduling.sql (kept byte-identical).
 --
 -- WHAT. A work breakdown structure per site: work packages in a tree (levels, dependencies, durations in working days on the default work calendar,
 -- effort, skill, an optional milestone link), the critical path against the approved baseline version in force, a schedule simulation with the same
@@ -13,8 +13,7 @@
 -- application role; written only by the definer functions); functions pmo_wbs_enabled, pmo_wbs_settings, pmo_wbs_scope, pmo_wbs_baseline,
 -- pmo_wbs_adjust_errors, pmo_wbs_nodes_json, pmo_wbs_node_save, pmo_wbs_node_hide, pmo_wbs_dependency_save, pmo_wbs_dependency_hide,
 -- pmo_wbs_cpm_calc, pmo_wbs_cpm, pmo_wbs_simulate, pmo_wbs_level_preview. Data reset: all three tables go with the plan freezes (sites part).
--- MIGRATION NUMBER. 9613: 9612 is already taken by six parallel PMO builds (PMO-02, PMO-04, PMO-07, PMO-10, PMO-12, PMO-13); the merge order decides
--- the renumbering of the whole 9612 cluster, and this file follows the same renumber-at-merge rule.
+-- MIGRATION NUMBER. Renumbered 9648 -> 9648 on 2026-12-11 (verified free live against main, highest 9611, and open PRs): 9648 is kept by PMO-07 (#3872, first in merge order) and 9612 by PMO-02 (#3863).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -721,4 +720,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_wbs_scheduling_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section pmo_wbs added to ui.features, off',
           'tables', jsonb_build_array('pmo_wbs_nodes', 'pmo_wbs_dependencies', 'pmo_schedule_runs')),
-        'PMO-06 (migration 9613): the hierarchical WBS with what-if and resource-levelled scheduling.');
+        'PMO-06 (migration 9648): the hierarchical WBS with what-if and resource-levelled scheduling.');

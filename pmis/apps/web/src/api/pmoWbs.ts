@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 
-/** PMO-06 (migration 9613, contract 0.15.9613): the hierarchical WBS with what-if and resource-levelled scheduling. */
+/** PMO-06 (migration 9648, contract 0.15.9648): the hierarchical WBS with what-if and resource-levelled scheduling. */
 type S = components['schemas'];
 export type PmoWbsTree = S['PmoWbsTree'];
 export type PmoWbsNode = S['PmoWbsNode'];

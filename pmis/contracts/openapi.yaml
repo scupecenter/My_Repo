@@ -5,7 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
-    - 0.15.9613 (2026-12-11): PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling (migration 9613, mirror `db/sql/9613_pmo_wbs_scheduling.sql`; spec `docs/specs/pmo-06-wbs-scheduling.md`). Additive. The interface features setting gains the section `pmo_wbs` (`enabled`, default false; `levelling_enabled`, default true; `near_days`, default 5; `max_moves`, default 20; `horizon_weeks`, default 12); while it is off every `/pmo-wbs/*` route answers 404. `GET /pmo-wbs/{site_id}/wbs`, `POST`/`PUT`/`DELETE /pmo-wbs/{site_id}/wbs/nodes`, `POST`/`DELETE /pmo-wbs/{site_id}/wbs/dependencies` keep the tree of work packages per site (levels, durations in working days on the default work calendar, effort, skill, optional milestone link) and its FS/SS/FF/SF dependencies with lag; `GET /pmo-wbs/{site_id}/cpm` runs the critical-path pass against the approved baseline version in force (the writer of #3179/#2958). `POST /pmo-wbs/{site_id}/simulate` applies the same three adjustment kinds as the what-if engine (`supply_delay`, `shift`, `extra_crew`) at WBS granularity, or the adjustments of a saved what-if scenario, and re-runs the path; the run itself is stored as a journal row and the plan is never written. `POST /pmo-wbs/{site_id}/level` previews the weekly demand per skill against the capacity plan (0666) with suggested moves only; nothing is applied. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `pmo_wbs_node_create`, `pmo_wbs_node_update`, `pmo_wbs_node_hide`, `pmo_wbs_dependency_create`, `pmo_wbs_dependency_update`, `pmo_wbs_dependency_hide`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
+    - 0.15.9648 (2026-12-11): PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling (migration 9648, mirror `db/sql/9648_pmo_wbs_scheduling.sql`; spec `docs/specs/pmo-06-wbs-scheduling.md`). Additive. The interface features setting gains the section `pmo_wbs` (`enabled`, default false; `levelling_enabled`, default true; `near_days`, default 5; `max_moves`, default 20; `horizon_weeks`, default 12); while it is off every `/pmo-wbs/*` route answers 404. `GET /pmo-wbs/{site_id}/wbs`, `POST`/`PUT`/`DELETE /pmo-wbs/{site_id}/wbs/nodes`, `POST`/`DELETE /pmo-wbs/{site_id}/wbs/dependencies` keep the tree of work packages per site (levels, durations in working days on the default work calendar, effort, skill, optional milestone link) and its FS/SS/FF/SF dependencies with lag; `GET /pmo-wbs/{site_id}/cpm` runs the critical-path pass against the approved baseline version in force (the writer of #3179/#2958). `POST /pmo-wbs/{site_id}/simulate` applies the same three adjustment kinds as the what-if engine (`supply_delay`, `shift`, `extra_crew`) at WBS granularity, or the adjustments of a saved what-if scenario, and re-runs the path; the run itself is stored as a journal row and the plan is never written. `POST /pmo-wbs/{site_id}/level` previews the weekly demand per skill against the capacity plan (0666) with suggested moves only; nothing is applied. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `pmo_wbs_node_create`, `pmo_wbs_node_update`, `pmo_wbs_node_hide`, `pmo_wbs_dependency_create`, `pmo_wbs_dependency_update`, `pmo_wbs_dependency_hide`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -708,7 +708,7 @@ paths:
       operationId: pmoWbsTree
       summary: The WBS tree of one site, with its dependencies
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
         The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
         baseline version in force. Needs `view` on the dashboard module (caller's regions).
       x-db-path: pmo_wbs_nodes_json
@@ -729,7 +729,7 @@ paths:
       operationId: pmoWbsNodeCreate
       summary: Add a WBS node (audited)
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
         otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
       x-db-path: pmo_wbs_node_save
       parameters:
@@ -755,7 +755,7 @@ paths:
       operationId: pmoWbsNodeUpdate
       summary: Update a WBS node (version required, audited)
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
         (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
         `conflict` on a stale one). Audit `pmo_wbs_node_update`.
       x-db-path: pmo_wbs_node_save
@@ -783,7 +783,7 @@ paths:
       operationId: pmoWbsNodeHide
       summary: Hide a WBS node (audited)
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
         (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
         `invalid_transition`). Audit `pmo_wbs_node_hide`.
       x-db-path: pmo_wbs_node_hide
@@ -802,7 +802,7 @@ paths:
       operationId: pmoWbsDependencySave
       summary: Add or update a WBS dependency (audited)
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
         otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
       x-db-path: pmo_wbs_dependency_save
       parameters:
@@ -828,7 +828,7 @@ paths:
       operationId: pmoWbsDependencyHide
       summary: Hide a WBS dependency (audited)
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
         grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
       x-db-path: pmo_wbs_dependency_hide
       parameters:
@@ -845,7 +845,7 @@ paths:
       operationId: pmoWbsCpm
       summary: The critical path of one site's WBS
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
         The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
         baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
       x-db-path: pmo_wbs_cpm
@@ -867,7 +867,7 @@ paths:
       operationId: pmoWbsSimulate
       summary: Simulate the WBS schedule with adjustments (computes, never stores the plan)
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
         `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
         path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
         scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
@@ -897,7 +897,7 @@ paths:
       operationId: pmoWbsLevel
       summary: The resource-levelled schedule preview with suggested moves (suggests only)
       description: |
-        0.15.9613. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
         the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
         applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
         user (429 `rate_limited`).
@@ -31382,7 +31382,7 @@ components:
         min_duration_days: { type: integer, minimum: 0, maximum: 30, description: 'No stage counts as shorter than this many days (default 0).' }
     UiPmoWbs:
       type: object
-      description: '0.15.9613 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404.'
+      description: '0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404.'
       properties:
         enabled: { type: boolean }
         levelling_enabled: { type: boolean, description: 'Suggest moves that level overloaded weeks (default true).' }
@@ -33090,7 +33090,7 @@ components:
               open: { type: boolean }
     PmoWbsNode:
       type: object
-      description: '0.15.9613 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar.'
+      description: '0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar.'
       required: [id, parent_id, level, code, name, milestone_code, baseline_date, planned_start, planned_finish, duration_days, effort_days, skill_code, status, actual_start, actual_finish, version]
       properties:
         id: { type: string, format: uuid }
@@ -33112,7 +33112,7 @@ components:
         version: { type: integer, minimum: 1 }
     PmoWbsNodeWrite:
       type: object
-      description: '0.15.9613 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one).'
+      description: '0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one).'
       required: [code, name, duration_days]
       properties:
         parent_id: { type: [string, 'null'], format: uuid }
@@ -33138,7 +33138,7 @@ components:
         level: { type: integer, minimum: 1, maximum: 7 }
     PmoWbsDependency:
       type: object
-      description: '0.15.9613 (PMO-06): one dependency between two WBS nodes. lag_days is working days.'
+      description: '0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days.'
       required: [id, from_node_id, to_node_id, kind, lag_days, version]
       properties:
         id: { type: string, format: uuid }
@@ -33149,7 +33149,7 @@ components:
         version: { type: integer, minimum: 1 }
     PmoWbsDependencyWrite:
       type: object
-      description: '0.15.9613 (PMO-06): the save body; saving the same from, to and kind updates the lag.'
+      description: '0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag.'
       required: [from_node_id, to_node_id]
       properties:
         from_node_id: { type: string, format: uuid }
@@ -33165,7 +33165,7 @@ components:
         version: { type: integer }
     PmoWbsTree:
       type: object
-      description: '0.15.9613 (PMO-06): the WBS of one site.'
+      description: '0.15.9648 (PMO-06): the WBS of one site.'
       required: [site_id, site_code, region_id, baseline_version, nodes, dependencies, can_write]
       properties:
         site_id: { type: string, format: uuid }
@@ -33180,7 +33180,7 @@ components:
         can_write: { type: boolean, description: False while the caller lacks the grant that saves nodes. }
     PmoWbsBaselineVersion:
       type: object
-      description: '0.15.9613 (PMO-06): one baseline version (the writer of #3179/#2958).'
+      description: '0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958).'
       required: [id, version, label, status]
       properties:
         id: { type: string, format: uuid }
@@ -33189,7 +33189,7 @@ components:
         status: { type: string }
     PmoWbsCpmNode:
       type: object
-      description: '0.15.9613 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float.'
+      description: '0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float.'
       required: [id, code, level, status, done, es, ef, ls, lf, float_days, state, baseline_date, duration_days, effort_days, skill_code]
       properties:
         id: { type: string, format: uuid }
@@ -33209,7 +33209,7 @@ components:
         skill_code: { type: [string, 'null'] }
     PmoWbsCpm:
       type: object
-      description: '0.15.9613 (PMO-06): the critical path of one site WBS, in working days on the default work calendar.'
+      description: '0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar.'
       required: [as_of, finish, baseline_finish, variance_days, baseline_version, nodes, critical_path]
       properties:
         as_of: { type: string, format: date }
@@ -33224,7 +33224,7 @@ components:
         critical_path: { type: array, items: { type: string }, description: 'The codes of the open nodes with no float, in early-start order.' }
     PmoWbsAdjustment:
       type: object
-      description: '0.15.9613 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days.'
+      description: '0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days.'
       required: [kind]
       properties:
         kind: { type: string, enum: [supply_delay, shift, extra_crew] }
@@ -33237,7 +33237,7 @@ components:
       additionalProperties: false
     PmoWbsSimulateRequest:
       type: object
-      description: '0.15.9613 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead.'
+      description: '0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead.'
       properties:
         baseline_version_id: { type: [string, 'null'], format: uuid }
         scenario_id: { type: [string, 'null'], format: uuid }
@@ -33245,7 +33245,7 @@ components:
       additionalProperties: false
     PmoWbsSimulateResult:
       type: object
-      description: '0.15.9613 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written.'
+      description: '0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written.'
       required: [as_of, source, adjustments, totals, nodes, critical_path, critical_path_cur]
       properties:
         as_of: { type: string, format: date }
@@ -33288,14 +33288,14 @@ components:
         critical_path_cur: { type: array, items: { type: string } }
     PmoWbsLevelRequest:
       type: object
-      description: '0.15.9613 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks.'
+      description: '0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks.'
       properties:
         baseline_version_id: { type: [string, 'null'], format: uuid }
         horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
       additionalProperties: false
     PmoWbsLevel:
       type: object
-      description: '0.15.9613 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied.'
+      description: '0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied.'
       required: [site_id, site_code, region_id, as_of, horizon_weeks, weeks, skills, nodes, unestimated, levelling_enabled, max_moves, baseline_version, finish, moves, levelled]
       properties:
         site_id: { type: string, format: uuid }
