@@ -1,9 +1,9 @@
 {
   "register_records": {
     "total": 51,
-    "insert": 31,
-    "update": 43,
-    "data_save": 32,
+    "insert": 33,
+    "update": 45,
+    "data_save": 34,
     "delete": 1,
     "max_save_trigger_ms": 250
   }

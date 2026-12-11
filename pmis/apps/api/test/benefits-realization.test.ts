@@ -113,8 +113,16 @@ describe("benefits_realization register", () => {
       acceptance_ref: "ACC-1",
     }, { site_id: t.site.id });
     // the link rule needs a *current* deliverable, and only an approved row is
-    // current — approve it first, as the test already does for the benefit below
-    const delDone = await approveFlex(d, del.id, del.version);
+    // current — approve it first, as the test already does for the benefit below.
+    // A deliverable needs its document before it goes to review (Q71), so the
+    // document is planted the way deliverables.test.ts does it.
+    const docType = (await db.query(`INSERT INTO document_types (code, name_en, updated_at) VALUES ($1, 'Deliverable', now()) RETURNING id`, [`DLV${U}`])).rows[0].id as string;
+    const regionId = (await db.query(`SELECT region_id FROM sites WHERE id = $1`, [t.site.id])).rows[0].region_id as number;
+    const slot = (await db.query(`INSERT INTO document_slots (site_id, region_id, doc_type_id, status, register_entity_id, register_key) VALUES ($1, $2, $3, 'uploaded', $4, 'deliverables') RETURNING id`, [t.site.id, regionId, docType, del.entity_id])).rows[0].id as string;
+    const file = (await db.query(`INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by) VALUES ($1, gen_random_uuid(), 'deliverable.pdf', 'deliverable.pdf', $2, 'application/pdf', 10, 'x', $3) RETURNING id`, [slot, `dlv/${U}`, d.entry.user.id])).rows[0].id as string;
+    await db.query(`UPDATE register_records SET data = data || jsonb_build_object('deliverable_file', $2::text) WHERE id = $1`, [del.id, file]);
+    const delCur = await d.entry.api.call('get', recPath('deliverables', del.id));
+    const delDone = await approveFlex(d, del.id, delCur.body.version ?? del.version);
     expect(delDone).toMatchObject({ state: "approved", is_current: true });
     const first = await createRec(t, benefitData(t));
     const done = await approveFlex(t, first.id, first.version);
