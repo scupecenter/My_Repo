@@ -2,16 +2,22 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterRecord } from '@/api/types';
 import { EvidenceDot } from './EvidenceDot';
-import { useVirtualRows } from './useVirtual';
-
-export interface GridColumn { id: string; label: string }
+import { StandardTable, type StdCol, type StdGroup } from './StandardTable';
 
 /**
  * The Grid view of a register list (F16): the records the list already loaded, one row each, one column per shown field, in a table with a
  * sticky header and first column. It reads the same records as the Vertical list, so it adds no store and no request; a click or Enter opens
  * the record drawer like the list does. A cell that canEdit takes an inline editor on click (the save goes through the record update).
+ *
+ * K-1: the grid is unified on StandardTable — this component is an adapter over it, with the same props, the same test ids and the same
+ * behaviour (virtual rows, row numbers with the evidence dot, inline edit, click to open). The grid view gains the standard toolbar
+ * (search over the loaded rows, count, column menu, export of the view) and the standard per-user column prefs; the list keeps its
+ * server sort, and the totals row, the grouping and the range select arrive through the same options when their data lands
+ * (server totals, the records/groups endpoint, G3-3) instead of a second grid.
  */
-export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, testid = 'register-grid' }: {
+export interface GridColumn { id: string; label: string }
+
+export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, testid = 'register-grid', screen, exportName, totals, groupBy, range }: {
   columns: GridColumn[];
   rows: RegisterRecord[];
   cell: (columnId: string, r: RegisterRecord) => ReactNode;
@@ -22,44 +28,47 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   onStartEdit?: (id: string, col: string) => void;
   renderEditor?: (columnId: string, r: RegisterRecord) => ReactNode;
   testid?: string;
+  /** the table-prefs screen (one per register, so each register keeps its own columns) */
+  screen?: string;
+  /** the file name of the CSV export of the view */
+  exportName?: string;
+  /** the totals footer (server totals over the filtered scope, when the screen has them) */
+  totals?: boolean;
+  /** client-side grouping over the loaded rows (the server groups land here when records/groups does) */
+  groupBy?: StdGroup<RegisterRecord>;
+  /** shift-click selects a rectangle of cells; Ctrl/Cmd+C copies it as TSV */
+  range?: boolean;
 }) {
   const { t } = useTranslation();
-  const vr = useVirtualRows(rows.length);   // N-022: a long register renders only the rows near the viewport
+  const cols: StdCol<RegisterRecord>[] = columns.map((c) => ({
+    id: c.id, label: c.label, w: 150, min: 70, max: 320,
+    cell: (r) => cell(c.id, r),
+    // the grid has no plain-text source of a cell: the search is the toolbar search over the loaded rows, which reads this text
+    text: (r) => { const v = cell(c.id, r); return typeof v === 'string' || typeof v === 'number' ? String(v) : ''; },
+  }));
   return (
-    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} onScroll={vr.onScroll} tabIndex={0} aria-label={t('viewMode.grid')}>
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{t('viewMode.grid')}</caption>
-        <thead className="sticky top-0 z-10 bg-card">
-          <tr>
-            <th scope="col" data-col="#" className="whitespace-nowrap border-b border-line px-2 py-2 text-end font-semibold">#</th>
-            {columns.map((c, i) => (
-              <th key={c.id} scope="col" data-col={c.id} className={`whitespace-nowrap border-b border-line px-2 py-2 text-start font-semibold ${i === 0 ? 'sticky start-0 bg-card' : ''}`}>{c.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {vr.padTop > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-top`} style={{ height: vr.padTop }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
-          {rows.slice(vr.start, vr.end).map((r, i) => { const idx = vr.start + i; return (
-            <tr key={r.id} style={vr.on ? { height: vr.rowH } : undefined} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
-              onClick={() => onOpen(r.id)}
-              onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } }}>
-              <td data-testid="reg-grid-no" className="px-2 py-2 text-end tabular-nums text-mute">{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></td>
-              {columns.map((c, i) => {
-                const on = editing?.id === r.id && editing.col === c.id;
-                const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r);
-                return (
-                  <td key={c.id} data-col={c.id} data-editable={editable || undefined}
-                    onClick={editable ? (e) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); } : undefined}
-                    className={`min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''}`}>
-                    {on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r)}
-                  </td>
-                );
-              })}
-            </tr>
-          ); })}
-          {vr.padBottom > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-bottom`} style={{ height: vr.padBottom }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
-        </tbody>
-      </table>
-    </div>
+    <StandardTable<RegisterRecord>
+      screen={screen ?? 'register-grid'}
+      testid={testid}
+      cols={cols}
+      rows={rows}
+      rowId={(r) => r.id}
+      rowTestId={(r) => `reg-grid-row-${r.id}`}
+      rowAttrs={(r) => ({ 'data-state': r.state })}
+      noun="records"
+      onOpen={(r) => onOpen(r.id)}
+      exportName={exportName ?? 'register-grid'}
+      rowNumber
+      rowNoCell={(r, n) => (<span className="flex items-center justify-end gap-1"><span data-testid="reg-grid-no" className="tabular-nums text-mute">{n}</span><EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></span>)}
+      virtual
+      range={range}
+      totals={totals}
+      groupBy={groupBy}
+      canEdit={canEdit}
+      editing={editing}
+      onStartEdit={onStartEdit}
+      renderEditor={renderEditor}
+      empty={t('tstd.empty')}
+    />
   );
 }

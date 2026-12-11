@@ -26,6 +26,7 @@ import { FieldInput, fieldLabel, issueText, showValue, SiteCodeField, SitePicker
 import { CommentsPanel } from './Comments';
 import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
+import { useOpenRecordMode } from '@/lib/openRecordPref';
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
 import { MeetingCarryPanel, RecurrenceChip } from './MeetingCarry';
@@ -620,12 +621,23 @@ function linkHint(data: Record<string, unknown>, except: string): string {
 export function RegisterDrawer({ def, recordId, onClose, onOpen, nav }: { def: RegisterDefinition; recordId: string | null; onClose: () => void; onOpen: (id: string) => void; nav?: string[] }) {
   const { t } = useTranslation();
   const isNew = recordId === 'new';
+  const go = useNavigate();
+  const [, setOpenMode] = useOpenRecordMode();
   const q = useRegisterRecord(def.register_key, isNew ? null : recordId);
   const copyOf = duplicateSource(def.register_key, recordId);
   // a copy is only for the form it was started for: opening anything else drops it
   useEffect(() => { if (!isNew) clearDuplicateSource(); }, [isNew]);
   return (
     <DrawerFrame name="register" testid="register-drawer" link={recordId && !isNew ? `${window.location.pathname}?record=${recordId}` : undefined} wide={640} open={!!recordId} onClose={onClose} nav={nav && !isNew ? { ids: nav, current: recordId, onGo: onOpen } : undefined}>
+      {!isNew && recordId && (
+        <div className="flex justify-end px-4 pt-2">
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-open-page"
+            title={t('openrec.open_page')}
+            onClick={() => { setOpenMode('page'); go(`/registers/${def.register_key}/records/${encodeURIComponent(recordId)}`); }}>
+            {t('openrec.open_page')}
+          </button>
+        </div>
+      )}
       {isNew ? <RegisterRecordBody key={copyOf ? `copy-${copyOf.id}` : 'new'} def={def} record={null} copyOf={copyOf} onCreated={onOpen} />
         : q.data ? <RegisterRecordBody key={`${q.data.id}`} def={def} record={q.data} onCreated={onOpen} />
           : <div className="p-4"><Dialog.Title className={q.isError ? 'font-bold' : 'sr-only'}>{q.isError ? t('regErrors.not_found') : t('common.loading')}</Dialog.Title>{!q.isError && <LoadingSkeleton rows={2} testid="drawer-loading" />}</div>}

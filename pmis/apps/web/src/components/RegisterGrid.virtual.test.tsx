@@ -1,11 +1,25 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import type { RegisterRecord } from '@/api/types';
 import { RegisterGrid } from './RegisterGrid';
 
+vi.mock('@/lib/downloadGate', () => ({ useDownloadGate: () => ({ exportLocked: false, note: () => '' }) }));
+
 const recs = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `r${i + 1}`, state: 'draft' }) as unknown as RegisterRecord);
-const grid = (n: number) => render(<RegisterGrid columns={[{ id: 'a', label: 'A' }]} rows={recs(n)} cell={(_c, r) => r.id} onOpen={() => undefined} />);
+const qc = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const grid = (n: number) =>
+  render(
+    <QueryClientProvider client={qc()}>
+      <MemoryRouter>
+        <RegisterGrid columns={[{ id: 'a', label: 'A' }]} rows={recs(n)} cell={(_c, r) => r.id} onOpen={() => undefined} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => { localStorage.clear(); });
 
 /** N-022: a long register renders only the rows near the viewport; a short one renders every row as before. */
 describe('RegisterGrid windowing', () => {

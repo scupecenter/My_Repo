@@ -1,0 +1,7 @@
+## Register grid unified on StandardTable + record opening choice
+
+### تعديل
+- The register grid (Grid view) is unified on StandardTable: RegisterGrid is an adapter over it with the same props, test ids and behaviour (virtual rows, row numbers with the evidence dot, inline edit, click to open). The grid view gains the standard toolbar (search over the loaded rows, count, column menu, export of the view) and the standard per-user column prefs.
+- StandardTable gains the grid's capabilities as opt-in options, so the screens that use it today render exactly as before: a totals footer over the shown rows (columns with `total` and `num`), the frozen `#` column, windowed (virtual) rows for long lists, shift-click range select with Ctrl/Cmd+C copy as TSV, client-side grouping with collapsible headers (count and subtotals), and inline cell edit.
+- A register record opens in the side drawer or on its own full page (V5): the person chooses in Settings > Screens > Records; the organization default is the new `record_open` dimension of the appearance profile (migration 10580, Settings > Identity; drawer by default); a person without a personal choice sees the organization default. A quick toggle inside the open record switches between the drawer and the full page (and saves the choice); deep links keep their meaning (`?record=` still opens the drawer). The same behaviour on mobile.
+- Sorting stays the server sort of the list; server-side grouping (records/groups) and the server totals plug into the same options when they land, instead of a second grid.
