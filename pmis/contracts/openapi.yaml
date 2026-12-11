@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10212 (2026-12-12): data intake DI-10, names from pasted text (item #952; migration 10212, mirror `db/sql/10212_paste_names_limit.sql`). Additive. The review queue of the data intake parses pasted text into an editable preview before staging: bullets, mail headers, greetings and signatures are dropped (English and Arabic), a comma splits a line only for the site, contractor, stakeholder and risk kinds (a person pasted as "Last, First" stays one name), names are de-duplicated on a normalised form, and the list is capped at the new setting `imports.paste_names_max` (10 to 2000, default 500), shown with an over-limit message. `GET` and `PUT /settings/imports/paste-names-max` (`getImportsPasteNamesMax`, `setImportsPasteNamesMax`): every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes it with a reason and If-Match, audited as `imports_paste_names_max_update`. No on/off switch: pasting is an explicit user action. The paste parser also works in the stakeholder and risk registers once those land. No table, no permission change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -14031,6 +14032,48 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/imports/paste-names-max:
+    get:
+      tags: [settings]
+      operationId: getImportsPasteNamesMax
+      summary: The cap on names pasted at once in the review queue (imports.paste_names_max)
+      description: '0.15.10212. Every signed-in user may read it. `max_names` (10 to 2000, default 500): the most names taken from one paste in the data intake review queue; names past the cap are dropped and counted as skipped, and the preview says so.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsPasteNamesMax'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsPasteNamesMax
+      summary: Change the cap on pasted names (reason, If-Match, audited)
+      description: '0.15.10212. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when the value is out of range. Audited `imports_paste_names_max_update` with before and after.'
+      x-db-path: admin_set_imports_paste_names_max
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsPasteNamesMaxInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsPasteNamesMax'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/pm-schedules:
     get:
       tags: [settings]
@@ -38433,6 +38476,26 @@ components:
         auto: { type: integer, minimum: 50, maximum: 100 }
         review: { type: integer, minimum: 10, maximum: 100 }
         gap: { type: integer, minimum: 0, maximum: 50 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ImportsPasteNamesMax:
+      type: object
+      description: '0.15.10212. The setting `imports.paste_names_max`: the cap on names pasted at once in the data intake review queue.'
+      required: [max_names, default_max_names, min, max, version, can_edit]
+      properties:
+        max_names: { type: integer, minimum: 10, maximum: 2000 }
+        default_max_names: { type: integer, description: 'The default (500).' }
+        min: { type: integer, description: '10' }
+        max: { type: integer, description: '2000' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ImportsPasteNamesMaxInput:
+      type: object
+      additionalProperties: false
+      required: [max_names, reason]
+      properties:
+        max_names: { type: integer, minimum: 10, maximum: 2000 }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     ImportsMatchTestInput:
       type: object

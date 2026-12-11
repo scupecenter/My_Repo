@@ -48,4 +48,40 @@ describe('data intake review queue (mock API)', () => {
     await u.click(screen.getByTestId('intake-stage'));
     await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('Brand New Site'));
   });
+
+  it('DI-10: shows an editable preview of pasted names with a count, dropping greetings', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<IntakeReview />);
+    await screen.findByTestId('intake-table');
+    await u.type(screen.getByTestId('intake-names'), 'Alpha Site\nBeta Site\nHi team,');
+    expect(await screen.findByTestId('intake-paste-count')).toHaveTextContent('2 names found, 1 skipped');
+    expect(screen.getByTestId('intake-preview-item-0')).toHaveTextContent('Alpha Site');
+    expect(screen.getByTestId('intake-preview-item-1')).toHaveTextContent('Beta Site');
+  });
+
+  it('DI-10: a name removed from the preview is not staged', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<IntakeReview />);
+    await screen.findByTestId('intake-table');
+    await u.type(screen.getByTestId('intake-names'), 'Alpha Site\nBeta Site');
+    await u.click(screen.getByTestId('intake-preview-remove-0'));
+    await u.click(screen.getByTestId('intake-stage'));
+    await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('Beta Site'));
+    expect(screen.getByTestId('intake-table')).not.toHaveTextContent('Alpha Site');
+  });
+
+  it('DI-10: a name edited in the preview is staged with the edit', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<IntakeReview />);
+    await screen.findByTestId('intake-table');
+    await u.type(screen.getByTestId('intake-names'), 'Alpha Site');
+    const input = screen.getByTestId('intake-preview-item-0').querySelector('input')!;
+    await u.clear(input);
+    await u.type(input, 'Alpha Site Edited');
+    await u.click(screen.getByTestId('intake-stage'));
+    await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('Alpha Site Edited'));
+  });
 });

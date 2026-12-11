@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { DraftRegion } from '@/components/DraftRegion';
 import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
+import { usePasteNamesMax } from '@/api/settings';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { parsePastedNames } from '@/lib/pasteNames';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
 const KINDS = ['site', 'contractor', 'user'] as const;
@@ -27,6 +29,13 @@ export function IntakeReview() {
   const [reason, setReason] = useState('');
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [errs, setErrs] = useState<string[]>([]);
+  // DI-10 (10212): the pasted text is parsed live into an editable preview. `preview` is null while the list
+  // follows the paste; editing or removing a line pins it until the paste or the kind changes again.
+  const capQ = usePasteNamesMax();
+  const cap = capQ.data?.max_names ?? 500;
+  const [preview, setPreview] = useState<string[] | null>(null);
+  const parsed = useMemo(() => parsePastedNames(names, kind, cap), [names, kind, cap]);
+  const shown = preview ?? parsed.names;
   const onError = (e: unknown) => setErrs(errorLines(e).length ? errorLines(e) : [registerErrorMessage(t, e)]);
   if (q.isLoading) return <LoadingSkeleton />;
   if (q.error instanceof ApiError && q.error.status === 403) return <EmptyState title={t('tmap.review_forbidden')} />;
@@ -40,10 +49,9 @@ export function IntakeReview() {
     onError,
   });
   const send = () => {
-    const values = names.split('\n').map((x) => x.trim()).filter(Boolean);
-    if (!values.length) return;
-    stage.mutate({ kind, values }, {
-      onSuccess: (r) => { toast(t('tmap.review_staged', { staged: r.staged, known: r.already_known, waiting: r.already_waiting })); setNames(''); setErrs([]); },
+    if (!shown.length) return;
+    stage.mutate({ kind, values: shown }, {
+      onSuccess: (r) => { toast(t('tmap.review_staged', { staged: r.staged, known: r.already_known, waiting: r.already_waiting })); setNames(''); setPreview(null); setErrs([]); },
       onError,
     });
   };
@@ -53,15 +61,33 @@ export function IntakeReview() {
       <p className="text-sm text-mute">{t('tmap.review_hint')}</p>
       <form className="card grid gap-2 p-3 sm:grid-cols-[10rem_1fr_auto]" data-testid="intake-stage-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="text-sm">{t('tmap.review_kind')}
-          <select className="input mt-1 w-full" data-testid="intake-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <select className="input mt-1 w-full" data-testid="intake-kind" value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setPreview(null); }}>
             {KINDS.map((k) => <option key={k} value={k}>{t(`tmap.tab_${k}`)}</option>)}
           </select>
         </label>
         <label className="text-sm">{t('tmap.review_names')}
-          <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />
+          <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => { setNames(e.target.value); setPreview(null); }} />
         </label>
-        <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
+        <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !shown.length}>{t('tmap.review_stage')}</button>
       </form>
+      {names.trim() && (
+        <div className="card space-y-2 p-3" data-testid="intake-preview">
+          <p className="text-sm" data-testid="intake-paste-count">{t('tmap.paste_count', { found: shown.length, skipped: parsed.skipped })}</p>
+          {parsed.capped && <p role="alert" className="text-sm text-lateInk" data-testid="intake-paste-over-limit">{t('tmap.paste_over_limit', { cap, over: parsed.overCap })}</p>}
+          {shown.length > 0 && (
+            <ul className="space-y-1">
+              {shown.map((n, i) => (
+                <li key={`${i}-${n}`} className="flex items-center gap-2" data-testid={`intake-preview-item-${i}`}>
+                  <input className="input flex-1" aria-label={t('tmap.paste_name', { n: i + 1 })} value={n}
+                    onChange={(e) => setPreview(shown.map((x, j) => (j === i ? e.target.value : x)))} />
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`intake-preview-remove-${i}`}
+                    onClick={() => setPreview(shown.filter((_, j) => j !== i))} aria-label={t('tmap.paste_remove', { n: i + 1 })}>{t('common.remove')}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <div role="tablist" className="flex flex-wrap items-center gap-1">
         {STATUSES.map((s) => (
           <button key={s} role="tab" aria-selected={status === s} data-testid={`intake-status-${s}`} className={`btn px-2 py-1 text-xs ${status === s ? 'btn-primary' : ''}`}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, usePasteNamesMax, useSetPasteNamesMax, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -19,6 +19,7 @@ export function Imports() {
   return (
     <div className="space-y-4">
       <ImportsThreshold />
+      <PasteNamesMaxCard />
       <UploadPolicy />
       <MatchSettings />
       <MergeSettings />
@@ -179,6 +180,59 @@ function ImportsThreshold() {
         <FormDialog open onClose={() => setOpen(false)} testid="imports-dialog" title={t('importsSettings.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, async_rows: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute" data-testid="imports-confirm">{t('importsSettings.confirm', { from: cur.async_rows, to: n })}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings, Imports / Paste names (contract 0.15.10212, migration 10212, DI-10): the most names taken from one paste in the data intake review
+ * queue. Names past the cap are dropped and counted as skipped, and the preview says so. There is no on/off switch: pasting is an explicit
+ * user action. Every signed-in user sees the value; a System Admin or a delegate of settings edit for all regions changes it, with a reason
+ * (audited). The range is 10 to 2000 names, checked here and again by the database.
+ */
+function PasteNamesMaxCard() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = usePasteNamesMax(), set = useSetPasteNamesMax();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="paste-names-max-loading" />;
+  const cur = q.data;
+  const text = draft ?? String(cur.max_names);
+  const n = Number(text);
+  const invalid = !/^[0-9]+$/.test(text.trim()) || n < cur.min || n > cur.max;
+  const dirty = draft !== null && !invalid && n !== cur.max_names;
+  const server = fieldErrors(set.error)['/max_names'];
+  const when = cur.updated_at ? new Date(cur.updated_at).toLocaleString(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB') : null;
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-imports-paste-names-max">
+      <h2 className="font-bold">{t('importsSettings.paste_names_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.paste_names_note')}</p>
+      <div>
+        <label htmlFor="imports-paste-names-max" className="text-sm font-semibold">{t('importsSettings.paste_names_field')}</label>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <input id="imports-paste-names-max" className="input w-28" type="number" inputMode="numeric" min={cur.min} max={cur.max} step={1} dir="ltr" data-testid="imports-paste-names-max"
+            value={text} disabled={!cur.can_edit} aria-invalid={invalid} aria-describedby="imports-paste-names-max-hint" onChange={(e) => setDraft(e.target.value)} />
+          <span className="text-sm text-mute">{t('importsSettings.paste_names_names')}</span>
+        </div>
+        <p id="imports-paste-names-max-hint" className="mt-1 text-xs text-mute" data-testid="imports-paste-names-max-hint">{t('importsSettings.paste_names_hint', { min: cur.min, max: cur.max, def: cur.default_max_names })}</p>
+        {invalid && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="imports-paste-names-max-error">{t('importsSettings.paste_names_range', { min: cur.min, max: cur.max })}</p>}
+        {server && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="err-max_names">{t(`fieldError.${server}`, { defaultValue: t('importsSettings.paste_names_range', { min: cur.min, max: cur.max }) })}</p>}
+      </div>
+      <p className="text-sm" data-testid="imports-paste-names-max-current">{t('importsSettings.paste_names_current', { n: cur.max_names, def: cur.default_max_names })}</p>
+      <p className="text-xs text-mute" data-testid="imports-paste-names-max-updated">
+        {cur.updated_by && when ? t('importsSettings.paste_names_updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.paste_names_never')}
+      </p>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="imports-paste-names-max-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="imports-paste-names-max-readonly">{t('importsSettings.paste_names_readonly')}</p>}
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, max_names: n, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="imports-paste-names-max-dialog" title={t('importsSettings.paste_names_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, max_names: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute" data-testid="imports-paste-names-max-confirm">{t('importsSettings.paste_names_confirm', { from: cur.max_names, to: n })}</p>
         </FormDialog>
       )}
     </section>

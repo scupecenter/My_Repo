@@ -74,4 +74,19 @@ export class ImportsSettingsController {
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
+
+  /** DI-10 (migration 10212): the cap on names pasted at once in the data intake review queue. */
+  @Get('imports/paste-names-max')
+  async getPasteNamesMax(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getPasteNamesMax();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('imports/paste-names-max')
+  async putPasteNamesMax(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putPasteNamesMax(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 }
