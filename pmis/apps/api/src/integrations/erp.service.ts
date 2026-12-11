@@ -2,7 +2,6 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { AccessService } from "../access/access.service";
-import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
@@ -71,8 +70,8 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     return k;
   }
 
-  private async door<T>(sql: string, ...args: unknown[]): Promise<T> {
-    const r = (await this.db.tx.$queryRawUnsafe(sql, ...args)) as { j: T }[];
+  private async door<T>(sql: Prisma.Sql): Promise<T> {
+    const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
     return r[0]!.j;
   }
 
@@ -81,14 +80,14 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   /** GET /settings/integration/global */
   async globalGet() {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integrations_global_json() AS j");
+    return this.door<J>(Prisma.sql`SELECT integrations_global_json() AS j`);
   }
 
   /** PUT /settings/integration/global */
   async globalPut(ifMatch: string | undefined, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationGlobalPutSchema, body);
-    return this.door<J>("SELECT admin_save_integrations_global($1::jsonb, $2, $3::int) AS j", JSON.stringify(b.value), b.reason, parseIfMatch(ifMatch));
+    return this.door<J>(Prisma.sql`SELECT admin_save_integrations_global(${JSON.stringify(b.value)}::jsonb, ${b.reason}, ${parseIfMatch(ifMatch)}::int) AS j`);
   }
 
   // ------------------------------------------------------------------ links
@@ -96,7 +95,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   /** GET /settings/integration/links and GET /integration/links */
   async links() {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_links_json() AS j");
+    return this.door<J>(Prisma.sql`SELECT integration_links_json() AS j`);
   }
 
   /** POST /settings/integration/links, PUT /settings/integration/links/:id */
@@ -104,15 +103,14 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationLinkSaveSchema, body);
     const { reason, ...payload } = b;
-    return this.door<J>("SELECT admin_save_integration_link($1::uuid, $2::jsonb, $3, $4::int) AS j",
-      id ?? null, JSON.stringify(payload), reason, id ? parseIfMatch(ifMatch) : null);
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_link(${id ?? null}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}, ${id ? parseIfMatch(ifMatch) : null}::int) AS j`);
   }
 
   /** POST /settings/integration/links/:id/archive */
   async archiveLink(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationArchiveSchema, body);
-    return this.door<J>("SELECT admin_archive_integration_link($1::uuid, $2::boolean, $3) AS j", id, b.archived, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_archive_integration_link(${id}::uuid, ${b.archived}::boolean, ${b.reason}) AS j`);
   }
 
   // ------------------------------------------------------------------ identities
@@ -123,9 +121,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     const b = parse(integrationIdentitySchema, body);
     const token = `iit_${randomBytes(24).toString("hex")}`;
     const hash = createHash("sha256").update(token).digest("hex");
-    const r = await this.door<J>(
-      "SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, $2, $3::text[], $4::timestamptz, $5::text[], $6, $7) AS j",
-      b.link_id, b.label, b.prefixes ?? [], b.expires_at, b.ip_allowlist ?? [], hash, b.reason);
+    const r = await this.door<J>(Prisma.sql`SELECT admin_save_integration_identity(NULL::uuid, ${b.link_id}::uuid, ${b.label}, ${b.prefixes ?? []}::text[], ${b.expires_at}::timestamptz, ${b.ip_allowlist ?? []}::text[], ${hash}, ${b.reason}) AS j`);
     return { ...r, token };
   }
 
@@ -133,13 +129,13 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   async revokeIdentity(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationRevokeSchema, body);
-    return this.door<J>("SELECT admin_revoke_integration_identity($1::uuid, $2) AS j", id, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_revoke_integration_identity(${id}::uuid, ${b.reason}) AS j`);
   }
 
   /** GET /settings/integration/identities?link= (the list; tokens are never returned, only their metadata). */
   async identitiesList(linkId: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_identities_json($1::uuid) AS j", linkId ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_identities_json(${linkId ?? null}::uuid) AS j`);
   }
 
   // ------------------------------------------------------------------ value maps
@@ -148,8 +144,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   async saveValueMaps(linkId: string, ifMatch: string | undefined, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationValueMapsPutSchema, body);
-    return this.door<J>("SELECT admin_save_integration_value_maps($1::uuid, $2::jsonb, $3, $4::int) AS j",
-      linkId, JSON.stringify(b.rows), b.reason, parseIfMatch(ifMatch));
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_value_maps(${linkId}::uuid, ${JSON.stringify(b.rows)}::jsonb, ${b.reason}, ${parseIfMatch(ifMatch)}::int) AS j`);
   }
 
   // ------------------------------------------------------------------ subscriptions
@@ -157,7 +152,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   /** GET /settings/integration/subscriptions?link= */
   async subscriptions(linkId: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_subscriptions_json($1::uuid) AS j", linkId ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_subscriptions_json(${linkId ?? null}::uuid) AS j`);
   }
 
   /** POST /settings/integration/subscriptions, PUT /settings/integration/subscriptions/:id */
@@ -165,16 +160,14 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationSubscriptionSchema, body);
     const secretEnc = b.secret ? encryptSecret(this.key(), id ?? b.link_id, Buffer.from(b.secret, "utf8")) : null;
-    return this.door<J>(
-      "SELECT admin_save_integration_subscription($1::uuid, $2::uuid, $3, $4, $5, $6::text[], $7::boolean, $8, $9::int, $10::text[]) AS j",
-      id ?? null, b.link_id, b.label, b.target, secretEnc, b.events, b.active ?? null, b.reason, id ? parseIfMatch(ifMatch) : null, b.masked_fields ?? null);
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_subscription(${id ?? null}::uuid, ${b.link_id}::uuid, ${b.label}, ${b.target}, ${secretEnc}, ${b.events}::text[], ${b.active ?? null}::boolean, ${b.reason}, ${id ? parseIfMatch(ifMatch) : null}::int, ${b.masked_fields ?? null}::text[]) AS j`);
   }
 
   /** POST /settings/integration/subscriptions/:id/archive */
   async archiveSubscription(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationArchiveSchema, body);
-    return this.door<J>("SELECT admin_archive_integration_subscription($1::uuid, $2::boolean, $3) AS j", id, b.archived, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_archive_integration_subscription(${id}::uuid, ${b.archived}::boolean, ${b.reason}) AS j`);
   }
 
   // ------------------------------------------------------------------ EDI templates
@@ -182,23 +175,21 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   /** GET /settings/integration/templates */
   async ediTemplates() {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_edi_templates_json() AS j");
+    return this.door<J>(Prisma.sql`SELECT integration_edi_templates_json() AS j`);
   }
 
   /** POST /settings/integration/templates, PUT /settings/integration/templates/:id */
   async saveEdiTemplate(id: string | undefined, ifMatch: string | undefined, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationEdiTemplateSchema, body);
-    return this.door<J>(
-      "SELECT admin_save_integration_edi_template($1::uuid, $2, $3, $4, $5, $6::jsonb, $7::boolean, $8, $9::int) AS j",
-      id ?? null, b.code, b.label, b.direction ?? null, b.format ?? null, JSON.stringify(b.spec ?? {}), b.enabled ?? null, b.reason, id ? parseIfMatch(ifMatch) : null);
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_edi_template(${id ?? null}::uuid, ${b.code}, ${b.label}, ${b.direction ?? null}, ${b.format ?? null}, ${JSON.stringify(b.spec ?? {})}::jsonb, ${b.enabled ?? null}::boolean, ${b.reason}, ${id ? parseIfMatch(ifMatch) : null}::int) AS j`);
   }
 
   /** POST /settings/integration/templates/:id/archive */
   async archiveEdiTemplate(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationArchiveSchema, body);
-    return this.door<J>("SELECT admin_archive_integration_edi_template($1::uuid, $2::boolean, $3) AS j", id, b.archived, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_archive_integration_edi_template(${id}::uuid, ${b.archived}::boolean, ${b.reason}) AS j`);
   }
 
   // ------------------------------------------------------------------ inbound source link
@@ -207,8 +198,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   async saveInboundLink(sourceId: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationInboundLinkSchema, body);
-    return this.door<J>("SELECT admin_save_inbound_source_link($1::uuid, $2::uuid, $3, $4, $5::boolean, $6) AS j",
-      sourceId, b.link_id, b.match_mode, b.match_key ?? null, b.ops_enabled ?? null, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_save_inbound_source_link(${sourceId}::uuid, ${b.link_id}::uuid, ${b.match_mode}, ${b.match_key ?? null}, ${b.ops_enabled ?? null}::boolean, ${b.reason}) AS j`);
   }
 
   // ------------------------------------------------------------------ operations
@@ -216,115 +206,113 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   /** GET /integration/runs?link= */
   async runsList(linkId: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_runs_json($1::uuid, 100::int) AS j", linkId ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_runs_json(${linkId ?? null}::uuid, 100::int) AS j`);
   }
 
   /** POST /integration/links/:id/run-now */
   async runNow(linkId: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationRunNowSchema, body);
-    return this.door<J>("SELECT admin_integration_run_now($1::uuid, $2, $3) AS j", linkId, b.kind, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_integration_run_now(${linkId}::uuid, ${b.kind}, ${b.reason}) AS j`);
   }
 
   /** GET /integration/journal?link= */
   async journal(linkId: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_journal_json($1::uuid, 200::int) AS j", linkId ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_journal_json(${linkId ?? null}::uuid, 200::int) AS j`);
   }
 
   /** GET /integration/dead-letter?link= */
   async deadLetter(linkId: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_deadletter_json($1::uuid, 200::int) AS j", linkId ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_deadletter_json(${linkId ?? null}::uuid, 200::int) AS j`);
   }
 
   /** POST /integration/deliveries/:id/requeue */
   async requeue(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReasonOnlySchema, body);
-    return this.door<J>("SELECT admin_integration_requeue($1::uuid, $2) AS j", id, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_integration_requeue(${id}::uuid, ${b.reason}) AS j`);
   }
 
   /** POST /integration/deliveries/:id/discard: the dead-letter row is closed without another attempt. */
   async discard(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReasonOnlySchema, body);
-    return this.door<J>("SELECT admin_integration_discard($1::uuid, $2) AS j", id, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_integration_discard(${id}::uuid, ${b.reason}) AS j`);
   }
 
   /** POST /integration/links/:id/pause: scheduled runs of the link stop until it is saved enabled again. */
   async pauseLink(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReasonOnlySchema, body);
-    return this.door<J>("SELECT admin_pause_integration_link($1::uuid, $2) AS j", id, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_pause_integration_link(${id}::uuid, ${b.reason}) AS j`);
   }
 
   /** POST /integration/links/:id/silence: health alerts for the link stay quiet until the timestamp. */
   async silenceLink(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationSilenceSchema, body);
-    return this.door<J>("SELECT admin_silence_integration_link($1::uuid, $2::timestamptz, $3) AS j", id, b.until, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_silence_integration_link(${id}::uuid, ${b.until}::timestamptz, ${b.reason}) AS j`);
   }
 
   /** GET /integration/links/:id/policies and PUT (whole-set, If-Match on the link's row_version). */
   async linkPoliciesGet(id: string) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_link_policies_json($1::uuid) AS j", id);
+    return this.door<J>(Prisma.sql`SELECT integration_link_policies_json(${id}::uuid) AS j`);
   }
 
   async linkPoliciesPut(id: string, ifMatch: string | undefined, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationLinkPoliciesPutSchema, body);
     const { reason, ...payload } = b;
-    return this.door<J>("SELECT admin_save_integration_link_policies($1::uuid, $2::jsonb, $3, $4::int) AS j",
-      id, JSON.stringify(payload), reason, parseIfMatch(ifMatch));
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_link_policies(${id}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}, ${parseIfMatch(ifMatch)}::int) AS j`);
   }
 
   /** GET /integration/reconciliation?link=&cursor= */
   async reconciliation(linkId: string | undefined, cursor: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_reconciliation_json($1::uuid, $2, 200::int) AS j", linkId ?? null, cursor ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_reconciliation_json(${linkId ?? null}::uuid, ${cursor ?? null}, 200::int) AS j`);
   }
 
   /** GET /integration/graph (G8): the register-link catalogue's ERP columns as nodes and edges. */
   async graph() {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_graph_json() AS j");
+    return this.door<J>(Prisma.sql`SELECT integration_graph_json() AS j`);
   }
 
   /** GET /integration/ownership?register= and PUT (field.owner + owner_warn_on_edit). */
   async ownershipList(register: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_ownership_json($1) AS j", register ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_ownership_json(${register ?? null}) AS j`);
   }
 
   async ownershipPut(body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationOwnershipPutSchema, body);
-    return this.door<J>("SELECT admin_save_integration_ownership($1, $2, $3, $4::boolean, $5) AS j",
-      b.register, b.field, b.owner, b.owner_warn_on_edit, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_save_integration_ownership(${b.register}, ${b.field}, ${b.owner}, ${b.owner_warn_on_edit}::boolean, ${b.reason}) AS j`);
   }
 
   /** GET /integration/conflicts?link=&state= */
   async conflicts(linkId: string | undefined, state: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_conflicts_json($1::uuid, $2, 200::int) AS j", linkId ?? null, state ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_conflicts_json(${linkId ?? null}::uuid, ${state ?? null}, 200::int) AS j`);
   }
 
   /** POST /integration/conflicts/:id/resolve */
   async resolve(id: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationResolveSchema, body);
-    return this.door<J>("SELECT admin_resolve_integration_conflict($1::uuid, $2, $3) AS j", id, b.resolution, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_resolve_integration_conflict(${id}::uuid, ${b.resolution}, ${b.reason}) AS j`);
   }
 
   /** GET /integration/health and /integration/links/:id/health (with the credential-expiry radar). */
   async health(linkId?: string) {
     await this.access.requireAdmin("admin.integrations", "view");
-    if (linkId) return this.door<J>("SELECT integration_link_health_json($1::uuid) AS j", linkId);
+    if (linkId) return this.door<J>(Prisma.sql`SELECT integration_link_health_json(${linkId}::uuid) AS j`);
     const [h, expiring] = await Promise.all([
-      this.door<J>("SELECT integration_health_json() AS j"),
-      this.door<J>("SELECT integration_credentials_expiring() AS j"),
+      this.door<J>(Prisma.sql`SELECT integration_health_json() AS j`),
+      this.door<J>(Prisma.sql`SELECT integration_credentials_expiring() AS j`),
     ]);
     return { ...h, expiring };
   }
@@ -332,39 +320,39 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   /** GET /integration/runs/:id/rollback-preview, POST /integration/runs/:id/rollback */
   async rollbackPreview(runId: string) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_rollback_preview($1::uuid) AS j", runId);
+    return this.door<J>(Prisma.sql`SELECT integration_rollback_preview(${runId}::uuid) AS j`);
   }
 
   async rollback(runId: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReasonOnlySchema, body);
-    return this.door<J>("SELECT admin_integration_rollback($1::uuid, $2) AS j", runId, b.reason);
+    return this.door<J>(Prisma.sql`SELECT admin_integration_rollback(${runId}::uuid, ${b.reason}) AS j`);
   }
 
   /** GET /integration/record-refs?link=&register= */
   async recordRefs(linkId: string | undefined, register: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_record_refs_json($1::uuid, $2, 200::int) AS j", linkId ?? null, register ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_record_refs_json(${linkId ?? null}::uuid, ${register ?? null}, 200::int) AS j`);
   }
 
   /** GET /integration/records/:id/provenance */
   async provenance(recordId: string) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_provenance_json($1::uuid) AS j", recordId);
+    return this.door<J>(Prisma.sql`SELECT integration_provenance_json(${recordId}::uuid) AS j`);
   }
 
   /** GET /integration/attachments?link=&record= */
   async attachments(linkId: string | undefined, recordId: string | undefined) {
     await this.access.requireAdmin("admin.integrations", "view");
-    return this.door<J>("SELECT integration_attachments_json($1::uuid, $2::uuid, 200::int) AS j", linkId ?? null, recordId ?? null);
+    return this.door<J>(Prisma.sql`SELECT integration_attachments_json(${linkId ?? null}::uuid, ${recordId ?? null}::uuid, 200::int) AS j`);
   }
 
   /** POST /integration/links/:id/reconcile: the caller hands the ERP snapshot; the DB compares and queues conflicts. */
   async reconcile(linkId: string, body: unknown) {
     await this.access.requireAdmin("admin.integrations", "edit");
     const b = parse(integrationReconcileSchema, body);
-    const run = await this.door<{ id: string }>("SELECT admin_integration_run_now($1::uuid, 'reconciliation', $2) AS j", linkId, b.reason);
-    const result = await this.door<J>("SELECT integration_reconcile($1::uuid, $2, $3::jsonb, NULL::uuid) AS j", linkId, b.register_key, JSON.stringify(b.rows));
+    const run = await this.door<J>(Prisma.sql`SELECT admin_integration_run_now(${linkId}::uuid, 'reconciliation', ${b.reason}) AS j`);
+    const result = await this.door<J>(Prisma.sql`SELECT integration_reconcile(${linkId}::uuid, ${b.register_key}, ${JSON.stringify(b.rows)}::jsonb, NULL::uuid) AS j`);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT integration_run_finish(${run.id}::uuid, 'ok', ${JSON.stringify(result)}::jsonb, NULL)`);
     return result;
   }
