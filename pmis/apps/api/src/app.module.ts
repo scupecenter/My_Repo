@@ -59,6 +59,8 @@ import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
 import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
+import { CalculatedFieldsController } from './reports/calculated-fields.controller';
+import { CalculatedFieldsService } from './reports/calculated-fields.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
 import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
@@ -459,6 +461,7 @@ GuestAccessController,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
+      CalculatedFieldsController, // C1-3 (migration 10262): free calculated fields in reports
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       WikiController, // 0.15.4250 (FT-08 wiki)
@@ -546,6 +549,7 @@ GuestAccessService,
       CompanyScoreService,
       AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
+      CalculatedFieldsService, // C1-3 (migration 10262)
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250

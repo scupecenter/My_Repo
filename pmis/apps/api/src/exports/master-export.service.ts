@@ -22,6 +22,7 @@ import { applyContext, jobContext } from '../logs/context';
 import { MailService } from '../mail/mail.service';
 import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
+import { evaluateCalculatedFields, type CalculatedFieldInput } from '../reports/formula';
 import { SitesService } from '../sites/sites.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import {
@@ -29,9 +30,12 @@ import {
   registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
 } from './master-layout';
 
-const CODE = /^(cf:)?[a-z][a-z0-9_]{1,60}$/;
+const CODE = /^((cf|calc):)?[a-z][a-z0-9_]{1,60}$/;
 const viewSchema = z.object({
   source: z.enum(PART_KEYS),
+  /** C1-3: the report (a saved view) this view export runs from; the server re-reads its
+      calculated fields from the database, never from the caller. */
+  report_id: z.string().uuid().optional(),
   filters: z.record(z.string(), z.unknown()),
   columns: z.array(z.string().regex(CODE)).min(1).max(400),
   sort: z.string().max(100).optional(),
@@ -48,7 +52,10 @@ const bodySchema = z.object({
   format: z.enum(['xlsx', 'pdf']).optional(),
 }).strict();
 type Body = z.infer<typeof bodySchema>;
-type View = z.infer<typeof viewSchema>;
+/** C1-3: a calculated field as it travels in an export job scope: its code suffix, its parsed
+    formula and its display name (the formula text itself is never trusted from the caller). */
+type ExportCalculatedField = CalculatedFieldInput & { name: string };
+type View = z.infer<typeof viewSchema> & { calculated_fields?: ExportCalculatedField[] };
 
 export interface ExportColumnDto { code: string; label_en: string; label_ar: string; master_column: string | null; custom?: boolean; default_visible?: boolean }
 export interface ExportPartDto { key: PartKey; label_en: string; label_ar: string; master_sheet: string; columns?: ExportColumnDto[] }
@@ -360,15 +367,39 @@ export class MasterExportService {
     }
     let view: View | null = null;
     if (body.view) {
+      // C1-3: a calculated field belongs to a report, and a report is a register view; a report_id
+      // on a Master, task or project-status view is refused instead of silently ignored.
+      if (body.view.report_id && ['sites', 'milestones', 'tasks', 'project_status'].includes(body.view.source)) {
+        throw problems.validation([{ path: '/view/report_id', code: 'invalid', message: 'A report is a register view: report_id needs a register source.' }]);
+      }
       const offered = await this.columnsOf(auth, info.get(body.view.source) as PartInfo);
       const codes = new Set(offered.map((c) => c.code));
-      const wrong = body.view.columns.map((c, i) => [c, i] as const).filter(([c]) => !codes.has(c));
+      const wrong = body.view.columns.map((c, i) => [c, i] as const).filter(([c]) => !c.startsWith('calc:') && !codes.has(c));
       if (wrong.length) throw problems.validation(wrong.map(([c, i]) => ({ path: `/view/columns/${i}`, code: 'unknown_column', message: `${c} is not a column of ${body.view?.source}.` })));
       if (new Set(body.view.columns).size !== body.view.columns.length) throw problems.validation([{ path: '/view/columns', code: 'duplicate', message: 'A column is listed twice.' }]);
       if (body.view.source === 'tasks' && typeof body.view.filters.site_id !== 'string') {
         throw problems.validation([{ path: '/view/filters/site_id', code: 'required', message: 'The task list of a site is exported with its site_id.' }]);
       }
       view = body.view;
+      // C1-3: the export never trusts a formula from the caller. The fields are re-read from the
+      // database (report_calculated_fields_json enforces reports.view on the report), every
+      // requested calc: code must match a stored field, and only those fields travel in the job
+      // scope. A report the caller may not read yields no fields, so every calc: code is refused.
+      if (body.view.report_id) {
+        const stored = await this.db.tx.$queryRaw<{ r: { code: string; name: string; slug: string; formula_ast: CalculatedFieldInput['formula_ast']; output_type: string }[] }[]>(
+          Prisma.sql`SELECT public.report_calculated_fields_json(${body.view.report_id}::uuid) AS r`);
+        const fields = stored[0]?.r ?? [];
+        const byCode = new Map(fields.map((f) => [f.code, f]));
+        const missing = body.view.columns.filter((c) => c.startsWith('calc:') && !byCode.has(c));
+        if (missing.length) throw problems.validation(missing.map((c) => ({ path: '/view/columns', code: 'unknown_column', message: `${c} is not a calculated field of this report.` })));
+        view = {
+          ...body.view,
+          calculated_fields: body.view.columns.filter((c) => c.startsWith('calc:')).map((c) => {
+            const f = byCode.get(c) as { slug: string; formula_ast: CalculatedFieldInput['formula_ast']; name: string };
+            return { slug: f.slug, formula_ast: f.formula_ast, name: f.name };
+          }),
+        };
+      }
     }
     const scope: Scope = { kind: 'master_export', export_kind: exportKind, parts: exportKind === 'view' ? [] : parts, view, regions: body.regions ?? null, as_of: body.as_of ?? today, ...(pack ? { site_id: pack.id, site_code: pack.site_code } : {}) };
     return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
@@ -599,7 +630,7 @@ export class MasterExportService {
       if (v.source === 'sites' || v.source === 'milestones') counts.push(await this.masterViewSheet(wb, auth, v, regs, regionsOf));
       else if (v.source === 'tasks') counts.push(await this.tasksViewSheet(wb, auth, v, regs));
       else if (v.source === 'project_status') counts.push(await this.projectStatusSheet(wb, auth, regs, v.columns));
-      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns }));
+      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns }, undefined, v.calculated_fields));
     } else {
       const parts = scope.parts.filter((k) => info.has(k));
       const masterParts = parts.filter((k) => MASTER_SHEET_PARTS.includes(k));
@@ -863,6 +894,7 @@ export class MasterExportService {
   private async registerSheet(
     wb: ReturnType<typeof workbookWriter>, auth: AuthContext, p: PartInfo, regs: number[] | null, regionNames: Map<number, string>,
     view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean } | null, only?: Set<string>,
+    calculated?: ExportCalculatedField[],
   ): Promise<SheetCount> {
     const layout = await this.exportLayout(p);
     let columns: RegisterSheetColumn[] = layout.columns;
@@ -872,6 +904,12 @@ export class MasterExportService {
         if (code === 'region') return { header: 'Region', source: 'region', code, personal: false };
         if (code === 'record_type') return { header: 'Record Type', source: 'record_type', code, personal: false };
         if (code === 'state') return { header: 'State', source: 'state', code, personal: false };
+        if (code.startsWith('calc:')) {
+          // C1-3: a calculated field is an ordinary export column under its display name; an
+          // unknown calc: code falls through to source 'none' and writes NULL (fail safe).
+          const field = calculated?.find((f) => `calc:${f.slug}` === code);
+          return { header: field ? field.name : code, source: 'none', code, personal: false };
+        }
         return layout.columns.find((c) => c.code === code) ?? { header: code, source: 'none', code, personal: false };
       });
     }
@@ -889,8 +927,22 @@ export class MasterExportService {
         if (!only && regs !== null && region !== null && !regs.includes(region)) continue;
         const data = (it.data ?? {}) as Record<string, unknown>;
         const cust = (it.custom ?? {}) as Record<string, unknown>;
+        // C1-3: calculated fields are evaluated per row from the row's own values (register fields,
+        // custom fields under both their plain code and their cf: code, and the fixed columns); a
+        // value that does not fit the formula yields NULL for that cell, never an error.
+        const calcValues = calculated?.length
+          ? evaluateCalculatedFields(calculated, {
+              ...data,
+              ...Object.fromEntries(Object.entries(cust).flatMap(([k, v]) => [[k, v], [`cf:${k}`, v]])),
+              site_code: it.site_code ?? null,
+              region: region === null ? null : (regionNames.get(region) ?? region),
+              record_type: it.record_type ?? null,
+              state: it.state ?? null,
+            })
+          : null;
         sheet.write(n++, columns.map((c) => {
           if (c.personal) return null; // Q469: personal columns are never loaded
+          if (c.code && c.code.startsWith('calc:')) return calcValues?.[c.code] ?? null;
           switch (c.source) {
             case 'row_no': return no;
             case 'site': return it.site_code ?? null;

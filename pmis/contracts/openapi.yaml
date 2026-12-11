@@ -25550,6 +25550,135 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/calculated-fields:
+    get:
+      tags: [reports]
+      operationId: listCalculatedFields
+      summary: The calculated fields of one report, with their definitions (C1-3, migration 10262)
+      description: |
+        The free calculated fields of a report, in position order, with the formula text and the
+        parsed AST — the definition shown on drill-down. A report the caller may not read yields an
+        empty list, never an error.
+      parameters:
+      - {name: report_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The report's calculated fields.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/CalculatedField'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: saveCalculatedField
+      summary: Create or edit a calculated field (C1-3, migration 10262)
+      description: |
+        Saves a calculated field on a report (reports.edit: the report owner, a saved-view manager
+        or a System Admin; reason required; If-Match on row_version for an existing field). The
+        formula is parsed and validated before anything is written: columns must exist on the
+        report, types must fit where known, no cycles, no metric: references (the metrics
+        dictionary is not built yet), at most 20 fields per report. A new version of the field is
+        kept with the report definition.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CalculatedFieldSave'}
+      responses:
+        '200':
+          description: The saved calculated field.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CalculatedField'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/calculated-fields/validate:
+    post:
+      tags: [reports]
+      operationId: validateFormula
+      summary: Validate a formula against a report before saving (C1-3, migration 10262)
+      description: |
+        Checks a formula against a report without saving it: known columns and calculated fields,
+        no cycles, depth and node caps, no metric: references, and the static type check where the
+        column types are known. Returns {valid, errors[]}.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FormulaValidate'}
+      responses:
+        '200':
+          description: The validation result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormulaValidation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/calculated-fields/preview:
+    post:
+      tags: [reports]
+      operationId: previewFormula
+      summary: Preview a formula over sample rows (C1-3, migration 10262)
+      description: |
+        Validates a formula against a report and, when valid, evaluates it over the sample rows the
+        caller supplies (at most 10), with the same rules as the server-side evaluator: a value that
+        does not fit yields null for that cell, never an error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FormulaPreview'}
+      responses:
+        '200':
+          description: The validation result and the preview values.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormulaPreviewResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/calculated-fields/run-columns:
+    get:
+      tags: [reports]
+      operationId: reportRunColumns
+      summary: The columns of a report for running and exporting (C1-3, migration 10262)
+      description: |
+        The report's own columns (hidden ones already stripped for the caller) plus its calculated
+        fields, in order. The export engine resolves the calc: codes from this list, so a calculated
+        field is exported as an ordinary column. A report the caller may not read yields null.
+      parameters:
+      - {name: report_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The report's run columns.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRunColumns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/calculated-fields/{id}/delete:
+    post:
+      tags: [reports]
+      operationId: deleteCalculatedField
+      summary: Delete a calculated field (C1-3, migration 10262)
+      description: Deletes a calculated field (reports.edit on its report; reason required; audited).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReasonBody'}
+      responses:
+        '200':
+          description: The field was deleted.
+          content:
+            application/json:
+              schema: {type: object, required: [id, deleted], properties: {id: {type: string, format: uuid}, deleted: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/state-durations:
     get:
       tags: [insights]
@@ -43583,6 +43712,73 @@ components:
         name: {type: string}
         layouts: {$ref: '#/components/schemas/UserDashboardTemplateLayouts'}
         created_at: {type: string, format: date-time}
+    CalculatedField:
+      type: object
+      required: [id, report_id, name, slug, code, formula, formula_ast, output_type, position, row_version]
+      properties:
+        id: {type: string, format: uuid}
+        report_id: {type: string, format: uuid}
+        name: {type: string, description: 'The display name (1-80 characters).'}
+        slug: {type: string, description: 'The code suffix: letters, digits and underscores, starting with a letter.'}
+        code: {type: string, description: 'The column code: calc:<slug>.'}
+        formula: {type: string, description: 'The formula text, at most 2000 characters.'}
+        formula_ast: {type: object, description: 'The parsed formula: column refs, literals, operators, IF and functions. No SQL.'}
+        output_type: {type: string, enum: [number, text, date, boolean]}
+        format: {type: ['string', 'null'], description: 'Display format: decimal places for numbers.'}
+        position: {type: integer, description: 'The order of the field among the report fields.'}
+        row_version: {type: integer, description: 'Rises on every edit; If-Match for saving.'}
+    CalculatedFieldSave:
+      type: object
+      required: [report_id, name, slug, formula, output_type, reason]
+      properties:
+        id: {type: string, format: uuid, description: 'Omit to create; set to edit.'}
+        report_id: {type: string, format: uuid}
+        name: {type: string, maxLength: 80}
+        slug: {type: string, pattern: '^[a-z][a-z0-9_]{0,60}$'}
+        formula: {type: string, maxLength: 2000}
+        output_type: {type: string, enum: [number, text, date, boolean]}
+        format: {type: string, maxLength: 40}
+        position: {type: integer, minimum: 0}
+        row_version: {type: integer, minimum: 1, description: 'Required to edit: the version the caller read.'}
+        reason: {type: string, minLength: 1}
+        columns: {type: array, items: {type: object, required: [code], properties: {code: {type: string}, type: {type: string, enum: [number, text, date, boolean]}}}, description: 'The columns the editor knows, with their types when known, for the static type check.'}
+    FormulaValidate:
+      type: object
+      required: [report_id, formula]
+      properties:
+        report_id: {type: string, format: uuid}
+        formula: {type: string, maxLength: 2000}
+        self_slug: {type: string, description: 'The field being edited, so a reference to itself is a cycle.'}
+        columns: {type: array, items: {type: object, required: [code], properties: {code: {type: string}, type: {type: string, enum: [number, text, date, boolean]}}}}
+    FormulaValidation:
+      type: object
+      required: [valid, errors]
+      properties:
+        valid: {type: boolean}
+        errors: {type: array, items: {type: string}}
+    FormulaPreview:
+      type: object
+      required: [report_id, formula, rows]
+      properties:
+        report_id: {type: string, format: uuid}
+        formula: {type: string, maxLength: 2000}
+        self_slug: {type: string}
+        columns: {type: array, items: {type: object, required: [code], properties: {code: {type: string}, type: {type: string, enum: [number, text, date, boolean]}}}}
+        rows: {type: array, maxItems: 10, items: {type: object, description: 'One sample row: column code -> value.'}}
+    FormulaPreviewResult:
+      type: object
+      required: [valid, errors, values]
+      properties:
+        valid: {type: boolean}
+        errors: {type: array, items: {type: string}}
+        values: {type: array, items: {}, description: 'One preview value per sample row; null when the formula yields nothing for that row.'}
+    ReportRunColumns:
+      type: object
+      required: [screen_key, columns, calculated_fields]
+      properties:
+        screen_key: {type: ['string', 'null']}
+        columns: {type: array, items: {type: string}}
+        calculated_fields: {type: array, items: {$ref: '#/components/schemas/CalculatedField'}}
     SavedView:
       type: object
       required: [id, screen_key, name, filters, columns, sort, stripped_columns, owner, owner_left, is_owner, shared, can_edit, can_share, is_active, version, imported, created_at, updated_at]
