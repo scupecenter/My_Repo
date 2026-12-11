@@ -57,7 +57,7 @@ function:gmp_open_gates
 function:hda_mark_batches
 function:hgd_mark
 function:hgd_unmark
-function:hlc_c3_close
+function:optical_fiber_c3_close
 function:hw_flag_task
 function:hw_waiver_expire
 function:idem_begin

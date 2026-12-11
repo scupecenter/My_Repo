@@ -17,7 +17,7 @@ describe('BulkLinkDialog (L-A5)', () => {
   it('applies the chosen link field and record to the selection', () => {
     const onApply = vi.fn();
     const links = [{ field: 'po_ref', target_register: 'procurement', same_site: true, enforce: false }];
-    render(<BulkLinkDialog open registerKey="gecol" count={3} siteId="s1" links={links} fields={[]} onClose={() => undefined} onApply={onApply} />);
+    render(<BulkLinkDialog open registerKey="grid_power" count={3} siteId="s1" links={links} fields={[]} onClose={() => undefined} onApply={onApply} />);
     expect(screen.getByTestId('bulk-link-apply')).toBeDisabled();
     fireEvent.change(screen.getByTestId('bulk-link-field'), { target: { value: 'po_ref' } });
     fireEvent.click(screen.getByTestId('pick-po_ref'));
@@ -26,7 +26,7 @@ describe('BulkLinkDialog (L-A5)', () => {
   });
   it('warns when a one-site link is used on records of different sites', () => {
     const links = [{ field: 'po_ref', target_register: 'procurement', same_site: true, enforce: false }];
-    render(<BulkLinkDialog open registerKey="gecol" count={2} siteId={null} links={links} fields={[]} onClose={() => undefined} onApply={() => undefined} />);
+    render(<BulkLinkDialog open registerKey="grid_power" count={2} siteId={null} links={links} fields={[]} onClose={() => undefined} onApply={() => undefined} />);
     fireEvent.change(screen.getByTestId('bulk-link-field'), { target: { value: 'po_ref' } });
     expect(screen.getByTestId('bulk-link-sites')).toBeInTheDocument();
   });

@@ -5,4 +5,4 @@ Migration 4146, mirror `db/sql/4146_p1_outbound_links.sql`. Additive: new fields
 - **G-B22** `permits_hse` gains outbound links: `procurement_record_id` (same-site) and `acquisition_record_id` (same-site).
 - **G-B23** `procurement` gains `contractor_record_id` → contractors (record type `company`).
 - **G-B24** `contractors` gains `procurement_record_id` → procurement.
-- **G-B08** `same_site = true` on the procurement links of `dismantle`, `car_dispatcher`, `gecol`, `contract_boq`, `meetings` — the same update 0409 already applied to warehouse/issues/quality/change_control/financial_advances/invoices. `enforce` stays off everywhere (switched on per the orphan-check rule).
+- **G-B08** `same_site = true` on the procurement links of `dismantle`, `car_dispatcher`, `grid_power`, `contract_boq`, `meetings` — the same update 0409 already applied to warehouse/issues/quality/change_control/financial_advances/invoices. `enforce` stays off everywhere (switched on per the orphan-check rule).

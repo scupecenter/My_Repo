@@ -119,7 +119,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | AUD-RG-ASB-D8-PAC-LINK | Done |  |
 | AUD-RG-CHG-APPROVAL-EFFECTS | Carried by open PR | #2909 open |
 | AUD-RG-GEC-EXACTLY-ONE-ROW | Carried by open PR | #2836 open |
-| AUD-RG-HLC-D52-FIBER-ALERT | Carried by open PR | #2904 open |
+| AUD-RG-OPTICAL-FIBER-D52-FIBER-ALERT | Carried by open PR | #2904 open |
 | AUD-RG-ISS-DQ24-ORDERING | Carried by open PR | #3087 open |
 | AUD-RG-PRC-PR-TO-PO-WD | Carried by open PR | #2907 open |
 | AUD-RG-QI-ITP-READY-BLOCKING | Carried by open PR | #3195 open |
@@ -578,7 +578,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | DS-8 | Done |  |
 | DS-9 | Carried by open PR | #1139 open |
 | DS4-BATCH-20-29 | Carried by open PR | #2266 #2270 #2271 #2272 #2273 #2274 #2275 #2276 #2282 #2283 #2284 #2285 #2286 #2288 #2292 #2313 #2315 #2317 #2318 #2319 #2321 #2322 #2327 #2329 open |
-| DUP-GECOL-PRNO | In progress |  |
+| DUP-GRID-POWER-PRNO | In progress |  |
 | E4-FU | Carried by open PR | #1993 open |
 | EMPTY-STATES | Carried by open PR | #2848 #2710 #1016 open |
 | ENG-1 | Carried by open PR | #1627 #1661 open |
@@ -1116,7 +1116,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | GAP2-16 | Carried by open PR | #3410 open |
 | GAP2-17 | Carried by open PR | #3411 open |
 | GAP2-18 | In progress |  |
-| GECOL-SRC-FIELD | In progress |  |
+| GRID-POWER-SRC-FIELD | In progress |  |
 | GR-1 | Carried by open PR | #978 #1755 open |
 | GR-10 | Done |  |
 | GR-11 | Carried by open PR | #997 open |
@@ -5874,7 +5874,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | PR-DONE-PR-584 | In progress |  |
 | PR-DONE-PRROW-2760 | In progress |  |
 | PR-DONE-SUP-65 | In progress |  |
-| PR-DUP-GECOL-PRNO | In progress |  |
+| PR-DUP-GRID-POWER-PRNO | In progress |  |
 | PR-ENG-17 | In progress | #1538 open |
 | PR-ENG-4 | In progress | #1553 open |
 | PR-FINAL-C5 | In progress | #876 #1108 #1598 #1701 #1767 open |
@@ -6335,7 +6335,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | REC-GRID-CONTRACTOR-LINK | In progress |  |
 | REC-GRID-DEPOSIT | In progress |  |
 | REC-GRID-EVIDENCE-FILE | In progress |  |
-| REC-GRID-GECOL-STATUS | In progress |  |
+| REC-GRID-GRID-POWER-STATUS | In progress |  |
 | REC-GRID-METER-READING-START | In progress |  |
 | REC-GRID-METER-TARIFF | In progress |  |
 | REC-GRID-METER-TYPE | In progress |  |
@@ -6632,7 +6632,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | REV-L3-RESET-TIMING | Closed - carried, awaiting merge |  |
 | REV-L5-CI-ENV | Closed - carried, awaiting merge |  |
 | REV-PL3-OIDC | Closed - carried, awaiting merge |  |
-| REVIEW-GECOL | Done |  |
+| REVIEW-GRID-POWER | Done |  |
 | REVIEW-JSON-DUP | In progress |  |
 | REVIEW-LEFT-1 | In progress |  |
 | REVIEW-LEFT-10 | Duplicate (see canonical row) |  |
