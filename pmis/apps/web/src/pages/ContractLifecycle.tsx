@@ -168,18 +168,18 @@ export function ContractLifecycle() {
           <section className="card space-y-3 p-4">
             <div className="flex flex-wrap gap-2">
               <label className="text-sm">{t('cl.filter_state')}
-                <select className="input ml-1" data-testid="cl-filter-state" value={state} onChange={(e) => setState(e.target.value)}>
+                <select className="input ms-1" data-testid="cl-filter-state" value={state} onChange={(e) => setState(e.target.value)}>
                   <option value="">{t('cl.all')}</option>
                   {CONTRACT_STATES.map((s) => <option key={s} value={s}>{t(`cl.state_${s}`)}</option>)}
                 </select></label>
               <label className="text-sm">{t('cl.filter_search')}
-                <input className="input ml-1" data-testid="cl-filter-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+                <input className="input ms-1" data-testid="cl-filter-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
               <label className="flex items-center gap-1 text-sm">
                 <input type="checkbox" data-testid="cl-filter-expiring" checked={expiring} onChange={(e) => setExpiring(e.target.checked)} />{t('cl.expiring_only')}
               </label>
             </div>
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-mute">
+              <thead><tr className="text-start text-mute">
                 <th>{t('cl.ref')}</th><th>{t('cl.title_en')}</th><th>{t('cl.contractor')}</th><th>{t('cl.site')}</th>
                 <th>{t('cl.value')}</th><th>{t('cl.end_date')}</th><th>{t('cl.days_left')}</th><th>{t('cl.state')}</th>
               </tr></thead>
