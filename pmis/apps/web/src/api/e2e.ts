@@ -4,6 +4,12 @@
 // ever sees public keys, certificates and envelopes: no private key is ever sent, stored or returned here.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
+import type { MessageItem, MessageThread, MessageThreadSummary } from './types';
+
+/** The thread/message DTOs with the E2E fields the generated schema.d.ts does not carry yet (0.15.9905 regen owed). */
+export interface E2eMessageItem extends MessageItem { e2e: boolean; key_version: number | null }
+export interface E2eMessageThread extends Omit<MessageThread, 'original' | 'replies'> { e2e: boolean; original: E2eMessageItem; replies: E2eMessageItem[] }
+export interface E2eMessageThreadSummary extends MessageThreadSummary { e2e: boolean }
 
 export interface E2eSettings { enabled: boolean; default_for_new_threads: boolean; allow_plain_threads: boolean }
 export interface E2eSettingsState extends E2eSettings {
@@ -111,7 +117,7 @@ export const useThreadKeys = (threadId: string | undefined, enabled = true) => u
 
 export function useUpgradeThread() {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, string>({
+  return useMutation<E2eMessageThread, ApiError, string>({
     mutationFn: (id) => api.post(`/messages/threads/${id}/e2e/upgrade`),
     onSettled: (_d, _e, id) => { void qc.invalidateQueries({ queryKey: ['thread', id] }); void qc.invalidateQueries({ queryKey: ['threads'] }); },
   });
@@ -127,7 +133,7 @@ export function useDistributeKeys() {
 
 export function useE2eStartThread() {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { thread_id: string; to_user_id: string; subject: string; ciphertext: string; key_version: number; envelopes: Record<string, E2eEnvelope> }>({
+  return useMutation<E2eMessageThread, ApiError, { thread_id: string; to_user_id: string; subject: string; ciphertext: string; key_version: number; envelopes: Record<string, E2eEnvelope> }>({
     mutationFn: (body) => api.post('/messages/threads/e2e', { body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['threads'] }); void qc.invalidateQueries({ queryKey: ['messages-unread'] }); },
   });
@@ -135,7 +141,7 @@ export function useE2eStartThread() {
 
 export function useE2eReply(threadId: string) {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { ciphertext: string; key_version: number }>({
+  return useMutation<E2eMessageThread, ApiError, { ciphertext: string; key_version: number }>({
     mutationFn: (body) => api.post(`/messages/threads/${threadId}/e2e/replies`, { body }),
     onSuccess: (t) => qc.setQueryData(['thread', threadId], t),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['threads'] }); void qc.invalidateQueries({ queryKey: ['messages-unread'] }); },
