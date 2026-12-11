@@ -499,6 +499,9 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /pmo-demands', 'GET /pmo-demands/:x', 'GET /pmo-funding-scenarios', 'GET /pmo-funding-scenarios/:x', 'GET /settings/pmo-demand',
+      'POST /pmo-demands', 'POST /pmo-demands/:x/decide', 'POST /pmo-demands/:x/score', 'POST /pmo-demands/:x/withdraw', 'POST /pmo-funding-scenarios',
+      'PUT /settings/pmo-demand',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

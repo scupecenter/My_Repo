@@ -4158,6 +4158,7 @@
     "p_module_no_grants": "Module without permissions: {{x}}",
     "p_weekly_summary": "Weekly summary, week of {{x}}",
     "p_daily_digest": "Daily digest for {{x}}",
+    "p_demand_assignment": "Demand {{x}}",
     "p_waits_approval": "{{x}} waits for your approval",
     "p_returned_note": "{{x}} was returned with a note",
     "p_nobody_level": "{{x}}: nobody can act on the {{y}} level.",

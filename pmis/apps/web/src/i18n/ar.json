@@ -4174,6 +4174,7 @@
     "p_module_no_grants": "وحدة بلا صلاحيات: {{x}}",
     "p_weekly_summary": "الملخص الأسبوعي، أسبوع {{x}}",
     "p_daily_digest": "الملخص اليومي ليوم {{x}}",
+    "p_demand_assignment": "طلب {{x}}",
     "p_waits_approval": "{{x}} بانتظار اعتمادك",
     "p_returned_note": "أُعيد {{x}} مع ملاحظة",
     "p_nobody_level": "{{x}}: لا أحد يستطيع التصرف في مستوى {{y}}.",
