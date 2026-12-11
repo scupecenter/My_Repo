@@ -73,7 +73,7 @@ ALTER TABLE mi_apply_jobs
   ADD COLUMN create_total    integer CHECK (create_total IS NULL OR create_total >= 0),
   ADD COLUMN create_done     integer NOT NULL DEFAULT 0 CHECK (create_done >= 0),
   ADD CONSTRAINT mi_apply_jobs_create_batch_check CHECK (create_batch_id IS NULL OR create_sites);
-COMMENT ON COLUMN mi_apply_jobs.create_sites IS '0155: the apply creates the sites of the file that are not in GSDN Workspace first (staged, then created in chunks by mi_apply_step)';
+COMMENT ON COLUMN mi_apply_jobs.create_sites IS '0155: the apply creates the sites of the file that are not in Sham Workspace first (staged, then created in chunks by mi_apply_step)';
 COMMENT ON COLUMN mi_apply_jobs.create_batch_id IS '0155: the New sites batch staged from the Master by the first step (import_batches.master_run_id = run_id)';
 
 DO $$
@@ -223,7 +223,7 @@ BEGIN
   PERFORM public.log_audit_write('import_batch_create', 'import_batch', bid::text, NULL,
     jsonb_build_object('template_id', d.template_id, 'template_version', v.version, 'file_name', left(r.file_name, 200), 'file_sha256', r.file_sha256, 'rows', n_rows,
       'errors', n_err, 'create', n_rows - n_err, 'source', 'master_import', 'master_run_id', p_run,
-      'rule', 'the sites of the Master that are not in GSDN Workspace, created by the apply of the run (option create_sites)'), NULL);
+      'rule', 'the sites of the Master that are not in Sham Workspace, created by the apply of the run (option create_sites)'), NULL);
   RETURN bid;
 END $$;
 

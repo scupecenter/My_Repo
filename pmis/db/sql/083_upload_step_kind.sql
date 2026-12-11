@@ -100,7 +100,7 @@ BEGIN
     UPDATE public.import_uploads SET batches = CASE WHEN r IS NULL THEN batches ELSE batches || jsonb_build_array(r) END, pos = pos + 1, row_pos = 0, partial = NULL, ctx = NULL,
       unit_rows_done = unit_rows_done + n, chunks = chunks + 1, heartbeat_at = clock_timestamp() WHERE id = p_upload;
     IF bid IS NULL AND unit ->> 'kind' = 'single' THEN
-      PERFORM public.imp_upload_close(p_upload, 'failed', 'empty', NULL, 'No cell of the file can be entered: the values are in columns GSDN Workspace does not read.');
+      PERFORM public.imp_upload_close(p_upload, 'failed', 'empty', NULL, 'No cell of the file can be entered: the values are in columns Sham Workspace does not read.');
     ELSIF u.pos + 1 >= u.units_total THEN
       PERFORM public.imp_upload_close(p_upload, 'done', NULL, NULL, NULL);
     END IF;

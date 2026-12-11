@@ -613,7 +613,7 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
   ('contractors', 'contract_status',      'Contract Status',                   'حالة العقد',                    'list', false, false, false, '["Active", "Suspended", "Terminated", "Expired"]'::jsonb, false, 'Contract', 47),
   ('contractors', 'more_specializations', 'Other Specializations',             'تخصصات أخرى',                   'text', false, false, false, NULL, false, 'Teams', 105),
   ('contractors', 'safety_cert_expiry',   'Safety Certificate Expiry',         'انتهاء شهادة السلامة',          'date', false, false, false, NULL, false, 'Teams', 115),
-  ('contractors', 'team_lead_user',       'Team Owner / Lead (Aljeel)',        'مسؤول الفريق (الجيل)',          'user', false, false, false, NULL, false, 'Teams', 120)
+  ('contractors', 'team_lead_user',       'Team Owner / Lead (Sham)',        'مسؤول الفريق (شام)',          'user', false, false, false, NULL, false, 'Teams', 120)
 ON CONFLICT (register_key, code) DO NOTHING;
 
 -- The main specialization becomes a pick list of the catalogue labels, while it is still a free list (a later field type keeps its own values).

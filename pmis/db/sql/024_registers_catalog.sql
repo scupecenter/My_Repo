@@ -66,7 +66,7 @@ INSERT INTO register_fields (register_key, code, label_en, field_type, required,
 
   -- 3.12 Issue Log (several per site). The owner is a user or the record's external party (Q70).
   ('issues', 'pending_issue',          'Pending Issue',        'text', true,  false, false, NULL, true,  'Issue', 10),
-  ('issues', 'owner_user',             'Issue Owner (Aljeel)', 'user', false, false, false, NULL, true,  'Ownership and dates', 20),
+  ('issues', 'owner_user',             'Issue Owner (Sham)', 'user', false, false, false, NULL, true,  'Ownership and dates', 20),
   ('issues', 'raised_date',            'Issue Raised Date',    'date', true,  true,  false, NULL, true,  'Ownership and dates', 30),
   ('issues', 'issue_status',           'Issue Status',         'list', true,  false, false, NULL, true,  'Ownership and dates', 40),
   ('issues', 'blocked_gate_or_task',   'Blocked Gate / Task',  'text', false, false, false, NULL, false, 'Issue', 50),
@@ -261,7 +261,7 @@ BEGIN
     IF d ? 'raised_date' AND d ? 'closed_date' AND (d ->> 'closed_date')::date < (d ->> 'raised_date')::date THEN errs := errs || public.reg_err_item('/data/closed_date', 'before_raised', 'The closing date is before the raised date.'); END IF;
 
   ELSIF r.register_key = 'issues' THEN
-    IF NOT (d ? 'owner_user') AND r.external_party_id IS NULL THEN errs := errs || public.reg_err_item('/data/owner_user', 'required', 'The issue needs an owner: an Aljeel person or an external party (Q70).'); END IF;
+    IF NOT (d ? 'owner_user') AND r.external_party_id IS NULL THEN errs := errs || public.reg_err_item('/data/owner_user', 'required', 'The issue needs an owner: a Sham person or an external party (Q70).'); END IF;
     IF d ? 'raised_date' AND d ? 'resolution_date' AND (d ->> 'resolution_date')::date < (d ->> 'raised_date')::date THEN errs := errs || public.reg_err_item('/data/resolution_date', 'before_raised', 'The resolution date is before the raised date.'); END IF;
 
   ELSIF r.register_key = 'risks' THEN

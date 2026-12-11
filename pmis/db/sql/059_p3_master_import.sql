@@ -334,7 +334,7 @@ BEGIN
           IF jsonb_array_length(e) = 0 AND ti.state = 'open' AND (NOT draft OR p ? 'actual_start' OR p ? 'actual_date')
              AND public.imp_start_date(tc, p, ti) IS NULL THEN
             e := e || jsonb_build_array(public.imp_task_note(p_cols, tc, 'actual_start', 'actual_start_required',
-              'The task is pending: type its Actual Start. GSDN Workspace never uses today as the start of an earlier piece of work (Q209).'));
+              'The task is pending: type its Actual Start. Sham Workspace never uses today as the start of an earlier piece of work (Q209).'));
           END IF;
         END IF;
 
@@ -726,7 +726,7 @@ BEGIN
       IF t.state = 'open' AND (NOT draft OR flds ? 'actual_start' OR flds ? 'actual_date') THEN
         start_d := public.imp_start_date(r.task_code, flds, t);
         IF start_d IS NULL THEN
-          RAISE EXCEPTION 'wf:actual_start_required:{"detail": "The task is pending: type its Actual Start. GSDN Workspace never uses today as the start of an earlier piece of work (Q209)."}';
+          RAISE EXCEPTION 'wf:actual_start_required:{"detail": "The task is pending: type its Actual Start. Sham Workspace never uses today as the start of an earlier piece of work (Q209)."}';
         END IF;
         PERFORM public.wf_start(t.id, NULL, start_d);
       END IF;

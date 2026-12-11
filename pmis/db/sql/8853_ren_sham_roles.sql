@@ -51,7 +51,7 @@
 --
 -- What this migration does NOT do:
 --   - the schema/table/column name changes (pmis_admin, pmis_context_keys,
---     pmis_value, mi_pmis_row) and gsdn.migration_level: a later
+--     pmis_value, mi_pmis_row) and the migration-level setting key: a later
 --     migration.
 --   - the installer change that resolves the tracking schema dynamically
 --     (sham_admin if it exists, else pmis_admin): a separate installer

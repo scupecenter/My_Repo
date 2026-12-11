@@ -901,7 +901,7 @@ BEGIN
           ELSIF jsonb_array_length(e) = 0 AND ti.state IN ('open', 'locked') AND (NOT (draft OR save_only) OR p ? 'actual_start' OR p ? 'actual_date')
              AND public.imp_start_date(tc, p, ti) IS NULL THEN
             e := e || jsonb_build_array(public.imp_task_note(p_cols, tc, 'actual_start', 'actual_start_required',
-              'The task is pending: type its Actual Start. GSDN Workspace never uses today as the start of an earlier piece of work (Q209).'));
+              'The task is pending: type its Actual Start. Sham Workspace never uses today as the start of an earlier piece of work (Q209).'));
           END IF;
         END IF;
 

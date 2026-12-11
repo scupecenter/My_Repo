@@ -399,8 +399,8 @@ BEGIN
     BEGIN
       IF public.mail_address_ok(adm_email) AND public.mail_enqueue_internal('identity.assignment_request', adm_email, adm,
            left('[PMIS] Assignment requested: ' || regexp_replace(u.display_name, '[\r\n]+', ' ', 'g'), 200),
-           who || ' asks for an assignment in GSDN Workspace (status: ' || replace(u.status::text, '_', ' ') || ').' || coalesce(E'\n\nMessage:\n' || msg, '')
-             || E'\n\nOpen: {{app_url}}/admin/users/' || uid::text || E'\n\nGSDN Workspace.',
+           who || ' asks for an assignment in Sham Workspace (status: ' || replace(u.status::text, '_', ' ') || ').' || coalesce(E'\n\nMessage:\n' || msg, '')
+             || E'\n\nOpen: {{app_url}}/admin/users/' || uid::text || E'\n\nSham Workspace.',
            'notification:' || nid::text, false, jsonb_build_object('request_id', rid, 'notification_id', nid)) IS NOT NULL THEN
         mailed := mailed + 1;
       END IF;

@@ -3,7 +3,7 @@
 -- Mirror: db/sql/050_templates_streams_master.sql (kept identical).
 --
 -- What it builds
---   1. Data, not code. `master_columns` is the Master sheet (187 columns, from GSDN_Site_Master.xlsx) with the owner of each column; `template_task_fields`
+--   1. Data, not code. `master_columns` is the Master sheet (187 columns, from Sham_Site_Master.xlsx) with the owner of each column; `template_task_fields`
 --      says which task field (a date, a value, a register-owned field) a Master column or a stream column carries; `template_task_rules` excludes or
 --      locks a task; `template_parts` names the sheets of TPL-MASTER. They are configuration, never code: a change (a migration today, an admin screen later,
 --      open question Q207) issues the next template version.
@@ -35,7 +35,7 @@ CREATE TABLE master_columns (
   owner       TEXT    NOT NULL CHECK (owner IN ('row', 'key', 'identity', 'baseline', 'scope', 'calc', 'task', 'dismantle', 'issues')),
   is_active   BOOLEAN NOT NULL DEFAULT true
 );
-COMMENT ON TABLE master_columns IS 'The columns of the Master sheet in Master order (GSDN_Site_Master.xlsx, sheet Master, 187 columns). owner = who writes the column: key (Site ID), identity (RF & Design), baseline, scope (site scope flags), calc (formula), task (a task field when template_task_fields maps it), dismantle (Dismantle register), issues (Issue Log).';
+COMMENT ON TABLE master_columns IS 'The columns of the Master sheet in Master order (Sham_Site_Master.xlsx, sheet Master, 187 columns). owner = who writes the column: key (Site ID), identity (RF & Design), baseline, scope (site scope flags), calc (formula), task (a task field when template_task_fields maps it), dismantle (Dismantle register), issues (Issue Log).';
 
 CREATE TABLE template_task_fields (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
