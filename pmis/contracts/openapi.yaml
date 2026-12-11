@@ -189,6 +189,10 @@ info:
     - 0.15.320 (2026-11-27): list values export, download-edit-upload (owner decisions D54 and D55, 2026-11-27; no migration). Additive. (1) `GET /templates/TPL-LISTVALUES/download` takes `list=<catalogue code>`: the same template filled with the current active values of that list (code, labels, aliases, colour, parent value, sort order); without it the file stays empty as before. Same rights (System Admin or a delegate of `fields` edit, `download_documents` on `templates`), audited with the list code. (2) `POST /list-catalogues/{catalogue_code}/values/import` now updates a value whose code already exists (the code never changes; an empty cell leaves the value as it is; a row equal to the stored value is `unchanged`) and creates a new code, as before. The answer adds `created`, `updated` and `unchanged` next to `imported` (created plus updated). A code twice in the file is a 422 for that row. Every row applies or none does, as before. Values are never deleted or reactivated by a file.
     - 0.15.246 (2026-11-27): a soft "… is editing this record" notice (owner request 2026-11-27, item 17 of the 2026-11-27 batch; migration 0345; CHANGELOG RecordEditPresence). Additive and advisory only: nothing is locked. `POST /presence/editing` (`{kind, entity_id}`) is the editor's heartbeat (30 s; a row is stale after 2 minutes), `POST /presence/editing/stop` removes it at once, and `GET /presence/editing` (`kind`, `entity_id`) lists the other current editors of the entity (id, display name, since). Covers register records (kind `record`) and workflow tasks (kind `task`). No grant, role, permission, visibility or audit change.
     - 0.15.331 (2026-11-27): register rules in Settings and the order's PR / PO on an invoice (migration 0430, mirror `db/sql/429_invoice_rules.sql`; decisions L1 and L2 of the relations review, on top of D58 / 0407). Additive. (1) `GET /settings/register-rules` (`listRegisterRules`) and `PUT /settings/register-rules/{register_key}` (`setRegisterRules`): the editable rules of a register (invoices: `currency`, `order_required`, `supplier_required`), System Admin or a `fields.edit` delegate, reason required, audited. (2) An invoice reads `order_pr_no` and `order_po_wo_no` from its Procurement order (derived, never typed). (3) Errors `order_required`, `supplier_required`, `unknown_rule`. The order and supplier links themselves are 0407's (`supplier_party_id`, `invoices/order-options`, `invoices/supplier-options`).
+    - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
+    - 0.15.5101 (FR-1 follow-up, migration 5101, mirror `db/sql/5101_entity_kinds_rls.sql`): row security on the `entity_kinds` catalogue of 0.15.921 — every signed-in caller reads it, only the seeding session writes it (ENABLE + FORCE RLS). No grant, role or permission change.
+    - 0.15.5111 (FR-1 follow-up, migration 5111, mirror `db/sql/5111_entity_kinds_definer_write.sql`): `admin_save_entity_kind` runs as pmis_definer with its own write policy (the FORCE RLS of 0.15.5101 refused the definer, 403 where an unknown kind must answer 404).
+    - 0.15.8036 (migration 8036, mirror `db/sql/8036_dash_build_cal_inline.sql`): `dash_build_cal()` builds the working-day calendar of the call inline instead of re-reading the weekend days and probing the holidays per day. No contract-visible change beyond the label.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -17277,6 +17281,54 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /entity-kinds:
+    get:
+      tags: [settings]
+      operationId: listEntityKinds
+      summary: The kinds of record that other records point at (0.15.921)
+      description: |
+        0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+      responses:
+        '200':
+          description: The kinds, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntityKindList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/entity-kinds/{kind}:
+    patch:
+      tags: [settings]
+      operationId: patchEntityKind
+      summary: Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
+      description: |
+        0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+      x-db-path: admin_save_entity_kind
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/EntityKindPatch'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntityKind'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /entities/{kind}/{id}/related:
     get:
       tags: [registers]
@@ -40809,6 +40861,32 @@ components:
       additionalProperties: false
       properties:
         weekday: { type: integer, minimum: 0, maximum: 6, description: 'The weekday of the weekly snapshot: 0 = Sunday ... 6 = Saturday.' }
+    EntityKind:
+      type: object
+      required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
+      properties:
+        kind: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        module_key: {type: string}
+        has_related: {type: boolean}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+        href_template: {type: [string, 'null']}
+    EntityKindList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EntityKind'}}
+    EntityKindPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
     CustomWidget:
       type: object
       required: [code, name_en, register_key, measure]
