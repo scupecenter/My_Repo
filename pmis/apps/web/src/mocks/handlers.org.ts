@@ -48,6 +48,19 @@ const thread = (id: string, me: string) => mine(me).find((t) => t.id === id);
 const lenOk = (s: unknown, max: number): s is string => typeof s === 'string' && s.trim().length >= 1 && s.length <= max;
 const canStart = (me: string, to: string) => isAdmin() || O().managers[me] === to || O().managers[to] === me;
 
+// ---- 9631: Connect E2E encryption (0.15.9905). In-memory key directory; the mock never holds a private key.
+const e2eFp = (s: string) => { let a = 0, b = 0; for (const c of s) { a = (a * 31 + c.charCodeAt(0)) >>> 0; b = (b * 17 + c.charCodeAt(0)) >>> 0; } return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); };
+let e2eIdentity: { identity_public_key: string; identity_fingerprint: string; has_recovery_backup: boolean; created_at: string } | null = null;
+let e2eDevices: { id: string; fingerprint: string; state: 'pending' | 'active' | 'revoked'; created_at: string; approved_at: string | null; revoked_at: string | null }[] = [];
+const e2eThreads = new Map<string, { version: number; envelopes: Record<string, unknown>; created_at: string }[]>();
+const e2eMsgs = new Map<string, { e2e: boolean; key_version: number | null }>();
+const e2eThreadBody = (t: MockThreadRow, me: string) => {
+  const base = threadBody(t, me);
+  if (!e2eThreads.has(t.id)) return { ...base, e2e: false };
+  const dec = (m: { id: string; body: string }) => { const em = e2eMsgs.get(m.id); return { ...m, e2e: em?.e2e ?? false, key_version: em?.key_version ?? null }; };
+  return { ...base, e2e: true, original: dec(base.original), replies: base.replies.map(dec) };
+};
+
 // ------------------------------------------------------------------ announcements
 function resolve(a: AnnouncementAudience, sender: string): string[] {
   const out = new Set<string>();
@@ -153,7 +166,10 @@ export const orgHandlers = [
   http.get(`${B}/messages/threads`, ({ request }) => {
     const g = guard(); if (g) return g;
     const me = meId(), u = new URL(request.url).searchParams;
-    const all = mine(me).sort((a, b) => lastOf(b).created_at.localeCompare(lastOf(a).created_at)).map((t) => summary(t, me));
+    const all = mine(me).sort((a, b) => lastOf(b).created_at.localeCompare(lastOf(a).created_at)).map((t) => {
+      const s = summary(t, me);
+      return e2eThreads.has(t.id) ? { ...s, e2e: true, last_message_preview: '' } : { ...s, e2e: false };
+    });
     const items = all.filter((t) => u.get('unread') !== 'true' || t.unread).slice(0, Number(u.get('limit') ?? 50));
     return HttpResponse.json({ items, page: { limit: Number(u.get('limit') ?? 50), next_cursor: null, total: items.length }, unread_total: all.filter((t) => t.unread).length });
   }),
@@ -175,12 +191,13 @@ export const orgHandlers = [
   http.get(`${B}/messages/threads/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
-    return t ? HttpResponse.json(threadBody(t, me)) : problem(404, 'not_found', 'Thread not found');
+    return t ? HttpResponse.json(e2eThreadBody(t, me)) : problem(404, 'not_found', 'Thread not found');
   }),
   http.post(`${B}/messages/threads/:id/replies`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
+    if (e2eThreads.has(t.id)) return problem(403, 'action_forbidden', 'This thread is encrypted: send through the encrypted reply');
     const b = (await request.json()) as { body?: string };
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     const at = now();
@@ -193,6 +210,118 @@ export const orgHandlers = [
     if (!t) return problem(404, 'not_found', 'Thread not found');
     t.read[me] = now(); save();
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---- 9631: Connect E2E encryption (0.15.9905). The key directory and the encrypted message doors.
+  http.get(`${B}/messages/e2e/identity`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(e2eIdentity ?? { has_identity: false, identity_public_key: null, identity_fingerprint: null, has_recovery_backup: false, created_at: null });
+  }),
+  http.post(`${B}/messages/e2e/identity`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { identity_public_key?: string };
+    if (!b.identity_public_key || b.identity_public_key.length < 40) return bad('/identity_public_key', 'required');
+    if (e2eIdentity && e2eIdentity.identity_public_key !== b.identity_public_key) return problem(422, 'validation_failed', 'The identity key is already set');
+    if (!e2eIdentity) e2eIdentity = { identity_public_key: b.identity_public_key, identity_fingerprint: e2eFp(b.identity_public_key), has_recovery_backup: false, created_at: now() };
+    return HttpResponse.json(e2eIdentity, { status: 201 });
+  }),
+  http.post(`${B}/messages/e2e/identity/backup`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { recovery_backup?: string };
+    if (!e2eIdentity || !b.recovery_backup) return problem(422, 'validation_failed', 'No identity to back up');
+    e2eIdentity = { ...e2eIdentity, has_recovery_backup: true };
+    return HttpResponse.json({ saved: true });
+  }),
+  http.get(`${B}/messages/e2e/devices`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(e2eDevices);
+  }),
+  http.post(`${B}/messages/e2e/devices`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { device_public_key?: string; device_signing_public_key?: string; certificate?: string };
+    if (!b.device_public_key || !b.device_signing_public_key || !b.certificate) return bad('/device_public_key', 'required');
+    const first = e2eDevices.length === 0;
+    const d = { id: crypto.randomUUID(), fingerprint: e2eFp(b.device_public_key), state: (first ? 'active' : 'pending') as 'active' | 'pending', created_at: now(), approved_at: first ? now() : null, revoked_at: null };
+    e2eDevices.push(d);
+    return HttpResponse.json({ id: d.id }, { status: 201 });
+  }),
+  http.post(`${B}/messages/e2e/devices/:id/approve`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const d = e2eDevices.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'Device not found');
+    if (d.state === 'revoked') return problem(422, 'validation_failed', 'A revoked device cannot be approved');
+    d.state = 'active'; d.approved_at = now();
+    return HttpResponse.json({ approved: true });
+  }),
+  http.post(`${B}/messages/e2e/devices/:id/revoke`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const d = e2eDevices.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'Device not found');
+    d.state = 'revoked'; d.revoked_at = now();
+    return HttpResponse.json({ revoked: true });
+  }),
+  http.get(`${B}/messages/e2e/directory`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const ids = (new URL(request.url).searchParams.get('user_ids') ?? '').split(',').filter(Boolean);
+    const me = meId();
+    // The mock carries state only: the directory answers for the signed-in user, with empty key material.
+    const users = ids.filter((id) => id === me && e2eIdentity).map((id) => ({
+      user_id: id, identity_public_key: e2eIdentity!.identity_public_key, identity_fingerprint: e2eIdentity!.identity_fingerprint,
+      devices: e2eDevices.map((d) => ({ id: d.id, device_public_key: '', device_signing_public_key: '', certificate: '', state: d.state, created_at: d.created_at })),
+    }));
+    return HttpResponse.json({ users });
+  }),
+  http.post(`${B}/messages/threads/e2e`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const b = (await request.json()) as { thread_id?: string; to_user_id?: string; subject?: string; ciphertext?: string; key_version?: number; envelopes?: Record<string, unknown> };
+    if (!lenOk(b.subject, 200) || !b.ciphertext || !b.to_user_id || b.to_user_id === me || !isActive(b.to_user_id)) return bad('/ciphertext', 'required');
+    if (!canStart(me, b.to_user_id)) return problem(403, 'action_forbidden', 'You may write to your manager and your reports only');
+    const at = now(), t: MockThreadRow = {
+      id: b.thread_id ?? crypto.randomUUID(), subject: b.subject.trim(), a: me, b: b.to_user_id, started_by: me,
+      original: { id: crypto.randomUUID(), author: me, body: b.ciphertext, created_at: at }, replies: [], read: { [me]: at, [b.to_user_id]: null },
+    };
+    O().threads.push(t); save();
+    e2eThreads.set(t.id, [{ version: 1, envelopes: b.envelopes ?? {}, created_at: at }]);
+    e2eMsgs.set(t.original.id, { e2e: true, key_version: 1 });
+    return HttpResponse.json(e2eThreadBody(t, me), { status: 201 });
+  }),
+  http.post(`${B}/messages/threads/:id/e2e/upgrade`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    if (!e2eThreads.has(t.id)) e2eThreads.set(t.id, []);
+    return HttpResponse.json(e2eThreadBody(t, me));
+  }),
+  http.get(`${B}/messages/threads/:id/e2e/keys`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    return HttpResponse.json({ versions: e2eThreads.get(t.id) ?? [] });
+  }),
+  http.post(`${B}/messages/threads/:id/e2e/keys`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    const b = (await request.json()) as { version?: number; envelopes?: Record<string, unknown> };
+    const versions = e2eThreads.get(t.id) ?? [];
+    if (!b.version || versions.some((v) => v.version === b.version)) return problem(422, 'validation_failed', 'The key version is wrong');
+    versions.push({ version: b.version, envelopes: b.envelopes ?? {}, created_at: now() });
+    e2eThreads.set(t.id, versions);
+    return HttpResponse.json({ version: b.version });
+  }),
+  http.post(`${B}/messages/threads/:id/e2e/replies`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    if (!e2eThreads.has(t.id)) return problem(422, 'validation_failed', 'This thread is not encrypted');
+    const b = (await request.json()) as { ciphertext?: string; key_version?: number };
+    if (!b.ciphertext || !b.key_version) return bad('/ciphertext', 'required');
+    const at = now();
+    const m = { id: crypto.randomUUID(), author: me, body: b.ciphertext, created_at: at };
+    t.replies.push(m); t.read[me] = at; save();
+    e2eMsgs.set(m.id, { e2e: true, key_version: b.key_version });
+    return HttpResponse.json(e2eThreadBody(t, me), { status: 201 });
   }),
 
   // ---- announcements
