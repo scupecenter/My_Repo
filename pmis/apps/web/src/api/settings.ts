@@ -323,7 +323,7 @@ export const useSetTrainingMode = () => {
 export const usePasskeySetting = () => useQuery({ queryKey: ['passkey-setting'], queryFn: () => api.get<PasskeySetting>('/settings/passkeys') });
 export const useSetPasskeys = () => {
   const qc = useQueryClient();
-  return useMutation<PasskeySetting, ApiError, { version: number; enabled: boolean; reason: string }>({
+  return useMutation<PasskeySetting, ApiError, { version: number; enabled: boolean; base_url?: string | null; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/passkeys', { version, body }), onSettled: () => refresh(qc, 'passkey-setting', 'my-passkeys'),
   });
 };
