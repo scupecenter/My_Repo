@@ -330,6 +330,11 @@ async function setupInner(): Promise<() => Promise<void>> {
   const ssaDb = await buildDatabase(adminUrl, ssa, appPassword);
   process.env.TEST_DATABASE_URL_SSA = ssaDb.appUrl;
   process.env.TEST_SUPER_URL_SSA = ssaDb.superUrl;
+  // The storage-driver database (migration 9637): the suite files driver change requests and marks them applied, which no other suite may meet.
+  const sdr = `${dbName}_sdr`;
+  const sdrDb = await buildDatabase(adminUrl, sdr, appPassword);
+  process.env.TEST_DATABASE_URL_SDR = sdrDb.appUrl;
+  process.env.TEST_SUPER_URL_SDR = sdrDb.superUrl;
   // The data reset database (migration 0146): the suite resets the project data of its database (sites, tasks, registers, documents) and ends every session
   // in it, so no other suite may share it.
   const drst = `${dbName}_drst`;
@@ -405,6 +410,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${tplst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${scols} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ssa} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${sdr} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${slaDb_} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${pstd} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
@@ -426,3 +432,4 @@ export default async function setup(): Promise<() => Promise<void>> {
     throw e;
   }
 }
+
