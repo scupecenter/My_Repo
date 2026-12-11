@@ -1553,7 +1553,17 @@
     "dash_tabs": "Dashboard tabs holders of this role can open",
     "dash_tabs_none": "Choose at least one tab.",
     "hide_msg": "Hide Messages and Inbox from the menu",
-    "dash_hint": "Default: all tabs, nothing hidden. A user with several roles gets the tabs of all of them. This does not change any permission."
+    "dash_hint": "Default: all tabs, nothing hidden. A user with several roles gets the tabs of all of them. This does not change any permission.",
+    "responsibilities": "Responsibilities",
+    "responsibilities_title": "Responsibilities of {{name}}",
+    "responsibilities_none": "This role has no default profile, so it carries no responsibilities yet.",
+    "responsibilities_profile": "Default profile",
+    "responsibilities_module": "Module",
+    "responsibilities_actions": "Actions",
+    "responsibilities_screens": "Screens",
+    "responsibilities_rights": "Rights",
+    "responsibilities_owner": "Owner role",
+    "responsibilities_close": "Close"
   },
   "groups": {
     "title": "Groups",
@@ -2003,7 +2013,14 @@
     "text_title": "Notice title (admins)",
     "text_body": "Notice text (admins)",
     "text_granted": "Notice to the requester: granted",
-    "text_declined": "Notice to the requester: declined"
+    "text_declined": "Notice to the requester: declined",
+    "one_click_title": "One-click grant",
+    "one_click_note": "When on, an admin grants View on the requested module to a profile in one click, and the request is marked granted. Off by default; changing it needs a reason and is audited.",
+    "one_click_edit": "Change",
+    "one_click_enabled": "Allow one-click grant",
+    "one_click_notify": "Tell the requester when granted",
+    "one_click_on": "One-click grant is on.",
+    "one_click_off": "One-click grant is off."
   },
   "teamCal": {
     "toggle": "Show the team's planned tasks",
