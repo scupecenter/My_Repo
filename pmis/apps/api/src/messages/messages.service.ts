@@ -17,10 +17,11 @@ const startSchema = z.object({
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
 
 export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean }
-export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date }
+export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date; e2e: boolean; key_version: number | null }
 export interface MessageThreadDto {
   id: string;
   subject: string;
+  e2e: boolean; // Connect E2E encryption (9631): body carries ciphertext when true
   participants: UserRef[];
   original: MessageItemDto;
   replies: MessageItemDto[];
@@ -29,6 +30,7 @@ export interface MessageThreadDto {
 export interface MessageThreadSummaryDto {
   id: string;
   subject: string;
+  e2e: boolean; // Connect E2E encryption (9631): the preview is empty, the content stays on the devices
   other: UserRef;
   started_by_me: boolean;
   last_message_at: Date;
@@ -52,6 +54,7 @@ interface SummaryRow {
   other_name: string;
   other_emp: string | null;
   last_body: string;
+  e2e: boolean;
   author_id: string;
   author_name: string;
   author_emp: string | null;
@@ -88,7 +91,7 @@ export class MessagesService {
       ? Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
-      SELECT t.id::text AS id, t.subject, (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
+      SELECT t.id::text AS id, t.subject, t.e2e, (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
              ${Prisma.raw(TS_TEXT('t.last_message_at'))} AS cursor_ts,
              (SELECT count(*) FROM messages m WHERE m.thread_id = t.id AND NOT m.is_original) AS reply_count,
              ${unreadSql} AS unread,
@@ -111,7 +114,9 @@ export class MessagesService {
       other: ref(r.other_id, r.other_name, r.other_emp),
       started_by_me: r.started_by_me,
       last_message_at: r.last_message_at,
-      last_message_preview: r.last_body.length > 140 ? r.last_body.slice(0, 139) + '…' : r.last_body,
+      // An encrypted thread never leaks ciphertext into a preview: the content stays on the devices.
+      last_message_preview: r.e2e ? '' : (r.last_body.length > 140 ? r.last_body.slice(0, 139) + '…' : r.last_body),
+      e2e: r.e2e,
       last_author: ref(r.author_id, r.author_name, r.author_emp),
       reply_count: Number(r.reply_count),
       unread: r.unread,
@@ -127,24 +132,25 @@ export class MessagesService {
   /** The thread as the caller may see it (row-level security): null for a stranger or an unknown id. */
   async thread(auth: AuthContext, id: string): Promise<MessageThreadDto | null> {
     if (!uuidSchema.safeParse(id).success) return null;
-    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; last_read_at: Date | null }[]>`
-      SELECT t.id::text AS id, t.subject, p.last_read_at FROM message_threads t
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; e2e: boolean; last_read_at: Date | null }[]>`
+      SELECT t.id::text AS id, t.subject, t.e2e, p.last_read_at FROM message_threads t
       JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${auth.user.id}::uuid WHERE t.id = ${id}::uuid`;
     const head = t[0];
     if (!head) return null;
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM message_participants p JOIN users u ON u.id = p.user_id
       WHERE p.thread_id = ${id}::uuid ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
-    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; aid: string; aname: string; aemp: string | null }[]>`
-      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
+    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; e2e: boolean; key_version: number | null; aid: string; aname: string; aemp: string | null }[]>`
+      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.e2e, m.key_version, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
       FROM messages m JOIN users u ON u.id = m.author_id WHERE m.thread_id = ${id}::uuid
       ORDER BY m.is_original DESC, m.created_at DESC, m.id DESC`;
-    const item = (m: (typeof msgs)[number]): MessageItemDto => ({ id: m.id, author: ref(m.aid, m.aname, m.aemp), body: m.body, created_at: m.created_at });
+    const item = (m: (typeof msgs)[number]): MessageItemDto => ({ id: m.id, author: ref(m.aid, m.aname, m.aemp), body: m.body, created_at: m.created_at, e2e: m.e2e, key_version: m.key_version });
     const original = msgs.find((m) => m.is_original);
     if (!original) return null;
     return {
       id: head.id,
       subject: head.subject,
+      e2e: head.e2e,
       participants: people.map((p) => ref(p.id, p.display_name, p.emp)),
       original: item(original),
       replies: msgs.filter((m) => !m.is_original).map(item),
