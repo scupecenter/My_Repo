@@ -1,5 +1,6 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
+import { MoreRowsNote } from '@/components/MoreRowsNote';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -12,6 +13,7 @@ import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
 import { useRegions } from '@/api/sites';
 import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
+import { useListCatalogues } from '@/api/lists';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
@@ -20,6 +22,7 @@ import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { RequiredMark } from '@/components/RequiredMark';
 import { InlinePanel } from '@/components/InlinePanel';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
@@ -116,7 +119,7 @@ function Items() {
     });
   };
   const Fld = ({ k, label, dir, disabled }: { k: 'code' | 'name_en' | 'name_ar' | 'uom' | 'category'; label: string; dir?: string; disabled?: boolean }) => (
-    <label className="block text-sm font-semibold">{label}
+    <label className="block text-sm font-semibold">{label}{(k === 'code' || k === 'name_en' || k === 'uom') && <RequiredMark />}
       <input className="input mt-1 font-normal" dir={dir} data-testid={`wh-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
       {fe[k] && <span role="alert" data-testid={`wh-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
@@ -145,6 +148,7 @@ function Items() {
   ];
   return (
     <div data-testid="wh-items">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-items-more" />
       {admin && <EntityColumnLocks kind="wh_item" testid="wh-column-locks" options={[
         ...(['name_en', 'name_ar', 'uom', 'category', 'serial_tracked', 'code_source', 'manufacturer', 'contract_qty', 'planned_delivery_date', 'expiry_date', 'progress_item_code'] as const).map((c) => ({ code: c, label: t(`wh.${c === 'serial_tracked' ? 'serial' : c}`, { defaultValue: c }) })),
         ...cols.map((c) => ({ code: c.code, label: colLabel(c) })),
@@ -266,6 +270,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   ];
   return (
     <div data-testid="wh-movements">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-movements-more" />
       {creating && <NewMovement onClose={() => setCreating(false)} />}
       <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
@@ -459,6 +464,7 @@ function Stock() {
   ];
   return (
     <div data-testid="wh-stock">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-stock-more" />
       {canExit && <div className="mb-2"><button className="btn" data-testid="wh-rc-open" onClick={() => setReceiving(true)}><Plus size={14} />{t('wh.rc_open')}</button></div>}
       <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
@@ -514,6 +520,7 @@ function Dispatch() {
   ];
   return (
     <div data-testid="wh-dispatch">
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-dispatch-more" />
       <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-dispatch" noun="items"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-dispatch" value={{ status }} empty={{ status: '' }} onApply={(v) => setStatus(String(v.status ?? ''))} />}
@@ -539,6 +546,8 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
   const { t } = useTranslation();
   const q = useRegionVendors();
   const save = useSaveRegionVendor();
+  // B1: the vendor options are the active values of the WLVendor list (Settings > Registers > Lists), not a fixed pair
+  const vendors = (useListCatalogues(false).data ?? []).find((c) => c.code === 'WLVendor')?.values.filter((x) => x.is_active) ?? [];
   const [edit, setEdit] = useState<RegionVendor | null>(null);
   const [v, setV] = useState('');
   const rows = q.data?.items ?? [];
@@ -559,9 +568,11 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
         <div className="mt-3">
           <InlinePanel testid="wh-vendor-panel" title={t('wh.vendor_edit', { region: rn(edit.region_id) })} onClose={() => setEdit(null)} busy={save.isPending}
             error={save.isError ? registerErrorMessage(t, save.error) : null}
-            onSubmit={(reason) => save.mutate({ region_id: edit.region_id, version: edit.version, wl_vendor: v === '' ? null : (v as 'Cambium' | 'Intracom'), reason }, { onSuccess: () => setEdit(null) })}>
+            onSubmit={(reason) => save.mutate({ region_id: edit.region_id, version: edit.version, wl_vendor: v === '' ? null : v, reason }, { onSuccess: () => setEdit(null) })}>
             <select className="input w-auto" aria-label={t('wh.vendor_pick')} data-testid="wh-vendor-select" value={v} onChange={(e) => setV(e.target.value)}>
-              <option value="">{t('wh.vendor_unset')}</option><option value="Cambium">Cambium</option><option value="Intracom">Intracom</option>
+              <option value="">{t('wh.vendor_unset')}</option>
+              {edit.wl_vendor && !vendors.some((x) => x.code === edit.wl_vendor) && <option value={edit.wl_vendor}>{edit.wl_vendor}</option>}
+              {vendors.map((x) => <option key={x.code} value={x.code}>{x.label_en}</option>)}
             </select>
           </InlinePanel>
         </div>
@@ -608,6 +619,7 @@ function GateLog() {
         <p className="text-sm text-mute">{t('wh.gate_note')}</p>
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
+      <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-gate-more" />
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
         <table className="w-full text-sm" data-testid="wh-gate-table">
           <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>

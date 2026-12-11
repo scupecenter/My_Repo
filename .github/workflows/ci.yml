@@ -25,8 +25,53 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  # Decides which heavy jobs a pull request needs. Fails open: on a push, on any error, or for a file this list does not know,
+  # both jobs run. A job skipped by its `if:` counts as passed for a required check (the check name is unchanged).
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.scope.outputs.api }}
+      web: ${{ steps.scope.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # On a pull request HEAD is the merge commit, so HEAD^1 is main: the diff is exactly what the pull request changes.
+      # API is skipped only when every changed file is under pmis/apps/web or pmis/docs (docs/ops stays: a test reads it).
+      # Web is skipped only when every changed file is under pmis/apps/api/test, pmis/db, pmis/infra or pmis/docs
+      # (the web tests read apps/api/src, apps/api/prisma/migrations and the contract, so those always run it).
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          api=true; web=true
+          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD 2>/dev/null) && [ -n "$files" ]; then
+            api=false; web=false
+            while IFS= read -r f; do
+              case "$f" in
+                pmis/apps/web/*) ;;
+                pmis/docs/ops/*) api=true ;;
+                pmis/docs/*) ;;
+                *) api=true ;;
+              esac
+              case "$f" in
+                pmis/apps/api/test/*|pmis/db/*|pmis/infra/*|pmis/docs/*) ;;
+                *) web=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "api=$api web=$web"
+
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
+    needs: changes
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:
@@ -54,13 +99,17 @@ jobs:
           cache: npm
           cache-dependency-path: pmis/apps/api/package-lock.json
 
-      - name: Create the pmis_app role (CI test password)
+      - name: Create the sham_app role (CI test password) and the pmis_app NOLOGIN role
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
           psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
             -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
-          SELECT format('CREATE ROLE pmis_app LOGIN PASSWORD %L', :'app_pw')
+          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
+          -- Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN
+          -- role must exist before any migration runs.
+          SELECT format('CREATE ROLE pmis_app NOLOGIN')
           WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
           SQL
 
@@ -81,7 +130,7 @@ jobs:
         run: npm run build
 
       # global-setup.ts creates the test databases, applies prisma/migrations and
-      # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as pmis_app.
+      # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as sham_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
@@ -102,6 +151,7 @@ jobs:
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
         run: npx vitest run --exclude test/dashboard-perf.test.ts
       - name: Test (dashboard perf, serial)
+        if: github.event_name == 'push'
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
@@ -110,6 +160,8 @@ jobs:
 
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
+    needs: changes
+    if: ${{ always() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -139,9 +191,10 @@ jobs:
         working-directory: pmis/apps/web
         run: npm test
 
+      # `npm run build` is `tsc --noEmit && vite build`; the Typecheck step above already ran tsc on this tree, so only vite builds here.
       - name: Build
         working-directory: pmis/apps/web
-        run: npm run build
+        run: npx vite build
 
       # The browser download is cached per Playwright version; the system packages (--with-deps) are still installed on every run.
       - name: Read the Playwright version
