@@ -7,7 +7,7 @@ export type DataQualitySettings = S['DataQualitySettings'];
 export type DataQualityReport = S['DataQualityReport'];
 export type DataQualityInput = Omit<S['DataQualitySettingsInput'], 'reason'> & { reason: string };
 
-export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos'] as const;
+export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
 export const DQ_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
 
 export const useDataQualitySettings = () => useQuery({ queryKey: ['dq-settings'], queryFn: () => api.get<DataQualitySettings>('/settings/data-quality') });
