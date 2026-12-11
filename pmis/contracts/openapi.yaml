@@ -536,6 +536,7 @@ info:
     - 0.15.823 (2026-11-28): a duplicate site can be merged into the site that stays (GET /settings/site-merge/preview, POST /settings/site-merge, System Admin, reason, audited, migration 0823). The records, tasks, document slots and baseline entries move to the site that stays; rows both sites hold are settled per row (default the row with progress, otherwise the admin picks keep, duplicate or newest); the duplicate is hidden with merged_into_site_id, nothing is deleted and the audit log is not rewritten. Refused on a different region, on a one-row-per-site table that both sites have, or on colliding candidate numbers.
     - 0.15.889 (2026-11-29): the invoiced total of an order (L10; migration 0889, mirror `db/sql/889_order_invoiced_total.sql`). Procurement records carry `data.invoiced_total`, a derived read-only number: the sum of the approved, current, not cancelled invoices that name the order. It is added on read only for a caller who already has Invoices view, over the invoices of the regions that view covers; for anyone else the key is absent. No new endpoint, schema or permission.
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
+    - 0.15.1310 (2026-12-12): the health chip (M5-6, v2). Additive. New `GET /dashboard/health` (`getDashboardHealth`, schema `DashboardHealthRollup`): the dashboard rollup's own health computation served by ONE endpoint — the site chip, the project chip, the portfolio rollup and the dashboard card all read this same number with the same bands (the setting `dashboard.health_bands`). The endpoint runs the same `GET /dashboard` rollup (the same `dash_overview` call, the same 30 s cache, the same rights and region scope) and returns only its health slice, plus `portfolio_score` (the region scores of the same rollup weighted by their sites) and `by_region` (score and band per region, with the region name and sites). No new table, no new setting; the personal `health_chip` switch (Settings > Screens > Interface > On this device, on by default) hides the chip. No permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
 
     - 0.15.865 (2026-11-29): typo-tolerant global search (work item N-090, trigram half; no migration - the GIN indexes of 0099 and 0255 serve it). Additive and read only. When the exact substring match of a search group finds nothing, `GET /search` answers that group with the pg_trgm similarity match (same visibility rules; sites, registers, documents, meetings, people and contractors take part, the unindexed groups keep the exact search only), and the group carries `fuzzy: true` (`SearchGroup.fuzzy`).
@@ -26443,6 +26444,51 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/health:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardHealth
+      summary: The health index of the dashboard rollup, from the one endpoint (M5-6)
+      description: |
+        M5-6 (v2, contract 0.15.1310). The dashboard rollup's own health computation, served by ONE endpoint: the site chip, the project chip, the portfolio rollup and the dashboard card all read this same number with the same bands (the setting `dashboard.health_bands`). The endpoint runs the same GET /dashboard rollup (the same `dash_overview` call, the same 30 s cache, the same rights and region scope) and returns only its health slice, plus `portfolio_score` — the region scores of the same rollup weighted by their sites. Needs `dashboard.view`; a caller without it is 403 `module_forbidden`. The same filters as GET /dashboard apply (`ref_date`, `region_id`, `cluster_code`, `scenario`, `stream`, `view`, `project_phase`, `exclude_overrides`, `filter`).
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - name: ref_date
+        in: query
+        schema: {type: string, format: date}
+        description: Reference date, today or earlier. Default today (Africa/Tripoli).
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+        description: One region. A region outside the caller's regions gives an empty view, not the other region.
+      - name: cluster_code
+        in: query
+        schema: {type: string, minLength: 1, maxLength: 40}
+      - name: scenario
+        in: query
+        schema: {$ref: '#/components/schemas/DeliveryScenario'}
+      - name: stream
+        in: query
+        schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
+        description: A stream code from `filters.streams`. An unknown one is 422 `unknown_stream`.
+      - name: view
+        in: query
+        schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
+        description: 'A view code from `filters.views` (CW, TE, OM; 0.11.0, Q126). An unknown one is 422 `unknown_view`.'
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - name: exclude_overrides
+        in: query
+        schema: {type: boolean}
+        description: Leave out tasks closed by an admin override. Default is the setting `dashboard.exclude_overrides` (true).
+      responses:
+        '200':
+          description: The health of the rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardHealthRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/site-map:
     get:
       tags: [dashboard]
@@ -44936,6 +44982,49 @@ components:
               region_id: {$ref: '#/components/schemas/RegionId'}
               score: {type: number}
               band: {type: string, enum: [green, amber, red]}
+    DashboardHealthRollup:
+      description: 'M5-6 (v2, contract 0.15.1310): the one health endpoint (GET /dashboard/health) — the dashboard rollup''s own health computation. The site chip, the project chip, the portfolio rollup and the dashboard card all read this same number with the same bands.'
+      type: object
+      required: [score, band, bands, components, by_region, portfolio_score, computed_at]
+      properties:
+        score: {type: [number, 'null'], minimum: 0, maximum: 100}
+        band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        bands:
+          type: [object, 'null']
+          required: [green, amber]
+          properties:
+            green: {type: number, description: 'Green from this score (setting `dashboard.health_bands`, default 85).'}
+            amber: {type: number, description: 'Amber from this score, red below (default 70).'}
+        components:
+          type: array
+          items:
+            type: object
+            required: [code, name_en, weight, value, excluded, contribution]
+            properties:
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              weight: {type: number}
+              value: {type: [number, 'null']}
+              excluded: {type: boolean, description: 'No data: left out and its weight redistributed.'}
+              contribution: {type: number}
+              draft: {type: boolean, description: '0.12.7 (D16): the factor is not yet approved by the owner (every factor except D and I; setting dashboard.health_approved_factors).'}
+        formula_version: {type: [integer, 'null']}
+        draft_factors: {type: array, items: {type: string}, description: '0.12.7 (D16).'}
+        by_region:
+          type: array
+          items:
+            type: object
+            required: [region_id, score, band]
+            properties:
+              region_id: {$ref: '#/components/schemas/RegionId'}
+              region_name: {type: [string, 'null']}
+              region_name_ar: {type: [string, 'null']}
+              sites_total: {type: [integer, 'null']}
+              score: {type: [number, 'null']}
+              band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        portfolio_score: {type: [number, 'null'], description: 'The portfolio rollup: the region scores of the same rollup, weighted by their sites. Null when no region has a score.'}
+        computed_at: {type: string, format: date-time, description: 'When the rollup figures were read.'}
     DashboardDelay:
       description: 'Delay attribution, rules.md section 8 (draft). Overdue working days, day by day (0.11.0, Q122; 0.12.7, Q7, Q180 to Q184): the working days after the due date (rebuilt from the SLA start plus the maximum when there is none), minus the days of a Change Control suspension of the site (effective start to effective resumption, falling back to the approval dates), go to the party of the task''s approved attribution period that covers them (a contractor or external one only with its named party); every other day is unattributed, with the task''s R party (external party, else default party type) as a suggestion only. A task whose window holds no day is a data gap.'
       type: object

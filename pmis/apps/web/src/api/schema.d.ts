@@ -17267,6 +17267,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The health index of the dashboard rollup, from the one endpoint (M5-6)
+         * @description M5-6 (v2, contract 0.15.1310). The dashboard rollup's own health computation, served by ONE endpoint: the site chip, the project chip, the portfolio rollup and the dashboard card all read this same number with the same bands (the setting `dashboard.health_bands`). The endpoint runs the same GET /dashboard rollup (the same `dash_overview` call, the same 30 s cache, the same rights and region scope) and returns only its health slice, plus `portfolio_score` — the region scores of the same rollup weighted by their sites. Needs `dashboard.view`; a caller without it is 403 `module_forbidden`. The same filters as GET /dashboard apply (`ref_date`, `region_id`, `cluster_code`, `scenario`, `stream`, `view`, `project_phase`, `exclude_overrides`, `filter`).
+         */
+        get: operations["getDashboardHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/site-map": {
         parameters: {
             query?: never;
@@ -34798,6 +34818,46 @@ export interface components {
                 /** @enum {string} */
                 band: "green" | "amber" | "red";
             }[];
+        };
+        /** @description M5-6 (v2, contract 0.15.1310): the one health endpoint (GET /dashboard/health) — the dashboard rollup's own health computation. The site chip, the project chip, the portfolio rollup and the dashboard card all read this same number with the same bands. */
+        DashboardHealthRollup: {
+            score: number | null;
+            /** @enum {string|null} */
+            band: "green" | "amber" | "red" | null;
+            bands: {
+                /** @description Green from this score (setting `dashboard.health_bands`, default 85). */
+                green: number;
+                /** @description Amber from this score, red below (default 70). */
+                amber: number;
+            } | null;
+            components: {
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+                weight: number;
+                value: number | null;
+                /** @description No data: left out and its weight redistributed. */
+                excluded: boolean;
+                contribution: number;
+                /** @description 0.12.7 (D16): the factor is not yet approved by the owner (every factor except D and I; setting dashboard.health_approved_factors). */
+                draft?: boolean;
+            }[];
+            formula_version?: number | null;
+            /** @description 0.12.7 (D16). */
+            draft_factors?: string[];
+            by_region: {
+                region_id: components["schemas"]["RegionId"];
+                region_name: string | null;
+                region_name_ar?: string | null;
+                sites_total: number | null;
+                score: number | null;
+                /** @enum {string|null} */
+                band: "green" | "amber" | "red" | null;
+            }[];
+            /** @description The portfolio rollup: the region scores of the same rollup, weighted by their sites. Null when no region has a score. */
+            portfolio_score: number | null;
+            /** @description When the rollup figures were read. */
+            computed_at: string;
         };
         /** @description Delay attribution, rules.md section 8 (draft). Overdue working days, day by day (0.11.0, Q122; 0.12.7, Q7, Q180 to Q184): the working days after the due date (rebuilt from the SLA start plus the maximum when there is none), minus the days of a Change Control suspension of the site (effective start to effective resumption, falling back to the approval dates), go to the party of the task's approved attribution period that covers them (a contractor or external one only with its named party); every other day is unattributed, with the task's R party (external party, else default party type) as a suggestion only. A task whose window holds no day is a data gap. */
         DashboardDelay: {
@@ -66285,6 +66345,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardHealth: {
+        parameters: {
+            query?: {
+                /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+                filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description Reference date, today or earlier. Default today (Africa/Tripoli). */
+                ref_date?: string;
+                /** @description One region. A region outside the caller's regions gives an empty view, not the other region. */
+                region_id?: components["schemas"]["RegionId"];
+                cluster_code?: string;
+                scenario?: components["schemas"]["DeliveryScenario"];
+                /** @description A stream code from `filters.streams`. An unknown one is 422 `unknown_stream`. */
+                stream?: string;
+                /** @description A view code from `filters.views` (CW, TE, OM; 0.11.0, Q126). An unknown one is 422 `unknown_view`. */
+                view?: string;
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+                /** @description Leave out tasks closed by an admin override. Default is the setting `dashboard.exclude_overrides` (true). The number left out is `meta.override_flagged_count`. */
+                exclude_overrides?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The health of the rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardHealthRollup"];
                 };
             };
             401: components["responses"]["Unauthorized"];

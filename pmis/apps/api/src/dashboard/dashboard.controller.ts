@@ -31,6 +31,13 @@ export class DashboardController {
     return this.strip.strip();
   }
 
+  /** M5-6 (v2, contract 0.15.1310): the one health endpoint — the dashboard rollup's own health computation (see DashboardService.health). */
+  @Get('dashboard/health')
+  @Header('Cache-Control', 'no-store')
+  health(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.dash.health(auth, q);
+  }
+
   @Get('dashboard')
   get(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.dash.get(auth, q);
