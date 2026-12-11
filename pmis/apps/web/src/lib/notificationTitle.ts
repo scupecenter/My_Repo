@@ -100,6 +100,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
   [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
+  [/^Inbox batch staged: (.+)$/, 'p_inbox_batch_staged'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {
