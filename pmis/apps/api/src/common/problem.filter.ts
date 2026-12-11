@@ -5,8 +5,7 @@ import { mapDbError } from './db-errors';
 import { ProblemException, problemTitle, ErrorCode } from './problem';
 import { redactPathForLog, redactString } from './redact';
 import { SyslogService } from '../auth/syslog.service';
-
-const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
+import { DomainService, NEUTRAL_PROBLEM_BASE } from '../settings/domain.service';
 
 interface BodyParserError { status?: number; statusCode?: number; type?: string }
 
@@ -15,7 +14,7 @@ interface BodyParserError { status?: number; statusCode?: number; type?: string 
 export class ProblemFilter implements ExceptionFilter {
   private readonly log = new Logger('Problem');
 
-  constructor(@Optional() private readonly syslog?: SyslogService) {}
+  constructor(@Optional() private readonly syslog?: SyslogService, @Optional() private readonly domain?: DomainService) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
@@ -44,8 +43,11 @@ export class ProblemFilter implements ExceptionFilter {
     }
 
     const status = problem.getStatus();
+    // 0.15.9615: the problem-type base is the configured domain, else the request host, else a neutral placeholder; no hardcoded company domain.
+    const base = this.domain ? this.domain.base(req.hostname) : NEUTRAL_PROBLEM_BASE;
+    void this.domain?.refresh(); // best-effort, so the next error carries the configured domain
     const body: Record<string, unknown> = {
-      type: `${PROBLEM_BASE}${problem.code}`,
+      type: `${base}${problem.code}`,
       title: problemTitle(problem.code),
       status,
       code: problem.code,

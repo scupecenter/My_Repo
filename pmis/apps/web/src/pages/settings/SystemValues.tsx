@@ -9,18 +9,25 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
-export const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup"] as const;
+export const SYSTEM_VALUE_GROUPS = ["system", "timing", "knowledge", "backup"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 
 /** A list value is edited as comma separated whole numbers. */
 const parseList = (s: string): number[] => s.split(/[,\s،]+/).filter((x) => x !== "").map(Number);
 const intOk = (n: unknown, it: SystemValueItem) => typeof n === "number" && Number.isInteger(n) && n >= (it.min ?? -Infinity) && n <= (it.max ?? Infinity);
+/** A text value is at most `max` characters and, when the catalogue carries a pattern, matches it (empty means unset). */
+const strOk = (v: unknown, it: SystemValueItem) => {
+  if (typeof v !== "string" || v.length > (it.max ?? 253)) return false;
+  if (!it.pattern || v === "") return true;
+  try { return new RegExp(it.pattern).test(v); } catch { return true; }
+};
 
 export function itemInvalid(it: SystemValueItem, v: SystemValueData): boolean {
   if (it.kind === "int") return !intOk(v, it);
   if (it.kind === "int_list") return !Array.isArray(v) || v.length < (it.min_items ?? 1) || v.length > (it.max_items ?? 200) || v.some((n) => !intOk(n, it));
   if (it.kind === "bool") return typeof v !== "boolean";
+  if (it.kind === "string") return !strOk(v, it);
   return false;
 }
 
@@ -59,6 +66,9 @@ function Group({ group }: { group: string }) {
                 <input dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
                   onChange={(e) => { setText({ ...text, [it.key]: e.target.value }); setDraft({ ...draft, [it.key]: parseList(e.target.value) }); }} />
+              ) : it.kind === "string" ? (
+                <input dir="ltr" className="input mt-1 w-80" maxLength={it.max ?? 253} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
+                  value={typeof cur === "string" ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })} />
               ) : (
                 <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
@@ -85,7 +95,7 @@ function Group({ group }: { group: string }) {
 }
 
 /**
- * Settings, Data, System values (contract 0.15.2785): numbers the database already reads from the settings table and no screen edited. Each group is a card with its own save,
+ * Settings, Data, System values (contract 0.15.2785; 0.15.9615 adds the system group and the string kind): values the database already reads from the settings table and no screen edited. Each group is a card with its own save,
  * reason, If-Match and audit row. The defaults are the values in force before, so nothing changes until a value is saved. Security keys are not here.
  */
 export function SystemValues() {

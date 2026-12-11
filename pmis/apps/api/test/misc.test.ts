@@ -35,7 +35,7 @@ describe('problem+json, request ids, unknown routes', () => {
       expect(res.status, `${method} ${path}`).toBe(404);
       expect(res.headers['content-type']).toMatch(/application\/problem\+json/);
       expect(res.body).toMatchObject({ status: 404, code: 'not_found', title: 'Not found' });
-      expect(res.body.type).toMatch(/^https:\/\/pmis\.aljeel\.internal\/problems\/not_found$/);
+      expect(res.body.type).toMatch(/^https:\/\/[^/]+\/problems\/not_found$/); // 0.15.9615: the problem base is the configured domain, the request host or a neutral placeholder
       expect(res.body.request_id).toBe(res.headers['x-request-id']);
     }
   });

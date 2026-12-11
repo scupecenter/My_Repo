@@ -8696,11 +8696,11 @@
   },
   "brand": {
     "current": "Current (standard)",
-    "sham": "Sham",
+    "sapphire": "Sapphire",
     "executive": "Executive",
     "field": "Field (high contrast)",
     "current_desc": "The look of the system today. The default.",
-    "sham_desc": "The company brand: a navy sidebar with an orange marker and a blue accent.",
+    "sapphire_desc": "A navy sidebar with an orange marker and a blue accent.",
     "executive_desc": "A white sidebar and a light page, for reading and reviews.",
     "field_desc": "High contrast and larger type for site teams and bright light.",
     "obsidian": "Obsidian",
@@ -12017,6 +12017,10 @@
     "not_approved": "Not approved yet"
   },
   "systemValues": {
+    "group_system": "System",
+    "group_system_note": "Values the system itself uses. Nothing changes until you save.",
+    "key_system_domain": "Domain",
+    "hint_system_domain": "A domain name, at most {{max}} characters. Leave empty to use the address the browser used. Used in error links.",
     "group_knowledge": "Knowledge base",
     "group_knowledge_note": "The Library > Knowledge screen and the Lessons tab of a site. Nothing changes until you save.",
     "key_knowledge_page_size": "Lessons per page",

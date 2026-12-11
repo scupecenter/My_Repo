@@ -32,9 +32,9 @@ describe('applyBrand', () => {
   });
   it('is independent of the light/dark theme', () => {
     html().setAttribute('data-theme', 'dark');
-    applyBrand('sham');
+    applyBrand('sapphire');
     expect(html().getAttribute('data-theme')).toBe('dark');
-    expect(html().getAttribute('data-brand')).toBe('sham');
+    expect(html().getAttribute('data-brand')).toBe('sapphire');
     html().removeAttribute('data-theme');
   });
 });
@@ -43,7 +43,7 @@ describe('Settings > Identity & themes', () => {
   it('shows the six designs with previews, the current default, the choice toggle and the locked status colours', async () => {
     await signIn('pm');
     settings();
-    for (const b of ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara']) {
+    for (const b of ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara']) {
       expect(await screen.findByTestId(`identity-card-${b}`)).toBeInTheDocument();
       expect(screen.getByTestId(`identity-preview-${b}`)).toBeInTheDocument();
     }
@@ -60,16 +60,16 @@ describe('Settings > Identity & themes', () => {
     await api.post('/__mock/step-up');
     const u = userEvent.setup();
     settings();
-    await u.click(await screen.findByTestId('identity-default-sham'));
+    await u.click(await screen.findByTestId('identity-default-sapphire'));
     await u.click(screen.getByTestId('identity-allow'));
     await u.click(screen.getByTestId('identity-save'));
-    expect(await screen.findByTestId('identity-confirm')).toHaveTextContent('Default design: Sham. Everyone sees this design.');
+    expect(await screen.findByTestId('identity-confirm')).toHaveTextContent('Default design: Sapphire. Everyone sees this design.');
     await u.type(screen.getByTestId('identity-dialog-reason'), 'Owner decision 2026-11-19');
     await u.click(screen.getByTestId('identity-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('identity-current-sham')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('identity-current-sapphire')).toBeInTheDocument());
     const s = await api.get<UiIdentity>('/settings/identity');
-    expect(s).toMatchObject({ default_brand: 'sham', allow_user_choice: false, updated_by: { employee_id: '1001' } });
-    expect((await api.get<Me>('/me')).user).toMatchObject({ ui_brand: null, brand: 'sham' });
+    expect(s).toMatchObject({ default_brand: 'sapphire', allow_user_choice: false, updated_by: { employee_id: '1001' } });
+    expect((await api.get<Me>('/me')).user).toMatchObject({ ui_brand: null, brand: 'sapphire' });
   });
 
   it('is read-only for a user who may not change it, and the API refuses the change', async () => {
@@ -241,10 +241,10 @@ describe('My profile > Appearance', () => {
     await signIn('pm');
     await api.post('/__mock/step-up');
     const cur = await api.get<UiIdentity>('/settings/identity');
-    await api.put('/settings/identity', { version: cur.version, body: { default_brand: 'sham', allow_user_choice: false, reason: 'One design for everyone' } });
+    await api.put('/settings/identity', { version: cur.version, body: { default_brand: 'sapphire', allow_user_choice: false, reason: 'One design for everyone' } });
     renderApp(<Profile />);
     expect(await screen.findByTestId('pf-brand')).toBeDisabled();
-    expect(screen.getByTestId('pf-brand-note')).toHaveTextContent('Your administrator set one design for everyone (Sham)');
+    expect(screen.getByTestId('pf-brand-note')).toHaveTextContent('Your administrator set one design for everyone (Sapphire)');
     const p = await api.get<{ version: number }>('/me/profile');
     expect(await errCode(api.patch('/me/profile', { version: p.version, body: { ui_brand: 'field' } }))).toBe('403:field_read_only');
   });
