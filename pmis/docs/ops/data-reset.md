@@ -495,6 +495,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
+| github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
+| github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
 ### Logs (KEEP, append-only)
 
