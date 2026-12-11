@@ -1,9 +1,11 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.10181
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10181 (2026-12-12): the shipped defaults of the settings (migration 10181, mirror `db/sql/10181_settings_defaults.sql`). Additive. `GET /settings/defaults` (`getSettingsDefaults`, view on `admin.settings`): one row per setting key that has an audit row — the shipped value (the value before the earliest audit row that carries a `before`), the current value, whether it changed, and the source (`audit` when the shipped value comes from an audit row, `seed` when no row carries a `before`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only; no table, no grant change.
+    - 0.15.10180 (2026-12-12): confirmation preferences as personal appearance dimensions (migration 10180, mirror `db/sql/10180_confirm_prefs.sql`). Additive. `show_confirmations` (`on`, default `on`; `off` skips the bulk-action confirmation) and `confirm_countdown` (`0`, `3`, `5`, `8`, `10`, `15`, `30` seconds, default `5`; the delay on the submit button of destructive confirmations) join `ui_pref_options()` and `ui_pref_defaults()`, so they are accepted, validated, audited, defaulted and locked like every other dimension (`PATCH /me/profile` `ui_prefs`, `PUT /settings/identity` defaults). No table, no grant change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -10879,6 +10881,20 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/defaults:
+    get:
+      tags: [settings]
+      operationId: getSettingsDefaults
+      summary: Shipped defaults of the settings (0.15.10181)
+      description: '0.15.10181 (migration 10181). View on `admin.settings` (403 `action_forbidden` otherwise). One row per setting key that has an audit row: the shipped value, the current value, whether it changed, and the source (`audit` or `seed`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only.'
+      responses:
+        '200':
+          description: Shipped defaults.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsDefaults'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/ui-features:
     get:
       tags: [settings]
@@ -36545,6 +36561,34 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
+    SettingDefaultRow:
+      type: object
+      required: [key, shipped, current, changed, source, changed_at, changed_by, changes]
+      properties:
+        key: { type: string, description: 'The audit key of the setting (entity_id of its audit rows).' }
+        shipped: { description: 'The value before the earliest audit row that carries a before; the creation value when no row carries one.' }
+        current: { description: 'The value after the latest audit row.' }
+        changed: { type: boolean, description: 'Shipped is distinct from current.' }
+        source: { type: string, enum: [audit, seed], description: '`audit` when the shipped value comes from an audit row, `seed` when no row carries a before.' }
+        changed_at: { type: [string, 'null'], format: date-time }
+        changed_by: { type: [string, 'null'], description: 'The display name of the last actor; null when the change was made by the system.' }
+        changes: { type: integer, minimum: 0, description: 'How many audit rows the setting has.' }
+    SettingDefaultsLimits:
+      type: object
+      required: [retention_note, never_saved_invisible, creation_rows_excluded, scoped_and_personal]
+      properties:
+        retention_note: { type: string }
+        never_saved_invisible: { type: string }
+        creation_rows_excluded: { type: string }
+        scoped_and_personal: { type: string }
+    SettingsDefaults:
+      type: object
+      required: [items, limits]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SettingDefaultRow' }
+        limits: { $ref: '#/components/schemas/SettingDefaultsLimits' }
     AlertRule:
       type: object
       required: [id, code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, version, created_at, updated_at]
@@ -38553,6 +38597,8 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        show_confirmations: { type: string, enum: [on, off], description: '0.15.10180 (10180): confirmation dialogs shown (on, default) or skipped for bulk actions (off).' }
+        confirm_countdown: { type: string, enum: ['0', '3', '5', '8', '10', '15', '30'], description: '0.15.10180 (10180): seconds a destructive confirmation waits before its button works (0 = no wait, default 5).' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
