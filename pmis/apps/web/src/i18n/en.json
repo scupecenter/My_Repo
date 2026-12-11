@@ -4589,6 +4589,8 @@
     "p_marketplace": "Marketplace: {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
+    "p_meeting_updated": "Updated: {{x}}",
+    "p_meeting_cancelled": "Cancelled: {{x}}",
     "p_photos_below_min": "Photos below the minimum at {{x}}"
   },
   "tis": {

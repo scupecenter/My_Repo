@@ -4605,6 +4605,8 @@
     "p_marketplace": "المتجر: {{x}}",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
+    "p_meeting_updated": "تم التحديث: {{x}}",
+    "p_meeting_cancelled": "تم الإلغاء: {{x}}",
     "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}"
   },
   "tis": {

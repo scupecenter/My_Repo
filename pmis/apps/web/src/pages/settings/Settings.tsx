@@ -373,13 +373,17 @@ export function SettingsRoutes() {
           <Route path="module" element={<MailModuleSettings />} />
           <Route path="shared" element={<MailSharedSettings />} />
         </Route>
+        <Route path="connect" element={<TabFrame tab="connect" />}>
+          <Route index element={<Navigate to="messaging" replace />} />
+          <Route path="messaging" element={<MessagingSettings />} />
+          <Route path="channels" element={<ChannelsSettings />} />
+          <Route path="meetings" element={<MeetingsSettings />} />
+        </Route>
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="connect/messaging" element={<MessagingSettings />} />
-          <Route path="connect/channels" element={<ChannelsSettings />} />
           <Route path="connect/reactions" element={<ReactionsSettings />} />
           <Route path="connect/search" element={<ConnectSearchSettings />} />
           <Route path="connect/pins" element={<ConnectPinsSettings />} />
@@ -388,7 +392,6 @@ export function SettingsRoutes() {
           <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />
           <Route path="connect/drafts" element={<ConnectDraftsSettings />} />
           <Route path="connect/external" element={<ConnectExternalSettings />} />
-          <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
