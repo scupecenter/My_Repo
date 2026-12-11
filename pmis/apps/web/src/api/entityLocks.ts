@@ -33,3 +33,15 @@ export function useSetEntityColumnLock(kind: EntityColumnKind) {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['entity-locks'] }); },
   });
 }
+
+/** Migration 10202: the lock and unlock events of one record (L4-2 defines the record kinds as RecordLockKind; the merge agent keeps one). */
+export type LockEventKind = 'site' | 'company' | 'task' | 'snag' | 'document' | 'project' | 'baseline' | 'gate' | 'benefit' | 'contract' | 'risk';
+export type LockEvent = { id: string; at: string; action: 'entity_lock' | 'entity_unlock' | 'entity_lock_unlock_request'; actor_id: string | null; actor_name: string | null; reason: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
+
+/** The lock and unlock events of one record, newest first. The audit log is the store; this only reads it. */
+export function useLockEvents(kind: LockEventKind, id: string, enabled = true) {
+  return useQuery({
+    queryKey: ['entity-locks', 'events', kind, id], enabled,
+    queryFn: () => api.get<LockEvent[]>('/entity-locks/events', { query: { kind, id } }),
+  });
+}

@@ -15,6 +15,11 @@ const reasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).pa
 const kindSchema = z.enum(LOCK_KINDS);
 const columnKindSchema = z.enum(COLUMN_LOCK_KINDS);
 const fieldSchema = z.string().trim().min(1).max(64);
+/** Migration 10202: the record kinds and the PMO kinds. L4-2 defines the same list as RECORD_LOCK_KINDS; the merge agent keeps one. */
+export const LOCK_EVENT_KINDS = ["site", "company", "task", "snag", "document", "project", "baseline", "gate", "benefit", "contract", "risk"] as const;
+const lockEventKindSchema = z.enum(LOCK_EVENT_KINDS);
+const lockEventActions = ["entity_lock", "entity_unlock", "entity_lock_unlock_request"] as const;
+export type LockEvent = { id: string; at: Date; action: string; actor_id: string | null; actor_name: string | null; reason: string | null; before: unknown; after: unknown };
 
 /**
  * Locks of the Warehouse and the Daily Plan, on the model of the register locks (0103): the same administer right, reason, audit and step-up.
@@ -46,6 +51,23 @@ export class EntityLocksService {
     const kind = kindRaw === undefined || kindRaw === "" ? null : parse(kindSchema, kindRaw);
     const r = await this.db.tx.$queryRaw<{ j: { records: unknown[]; columns: unknown[] } }[]>(Prisma.sql`SELECT ent_lock_list(${kind}::text) AS j`);
     return r[0]!.j;
+  }
+
+  /**
+   * Migration 10202: the lock and unlock events of one record, newest first (lock, unlock, unlock request and its decision).
+   * Reads the audit log through log_audit_read, so the B4 scope is enforced by the database; one read per action, merged here.
+   */
+  async lockEvents(kindRaw: string, idRaw: string): Promise<LockEvent[]> {
+    const kind = parse(lockEventKindSchema, kindRaw);
+    const id = parse(uuidSchema, idRaw);
+    const rows: LockEvent[] = [];
+    for (const action of lockEventActions) {
+      const f = { action, entity_type: kind, entity_id: id };
+      const r = await this.db.tx.$queryRaw<LockEvent[]>(Prisma.sql`SELECT a.id::text AS id, a.at, a.action, a.actor_id::text AS actor_id, u.display_name AS actor_name, a.reason, a.before, a.after FROM log_audit_read(${JSON.stringify(f)}::jsonb, ${100}::int) a LEFT JOIN public.users u ON u.id = a.actor_id ORDER BY a.at DESC, a.id DESC`);
+      rows.push(...r);
+    }
+    rows.sort((x, y) => (y.at < x.at ? -1 : y.at > x.at ? 1 : Number(y.id) - Number(x.id)));
+    return rows.slice(0, 100);
   }
 
   async setLock(auth: AuthContext, kindRaw: string, idRaw: string, rawBody: unknown, locked: boolean): Promise<{ kind: string; id: string; locked: boolean }> {

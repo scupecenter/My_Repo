@@ -37,6 +37,11 @@ const itemCols: MockCol[] = [];
 /** 0565: the entity locks of the Warehouse and the Daily Plan (in memory, reset with the module). */
 const ENT_LOCKS: { id: string; kind: string; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null }[] = [];
 const ENT_COLS: { id: string; kind: string; field: string; reason: string; locked_at: string; locked_by: string | null }[] = [];
+/** 10202: the lock and unlock events (in memory, reset with the module). The mock has no audit log, so the lock writers record them here. */
+const LOCK_EVENTS: { id: string; at: string; action: 'entity_lock' | 'entity_unlock' | 'entity_lock_unlock_request'; actor_id: string | null; actor_name: string | null; reason: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null; kind: string; target_id: string }[] = [];
+const lockEvent = (kind: string, target_id: string, action: 'entity_lock' | 'entity_unlock', reason: string) => {
+  LOCK_EVENTS.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action, actor_id: null, actor_name: viewer()?.key === 'pm' ? 'Mock PM' : 'Mock user', reason, before: { locked: action === 'entity_unlock' }, after: { locked: action === 'entity_lock' }, kind, target_id });
+};
 
 /** The lots of the first stock item, oldest expiry first (a lot without a date last). */
 const mockLots = () => {
@@ -70,12 +75,20 @@ export const warehouseHandlers = [
     ENT_COLS.splice(i, 1);
     return HttpResponse.json({ kind: params.kind, field: params.field, locked: false });
   }),
+  /* 10202: the lock and unlock events of one record, newest first. */
+  http.get(`${B}/entity-locks/events`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const kind = u.searchParams.get('kind'); const id = u.searchParams.get('id');
+    return HttpResponse.json(LOCK_EVENTS.filter((e) => (!kind || e.kind === kind) && (!id || e.target_id === id)).map(({ kind: _k, target_id: _t, ...rest }) => rest));
+  }),
   http.post(`${B}/entity-locks/:kind/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
     const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
     if (ENT_LOCKS.some((l) => l.kind === params.kind && l.target_id === params.id)) return problem(409, 'invalid_transition', 'This record is already locked.');
     ENT_LOCKS.push({ id: crypto.randomUUID(), kind: String(params.kind), target_id: String(params.id), reason: String(b.reason), locked_at: new Date().toISOString(), locked_by: null, label: null });
+    lockEvent(String(params.kind), String(params.id), 'entity_lock', String(b.reason));
     return HttpResponse.json({ kind: params.kind, id: params.id, locked: true });
   }),
   http.delete(`${B}/entity-locks/:kind/:id`, async ({ params, request }) => {
@@ -85,6 +98,7 @@ export const warehouseHandlers = [
     const i = ENT_LOCKS.findIndex((l) => l.kind === params.kind && l.target_id === params.id);
     if (i < 0) return problem(409, 'invalid_transition', 'This record is not locked.');
     ENT_LOCKS.splice(i, 1);
+    lockEvent(String(params.kind), String(params.id), 'entity_unlock', String(b.reason));
     return HttpResponse.json({ kind: params.kind, id: params.id, locked: false });
   }),
   http.get(`${B}/warehouse/item-columns`, ({ request }) => {

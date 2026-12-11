@@ -1,5 +1,6 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
+import { LockEvents } from './EntityLocks';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -148,6 +149,8 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
       </div>
 
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
+      {/* Migration 10202 (م-2): the lock and unlock events of the snag, shown only when there are any. */}
+      <div className="mt-2"><LockEvents kind="snag" id={snag.id} testid={`snag-lock-events-${snag.id}`} hideEmpty /></div>
 
       <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
 

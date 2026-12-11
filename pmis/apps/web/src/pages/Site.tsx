@@ -5,6 +5,7 @@ import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
+import { LockEvents } from '@/components/EntityLocks';
 import { SiteCompare } from '@/components/SiteCompare';
 import { SiteStageTimes } from '@/components/StageTimes';
 import { KnowledgeLessons } from '@/components/Knowledge';
@@ -175,7 +176,10 @@ export function Site() {
           {section === 'compare' && <div className="mt-3"><SiteCompare siteId={siteId} /></div>}
           {section === 'lessons' && <div className="mt-3"><KnowledgeLessons siteId={siteId} /></div>}
           {section === 'stages' && <div className="mt-3"><SiteStageTimes siteId={siteId} /></div>}
-          {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} /></div>}
+          {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} />
+            {/* Migration 10202 (م-2): the lock and unlock events of the site, filtered to locks only. */}
+            <section className="mt-3" aria-label={t('record_locks.events_title')}><h3 className="mb-1 font-semibold">{t('record_locks.events_title')}</h3><LockEvents kind="site" id={siteId} testid="site-lock-events" /></section>
+          </div>}
           {section === 'scope' && <div className="mt-3"><SiteApplicability siteId={siteId} /></div>}
           {section === 'linked' && <div className="mt-3"><div className="space-y-3"><SiteRelationsMap siteId={siteId} /><LinkedRecordsPanel target={{ kind: 'site', siteId }} /></div></div>}
           {section === 'warehouse' && <div className="mt-3"><SiteDispatchPanel siteId={siteId} /></div>}

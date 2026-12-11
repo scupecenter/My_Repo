@@ -15620,6 +15620,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entity-locks/events": {
+        parameters: {
+            query: {
+                kind: "site" | "company" | "task" | "snag" | "document" | "project" | "baseline" | "gate" | "benefit" | "contract" | "risk";
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The lock and unlock events of one record (0.15.10202) */
+        get: operations["listLockEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks/columns/{kind}/{field}": {
         parameters: {
             query?: never;
@@ -24442,6 +24462,18 @@ export interface components {
          */
         TemplateRejectReason: "size_or_rows_exceeded" | "tpl_missing" | "template_unknown_or_inactive" | "outdated_version" | "wrong_template" | "checksum_mismatch" | "import_not_allowed" | "not_xlsx" | "macros_not_allowed" | "tpl_invalid" | "not_a_master" | "structure_mismatch" | "is_pmis_template";
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
+        LockEvent: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            action: "entity_lock" | "entity_unlock" | "entity_lock_unlock_request";
+            /** Format: uuid */
+            actor_id?: string | null;
+            actor_name?: string | null;
+            reason?: string | null;
+            before?: Record<string, unknown> | null;
+            after?: Record<string, unknown> | null;
+        };
         UploadWarning: {
             /**
              * @description `column_not_owned`: values were typed in a column Sham PMIS calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
@@ -63339,6 +63371,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLockEvents: {
+        parameters: {
+            query: {
+                kind: "site" | "company" | "task" | "snag" | "document" | "project" | "baseline" | "gate" | "benefit" | "contract" | "risk";
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lock events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LockEvent"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };
