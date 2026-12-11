@@ -33,7 +33,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
             <button className="btn" data-testid={`${tid}-run`} disabled={!question.trim() || run.isPending}
               onClick={() => run.mutate({ question: question.trim(), records: [{ kind, id }] }, {
                 onSuccess: setAnswer,
-                onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+                onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
               })}>{t('ai.ask.run')}</button>
             <button className="btn" data-testid={`${tid}-close`} onClick={() => { setOpen(false); setAnswer(null); }}>{t('ai.ask.close')}</button>
           </div>

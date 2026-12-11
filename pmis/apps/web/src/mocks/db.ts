@@ -124,6 +124,9 @@ const fresh = () => ({
     code?: string | null; attempts?: number; verify_sent_at?: string | null; verify_expires_at?: string | null; verified_at?: string | null; verified_via?: 'code' | 'admin_check' | null; identity_check?: string | null }[],
   /** 0.12.6 (D156): phone change requests (the phone is a sign-in identifier, changed only on an admin's approval). */
   phoneChanges: [] as { id: string; account: string; old_phone: string | null; new_phone: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null }[],
+  /** 0.15.1661: the AI connection and its per-use audit (older saved mock states have none). */
+  aiConfig: initAi(),
+  aiCalls: [] as AiCallRec[],
 });
 
 export type Db = ReturnType<typeof fresh>;

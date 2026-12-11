@@ -94,7 +94,7 @@ function DraftTab() {
       <button className="btn" data-testid="ai-draft-run" disabled={!siteId || run.isPending}
         onClick={() => run.mutate({ site_id: siteId, instruction: instruction || undefined }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.draft.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-draft-answer" />}
     </section>
@@ -116,7 +116,7 @@ function SummarizeTab() {
       <button className="btn" data-testid="ai-summarize-run" disabled={!siteId || run.isPending}
         onClick={() => run.mutate({ site_id: siteId }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.summarize.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-summarize-answer" />}
     </section>
@@ -136,7 +136,7 @@ function SearchTab() {
       <button className="btn" data-testid="ai-search-run" disabled={!question.trim() || run.isPending}
         onClick={() => run.mutate({ question: question.trim() }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.search.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-search-answer" />}
     </section>
@@ -155,7 +155,7 @@ function QualityTab() {
       <button className="btn" data-testid="ai-quality-run" disabled={run.isPending}
         onClick={() => run.mutate({ scope: 'sites' }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.quality.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-quality-answer" />}
     </section>
@@ -173,7 +173,7 @@ function DocTab() {
   const onFile = (f: File | undefined) => {
     if (!f) return;
     const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) ? (f.type as 'image/jpeg' | 'image/png' | 'image/webp') : null;
-    if (!mime) { toast(t('ai.doc.bad_type'), 'error'); return; }
+    if (!mime) { toast(t('ai.doc.bad_type'), 'err'); return; }
     const rd = new FileReader();
     rd.onload = () => setFile({ filename: f.name, mime, content_base64: String(rd.result).split(',')[1] ?? '' });
     rd.readAsDataURL(f);
@@ -187,7 +187,7 @@ function DocTab() {
       <button className="btn" data-testid="ai-doc-run" disabled={!file || run.isPending}
         onClick={() => file && run.mutate({ ...file, instruction: instruction || undefined }, {
           onSuccess: setAnswer,
-          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+          onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
         })}>{t('ai.doc.run')}</button>
       {answer && <AnswerCard answer={answer} testid="ai-doc-answer" />}
     </section>
