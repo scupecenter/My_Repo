@@ -158,6 +158,21 @@ describe('open messaging behaviors (module on)', () => {
   it('record links ride the message as snapshot chips', async () => {
     await featuresOn();
     const t = await trio();
+    // The links name a site and a record; the door (msg_links_write) refuses a link whose target does not exist,
+    // so the test creates them first (the site by code, the snag as an approved current record of the snags register).
+    const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
+    const site = await db.query(
+      `INSERT INTO sites (site_code, name, region_id, workflow_version_id, delivery_scenario, cluster_id, overall_status, updated_at)
+       VALUES ('WM105', 'Site WM105', 3, $1, 'new_build', NULL, 'in_progress', now())
+       ON CONFLICT (site_code) DO UPDATE SET site_code = EXCLUDED.site_code RETURNING id`,
+      [wf.rows[0].id],
+    );
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES ('SNAG-0007', 'snags', $1, 3, false, true, 'approved', 1, 1, 0, $2, '{"code":"SNAG-0007","stage":"CW QC"}'::jsonb)
+       ON CONFLICT (register_key, entity_id) DO NOTHING`,
+      [site.rows[0].id, t.a.id],
+    );
     const th = await t.aApi.call('post', '/messages/threads', {
       to_user_id: t.b.id, subject: 'With links', body: 'See these',
       links: [{ kind: 'site', label: 'WM105' }, { kind: 'register', label: 'snags' }, { kind: 'record', label: 'SNAG-0007', register_key: 'snags', entity_id: 'SNAG-0007' }],

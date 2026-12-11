@@ -371,6 +371,18 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/the clear-after time is in the past/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'The clear-after time is in the past.' });
       }
+      if (/the edit window has closed/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The edit window has closed.' });
+      }
+      if (/the delete window has closed/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The delete window has closed.' });
+      }
+      if (/a deleted message cannot be edited/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A deleted message cannot be edited.' });
+      }
+      if (/a deleted message cannot be forwarded/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A deleted message cannot be forwarded.' });
+      }
       if (/presence reads at most 200 users/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'Presence reads at most 200 users.' });
       }
