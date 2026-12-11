@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
+import { parsePasskeyBaseUrl, passkeyRpConfig, resolvePasskeyBaseUrl } from '../src/security/passkeys.service';
 import { TwoFactorService } from '../src/auth/two-factor.service';
 import { base32Decode, hotp, stepOf } from '../src/auth/totp';
 import { Api, makeUser, startApp, superDb, TestUser } from './helpers';
@@ -11,6 +12,7 @@ import { authenticator } from './webauthn-authenticator';
 /**
  * Passkeys (migration 0294, contract 0.15.194): off by default; an admin turns them on; an account with two-step verification adds a passkey and signs in with it instead
  * of the code; the code path, replay, counter rollback, revoke and the admin recovery all hold; turning the setting off changes nothing for the code path.
+ * The public address is a setting too (migration 9634, contract 0.15.9634): the stored address first, APP_BASE_URL second.
  */
 const BASE = 'https://sham.example.test';
 const rp = { rpId: 'sham.example.test', rpName: 'Sham PMIS', origins: [BASE] };
@@ -29,7 +31,7 @@ beforeAll(async () => {
 });
 beforeEach(() => app.get(RateLimiter).reset());
 afterAll(async () => {
-  await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.passkeys'`);
+  await db.query(`UPDATE settings SET value = '{"enabled": false, "base_url": null}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.passkeys'`);
   await db.end();
   await app.close();
 });
@@ -73,7 +75,7 @@ const startSignIn = async (e: Enrolled) => {
 describe('off by default', () => {
   it('the setting reads off and ready, a user cannot add a passkey, and the code sign-in is as before', async () => {
     const r = await admin.api.call('get', '/settings/passkeys');
-    expect(r.body).toMatchObject({ enabled: false, ready: true, can_edit: true });
+    expect(r.body).toMatchObject({ enabled: false, ready: true, can_edit: true, base_url: null, effective_base_url: BASE, base_url_source: 'env', env_base_url: BASE });
     const e = await enrolledUser();
     tick();
     expect((await e.api.stepUp(e.user.password, { code: codeOf(e.secret) })).status).toBe(200);
@@ -215,5 +217,58 @@ describe('with passkeys on', () => {
     const o = await api.pendingCall('/auth/local/2fa/passkey/options', {});
     expect(o.body.available).toBe(true);
     expect((await api.pendingCall('/auth/local/2fa/passkey', { response: a.assert(o.body.options.challenge as string, 2) })).status).toBe(200);
+  });
+});
+
+describe('the base URL as a setting (migration 9634)', () => {
+  const putSetting = async (body: Record<string, unknown>) => {
+    const r = await admin.api.call('get', '/settings/passkeys');
+    return admin.api.call('put', '/settings/passkeys', { reason: REASON, ...body }, { 'If-Match': etag(r) });
+  };
+  afterAll(async () => { await putSetting({ enabled: false, base_url: null }); });
+
+  it('refuses an unusable address with a plain error and stores nothing', async () => {
+    for (const base_url of ['http://sham.example.test', 'not a url', 'ftp://sham.example.test', 'https://user@sham.example.test', 'https://sham.example.test?x=1']) {
+      const r = await putSetting({ enabled: false, base_url });
+      expect(r.status).toBe(400);
+    }
+    expect((await admin.api.call('get', '/settings/passkeys')).body).toMatchObject({ base_url: null, base_url_source: 'env' });
+  });
+
+  it('stores a usable address (normalised), reports where the address comes from, and clearing it falls back to the server env', async () => {
+    const saved = await putSetting({ enabled: false, base_url: 'https://passkeys.example.test/' });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ base_url: 'https://passkeys.example.test', effective_base_url: 'https://passkeys.example.test', base_url_source: 'setting', env_base_url: BASE, ready: true });
+    const cleared = await putSetting({ enabled: false, base_url: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toMatchObject({ base_url: null, effective_base_url: BASE, base_url_source: 'env', env_base_url: BASE, ready: true });
+  });
+
+  it('turning passkeys on with a stored address works, and the address is audited with the change', async () => {
+    expect((await putSetting({ enabled: false, base_url: 'HTTPS://Passkeys.Example.Test' })).body).toMatchObject({ base_url: 'https://passkeys.example.test' });
+    const on = await putSetting({ enabled: true });
+    expect(on.status).toBe(200);
+    expect(on.body).toMatchObject({ enabled: true, base_url: 'https://passkeys.example.test', effective_base_url: 'https://passkeys.example.test' });
+    const audit = await db.query(`SELECT after FROM audit_log WHERE action = 'passkeys_update' AND entity_id = 'security.passkeys' ORDER BY id DESC LIMIT 1`);
+    expect(audit.rows[0].after).toMatchObject({ base_url: 'https://passkeys.example.test' });
+    expect((await putSetting({ enabled: false, base_url: null })).status).toBe(200);
+  });
+
+  it('the address rules are pure: usable addresses normalise, unusable ones fail, the stored setting beats the env', () => {
+    expect(parsePasskeyBaseUrl('https://Sham.Example.Test/')).toBe('https://sham.example.test');
+    expect(parsePasskeyBaseUrl('http://localhost:3000/')).toBe('http://localhost:3000');
+    expect(parsePasskeyBaseUrl('')).toBeNull();
+    expect(parsePasskeyBaseUrl(null)).toBeNull();
+    expect(parsePasskeyBaseUrl(undefined)).toBeNull();
+    for (const bad of ['http://sham.example.test', 'ftp://sham.example.test', 'not a url', 'https://user@sham.example.test', 'https://sham.example.test/x?y=1']) {
+      expect(() => parsePasskeyBaseUrl(bad)).toThrow();
+    }
+    expect(passkeyRpConfig(null)).toBeNull();
+    expect(passkeyRpConfig('http://sham.example.test')).toBeNull();
+    expect(passkeyRpConfig('https://sham.example.test')).toMatchObject({ rpId: 'sham.example.test', origins: ['https://sham.example.test'] });
+    expect(passkeyRpConfig('http://localhost:3000')).toMatchObject({ rpId: 'localhost' });
+    expect(resolvePasskeyBaseUrl('https://stored.example.test', BASE)).toBe('https://stored.example.test');
+    expect(resolvePasskeyBaseUrl(null, BASE)).toBe(BASE);
+    expect(resolvePasskeyBaseUrl(null, undefined)).toBeNull();
   });
 });
