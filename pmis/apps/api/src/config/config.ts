@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { parseEncKey } from '../auth/totp';
 import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
 import { parseContextKey } from '../db/session-context';
+import { readEnvWithFallback } from './env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -15,10 +16,17 @@ const schema = z.object({
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
-  // same key in pmis_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
-  PMIS_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'PMIS_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
+
+  // same key in sham_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
+  SHAM_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'SHAM_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
+  PMIS_CONTEXT_KEY: z.string().optional(),
+
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
   JOBS_ENABLED: z.enum(['true', 'false']).optional(),
+  // Report2 A1: which half of the system this process is. Absent = 'all' (the historical single process: HTTP + every background loop),
+  // so an existing deployment changes nothing until it opts in. 'api' serves HTTP only (no loop timers); 'worker' runs the loops and
+  // opens no HTTP port. An unknown value refuses to start instead of silently running the wrong half.
+  PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
   // Document storage (ADR 0008). S3-compatible object storage (MinIO on-prem) when all of S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY are set;
   // otherwise a directory on local disk (small installs and tests).
   S3_ENDPOINT: z.string().optional(),
@@ -55,7 +63,7 @@ const schema = z.object({
   SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
-  // Base of the links in mails, for example https://pmis.aljeel.local (no trailing slash). Empty: the links stay relative.
+  // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -102,6 +110,8 @@ export interface WebPushConfig {
   subject: string;
 }
 
+export type ProcessRole = 'api' | 'worker' | 'all';
+
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   databaseUrl: string;
@@ -113,10 +123,12 @@ export interface AppConfig {
   logHmacKey: string;
   /** Raw text of TOTP_ENC_KEY (validated: 32 bytes). */
   totpEncKey: string;
-  /** PMIS_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
+  /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
-  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. */
+  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. False in the api role. */
   jobsEnabled: boolean;
+  /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
+  processRole?: ProcessRole;
   webPush: WebPushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
@@ -134,7 +146,7 @@ export interface AppConfig {
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-/** "GSDN Workspace <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
+/** "Sham PMIS <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
 export function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
@@ -161,7 +173,7 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   const tls = v.SMTP_TLS ?? (v.SMTP_PORT === 465 ? 'tls' : 'starttls');
   const base = {
     host: host ?? '', port: v.SMTP_PORT ?? (tls === 'tls' ? 465 : 587), tls, rejectUnauthorized: v.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
-    caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'pmis.localdomain',
+    caFile: e(v.SMTP_CA_FILE), timeoutMs: v.SMTP_TIMEOUT_MS ?? 15_000, heloName: e(v.SMTP_HELO_NAME) ?? 'sham.localdomain',
   } as const;
   if (!host) return { ...base, enabled: false, fromAddress: '', fromHeader: '' };
   const problems: string[] = [];
@@ -212,7 +224,12 @@ function scanFrom(v: z.infer<typeof schema>): ScanConfig {
 
 /** Reads the settings from the environment only. Throws one readable error listing every problem. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = schema.safeParse(env);
+  const resolved = { ...env };
+  if (resolved.SHAM_CONTEXT_KEY === undefined || resolved.SHAM_CONTEXT_KEY === '') {
+    const old = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY', env);
+    if (old !== undefined) resolved.SHAM_CONTEXT_KEY = old;
+  }
+  const parsed = schema.safeParse(resolved);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join('.') || '(env)'}: ${i.message}`);
     throw new Error(`Invalid configuration:\n${lines.join('\n')}`);
@@ -227,8 +244,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cookieSecure: v.COOKIE_SECURE,
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
-    contextKey: v.PMIS_CONTEXT_KEY.trim(),
-    jobsEnabled: v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true',
+    contextKey: v.SHAM_CONTEXT_KEY.trim(),
+    processRole: v.PROCESS_ROLE,
+    jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
