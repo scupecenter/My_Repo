@@ -486,6 +486,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_views | KEEP | Saved views (user preferences). |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
+| report_deliveries | KEEP | Report Center delivery log with the saved snapshot of each run (1839; append-only history). |
+| report_delivery_recipients | KEEP | Recipients of each report delivery (1839). |
+| report_schedules | KEEP | Scheduled report sends (1847); configuration. |
+| report_designs | KEEP | Saved report designs (1870); configuration. |
+| report_delivery_contacts | KEEP | Notice contacts for report deliveries (1871); configuration. |
+| report_shares | KEEP | Public report share links to saved snapshots (1872; expiring, read-only). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
 | saved_view_targets | KEEP | Saved view sharing. |

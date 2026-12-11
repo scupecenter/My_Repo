@@ -45,6 +45,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'documents/numbering': { en: 'The numbers given to documents and records when they are created.', ar: 'الأرقام الممنوحة للمستندات والسجلات عند إنشائها.' },
   'documents/search': { en: 'The text search index of documents, used by the document search.', ar: 'فهرس البحث النصي للمستندات، ويستخدمه بحث المستندات.' },
   'data/start': { en: 'The project start checklist: the standard set-up steps of a new project, read from what exists now, each opening the screen that owns it.', ar: 'قائمة بدء المشروع: خطوات الإعداد القياسية لمشروع جديد، مقروءة من الموجود حالياً، وكل خطوة تفتح الشاشة المالكة لها.' },
+  'data/reports': { en: 'The Report centre: the public share links of a saved report figure and sending report figures to company contacts, both off by default.', ar: 'مركز التقارير: روابط المشاركة العامة لأرقام تقرير محفوظة وإرسال أرقام التقارير إلى جهات اتصال الشركات، وكلاهما متوقف افتراضيًا.', to: '/reports' },
   'data/imports': { en: 'The import screens for registers and sites, and the duplicate checks of an import.', ar: 'شاشات الاستيراد للسجلات والمواقع وفحوص التكرار فيه.' },
   'data/mapping': { en: 'How the columns of an uploaded template map to register fields during import.', ar: 'كيفية ربط أعمدة القالب المرفوع بحقول السجل أثناء الاستيراد.' },
   'data/historical': { en: 'The historical load rules: which old records skip the usual checks.', ar: 'قواعد التحميل التاريخي: السجلات القديمة التي تتخطى الفحوص المعتادة.' },

@@ -249,6 +249,12 @@ import { PasskeyController, PasskeySettingController } from './security/passkeys
 import { PasskeyService } from './security/passkeys.service';
 import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
+import { ReportsController } from './reports/reports.controller';
+import { ReportSharesController } from './reports/report-shares.controller';
+import { ReportSharesService } from './reports/report-shares.service';
+import { ReportsService } from './reports/reports.service';
+import { ReportSchedulesService } from './reports/report-schedules.service';
+import { ReportDesignsService } from './reports/report-designs.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { LoginPageController } from './settings/login-page.controller';
@@ -406,6 +412,7 @@ StartChecklistController,
       WeeklyDraftController, 
 LinkTriggersController, 
 GuestAccessController,
+      ReportsController, ReportSharesController, // Report Center (own line: the long lines above conflict on every merge)
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
@@ -496,7 +503,9 @@ StartChecklistService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService,
-      CapacityService, HealthChecks,
+      ReportsService, ReportSharesService, ReportSchedulesService, ReportDesignsService, // Report Center (own line: the long lines above conflict on every merge; PdfService already registered below)
+      CapacityService, // main 0666 (own line, same reason)
+HealthChecks, 
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
