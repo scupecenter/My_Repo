@@ -21,7 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -37,6 +37,7 @@ import {
   downloadTemplate,
   useColumnLock,
   useRecordLock,
+  useBulkCreateRecords,
   useRecordOp,
   useRegisterDefs,
   useRegisterRecord,
@@ -65,6 +66,8 @@ import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
+import { PasteCreatePreview } from "@/components/PasteCreatePreview";
+import { planPasteCreate, type PastePlan } from "@/lib/pasteCreateRows";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
@@ -534,6 +537,93 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // N-080: the last 10 saved edits with their revert (the history panel below the toolbar); the 8-second limit is only for the toast and Ctrl+Z
   const [history, setHistory] = useState<UndoEntry[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  // C3-5 (migration 10420): a paste that runs past the loaded rows creates the missing rows. The paste starts at the cell the
+  // user last focused (row 0, first field column until then); the preview shows the split — updated cells, rows to create, refused
+  // rows — and nothing is written until it is confirmed.
+  const [pasteAnchor, setPasteAnchor] = useState<{ row: string; col: string } | null>(null);
+  const [pastePlan, setPastePlan] = useState<PastePlan | null>(null);
+  const [pasteBusy, setPasteBusy] = useState(false);
+  const bulkCreate = useBulkCreateRecords(key);
+  const onGridPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    if (view !== 'grid') return;
+    const text = e.clipboardData?.getData('text');
+    if (!text || !tbl.display.rangeedit) return;
+    e.preventDefault();
+    const anchorRow = pasteAnchor ? Math.max(0, real.findIndex((r) => r.id === pasteAnchor.row)) : 0;
+    const anchorColId = pasteAnchor?.col.startsWith('f:') ? pasteAnchor.col.slice(2) : '';
+    const anchorCol = Math.max(0, fieldCols.findIndex((c) => c.code === anchorColId));
+    setPastePlan(planPasteCreate({
+      text,
+      anchorRow,
+      anchorCol,
+      columns: fieldCols.map((c) => ({
+        code: c.code,
+        type: c.type,
+        required: !!c.required,
+        readOnly: !!c.read_only,
+        locked: !!c.locked,
+        ...(c.default_value !== undefined ? { defaultValue: c.default_value } : {}),
+        ...((c as { options?: { value: string; label_en: string; label_ar?: string | null }[] }).options ? { options: (c as { options: { value: string; label_en: string; label_ar?: string | null }[] }).options } : {}),
+        ...((c as { list?: { allow_other?: boolean } }).list?.allow_other ? { allowOther: true } : {}),
+      })),
+      rowIds: real.map((r) => r.id),
+      siteIds: real.map((r) => r.site_id ?? null),
+      canCreate: tbl.display.paste_create,
+      maxNewRows: tbl.display.paste_create_max_rows ?? 500,
+    }));
+  };
+  const applyPaste = async () => {
+    if (!pastePlan) return;
+    setPasteBusy(true);
+    const bulkActionId = crypto.randomUUID();
+    const befores = new Map<string, Record<string, unknown>>();
+    let updated = 0;
+    try {
+      for (const u of pastePlan.updates) {
+        const rec = real.find((r) => r.id === u.recordId);
+        if (!rec) continue;
+        const before: Record<string, unknown> = {};
+        for (const code of Object.keys(u.data)) before[code] = rec.data[code] ?? null;
+        befores.set(u.recordId, before);
+        await save.mutateAsync({ record: rec, patch: { data: u.data } });
+        updated += 1;
+      }
+      let created: RegisterRecord[] = [];
+      if (pastePlan.creates.length) {
+        const res = await bulkCreate.mutateAsync({
+          rows: pastePlan.creates.map((c) => ({ data: c.data, ...(c.site_id ? { site_id: c.site_id } : {}) })),
+          bulk_action_id: bulkActionId,
+        });
+        created = res.created;
+      }
+      // Undo of a paste: the updated cells go back to their before values and the created records are voided (never deleted).
+      const entry: UndoEntry = { id: Date.now(), text: t('registers.paste_create_done', { created: created.length, updated }), at: Date.now(), until: undoDeadline(), used: false, run: () => undefined };
+      entry.run = () => {
+        if (entry.used) return;
+        entry.used = true;
+        setHistory((h) => h.map((x) => (x.id === entry.id ? { ...x, used: true } : x)));
+        void (async () => {
+          for (const [id, before] of befores) {
+            const rec = real.find((r) => r.id === id);
+            if (!rec) continue;
+            try { await save.mutateAsync({ record: rec, patch: { data: before } }); } catch { /* one failed restore must not stop the rest */ }
+          }
+          for (const rec of created) {
+            try { await voidRec.mutateAsync({ record: rec, op: 'void', note: t('registers.paste_create_undo_reason') }); } catch { /* same */ }
+          }
+          toast(t('registers.inline_undone'));
+        })();
+      };
+      lastUndo.current = entry;
+      setHistory((h) => [entry, ...h].slice(0, 10));
+      toast(entry.text, 'ok', { ms: 8000, action: { label: t('common.undo'), onClick: entry.run } });
+    } catch (err) {
+      toast(registerErrorMessage(t, err), 'err');
+    } finally {
+      setPasteBusy(false);
+      setPastePlan(null);
+    }
+  };
   const savedToast = (text: string, saved: RegisterRecord, code: string, before: unknown) => {
     const now = undoDeadline(0); // same clock as the undo deadline (module helper)
     const entry: UndoEntry = { id: now, text, at: now, used: false, until: undoDeadline(), run: () => undefined };
@@ -1185,8 +1275,19 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       <WhatsNewHint id="register-board-preview-2026-11">{t("whatsnew.register_traits")}</WhatsNewHint>
       <ActiveChips chips={chips} onClear={clearAll} />
       {view === "grid" && (
+        <div onPaste={onGridPaste}>
+          {pastePlan && (
+            <PasteCreatePreview
+              plan={pastePlan}
+              columns={fieldCols.map((c) => ({ code: c.code, label: fieldLabel(c, i18n.language) }))}
+              onConfirm={() => void applyPaste()}
+              onCancel={() => setPastePlan(null)}
+              busy={pasteBusy}
+            />
+          )}
         <RegisterGrid
           testid="register-grid"
+          onFocusCell={(id, col) => setPasteAnchor({ row: id, col })}
           rows={real}
           columns={[
             { id: "site", label: label("site") },
@@ -1236,6 +1337,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             );
           }}
         />
+        </div>
       )}
       {view === "vertical" && (
         <>

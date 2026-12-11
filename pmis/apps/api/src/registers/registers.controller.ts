@@ -36,6 +36,13 @@ export class RegistersController {
     return this.registers.listRecords(auth, key, q);
   }
 
+  /** C3-5 (migration 10420): one paste that runs past the loaded rows creates the missing rows, at most 500 per call. */
+  @Post(':key/records/bulk-create')
+  @HttpCode(201)
+  async bulkCreate(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.registers.bulkCreate(auth, key, body);
+  }
+
   @Post(':key/records')
   @HttpCode(201)
   async create(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {

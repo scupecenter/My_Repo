@@ -41,7 +41,7 @@ describe('W8: Settings > Display (table display defaults)', () => {
   it('every signed-in user reads the defaults (the seed before any save) with an ETag', async () => {
     const res = await plain.api.call('get', '/settings/table-display');
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
+    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'paste_create', 'paste_create_max_rows', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
 
@@ -86,6 +86,26 @@ describe('W8: Settings > Display (table display defaults)', () => {
     expect(off.status).toBe(200);
     expect(off.body.defaults.rangeedit).toBe(false);
     const back = await put(admin, { defaults: { ...base, rangeedit: true }, reason: 'Back to the default' }, etag(off));
+    expect(back.status).toBe(200);
+  });
+
+  it('C3-5 (10420): paste_create is optional in a PUT, reads as off when missing, and paste_create_max_rows must be 1..500', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    expect(cur.body.defaults.paste_create).toBe(false);
+    expect(cur.body.defaults.paste_create_max_rows).toBe(500);
+    const base = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true };
+    const bad = await put(admin, { defaults: { ...base, paste_create: 'yes', paste_create_max_rows: 0 }, reason: 'Bad values' }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/defaults/paste_create:invalid', '/defaults/paste_create_max_rows:invalid']);
+    const old = await put(admin, { defaults: base, reason: 'Older client without paste_create' }, etag(cur));
+    expect(old.status).toBe(200);
+    expect(old.body.defaults.paste_create).toBe(false);
+    expect(old.body.defaults.paste_create_max_rows).toBe(500);
+    const on = await put(admin, { defaults: { ...base, paste_create: true, paste_create_max_rows: 100 }, reason: 'Paste-create on' }, etag(old));
+    expect(on.status).toBe(200);
+    expect(on.body.defaults.paste_create).toBe(true);
+    expect(on.body.defaults.paste_create_max_rows).toBe(100);
+    const back = await put(admin, { defaults: { ...base, paste_create: false, paste_create_max_rows: 500 }, reason: 'Back to the default' }, etag(on));
     expect(back.status).toBe(200);
   });
 

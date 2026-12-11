@@ -13415,6 +13415,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/bulk-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create many records in one paste (C3-5) */
+        post: operations["bulkCreateRegisterRecords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}": {
         parameters: {
             query?: never;
@@ -25898,6 +25918,10 @@ export interface components {
             select_all_max?: number;
             /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             rangeedit?: boolean;
+            /** @description 0.15.10420 (10420, C3-5). A paste that runs past the loaded rows creates the missing rows. Optional in a PUT (an older client keeps working); the GET always returns it (default false). */
+            paste_create?: boolean;
+            /** @description 0.15.10420 (10420, C3-5). The most rows one paste may create. Optional in a PUT; the GET always returns it (default 500). */
+            paste_create_max_rows?: number;
         };
         TableDisplaySetting: {
             defaults: components["schemas"]["TableDisplay"];
@@ -31111,6 +31135,30 @@ export interface components {
             custom?: components["schemas"]["CustomValues"];
             /** Format: uuid */
             external_party_id?: string | null;
+        };
+        BulkCreateRegisterRowInput: {
+            /** Format: uuid */
+            site_id?: string | null;
+            record_type?: string;
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        BulkCreateRegisterRecordsInput: {
+            rows: components["schemas"]["BulkCreateRegisterRowInput"][];
+            /** Format: uuid */
+            bulk_action_id?: string;
+        };
+        BulkCreateRegisterRecordsResult: {
+            /** Format: uuid */
+            bulk_action_id: string;
+            created: components["schemas"]["RegisterRecord"][];
+            rejected: {
+                index: number;
+                reason: string;
+            }[];
+            rows_created: number;
+            rows_rejected: number;
         };
         PhotoRules: {
             min_count?: number;
@@ -59204,6 +59252,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    bulkCreateRegisterRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCreateRegisterRecordsInput"];
+            };
+        };
+        responses: {
+            /** @description Created (and rejected, per row). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCreateRegisterRecordsResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -56,6 +56,13 @@ export function DisplaySettings() {
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-paste-create" checked={v.paste_create} onChange={(e) => setF({ ...v, paste_create: e.target.checked })} />{t('tstd.display_paste_create')}</label>
+      <div className="space-y-1">
+        <label className="text-sm font-semibold" htmlFor="display-default-paste-create-max">{t('tstd.display_paste_create_max_rows')}</label>
+        <input id="display-default-paste-create-max" type="number" min={1} max={500} step={10} className="input max-w-40" disabled={!can || !v.paste_create} data-testid="display-default-paste-create-max" value={v.paste_create_max_rows ?? 500} onChange={(e) => setF({ ...v, paste_create_max_rows: Number(e.target.value) })} />
+        <p className="text-xs text-mute">{t('tstd.display_paste_create_max_rows_hint')}</p>
+        <FieldErr errs={errs} path="/defaults/paste_create_max_rows" />
+      </div>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (

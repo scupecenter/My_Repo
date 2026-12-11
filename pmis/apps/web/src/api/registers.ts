@@ -49,6 +49,17 @@ export function useCreateRecord(key: string) {
   });
 }
 
+/** C3-5 (migration 10420): one paste that runs past the loaded rows creates the missing rows, at most 500 per call. */
+export type BulkCreateRegisterRow = { data: Record<string, unknown>; site_id?: string | null; record_type?: string };
+export type BulkCreateRegisterResult = { bulk_action_id: string; created: RegisterRecord[]; rejected: { index: number; reason: string }[]; rows_created: number; rows_rejected: number };
+export function useBulkCreateRecords(key: string) {
+  const qc = useQueryClient();
+  return useMutation<BulkCreateRegisterResult, ApiError, { rows: BulkCreateRegisterRow[]; bulk_action_id?: string }>({
+    mutationFn: (v) => api.post(`/registers/${key}/records/bulk-create`, { body: v }),
+    onSettled: () => settle(qc, key),
+  });
+}
+
 export function useUpdateRecord(key: string) {
   const qc = useQueryClient();
   return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; patch: RegisterRecordPatch }, { rollback: () => void; before?: RegisterRecord }>({

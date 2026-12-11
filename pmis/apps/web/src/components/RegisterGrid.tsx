@@ -11,11 +11,13 @@ export interface GridColumn { id: string; label: string }
  * sticky header and first column. It reads the same records as the Vertical list, so it adds no store and no request; a click or Enter opens
  * the record drawer like the list does. A cell that canEdit takes an inline editor on click (the save goes through the record update).
  */
-export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, testid = 'register-grid' }: {
+export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, onFocusCell, testid = 'register-grid' }: {
   columns: GridColumn[];
   rows: RegisterRecord[];
   cell: (columnId: string, r: RegisterRecord) => ReactNode;
   onOpen: (id: string) => void;
+  /** C3-5: the cell the user last focused, so a paste knows where its block starts (row 0, first column until then). */
+  onFocusCell?: (id: string, col: string) => void;
   /** Inline edit: true when the cell takes an editor (the record allows edit and the field is a simple type). */
   canEdit?: (columnId: string, r: RegisterRecord) => boolean;
   editing?: { id: string; col: string } | null;
@@ -41,6 +43,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
           {vr.padTop > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-top`} style={{ height: vr.padTop }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
           {rows.slice(vr.start, vr.end).map((r, i) => { const idx = vr.start + i; return (
             <tr key={r.id} style={vr.on ? { height: vr.rowH } : undefined} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
+              onFocus={(e) => { if (e.target === e.currentTarget) onFocusCell?.(r.id, columns[0]?.id ?? ''); }}
               onClick={() => onOpen(r.id)}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } }}>
               <td data-testid="reg-grid-no" className="px-2 py-2 text-end tabular-nums text-mute">{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></td>
@@ -49,7 +52,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
                 const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r);
                 return (
                   <td key={c.id} data-col={c.id} data-editable={editable || undefined}
-                    onClick={editable ? (e) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); } : undefined}
+                    onClick={editable ? (e) => { e.stopPropagation(); onFocusCell?.(r.id, c.id); onStartEdit?.(r.id, c.id); } : () => onFocusCell?.(r.id, c.id)}
                     className={`min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''}`}>
                     {on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r)}
                   </td>
