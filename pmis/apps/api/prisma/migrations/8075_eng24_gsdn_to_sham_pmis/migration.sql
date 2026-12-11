@@ -1,4 +1,4 @@
--- 8075_eng24_gsdn_to_sham_pmis: update the 6 live legacy-workspace-brand strings to 'Sham PMIS' in the function bodies created by 3032_eng24_producers_sched (me_notify_admins, 2) and rewritten by 3033_eng24_doors_values (idm_set_mfa_exempt, 4). The 3032/3033 files stay untouched (immutability); this migration issues the swap as CREATE OR REPLACE of the current live definitions. Later-patch sweep: nothing past 3033 touches these two functions (4919_unified_notifications mentions me_notify_admins only in comments). No API surface change, no openapi label.
+-- 8075_eng24_gsdn_to_sham_pmis: update the 6 live legacy-workspace-brand strings to 'Sham' in the function bodies created by 3032_eng24_producers_sched (me_notify_admins, 2) and rewritten by 3033_eng24_doors_values (idm_set_mfa_exempt, 4). The 3032/3033 files stay untouched (immutability); this migration issues the swap as CREATE OR REPLACE of the current live definitions. Later-patch sweep: nothing past 3033 touches these two functions (4919_unified_notifications mentions me_notify_admins only in comments). No API surface change, no openapi label.
 -- Mirror: db/sql/8075_eng24_gsdn_to_sham_pmis.sql (kept byte-identical to prisma/migrations/8075_eng24_gsdn_to_sham_pmis/migration.sql).
 
 CREATE OR REPLACE FUNCTION me_notify_admins(p_message text) RETURNS integer
@@ -39,8 +39,8 @@ BEGIN
     BEGIN
       IF public.mail_address_ok(adm_email) AND public.mail_enqueue_internal('identity.assignment_request', adm_email, adm,
            left('[PMIS] Assignment requested: ' || regexp_replace(u.display_name, '[\r\n]+', ' ', 'g'), 200),
-           who || ' asks for an assignment in Sham PMIS (status: ' || replace(u.status::text, '_', ' ') || ').' || coalesce(E'\n\nMessage:\n' || msg, '')
-             || E'\n\nOpen: {{app_url}}/admin/users/' || uid::text || E'\n\nSham PMIS.',
+           who || ' asks for an assignment in Sham (status: ' || replace(u.status::text, '_', ' ') || ').' || coalesce(E'\n\nMessage:\n' || msg, '')
+             || E'\n\nOpen: {{app_url}}/admin/users/' || uid::text || E'\n\nSham.',
            'notification:' || nid::text, false, jsonb_build_object('request_id', rid, 'notification_id', nid)) IS NOT NULL THEN
         mailed := mailed + 1;
       END IF;
@@ -89,8 +89,8 @@ BEGIN
     act := CASE WHEN was THEN 'mfa_exemption_changed' ELSE 'mfa_exemption_granted' END;
     aft := jsonb_build_object('exempt', true, 'until', p_until, 'granted_by', a);
     nid := gen_random_uuid();
-    nid := public.notify_one(p_user, 'mfa_exemption', 'You are exempt from the Sham PMIS MFA requirement', CASE WHEN p_until IS NULL THEN 'An administrator exempted your account from the Sham PMIS MFA requirement until it is revoked.'
-           ELSE 'An administrator exempted your account from the Sham PMIS MFA requirement until ' || to_char(p_until AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC.' END
+    nid := public.notify_one(p_user, 'mfa_exemption', 'You are exempt from the Sham MFA requirement', CASE WHEN p_until IS NULL THEN 'An administrator exempted your account from the Sham MFA requirement until it is revoked.'
+           ELSE 'An administrator exempted your account from the Sham MFA requirement until ' || to_char(p_until AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC.' END
         || ' MFA required by Microsoft 365 is not changed.', '/profile', NULL, NULL, NULL);
   ELSE
     IF NOT was THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This user is not exempt from MFA, so there is nothing to revoke.')); END IF;
@@ -98,7 +98,7 @@ BEGIN
     act := 'mfa_exemption_revoked';
     aft := jsonb_build_object('exempt', false);
     nid := gen_random_uuid();
-    nid := public.notify_one(p_user, 'mfa_exemption', 'Your MFA exemption was revoked', 'An administrator revoked the exemption of your account from the Sham PMIS MFA requirement. Sign-in and step-up follow the normal MFA rule again.', '/profile', NULL, NULL, NULL);
+    nid := public.notify_one(p_user, 'mfa_exemption', 'Your MFA exemption was revoked', 'An administrator revoked the exemption of your account from the Sham MFA requirement. Sign-in and step-up follow the normal MFA rule again.', '/profile', NULL, NULL, NULL);
   END IF;
   UPDATE public.users SET updated_at = now() WHERE id = p_user;
   PERFORM public.log_audit_write(act, 'user', p_user::text, bef, aft, rs, NULL, NULL, public.idm_on_behalf(), true);
