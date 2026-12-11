@@ -1,0 +1,154 @@
+import { http, HttpResponse } from "msw";
+import { API_BASE } from "@/api/client";
+import { problem } from "./handlers";
+
+const B = API_BASE;
+const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
+
+/** PMO foundation (contract 0.15.9643): mock data for the PMO dashboard and settings pages. Synthetic data; validation mirrors the contract. */
+const PF_ID = "10000000-0000-4000-8000-000000000001";
+const P1 = "10000000-0000-4000-8000-000000000011";
+const P2 = "10000000-0000-4000-8000-000000000012";
+const P3 = "10000000-0000-4000-8000-000000000013";
+
+const portfolios = [
+  { id: PF_ID, code: "P-J1", name_en: "Foundation portfolio", name_ar: "محفظة الأساس", is_default: true, row_version: 1, member_level: "admin", project_count: 3, site_count: 3 },
+];
+const projects = [
+  { id: P1, code: "PRJ-1", name_en: "First project", name_ar: null, status: "active", row_version: 1, portfolio_id: PF_ID, portfolio_code: "P-J1", site_count: 1, sites: [{ site_id: "a0000000-0000-4000-8000-000000000001", site_code: "S-001", name: "Site One", region_id: 1, overall_status: "completed", current_milestone: null }] },
+  { id: P2, code: "PRJ-2", name_en: "Second project", name_ar: null, status: "active", row_version: 1, portfolio_id: PF_ID, portfolio_code: "P-J1", site_count: 1, sites: [{ site_id: "a0000000-0000-4000-8000-000000000002", site_code: "S-002", name: "Site Two", region_id: 2, overall_status: "in_progress", current_milestone: null }] },
+  { id: P3, code: "PRJ-3", name_en: "Third project", name_ar: null, status: "active", row_version: 1, portfolio_id: PF_ID, portfolio_code: "P-J1", site_count: 1, sites: [{ site_id: "a0000000-0000-4000-8000-000000000003", site_code: "S-003", name: "Site Three", region_id: 3, overall_status: "not_started", current_milestone: null }] },
+];
+const regions = [
+  { region_id: 1, code: "R1", name_en: "Region One", name_ar: "المنطقة الأولى", site_count: 1, project_site_count: 1, unassigned_site_count: 0 },
+  { region_id: 2, code: "R2", name_en: "Region Two", name_ar: "المنطقة الثانية", site_count: 1, project_site_count: 1, unassigned_site_count: 0 },
+  { region_id: 3, code: "R3", name_en: "Region Three", name_ar: "المنطقة الثالثة", site_count: 1, project_site_count: 1, unassigned_site_count: 0 },
+];
+const definitions = [
+  { key: "project_count", name_en: "Project count", name_ar: "عدد المشاريع", formula: "count of visible projects", unit: "count", scope: "all", recomputable: true, dependency: null },
+  { key: "site_count", name_en: "Site count", name_ar: "عدد المواقع", formula: "count of sites of visible projects", unit: "count", scope: "all", recomputable: true, dependency: null },
+  { key: "progress_weighted", name_en: "Weighted progress", name_ar: "التقدم الموزون", formula: "100 times completed sites over all sites of the visible projects", unit: "percent", scope: "all", recomputable: true, dependency: null },
+  { key: "on_track_count", name_en: "On-track projects", name_ar: "المشاريع على المسار", formula: "active projects with no site on hold", unit: "count", scope: "all", recomputable: true, dependency: null },
+  { key: "at_risk_count", name_en: "At-risk projects", name_ar: "المشاريع المعرضة للخطر", formula: "active projects with a site on hold", unit: "count", scope: "all", recomputable: true, dependency: null },
+  { key: "not_started_count", name_en: "Not-started projects", name_ar: "المشاريع التي لم تبدأ", formula: "active projects with only not-started sites", unit: "count", scope: "all", recomputable: true, dependency: null },
+  { key: "sites_per_project_avg", name_en: "Sites per project", name_ar: "متوسط المواقع لكل مشروع", formula: "sites over projects with sites", unit: "ratio", scope: "all", recomputable: true, dependency: null },
+  { key: "regions_covered", name_en: "Regions covered", name_ar: "المناطق المشمولة", formula: "distinct regions of the sites of visible projects", unit: "count", scope: "all", recomputable: true, dependency: null },
+  { key: "budget_used_pct", name_en: "Budget used", name_ar: "الميزانية المستخدمة", formula: "spent over committed budget", unit: "percent", scope: "all", recomputable: false, dependency: "#3872" },
+  { key: "funding_committed", name_en: "Funding committed", name_ar: "التمويل الملتزم به", formula: "committed funding", unit: "count", scope: "all", recomputable: false, dependency: "#3872" },
+  { key: "allocation_load_pct", name_en: "Allocation load", name_ar: "حمل التخصيص", formula: "allocated hours over capacity", unit: "percent", scope: "all", recomputable: false, dependency: "#3868" },
+];
+const metricValues: Record<string, number> = {
+  project_count: 3, site_count: 3, progress_weighted: 33.33, on_track_count: 3, at_risk_count: 0,
+  not_started_count: 0, sites_per_project_avg: 1, regions_covered: 3,
+};
+
+let pmoSettings = {
+  version: 0,
+  export: { default_format: "xlsx", notify_on_done: false, include_audit: false },
+  allocation: { default_weekly_hours: 40, allow_overload: false },
+  reports: { default_scope: "all", include_unverified: false },
+  rounding: { deviation_bound: 0.01 },
+  reconciliation: { enabled: true },
+  strategy: { fit_weight: 30 },
+  contracts: { contractor_freshness_days: 365 },
+  metrics: { scope_default: "all" },
+  updated_at: null as string | null,
+  updated_by: null as string | null,
+};
+
+const rollup = (refDate: string | null) => ({
+  portfolio_id: PF_ID,
+  ref_date: refDate ?? "2026-12-11",
+  computed_at: "2026-12-11T10:00:00.000Z",
+  projects: projects.map((p) => ({ id: p.id, code: p.code, name_en: p.name_en, status: p.status, sites: 1, sites_completed: p.code === "PRJ-1" ? 1 : 0, sites_in_progress: p.code === "PRJ-2" ? 1 : 0, sites_not_started: p.code === "PRJ-3" ? 1 : 0, sites_on_hold: 0, sites_cancelled: 0 })),
+  totals: { projects: 3, sites: 3, sites_completed: 1, sites_in_progress: 1, sites_not_started: 1, sites_on_hold: 0, sites_cancelled: 0 },
+  partial: false,
+  excluded: { sites: 0, regions: [] },
+});
+
+export const pmoHandlers = [
+  http.get(`${B}/pmo/portfolios`, () => HttpResponse.json({ portfolios })),
+  http.post(`${B}/pmo/portfolios`, async ({ request }) => {
+    const b = (await request.json()) as { code: string; name_en: string; name_ar?: string | null; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, "validation_failed", "A reason is required");
+    const row = { id: "10000000-0000-4000-8000-000000000099", code: b.code, name_en: b.name_en, name_ar: b.name_ar ?? null, is_default: false, row_version: 1, created_at: "2026-12-11T10:00:00.000Z", updated_at: "2026-12-11T10:00:00.000Z", member_level: "admin", projects: [], project_count: 0, site_count: 0 };
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.get(`${B}/pmo/portfolios/:id`, ({ params }) => {
+    const pf = portfolios.find((p) => p.id === params.id);
+    if (!pf) return problem(404, "not_found", "No such portfolio");
+    return HttpResponse.json({ ...pf, projects, project_count: 3, site_count: 3 });
+  }),
+  http.get(`${B}/pmo/portfolios/:id/projects`, () => HttpResponse.json({ projects, total: 3 })),
+  http.get(`${B}/pmo/portfolios/:id/rollup`, ({ request }) => {
+    const refDate = new URL(request.url).searchParams.get("ref_date");
+    return HttpResponse.json(rollup(refDate));
+  }),
+  http.get(`${B}/pmo/portfolios/:id/members`, () => HttpResponse.json({ portfolio_id: PF_ID, members: [] })),
+  http.get(`${B}/pmo/portfolios/:id/sites`, () => HttpResponse.json({ portfolio_id: PF_ID, sites: projects.flatMap((p) => p.sites.map((s) => ({ ...s, project_id: p.id, project_code: p.code }))) })),
+  http.get(`${B}/pmo/projects`, () => HttpResponse.json({ projects, total: 3 })),
+  http.get(`${B}/pmo/projects/:id`, ({ params }) => {
+    const p = projects.find((x) => x.id === params.id);
+    if (!p) return problem(404, "not_found", "No such project");
+    return HttpResponse.json(p);
+  }),
+  http.get(`${B}/pmo/member-projects`, () => HttpResponse.json({ project_ids: [P1, P2, P3] })),
+  http.get(`${B}/pmo/regions`, () => HttpResponse.json({ regions })),
+  http.get(`${B}/pmo/regions/:id/sites`, ({ params }) => {
+    const region = regions.find((r) => r.region_id === Number(params.id));
+    if (!region) return problem(404, "not_found", "No such region");
+    const site = projects[region.region_id - 1];
+    return HttpResponse.json({
+      region_id: region.region_id, return_to: "/pmo", region_code: region.code, region_name_en: region.name_en, region_name_ar: region.name_ar,
+      sites: site.sites.map((s) => ({ ...s, project_id: site.id, project_code: site.code, project_name_en: site.name_en })),
+      total: 1, unassigned: 0,
+    });
+  }),
+  http.get(`${B}/pmo/strategies`, () => HttpResponse.json({ strategies: [] })),
+  http.get(`${B}/pmo/metrics/definitions`, () => HttpResponse.json({ definitions })),
+  http.get(`${B}/pmo/metrics/:key/value`, ({ params, request }) => {
+    const key = String(params.key);
+    const def = definitions.find((d) => d.key === key);
+    if (!def) return problem(404, "not_found", "No such indicator");
+    const url = new URL(request.url);
+    return HttpResponse.json({
+      scope_key: url.searchParams.get("scope") ?? "all", metric_key: key, ref_date: url.searchParams.get("ref_date") ?? "2026-12-11",
+      value: metricValues[key] ?? 0, inputs_hash: "mock", computed_at: "2026-12-11T10:00:00.000Z",
+      recomputable: def.recomputable, dependency: def.dependency,
+    });
+  }),
+  http.post(`${B}/pmo/metrics/compute`, async ({ request }) => {
+    const b = (await request.json()) as { scope_key: string; ref_date?: string };
+    return HttpResponse.json({ scope_key: b.scope_key, ref_date: b.ref_date ?? "2026-12-11", computed_at: "2026-12-11T10:00:00.000Z", inputs_hash: "mock", metrics: metricValues }, { status: 201 });
+  }),
+  http.get(`${B}/pmo/reconciliation`, ({ request }) => {
+    const url = new URL(request.url);
+    return HttpResponse.json({
+      scope_key: url.searchParams.get("scope") ?? "all", ref_date: url.searchParams.get("ref_date") ?? "2026-12-11",
+      bound: pmoSettings.rounding.deviation_bound, computed_at: "2026-12-11T10:00:00.000Z",
+      checks: [
+        { metric: "project_count", pmo_value: 3, site_value: 3, deviation: 0, within_bound: true },
+        { metric: "site_count", pmo_value: 3, site_value: 3, deviation: 0, within_bound: true },
+        { metric: "progress_weighted", pmo_value: 33.33, site_value: 33.33, deviation: 0, within_bound: true },
+      ],
+      reconciled: true,
+    });
+  }),
+  http.get(`${B}/pmo/contractor-check`, ({ request }) => {
+    const recordId = new URL(request.url).searchParams.get("record_id");
+    return HttpResponse.json({ record_id: recordId, exists: false, current: false, state: null, version_no: null, updated_at: null, age_days: null, freshness_days: 365, stale: null, valid: false, detail: "No current record in the contractors register." });
+  }),
+  http.get(`${B}/pmo/alerts`, () => HttpResponse.json({ portfolio_id: PF_ID, computed_at: "2026-12-11T10:00:00.000Z", budget: "unavailable", on_hold: [], stalled: [], unassigned_sites: 0, strip: { items: [] } })),
+  http.get(`${B}/settings/pmo`, () => HttpResponse.json(pmoSettings, tag(pmoSettings.version))),
+  http.put(`${B}/settings/pmo`, async ({ request }) => {
+    if (!request.headers.get("If-Match")) return problem(428, "precondition_required", "If-Match is required");
+    if (request.headers.get("If-Match") !== `"${pmoSettings.version}"`) return problem(412, "precondition_failed", "Changed by someone else; reload");
+    const b = (await request.json()) as { reason?: string } & Record<string, Record<string, unknown>>;
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, "validation_failed", "A reason is required");
+    for (const section of ["export", "allocation", "reports", "rounding", "reconciliation", "strategy", "contracts", "metrics"] as const) {
+      if (b[section]) pmoSettings = { ...pmoSettings, [section]: { ...pmoSettings[section], ...b[section] } };
+    }
+    pmoSettings = { ...pmoSettings, version: pmoSettings.version + 1, updated_at: "2026-12-11T10:00:00.000Z" };
+    return HttpResponse.json(pmoSettings, tag(pmoSettings.version));
+  }),
+];

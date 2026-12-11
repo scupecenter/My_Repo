@@ -1,0 +1,595 @@
+-- 9643_pmo_projects_portfolio: the project object and the one portfolio model (PMO bundle J-1, items 1a, 1b, 1d; decisions Q-1, N-project rule).
+-- Mirror: db/sql/9643_pmo_projects_portfolio.sql (kept byte-identical to prisma/migrations/9643_pmo_projects_portfolio/migration.sql).
+--
+-- WHAT THIS ADDS. On main there is no project object: the only project value is a 32 character label (migration 9611), and
+-- portfolio grouping lives only in unmerged PRs (#2488 migration 2640, #3488 migration 9343, #3870). This migration is the
+-- foundation those PRs rebase onto (merge order: J-1 first, then #2488, #3488, #3870):
+--   1. projects: a real project container. sites.project_id links a site to its project (nullable; existing sites stay unassigned).
+--   2. pmo_portfolios + pmo_portfolio_projects: ONE portfolio model (decision Q-1). A portfolio holds any number of projects
+--      (N-project rule: no fixed limit anywhere); a project belongs to exactly one portfolio (UNIQUE project_id), so a project
+--      cannot sit in two portfolios.
+--   3. pmo_portfolio_members: membership per portfolio with an ENFORCED level (executive / pmo / delivery). Membership restricts
+--      what the dashboard shows: pmo_member_project_ids() returns only the projects of the portfolios the caller belongs to
+--      (the F-03 fix: the function in #3488 selected every project despite its comment). A System Admin sees every project.
+--   4. pmo_portfolio_sites: a view (portfolio <- project <- site), the single source of membership for sites.
+--   5. pmo_portfolio_rollup(portfolio, ref_date, user): the N-agnostic rollup over projects (never over sites directly), with
+--      the partial/excluded semantics of #3620 (migration 9395): a site is excluded when its region is not viewable by the
+--      caller or its project is not in the caller's membership; partial is true when any active, non-cancelled site is excluded.
+--      It does NOT call portfolio_rollup() (migration 2640, unmerged): when #2488 merges, the rollup is reconciled with 2640
+--      and this function delegates to it; until then it computes directly from projects and sites.
+--   6. The PMO settings document ('pmo.settings'): one versioned JSON holding export, allocation, reports, rounding,
+--      reconciliation, strategy and contracts settings, read through pmo_setting() with documented defaults. No secret is ever
+--      stored here (keys are entered by the customer admin at install through Settings; the isolated-env trial uses a test double).
+-- DEPENDENCIES. #2488 (rollup carrier), #3488 (portfolio service adopts pmo_member_project_ids from here), #3870 (dashboard
+-- reads the rollup). #3620 (partial flag) is recorded, not merged here. No behaviour change to old migrations.
+-- RESET. pmo_portfolios and pmo_portfolio_members are configuration (KEEP); projects and pmo_portfolio_projects are project
+-- data (DELETE, part 'sites').
+
+SELECT set_config('app.region_ids', '*', true);
+
+CREATE TABLE IF NOT EXISTS public.projects (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code         text NOT NULL UNIQUE CHECK (char_length(btrim(code)) BETWEEN 3 AND 30),
+  name_en      text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 1 AND 200),
+  name_ar      text CHECK (name_ar IS NULL OR char_length(name_ar) BETWEEN 1 AND 200),
+  status       text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'on_hold', 'terminated', 'complete')),
+  created_by   uuid REFERENCES public.users (id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  row_version  integer NOT NULL DEFAULT 1 CHECK (row_version >= 1)
+);
+CREATE INDEX IF NOT EXISTS projects_status ON public.projects (status);
+
+CREATE TABLE IF NOT EXISTS public.pmo_portfolios (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  code        text NOT NULL UNIQUE CHECK (char_length(btrim(code)) BETWEEN 1 AND 40),
+  name_en     text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 1 AND 200),
+  name_ar     text CHECK (name_ar IS NULL OR char_length(name_ar) BETWEEN 1 AND 200),
+  is_default  boolean NOT NULL DEFAULT false,
+  created_by  uuid REFERENCES public.users (id),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  row_version integer NOT NULL DEFAULT 1 CHECK (row_version >= 1)
+);
+
+CREATE TABLE IF NOT EXISTS public.pmo_portfolio_projects (
+  portfolio_id uuid NOT NULL REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE,
+  project_id   uuid NOT NULL REFERENCES public.projects (id) ON DELETE CASCADE,
+  created_by   uuid REFERENCES public.users (id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (portfolio_id, project_id),
+  UNIQUE (project_id)
+);
+CREATE INDEX IF NOT EXISTS pmo_portfolio_projects_portfolio ON public.pmo_portfolio_projects (portfolio_id);
+
+CREATE TABLE IF NOT EXISTS public.pmo_portfolio_members (
+  portfolio_id uuid NOT NULL REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE,
+  user_id      uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+  level        text NOT NULL CHECK (level IN ('executive', 'pmo', 'delivery')),
+  created_by   uuid REFERENCES public.users (id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (portfolio_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS pmo_portfolio_members_user ON public.pmo_portfolio_members (user_id);
+
+ALTER TABLE public.sites ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES public.projects (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS sites_project ON public.sites (project_id);
+
+CREATE OR REPLACE VIEW public.pmo_portfolio_sites AS
+SELECT pp.portfolio_id, s.id AS site_id, s.project_id, s.region_id, s.site_code, s.overall_status
+FROM public.pmo_portfolio_projects pp
+JOIN public.sites s ON s.project_id = pp.project_id;
+
+-- The seeded portfolio. Membership of it is explicit (a row in pmo_portfolio_members): it does NOT take every project
+-- by itself, so membership still restricts what the dashboard shows.
+INSERT INTO public.pmo_portfolios (code, name_en, name_ar, is_default)
+VALUES ('ALL', 'All projects', 'كل المشاريع', true)
+ON CONFLICT (code) DO NOTHING;
+
+-- One versioned settings document for the PMO (export, allocation, reports, rounding, reconciliation, strategy,
+-- contracts). Defaults are the former behaviour; every switch that gates behaviour is off.
+INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+VALUES ('pmo.settings',
+  '{"version":0,"export":{"default_format":"xlsx","notify_on_done":false,"include_audit":false},"allocation":{"default_weekly_hours":40,"allow_overload":false},"reports":{"default_scope":"all","include_unverified":false},"rounding":{"deviation_bound":0.01},"reconciliation":{"enabled":true},"strategy":{"fit_weight":30},"contracts":{"contractor_freshness_days":365},"metrics":{"scope_default":"all"}}'::jsonb,
+  'PMO settings document (migration 9643): export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics.',
+  NULL, now())
+ON CONFLICT (key) DO NOTHING;
+
+-- A single setting out of the document, with its documented default when the document has no value yet.
+CREATE OR REPLACE FUNCTION public.pmo_setting(p_path text) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE p_path
+    WHEN 'export.default_format' THEN coalesce((SELECT value -> 'export' -> 'default_format' FROM public.settings WHERE key = 'pmo.settings'), '"xlsx"'::jsonb)
+    WHEN 'export.notify_on_done' THEN coalesce((SELECT value -> 'export' -> 'notify_on_done' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
+    WHEN 'export.include_audit' THEN coalesce((SELECT value -> 'export' -> 'include_audit' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
+    WHEN 'allocation.default_weekly_hours' THEN coalesce((SELECT value -> 'allocation' -> 'default_weekly_hours' FROM public.settings WHERE key = 'pmo.settings'), '40'::jsonb)
+    WHEN 'allocation.allow_overload' THEN coalesce((SELECT value -> 'allocation' -> 'allow_overload' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
+    WHEN 'reports.default_scope' THEN coalesce((SELECT value -> 'reports' -> 'default_scope' FROM public.settings WHERE key = 'pmo.settings'), '"all"'::jsonb)
+    WHEN 'reports.include_unverified' THEN coalesce((SELECT value -> 'reports' -> 'include_unverified' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
+    WHEN 'rounding.deviation_bound' THEN coalesce((SELECT value -> 'rounding' -> 'deviation_bound' FROM public.settings WHERE key = 'pmo.settings'), '0.01'::jsonb)
+    WHEN 'reconciliation.enabled' THEN coalesce((SELECT value -> 'reconciliation' -> 'enabled' FROM public.settings WHERE key = 'pmo.settings'), 'true'::jsonb)
+    WHEN 'strategy.fit_weight' THEN coalesce((SELECT value -> 'strategy' -> 'fit_weight' FROM public.settings WHERE key = 'pmo.settings'), '30'::jsonb)
+    WHEN 'contracts.contractor_freshness_days' THEN coalesce((SELECT value -> 'contracts' -> 'contractor_freshness_days' FROM public.settings WHERE key = 'pmo.settings'), '365'::jsonb)
+    WHEN 'metrics.scope_default' THEN coalesce((SELECT value -> 'metrics' -> 'scope_default' FROM public.settings WHERE key = 'pmo.settings'), '"all"'::jsonb)
+    ELSE NULL::jsonb END $$;
+
+-- The PMO settings document as the API serves it (GET /settings/pmo). When the row is missing, the documented defaults are served.
+CREATE OR REPLACE FUNCTION public.pmo_settings_json() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce((SELECT jsonb_build_object(
+    'version', coalesce((value ->> 'version')::int, 0),
+    'export', coalesce(value -> 'export', '{"default_format":"xlsx","notify_on_done":false,"include_audit":false}'::jsonb),
+    'allocation', coalesce(value -> 'allocation', '{"default_weekly_hours":40,"allow_overload":false}'::jsonb),
+    'reports', coalesce(value -> 'reports', '{"default_scope":"all","include_unverified":false}'::jsonb),
+    'rounding', coalesce(value -> 'rounding', '{"deviation_bound":0.01}'::jsonb),
+    'reconciliation', coalesce(value -> 'reconciliation', '{"enabled":true}'::jsonb),
+    'strategy', coalesce(value -> 'strategy', '{"fit_weight":30}'::jsonb),
+    'contracts', coalesce(value -> 'contracts', '{"contractor_freshness_days":365}'::jsonb),
+    'metrics', coalesce(value -> 'metrics', '{"scope_default":"all"}'::jsonb),
+    'updated_at', updated_at,
+    'updated_by', updated_by)
+  FROM public.settings WHERE key = 'pmo.settings'),
+  jsonb_build_object('version', 0,
+    'export', '{"default_format":"xlsx","notify_on_done":false,"include_audit":false}'::jsonb,
+    'allocation', '{"default_weekly_hours":40,"allow_overload":false}'::jsonb,
+    'reports', '{"default_scope":"all","include_unverified":false}'::jsonb,
+    'rounding', '{"deviation_bound":0.01}'::jsonb,
+    'reconciliation', '{"enabled":true}'::jsonb,
+    'strategy', '{"fit_weight":30}'::jsonb,
+    'contracts', '{"contractor_freshness_days":365}'::jsonb,
+    'metrics', '{"scope_default":"all"}'::jsonb,
+    'updated_at', NULL::timestamptz,
+    'updated_by', NULL::uuid)) $$;
+
+-- The writer of the PMO settings document (PUT /settings/pmo): admin.settings edit, a reason, If-Match on the version.
+CREATE OR REPLACE FUNCTION public.admin_save_pmo_settings(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; before jsonb; after jsonb; v int; errs jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+    VALUES ('pmo.settings', '{"version":0}'::jsonb, 'PMO settings document (migration 9643).', NULL, now()) ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'pmo.settings' FOR UPDATE;
+  cur := public.pmo_settings_json();
+  v := (cur ->> 'version')::int;
+  IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF jsonb_typeof(p_config) IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/', 'required', 'A settings document is required.'))));
+  END IF;
+  IF (p_config -> 'export' ->> 'default_format') IS NOT NULL AND (p_config -> 'export' ->> 'default_format') NOT IN ('xlsx', 'csv') THEN
+    errs := errs || public.reg_err_item('/export/default_format', 'invalid', 'xlsx or csv.');
+  END IF;
+  IF (p_config -> 'allocation' ->> 'default_weekly_hours') IS NOT NULL AND ((p_config -> 'allocation' ->> 'default_weekly_hours')::numeric < 1 OR (p_config -> 'allocation' ->> 'default_weekly_hours')::numeric > 168) THEN
+    errs := errs || public.reg_err_item('/allocation/default_weekly_hours', 'invalid', '1 to 168 hours.');
+  END IF;
+  IF (p_config -> 'rounding' ->> 'deviation_bound') IS NOT NULL AND ((p_config -> 'rounding' ->> 'deviation_bound')::numeric < 0 OR (p_config -> 'rounding' ->> 'deviation_bound')::numeric > 1) THEN
+    errs := errs || public.reg_err_item('/rounding/deviation_bound', 'invalid', '0 to 1.');
+  END IF;
+  IF (p_config -> 'strategy' ->> 'fit_weight') IS NOT NULL AND ((p_config -> 'strategy' ->> 'fit_weight')::numeric < 0 OR (p_config -> 'strategy' ->> 'fit_weight')::numeric > 100) THEN
+    errs := errs || public.reg_err_item('/strategy/fit_weight', 'invalid', '0 to 100.');
+  END IF;
+  IF (p_config -> 'contracts' ->> 'contractor_freshness_days') IS NOT NULL AND ((p_config -> 'contracts' ->> 'contractor_freshness_days')::numeric < 1 OR (p_config -> 'contracts' ->> 'contractor_freshness_days')::numeric > 3650) THEN
+    errs := errs || public.reg_err_item('/contracts/contractor_freshness_days', 'invalid', '1 to 3650 days.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  before := cur - 'updated_at' - 'updated_by';
+  UPDATE public.settings SET value = jsonb_build_object(
+      'version', v + 1,
+      'export', (cur -> 'export') || coalesce(p_config -> 'export', '{}'::jsonb),
+      'allocation', (cur -> 'allocation') || coalesce(p_config -> 'allocation', '{}'::jsonb),
+      'reports', (cur -> 'reports') || coalesce(p_config -> 'reports', '{}'::jsonb),
+      'rounding', (cur -> 'rounding') || coalesce(p_config -> 'rounding', '{}'::jsonb),
+      'reconciliation', (cur -> 'reconciliation') || coalesce(p_config -> 'reconciliation', '{}'::jsonb),
+      'strategy', (cur -> 'strategy') || coalesce(p_config -> 'strategy', '{}'::jsonb),
+      'contracts', (cur -> 'contracts') || coalesce(p_config -> 'contracts', '{}'::jsonb),
+      'metrics', (cur -> 'metrics') || coalesce(p_config -> 'metrics', '{}'::jsonb)),
+    updated_by = public.app_actor(), updated_at = now() WHERE key = 'pmo.settings';
+  after := public.pmo_settings_json();
+  PERFORM public.log_audit_write('pmo_settings_update', 'setting', 'pmo.settings', before, after - 'updated_at' - 'updated_by', btrim(p_reason));
+  RETURN after;
+END $$;
+
+-- F-03, fixed: the projects the caller may see through portfolio membership. A System Admin sees every project;
+-- anyone else sees only the projects of the portfolios they belong to. No fixed limit: the whole list is returned.
+CREATE OR REPLACE FUNCTION public.pmo_member_project_ids(p_user uuid) RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE WHEN public.app_user_is_system_admin(p_user)
+    THEN (SELECT coalesce(array_agg(id), '{}'::uuid[]) FROM public.projects)
+    ELSE (SELECT coalesce(array_agg(DISTINCT pp.project_id), '{}'::uuid[])
+          FROM public.pmo_portfolio_projects pp
+          JOIN public.pmo_portfolio_members m ON m.portfolio_id = pp.portfolio_id AND m.user_id = p_user)
+  END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_can_view_project(p_user uuid, p_project uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.app_user_is_system_admin(p_user) OR p_project = ANY (public.pmo_member_project_ids(p_user)) $$;
+
+-- One project as the API serves it, with its sites and its portfolio. A caller who may not view the project gets not_found.
+CREATE OR REPLACE FUNCTION public.pmo_project_json(p_project uuid, p_user uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r jsonb;
+BEGIN
+  IF NOT public.pmo_can_view_project(p_user, p_project) THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT jsonb_build_object(
+      'id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar, 'status', p.status,
+      'row_version', p.row_version, 'created_at', p.created_at, 'updated_at', p.updated_at,
+      'portfolio_id', pp.portfolio_id,
+      'portfolio_code', pf.code,
+      'sites', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+          'site_id', s.id, 'site_code', s.site_code, 'name', s.name, 'region_id', s.region_id,
+          'overall_status', s.overall_status, 'current_milestone', s.current_milestone) ORDER BY s.site_code), '[]'::jsonb)
+        FROM public.sites s WHERE s.project_id = p.id),
+      'site_count', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id))
+    INTO r
+    FROM public.projects p
+    LEFT JOIN public.pmo_portfolio_projects pp ON pp.project_id = p.id
+    LEFT JOIN public.pmo_portfolios pf ON pf.id = pp.portfolio_id
+    WHERE p.id = p_project;
+  IF r IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN r;
+END $$;
+
+-- The portfolios the caller may see (a System Admin sees every portfolio; anyone else sees the portfolios they belong
+-- to), with the level they hold in each. No fixed limit.
+CREATE OR REPLACE FUNCTION public.pmo_portfolios_json(p_user uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object('portfolios', coalesce(jsonb_agg(jsonb_build_object(
+      'id', pf.id, 'code', pf.code, 'name_en', pf.name_en, 'name_ar', pf.name_ar, 'is_default', pf.is_default,
+      'row_version', pf.row_version,
+      'member_level', CASE WHEN public.app_user_is_system_admin(p_user) THEN 'admin' ELSE m.level END,
+      'project_count', (SELECT count(*)::int FROM public.pmo_portfolio_projects pp WHERE pp.portfolio_id = pf.id),
+      'site_count', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = pf.id)
+    ) ORDER BY pf.is_default DESC, pf.code), '[]'::jsonb))
+  FROM public.pmo_portfolios pf
+  LEFT JOIN public.pmo_portfolio_members m ON m.portfolio_id = pf.id AND m.user_id = p_user
+  WHERE public.app_user_is_system_admin(p_user) OR m.user_id IS NOT NULL $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_json(p_portfolio uuid, p_user uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r jsonb; admin boolean; member boolean;
+BEGIN
+  admin := public.app_user_is_system_admin(p_user);
+  member := EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user);
+  IF NOT admin AND NOT member THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT jsonb_build_object(
+      'id', pf.id, 'code', pf.code, 'name_en', pf.name_en, 'name_ar', pf.name_ar, 'is_default', pf.is_default,
+      'row_version', pf.row_version, 'created_at', pf.created_at, 'updated_at', pf.updated_at,
+      'member_level', CASE WHEN admin THEN 'admin' ELSE (SELECT level FROM public.pmo_portfolio_members m WHERE m.portfolio_id = pf.id AND m.user_id = p_user) END,
+      'projects', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+          'id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar, 'status', p.status,
+          'row_version', p.row_version,
+          'site_count', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id),
+          'sites_completed', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id AND s.overall_status = 'completed')
+        ) ORDER BY p.code), '[]'::jsonb)
+        FROM public.pmo_portfolio_projects pp JOIN public.projects p ON p.id = pp.project_id WHERE pp.portfolio_id = pf.id),
+      'project_count', (SELECT count(*)::int FROM public.pmo_portfolio_projects pp WHERE pp.portfolio_id = pf.id),
+      'site_count', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = pf.id))
+    INTO r FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio;
+  IF r IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN r;
+END $$;
+
+-- The projects the caller may see, optionally inside one portfolio. No fixed limit: every visible project is listed.
+CREATE OR REPLACE FUNCTION public.pmo_projects_json(p_user uuid, p_portfolio uuid DEFAULT NULL) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object('projects', coalesce(jsonb_agg(jsonb_build_object(
+      'id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar, 'status', p.status,
+      'row_version', p.row_version,
+      'portfolio_id', pp.portfolio_id, 'portfolio_code', pf.code,
+      'site_count', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id),
+      'sites_completed', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id AND s.overall_status = 'completed')
+    ) ORDER BY p.code), '[]'::jsonb),
+    'total', (SELECT count(*)::int FROM public.projects p
+      LEFT JOIN public.pmo_portfolio_projects pp ON pp.project_id = p.id
+      WHERE p.id = ANY (public.pmo_member_project_ids(p_user)) AND (p_portfolio IS NULL OR pp.portfolio_id = p_portfolio)))
+  FROM public.projects p
+  LEFT JOIN public.pmo_portfolio_projects pp ON pp.project_id = p.id
+  LEFT JOIN public.pmo_portfolios pf ON pf.id = pp.portfolio_id
+  WHERE p.id = ANY (public.pmo_member_project_ids(p_user)) AND (p_portfolio IS NULL OR pp.portfolio_id = p_portfolio) $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_members_json(p_portfolio uuid, p_user uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r jsonb; admin boolean; member boolean;
+BEGIN
+  admin := public.app_user_is_system_admin(p_user);
+  member := EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user);
+  IF NOT admin AND NOT member THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio) THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT jsonb_build_object('portfolio_id', p_portfolio, 'members', coalesce(jsonb_agg(jsonb_build_object(
+      'user_id', m.user_id, 'display_name', u.display_name, 'level', m.level, 'created_at', m.created_at
+    ) ORDER BY u.display_name), '[]'::jsonb))
+    INTO r
+    FROM public.pmo_portfolio_members m JOIN public.users u ON u.id = m.user_id WHERE m.portfolio_id = p_portfolio;
+  RETURN r;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_sites_json(p_portfolio uuid, p_user uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r jsonb; admin boolean; member boolean;
+BEGIN
+  admin := public.app_user_is_system_admin(p_user);
+  member := EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user);
+  IF NOT admin AND NOT member THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio) THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT jsonb_build_object('portfolio_id', p_portfolio, 'sites', coalesce(jsonb_agg(jsonb_build_object(
+      'site_id', ps.site_id, 'site_code', ps.site_code, 'project_id', ps.project_id, 'region_id', ps.region_id,
+      'overall_status', ps.overall_status) ORDER BY ps.site_code), '[]'::jsonb),
+    'total', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio))
+    INTO r FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio;
+  RETURN coalesce(r, jsonb_build_object('portfolio_id', p_portfolio, 'sites', '[]'::jsonb, 'total', 0));
+END $$;
+
+-- The N-agnostic rollup over projects (never over sites directly). ref_date defaults to today. partial is true when any
+-- active, non-cancelled site of this portfolio is hidden from the caller because its region is not viewable; excluded
+-- carries that count and the regions, never the names of what the caller may not see. A site of another portfolio is
+-- simply not part of this portfolio, never an exclusion.
+-- When #2488 (migration 2640) merges, this function is reconciled with portfolio_rollup() and delegates to it.
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_rollup(p_portfolio uuid, p_ref_date date, p_user uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ref date := coalesce(p_ref_date, public.cal_today());
+DECLARE regs int[] := public.wf_actor_regions('sites', 'view');
+DECLARE admin boolean := public.app_user_is_system_admin(p_user);
+DECLARE r jsonb;
+BEGIN
+  IF NOT admin AND NOT EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio) THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT jsonb_build_object(
+    'portfolio_id', p_portfolio, 'ref_date', ref, 'computed_at', now(),
+    'projects', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'id', p.id, 'code', p.code, 'name_en', p.name_en, 'status', p.status,
+        'sites', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id),
+        'sites_completed', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id AND s.overall_status = 'completed'),
+        'sites_in_progress', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id AND s.overall_status = 'in_progress'),
+        'sites_not_started', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id AND s.overall_status = 'not_started'),
+        'sites_on_hold', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id AND s.overall_status = 'on_hold'),
+        'sites_cancelled', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id AND s.overall_status = 'cancelled')
+      ) ORDER BY p.code), '[]'::jsonb)
+      FROM public.pmo_portfolio_projects pp JOIN public.projects p ON p.id = pp.project_id WHERE pp.portfolio_id = p_portfolio),
+    'totals', jsonb_build_object(
+      'projects', (SELECT count(*)::int FROM public.pmo_portfolio_projects pp WHERE pp.portfolio_id = p_portfolio),
+      'sites', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio),
+      'sites_completed', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio AND ps.overall_status = 'completed'),
+      'sites_in_progress', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio AND ps.overall_status = 'in_progress'),
+      'sites_not_started', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio AND ps.overall_status = 'not_started'),
+      'sites_on_hold', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio AND ps.overall_status = 'on_hold'),
+      'sites_cancelled', (SELECT count(*)::int FROM public.pmo_portfolio_sites ps WHERE ps.portfolio_id = p_portfolio AND ps.overall_status = 'cancelled')),
+    'partial', (SELECT count(*)::int FROM public.sites s
+      JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id AND pp.portfolio_id = p_portfolio
+      WHERE s.is_active AND s.overall_status <> 'cancelled' AND regs IS NOT NULL AND NOT (s.region_id = ANY (regs))) > 0,
+    'excluded', jsonb_build_object(
+      'sites', (SELECT count(*)::int FROM public.sites s
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id AND pp.portfolio_id = p_portfolio
+        WHERE s.is_active AND s.overall_status <> 'cancelled' AND regs IS NOT NULL AND NOT (s.region_id = ANY (regs))),
+      'regions', (SELECT coalesce(jsonb_agg(DISTINCT s.region_id), '[]'::jsonb) FROM public.sites s
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id AND pp.portfolio_id = p_portfolio
+        WHERE s.is_active AND s.overall_status <> 'cancelled' AND regs IS NOT NULL AND NOT (s.region_id = ANY (regs)))))
+    INTO r;
+  RETURN r;
+END $$;
+
+-- Writers: admin.settings edit, a reason, If-Match on row_version. The portfolio assignment of a project is exactly one
+-- row in pmo_portfolio_projects (a project with no row is unassigned and visible to a System Admin only).
+CREATE OR REPLACE FUNCTION public.pmo_project_save(p_id uuid, p_code text, p_name_en text, p_name_ar text, p_status text, p_portfolio_id uuid, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE t public.projects%ROWTYPE; before jsonb; after jsonb; nid uuid;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_code IS NULL OR char_length(btrim(p_code)) NOT BETWEEN 3 AND 30 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/code', 'invalid', '3 to 30 characters.'))));
+  END IF;
+  IF p_name_en IS NULL OR char_length(btrim(p_name_en)) NOT BETWEEN 1 AND 200 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/name_en', 'invalid', '1 to 200 characters.'))));
+  END IF;
+  IF p_status IS NULL OR p_status NOT IN ('draft', 'active', 'on_hold', 'terminated', 'complete') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'draft, active, on_hold, terminated or complete.'))));
+  END IF;
+  IF p_portfolio_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio_id) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/portfolio_id', 'unknown', 'No such portfolio.'))));
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.projects p WHERE p.code = btrim(p_code) AND p.id IS DISTINCT FROM p_id) THEN
+    PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'A project with this code exists.'));
+  END IF;
+  IF p_id IS NULL THEN
+    INSERT INTO public.projects (code, name_en, name_ar, status, created_by)
+    VALUES (btrim(p_code), btrim(p_name_en), NULLIF(btrim(coalesce(p_name_ar, '')), ''), p_status, public.app_actor()) RETURNING id INTO nid;
+  ELSE
+    SELECT * INTO t FROM public.projects WHERE id = p_id FOR UPDATE;
+    IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+    IF p_version IS NOT NULL AND p_version <> t.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+    before := public.pmo_project_json(p_id, public.app_actor());
+    UPDATE public.projects SET code = btrim(p_code), name_en = btrim(p_name_en), name_ar = NULLIF(btrim(coalesce(p_name_ar, '')), ''),
+      status = p_status, updated_at = now(), row_version = row_version + 1 WHERE id = p_id;
+    nid := p_id;
+  END IF;
+  DELETE FROM public.pmo_portfolio_projects WHERE project_id = nid;
+  IF p_portfolio_id IS NOT NULL THEN
+    INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id, created_by) VALUES (p_portfolio_id, nid, public.app_actor());
+  END IF;
+  after := public.pmo_project_json(nid, public.app_actor());
+  PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'pmo_project_create' ELSE 'pmo_project_update' END, 'project', nid::text, before, after, btrim(p_reason));
+  RETURN after;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_save(p_id uuid, p_code text, p_name_en text, p_name_ar text, p_is_default boolean, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE t public.pmo_portfolios%ROWTYPE; before jsonb; after jsonb; nid uuid;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_code IS NULL OR char_length(btrim(p_code)) NOT BETWEEN 1 AND 40 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/code', 'invalid', '1 to 40 characters.'))));
+  END IF;
+  IF p_name_en IS NULL OR char_length(btrim(p_name_en)) NOT BETWEEN 1 AND 200 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/name_en', 'invalid', '1 to 200 characters.'))));
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.code = btrim(p_code) AND pf.id IS DISTINCT FROM p_id) THEN
+    PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'A portfolio with this code exists.'));
+  END IF;
+  IF p_id IS NULL THEN
+    INSERT INTO public.pmo_portfolios (code, name_en, name_ar, is_default, created_by)
+    VALUES (btrim(p_code), btrim(p_name_en), NULLIF(btrim(coalesce(p_name_ar, '')), ''), coalesce(p_is_default, false), public.app_actor()) RETURNING id INTO nid;
+  ELSE
+    SELECT * INTO t FROM public.pmo_portfolios WHERE id = p_id FOR UPDATE;
+    IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+    IF p_version IS NOT NULL AND p_version <> t.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+    before := public.pmo_portfolio_json(p_id, public.app_actor());
+    UPDATE public.pmo_portfolios SET code = btrim(p_code), name_en = btrim(p_name_en), name_ar = NULLIF(btrim(coalesce(p_name_ar, '')), ''),
+      is_default = coalesce(p_is_default, is_default), updated_at = now(), row_version = row_version + 1 WHERE id = p_id;
+    nid := p_id;
+  END IF;
+  IF coalesce(p_is_default, false) THEN UPDATE public.pmo_portfolios SET is_default = false WHERE id <> id; END IF;
+  after := public.pmo_portfolio_json(nid, public.app_actor());
+  PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'pmo_portfolio_create' ELSE 'pmo_portfolio_update' END, 'portfolio', nid::text, before, after, btrim(p_reason));
+  RETURN after;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_member_save(p_portfolio uuid, p_member uuid, p_level text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio) THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_member) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/user_id', 'unknown', 'No such user.'))));
+  END IF;
+  IF p_level NOT IN ('executive', 'pmo', 'delivery') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/level', 'invalid', 'executive, pmo or delivery.'))));
+  END IF;
+  before := public.pmo_portfolio_members_json(p_portfolio, public.app_actor());
+  INSERT INTO public.pmo_portfolio_members (portfolio_id, user_id, level, created_by) VALUES (p_portfolio, p_member, p_level, public.app_actor())
+  ON CONFLICT (portfolio_id, user_id) DO UPDATE SET level = EXCLUDED.level;
+  PERFORM public.log_audit_write('pmo_portfolio_member_save', 'portfolio', p_portfolio::text, before, public.pmo_portfolio_members_json(p_portfolio, public.app_actor()), btrim(p_reason));
+  RETURN public.pmo_portfolio_members_json(p_portfolio, public.app_actor());
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_member_remove(p_portfolio uuid, p_member uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_member) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  before := public.pmo_portfolio_members_json(p_portfolio, public.app_actor());
+  DELETE FROM public.pmo_portfolio_members WHERE portfolio_id = p_portfolio AND user_id = p_member;
+  PERFORM public.log_audit_write('pmo_portfolio_member_remove', 'portfolio', p_portfolio::text, before, public.pmo_portfolio_members_json(p_portfolio, public.app_actor()), btrim(p_reason));
+  RETURN public.pmo_portfolio_members_json(p_portfolio, public.app_actor());
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_project_assign_site(p_project uuid, p_site uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT EXISTS (SELECT 1 FROM public.projects p WHERE p.id = p_project) THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.id = p_site) THEN PERFORM public.wf_err('not_found'); END IF;
+  before := public.pmo_project_json(p_project, public.app_actor());
+  UPDATE public.sites SET project_id = p_project WHERE id = p_site;
+  PERFORM public.log_audit_write('pmo_project_assign_site', 'project', p_project::text, before, public.pmo_project_json(p_project, public.app_actor()), btrim(p_reason));
+  RETURN public.pmo_project_json(p_project, public.app_actor());
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_project_unassign_site(p_site uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE pid uuid; before jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT project_id INTO pid FROM public.sites WHERE id = p_site;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF pid IS NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/site_id', 'invalid', 'The site has no project.')))); END IF;
+  before := public.pmo_project_json(pid, public.app_actor());
+  UPDATE public.sites SET project_id = NULL WHERE id = p_site;
+  PERFORM public.log_audit_write('pmo_project_unassign_site', 'project', pid::text, before, public.pmo_project_json(pid, public.app_actor()), btrim(p_reason));
+  RETURN public.pmo_project_json(pid, public.app_actor());
+END $$;
+
+-- Row-level security: the tables are closed to the application role (REVOKE ALL, repeated in app_grants.sql, which
+-- re-runs the blanket grant on every deploy) and reached only through SECURITY DEFINER functions owned by pmis_definer,
+-- so row security is ENABLED and FORCED with no policy except the seed-write policy: a table with RLS and no usable policy
+-- is closed to every other role.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['projects', 'pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+    EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    EXECUTE format('GRANT SELECT ON public.%I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    FOREACH t IN ARRAY ARRAY['projects', 'pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'] LOOP
+      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    END LOOP;
+  END IF;
+  EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM PUBLIC';
+  EXECUTE 'GRANT SELECT ON public.pmo_portfolio_sites TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM pmis_app'; END IF;
+  EXECUTE 'GRANT SELECT ON public.sites TO pmis_definer';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_portfolios, public.pmo_portfolio_members TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, DELETE ON public.projects, public.pmo_portfolio_projects TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.sites TO pmis_reset_owner';
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_setting(text)', 'pmo_settings_json()', 'admin_save_pmo_settings(jsonb,text,integer)',
+                           'pmo_member_project_ids(uuid)', 'pmo_can_view_project(uuid,uuid)', 'pmo_project_json(uuid,uuid)',
+                           'pmo_portfolios_json(uuid)', 'pmo_portfolio_json(uuid,uuid)', 'pmo_projects_json(uuid,uuid)',
+                           'pmo_portfolio_members_json(uuid,uuid)', 'pmo_portfolio_sites_json(uuid,uuid)',
+                           'pmo_portfolio_rollup(uuid,date,uuid)', 'pmo_project_save(uuid,text,text,text,text,uuid,text,integer)',
+                           'pmo_portfolio_save(uuid,text,text,text,boolean,text,integer)',
+                           'pmo_portfolio_member_save(uuid,uuid,text,text)', 'pmo_portfolio_member_remove(uuid,uuid,text)',
+                           'pmo_project_assign_site(uuid,uuid,text)', 'pmo_project_unassign_site(uuid,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    FOREACH f IN ARRAY ARRAY['pmo_setting(text)', 'pmo_settings_json()', 'admin_save_pmo_settings(jsonb,text,integer)',
+                             'pmo_member_project_ids(uuid)', 'pmo_can_view_project(uuid,uuid)', 'pmo_project_json(uuid,uuid)',
+                             'pmo_portfolios_json(uuid)', 'pmo_portfolio_json(uuid,uuid)', 'pmo_projects_json(uuid,uuid)',
+                             'pmo_portfolio_members_json(uuid,uuid)', 'pmo_portfolio_sites_json(uuid,uuid)',
+                             'pmo_portfolio_rollup(uuid,date,uuid)', 'pmo_project_save(uuid,text,text,text,text,uuid,text,integer)',
+                             'pmo_portfolio_save(uuid,text,text,text,boolean,text,integer)',
+                             'pmo_portfolio_member_save(uuid,uuid,text,text)', 'pmo_portfolio_member_remove(uuid,uuid,text)',
+                             'pmo_project_assign_site(uuid,uuid,text)', 'pmo_project_unassign_site(uuid,text)'] LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END LOOP;
+  END IF;
+END $$;
+
+-- Data reset (0361 pattern): the portfolios and their membership are configuration (KEEP); projects and the
+-- portfolio-project rows are project data (DELETE, part 'sites').
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_portfolios''' IN def) = 0 THEN
+    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''pmo_portfolios'', ''pmo_portfolio_members''');
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_portfolio_projects''' IN def) = 0 THEN
+    IF position('(''baseline_entries'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list anchor was not found'; END IF;
+    EXECUTE replace(def, '(''baseline_entries'', ''delete''',
+      '(''projects'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_portfolio_projects'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''baseline_entries'', ''delete''');
+  END IF;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_foundation_applied', 'workflow', NULL,
+        jsonb_build_object('setting', 'pmo.settings', 'tables', jsonb_build_array('projects', 'pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'), 'view', 'pmo_portfolio_sites', 'doors', jsonb_build_array('pmo_member_project_ids', 'pmo_portfolio_rollup', 'pmo_project_save', 'pmo_portfolio_save', 'admin_save_pmo_settings')),
+        'PMO foundation: project object, one portfolio model, membership filter, rollup (migration 9643).');
