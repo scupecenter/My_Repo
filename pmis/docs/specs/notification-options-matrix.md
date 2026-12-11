@@ -1,6 +1,6 @@
 # The complete notification options matrix (type x channel) + complete channel settings
 
-Status: built. Migration 9620, contract 0.15.9620. No new N-number: the numbers around this work are
+Status: built. Migration 9623, contract 0.15.9623. No new N-number: the numbers around this work are
 taken (N-064 email-in on main, N-065 SSO, N-066 dashboard, N-068 collapsible groups, N-069 skip-to-content),
 so this spec uses the descriptive name `notification-options-matrix.md`.
 
@@ -18,7 +18,7 @@ values and flips the toggle. Nothing missing.
 
 - **The matrix is eight channels wide.** Every governed notification type (the 25 catalogue types of
   `notif_catalogue()`) now has a switch for in-app push, email, SMS, WhatsApp, Telegram, web push, webhook
-  and chat. Migration 9620 opens the save function (`admin_set_notification_policy`) to the six new keys,
+  and chat. Migration 9623 opens the save function (`admin_set_notification_policy`) to the six new keys,
   keeps them off by default (catalogue defaults false; a stored row keeps them false unless the admin switches
   one on), keeps in-app/email required on every row, and keeps the mandatory lock on the two channels a
   mandatory type has on by default. The read path (`notif_policy_view`) and the gate already read channel
@@ -114,8 +114,10 @@ edit it) or `app.module.ts`.
 ## Verification
 
 - Base main head verified unchanged before branching: `53d1efea250fd202def2f15cac8ab5104ae283da`.
-- Migration 9620 verified free (no hits on main or in open PR titles; 9620/9621 were already verified free
-  by the registry worker). The four patch anchors were each verified unique in the stored function text.
+- Migration number: 9620 was verified free when this work started, but two sibling PRs claimed it while
+  this PR was being built (open PR #3883 Slack and open PR #3885 task-due), so the migration was renumbered to
+  9623. 9623 is verified free (zero code-search hits; no open PR title claims it; the newest open PR is #3888).
+  The four patch anchors were each verified unique in the stored function text.
 - Tests included: API database test `notification-options-matrix.test.ts` (catalogue defaults, view
   round-trip, gate sanity, save-function text guard) and web test `notificationOptionsMatrix.test.tsx`
   (eight switches per row with the six new ones off, record column, dormant email fields + check + test-mail
