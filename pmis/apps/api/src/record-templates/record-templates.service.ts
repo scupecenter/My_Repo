@@ -15,7 +15,8 @@ const saveSchema = z.object({
   data: z.record(z.string().max(100), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(100), z.null()])).refine((d) => Object.keys(d).length <= 200, 'At most 200 values.'),
 }).strict();
 
-export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string }
+export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string; is_default?: boolean }
+export interface ProjectRecordDefaultDto { register_key: string; record_type: string | null; data: Record<string, unknown>; set_by: string | null; updated_at: string }
 
 /**
  * Personal record templates (improvement list item 8, migration 0741). The database returns only the caller's own. A template only fills a form: the normal create
@@ -49,5 +50,35 @@ export class RecordTemplatesService {
   archive(id: string): Promise<RecordTemplateDto> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.run(Prisma.sql`SELECT record_tpl_archive(${id}::uuid) AS r`);
+  }
+
+  /** Migration 10031 (M5-3): mark one of the caller's own templates as the default for its register. A template of someone else answers 404, never 403. */
+  setDefault(id: string): Promise<RecordTemplateDto> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    return this.run(Prisma.sql`SELECT record_tpl_set_default(${id}::uuid) AS r`);
+  }
+
+  /** Migration 10031 (M5-3): clear the caller's default for a register (a no-op when none is set). */
+  clearDefault(body: unknown): Promise<{ register_key: string; is_default: boolean; template_id: string | null }> {
+    const b = parse(z.object({ register_key: KEY }).strict(), body);
+    return this.run(Prisma.sql`SELECT record_tpl_clear_default(${b.register_key}::text) AS r`);
+  }
+
+  /** Migration 10031 (M5-3): the program-level default of a register, if one is set. */
+  projectDefault(q: Record<string, unknown>): Promise<ProjectRecordDefaultDto | null> {
+    const key = parse(KEY, oneParam(q, 'register_key'));
+    return this.run(Prisma.sql`SELECT project_record_default_json(${key}::text) AS r`);
+  }
+
+  /** Migration 10031 (M5-3): set (or replace) the program-level default of a register. System Admin only; the function checks the right and the reason. */
+  setProjectDefault(body: unknown): Promise<ProjectRecordDefaultDto> {
+    const b = parse(saveSchema.extend({ reason: z.string().trim().min(3) }).omit({ name: true }).strict(), body);
+    return this.run(Prisma.sql`SELECT admin_set_project_record_default(${b.register_key}::text, ${b.record_type ?? null}::text, ${JSON.stringify(b.data)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  /** Migration 10031 (M5-3): clear the program-level default of a register. System Admin only. */
+  clearProjectDefault(body: unknown): Promise<{ register_key: string; data: null }> {
+    const b = parse(z.object({ register_key: KEY, reason: z.string().trim().min(3) }).strict(), body);
+    return this.run(Prisma.sql`SELECT admin_clear_project_record_default(${b.register_key}::text, ${b.reason}::text) AS r`);
   }
 }

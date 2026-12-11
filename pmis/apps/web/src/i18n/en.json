@@ -9491,7 +9491,21 @@
     "name": "Template name",
     "save": "Save",
     "saved": "Template saved",
-    "exists": "You already have a template with this name."
+    "exists": "You already have a template with this name.",
+    "my_default": "My default",
+    "no_default": "No default",
+    "set_default": "Set as default",
+    "clear_default": "Clear default",
+    "default_set": "Default set",
+    "default_cleared": "Default cleared",
+    "project_default": "Project default",
+    "project_default_set": "Project default is set",
+    "project_default_none": "No project default",
+    "set_project_default": "Set as project default",
+    "clear_project_default": "Clear project default",
+    "default_reason": "Reason",
+    "project_default_saved": "Project default saved",
+    "project_default_cleared": "Project default cleared"
   },
   "homeScreen": {
     "title": "Home screen",
@@ -11196,6 +11210,10 @@
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",
+    "fd_title": "Field defaults",
+    "fd_note": "A default template fills a new form of its register. The fill only touches fields that are still empty, and choosing another template always wins over the default.",
+    "fd_enabled": "Fill new forms from my default template",
+    "fd_hint": "Off stops the automatic fill for everyone. Your own default and the project default stay saved.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",
     "gadgets_title": "Navigation gadgets",

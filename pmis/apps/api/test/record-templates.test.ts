@@ -3,9 +3,10 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { actor } from './wf-helpers';
+import { actor, plainAdmin } from './wf-helpers';
 
-/** Migration 0741, contract 0.15.621: personal record templates. */
+/** Migration 0741, contract 0.15.621: personal record templates.
+ * Migration 10031 (M5-3): per-user field defaults E11 and per-project defaults for PMO registers. */
 const TAG = randomBytes(3).toString('hex');
 let app: NestExpressApplication;
 let db: PgClient;
@@ -32,5 +33,52 @@ describe('personal record templates', () => {
     const row = await db.query('SELECT is_active FROM user_record_templates WHERE id = $1', [made.body.id]);
     expect(row.rows[0]).toEqual({ is_active: false });
     expect((await ann.api.call('get', '/record-templates')).status).toBe(422);
+  });
+});
+
+describe('per-user field defaults (10031)', () => {
+  it('one active default per person and register; switching moves it and audits every switch; hiding revokes it; another person gets 404', async () => {
+    const ann = await actor(app, db, { grants: [['sites', 'view']] });
+    const ben = await actor(app, db, { grants: [['sites', 'view']] });
+    const a = await ann.api.call('post', '/record-templates', { register_key: 'procurement', name: `Default A ${TAG}`, data: { remark: 'a' } });
+    const b = await ann.api.call('post', '/record-templates', { register_key: 'procurement', name: `Default B ${TAG}`, data: { remark: 'b' } });
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect((await ben.api.call('post', `/record-templates/${a.body.id}/default`)).status).toBe(404);
+    const d1 = await ann.api.call('post', `/record-templates/${a.body.id}/default`);
+    expect(d1.status).toBe(200);
+    expect(d1.body).toMatchObject({ id: a.body.id, is_default: true });
+    const d2 = await ann.api.call('post', `/record-templates/${b.body.id}/default`);
+    expect(d2.status).toBe(200);
+    const list = (await ann.api.call('get', '/record-templates?register_key=procurement')).body.items as { id: string; is_default?: boolean }[];
+    expect(list.find((t) => t.id === a.body.id)?.is_default).toBe(false);
+    expect(list.find((t) => t.id === b.body.id)?.is_default).toBe(true);
+    const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'field_default_set' AND entity_id IN ($1, $2)`, [a.body.id, b.body.id]);
+    expect(audit.rows[0].n).toBe(2);
+    expect((await ann.api.call('post', `/record-templates/${b.body.id}/archive`)).status).toBe(200);
+    const row = await db.query('SELECT is_active, is_default FROM user_record_templates WHERE id = $1', [b.body.id]);
+    expect(row.rows[0]).toEqual({ is_active: false, is_default: false });
+    const cleared = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'field_default_cleared' AND entity_id = $1`, [b.body.id]);
+    expect(cleared.rows[0].n).toBe(1);
+    expect((await ann.api.call('post', '/record-templates/clear-default', { register_key: 'procurement' })).status).toBe(200);
+  });
+});
+
+describe('project-level field defaults (10031)', () => {
+  it('set, read and clear by a System Admin; a plain user is refused; the values are a snapshot', async () => {
+    const admin = await plainAdmin(app, db, true);
+    const ann = await actor(app, db, { grants: [['sites', 'view']] });
+    const body = { register_key: 'procurement', record_type: 'pr', data: { remark: 'Project standard', qty: 1 }, reason: 'Project default for procurement' };
+    expect((await ann.api.call('post', '/record-templates/project-default', body)).status).toBe(403);
+    const set = await admin.api.call('post', '/record-templates/project-default', body);
+    expect(set.status).toBe(200);
+    expect(set.body).toMatchObject({ register_key: 'procurement', record_type: 'pr', data: { remark: 'Project standard', qty: 1 } });
+    const got = await ann.api.call('get', '/record-templates/project-default?register_key=procurement');
+    expect(got.status).toBe(200);
+    expect(got.body).toMatchObject({ register_key: 'procurement', data: { remark: 'Project standard', qty: 1 } });
+    const cleared = await admin.api.call('post', '/record-templates/project-default/clear', { register_key: 'procurement', reason: 'No longer the project standard' });
+    expect(cleared.status).toBe(200);
+    const gone = await ann.api.call('get', '/record-templates/project-default?register_key=procurement');
+    expect(gone.body).toBeNull();
   });
 });
