@@ -6,11 +6,12 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ExportSchedulesService } from './export-schedules.service';
 import { MasterExportService } from './master-export.service';
+import { ReportLibraryService } from './report-library.service';
 
 /** Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
 @Controller('exports')
 export class ExportsController {
-  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService) {}
+  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly library: ReportLibraryService) {}
 
   @Get('parts')
   parts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -63,6 +64,30 @@ export class ExportsController {
   @Delete('schedules/:id')
   removeSchedule(@Param('id') id: string) {
     return this.schedules.remove(id);
+  }
+
+  /** The data-source index (R1-2, migration 0897): every active register plus the eight PMO source families. */
+  @Get('sources')
+  listSources(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.library.sources(auth, q);
+  }
+
+  /** The report library (R1-2, migration 0897): sources, favourites and recent in one call. */
+  @Get('library')
+  libraryList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.library.library(auth, q);
+  }
+
+  @Post('library/favourite')
+  @HttpCode(200)
+  setFavourite(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.library.setFavourite(auth, body);
+  }
+
+  @Post('library/recent')
+  @HttpCode(200)
+  touchRecent(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.library.touchRecent(auth, body);
   }
 
   @ExportAction()

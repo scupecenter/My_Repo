@@ -12,6 +12,7 @@ info:
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9371 (2026-12-04): the bounds of the derived site-complexity coefficient as Settings fields (DAY1-16b; migration 9371, mirror `db/sql/9371_dash_site_complexity_clamp.sql`). Additive. 0.15.593 clamps every coefficient to [0.25, 4] with the numbers written in the build functions. The new setting `dashboard.site_complexity_clamp` (default the same two numbers, so nothing changes until a save) holds them; `GET`/`PUT /settings/dashboard/site-complexity-weighting` gain optional `min_coefficient` (0.05 to 1) and `max_coefficient` (1 to 20), left out keeps the current bound. Same guards and audit row as 4682. The derivation of the coefficient is unchanged.
+    - 0.15.9906 (2026-12-12): Reports settings, the data-source index and the report library (R1-2; migration 0897, mirror `db/sql/0897_reports_settings.sql`). Additive. New `GET`/`PUT /settings/reports` (`getReportsSettings`, `setReportsSettings`; reads need `reports.view`, writes are a System Admin or an all-regions `admin.settings` delegate, reason, If-Match, audited as `reports_config_update`): the logo and headers, per-role formats, row limit, hidden reports, delivery-log and snapshot retention, default recipients per team, default send format, mail language, scope-aware PMO settings and certified sources. New `GET /exports/sources` (`listReportSources`) and `GET /exports/library` (`getReportLibrary`): the data-source index (every active register plus the eight PMO source families with certified metrics from the J-1 metric dictionary; a family is available only when its backing objects have landed) and the library (sources, favourites, recent in one call, one search). New `POST /exports/library/favourite` and `POST /exports/library/recent` (favourites per user, recent kept to the latest 20). No new scheduling or delivery engine (Path B). Two new per-user tables (`report_favourites`, `report_recent_views`, DELETE in the data reset).
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
@@ -9121,6 +9122,128 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/ExportPart' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /exports/sources:
+    get:
+      tags: [exports]
+      operationId: listReportSources
+      summary: The data-source index (0.15.9906)
+      description: 0.15.9906 (migration 0897). Every active register as a source (`src_<register_key>`) with a description, freshness, row count, certified marking and hiding through `reports.config`, plus the eight PMO source families with certified metrics from the J-1 metric dictionary. A PMO family is available only when its backing objects have landed; until then it is listed with its dependency, never with invented numbers. Reads need `reports.view`. `q` searches names and keys.
+      parameters:
+      - name: q
+        in: query
+        schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: The sources.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportSourceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /exports/library:
+    get:
+      tags: [exports]
+      operationId: getReportLibrary
+      summary: The report library (0.15.9906)
+      description: 0.15.9906 (migration 0897). Sources, the caller's favourites and the recent reports in one call, searched by one query. Reads need `reports.view`.
+      parameters:
+      - name: q
+        in: query
+        schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: The library.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /exports/library/favourite:
+    post:
+      tags: [exports]
+      operationId: setReportFavourite
+      summary: Mark or unmark a favourite report (0.15.9906)
+      description: 0.15.9906 (migration 0897). Needs `reports.view`. The label is stored with the favourite because the client knows the title.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportFavouriteInput'}
+      responses:
+        '200':
+          description: The caller's favourites after the change.
+          content:
+            application/json:
+              schema: { type: array, items: {$ref: '#/components/schemas/ReportLibraryEntry'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/library/recent:
+    post:
+      tags: [exports]
+      operationId: touchReportRecent
+      summary: Record a report view (0.15.9906)
+      description: 0.15.9906 (migration 0897). Needs `reports.view`. Keeps the latest 20 recent reports per user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRecentInput'}
+      responses:
+        '200':
+          description: The caller's recent reports after the change.
+          content:
+            application/json:
+              schema: { type: array, items: {$ref: '#/components/schemas/ReportLibraryEntry'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/reports:
+    get:
+      tags: [settings]
+      operationId: getReportsSettings
+      summary: The Reports settings (0.15.9906)
+      description: 0.15.9906 (migration 0897). Reads need `reports.view`, so every report reader gets the row limit, the default format and what is hidden.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReportsSettings
+      summary: Save the Reports settings (reason, If-Match, audited, versioned) (0.15.9906)
+      description: 0.15.9906 (migration 0897). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A reason is required; If-Match is checked when sent. Absent fields keep their stored value. Each save writes one audit row with before and after values and the reason.
+      x-db-path: admin_set_reports_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/ReportsSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+
   /exports/master/{export_id}/download:
     get:
       tags: [exports]
@@ -30198,6 +30321,118 @@ components:
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [string, 'null'], format: uuid }
         version: { type: integer, description: The ETag value. }
+    ReportsSettings:
+      type: object
+      description: '0.15.9906. The Reports settings (`reports.config`, migration 0897).'
+      required: [config, version, can_edit]
+      properties:
+        config: {$ref: '#/components/schemas/ReportsSettingsInput'}
+        version: { type: integer, description: The ETag value. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by:
+          type: [object, 'null']
+          properties:
+            id: { type: string, format: uuid }
+            display_name: { type: string }
+            employee_id: { type: [string, 'null'] }
+        can_edit: { type: boolean }
+    ReportsSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        logo: { type: boolean }
+        header_en: { type: string, maxLength: 120 }
+        header_ar: { type: string, maxLength: 120 }
+        formats:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string, enum: [csv, pdf, email] }
+        row_limit: { type: integer, minimum: 100, maximum: 5000 }
+        hidden: { type: array, maxItems: 50, items: { type: string } }
+        retention_days: { type: integer, minimum: 30, maximum: 3650 }
+        snapshot_retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        default_recipients_per_team:
+          type: object
+          additionalProperties:
+            type: array
+            maxItems: 20
+            items: { type: string, format: uuid }
+        default_format: { type: string, enum: [pdf, xlsx, csv] }
+        mail_language: { type: string, enum: [ar, en, recipient] }
+        scope:
+          type: object
+          additionalProperties: false
+          properties:
+            portfolio_key: { type: string, maxLength: 40 }
+            project_key: { type: string, maxLength: 40 }
+            evm_thresholds:
+              type: object
+              additionalProperties: false
+              properties:
+                spi_low: { type: number, minimum: 0, maximum: 2 }
+                cpi_low: { type: number, minimum: 0, maximum: 2 }
+            health_bands:
+              type: object
+              additionalProperties: false
+              properties:
+                green: { type: integer, minimum: 1, maximum: 100 }
+                amber: { type: integer, minimum: 0, maximum: 99 }
+            board_default_recipients: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+        certified_sources: { type: array, maxItems: 100, items: { type: string } }
+    ReportSource:
+      type: object
+      required: [key, kind, source, name_en, description, certified, hidden, available]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [register, pmo] }
+        source: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        description: { type: string }
+        module_key: { type: string }
+        certified: { type: boolean }
+        hidden: { type: boolean }
+        rows: { type: [integer, 'null'] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        available: { type: boolean }
+        dependency: { type: [string, 'null'] }
+        metric_keys: { type: array, items: { type: string } }
+    ReportSourceList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: {$ref: '#/components/schemas/ReportSource'} }
+    ReportLibraryEntry:
+      type: object
+      required: [report_key, label]
+      properties:
+        report_key: { type: string }
+        label: { type: string }
+        created_at: { type: string, format: date-time }
+        viewed_at: { type: string, format: date-time }
+    ReportLibrary:
+      type: object
+      required: [sources, favourites, recent]
+      properties:
+        sources: { type: array, items: {$ref: '#/components/schemas/ReportSource'} }
+        favourites: { type: array, items: {$ref: '#/components/schemas/ReportLibraryEntry'} }
+        recent: { type: array, items: {$ref: '#/components/schemas/ReportLibraryEntry'} }
+    ReportFavouriteInput:
+      type: object
+      additionalProperties: false
+      required: [report_key, favourite]
+      properties:
+        report_key: { type: string, maxLength: 200 }
+        favourite: { type: boolean }
+        label: { type: string, maxLength: 200 }
+    ReportRecentInput:
+      type: object
+      additionalProperties: false
+      required: [report_key, label]
+      properties:
+        report_key: { type: string, maxLength: 200 }
+        label: { type: string, maxLength: 200 }
         can_edit: { type: boolean }
     ExportUnattendedInput:
       type: object
