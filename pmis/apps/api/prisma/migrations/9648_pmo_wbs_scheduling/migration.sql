@@ -464,14 +464,14 @@ BEGIN
       SELECT w.id,
         least(w.ls, public.cal_add_workdays(w.lf, -(w.dur_eff - 1), cal),
           (SELECT min(CASE e.kind
-            WHEN 'SS' THEN public.cal_add_workdays(s.ls, -e.lag_days, cal)
-            WHEN 'SF' THEN public.cal_add_workdays(s.lf, -e.lag_days, cal)
-            END) FROM _wbe e JOIN _wbs s ON s.id = e.to_node_id WHERE e.from_node_id = w.id AND e.kind IN ('SS', 'SF'))) AS nls,
+            WHEN 'SS' THEN public.cal_add_workdays(succ.ls, -e.lag_days, cal)
+            WHEN 'SF' THEN public.cal_add_workdays(succ.lf, -e.lag_days, cal)
+            END) FROM _wbe e JOIN _wbs succ ON succ.id = e.to_node_id WHERE e.from_node_id = w.id AND e.kind IN ('SS', 'SF'))) AS nls,
         least(w.lf,
           (SELECT min(CASE e.kind
-            WHEN 'FS' THEN public.cal_add_workdays(s.ls, -e.lag_days, cal)
-            WHEN 'FF' THEN public.cal_add_workdays(s.lf, -e.lag_days, cal)
-            END) FROM _wbe e JOIN _wbs s ON s.id = e.to_node_id WHERE e.from_node_id = w.id AND e.kind IN ('FS', 'FF'))) AS nlf
+            WHEN 'FS' THEN public.cal_add_workdays(succ.ls, -e.lag_days, cal)
+            WHEN 'FF' THEN public.cal_add_workdays(succ.lf, -e.lag_days, cal)
+            END) FROM _wbe e JOIN _wbs succ ON succ.id = e.to_node_id WHERE e.from_node_id = w.id AND e.kind IN ('FS', 'FF'))) AS nlf
       FROM _wbs w WHERE NOT w.done
     )
     UPDATE _wbs w SET ls = c.nls, lf = least(c.nlf, public.cal_add_workdays(c.nls, w.dur_eff - 1, cal))
