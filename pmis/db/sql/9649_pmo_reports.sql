@@ -446,9 +446,9 @@ END $$;
 -- unattended, only while the pmo.reports switch is on. Nothing here checks an actor.
 CREATE OR REPLACE FUNCTION pmo_report_schedules_due_unattended() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE on boolean := coalesce((public.pmo_reports_cfg() ->> 'unattended')::boolean, false);
+DECLARE unattended_on boolean := coalesce((public.pmo_reports_cfg() ->> 'unattended')::boolean, false);
 BEGIN
-  IF NOT on THEN RETURN '[]'::jsonb; END IF;
+  IF NOT unattended_on THEN RETURN '[]'::jsonb; END IF;
   RETURN coalesce((
     SELECT jsonb_agg(jsonb_build_object('id', x ->> 'id', 'owner_id', x ->> 'owner_id', 'name', x ->> 'name', 'spec', x -> 'spec',
       'next_due_at', public.pmo_report_schedule_next(x, coalesce((x ->> 'last_started_at')::timestamptz, (x ->> 'created_at')::timestamptz))) ORDER BY x ->> 'created_at')
