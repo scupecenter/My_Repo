@@ -28,6 +28,8 @@ export type ErrorCode =
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // FT-17 (0.15.4252): calendar sync
+  | 'unauthorized' | 'calendar_not_configured'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off';
 
@@ -40,6 +42,8 @@ export interface FieldError {
 const TITLES: Record<string, string> = {
   validation_failed: 'Validation failed',
   unauthenticated: 'Not signed in',
+  unauthorized: 'Not allowed',
+  calendar_not_configured: 'Calendar sync is not configured',
   step_up_required: 'Re-authentication required',
   mfa_required: 'Two-factor sign-in required',
   pending_assignment: 'Account is waiting for an assignment',

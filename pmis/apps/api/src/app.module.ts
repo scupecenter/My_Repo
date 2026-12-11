@@ -150,6 +150,8 @@ import { InboundAdminController, InboundReceiveController } from './integrations
 import { InboundService } from './integrations/inbound.service';
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
+import { CalendarSyncController } from './calendar/calendar-sync.controller';
+import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
@@ -432,6 +434,7 @@ GuestAccessController,
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
+      CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
@@ -518,6 +521,7 @@ GuestAccessService,
       GithubService, // FT-14 (4263: GitHub inbound, own line)
       InboundService, // 0.15.4084 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
+      CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
