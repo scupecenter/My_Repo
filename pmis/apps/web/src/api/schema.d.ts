@@ -15620,6 +15620,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entity-locks/unlock-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The open unlock requests of the record locks (0.15.10200) */
+        get: operations["listUnlockRequests"];
+        put?: never;
+        /**
+         * Ask a System Admin to unlock a locked record (0.15.10200)
+         * @description 0.15.10200. Any signed-in user may ask; a reason of 3 to 2000 characters is required. One open request per record (409 `invalid_transition` while one is open, or when the record is not locked). The request is audited as `entity_lock_unlock_request`. No step-up: the request changes nothing; the decision does.
+         */
+        post: operations["requestUnlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entity-locks/unlock-requests/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or deny an unlock request (0.15.10200)
+         * @description 0.15.10200. System Admin only (403 `action_forbidden` otherwise), with step-up. An approval unlocks the record through `ent_lock_set`; a denial only closes the request. A request that is already decided answers 409 `invalid_transition`. Audited as `entity_lock_unlock_request`.
+         */
+        post: operations["decideUnlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks/columns/{kind}/{field}": {
         parameters: {
             query?: never;
@@ -24442,6 +24485,28 @@ export interface components {
          */
         TemplateRejectReason: "size_or_rows_exceeded" | "tpl_missing" | "template_unknown_or_inactive" | "outdated_version" | "wrong_template" | "checksum_mismatch" | "import_not_allowed" | "not_xlsx" | "macros_not_allowed" | "tpl_invalid" | "not_a_master" | "structure_mismatch" | "is_pmis_template";
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
+        UnlockRequest: {
+            id: string;
+            kind: "site" | "company" | "task" | "snag" | "document" | "project" | "baseline" | "gate" | "benefit" | "contract" | "risk";
+            target_id: string;
+            reason: string;
+            requested_at: string;
+            requested_by?: string | null;
+            status: "pending" | "approved" | "denied";
+            decided_by?: string | null;
+            decided_at?: string | null;
+            decision_reason?: string | null;
+            label?: string | null;
+        };
+        UnlockRequestInput: {
+            kind: "site" | "company" | "task" | "snag" | "document" | "project" | "baseline" | "gate" | "benefit" | "contract" | "risk";
+            id: string;
+            reason: string;
+        };
+        UnlockDecideInput: {
+            approve: boolean;
+            reason: string;
+        };
         UploadWarning: {
             /**
              * @description `column_not_owned`: values were typed in a column Sham PMIS calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
@@ -63338,6 +63403,94 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listUnlockRequests: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "denied";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unlock requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnlockRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    requestUnlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Asked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideUnlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockDecideInput"];
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        approved: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };

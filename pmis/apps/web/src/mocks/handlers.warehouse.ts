@@ -37,6 +37,8 @@ const itemCols: MockCol[] = [];
 /** 0565: the entity locks of the Warehouse and the Daily Plan (in memory, reset with the module). */
 const ENT_LOCKS: { id: string; kind: string; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null }[] = [];
 const ENT_COLS: { id: string; kind: string; field: string; reason: string; locked_at: string; locked_by: string | null }[] = [];
+/** 10200: the unlock requests of the record locks (in memory, reset with the module). */
+const UNLOCK_REQUESTS: { id: string; kind: string; target_id: string; reason: string; requested_at: string; requested_by: string | null; status: 'pending' | 'approved' | 'denied'; decided_by: string | null; decided_at: string | null; decision_reason: string | null; label: string | null }[] = [];
 
 /** The lots of the first stock item, oldest expiry first (a lot without a date last). */
 const mockLots = () => {
@@ -69,6 +71,32 @@ export const warehouseHandlers = [
     if (i < 0) return problem(409, 'invalid_transition', 'This column is not locked.');
     ENT_COLS.splice(i, 1);
     return HttpResponse.json({ kind: params.kind, field: params.field, locked: false });
+  }),
+  /* 10200: the unlock requests of the record locks. The explicit routes sit before the :kind/:id routes. */
+  http.get(`${B}/entity-locks/unlock-requests`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const status = new URL(request.url).searchParams.get('status');
+    return HttpResponse.json(UNLOCK_REQUESTS.filter((r) => !status || r.status === status));
+  }),
+  http.post(`${B}/entity-locks/unlock-requests`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Body & { kind?: string; id?: string }; const e = bad(b); if (e) return e;
+    if (!ENT_LOCKS.some((l) => l.kind === b.kind && l.target_id === b.id)) return problem(409, 'invalid_transition', 'This record is not locked.');
+    if (UNLOCK_REQUESTS.some((r) => r.kind === b.kind && r.target_id === b.id && r.status === 'pending')) return problem(409, 'invalid_transition', 'An unlock request for this record is already open.');
+    const r = { id: crypto.randomUUID(), kind: String(b.kind), target_id: String(b.id), reason: String(b.reason), requested_at: new Date().toISOString(), requested_by: null, status: 'pending' as const, decided_by: null, decided_at: null, decision_reason: null, label: null };
+    UNLOCK_REQUESTS.push(r);
+    return HttpResponse.json({ id: r.id });
+  }),
+  http.post(`${B}/entity-locks/unlock-requests/:id/decide`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body & { approve?: boolean }; const e = bad(b); if (e) return e;
+    const r = UNLOCK_REQUESTS.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'The unlock request does not exist.');
+    if (r.status !== 'pending') return problem(409, 'invalid_transition', 'This unlock request is already decided.');
+    r.status = b.approve ? 'approved' : 'denied'; r.decided_at = new Date().toISOString(); r.decision_reason = String(b.reason);
+    if (b.approve) { const i = ENT_LOCKS.findIndex((l) => l.kind === r.kind && l.target_id === r.target_id); if (i >= 0) ENT_LOCKS.splice(i, 1); }
+    return HttpResponse.json({ id: r.id, approved: !!b.approve });
   }),
   http.post(`${B}/entity-locks/:kind/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

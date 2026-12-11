@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10200 (2026-12-12): record locks UI (items #1507/#1510; migration 10200, mirror `db/sql/10200_record_locks_ui.sql`). Additive. The record lock buttons and badges on the site, company, task, snag and document screens, the central open-locks list (Settings > Registers > Locks), the break-glass unlock request, and the PMO freeze hooks. `GET /entity-locks/unlock-requests` lists the open unlock requests, optionally of one status; `POST /entity-locks/unlock-requests` asks a System Admin to unlock a locked record (any signed-in user may ask, a reason is required, one open request per record); `POST /entity-locks/unlock-requests/{id}/decide` approves or denies it (System Admin only, step-up; an approval unlocks through `ent_lock_set`). The PMO hooks freeze an approved baseline and lock a recorded gate decision at once (`record_lock_attach_pmo_hooks`, re-runnable); a freeze of a kind the lock store does not yet carry is skipped and audited as `entity_lock_freeze_skipped`, never raised. An edit that opens on a locked record shows the lock banner, and a refused save keeps its draft. No setting, no permission change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -23990,6 +23991,78 @@ paths:
                         locked_by: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /entity-locks/unlock-requests:
+    get:
+      tags: [warehouse]
+      operationId: listUnlockRequests
+      summary: The open unlock requests of the record locks (0.15.10200)
+      description: '0.15.10200. The unlock requests, optionally of one status (`status` pending, approved or denied). Every signed-in user may read them; only a System Admin decides one.'
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [pending, approved, denied]}}
+      responses:
+        '200':
+          description: The unlock requests.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/UnlockRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [warehouse]
+      operationId: requestUnlock
+      summary: Ask a System Admin to unlock a locked record (0.15.10200)
+      description: '0.15.10200. Any signed-in user may ask; a reason of 3 to 2000 characters is required. One open request per record (409 `invalid_transition` while one is open, or when the record is not locked). The request is audited as `entity_lock_unlock_request`. No step-up: the request changes nothing; the decision does.'
+      x-db-path: record_lock_unlock_request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UnlockRequestInput'}
+      responses:
+        '200':
+          description: Asked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entity-locks/unlock-requests/{id}/decide:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [warehouse]
+      operationId: decideUnlock
+      summary: Approve or deny an unlock request (0.15.10200)
+      description: '0.15.10200. System Admin only (403 `action_forbidden` otherwise), with step-up. An approval unlocks the record through `ent_lock_set`; a denial only closes the request. A request that is already decided answers 409 `invalid_transition`. Audited as `entity_lock_unlock_request`.'
+      x-step-up: true
+      x-db-path: record_lock_unlock_decide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UnlockDecideInput'}
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, approved]
+                properties:
+                  id: {type: string, format: uuid}
+                  approved: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /entity-locks/columns/{kind}/{field}:
     parameters:
     - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row]}}
@@ -34668,6 +34741,37 @@ components:
       type: string
       description: Closed list returned as `reason` on 422 `template_rejected`. Each rejection is also written to the System Log (`source = template-check`).
       enum: [size_or_rows_exceeded, tpl_missing, template_unknown_or_inactive, outdated_version, wrong_template, checksum_mismatch, import_not_allowed, not_xlsx, macros_not_allowed, tpl_invalid, not_a_master, structure_mismatch, is_pmis_template]
+    UnlockRequest:
+      type: object
+      description: '0.15.10200. One unlock request of a record lock: who asked, why, and whether a System Admin decided it.'
+      required: [id, kind, target_id, reason, requested_at, status]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}
+        target_id: {type: string, format: uuid}
+        reason: {type: string}
+        requested_at: {type: string}
+        requested_by: {type: [string, 'null']}
+        status: {type: string, enum: [pending, approved, denied]}
+        decided_by: {type: [string, 'null']}
+        decided_at: {type: [string, 'null']}
+        decision_reason: {type: [string, 'null']}
+        label: {type: [string, 'null']}
+    UnlockRequestInput:
+      type: object
+      additionalProperties: false
+      required: [kind, id, reason]
+      properties:
+        kind: {type: string, enum: [site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}
+        id: {type: string, format: uuid}
+        reason: {type: string, minLength: 3, maxLength: 2000}
+    UnlockDecideInput:
+      type: object
+      additionalProperties: false
+      required: [approve, reason]
+      properties:
+        approve: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 2000}
     UploadWarning:
       type: object
       required: [code, message]

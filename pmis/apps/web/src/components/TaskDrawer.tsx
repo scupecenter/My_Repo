@@ -1,10 +1,13 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { useQueryClient } from '@tanstack/react-query';
 import { EntityRelated } from './EntityRelated';
+import { RecordLockBanner, RecordLockButton } from './EntityLocks';
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
+import { ApiError } from '@/api/client';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';
 import { useAddComment, useComments, useDatePatch, useHistory, useTaskOp, type TaskOp } from '@/api/sites';
@@ -74,6 +77,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   const intentBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (intended) intentBtn.current?.focus(); }, [intended]);
   const edit = !!act('edit'), submit = act('submit');
+  const qc = useQueryClient();
   const missing = task.slots.some((s) => s.mandatory && (s.status === 'missing' || s.status === 'rejected'));
   const DONE: Partial<Record<TaskOp, string>> = { start: 'drawer.started', claim: 'drawer.claimed', release: 'drawer.released' };
   // The 422/409/403 codes of the engine are shown in plain words (lib/taskErrors.ts); a cancelled step-up shows nothing.
@@ -92,7 +96,8 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   useReportDirty(dirty.length > 0 || layoutDirty);
   // Q115: unsaved dates are kept as a server-side draft of this user (never a save of the task), with a last-saved time and an optional restore
   const dr = useDraft(`task.${task.id}`, draft, dirty.length > 0, edit);
-  const save = () => date.mutate({ task, patch: { ...Object.fromEntries(dirty.map((k) => [k, draft[k] || null])), ...(layoutDirty ? { values: { layout_submitted_date: layout || null } } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('drawer.saved')); }, onError: fail });
+  /* Migration 10200 (م-8): the save re-checks the lock; on a 403 the lock state is refetched so the banner shows, and the draft is kept (it is cleared only on success). */
+  const save = () => date.mutate({ task, patch: { ...Object.fromEntries(dirty.map((k) => [k, draft[k] || null])), ...(layoutDirty ? { values: { layout_submitted_date: layout || null } } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('drawer.saved')); }, onError: (e) => { if (e instanceof ApiError && e.code === 'register_locked') void qc.invalidateQueries({ queryKey: ['entity-locks'] }); fail(e); } });
   /* A5: the actual date is mandatory to submit, so a task that has none shows today (the submit date) as the default, editable, until a date is typed or saved. Nothing is saved until Submit. */
   const d0 = new Date();
   const todayIso = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
@@ -117,12 +122,16 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <Dialog.Description className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mute"><span className="chip bg-card2" data-testid="drawer-state">{t(`taskState.${task.state}`)}</span>{task.historical_no_documents ? <OverrideBadge taskId={task.id} /> : task.historical_direct_approved ? <OverrideBadge taskId={task.id} direct /> : task.lock_bypassed ? <OverrideBadge taskId={task.id} bypass={task.lock_bypass_reason} /> : task.admin_override ? <OverrideBadge taskId={task.id} admin /> : null}{t('drawer.level', { level: task.current_level ?? 1, total: task.levels_required ?? 3 })}</Dialog.Description>
         </div>
         <Link className="btn px-2 py-1 text-xs" data-testid="drawer-open-site" to={`/sites/${task.site_id}`}><ExternalLink size={12} />{t('drawer.open_site')}</Link>
+        {/* Migration 10200: the record lock of the task. */}
+        <RecordLockButton kind="task" id={task.id} testid="drawer-record-lock" />
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="drawer-close"><X size={16} /></button></Dialog.Close>
       </header>
       <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: `${t('drawer.tab_documents')} (${task.slots.length})` }, { id: 'comments', label: t('drawer.comments') }, { id: 'history', label: t('drawer.history') }, { id: 'time', label: t('tis.tab') }, { id: 'delay', label: t('delayp.tab') }, { id: 'checklist', label: t('tchk.tab') }]} />
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {task.lock_reasons?.length ? <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="drawer-locks">{task.lock_reasons.map((r, i) => <p key={i}>{r.message}</p>)}</div> : null}
         {task.lock_reasons?.length ? <BlockedByPanel taskId={task.id} siteId={task.site_id} /> : null}
+        {/* Migration 10200 (م-8): the record lock of the task, shown when an edit opens on a locked task. */}
+        <RecordLockBanner kind="task" id={task.id} testid="drawer-record-lock-banner" />
         {task.last_return_note && task.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="drawer-return-note">{t('approvals.returned_note', { note: task.last_return_note })}</div>}
         {task.historical_no_documents && (
           <div className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="drawer-historical">

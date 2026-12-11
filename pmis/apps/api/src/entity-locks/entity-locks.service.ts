@@ -11,10 +11,16 @@ import { DbService } from "../db/db.service";
 /** Migration 0565: the lock kinds. The Warehouse kinds are used from 0565, the Daily Plan kinds from 0566. */
 export const LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan", "daily_plan_row"] as const;
 export const COLUMN_LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan_row"] as const;
+/** Migration 10200: the record kinds and the PMO kinds. These are the kind strings L4-1 extends entity_locks with. */
+export const RECORD_LOCK_KINDS = ["site", "company", "task", "snag", "document", "project", "baseline", "gate", "benefit", "contract", "risk"] as const;
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();
 const kindSchema = z.enum(LOCK_KINDS);
 const columnKindSchema = z.enum(COLUMN_LOCK_KINDS);
 const fieldSchema = z.string().trim().min(1).max(64);
+const recordKindSchema = z.enum(RECORD_LOCK_KINDS);
+const unlockRequestSchema = z.object({ kind: recordKindSchema, id: uuidSchema, reason: z.string().trim().min(3).max(2000) });
+const unlockDecideSchema = z.object({ approve: z.boolean(), reason: z.string().trim().min(3).max(2000) }).passthrough();
+const unlockStatusSchema = z.enum(["pending", "approved", "denied"]);
 
 /**
  * Locks of the Warehouse and the Daily Plan, on the model of the register locks (0103): the same administer right, reason, audit and step-up.
@@ -28,10 +34,15 @@ export class EntityLocksService {
   ) {}
 
   private async run(sql: Prisma.Sql): Promise<void> {
+    await this.runValue(sql);
+  }
+
+  private async runValue<T>(sql: Prisma.Sql): Promise<T[]> {
     await this.db.tx.$executeRaw`SAVEPOINT ent_lock`;
     try {
-      await this.db.tx.$queryRaw(sql);
+      const r = await this.db.tx.$queryRaw<T[]>(sql);
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT ent_lock`;
+      return r;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
@@ -64,5 +75,28 @@ export class EntityLocksService {
     await this.stepUp.require(auth);
     await this.run(Prisma.sql`SELECT true AS r FROM (SELECT ent_column_lock_set(${kind}::text, ${field}::text, ${locked}::boolean, ${body.reason}::text)) v`);
     return { kind, field, locked };
+  }
+
+  /** Migration 10200: the open unlock requests, optionally of one status. The database decides who may ask and who may decide. */
+  async listUnlockRequests(statusRaw: unknown): Promise<unknown[]> {
+    const status = statusRaw === undefined || statusRaw === "" ? null : parse(unlockStatusSchema, statusRaw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT record_lock_unlock_requests_json(${status}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** Migration 10200: ask for the unlock of a locked record (break-glass). No step-up: the request changes nothing; the decision does. */
+  async requestUnlock(rawBody: unknown): Promise<{ id: string }> {
+    const body = parse(unlockRequestSchema, rawBody ?? {});
+    const r = await this.runValue<{ id: string }>(Prisma.sql`SELECT record_lock_unlock_request(${body.kind}::text, ${body.id}::uuid, ${body.reason}::text) AS id`);
+    return { id: r[0]!.id };
+  }
+
+  /** Migration 10200: decide an unlock request. System Admin only, with step-up; an approval unlocks through ent_lock_set. */
+  async decideUnlock(auth: AuthContext, idRaw: string, rawBody: unknown): Promise<{ id: string; approved: boolean }> {
+    const id = parse(uuidSchema, idRaw);
+    const body = parse(unlockDecideSchema, rawBody ?? {});
+    await this.stepUp.require(auth);
+    await this.run(Prisma.sql`SELECT record_lock_unlock_decide(${id}::uuid, ${body.approve}::boolean, ${body.reason}::text)`);
+    return { id, approved: body.approve };
   }
 }
