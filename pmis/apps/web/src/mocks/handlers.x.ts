@@ -597,7 +597,9 @@ export const xHandlers = [
     if (b.version !== x.version) return problem(412, 'precondition_failed', 'The allocation changed since it was read.');
     if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
     if (x.status !== 'requested') return problem(409, 'invalid_transition', 'Only a requested allocation is committed.');
-    const over = pmoConflicts(null, { person_id: x.person_id, person_name: x.person_name, mode: x.mode, hours: x.hours, pct: x.pct, start_date: x.start_date, end_date: x.end_date });
+    // pmo_alloc_commit refuses only when the request's own person is over-allocated: another person's conflict must not block this commit.
+    const over = pmoConflicts(null, { person_id: x.person_id, person_name: x.person_name, mode: x.mode, hours: x.hours, pct: x.pct, start_date: x.start_date, end_date: x.end_date })
+      .filter((r) => (x.person_id !== null && r.person_id === x.person_id) || (x.person_id === null && r.person_name === x.person_name));
     if (over.length) return problem(422, 'validation_failed', 'Over-allocated weeks remain; resolve the conflict first.', { errors: [{ path: '/commit', code: 'conflict_over_allocated', message: 'Over-allocated weeks remain.' }] });
     x.status = 'committed'; x.decision_reason = b.reason!.trim(); x.decided_by_name = me().display_name; x.decided_at = new Date().toISOString(); x.version += 1; x.updated_at = new Date().toISOString(); save();
     return HttpResponse.json(x);

@@ -6,6 +6,7 @@ import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAll
 import { useRegions } from '@/api/sites';
 import type { PmoAllocation, PmoAllocationSimulationResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -241,6 +242,8 @@ export function PmoAllocation() {
       </section>
       <section className="card space-y-3 p-3" data-testid="pmoalloc-settings">
         <h2 className="font-bold">{t('pmo_allocation.settings_title')}</h2>
+        {/* Decision 11: the settings draft is edited inline on this page and saved through the reason dialog; leaving with unsaved settings asks first. */}
+        <UnsavedGuard scope="settings" dirty={() => draft !== null} needsReason label={t('pmo_allocation.settings_title')} onSave={async (reason) => { try { await setSettings.mutateAsync({ version: cur.version, pmo_type: effDraft.pmo_type as 'supportive' | 'controlling' | 'directive' | 'strategic', default_mode: cur.default_mode, default_weekly_hours: effDraft.default_weekly_hours, over_allocation_pct: effDraft.over_allocation_pct, request_ttl_days: effDraft.request_ttl_days, simulation_weeks: effDraft.simulation_weeks, reason }); toast(t('settings.audited')); setSetOpen(false); setDraft(null); return true; } catch { return false; } }} />
         <p className="text-sm text-mute">{t('pmo_allocation.settings_note')}</p>
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.pmo_type')}

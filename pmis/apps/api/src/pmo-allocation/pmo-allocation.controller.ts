@@ -26,33 +26,6 @@ export class PmoAllocationController {
     return this.svc.simulate(auth, body);
   }
 
-  @Get('/pmo/allocation-simulations')
-  listSimulations() {
-    return this.svc.listSimulations();
-  }
-
-  @Post('/pmo/allocation-simulations')
-  @HttpCode(201)
-  createSimulation(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.saveSimulation(auth, null, body);
-  }
-
-  @Get('/pmo/allocation-simulations/:id')
-  getSimulation(@Param('id') id: string) {
-    return this.svc.getSimulation(id);
-  }
-
-  @Put('/pmo/allocation-simulations/:id')
-  updateSimulation(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.svc.saveSimulation(auth, id, body);
-  }
-
-  @Delete('/pmo/allocation-simulations/:id')
-  @HttpCode(204)
-  async hideSimulation(@Param('id') id: string): Promise<void> {
-    await this.svc.hideSimulation(id);
-  }
-
   @Get('skills/:person_id/:skill')
   skills(@Param('person_id') personId: string, @Param('skill') skill: string) {
     return this.svc.skills(personId, skill);
@@ -95,6 +68,39 @@ export class PmoAllocationController {
 }
 
 /** Contract 0.15.9647 (migration 9647): GET and PUT /settings/pmo-allocation (the PMO type and the allocation defaults). */
+/** The saved simulations live under their own path: a leading slash on a method path does not make it absolute in NestJS, so the simulations must not hang under @Controller('pmo/allocations') (that served /pmo/allocations/pmo/allocation-simulations). */
+@Controller('pmo/allocation-simulations')
+export class PmoAllocationSimulationsController {
+  constructor(private readonly svc: PmoAllocationService) {}
+
+  @Get()
+  listSimulations() {
+    return this.svc.listSimulations();
+  }
+
+  @Post()
+  @HttpCode(201)
+  createSimulation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveSimulation(auth, null, body);
+  }
+
+  @Get(':id')
+  getSimulation(@Param('id') id: string) {
+    return this.svc.getSimulation(id);
+  }
+
+  @Put(':id')
+  updateSimulation(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.saveSimulation(auth, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async hideSimulation(@Param('id') id: string): Promise<void> {
+    await this.svc.hideSimulation(id);
+  }
+}
+
 @Controller()
 export class PmoAllocationSettingsController {
   constructor(private readonly svc: PmoAllocationService) {}
