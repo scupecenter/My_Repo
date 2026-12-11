@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeUser, superDb } from './helpers';
 
 /**
- * Migration 9620: the notification policy matrix gains the six channels sms, whatsapp, telegram, web_push, webhook and
+ * Migration 9623: the notification policy matrix gains the six channels sms, whatsapp, telegram, web_push, webhook and
  * chat. All six are off by default (catalogue defaults false; a stored row keeps them false unless the admin switches
  * one on), in_app/email keep working as before, and the mandatory lock still covers only the two channels a mandatory
  * type has on by default. The gate on the notifications table still enforces in_app/email rows only (NotifyChannel);
@@ -34,7 +34,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('the options matrix (migration 9620)', () => {
+describe('the options matrix (migration 9623)', () => {
   it('the catalogue defaults every type to all eight channels, the six new ones off', async () => {
     const rows = (await db.query(`SELECT notif_catalogue() AS c`)).rows[0].c as {
       code: string;
