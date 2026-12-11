@@ -1,0 +1,162 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
+import { z } from "zod";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { Auth } from "../auth/auth.decorator";
+import type { AuthContext } from "../auth/auth.types";
+import { PmoRiskService } from "./pmo-risk.service";
+import {
+  clampTopRisks,
+  clampTrendWeeks,
+  PMO_RISK_SETTINGS_DEFAULTS,
+  RESPONSE_STATUSES,
+  RESPONSE_STRATEGIES,
+} from "./pmo-risk.rules";
+
+// PMO-05 (0.15.9905): cross-project risk response, aggregation and
+// exposure trend. Contract 0.15.9905, migration 9794.
+//
+// Routes (all under /pmo/risks, JWT):
+//   GET    /pmo/risks/aggregation            portfolio roll-up
+//   GET    /pmo/risks/exposure-trend         weekly exposure series
+//   GET    /pmo/risks/{risk_id}/responses    responses of one risk
+//   POST   /pmo/risks/{risk_id}/responses    create a response (201)
+//   PATCH  /pmo/risks/responses/{response_id} update a response (If-Match via row_version)
+//   POST   /pmo/risks/exposure-snapshots    freeze today's exposure (201)
+//   GET    /pmo/risks/settings              effective pmo.risk settings + pmo.type
+//   PUT    /pmo/risks/settings              save pmo.risk settings (admin.settings, reason)
+// Reads use the caller's risks view regions; response writes use risks
+// edit; settings use admin.settings. A caller with no regions gets
+// { available: false } on the reads instead of an error.
+
+const uuid = z.string().uuid();
+
+const aggregationQuery = z.object({
+  portfolio_id: uuid.optional(),
+  site_id: uuid.optional(),
+  top: z.coerce.number().int().optional(),
+});
+
+const trendQuery = z.object({
+  portfolio_id: uuid.optional(),
+  site_id: uuid.optional(),
+  weeks: z.coerce.number().int().optional(),
+});
+
+const responseCreateBody = z.object({
+  strategy: z.enum(RESPONSE_STRATEGIES),
+  status: z.enum(RESPONSE_STATUSES).optional(),
+  owner: z.string().trim().max(200).optional().nullable(),
+  due_date: z.string().date().optional().nullable(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+  portfolio_id: uuid.optional().nullable(),
+  site_id: uuid.optional().nullable(),
+});
+
+const responsePatchBody = z
+  .object({
+    strategy: z.enum(RESPONSE_STRATEGIES).optional(),
+    status: z.enum(RESPONSE_STATUSES).optional(),
+    owner: z.string().trim().max(200).optional().nullable(),
+    due_date: z.string().date().optional().nullable(),
+    notes: z.string().trim().max(2000).optional().nullable(),
+    row_version: z.number().int().positive().optional().nullable(),
+  })
+  .refine((b) => Object.keys(b).length > 0, { message: "Nothing to update." });
+
+const snapshotBody = z.object({
+  scope: z.enum(["portfolio", "site"]),
+  site_id: uuid.optional().nullable(),
+  portfolio_id: uuid.optional().nullable(),
+});
+
+const settingsSaveBody = z.object({
+  settings: z
+    .object({
+      trend_weeks: z.number().int().optional(),
+      snapshot_weekday: z.number().int().optional(),
+      top_risks: z.number().int().optional(),
+      include_closed: z.boolean().optional(),
+    })
+    .strict(),
+  reason: z.string().trim().min(3).max(1000),
+});
+
+@UseGuards(JwtAuthGuard)
+@Controller("pmo/risks")
+export class PmoRiskController {
+  constructor(private readonly service: PmoRiskService) {}
+
+  @Get("aggregation")
+  async aggregation(@Auth() auth: AuthContext, @Query() raw: unknown) {
+    const q = aggregationQuery.parse(raw);
+    return this.service.aggregation(
+      auth,
+      q.portfolio_id ?? null,
+      q.site_id ?? null,
+      clampTopRisks(q.top ?? PMO_RISK_SETTINGS_DEFAULTS.top_risks),
+    );
+  }
+
+  @Get("exposure-trend")
+  async exposureTrend(@Auth() auth: AuthContext, @Query() raw: unknown) {
+    const q = trendQuery.parse(raw);
+    return this.service.exposureTrend(
+      auth,
+      q.portfolio_id ?? null,
+      q.site_id ?? null,
+      clampTrendWeeks(q.weeks ?? PMO_RISK_SETTINGS_DEFAULTS.trend_weeks),
+    );
+  }
+
+  @Get("settings")
+  async settings(@Auth() auth: AuthContext) {
+    return this.service.settings(auth);
+  }
+
+  @Put("settings")
+  async saveSettings(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = settingsSaveBody.parse(raw);
+    return this.service.saveSettings(auth, b);
+  }
+
+  @Get(":riskId/responses")
+  async responses(@Auth() auth: AuthContext, @Param("riskId") riskId: string) {
+    return this.service.responses(auth, uuid.parse(riskId));
+  }
+
+  @Post(":riskId/responses")
+  async createResponse(
+    @Auth() auth: AuthContext,
+    @Param("riskId") riskId: string,
+    @Body() raw: unknown,
+  ) {
+    const b = responseCreateBody.parse(raw);
+    return this.service.createResponse(auth, uuid.parse(riskId), b);
+  }
+
+  @Patch("responses/:responseId")
+  async updateResponse(
+    @Auth() auth: AuthContext,
+    @Param("responseId") responseId: string,
+    @Body() raw: unknown,
+  ) {
+    const b = responsePatchBody.parse(raw);
+    return this.service.updateResponse(auth, uuid.parse(responseId), b);
+  }
+
+  @Post("exposure-snapshots")
+  async captureSnapshot(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = snapshotBody.parse(raw);
+    return this.service.captureSnapshot(auth, b);
+  }
+}
