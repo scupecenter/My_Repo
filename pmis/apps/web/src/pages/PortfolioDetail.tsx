@@ -45,9 +45,9 @@ export function PortfolioDetail() {
       <div className="card flex flex-wrap items-center gap-4 p-3 text-sm" data-testid="portfolio-summary">
         <span>{t('portfolios.owner')}: <strong>{p.owner.display_name}</strong> <span className="mono text-xs text-mute">({p.owner.employee_id})</span></span>
         <span>{t('portfolios.sites')}: <strong className="mono">{p.site_count}</strong></span>
-        <span>{t('portfolios.progress')}: <Progress pct={p.progress_pct} /></span>
-        {p.planned_pct !== null && <span>{t('portfolios.planned')}: <strong className="mono">{p.planned_pct.toFixed(1)}%</strong></span>}
-        {p.spi !== null && <span>SPI: <strong className="mono">{p.spi.toFixed(3)}</strong></span>}
+        <span>{t('portfolios.progress')}: <Progress pct={p.progress_pct ?? null} /></span>
+        {p.planned_pct != null && <span>{t('portfolios.planned')}: <strong className="mono">{p.planned_pct.toFixed(1)}%</strong></span>}
+        {p.spi != null && <span>SPI: <strong className="mono">{p.spi.toFixed(3)}</strong></span>}
         {p.rag && <span className={`chip ${RAG_CLASS[p.rag]}`}>{t(`portfolios.health_${p.rag}`)}</span>}
         {p.latest_status && <span>{t('portfolios.latest_status')}: <span className={`chip ${RAG_CLASS[p.latest_status.health]}`}>{t(`portfolios.health_${p.latest_status.health}`)}</span> <span className="text-mute">{fmtDate(p.latest_status.week_start, i18n.language)}</span></span>}
         {p.can_edit && <span className="ms-auto flex gap-2">
@@ -69,9 +69,9 @@ export function PortfolioDetail() {
               <tr key={r.site.id} data-testid={`portfolio-row-${r.site.id}`} className="border-t border-line">
                 <td className="p-2"><Link to={`/sites/${r.site.id}`} className="font-semibold underline">{r.site.code}</Link><div className="text-xs text-mute">{r.site.name}</div></td>
                 <td>{r.status}</td>
-                <td><Progress pct={r.progress_pct} /></td>
-                <td className="mono">{r.planned_pct === null ? '—' : `${r.planned_pct.toFixed(1)}%`}</td>
-                <td className="mono">{r.spi === null ? '—' : r.spi.toFixed(3)} {r.rag && <span className={`chip ${RAG_CLASS[r.rag]}`}>{t(`portfolios.health_${r.rag}`)}</span>}</td>
+                <td><Progress pct={r.progress_pct ?? null} /></td>
+                <td className="mono">{r.planned_pct == null ? '—' : `${r.planned_pct.toFixed(1)}%`}</td>
+                <td className="mono">{r.spi == null ? '—' : r.spi.toFixed(3)} {r.rag && <span className={`chip ${RAG_CLASS[r.rag]}`}>{t(`portfolios.health_${r.rag}`)}</span>}</td>
                 <td>{p.can_edit ? <PrioritySelect row={r} portfolioId={p.id} /> : t(`portfolios.priority_${r.priority}`)}</td>
                 <td>{r.owner.display_name} <span className="mono text-xs text-mute">({r.owner.employee_id})</span></td>
                 <td className="mono">{fmtDate(r.start_date, i18n.language)}</td>
@@ -184,7 +184,7 @@ function EditPortfolioDialog({ p, onClose }: { p: PortfolioDetail; onClose: () =
   const { t } = useTranslation();
   const [name, setName] = useState(p.name);
   const [description, setDescription] = useState(p.description ?? '');
-  const [owner, setOwner] = useState<UserPickerItem[]>([{ id: p.owner.id, display_name: p.owner.display_name, employee_id: p.owner.employee_id }]);
+  const [owner, setOwner] = useState<UserPickerItem[]>([{ id: p.owner.id, display_name: p.owner.display_name, employee_id: p.owner.employee_id ?? null }]);
   const update = useUpdatePortfolio(p.id);
   useEffect(() => { if (update.isSuccess) onClose(); }, [update.isSuccess, onClose]);
   return (
