@@ -23,10 +23,12 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.set('trust proxy', 'loopback');
   // 4296: the raw body is kept only for the HMAC-signed integration webhooks, so the signature is
   // verified over the exact bytes the provider sent.
+  // 9620: the Slack events endpoint is Slack-signed the same way.
+  // 9619: the Teams webhook is HMAC-signed the same way.
   app.useBodyParser('json', {
     limit: '100kb',
     verify: (req: { originalUrl?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
-      if (/\/integrations\/(sync\/(erp|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
+      if (/\/integrations\/(sync\/(erp|jira)\/webhook|esign\/callback|teams\/webhook|slack\/events)(\?|$)/.test(req.originalUrl ?? '')) {
         req.rawBody = Buffer.from(buf);
       }
     },
