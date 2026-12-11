@@ -42,6 +42,13 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
+  /** C3-6 (migration 10421): record one grid fill-down / fill-selection / cut as one bulk operation (one bulk_action_id, one row). */
+  @Post(':key/records/bulk-operations')
+  @HttpCode(201)
+  async recordBulkOperation(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.registers.recordBulkOperation(auth, key, body);
+  }
+
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));

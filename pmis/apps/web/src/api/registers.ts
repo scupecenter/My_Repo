@@ -66,6 +66,17 @@ export function useUpdateRecord(key: string) {
   });
 }
 
+/** C3-6 (migration 10421): record one grid fill-down / fill-selection / cut as one bulk operation (one bulk_action_id, one row). The per-record
+ *  PATCHes carry the writes; this only records the operation as a unit, so a failed record call never loses the record. */
+export type BulkOperationKind = 'fill_down' | 'fill_selection' | 'cut';
+export type BulkOperationInput = { bulk_action_id: string; kind: BulkOperationKind; rows_created?: number; rows_rejected: number; status: 'done' | 'partial' | 'failed' };
+export type BulkOperationResult = { bulk_action_id: string; register_key: string; kind: BulkOperationKind; rows_created: number; rows_rejected: number; status: string; created_at: string; duplicate?: boolean };
+export function useRecordBulkOperation(key: string) {
+  return useMutation<BulkOperationResult, ApiError, BulkOperationInput>({
+    mutationFn: (body) => api.post(`/registers/${key}/records/bulk-operations`, { body }),
+  });
+}
+
 /** The state the record is expected to reach, so the chip and buttons change before the server answers. */
 function expected(r: RegisterRecord, op: RecordOp): RegisterRecordState {
   const L = r.levels_required ?? 3;
