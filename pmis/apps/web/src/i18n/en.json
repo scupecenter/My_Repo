@@ -12641,6 +12641,15 @@
     "no_values": "No values were recorded for this change.",
     "more": "Show older changes"
   },
+  "settingsShortcuts": {
+    "title": "Keyboard shortcuts",
+    "note": "Shortcuts work on every Settings page. Ctrl+S saves the current page (through its Save button, with the reason dialog); Ctrl+, opens the Settings home page.",
+    "save": "Save the current settings page",
+    "open": "Open the Settings home page",
+    "save_keys": "Ctrl+S (Cmd+S on Mac)",
+    "open_keys": "Ctrl+, (Cmd+, on Mac)",
+    "web_only": "Web only: there is no keyboard on mobile, so the visible Save button keeps its behaviour there."
+  },
   "roadmap": {
     "title": "Roadmap",
     "note": "The rollout phases above the sites. Read only: the phases and the numbers come from the sites.",
