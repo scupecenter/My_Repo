@@ -84,7 +84,7 @@ describe('System values, PMO type (Settings > Data)', () => {
   }, T);
 
   it('checks the PMO type against the listed values', () => {
-    const it = { key: 'pmo.type', kind: 'enum', values: ['Supportive', 'Controlling', 'Directive', 'Strategic'], default: 'Controlling', value: 'Controlling', is_set: false } as const;
+    const it = { key: 'pmo.type', kind: 'enum' as const, values: ['Supportive', 'Controlling', 'Directive', 'Strategic'], default: 'Controlling', value: 'Controlling', is_set: false };
     expect(itemInvalid(it, 'Strategic')).toBe(false);
     expect(itemInvalid(it, 'Bogus')).toBe(true);
   });
