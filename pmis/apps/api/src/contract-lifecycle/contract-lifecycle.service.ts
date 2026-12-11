@@ -431,12 +431,15 @@ export class ContractLifecycleService {
     const b = parse(updateSchema, raw);
     const row = await this.loadContract(id);
     await this.checkSiteRegion(auth, row);
-    checkIfMatch(ifMatch, row.version);
+    // State first: editing a closed/terminated contract is a validation error
+    // (422) even with a stale ETag; the precondition (412) still guards
+    // editable states below.
     const renewalOnly = ['renewal_due_date', 'auto_renewal', 'renewal_notice_days', 'renewal_terms'] as const;
     if (!['draft', 'awarded'].includes(row.state)) {
       const extra = Object.keys(b).filter((k) => !(renewalOnly as readonly string[]).includes(k));
       if (extra.length > 0) invalid(`A ${row.state} contract changes only through amendments; only the renewal fields can be edited (${extra.join(', ')}).`, '/state');
     }
+    checkIfMatch(ifMatch, row.version);
     if (b.site_id !== undefined && b.site_id !== null && !(await this.resolveSite(b.site_id))) invalid('No site with that id.', '/site_id', 'not_found');
     if (b.contractor_record_id !== undefined && b.contractor_record_id !== null && !(await this.registerRecordExists('contractors', b.contractor_record_id))) {
       invalid('No contractor record with that id.', '/contractor_record_id', 'not_found');
