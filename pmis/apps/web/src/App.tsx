@@ -33,6 +33,7 @@ import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
 import { DailyPlan } from '@/pages/DailyPlan';
+import { MyDay } from '@/pages/MyDay';
 import { Mail } from '@/pages/mail/MailPage';
 import { Timesheet } from '@/pages/Timesheet';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
@@ -157,6 +158,7 @@ function staffRoutes() {
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="my-work/my-day" element={<MyDay />} />
         <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />

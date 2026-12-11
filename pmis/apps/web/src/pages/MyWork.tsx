@@ -132,6 +132,7 @@ export function MyWork() {
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
       <MyDayStrip />
+      <div className="flex justify-end"><Link to="/my-work/my-day" data-testid="my-work-open-my-day" className="btn">{t('myDay.open_page')}</Link></div>
       <MyWorkCalendar late={late.data?.items ?? []} doNow={doNow.data?.items ?? []} onOpen={setOpen} />
       {board ? (
         <div className="space-y-2">
