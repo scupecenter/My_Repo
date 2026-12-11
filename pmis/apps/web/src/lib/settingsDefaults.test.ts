@@ -50,6 +50,14 @@ describe('settings key registry (م-5)', () => {
     }
   });
 
+  it('migration 10182 maps the system setting and the two verified audit keys', () => {
+    expect(SECTION_KEYS['settings.system']).toBe('data/system');
+    expect(SECTION_KEYS['logs.retention']).toBe('security/retention');
+    expect(SECTION_KEYS['security_alerts']).toBe('security/alerts');
+    expect('security/retention' in EXCLUDED_SECTIONS).toBe(false);
+    expect('security/alerts' in EXCLUDED_SECTIONS).toBe(false);
+  });
+
   it('excluded keys and sections carry a reason, and PMO entries claim no audit key yet', () => {
     for (const [key, reason] of Object.entries(EXCLUDED_KEYS)) expect(reason.length, key).toBeGreaterThan(0);
     for (const [id, reason] of Object.entries(EXCLUDED_SECTIONS)) expect(reason.length, id).toBeGreaterThan(0);
