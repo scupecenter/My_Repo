@@ -40,7 +40,6 @@ export const UI_FEATURES_SEED: UiFeatures = {
   charts: { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] },
   cpm: { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 },   notify_bundle: { enabled: false, min_count: 3, window_hours: 24, mark_all_on_open: true },
   contractor_watch: { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false },
-  cpm: { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 },
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
 };
 
