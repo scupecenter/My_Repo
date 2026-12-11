@@ -28,6 +28,7 @@ import { TabActivities } from "./TabActivities";
 import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
+import { SiteHealthWeights } from "./SiteHealthWeights";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
@@ -172,6 +173,7 @@ export function DashboardSettings() {
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <SiteHealthWeights />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset
