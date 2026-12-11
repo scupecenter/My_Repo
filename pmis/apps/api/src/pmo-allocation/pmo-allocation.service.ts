@@ -93,7 +93,7 @@ export interface PmoAllocationSettingsDto {
 }
 
 /**
- * PMO-04 (migration 9612): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
+ * PMO-04 (migration 9647): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
  * conflict resolution and a simulation that never writes. Every rule (the regions, the grant, the capacity, the conflict) lives in the
  * database functions; this layer only shapes the call. A simulation is never applied before approval.
  */

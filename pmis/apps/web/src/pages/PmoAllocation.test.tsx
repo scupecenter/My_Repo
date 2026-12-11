@@ -7,7 +7,7 @@ import type { CapacityPlanSettings, PmoAllocation as PmoAllocationRow } from '@/
 import { renderApp, signIn } from '@/test/utils';
 import { PmoAllocation } from './PmoAllocation';
 
-/** PMO-04 (migration 9612, contract 0.15.9612): dated allocation, request-and-commit, conflicts, simulation and settings. */
+/** PMO-04 (migration 9647, contract 0.15.9647): dated allocation, request-and-commit, conflicts, simulation and settings. */
 
 const page = () => renderApp(<Routes><Route path="/pmo/allocation" element={<PmoAllocation />} /></Routes>, { route: '/pmo/allocation' });
 

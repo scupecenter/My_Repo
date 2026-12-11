@@ -307,7 +307,7 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('
 -- @end
 
 -- @case RL-INV-12
--- @title the three PMO allocation tables (0.15.9612, migration 9612) have row-level security enabled and forced and no direct grant to pmis_app: only SECURITY DEFINER doors read and write them
+-- @title the three PMO allocation tables (0.15.9647, migration 9647) have row-level security enabled and forced and no direct grant to pmis_app: only SECURITY DEFINER doors read and write them
 -- @category grants-rls
 -- @expect output none
 SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')

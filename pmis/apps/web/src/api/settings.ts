@@ -113,7 +113,7 @@ export const useSetCapacitySettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/capacity-plan', { version, body }), onSettled: () => refresh(qc, 'capacity-settings', 'capacity-plan'),
   });
 };
-/** 0.15.9612 (migration 9612): PMO allocation. Dated allocations by hours or percentages, request-and-commit, conflicts and simulation. */
+/** 0.15.9647 (migration 9647): PMO allocation. Dated allocations by hours or percentages, request-and-commit, conflicts and simulation. */
 export const usePmoAllocationSettings = () => useQuery({ queryKey: ['pmo-allocation-settings'], queryFn: () => api.get<PmoAllocationSettings>('/settings/pmo-allocation') });
 export const useSetPmoAllocationSettings = () => {
   const qc = useQueryClient();

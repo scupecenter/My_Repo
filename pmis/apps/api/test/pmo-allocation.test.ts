@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * PMO-04 (migration 9612): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
+ * PMO-04 (migration 9647): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
  * conflict resolution and a simulation that never writes. Region 8. The capacity plan is set for the suite and put back at the end.
  */
 const REGION = 8;

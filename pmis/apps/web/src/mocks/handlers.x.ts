@@ -18,7 +18,7 @@ const me = (): UserRef => { const v = viewer()!; return { id: uid(v.employee_id 
 const isLead = () => ['pm', 'reviewer'].includes(viewer()?.key ?? '');
 const invalid = (path: string, code = 'invalid') => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code, message: code }] });
 
-// ---- PMO-04 (0.15.9612): allocation mock state. Weekly capacity is 40 hours per person; hours spread evenly over the weeks of the span.
+// ---- PMO-04 (0.15.9647): allocation mock state. Weekly capacity is 40 hours per person; hours spread evenly over the weeks of the span.
 type PmoProposal = { site_id: string; person_id?: string | null; person_name?: string | null; skill_code: string; mode: 'hours' | 'percentages'; hours?: number | null; pct?: number | null; start_date: string; end_date: string; note?: string | null };
 type PmoAllocRow = { id: string; site_id: string; site_code: string; region_id: number; person_id: string | null; person_name: string | null; skill_code: string; skill_name: string; mode: 'hours' | 'percentages'; hours: number | null; pct: number | null; start_date: string; end_date: string; status: 'requested' | 'committed' | 'released' | 'cancelled'; note: string | null; decision_reason: string | null; version: number; requested_by_id: string; requested_by_name: string; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string; expired: boolean };
 const PMO_WEEK_CAP = 40;
@@ -498,7 +498,7 @@ export const xHandlers = [
     u.version += 1; u.updated_at = new Date().toISOString(); save();
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });
   }),
-  // ---- PMO-04 (0.15.9612): dated resource allocation by hours or percentages, request-and-commit, conflicts and simulation (in memory)
+  // ---- PMO-04 (0.15.9647): dated resource allocation by hours or percentages, request-and-commit, conflicts and simulation (in memory)
   http.get(`${B}/pmo/allocations`, ({ request }) => {
     const g = guard(); if (g) return g;
     const q = new URL(request.url).searchParams;

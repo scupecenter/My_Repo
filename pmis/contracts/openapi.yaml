@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9612 (2026-12-11): dated resource allocation by hours or by percentages, with skills, request-and-commit and simulation (migration 9612, mirror `db/sql/9612_pmo_allocation.sql`; spec `docs/specs/pmo-04-allocation.md`). Additive. New setting `pmo.allocation` (the PMO type is a setting: supportive, controlling, directive or strategic, default controlling; it gates no feature; default mode hours or percentages, default weekly hours 40, over-allocation threshold 100%, request TTL 7 days, simulation horizon 8 weeks) with `GET`/`PUT /settings/pmo-allocation` (System Admin, reason, step-up, If-Match, audited `pmo_allocation_update`). New tables `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status requested, committed, released or cancelled, version, requester and decider), `pmo_allocation_simulations` and `pmo_allocation_simulation_items`, all with row-level security and no policy (only SECURITY DEFINER doors), part of the data reset. New paths `GET`/`POST /pmo/allocations` (request capacity; the skill must be in the capacity plan; the response carries the weeks the request would push over capacity), `GET /pmo/allocations/{id}`, `POST /pmo/allocations/{id}/commit` (the requester cannot commit an own request; refused 422 `conflict_over_allocated` while any week is over capacity), `/release`, `/cancel` and `/resolve` (move, reduce or reassign; a committed allocation must come out with no over-allocated week left), `GET /pmo/allocations/conflicts` (over-allocated weeks), `GET /pmo/allocations/skills/{person_id}/{skill}` (in the capacity plan, held competencies, best level) and `POST /pmo/allocations/simulate` (a simulation never writes anything and is never applied before approval; at most 20 proposals), plus the saved scenarios `GET`/`POST /pmo/allocation-simulations`, `GET`/`PUT /pmo/allocation-simulations/{id}` and `DELETE /pmo/allocation-simulations/{id}` (hiding never deletes). Decisions are audited (`pmo_allocation_applied`). Reads need `sites` view; a request needs `sites` edit; commit, resolve, release, cancel and saving a simulation need `overrides.reassign` administer. No grant, role or permission change beyond the new tables.
+    - 0.15.9647 (2026-12-11): dated resource allocation by hours or by percentages, with skills, request-and-commit and simulation (migration 9647, mirror `db/sql/9647_pmo_allocation.sql`; spec `docs/specs/pmo-04-allocation.md`). Additive. New setting `pmo.allocation` (the PMO type is a setting: supportive, controlling, directive or strategic, default controlling; it gates no feature; default mode hours or percentages, default weekly hours 40, over-allocation threshold 100%, request TTL 7 days, simulation horizon 8 weeks) with `GET`/`PUT /settings/pmo-allocation` (System Admin, reason, step-up, If-Match, audited `pmo_allocation_update`). New tables `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status requested, committed, released or cancelled, version, requester and decider), `pmo_allocation_simulations` and `pmo_allocation_simulation_items`, all with row-level security and no policy (only SECURITY DEFINER doors), part of the data reset. New paths `GET`/`POST /pmo/allocations` (request capacity; the skill must be in the capacity plan; the response carries the weeks the request would push over capacity), `GET /pmo/allocations/{id}`, `POST /pmo/allocations/{id}/commit` (the requester cannot commit an own request; refused 422 `conflict_over_allocated` while any week is over capacity), `/release`, `/cancel` and `/resolve` (move, reduce or reassign; a committed allocation must come out with no over-allocated week left), `GET /pmo/allocations/conflicts` (over-allocated weeks), `GET /pmo/allocations/skills/{person_id}/{skill}` (in the capacity plan, held competencies, best level) and `POST /pmo/allocations/simulate` (a simulation never writes anything and is never applied before approval; at most 20 proposals), plus the saved scenarios `GET`/`POST /pmo/allocation-simulations`, `GET`/`PUT /pmo/allocation-simulations/{id}` and `DELETE /pmo/allocation-simulations/{id}` (hiding never deletes). Decisions are audited (`pmo_allocation_applied`). Reads need `sites` view; a request needs `sites` edit; commit, resolve, release, cancel and saving a simulation need `overrides.reassign` administer. No grant, role or permission change beyond the new tables.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -14858,7 +14858,7 @@ paths:
     get:
       tags: [pmo]
       operationId: listPmoAllocations
-      summary: The dated allocations of one region, or of every region (0.15.9612)
+      summary: The dated allocations of one region, or of every region (0.15.9647)
       description: 'Dated allocation by hours or by percentages, with the skill of each row. Requested, committed, released and cancelled rows; expired requests are flagged. Reads need `sites` view on the region. The list also returns the allocation settings and whether the caller may write.'
       x-db-path: pmo_alloc_list
       parameters:
@@ -14882,7 +14882,7 @@ paths:
     post:
       tags: [pmo]
       operationId: requestPmoAllocation
-      summary: Request capacity (0.15.9612)
+      summary: Request capacity (0.15.9647)
       description: 'A request starts in `requested`. The skill must be in the capacity plan. The response carries the weeks the request would push over capacity. Needs `sites` edit on the region.'
       x-db-path: pmo_alloc_request
       requestBody:
@@ -14903,7 +14903,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmoAllocationConflicts
-      summary: The over-allocated weeks of the committed allocations (0.15.9612)
+      summary: The over-allocated weeks of the committed allocations (0.15.9647)
       description: 'One row per person and week over the configured threshold. Reads need `sites` view on the region.'
       x-db-path: pmo_alloc_conflicts
       parameters:
@@ -14924,7 +14924,7 @@ paths:
     post:
       tags: [pmo]
       operationId: simulatePmoAllocations
-      summary: Simulate proposals against the committed allocations (0.15.9612)
+      summary: Simulate proposals against the committed allocations (0.15.9647)
       description: 'A simulation never writes anything and is never applied before approval. Reads need `sites` view on the region. At most 20 proposals per run.'
       x-db-path: pmo_alloc_simulate
       requestBody:
@@ -14945,7 +14945,7 @@ paths:
     get:
       tags: [pmo]
       operationId: listPmoAllocationSimulations
-      summary: The saved allocation simulations (0.15.9612)
+      summary: The saved allocation simulations (0.15.9647)
       description: 'Saved scenarios only; a simulation itself never writes. Reads need `sites` view on the region.'
       x-db-path: pmo_alloc_simulations_json
       parameters:
@@ -14965,7 +14965,7 @@ paths:
     post:
       tags: [pmo]
       operationId: savePmoAllocationSimulation
-      summary: Save an allocation simulation (0.15.9612)
+      summary: Save an allocation simulation (0.15.9647)
       description: 'Needs `overrides.reassign` administer on the region. The saved copy keeps the proposals and the summary of the run.'
       x-db-path: pmo_alloc_simulation_save
       requestBody:
@@ -14986,7 +14986,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmoAllocationSimulation
-      summary: One saved allocation simulation (0.15.9612)
+      summary: One saved allocation simulation (0.15.9647)
       description: 'Reads need `sites` view on the region.'
       x-db-path: pmo_alloc_simulation_get
       parameters:
@@ -15006,7 +15006,7 @@ paths:
     put:
       tags: [pmo]
       operationId: updatePmoAllocationSimulation
-      summary: Update a saved allocation simulation (0.15.9612)
+      summary: Update a saved allocation simulation (0.15.9647)
       description: 'Needs `overrides.reassign` administer on the region. The body carries the version last read (412 `precondition_failed` when it moved).'
       x-db-path: pmo_alloc_simulation_save
       parameters:
@@ -15033,7 +15033,7 @@ paths:
     delete:
       tags: [pmo]
       operationId: hidePmoAllocationSimulation
-      summary: Hide a saved allocation simulation (0.15.9612)
+      summary: Hide a saved allocation simulation (0.15.9647)
       description: 'Hiding never deletes: the row stays in the database with `removed_at` set. Needs `overrides.reassign` administer on the region.'
       x-db-path: pmo_alloc_simulation_hide
       parameters:
@@ -15051,7 +15051,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmoAllocationSkills
-      summary: The skill match of one person (0.15.9612)
+      summary: The skill match of one person (0.15.9647)
       description: 'Whether the skill is in the capacity plan, the competencies the person holds for it, and the best level held. Reads need `sites` view on the region.'
       x-db-path: pmo_alloc_skills
       parameters:
@@ -15077,7 +15077,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmoAllocation
-      summary: One dated allocation (0.15.9612)
+      summary: One dated allocation (0.15.9647)
       description: 'Reads need `sites` view on the region.'
       x-db-path: pmo_alloc_get
       parameters:
@@ -15098,7 +15098,7 @@ paths:
     post:
       tags: [pmo]
       operationId: commitPmoAllocation
-      summary: Commit a requested allocation (0.15.9612)
+      summary: Commit a requested allocation (0.15.9647)
       description: 'Needs `overrides.reassign` administer on the region; the requester cannot commit an own request. Refused with 422 `conflict_over_allocated` while any week of the span is over capacity. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).'
       x-db-path: pmo_alloc_commit
       parameters:
@@ -15127,7 +15127,7 @@ paths:
     post:
       tags: [pmo]
       operationId: releasePmoAllocation
-      summary: Release a committed allocation (0.15.9612)
+      summary: Release a committed allocation (0.15.9647)
       description: 'Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).'
       x-db-path: pmo_alloc_release
       parameters:
@@ -15156,7 +15156,7 @@ paths:
     post:
       tags: [pmo]
       operationId: cancelPmoAllocation
-      summary: Cancel a requested allocation (0.15.9612)
+      summary: Cancel a requested allocation (0.15.9647)
       description: 'Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).'
       x-db-path: pmo_alloc_cancel
       parameters:
@@ -15185,7 +15185,7 @@ paths:
     post:
       tags: [pmo]
       operationId: resolvePmoAllocation
-      summary: Resolve a requested or committed allocation (0.15.9612)
+      summary: Resolve a requested or committed allocation (0.15.9647)
       description: 'Move it to other dates, reduce its hours or percentage, or reassign it to another person. Needs `overrides.reassign` administer on the region. A committed allocation must come out with no over-allocated week left (422 `conflict_over_allocated` otherwise). The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).'
       x-db-path: pmo_alloc_resolve
       parameters:
@@ -15258,7 +15258,7 @@ paths:
     get:
       tags: [settings]
       operationId: getPmoAllocationSettings
-      summary: The PMO allocation settings (0.15.9612)
+      summary: The PMO allocation settings (0.15.9647)
       description: 'The PMO type is a setting (supportive, controlling, directive or strategic); it gates no feature. Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.'
       x-db-path: pmo_allocation_state
       responses:
@@ -15273,7 +15273,7 @@ paths:
     put:
       tags: [settings]
       operationId: setPmoAllocationSettings
-      summary: Set the PMO allocation settings (reason, step-up, If-Match, audited) (0.15.9612)
+      summary: Set the PMO allocation settings (reason, step-up, If-Match, audited) (0.15.9647)
       description: 'A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_allocation_update`.'
       x-step-up: true
       x-db-path: admin_set_pmo_allocation
@@ -39347,7 +39347,7 @@ components:
                     cells: { type: array, items: { $ref: '#/components/schemas/CapacityCell' } }
     PmoAllocationSettings:
       type: object
-      description: '0.15.9612. Setting `pmo.allocation` (migration 9612). The PMO type is a setting; it gates no feature.'
+      description: '0.15.9647. Setting `pmo.allocation` (migration 9647). The PMO type is a setting; it gates no feature.'
       required: [pmo_type, default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, version, can_edit]
       properties:
         pmo_type: { type: string, enum: [supportive, controlling, directive, strategic] }
@@ -39374,7 +39374,7 @@ components:
             simulation_weeks: { type: integer, minimum: 1, maximum: 26 }
     PmoAllocation:
       type: object
-      description: '0.15.9612. A dated allocation (migration 9612).'
+      description: '0.15.9647. A dated allocation (migration 9647).'
       required: [id, site_id, site_code, region_id, skill_code, skill_name, mode, start_date, end_date, status, version, requested_by_name, created_at, updated_at, expired]
       properties:
         id: { type: string, format: uuid }

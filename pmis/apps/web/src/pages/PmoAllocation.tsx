@@ -12,7 +12,7 @@ import { useToast } from '@/components/Toast';
 const TONE: Record<string, string> = { requested: 'bg-waitBg text-waitInk', committed: 'bg-openBg text-openInk', released: 'bg-card2 text-mute', cancelled: 'bg-card2 text-mute', over: 'bg-lateBg text-lateInk', tight: 'bg-waitBg text-waitInk', ok: 'bg-openBg text-openInk' };
 
 /**
- * PMO allocation (migration 9612, contract 0.15.9612): dated allocations of people to sites, by hours or by percentages, with skills
+ * PMO allocation (migration 9647, contract 0.15.9647): dated allocations of people to sites, by hours or by percentages, with skills
  * from the capacity plan. A request is committed by a lead who did not request it; a commit is refused while any week is over-allocated,
  * so the conflict is resolved first (move the dates, reduce the hours or percentage, or reassign the person). The simulation runs
  * proposed allocations against the committed ones and never writes, and it is never applied before approval.

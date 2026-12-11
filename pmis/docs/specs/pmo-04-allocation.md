@@ -1,6 +1,6 @@
 # PMO-04: Dated resource allocation, request-and-commit, conflicts and simulation
 
-Status: built 2026-12-11 (migration 9612, contract 0.15.9612). PMO tab row 19, Phase 2.
+Status: built 2026-12-11 (migration 9647, contract 0.15.9647). PMO tab row 19, Phase 2.
 
 ## What it is
 

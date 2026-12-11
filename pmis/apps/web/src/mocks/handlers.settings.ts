@@ -34,7 +34,7 @@ const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start',
 /** One saved ui.features section (for the handlers of other screens that read a setting). */
 export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
-/** 0.15.9612 (migration 9612): the PMO allocation settings (the PMO type is a setting; it gates no feature). */
+/** 0.15.9647 (migration 9647): the PMO allocation settings (the PMO type is a setting; it gates no feature). */
 const pmoAllocSettings = { pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
@@ -1595,7 +1595,7 @@ export const settingsHandlers = [
     const j = { ...cur, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
   }),
-  // ------------------------------------------------------------------ 0.15.9612 (migration 9612): PMO allocation settings. The PMO type is a setting; it gates no feature.
+  // ------------------------------------------------------------------ 0.15.9647 (migration 9647): PMO allocation settings. The PMO type is a setting; it gates no feature.
   http.get(`${B}/settings/pmo-allocation`, () => { const g = guard(); if (g) return g; const j = { ...pmoAllocSettings, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/pmo-allocation`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

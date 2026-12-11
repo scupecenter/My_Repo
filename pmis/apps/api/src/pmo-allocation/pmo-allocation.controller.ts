@@ -94,7 +94,7 @@ export class PmoAllocationController {
   }
 }
 
-/** Contract 0.15.9612 (migration 9612): GET and PUT /settings/pmo-allocation (the PMO type and the allocation defaults). */
+/** Contract 0.15.9647 (migration 9647): GET and PUT /settings/pmo-allocation (the PMO type and the allocation defaults). */
 @Controller()
 export class PmoAllocationSettingsController {
   constructor(private readonly svc: PmoAllocationService) {}
