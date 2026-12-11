@@ -492,7 +492,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
-| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
+
+| report_embeds | KEEP | Signed embeds for the executive portal (10144, P1-12): the envelope of a hand-on report link — token, secret, expiry, view cap, revoke. Access evidence, never deleted by a reset; ending an embed is a revoke, not a delete. |
+| report_embed_opens | KEEP | Signed-embed open log (10144): time + hashed network address per open. Append-only security evidence. || github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
 | github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
 | github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
