@@ -79,14 +79,14 @@ describe('masked fields (1843)', () => {
       await expect(fn()).rejects.toThrow();
       await db.query('ROLLBACK TO a');
     };
-    await refuse(() => set([entry('salary', 'ai')], 'stale', st.version + 1)));
-    await refuse(() => set(same, 'unchanged', st.version)));
-    await refuse(() => set([entry('salary', 'ai')], '  ', st.version)));
-    await refuse(() => set([entry('Bad Field', 'ai')], 'bad field', st.version)));
-    await refuse(() => set([entry('salary', 'everyone')], 'bad scope', st.version)));
-    await refuse(() => set([entry('salary', 'ai'), entry('salary', 'ai')], 'duplicate', st.version)));
-    await refuse(() => set(Array.from({ length: 201 }, (_, i) => entry(`f${i}`, 'ai')), 'too many', st.version)));
-    await refuse(() => set({ field: 'salary' }, 'not a list', st.version)));
+    await refuse(() => set([entry('salary', 'ai')], 'stale', st.version + 1));
+    await refuse(() => set(same, 'unchanged', st.version));
+    await refuse(() => set([entry('salary', 'ai')], '  ', st.version));
+    await refuse(() => set([entry('Bad Field', 'ai')], 'bad field', st.version));
+    await refuse(() => set([entry('salary', 'everyone')], 'bad scope', st.version));
+    await refuse(() => set([entry('salary', 'ai'), entry('salary', 'ai')], 'duplicate', st.version));
+    await refuse(() => set(Array.from({ length: 201 }, (_, i) => entry(`f${i}`, 'ai')), 'too many', st.version));
+    await refuse(() => set({ field: 'salary' }, 'not a list', st.version));
     // the same field under two different scopes is not a duplicate
     const ok = (await set([entry('salary', 'ai'), entry('salary', 'feed')], 'two scopes', st.version)).rows[0].j;
     expect(ok.fields).toHaveLength(2);
