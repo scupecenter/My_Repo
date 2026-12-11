@@ -5,6 +5,13 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9686 (2026-12-11): PMO bundle J-3, baseline settings, counters and rollup (migration 9686, mirror `db/sql/9686_baseline_settings_counters.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). The five `pmo_baseline` settings (cut-off required, cost matching required, default hourly rate, approved weeks only, unbillable included) in the system-values catalogue, the cheap baseline counters (`GET /pmo-baseline/counters`, `pmo_baseline_counters`) and the rollup over any number of project ids (`POST /pmo-baseline/rollup`, `pmo_baseline_rollup`; `j1_pending` is true until the project object of bundle J-1 exists; no fixed project limit).
+    - 0.15.9685 (2026-12-11): PMO bundle J-3, shared scenario identity (migration 9685, mirror `db/sql/9685_scenario_identity.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). One shared scenario identity between funding scenarios and capacity/schedule simulation (`GET /pmo-baseline/scenarios`, `GET /pmo-baseline/scenarios/{id}`, `POST /pmo-baseline/scenarios`, `POST /pmo-baseline/scenarios/{id}/links`, `POST /pmo-baseline/scenarios/{id}/status`; `pmo_scenario_create`, `pmo_scenario_link`, `pmo_scenario_set_status`; draft to active to archived; reason, audited). The delivery-scenario applicability of migration 0052 stays separate by design.
+    - 0.15.9684 (2026-12-11): PMO bundle J-3, timesheet actuals (migration 9684, mirror `db/sql/9684_timesheet_actuals.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). Person hourly rates and the timesheet actuals feed (`GET /pmo-baseline/actuals/{site_id}`, `POST /pmo-baseline/person-rates`; `pmo_task_actuals`, `pmo_actuals_summary`, `pmo_person_rate_save`; approved weeks only while the setting is on; hours without a rate are reported, never costed at zero; reason, audited). The manual benefit path stays.
+    - 0.15.9683 (2026-12-11): PMO bundle J-3, the "unavailable" state (migration 9683, mirror `db/sql/9683_evm_availability.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). When earned-value inputs are unavailable, EVM shows "unavailable" with reasons while operational progress keeps running (`GET /pmo-baseline/evm/{site_id}/availability`, `GET /pmo-baseline/progress/{site_id}`; `pmo_evm_availability`, `pmo_task_progress`; progress is null, never zero, with no milestone-counting tasks).
+    - 0.15.9682 (2026-12-11): PMO bundle J-3, financial periods (migration 9682, mirror `db/sql/9682_financial_periods.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). A new financial-period object and period matching, separate from ERP permissions (`GET /pmo-baseline/periods`, `GET /pmo-baseline/periods/match`, `POST /pmo-baseline/periods`, `POST /pmo-baseline/periods/{id}/close`; `pmo_financial_period_save`, `pmo_financial_period_close`, `pmo_financial_period_match`; periods overlap per currency only; close freezes, never deletes; reason, audited).
+    - 0.15.9681 (2026-12-11): PMO bundle J-3, cost matching and the earned-value gate (migration 9681, mirror `db/sql/9681_baseline_cost_match_evm.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). Planned costs matched to actuals by scope, period and currency (`POST /pmo-baseline/versions/{id}/costs`, `POST /pmo-baseline/versions/{id}/match-costs`, `GET /pmo-baseline/evm/{site_id}`; `baseline_cost_save`, `pmo_baseline_cost_match`, `pmo_labour_actual`, `pmo_evm_status`; EVM is not declared valid until an approved baseline and a matching exist; invoices follow the register rule of 0.15.594/0.15.673 and labour follows approved timesheet weeks; reason, audited).
+    - 0.15.9680 (2026-12-11): PMO bundle J-3, the chosen baseline writer with a cut-off date (migration 9680, mirror `db/sql/9680_baseline_writer_cutoff.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). The fuller writer of #2958 (per-entry save with the milestone-order rule, draft seeded from the latest approved version or from the proposal, region-filtered reads, variance capture through PR #950) with a cut-off date on `baseline_versions` (`GET /pmo-baseline/versions`, `GET /pmo-baseline/versions/{id}`, `POST /pmo-baseline/versions/draft`, `POST /pmo-baseline/versions/{id}/entries`, `POST /pmo-baseline/versions/{id}/approve`; `baseline_create_draft`, `baseline_entry_save`, `baseline_version_approve`; approval requires a cut-off date while `pmo_baseline.require_cut_off` is on and supersedes the previous approved version; reason, audited). Project-scoped drafts wait for the project object of bundle J-1.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -18598,6 +18605,522 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/status:
+    get:
+      tags: [settings]
+      operationId: getPmoBaselineStatus
+      summary: The baseline and measurement status (0.15.9686)
+      description: |
+        0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/versions:
+    get:
+      tags: [settings]
+      operationId: listBaselineVersions
+      summary: The baseline versions (0.15.9680)
+      description: |
+        0.15.9680. The baseline versions, newest first, with their entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/versions/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getBaselineVersion
+      summary: One baseline version (0.15.9680)
+      description: |
+        0.15.9680. One baseline version with its entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown version.
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/versions/draft:
+    post:
+      tags: [settings]
+      operationId: createBaselineDraft
+      summary: Create a baseline draft (0.15.9680)
+      description: |
+        0.15.9680. Creates a draft baseline version (`baseline_create_draft`; label; optional cut-off date; optional project id; seed `latest_approved` or `proposal`; reason 3 to 500 characters, audited `baseline_version_create`). The seed `latest_approved` copies the entries of the latest approved version; `proposal` builds the entries from `baseline_proposal`. A project-scoped draft is refused 422 `precondition_failed` naming bundle J-1 until the project object exists. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: baseline_create_draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineCreateDraftInput'}
+      responses:
+        '201':
+          description: The created draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/entries:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: saveBaselineEntry
+      summary: Save one baseline entry (0.15.9680)
+      description: |
+        0.15.9680. Saves one baseline entry of a draft version (`baseline_entry_save`; the site; the milestone MS1 to MS10; the baseline date, which may be null; reason 3 to 500 characters, audited `baseline_entry_save`). Only a draft version can be edited; a dated milestone must not be earlier than the previous dated milestone of the same site. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_entry_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineEntryInput'}
+      responses:
+        '200':
+          description: The version with the saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/approve:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: approveBaselineVersion
+      summary: Approve a baseline version (0.15.9680)
+      description: |
+        0.15.9680. Approves a draft baseline version (`baseline_version_approve`; optional cut-off date; reason 3 to 500 characters, audited `baseline_version_approve`). The cut-off date is required while `pmo_baseline.require_cut_off` is on; approval supersedes every other approved version. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_version_approve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineApproveInput'}
+      responses:
+        '200':
+          description: The approved version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/costs:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: saveBaselineCost
+      summary: Save a planned cost (0.15.9681)
+      description: |
+        0.15.9681. Saves the planned cost of one site in one currency on a draft version (`baseline_cost_save`; the site; the currency; the planned cost; reason 3 to 500 characters, audited `baseline_cost_save`). Only a draft version can be edited. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_cost_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineCostInput'}
+      responses:
+        '200':
+          description: The version with the saved cost.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/match-costs:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: matchBaselineCosts
+      summary: Match actual costs to a baseline (0.15.9681)
+      description: |
+        0.15.9681. Matches actual costs to the approved baseline version (`pmo_baseline_cost_match`; reason 3 to 500 characters, audited `baseline_cost_match`). Only an approved version can be matched, and it needs a cut-off date. Invoices follow the register rule of 0.15.594/0.15.673 (latest version only, never Cancelled); labour follows approved timesheet weeks up to the cut-off, at the person's rate or the default rate, and a match with labour hours but no rate is incomplete. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: pmo_baseline_cost_match
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineReasonInput'}
+      responses:
+        '200':
+          description: The match result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineMatchResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/evm/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoEvmStatus
+      summary: The earned value of one site (0.15.9681)
+      description: |
+        0.15.9681. The earned value of one site (`pmo_evm_status`). Earned value is only `valid` with an approved baseline and a matching; otherwise it is `unavailable` with reasons and every money value is null, never a misleading zero. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The earned value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvmStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/evm/{site_id}/availability:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoEvmAvailability
+      summary: The earned-value availability of one site (0.15.9683)
+      description: |
+        0.15.9683. Whether earned value is available for one site (`pmo_evm_availability`), the same source as the earned-value status. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The availability.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvmAvailability'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/progress/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoTaskProgress
+      summary: The operational progress of one site (0.15.9683)
+      description: |
+        0.15.9683. The operational progress of one site (`pmo_task_progress`): the share of approved milestone-counting tasks, with no baseline, cost or period in its path. The progress is null, never zero, with no milestone-counting tasks. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The progress.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskProgress'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/actuals/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoActualsSummary
+      summary: The actuals of one site (0.15.9684)
+      description: |
+        0.15.9684. The timesheet actuals of one site (`pmo_actuals_summary`): task completion, hours, hours without a rate, labour cost per currency, and whether the cost is available. Only approved weeks count while `pmo_baseline.require_approved_weeks` is on. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The actuals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActualsSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/periods:
+    get:
+      tags: [settings]
+      operationId: listFinancialPeriods
+      summary: The financial periods (0.15.9682)
+      description: |
+        0.15.9682. The financial periods, newest first. Period matching never consults ERP permissions. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The periods.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriods'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: saveFinancialPeriod
+      summary: Save a financial period (0.15.9682)
+      description: |
+        0.15.9682. Saves a financial period (`pmo_financial_period_save`; code; label; start and end dates; currency; reason 3 to 500 characters, audited `financial_period_save`). Periods overlap per currency only; the code is unique. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_financial_period_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/FinancialPeriodInput'}
+      responses:
+        '201':
+          description: The saved period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/periods/match:
+    parameters:
+    - {name: date, in: query, required: true, schema: {type: string, format: date}}
+    - {name: currency, in: query, required: true, schema: {type: string, pattern: '^[A-Z]{3}$'}}
+    get:
+      tags: [settings]
+      operationId: matchFinancialPeriod
+      summary: The financial period of a date (0.15.9682)
+      description: |
+        0.15.9682. The open financial period that covers a date in a currency (`pmo_financial_period_match`); null when no period covers it. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The matched period, or null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriodMatch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/periods/{id}/close:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: closeFinancialPeriod
+      summary: Close a financial period (0.15.9682)
+      description: |
+        0.15.9682. Closes a financial period (`pmo_financial_period_close`; reason 3 to 500 characters, audited `financial_period_close`). Close freezes, never deletes: matches that already point at the period stay readable. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown period; field errors (422 `validation_failed`).
+      x-db-path: pmo_financial_period_close
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineReasonInput'}
+      responses:
+        '200':
+          description: The closed period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/person-rates:
+    post:
+      tags: [settings]
+      operationId: savePersonRate
+      summary: Save a person hourly rate (0.15.9684)
+      description: |
+        0.15.9684. Saves one person's hourly rate in the currency they are paid in (`pmo_person_rate_save`; the person; the hourly rate; the currency; reason 3 to 500 characters, audited `person_rate_save`). One rate per person; matching in another currency falls back to the default rate. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_person_rate_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PersonRateInput'}
+      responses:
+        '200':
+          description: The saved rate.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonRate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/scenarios:
+    get:
+      tags: [settings]
+      operationId: listPmoScenarios
+      summary: The scenarios (0.15.9685)
+      description: |
+        0.15.9685. The scenarios, newest first, each with its linked sources. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenarios'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createPmoScenario
+      summary: Create a scenario (0.15.9685)
+      description: |
+        0.15.9685. Creates a scenario (`pmo_scenario_create`; code; kind `funding`, `capacity`, `schedule` or `combined`; label; reason 3 to 500 characters, audited `scenario_create`). The code is unique and lowercase. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioInput'}
+      responses:
+        '201':
+          description: The created scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/scenarios/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoScenario
+      summary: One scenario (0.15.9685)
+      description: |
+        0.15.9685. One scenario with its linked sources. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown scenario.
+      responses:
+        '200':
+          description: The scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/scenarios/{id}/links:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: linkPmoScenario
+      summary: Link a source to a scenario (0.15.9685)
+      description: |
+        0.15.9685. Links a source to a scenario (`pmo_scenario_link`; the source kind `funding`, `capacity`, `schedule` or `simulation`; the source id; reason 3 to 500 characters, audited `scenario_link`). An archived scenario cannot be linked. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioLinkInput'}
+      responses:
+        '200':
+          description: The scenario with the linked source.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/scenarios/{id}/status:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: setPmoScenarioStatus
+      summary: Move a scenario (0.15.9685)
+      description: |
+        0.15.9685. Moves a scenario along the allowed path (`pmo_scenario_set_status`; draft to active, active to archived, archived is final; reason 3 to 500 characters, audited `scenario_set_status`). Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioStatusInput'}
+      responses:
+        '200':
+          description: The moved scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/counters:
+    get:
+      tags: [settings]
+      operationId: getPmoBaselineCounters
+      summary: The baseline counters (0.15.9686)
+      description: |
+        0.15.9686. The baseline counters (`pmo_baseline_counters`): versions by status, sites with an approved baseline, cost matches, periods by status, scenarios by status, scenario references, person rates. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The counters.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineCounters'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/rollup:
+    post:
+      tags: [settings]
+      operationId: getPmoBaselineRollup
+      summary: The baseline rollup (0.15.9686)
+      description: |
+        0.15.9686. The baseline rollup over any number of project ids (`pmo_baseline_rollup`; the project ids, or null for all projects). One row per project plus totals; `j1_pending` is true until the project object of bundle J-1 exists. Needs `admin.settings` view (403 `action_forbidden`).
+      x-db-path: pmo_baseline_rollup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBaselineRollupInput'}
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -41098,6 +41621,369 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PmoBaselineSettingItem:
+      type: object
+      properties:
+        key: {type: string}
+        value: {description: "The value: boolean, integer, or string."}
+        type: {type: string}
+        description: {type: string}
+      required: [key, value]
+    PmoBaselineSettings:
+      type: object
+      properties:
+        version: {type: integer}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PmoBaselineSettingItem'}
+      required: [version, items]
+    PmoBaselineCounters:
+      type: object
+      properties:
+        versions:
+          type: object
+          properties:
+            total: {type: integer}
+            draft: {type: integer}
+            approved: {type: integer}
+            superseded: {type: integer}
+          required: [total, draft, approved, superseded]
+        sites_with_approved_baseline: {type: integer}
+        cost_matches: {type: integer}
+        periods:
+          type: object
+          properties:
+            total: {type: integer}
+            open: {type: integer}
+            closed: {type: integer}
+          required: [total, open, closed]
+        scenarios:
+          type: object
+          properties:
+            total: {type: integer}
+            draft: {type: integer}
+            active: {type: integer}
+            archived: {type: integer}
+          required: [total, draft, active, archived]
+        scenario_refs: {type: integer}
+        person_rates: {type: integer}
+      required: [versions, sites_with_approved_baseline, cost_matches, periods, scenarios, scenario_refs, person_rates]
+    PmoBaselineStatus:
+      type: object
+      properties:
+        counters: {$ref: '#/components/schemas/PmoBaselineCounters'}
+        pmo_baseline_settings: {$ref: '#/components/schemas/PmoBaselineSettings'}
+        can_write: {type: boolean}
+      required: [counters, pmo_baseline_settings, can_write]
+    BaselineEntry:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        milestone_code: {type: string, enum: [MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10]}
+        baseline_date: {type: string, format: date, nullable: true}
+      required: [site_id, milestone_code, baseline_date]
+    BaselineCost:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        planned_cost: {type: number}
+      required: [site_id, currency, planned_cost]
+    BaselineVersion:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}
+        label: {type: string}
+        status: {type: string, enum: [draft, approved, superseded]}
+        cut_off_date: {type: string, format: date, nullable: true}
+        project_id: {type: string, format: uuid, nullable: true}
+        approved_at: {type: string, format: date-time, nullable: true}
+        approved_by: {type: string, format: uuid, nullable: true}
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/BaselineEntry'}
+        costs:
+          type: array
+          items: {$ref: '#/components/schemas/BaselineCost'}
+      required: [id, version, label, status, cut_off_date, project_id, approved_at, approved_by, entries, costs]
+    BaselineVersions:
+      type: object
+      properties:
+        versions:
+          type: array
+          items: {$ref: '#/components/schemas/BaselineVersion'}
+      required: [versions]
+    PmoEvmCurrency:
+      type: object
+      properties:
+        currency: {type: string}
+        planned: {type: number, nullable: true}
+        earned: {type: number, nullable: true}
+        actual: {type: number, nullable: true}
+        cpi: {type: number, nullable: true}
+        spi: {type: number, nullable: true}
+        eac: {type: number, nullable: true}
+        vac: {type: number, nullable: true}
+      required: [currency, planned, earned, actual, cpi, spi, eac, vac]
+    EvmStatus:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        status: {type: string, enum: [valid, unavailable]}
+        reasons:
+          type: array
+          items: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+        baseline_version_id: {type: string, format: uuid, nullable: true}
+        cut_off_date: {type: string, format: date, nullable: true}
+        period_id: {type: string, format: uuid, nullable: true}
+        currency: {type: string, nullable: true}
+        planned: {type: number, nullable: true}
+        earned: {type: number, nullable: true}
+        actual: {type: number, nullable: true}
+        cpi: {type: number, nullable: true}
+        spi: {type: number, nullable: true}
+        eac: {type: number, nullable: true}
+        vac: {type: number, nullable: true}
+        progress_pct: {type: number, nullable: true}
+        as_of: {type: string, format: date}
+        currencies:
+          type: array
+          items: {$ref: '#/components/schemas/PmoEvmCurrency'}
+      required: [site_id, status, reasons, warnings, baseline_version_id, cut_off_date, period_id, currency, planned, earned, actual, cpi, spi, eac, vac, progress_pct, as_of, currencies]
+    EvmAvailability:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        available: {type: boolean}
+        reasons:
+          type: array
+          items: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+      required: [site_id, available, reasons, warnings]
+    TaskProgress:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        total: {type: integer}
+        done: {type: integer}
+        progress_pct: {type: number, nullable: true}
+        as_of: {type: string, format: date}
+      required: [site_id, total, done, progress_pct, as_of]
+    ActualsTask:
+      type: object
+      properties:
+        task_id: {type: string, format: uuid}
+        task_code: {type: string}
+        hours: {type: number}
+        cost: {type: number, nullable: true}
+        currency: {type: string, nullable: true}
+      required: [task_id, task_code, hours, cost, currency]
+    ActualsLabour:
+      type: object
+      properties:
+        currency: {type: string}
+        hours: {type: number}
+        cost: {type: number, nullable: true}
+      required: [currency, hours, cost]
+    ActualsSummary:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        completion_pct: {type: number, nullable: true}
+        tasks_total: {type: integer}
+        tasks_done: {type: integer}
+        hours_total: {type: number}
+        hours_without_rate: {type: number}
+        labour_by_currency:
+          type: array
+          items: {$ref: '#/components/schemas/ActualsLabour'}
+        default_rate_hours: {type: number}
+        default_rate_cost: {type: number, nullable: true}
+        cost_available: {type: boolean}
+        weeks_approved: {type: integer}
+        weeks_submitted_not_approved: {type: integer}
+        tasks:
+          type: array
+          items: {$ref: '#/components/schemas/ActualsTask'}
+        as_of: {type: string, format: date}
+      required: [site_id, completion_pct, tasks_total, tasks_done, hours_total, hours_without_rate, labour_by_currency, default_rate_hours, default_rate_cost, cost_available, weeks_approved, weeks_submitted_not_approved, tasks, as_of]
+    FinancialPeriod:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        label: {type: string}
+        start_date: {type: string, format: date}
+        end_date: {type: string, format: date}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        status: {type: string, enum: [open, closed]}
+        created_at: {type: string, format: date-time}
+      required: [id, code, label, start_date, end_date, currency, status, created_at]
+    FinancialPeriods:
+      type: object
+      properties:
+        periods:
+          type: array
+          items: {$ref: '#/components/schemas/FinancialPeriod'}
+      required: [periods]
+    FinancialPeriodMatch:
+      type: object
+      properties:
+        period:
+          allOf:
+          - {$ref: '#/components/schemas/FinancialPeriod'}
+          nullable: true
+      required: [period]
+    PersonRate:
+      type: object
+      properties:
+        person_id: {type: string, format: uuid}
+        hourly_rate: {type: number}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        updated_at: {type: string, format: date-time}
+      required: [person_id, hourly_rate, currency, updated_at]
+    PmoScenarioRef:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        source_kind: {type: string, enum: [funding, capacity, schedule, simulation]}
+        source_id: {type: string}
+        created_at: {type: string, format: date-time}
+      required: [id, source_kind, source_id, created_at]
+    PmoScenario:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        kind: {type: string, enum: [funding, capacity, schedule, combined]}
+        label: {type: string}
+        status: {type: string, enum: [draft, active, archived]}
+        refs:
+          type: array
+          items: {$ref: '#/components/schemas/PmoScenarioRef'}
+        created_at: {type: string, format: date-time}
+      required: [id, code, kind, label, status, refs, created_at]
+    PmoScenarios:
+      type: object
+      properties:
+        scenarios:
+          type: array
+          items: {$ref: '#/components/schemas/PmoScenario'}
+      required: [scenarios]
+    PmoBaselineRollupProject:
+      type: object
+      properties:
+        project_id: {type: string, format: uuid, nullable: true}
+        versions: {type: integer}
+        sites: {type: integer}
+        sites_with_approved_baseline: {type: integer}
+        evm_valid: {type: integer}
+        evm_unavailable: {type: integer}
+        planned_cost: {type: number}
+        actual_cost: {type: number}
+      required: [project_id, versions, sites, sites_with_approved_baseline, evm_valid, evm_unavailable, planned_cost, actual_cost]
+    PmoBaselineRollupTotals:
+      type: object
+      properties:
+        projects: {type: integer}
+        sites: {type: integer}
+        evm_valid: {type: integer}
+        evm_unavailable: {type: integer}
+      required: [projects, sites, evm_valid, evm_unavailable]
+    PmoBaselineRollup:
+      type: object
+      properties:
+        projects:
+          type: array
+          items: {$ref: '#/components/schemas/PmoBaselineRollupProject'}
+        j1_pending: {type: boolean}
+        totals: {$ref: '#/components/schemas/PmoBaselineRollupTotals'}
+      required: [projects, j1_pending, totals]
+    PmoBaselineMatchResult:
+      type: object
+      properties:
+        version_id: {type: string, format: uuid}
+        cut_off_date: {type: string, format: date, nullable: true}
+        matched: {type: integer}
+      required: [version_id, cut_off_date, matched]
+    PmoBaselineCreateDraftInput:
+      type: object
+      properties:
+        label: {type: string, minLength: 3, maxLength: 200}
+        cut_off_date: {type: string, format: date, nullable: true}
+        project_id: {type: string, format: uuid, nullable: true}
+        seed: {type: string, enum: [latest_approved, proposal]}
+      required: [label]
+    PmoBaselineEntryInput:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        milestone_code: {type: string, enum: [MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10]}
+        baseline_date: {type: string, format: date, nullable: true}
+      required: [site_id, milestone_code]
+    PmoBaselineApproveInput:
+      type: object
+      properties:
+        cut_off_date: {type: string, format: date, nullable: true}
+    PmoBaselineCostInput:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        planned_cost: {type: number, minimum: 0}
+      required: [site_id, currency, planned_cost]
+    PmoBaselineReasonInput:
+      type: object
+      properties: {}
+    FinancialPeriodInput:
+      type: object
+      properties:
+        id: {type: string, format: uuid, nullable: true}
+        code: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,39}$'}
+        label: {type: string, minLength: 3, maxLength: 200}
+        start_date: {type: string, format: date}
+        end_date: {type: string, format: date}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+      required: [code, label, start_date, end_date, currency]
+    PersonRateInput:
+      type: object
+      properties:
+        person_id: {type: string, format: uuid}
+        hourly_rate: {type: number, minimum: 0, maximum: 100000}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+      required: [person_id, hourly_rate, currency]
+    PmoScenarioInput:
+      type: object
+      properties:
+        code: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,39}$'}
+        kind: {type: string, enum: [funding, capacity, schedule, combined]}
+        label: {type: string, minLength: 3, maxLength: 200}
+      required: [code, kind, label]
+    PmoScenarioLinkInput:
+      type: object
+      properties:
+        source_kind: {type: string, enum: [funding, capacity, schedule, simulation]}
+        source_id: {type: string, minLength: 1, maxLength: 200}
+      required: [source_kind, source_id]
+    PmoScenarioStatusInput:
+      type: object
+      properties:
+        status: {type: string, enum: [draft, active, archived]}
+      required: [status]
+    PmoBaselineRollupInput:
+      type: object
+      properties:
+        project_ids:
+          type: array
+          items: {type: string, format: uuid}
+          nullable: true
+      required: [project_ids]
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]
