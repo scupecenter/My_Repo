@@ -27370,6 +27370,40 @@ paths:
       responses:
         '204': {description: Discarded (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
+# Contract 0.15.10461 (migration 10461, C4-5) — insert under paths, next to /presence/editing and /record-suggestions.
+  /presence/editing/hide:
+    post:
+      tags: [locks]
+      summary: Hide (or show again) the caller's own presence on this record.
+      responses: { '200': { description: 'ok, hidden.' } }
+  /record-suggestions/presence-settings:
+    get:
+      tags: [locks]
+      summary: Presence settings (enabled, idle seconds, version for If-Match).
+      responses: { '200': { description: 'Presence settings.' } }
+    put:
+      tags: [locks]
+      summary: Save the presence settings. System Admin, reason, step-up, If-Match.
+      responses: { '200': { description: 'Saved settings.' }, '412': { description: 'Stale version.' } }
+  /record-suggestions/{kind}/{id}:
+    get:
+      tags: [locks]
+      summary: Suggestions on one record (pending suggestions of an unlocked record are voided first).
+      responses: { '200': { description: 'Suggestions.' } }
+    post:
+      tags: [locks]
+      summary: Suggest a change to a field of a locked record (field, value, reason).
+      responses: { '201': { description: 'Suggestion created.' }, '409': { description: 'The record is not locked.' } }
+  /record-suggestions/{id}/decide:
+    post:
+      tags: [locks]
+      summary: Accept or reject a suggestion (reason, step-up). Accept applies the value as a system write.
+      responses: { '200': { description: 'Suggestion decided.' } }
+  /record-suggestions/{id}/withdraw:
+    post:
+      tags: [locks]
+      summary: Withdraw a suggestion (suggester or System Admin, reason).
+      responses: { '200': { description: 'Suggestion withdrawn.' } }
   /presence/editing:
     get:
       tags: [presence]

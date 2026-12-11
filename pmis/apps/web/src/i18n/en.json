@@ -3424,6 +3424,36 @@
     "unlock_column": "Unlock column",
     "none": "No column is locked."
   },
+  "record_presence": {
+    "lock_warning": "Locked by {{by}}: {{reason}}. Your draft is kept — do not lose your work.",
+    "editing_field": "Editing {{field}}",
+    "nobody": "Nobody else is here."
+  },
+  "record_suggestions": {
+    "title": "Suggestions",
+    "note": "This record is locked. Suggest a change instead of editing it: the holder of the lock right accepts or rejects it. A suggestion never changes the record directly.",
+    "field": "Field",
+    "field_placeholder": "Field code",
+    "value": "Proposed value",
+    "value_placeholder": "The proposed value",
+    "propose": "Suggest a change",
+    "default_reason": "Suggested from the locked record.",
+    "withdraw_reason": "Withdrawn by the suggester.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "withdraw": "Withdraw",
+    "accept_title": "Accept the suggestion",
+    "reject_title": "Reject the suggestion",
+    "accept_note": "The proposed value is written as a system write through the lock guard, and the decision is audited.",
+    "reject_note": "The suggestion is rejected with your reason, and the suggester is notified.",
+    "none": "No suggestions on this record.",
+    "pending_count": "{{count}} pending.",
+    "status_pending": "Pending",
+    "status_accepted": "Accepted",
+    "status_rejected": "Rejected",
+    "status_withdrawn": "Withdrawn",
+    "status_void": "Void — the lock was lifted"
+  },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
     "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",
