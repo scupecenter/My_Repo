@@ -112,6 +112,10 @@ describe("benefits_realization register", () => {
       title: "Handover pack",
       acceptance_ref: "ACC-1",
     }, { site_id: t.site.id });
+    // the link rule needs a *current* deliverable, and only an approved row is
+    // current — approve it first, as the test already does for the benefit below
+    const delDone = await approveFlex(d, del.id, del.version);
+    expect(delDone).toMatchObject({ state: "approved", is_current: true });
     const first = await createRec(t, benefitData(t));
     const done = await approveFlex(t, first.id, first.version);
     expect(done).toMatchObject({ state: "approved", is_current: true });
@@ -120,14 +124,14 @@ describe("benefits_realization register", () => {
       data: benefitData(t, {
         benefit_code: `BEN-2-${U}`,
         depends_on_benefit_id: done.entity_id,
-        deliverable_id: del.entity_id,
+        deliverable_id: delDone.entity_id,
       }),
     });
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     const done2 = await approveFlex(t, second.body.id, second.body.version);
     expect(done2.data).toMatchObject({
       depends_on_benefit_id: done.entity_id,
-      deliverable_id: del.entity_id,
+      deliverable_id: delDone.entity_id,
     });
   });
 
@@ -249,10 +253,14 @@ describe("benefit_reviews register (post-closure follow-up)", () => {
     );
     const awaySite = await otherSite(db, t);
     const other = await createRec(t, benefitData(t, { benefit_code: `BEN-X-${U}` }), { site_id: awaySite.site.id });
+    // approve it first: an entry-state row is not current, so the rule would
+    // answer link_not_found before it ever reaches the same-site check
+    const otherDone = await approveFlex(t, other.id, other.version);
+    expect(otherDone).toMatchObject({ state: "approved", is_current: true });
     const cross = await r.entry.api.call("post", recPath("benefit_reviews"), {
       site_id: t.site.id,
       data: {
-        benefit_id: other.entity_id,
+        benefit_id: otherDone.entity_id,
         review_date: "2026-12-11",
         review_outcome: "OnTrack",
         realized_value: 100,
