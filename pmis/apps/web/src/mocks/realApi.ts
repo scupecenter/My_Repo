@@ -608,6 +608,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/sites/:id/field-forms'],
   ['get', '/sites/:id/field-forms'],
   ['get', '/field-forms/:id/signature'],
+  ['get', '/field-forms/:id/photos/:key'],
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],

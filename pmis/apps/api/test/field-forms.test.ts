@@ -39,6 +39,7 @@ beforeAll(async () => {
   siteId = (await makeSite(db, 5)).id;
 });
 afterAll(async () => {
+  await db.query(`DELETE FROM field_form_photos WHERE submission_id IN (SELECT id FROM field_form_submissions WHERE site_id = $1)`, [siteId]).catch(() => undefined);
   await db.query(`DELETE FROM field_form_submissions WHERE site_id = $1`, [siteId]).catch(() => undefined);
   await db.query(`UPDATE settings SET value = '{"forms":[]}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'field.forms'`);
   await db.end();
@@ -130,3 +131,46 @@ describe('POST and GET /sites/:id/field-forms', () => {
     expect((await new Api(app).raw('post', `/sites/${siteId}/field-forms`)).status).toBe(401);
   });
 });
+
+
+/** Visit checklists with a photo per item (migration 4168, contract 0.15.4168). */
+describe('visit checklists (4168)', () => {
+  const JPG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  const VISIT = { code: 'visit', name_en: 'Site visit', name_ar: 'زيارة', enabled: true, signature: false, fields: [
+    { key: 'fence', label_en: 'Fence', label_ar: '', type: 'check', required: false, options: [], photo: 'required' },
+    { key: 'tower', label_en: 'Tower', label_ar: '', type: 'check', required: true, options: [], photo: 'none' },
+  ] };
+  const visit = (over: Record<string, unknown> = {}) => send(viewer, { client_id: uuid(900 + Math.floor(Math.random() * 90000)), form_code: 'visit', signature: null, signer_name: null, ...over });
+
+  it('checkAnswers reads a check item as ticked or not', () => {
+    const f = VISIT as unknown as FieldForm;
+    expect(checkAnswers(f, { tower: true })).toEqual([]);
+    expect(checkAnswers(f, { tower: 'yes' }).map((e) => e.code)).toEqual(['invalid']);
+    expect(checkAnswers(f, { tower: false }).map((e) => e.code)).toEqual(['required']);
+  });
+
+  it('saves a check item with a photo setting, refuses a photo setting on another type', async () => {
+    const cur = await read(admin);
+    const ok = await put(admin, { forms: [VISIT], reason: REASON }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body.forms[0].fields[0]).toMatchObject({ type: 'check', photo: 'required' });
+    const bad = { ...VISIT, fields: [{ key: 'a_x', label_en: 'A', label_ar: '', type: 'text', required: false, options: [], photo: 'required' }] };
+    expect((await put(admin, { forms: [bad], reason: REASON }, etag(ok))).status).toBe(422);
+  });
+
+  it('a ticked item with a required photo needs it; photos only on items that take one; the photo is stored and read in the region only', async () => {
+    expect((await visit({ answers: { tower: true, fence: true } })).status).toBe(422);
+    expect((await visit({ answers: { tower: true }, photos: { tower: JPG } })).status).toBe(422);
+    expect((await visit({ answers: { tower: true, fence: true }, photos: { fence: 'data:image/png;base64,AAAA' } })).status).toBe(422);
+    const ok = await visit({ answers: { tower: true, fence: true }, photos: { fence: JPG } });
+    expect(ok.status).toBe(201);
+    const rows = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM field_form_photos WHERE submission_id = '${ok.body.id}'`);
+    expect(rows[0]?.n).toBe('1');
+    const list = await viewer.api.call('get', `/sites/${siteId}/field-forms`);
+    expect(list.body.items.find((x: any) => x.id === ok.body.id).photo_keys).toEqual(['fence']);
+    expect((await viewer.api.call('get', `/field-forms/${ok.body.id}/photos/fence`)).body.photo).toBe(JPG);
+    expect((await outsider.api.call('get', `/field-forms/${ok.body.id}/photos/fence`)).status).toBe(404);
+    expect((await viewer.api.call('get', `/field-forms/${ok.body.id}/photos/tower`)).status).toBe(404);
+  });
+});
+
