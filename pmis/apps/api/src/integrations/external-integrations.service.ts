@@ -28,6 +28,12 @@ const configSchema = z.object({
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
+  // Jira (FT-42, migration 9625): local entity_type -> Jira issue type, and local status -> Jira status.
+  // Empty maps mean the provider default; unmapped values pass through unchanged.
+  issue_type_map: z.record(z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
+    z.string().trim().min(1).max(100)).max(6).optional(),
+  status_map: z.record(z.string().trim().min(1).max(100),
+    z.string().trim().min(1).max(100)).max(50).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
   schedule_provider: z.enum(['ms_project', 'p6']).optional(),
   file_format: z.enum(['mpp', 'xml', 'xer']).optional(),
@@ -192,6 +198,11 @@ const PUBLIC_LIMIT = 120;
  * acquired by the service, never hardcoded.
  * Project schedule sync (migration 9622): import/export of project schedules, WBS, tasks and
  * dependencies. The stored secret is the provider API token, used only for API calls.
+ * Jira sync (migration 9625): issue_type_map / status_map in the Jira config, and the scheduled
+ * sync tick that consumes direction, conflict_policy and sync_interval_minutes (every 5 minutes
+ * in JobsService, registry code jira_sync; manual run-now POST
+ * /settings/integrations/external/jira/sync). The stored secret is the Jira API token, used as
+ * the Bearer token for the Jira REST calls, never hardcoded.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
@@ -495,6 +506,35 @@ export class ExternalIntegrationsService {
     return raw;
   }
 
+  // ---- Jira mapping (migration 9625): the stored issue_type_map / status_map. An empty map
+  // means the provider default; an unmapped value passes through unchanged. ----
+  private jiraIssueType(entityType: string, config: Json): string | undefined {
+    const map = config.issue_type_map as Record<string, string> | undefined;
+    return map && typeof map === 'object' ? map[entityType] : undefined;
+  }
+
+  private jiraStatus(localStatus: string, config: Json): string {
+    const map = config.status_map as Record<string, string> | undefined;
+    return map && typeof map === 'object' && typeof map[localStatus] === 'string'
+      ? (map[localStatus] as string) : localStatus;
+  }
+
+  private jiraLocalStatus(jiraStatus: string, config: Json): string {
+    const map = config.status_map as Record<string, string> | undefined;
+    if (map && typeof map === 'object') {
+      for (const [local, remote] of Object.entries(map)) if (remote === jiraStatus) return local;
+    }
+    return jiraStatus;
+  }
+
+  private jiraEntityType(issueType: string, config: Json): string | undefined {
+    const map = config.issue_type_map as Record<string, string> | undefined;
+    if (map && typeof map === 'object') {
+      for (const [entity, remote] of Object.entries(map)) if (remote === issueType) return entity;
+    }
+    return undefined;
+  }
+
   async saveLink(rawKind: string, raw: unknown): Promise<Json> {
     const system = this.syncKind(rawKind);
     const b = parse(linkBody, raw);
@@ -507,14 +547,31 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
   }
 
-  /** Pushes one link to the provider and records the result; the event log is the audit trail. */
+  /** Pushes one link to the provider and records the result; the event log is the audit trail.
+   * For Jira the mapped issue type and status ride in the stored event payload as well as in the
+   * provider body, so the audit trail shows what was actually sent. */
   async pushLink(rawKind: string, linkId: string, raw: unknown): Promise<Json> {
     const system = this.syncKind(rawKind);
     parse(z.string().uuid(), linkId);
     const b = parse(pushBody, raw);
-    const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
-      ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
     const s = await this.setting(system);
+    // Jira (migration 9625): map the entity to its Jira issue type and the payload status to its
+    // Jira status before anything is stored or sent; unmapped values pass through unchanged.
+    const storedPayload: Json = { ...b.payload };
+    if (system === 'jira') {
+      const links = await this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
+      const link = ((links.items as Json[]) ?? []).find((l) => l.id === linkId);
+      if (link) {
+        const issueType = this.jiraIssueType(link.entity_type as string, s.config);
+        if (issueType) storedPayload.issue_type = issueType;
+        const localStatus = storedPayload.status;
+        if (typeof localStatus === 'string' && localStatus) {
+          storedPayload.status = this.jiraStatus(localStatus, s.config);
+        }
+      }
+    }
+    const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
+      ${JSON.stringify(storedPayload)}::jsonb, ${b.reason}::text) AS r`);
     let error: string | null = null;
     if (!s.secret || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
@@ -529,8 +586,12 @@ export class ExternalIntegrationsService {
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
               system, entity_type: ev.entity_type, local_id: ev.local_id,
-              external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
-              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
+              external_id: ev.external_id, external_key: ev.external_key, payload: storedPayload,
+              ...(system === 'jira'
+                ? { project_key: s.config.project_key,
+                    ...(typeof storedPayload.issue_type === 'string' ? { issue_type: storedPayload.issue_type } : {}),
+                    ...(typeof storedPayload.status === 'string' ? { status: storedPayload.status } : {}) }
+                : { company_code: s.config.company_code }),
             }),
             signal: AbortSignal.timeout(10_000),
             redirect: 'error',
@@ -561,6 +622,37 @@ export class ExternalIntegrationsService {
     delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
     const system = this.syncKind(rawKind);
     await this.requireWebhook(system, rawBody, signature, ip);
+    // Jira (migration 9625): translate the Jira status and issue type back through the stored
+    // maps, and let the stored conflict_policy decide a conflict. ERP keeps the original door.
+    if (system === 'jira') {
+      const s = await this.setting('jira', true);
+      const policy = (s.config.conflict_policy as string) ?? 'manual';
+      const incoming = (body.payload as Json) ?? {};
+      const fields = (incoming.fields as Json) ?? {};
+      const remoteIssueType = typeof body.issue_type === 'string' ? body.issue_type
+        : typeof (fields.issuetype as Json)?.name === 'string' ? ((fields.issuetype as Json).name as string) : undefined;
+      const remoteStatus = typeof body.status === 'string' ? body.status
+        : typeof (fields.status as Json)?.name === 'string' ? ((fields.status as Json).name as string)
+        : typeof incoming.status === 'string' ? (incoming.status as string) : undefined;
+      const mapped: Json = { ...incoming };
+      if (typeof remoteStatus === 'string' && remoteStatus) {
+        mapped.local_status = this.jiraLocalStatus(remoteStatus, s.config);
+      }
+      if (typeof remoteIssueType === 'string' && remoteIssueType) mapped.issue_type = remoteIssueType;
+      const payload = {
+        system,
+        event_type: typeof body.event_type === 'string' ? body.event_type : 'update',
+        external_id: body.external_id, external_key: body.external_key,
+        entity_type: typeof body.entity_type === 'string' ? body.entity_type
+          : (typeof remoteIssueType === 'string' ? this.jiraEntityType(remoteIssueType, s.config) : undefined),
+        local_id: body.local_id,
+        external_version: body.external_version, base_version: body.base_version,
+        // Replay closure: the dedup key is bound to the signed bytes, never to the unsigned delivery header.
+        dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+        payload: mapped,
+      };
+      return this.doorJob(Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(payload)}::jsonb, ${policy}::text) AS r`, 'sync_inbound');
+    }
     const payload = {
       system,
       event_type: typeof body.event_type === 'string' ? body.event_type : 'update',
@@ -572,6 +664,222 @@ export class ExternalIntegrationsService {
       payload: (body.payload as Json) ?? {},
     };
     return this.doorJob(Prisma.sql`SELECT sync_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'sync_inbound');
+  }
+
+  // ---- Jira scheduled sync (FT-42, migration 9625): the consumer of direction,
+  // conflict_policy and sync_interval_minutes. The tick runs every 5 minutes (JobsService,
+  // registry code jira_sync) and starts a pass only when jira_sync_tick_due(); the manual
+  // run-now door bypasses the interval, never the enabled/config checks. One pass already
+  // running blocks a second one. A provider failure on one link never aborts the pass. ----
+  async jiraSyncRuns(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT jira_sync_runs_json() AS r`);
+  }
+
+  /** Runs one Jira sync pass now (System Admin, reason, audited). */
+  async jiraSyncNow(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.runJiraSync('manual', b.reason);
+  }
+
+  /** The scheduled tick (JobsService): runs only when the stored interval has elapsed. */
+  async jiraSyncTick(): Promise<Json> {
+    return this.runJiraSync('tick', 'Jira sync tick.');
+  }
+
+  private async jiraSyncDoor(sql: Prisma.Sql, tick: boolean): Promise<Json> {
+    return tick
+      ? this.doorJob(sql, 'jira_sync')
+      : this.door(sql);
+  }
+
+  private async runJiraSync(trigger: 'tick' | 'manual', reason: string): Promise<Json> {
+    const tick = trigger === 'tick';
+    const s = await this.setting('jira', tick);
+    if (!s.enabled || !s.secret || typeof s.config.base_url !== 'string') {
+      if (!tick) {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'Jira sync is off. A System Admin enables it in Settings first.' });
+      }
+      return { due: false, reason: 'jira off or not configured' };
+    }
+    const direction = (s.config.direction as string) ?? 'two_way';
+    const policy = (s.config.conflict_policy as string) ?? 'manual';
+    const start = await this.jiraSyncDoor(
+      Prisma.sql`SELECT jira_sync_run_start(${trigger}::text, ${direction}::text, ${reason}::text) AS r`, tick);
+    if (start.due !== true) return start;
+    const runId = start.id as string;
+    const counts: Record<string, number> = {
+      pushed: 0, push_failed: 0, push_skipped: 0,
+      pulled: 0, applied: 0, duplicates: 0, conflicts: 0, local_wins: 0, unlinked: 0, unchanged: 0, pull_error: 0,
+    };
+    let error: string | null = null;
+    try {
+      if (direction !== 'inbound') await this.jiraSyncPush(s, runId, counts, tick);
+      if (direction !== 'outbound') await this.jiraSyncPull(s, runId, policy, counts, tick);
+    } catch (e) {
+      error = e instanceof Error ? (e.message.split('\n')[0] ?? 'sync failed') : 'sync failed';
+    }
+    const note = error ?? (counts.conflicts > 0
+      ? `${counts.conflicts} conflict(s) need a manual decision (conflict_policy ${policy})`
+      : 'Sync pass finished.');
+    const marked = await this.jiraSyncDoor(
+      Prisma.sql`SELECT jira_sync_run_mark(${runId}::uuid, ${error ? 'failed' : 'ok'}::text,
+        ${JSON.stringify(counts)}::jsonb, ${note}::text) AS r`, tick);
+    return { ...start, ...marked, counts };
+  }
+
+  /**
+   * Pushes the links that need pushing: new (linked), failed (error), or locally changed since
+   * their last sync. Already-synced unchanged links are left alone; inbound-only, conflicted
+   * and paused links are never pushed. The mapped issue type and status ride in the stored event
+   * payload and in the provider body.
+   */
+  private async jiraSyncPush(
+    s: { config: Json; secret: string | null }, runId: string,
+    counts: Record<string, number>, tick: boolean,
+  ): Promise<void> {
+    const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
+    const items = ((links.items as Json[]) ?? []) as Record<string, unknown>[];
+    for (const link of items) {
+      const linkDir = link.direction as string;
+      const linkStatus = link.status as string;
+      const changed = typeof link.local_version === 'string' && link.local_version !== ''
+        && typeof link.last_synced_at === 'string' && typeof link.updated_at === 'string'
+        && (link.updated_at as string) > (link.last_synced_at as string);
+      if (linkDir === 'inbound' || linkStatus === 'paused' || linkStatus === 'conflict'
+        || (linkStatus !== 'linked' && linkStatus !== 'error' && !(linkStatus === 'synced' && changed))) {
+        counts.push_skipped = (counts.push_skipped ?? 0) + 1;
+        continue;
+      }
+      try {
+        const payloadBase = (link.payload as Json) ?? {};
+        const mapped: Json = { ...payloadBase };
+        const issueType = this.jiraIssueType(link.entity_type as string, s.config);
+        if (issueType) mapped.issue_type = issueType;
+        if (typeof mapped.status === 'string' && mapped.status) {
+          mapped.status = this.jiraStatus(mapped.status as string, s.config);
+        }
+        const ev = await this.jiraSyncDoor(
+          Prisma.sql`SELECT jira_sync_event_outbound(${link.id as string}::uuid,
+            ${`jira-sync:${runId}:${link.id as string}`}::text, ${JSON.stringify(mapped)}::jsonb) AS r`, tick);
+        let error: string | null = null;
+        const url = `${(s.config.base_url as string).replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
+        const bad = await checkWebhookUrl(url);
+        if (bad) error = `provider URL refused: ${bad}`;
+        else {
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+              body: JSON.stringify({
+                system: 'jira', entity_type: ev.entity_type, local_id: ev.local_id,
+                external_id: ev.external_id, external_key: ev.external_key, payload: mapped,
+                project_key: s.config.project_key,
+                ...(typeof mapped.issue_type === 'string' ? { issue_type: mapped.issue_type } : {}),
+                ...(typeof mapped.status === 'string' ? { status: mapped.status } : {}),
+              }),
+              signal: AbortSignal.timeout(10_000),
+              redirect: 'error',
+            });
+            if (!res.ok) error = `provider answered ${res.status}`;
+          } catch {
+            error = 'provider request failed';
+          }
+        }
+        await this.jiraSyncDoor(
+          Prisma.sql`SELECT jira_sync_event_mark(${ev.event_id as string}::uuid,
+            ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`, tick);
+        if (error) counts.push_failed = (counts.push_failed ?? 0) + 1;
+        else counts.pushed = (counts.pushed ?? 0) + 1;
+      } catch {
+        counts.push_failed = (counts.push_failed ?? 0) + 1;
+      }
+    }
+  }
+
+  /**
+   * Pulls the Jira issues updated inside the last sync interval and applies each through the
+   * policy-aware inbound door. An issue already at the stored external version is unchanged
+   * and skipped; a provider failure is counted and never aborts the pass.
+   */
+  private async jiraSyncPull(
+    s: { config: Json; secret: string | null }, runId: string, policy: string,
+    counts: Record<string, number>, tick: boolean,
+  ): Promise<void> {
+    const baseUrl = (s.config.base_url as string).replace(/\/$/, '');
+    const projectKey = s.config.project_key as string;
+    const interval = typeof s.config.sync_interval_minutes === 'number' ? s.config.sync_interval_minutes : 60;
+    const jql = `project = ${projectKey} AND updated >= -${interval}m ORDER BY updated ASC`;
+    const url = `${baseUrl}/rest/api/3/search?jql=${encodeURIComponent(jql)}&maxResults=100&fields=key,issuetype,status,updated`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) {
+      counts.pull_error = (counts.pull_error ?? 0) + 1;
+      return;
+    }
+    let data: Json;
+    try {
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${s.secret}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(15_000),
+        redirect: 'error',
+      });
+      if (!res.ok) {
+        counts.pull_error = (counts.pull_error ?? 0) + 1;
+        return;
+      }
+      data = (await res.json().catch(() => ({}))) as Json;
+    } catch {
+      counts.pull_error = (counts.pull_error ?? 0) + 1;
+      return;
+    }
+    const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
+    const byExternal = new Map<string, Record<string, unknown>>();
+    for (const l of (((links.items as Json[]) ?? []) as Record<string, unknown>[])) {
+      byExternal.set(l.external_id as string, l);
+    }
+    const issues = ((data.issues as Json[]) ?? []) as Record<string, unknown>[];
+    counts.pulled = (counts.pulled ?? 0) + issues.length;
+    for (const issue of issues) {
+      const fields = (issue.fields as Json) ?? {};
+      const issueId = typeof issue.id === 'string' ? issue.id : typeof issue.key === 'string' ? issue.key : '';
+      if (!issueId) continue;
+      const stored = byExternal.get(issueId);
+      const updated = typeof fields.updated === 'string' ? fields.updated : undefined;
+      if (stored && updated && stored.external_version === updated) {
+        counts.unchanged = (counts.unchanged ?? 0) + 1;
+        continue;
+      }
+      const issuetype = (fields.issuetype as Json)?.name;
+      const remoteStatus = (fields.status as Json)?.name;
+      const payload: Json = {
+        status: remoteStatus, issue_type: issuetype, key: issue.key,
+      };
+      if (typeof remoteStatus === 'string' && remoteStatus) {
+        payload.local_status = this.jiraLocalStatus(remoteStatus, s.config);
+      }
+      const body = {
+        system: 'jira',
+        event_type: 'issue_updated',
+        external_id: issueId,
+        external_key: typeof issue.key === 'string' ? issue.key : undefined,
+        entity_type: typeof issuetype === 'string' ? this.jiraEntityType(issuetype, s.config) : undefined,
+        local_id: stored ? (stored.local_id as string) : undefined,
+        external_version: updated,
+        base_version: stored ? (stored.external_version as string | undefined) : undefined,
+        dedup_key: `jira-pull:${runId}:${issueId}`,
+        payload,
+      };
+      try {
+        const r = await this.jiraSyncDoor(
+          Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(body)}::jsonb, ${policy}::text) AS r`, tick);
+        if (r.duplicate === true) counts.duplicates = (counts.duplicates ?? 0) + 1;
+        else if (r.status === 'conflict') counts.conflicts = (counts.conflicts ?? 0) + 1;
+        else if (typeof r.note === 'string' && (r.note as string).startsWith('unlinked')) counts.unlinked = (counts.unlinked ?? 0) + 1;
+        else if (typeof r.note === 'string' && (r.note as string).includes('local version kept')) counts.local_wins = (counts.local_wins ?? 0) + 1;
+        else counts.applied = (counts.applied ?? 0) + 1;
+      } catch {
+        counts.pull_error = (counts.pull_error ?? 0) + 1;
+      }
+    }
   }
 
   /**
