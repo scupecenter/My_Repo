@@ -8,7 +8,7 @@
 --   on 16. One seed rule per kind, 16 rows.)
 --   Shape follows the admin save (admin_alert_rule_save): code per the code check, kind of the closed catalogue, params exactly as
 --   alert_rule_params_errs() accepts, audience {"type":"system_admin"}, EN+AR titles/bodies with the kind's documented placeholders, link NULL where
---   the run branch already supplies its default, enabled true, locked false (an admin can edit or disable any seed rule in Settings; a locked rule
+--   the run branch already supplies its default, enabled false, locked false (the seeds ship off by AUTO-G14; an admin enables any seed rule in Settings; a locked rule
 --   could not be). created_by/updated_by is the System actor of 1368 (fixed id, purged tombstone, cannot sign in): a migration has no signed-in
 --   actor, and the same row is re-inserted here idempotently so this migration does not depend on 1368 having run first.
 --   The broad rules use empty params where the kind allows it (link_orphans/link_empty/link_conflict with {} check every declared link; sla_breach,
@@ -38,73 +38,73 @@ VALUES ('00000000-0000-4000-a000-000000000001', 'purged-00000000-0000-4000-a000-
         '{"system": true}'::jsonb, now())
 ON CONFLICT (id) DO NOTHING;
 
--- 1. F5: one enabled, unlocked seed rule per kind of the closed catalogue (16 kinds).
+-- 1. F5: one disabled, unlocked seed rule per kind of the closed catalogue (16 kinds). The seeds ship off (AUTO-G14):
 INSERT INTO public.alert_rules (code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, created_by, updated_by)
 VALUES
   ('seed-weekly-status-missing', 'weekly_status_missing', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Weekly status missing: {{region}}', 'التحديث الأسبوعي غير مسلّم: {{region}}',
    'No weekly status update for {{region}} for the week of {{week}}.', 'لا يوجد تحديث أسبوعي للمنطقة {{region}} لأسبوع {{week}}.',
-   '/status-updates', true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   '/status-updates', false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-record-idle-issues', 'record_idle', '{"register_key":"issues","state":"entry","days":7}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Issue idle for {{days}} days: {{record}}', 'مشكلة بلا حركة منذ {{days}} أيام: {{record}}',
    '{{record}} has been {{state}} for at least {{days}} days.', '{{record}} في حالة {{state}} منذ {{days}} أيام على الأقل.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-kpi-sla-breach', 'kpi_threshold', '{"kpi":"sla_breach","op":"above","value":10}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'KPI over threshold: {{kpi}}', 'مؤشر فوق الحد: {{kpi}}',
    '{{kpi}} is {{value}} against a threshold of {{threshold}}.', '{{kpi}} بلغ {{value}} مقابل حد {{threshold}}.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-advance-unsettled', 'advance_unsettled', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Advance not settled: {{record}}', 'سلفة غير مسوّاة: {{record}}',
    '{{record}} is {{state}} and has been open for {{days}} days.', '{{record}} في حالة {{state}} ومفتوحة منذ {{days}} أيام.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-invoice-due-soon', 'invoice_due_soon', '{"days":7}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Invoice due soon: {{record}}', 'فاتورة تستحق قريباً: {{record}}',
    'Invoice {{record}} is due on {{due}} ({{days}} days left).', 'الفاتورة {{record}} تستحق في {{due}} (متبقي {{days}} أيام).',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-stock-below-reorder', 'stock_below_reorder', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Stock below reorder level: {{item}}', 'المخزون دون حد إعادة الطلب: {{item}}',
    '{{item}} has {{available}} available against a reorder level of {{level}}.', '{{item}} المتاح منه {{available}} مقابل حد إعادة طلب {{level}}.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-link-orphans', 'link_orphans', '{"min_rows":1}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Broken register links: {{register}}', 'روابط سجلات مكسورة: {{register}}',
    '{{count}} row(s) of {{register}} point to a record that no longer exists ({{field}}).', '{{count}} صف في {{register}} يشير إلى سجل غير موجود ({{field}}).',
-   '/admin/settings/alerts/rules', true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   '/admin/settings/alerts/rules', false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-sla-breach', 'sla_breach', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'SLA breach: {{party}}', 'تجاوز SLA: {{party}}',
    '{{party}} ({{type}}) has {{snags}} late snag(s), {{days}} day(s) late in all.', '{{party}} ({{type}}) لديه {{snags}} ملاحظة متأخرة بإجمالي {{days}} يوم تأخير.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-date-approaching', 'date_approaching', '{"register_key":"invoices","date_field":"due_date","days_before":14}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Date approaching: {{record}}', 'تاريخ يقترب: {{record}}',
    '{{record}} ({{register}}): {{field}} is {{due}} ({{days}} days left).', '{{record}} ({{register}}): {{field}} في {{due}} (متبقي {{days}} أيام).',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-region-progress-drop', 'region_progress_drop', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Progress drop: {{region}}', 'تراجع التقدم: {{region}}',
    '{{region}} fell {{drop}} points ({{from}} to {{to}}) over {{days}} days.', 'تراجع {{region}} بمقدار {{drop}} نقطة (من {{from}} إلى {{to}}) خلال {{days}} أيام.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-stuck-site', 'stuck_site', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Stuck site: {{site}}', 'موقع متوقف: {{site}}',
    '{{site}} ({{region}}) has had no change for {{days}} days.', '{{site}} ({{region}}) بلا تغيير منذ {{days}} أيام.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-contractor-rejection-spike', 'contractor_rejection_spike', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Rejection spike: {{contractor}}', 'قفزة في الرفض: {{contractor}}',
    '{{contractor}} had {{count}} returns in {{days}} days ({{previous}} before).', '{{contractor}} سجل {{count}} إعادة خلال {{days}} أيام ({{previous}} قبلها).',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-link-empty', 'link_empty', '{"min_rows":1}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Records without a link: {{register}}', 'سجلات بلا رابط: {{register}}',
    '{{count}} row(s) of {{register}} have an empty {{field}} (target {{target}}).', '{{count}} صف في {{register}} حقل الرابط {{field}} فيها فارغ (الهدف {{target}}).',
-   '/admin/settings/alerts/rules', true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   '/admin/settings/alerts/rules', false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-dlp-ending', 'dlp_ending', '{"days_before":30}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'DLP ending: {{site}}', 'انتهاء DLP: {{site}}',
    '{{site}} ({{region}}): {{task}} DLP ends {{date}} ({{days}} days left).', '{{site}} ({{region}}): DLP للمهمة {{task}} ينتهي {{date}} (متبقي {{days}} أيام).',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-result-failed', 'result_failed', '{"register_key":"quality","field_code":"result","fail_values":["Fail","Rejected"]}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Failed result: {{record}}', 'نتيجة فاشلة: {{record}}',
    '{{record}} ({{register}}) has result {{result}}.', '{{record}} ({{register}}) نتيجته {{result}}.',
-   NULL, true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
   ('seed-link-conflict', 'link_conflict', '{"min_rows":1}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Closed records with open links: {{register}}', 'سجلات مغلقة مرتبطة بسجلات مفتوحة: {{register}}',
    '{{count}} approved row(s) of {{register}} point to a record that is still open ({{field}}).', '{{count}} صف معتمد في {{register}} يشير إلى سجل لا يزال مفتوحاً ({{field}}).',
-   '/admin/settings/alerts/rules', true, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid)
+   '/admin/settings/alerts/rules', false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid)
 ON CONFLICT (code) DO NOTHING;
 
 -- The seeds must pass the same params check the admin save applies; fail loudly here, not in the daily job.
