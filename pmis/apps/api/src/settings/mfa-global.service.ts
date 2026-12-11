@@ -50,14 +50,14 @@ export class MfaGlobalService {
     return rows[0]!.r;
   }
 
-  /** GET /settings/security/mfa */
+  /** GET /settings/security-mfa */
   async get(): Promise<MfaGlobalDto> {
     await this.access.requireSecuritySettingsView();
     await this.access.requireAdmin("admin.settings", "view");
     return this.one(Prisma.sql`SELECT mfa_global_state() AS r`);
   }
 
-  /** PUT /settings/security/mfa */
+  /** PUT /settings/security-mfa */
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<MfaGlobalDto> {
     const b = parse(mfaGlobalPutSchema, raw);
     await this.access.requireSecuritySettingsView();
