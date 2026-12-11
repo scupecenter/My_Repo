@@ -1,0 +1,13 @@
+## 2026-12-12 (ReportIntelligenceCore): computed portfolio + project health, EVM and forecasting (R1-6, #837, #828)
+
+**Feature.** The intelligence core of the Report Center. `POST /reports/intelligence/compute` computes one snapshot per
+scope (`all` / `portfolio:<uuid>` / `project:<uuid>` / `site:<uuid>`) per `ref_date` and stores it in
+`report_intelligence_snapshots`: a 0..100 health score with bands, six subscores (schedule, finance, scope, resources,
+risks, benefits), SPI/CPI tiles, a PV/EV/AC S-curve, a conical EAC range, Monte Carlo dates, and — for portfolios —
+the rollup, portfolio health, investment ranking and strategic fit. Health is COMPUTED; there is no hand-entered
+health anywhere. `GET /reports/intelligence/snapshot` and `GET /reports/intelligence/portfolio/:id` read the stored
+snapshot; `GET/PUT /reports/intelligence/settings` read and guard-update the `reports.intelligence` key (EVM
+thresholds, health bands and subscore weights, S-curve sampling, snapshot retention), OFF by default. Migration 10121.
+The J-1 metric dictionary, J-3 EVM and J-4 Monte Carlo adapters activate when those PRs land; until then the engine
+computes from the main tables and reports what is missing instead of a misleading zero. J-4 stores Monte Carlo
+p50/p80/p95 (not the spec's P85) — the result names the stored percentiles exactly; nothing is interpolated.
