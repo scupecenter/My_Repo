@@ -258,7 +258,7 @@ DECLARE r public.pmo_stage_gate_definitions%ROWTYPE; before jsonb;
   k text := btrim(coalesce(p_body ->> 'gate_key', ''));
   seq int := (p_body ->> 'sequence')::int;
   qid uuid := nullif(p_body ->> 'quorum_policy_id', '')::uuid;
-  ev jsonb;
+  ev text;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   IF k = '' OR char_length(k) > 80 OR k !~ '^[a-z][a-z0-9_]*$' THEN
