@@ -8,6 +8,7 @@ import type { AuthContext, UserStatus } from './auth.types';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
 import { passwordPolicyErrors } from './password.policy';
+import { PasswordPolicyService } from '../settings/password-policy.service';
 import { RateLimiter } from './rate-limiter';
 import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
@@ -113,6 +114,7 @@ export class AuthService {
     private readonly securityLog: SecurityLogService,
     private readonly newDevice: NewDeviceService,
     private readonly passkeys: PasskeyService,
+    private readonly passwordPolicy: PasswordPolicyService,
   ) {}
 
   async sessionBody(auth: AuthContext, csrf = auth.session.csrfToken): Promise<SessionBody> {
@@ -328,7 +330,9 @@ export class AuthService {
     if (wait) throw problems.rateLimited(wait);
     const currentHash = await this.checkOwnPassword(auth, body.current_password, 'password_change');
 
-    const errors = passwordPolicyErrors(body.new_password, { email: auth.user.email, employeeId: auth.user.employeeId, phone: auth.user.phone }, '/new_password');
+    // 9638: the live policy, not the hardcoded defaults: a change an admin saved applies to the next password at once.
+    const policy = await this.passwordPolicy.effectivePolicy();
+    const errors = passwordPolicyErrors(body.new_password, { email: auth.user.email, employeeId: auth.user.employeeId, phone: auth.user.phone }, '/new_password', policy);
     if (await this.passwords.verify(currentHash, body.new_password)) {
       errors.push({ path: '/new_password', code: 'same_as_current', message: 'The new password must differ from the current one.' });
     }
