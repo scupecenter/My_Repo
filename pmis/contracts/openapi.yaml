@@ -9047,6 +9047,254 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+
+  /reports/alerts/settings:
+    get:
+      operationId: getInstantAlertSettings
+      summary: Instant alert settings
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Instant alert settings, content: { application/json: { schema: { $ref: '#/components/schemas/InstantAlertsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setInstantAlertSettings
+      summary: Set instant alert settings
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InstantAlertsSettingsInput' } } } }
+      responses:
+        '200': { description: Instant alert settings, content: { application/json: { schema: { $ref: '#/components/schemas/InstantAlertsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /reports/alerts/stream:
+    get:
+      operationId: streamInstantAlerts
+      summary: Live stream of open instant alerts
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Server-sent event stream of open instant alerts }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/open:
+    get:
+      operationId: listOpenAlerts
+      summary: Open instant alerts
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Open instant alerts, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/OpenAlert' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/hits:
+    get:
+      operationId: listAlertHits
+      summary: Instant alert hits of one report
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: reportKey, in: query, required: true, schema: { type: string } }, { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } } ]
+      responses:
+        '200': { description: Instant alert hits, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/InstantAlertHit' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/evaluate:
+    post:
+      operationId: evaluateAlert
+      summary: Evaluate one instant alert
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertEvaluateInput' } } } }
+      responses:
+        '200': { description: Evaluation result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, status: { type: string }, hit_id: { type: string, nullable: true }, note: { type: string, nullable: true } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/mute:
+    post:
+      operationId: muteAlert
+      summary: Mute one instant alert until a time
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertMuteInput' } } } }
+      responses:
+        '200': { description: Mute result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, status: { type: string }, muted_until: { type: string, format: date-time, nullable: true } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/subscribe:
+    post:
+      operationId: subscribeAlert
+      summary: Subscribe to one instant alert
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertSubscribeInput' } } } }
+      responses:
+        '200': { description: Subscription result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, user_id: { type: string }, subscribed: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/unsubscribe:
+    post:
+      operationId: unsubscribeAlert
+      summary: Unsubscribe from one instant alert
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertSubscribeInput' } } } }
+      responses:
+        '200': { description: Unsubscription result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, user_id: { type: string }, subscribed: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/sms/settings:
+    get:
+      operationId: getSmsSettings
+      summary: SMS channel settings
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: SMS channel settings, content: { application/json: { schema: { $ref: '#/components/schemas/SmsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setSmsSettings
+      summary: Set SMS channel settings
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SmsSettingsInput' } } } }
+      responses:
+        '200': { description: SMS channel settings, content: { application/json: { schema: { $ref: '#/components/schemas/SmsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /notifications/sms/opt-in:
+    post:
+      operationId: smsOptIn
+      summary: Save SMS consent for one number
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SmsOptInInput' } } } }
+      responses:
+        '200': { description: Consent result, content: { application/json: { schema: { type: object, properties: { phone: { type: string }, opted_in: { type: boolean }, verified_at: { type: string, format: date-time, nullable: true } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/sms/test:
+    post:
+      operationId: smsTest
+      summary: Queue a test SMS to one opted-in number
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SmsTestInput' } } } }
+      responses:
+        '200': { description: Test result, content: { application/json: { schema: { type: object, properties: { status: { type: string }, delivery_id: { type: string }, note: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/sms/send-alert:
+    post:
+      operationId: smsSendAlert
+      summary: Queue the alert SMS to the subscribers of one alert
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SmsSendAlertInput' } } } }
+      responses:
+        '200': { description: Queue result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, queued: { type: integer }, skipped: { type: integer }, note: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/sms/deliveries:
+    get:
+      operationId: listSmsDeliveries
+      summary: SMS delivery log
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } } ]
+      responses:
+        '200': { description: SMS deliveries, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/SmsDelivery' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/sms/deliveries/{deliveryId}/mark:
+    post:
+      operationId: smsMarkDelivery
+      summary: Mark one SMS delivery sent or failed
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: deliveryId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SmsMarkInput' } } } }
+      responses:
+        '200': { description: Mark result, content: { application/json: { schema: { type: object, properties: { id: { type: string }, status: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications/channels/settings:
+    get:
+      operationId: getChatChannelSettings
+      summary: Slack Teams WhatsApp settings
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Chat channel settings, content: { application/json: { schema: { $ref: '#/components/schemas/ChatChannelsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setChatChannelSettings
+      summary: Set Slack Teams WhatsApp settings
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChatChannelsSettingsInput' } } } }
+      responses:
+        '200': { description: Chat channel settings, content: { application/json: { schema: { $ref: '#/components/schemas/ChatChannelsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /notifications/channels/send:
+    post:
+      operationId: channelSend
+      summary: Queue one delivery on one channel
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelSendInput' } } } }
+      responses:
+        '200': { description: Queue result, content: { application/json: { schema: { type: object, properties: { status: { type: string }, delivery_id: { type: string }, channel: { type: string }, note: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/channels/test:
+    post:
+      operationId: channelTest
+      summary: Queue a test message on one channel
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelTestInput' } } } }
+      responses:
+        '200': { description: Test result, content: { application/json: { schema: { type: object, properties: { status: { type: string }, delivery_id: { type: string }, channel: { type: string }, note: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/channels/deliveries:
+    get:
+      operationId: listChannelDeliveries
+      summary: Channel delivery log
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: reportKey, in: query, schema: { type: string } }, { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } } ]
+      responses:
+        '200': { description: Channel deliveries, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/ChannelDelivery' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/channels/deliveries/{deliveryId}/mark:
+    post:
+      operationId: channelMarkDelivery
+      summary: Mark one channel delivery sent or failed
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: deliveryId, in: path, required: true, schema: { type: string, format: uuid } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelMarkInput' } } } }
+      responses:
+        '200': { description: Mark result, content: { application/json: { schema: { type: object, properties: { id: { type: string }, status: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /notifications/channels/prefs:
+    get:
+      operationId: listChannelPrefs
+      summary: My recipient links to chat channels
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Channel prefs, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/ChannelPref' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: saveChannelPref
+      summary: Save my recipient link for one channel
+      tags: [Notifications]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelPrefInput' } } } }
+      responses:
+        '200': { description: Channel pref, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelPref' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /exports/master:
     post:
       tags: [exports]
@@ -30211,6 +30459,202 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/ExportSchedule' } }
+
+    InstantAlertHit:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        alert_key: { type: string }
+        value: { type: object }
+        status: { type: string, enum: [active, pending, muted, throttled, rate_limited] }
+        recipients: { type: array, items: { type: string, format: uuid } }
+        evaluated_at: { type: string, format: date-time }
+        muted_until: { type: string, format: date-time, nullable: true }
+        note: { type: string, nullable: true }
+    OpenAlert:
+      type: object
+      properties:
+        alert_key: { type: string }
+        report_key: { type: string }
+        status: { type: string }
+        evaluated_at: { type: string, format: date-time }
+        muted_until: { type: string, format: date-time, nullable: true }
+    InstantAlertsSettings:
+      type: object
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        rate_limit_per_recipient_per_hour: { type: integer }
+        default_dwell_seconds: { type: integer }
+        default_cooldown_seconds: { type: integer }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+    InstantAlertsSettingsInput:
+      type: object
+      required: [enabled, rate_limit_per_recipient_per_hour, default_dwell_seconds, default_cooldown_seconds, reason]
+      properties:
+        enabled: { type: boolean }
+        rate_limit_per_recipient_per_hour: { type: integer, minimum: 1, maximum: 100 }
+        default_dwell_seconds: { type: integer, minimum: 0, maximum: 3600 }
+        default_cooldown_seconds: { type: integer, minimum: 0, maximum: 86400 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    AlertEvaluateInput:
+      type: object
+      required: [report_key, title]
+      properties:
+        report_key: { type: string }
+        value: { type: object }
+        title: { type: string, maxLength: 200 }
+        dwell_seconds: { type: integer, minimum: 0, maximum: 3600 }
+        cooldown_seconds: { type: integer, minimum: 0, maximum: 86400 }
+    AlertMuteInput:
+      type: object
+      required: [until, reason]
+      properties:
+        until: { type: string, format: date-time }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    AlertSubscribeInput:
+      type: object
+      required: [report_key]
+      properties:
+        report_key: { type: string }
+    SmsSettings:
+      type: object
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        provider: { type: string }
+        sender_id: { type: string }
+        provider_secret_ref: { type: string }
+        monthly_cap_per_recipient: { type: integer }
+        templates: { type: object, properties: { ar: { type: string }, en: { type: string } } }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+    SmsSettingsInput:
+      type: object
+      required: [enabled, provider, sender_id, provider_secret_ref, monthly_cap_per_recipient, templates, reason]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, maxLength: 80 }
+        sender_id: { type: string, maxLength: 80 }
+        provider_secret_ref: { type: string, maxLength: 120 }
+        monthly_cap_per_recipient: { type: integer, minimum: 1, maximum: 100 }
+        templates: { type: object, properties: { ar: { type: string, maxLength: 500 }, en: { type: string, maxLength: 500 } } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    SmsOptInInput:
+      type: object
+      required: [phone, opted_in]
+      properties:
+        phone: { type: string, pattern: '^\+[1-9][0-9]{6,14}$' }
+        opted_in: { type: boolean }
+    SmsTestInput:
+      type: object
+      required: [phone, template_key]
+      properties:
+        phone: { type: string, pattern: '^\+[1-9][0-9]{6,14}$' }
+        template_key: { type: string, enum: [ar, en] }
+    SmsSendAlertInput:
+      type: object
+      required: [alert_key, title, template_key]
+      properties:
+        alert_key: { type: string, maxLength: 120 }
+        title: { type: string, maxLength: 200 }
+        template_key: { type: string, enum: [ar, en] }
+    SmsMarkInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [sent, failed] }
+        error: { type: string, maxLength: 500 }
+    SmsDelivery:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        phone: { type: string }
+        kind: { type: string }
+        template_key: { type: string }
+        status: { type: string, enum: [pending, sent, failed] }
+        provider: { type: string }
+        error: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        sent_at: { type: string, format: date-time, nullable: true }
+    ChatChannelCfg:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        workspace: { type: string }
+        channel: { type: string }
+        team: { type: string }
+        provider: { type: string }
+        template_name: { type: string }
+        secret_ref: { type: string }
+    ChatChannelsSettings:
+      type: object
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        slack: { $ref: '#/components/schemas/ChatChannelCfg' }
+        teams: { $ref: '#/components/schemas/ChatChannelCfg' }
+        whatsapp: { $ref: '#/components/schemas/ChatChannelCfg' }
+        rate_limit_per_hour: { type: integer }
+        templates: { type: object, properties: { slack: { type: string }, teams: { type: string }, whatsapp: { type: string } } }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+    ChatChannelsSettingsInput:
+      type: object
+      required: [enabled, slack, teams, whatsapp, rate_limit_per_hour, templates, reason]
+      properties:
+        enabled: { type: boolean }
+        slack: { $ref: '#/components/schemas/ChatChannelCfg' }
+        teams: { $ref: '#/components/schemas/ChatChannelCfg' }
+        whatsapp: { $ref: '#/components/schemas/ChatChannelCfg' }
+        rate_limit_per_hour: { type: integer, minimum: 1, maximum: 200 }
+        templates: { type: object, properties: { slack: { type: string, maxLength: 1000 }, teams: { type: string, maxLength: 1000 }, whatsapp: { type: string, maxLength: 1000 } } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ChannelSendInput:
+      type: object
+      required: [channel, report_key, recipient_key, body]
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        report_key: { type: string, maxLength: 120 }
+        recipient_key: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 2000 }
+    ChannelTestInput:
+      type: object
+      required: [channel, target]
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        target: { type: string, maxLength: 200 }
+    ChannelMarkInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [sent, failed] }
+        error: { type: string, maxLength: 500 }
+    ChannelDelivery:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        recipient_key: { type: string }
+        kind: { type: string }
+        status: { type: string, enum: [pending, sent, failed] }
+        error: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        sent_at: { type: string, format: date-time, nullable: true }
+    ChannelPref:
+      type: object
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        target: { type: string }
+        enabled: { type: boolean }
+    ChannelPrefInput:
+      type: object
+      required: [channel, target]
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        target: { type: string, maxLength: 200 }
+        enabled: { type: boolean }
     MySession:
       type: object
       required: [session_id, signed_in_at, last_activity_at, ip, device, auth_method, is_current]
