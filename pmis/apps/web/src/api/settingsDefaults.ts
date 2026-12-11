@@ -30,6 +30,19 @@ export const useSettingsDefaults = () =>
   useQuery({ queryKey: ['settings-defaults'], retry: false, staleTime: 60_000, queryFn: () => api.get<SettingsDefaults>('/settings/defaults') });
 
 /**
+ * Whether a setting was never saved (must-have م-12): the defaults reader lists only settings with an audit row, so
+ * a key with no row was never saved and the page shows the shipped default. The reader is admin-only; outside an
+ * admin page the answer is "not never-saved" rather than a wrong note.
+ */
+export function useNeverSaved(key: string): boolean {
+  const q = useSettingsDefaults();
+  return useMemo(() => {
+    if (!q.data) return false;
+    return !q.data.items.some((row) => row.key === key);
+  }, [q.data, key]);
+}
+
+/**
  * The sections (and tabs) with a Changed dot: a setting changed when its shipped value differs from its current value.
  * Only keys mapped in SECTION_KEYS get a dot; unmapped keys (scoped, personal, unverified) never show a wrong dot.
  * The sidebar of S2-4 reuses this same hook, so the dots move there without a second implementation.
