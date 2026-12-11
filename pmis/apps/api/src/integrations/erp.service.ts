@@ -2,7 +2,6 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { AccessService } from "../access/access.service";
-import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
@@ -71,8 +70,14 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     return k;
   }
 
+  // ADR 0003 bans $queryRawUnsafe: rebuild the parameterised call as a tagged $queryRaw.
+  // Every door passes its $1..$n placeholders in order, so splitting the SQL on them
+  // gives the literal fragments Prisma.sql interleaves with the args.
   private async door<T>(sql: string, ...args: unknown[]): Promise<T> {
-    const r = (await this.db.tx.$queryRawUnsafe(sql, ...args)) as { j: T }[];
+    const parts = sql.split(/\$\d+/);
+    if (parts.length !== args.length + 1) throw new Error(`door: ${args.length} args for ${parts.length - 1} placeholders`);
+    const strings = Object.assign(parts, { raw: parts }) as unknown as TemplateStringsArray;
+    const r = (await this.db.tx.$queryRaw(Prisma.sql(strings, ...args))) as { j: T }[];
     return r[0]!.j;
   }
 
@@ -510,3 +515,4 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
     }
   }
 }
+
