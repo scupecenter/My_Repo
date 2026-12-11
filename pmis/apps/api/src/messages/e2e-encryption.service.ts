@@ -30,6 +30,7 @@ const deviceSchema = z.object({
 }).strict();
 const distributeSchema = z.object({ version: z.number().int().min(1), envelopes: envelopesSchema }).strict();
 const startE2eSchema = z.object({
+  thread_id: z.guid(), // the client picks the thread id (a random uuid) so the first message can be encrypted under it
   to_user_id: z.guid(),
   subject: z.string().trim().min(1).max(200),
   ciphertext: ciphertextSchema,
@@ -206,7 +207,7 @@ export class E2eEncryptionService {
   async startE2e(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(startE2eSchema, raw);
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT e2e_msg_start(${b.to_user_id}::uuid, ${b.subject}::text, ${b.ciphertext}::text, ${b.key_version}::int,
+      SELECT e2e_msg_start(${b.thread_id}::uuid, ${b.to_user_id}::uuid, ${b.subject}::text, ${b.ciphertext}::text, ${b.key_version}::int,
         ${JSON.stringify(b.envelopes)}::jsonb)::text AS id`);
     return this.messages.get(auth, rows[0]!.id);
   }
