@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import type { ProjectStatusSnapshot } from './dashboard';
+export type { ProjectStatusSnapshot } from './dashboard';
 
 /**
  * PMO-01: the PMO entry and portfolio dashboard. The figures come from the portfolio rollup layer of the open
