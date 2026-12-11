@@ -320,6 +320,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
 | entity_locks | KEEP | Locks on whole entities (0565); kept like the presence rows: a lock on a removed target is ignored by the screen. |
 | entity_column_locks | KEEP | Column locks of entities (0565); kept with the entity locks. |
+| record_locks | KEEP | Locks on single records (1116); kept like the entity locks: a lock on a removed target is ignored by the screen. |
+| record_column_locks | KEEP | Column locks of records (1117); kept with the record locks. |
 | email_change_requests | KEEP | Identity requests. |
 | phone_change_requests | KEEP | Identity requests. |
 | user_invitations | KEEP | Invitations (owner: keep). |
@@ -395,6 +397,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| entity_kinds | KEEP | The kinds a follow, label, comment or feature switch points at (0921): configuration, written by admin_save_entity_kind. |
+| link_types | KEEP | Link types between records (0922): configuration, written by admin_save_link_type. |
+| record_links | KEEP | The derived mirror of the record links (0922): a reset deletes register records and the sync trigger removes their links, so a kept row never points at a removed record. |
+| file_sources | KEEP | Stored-file sources (0923): configuration, written by admin_save_file_source. |
+| entity_features | KEEP | The per-kind feature switches (0924): configuration, written by admin_save_entity_feature. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |

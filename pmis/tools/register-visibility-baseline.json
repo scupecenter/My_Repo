@@ -17,6 +17,8 @@
   "registers/registers.service.ts#baseSelect",
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",
+  "relations/entity-actions.service.ts#registerOf",
+  "relations/entity-comments.service.ts#list",
   "relations/entity-related.service.ts#read",
   "views/filter-catalog.service.ts#sites",
   "warehouse/materials-flow.service.ts#flow",

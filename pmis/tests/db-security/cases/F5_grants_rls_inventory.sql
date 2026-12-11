@@ -105,6 +105,8 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('user_role_assignments'),
     ('user_sessions'),
     ('users'),
+    ('record_column_locks'),
+    ('record_locks'),
   -- register locks: no RLS, written by sham_app through the lock doors and the register service (listed in the write allowlist too)
     ('register_column_locks'),
     ('register_record_locks')
@@ -201,6 +203,8 @@ FROM (VALUES
   ('user_role_assignments'),
   ('user_sessions'),
   ('users'),
+  ('record_column_locks'),
+  ('record_locks'),
   ('register_column_locks'),
   ('register_record_locks')
 ) AS ex(t)

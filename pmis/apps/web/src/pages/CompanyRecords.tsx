@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom';
+import { RecordLockButton } from '@/components/RecordLockButton';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
@@ -24,7 +25,7 @@ export function CompanyRecords() {
   const name = companies.data?.find((c) => c.id === id)?.name ?? t('companyDocs.company');
   return (
     <main className="space-y-4 p-4" data-testid="page-company-records">
-      <h1 className="flex items-center gap-3 text-xl font-bold">{name}<CompanyComplianceChip party={id} /></h1>
+      <h1 className="flex items-center gap-3 text-xl font-bold">{name}<CompanyComplianceChip party={id} /><RecordLockButton kind="company" id={id} testid="company-record-lock" /></h1>
       <CompanyRecordsBody id={id} />
     </main>
   );
