@@ -108,4 +108,19 @@ export class SettingsScreensController {
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
+
+  /** REP2-F1 (migration 10601): the M365 gap report settings (review cadence, reopen notice); System Admin only. */
+  @Get('m365-gap-report')
+  async m365GapReport(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.m365GapReport();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('m365-gap-report')
+  async setM365GapReport(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setM365GapReport(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 }

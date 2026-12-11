@@ -284,3 +284,28 @@ export function useSaveAccessRequestTexts() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['access-request-texts'] }),
   });
 }
+
+export interface M365GapItem { key: string; area: 'sso' | 'scim' | 'integration' | 'report'; title_en: string; title_ar: string; detail_en: string; detail_ar: string; severity: 'low' | 'medium' | 'high' | 'critical'; detection: 'setting' | 'manual'; detected: boolean; setting_field: string | null; carrier_ref: string | null; status: 'open' | 'investigating' | 'resolved'; status_note: string | null; updated_by: string | null; updated_at: string | null }
+export interface M365GapSso { enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; scim_enabled: boolean; jit_enabled: boolean; allowed_domains: string[] }
+export interface M365GapReport { version: number; generated_at: string; sso: M365GapSso; summary: { total: number; detected: number; open: number; investigating: number; resolved: number }; items: M365GapItem[] }
+/** REP2-F1: the M365 gap report. The list is computed live, so the page never shows a stale gap. */
+export const useM365GapReport = (enabled: boolean) => useQuery({ queryKey: ['m365-gap-report'], enabled, queryFn: () => api.get<M365GapReport>('/reports/m365-gap') });
+/** Moves one gap through the status workflow (reason, step-up, audited in the database). */
+export function useSetM365GapItem() {
+  const qc = useQueryClient();
+  return useMutation<M365GapReport, ApiError, { key: string; status: 'open' | 'investigating' | 'resolved'; note: string; version: number; reason: string }>({
+    mutationFn: ({ key, ...body }) => api.patch(`/reports/m365-gap/${key}`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['m365-gap-report'] }),
+  });
+}
+
+export interface M365GapReportSettings { enabled: boolean; review_cadence_days: number; notify_on_new_gap: boolean; version: number }
+/** REP2-F1: the report settings (review cadence, reopen notice). System Admin only. */
+export const useM365GapReportSettings = (enabled: boolean) => useQuery({ queryKey: ['m365-gap-report-settings'], enabled, queryFn: () => api.get<M365GapReportSettings>('/settings/m365-gap-report') });
+export function useSaveM365GapReportSettings() {
+  const qc = useQueryClient();
+  return useMutation<M365GapReportSettings, ApiError, { version: number; body: Omit<M365GapReportSettings, 'version'> & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/m365-gap-report', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['m365-gap-report-settings'] }),
+  });
+}

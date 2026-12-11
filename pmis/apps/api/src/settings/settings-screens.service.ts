@@ -141,14 +141,16 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT notifications_module_json() AS j`);
   }
 
-  /** PUT /settings/notifications-module (If-Match; the database door is System Admin only and asks the step-up, validates the reason and audits) */
-  setNotificationsModule(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+  // ------------------------------------------------------------------ M365 gap report (REP2-F1, migration 10601)
+  /** GET /settings/m365-gap-report (view on admin.settings) */
+  m365GapReport(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT m365_gap_report_settings_json() AS j`);
+  }
+
+  /** PUT /settings/m365-gap-report (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setM365GapReport(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
-    const keys = Object.keys(rest);
-    if (keys.length !== 1 || typeof rest.enabled !== 'boolean') {
-      throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'Only enabled (true or false) is accepted.' }]);
-    }
-    return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
+    return this.one(Prisma.sql`SELECT admin_set_m365_gap_report(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 }

@@ -100,6 +100,7 @@ export function ReportBuilderPage() {
             </ul>
           ) : <p className="text-sm text-mute" data-testid="reports-empty">{t('reports.no_saved')}</p>}
           <p className="text-xs text-mute">{t('reports.sharing_note')}</p>
+          <p className="text-xs"><Link to="/reports/m365-gap" className="text-link" data-testid="reports-m365-gap-link">{t('reports.m365_gap_link')}</Link></p>
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>
           <label className="block text-sm font-semibold">{t('reports.name')}
