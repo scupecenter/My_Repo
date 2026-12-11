@@ -1,7 +1,7 @@
 # PMO-03 — Stage gates + decision rights + maturity ladder
 
 Contract 0.15.9906, migration 9795 (`pmis/apps/api/prisma/migrations/9795_pmo_stage_gates/migration.sql`,
-mirror `pmis/db/sql/9795_pmo_stage_gates.sql`). Product display name: Sham PMIS.
+mirror `pmis/db/sql/9795_pmo_stage_gates.sql`). Product display name: PMIS.
 
 ## What it is
 
