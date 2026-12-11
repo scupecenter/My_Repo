@@ -59,7 +59,7 @@ const DEFS: Def[] = [
 ];
 export const CATALOGUE: NotificationTypeDef[] = DEFS.map(([code, category, label_en, label_ar, mandatory, admins]) => ({
   code, category, label_en, label_ar, kind: 'system', default_recipients: [admins ? 'system_admins' : 'holder'], eligible_roles: admins ? [] : 'all', system_admins_only: admins, mandatory: mandatory || category === 'security', immediate: mandatory,
-  default_channels: { in_app: true, email: mandatory || category === 'approvals' },
+  default_channels: { in_app: true, email: mandatory || category === 'approvals', sms: false, whatsapp: false, telegram: false, web_push: false, webhook: false, chat: false },
 }));
 export const COLUMNS = [
   { kind: 'role' as const, id: '91000000-0000-4000-8000-000000000001', name: 'Project Manager' }, { kind: 'role' as const, id: '91000000-0000-4000-8000-000000000002', name: 'CW Team Lead' },
