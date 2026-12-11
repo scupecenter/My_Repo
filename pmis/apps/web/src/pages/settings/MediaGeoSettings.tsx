@@ -49,7 +49,7 @@ export function MediaGeoSettingsCard() {
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="mg-readonly">{t('mediaGeo.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="mg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="mg-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {!ro && (
         <div className="space-y-2 border-t border-line pt-3" data-testid="mg-scan-box">
           <h3 className="text-sm font-semibold">{t('mediaGeo.scan_title')}</h3>

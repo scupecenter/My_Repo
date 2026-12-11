@@ -81,7 +81,7 @@ export function MediaSettingsScreen() {
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); setRegs(null); setExcl(null); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="ms-readonly">{t('mediaSet.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="ms-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="ms-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ms-dialog" title={t('mediaSet.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setRegs(null); setExcl(null); } })}>

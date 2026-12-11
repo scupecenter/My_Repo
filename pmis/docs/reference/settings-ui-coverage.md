@@ -82,3 +82,11 @@ Shared components added by S2-3 (all live under `pmis/apps/web/src/`):
 | `lib/confirmPrefs.ts` | Reads `savedAppearance().show_confirmations` / `confirm_countdown` with a browser fallback (`pmis.showConfirmations` / `pmis.confirmCountdown`, default 5, max 30). The server values arrive with S2-5 (`GET /settings/defaults`); until then the local fallback is the source of truth. |
 
 Label undo: ticking or unticking a label in `LabelPicker` toasts what happened with an Undo action that does the opposite change on the same record. Label undo is on Profile and Reconciliation only (the two pages that render `LabelPicker`); the Toast action slot already exists on main, so no Toast change was needed. `appearance.ts` gains `show_confirmations` / `confirm_countdown` (server preference keys, defaults `on` / `5`).
+
+## S2-4 — layout, save bar, PMO group
+
+- The Settings home page (welcome, goals, stars, attention, recent) is the index route; "All settings" stays at `/admin/settings/all`.
+- Groups: core (workflow, sla, registers, documents), experience (screens, alerts, mail), administration (data, access, identity, security), pmo (no tabs yet — its pages arrive with the PMO packages; the group header links to its landing page, which lists the seven PMO settings areas with the package that brings each page).
+- The save bar (`SettingsSaveBar`) lists every dirty Settings page and saves through each page's own `onSave`. The two dirty-only pages above (ExpiryRadar, WarehouseLots) are shown as "cannot be saved from here". The Security tab keeps its own controls and never gets the bar.
+- Every Settings page's Save button carries `data-sui-save`, hidden while the save bar is on screen (CSS rule in `styles/settingsUi.css`).
+- The star toggle (`settings-star`) on every section stores the starred sections in the person's server draft `form.viewpref.settings-stars` (max 12).

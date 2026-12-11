@@ -82,7 +82,7 @@ export function SnapshotSchedule() {
       />
       <button
         className="btn btn-accent"
-        data-testid="snapshot-schedule-save"
+        data-testid="snapshot-schedule-save" data-sui-save=""
         disabled={draft === null || !changed}
         onClick={() => setOpen(true)}
       >

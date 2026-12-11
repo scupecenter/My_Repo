@@ -73,7 +73,7 @@ export function DeriveRulesScreen() {
       ))}
       <div className="flex gap-2">
         <button type="button" className="btn" data-testid="derive-add" disabled={cur.length >= 60} onClick={() => setDraft([...cur, blank()])}><Plus size={14} />{t('deriveRules.add')}</button>
-        <button className="btn btn-accent" data-testid="derive-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+        <button className="btn btn-accent" data-testid="derive-save" data-sui-save="" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { rules: cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

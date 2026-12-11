@@ -296,7 +296,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           <>
             <button
               className="btn"
-              data-testid="sla-save"
+              data-testid="sla-save" data-sui-save=""
               disabled={!dirty || localBad || save.isPending}
               onClick={() => setDlg("save")}
             >
