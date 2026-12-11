@@ -1,13 +1,13 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'number' | 'map'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
@@ -32,7 +32,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
     { key: 'timezone', label: 'extint.timezone', type: 'text' },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
-    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'text' },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
   ],
   schedule: [
     { key: 'schedule_provider', label: 'extint.schedule_provider', type: 'select', options: [{ value: 'ms_project', label: 'extint.provider_ms_project' }, { value: 'p6', label: 'extint.provider_p6' }] },
@@ -40,10 +40,51 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'file_format', label: 'extint.file_format', type: 'select', options: [{ value: 'mpp', label: 'MPP' }, { value: 'xml', label: 'XML' }, { value: 'xer', label: 'XER' }] },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
-    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'text' },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+  ],
+  jira: [
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'project_key', label: 'extint.project_key', type: 'text' },
+    { key: 'push_path', label: 'extint.push_path', type: 'text' },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: [{ value: 'manual', label: 'extint.pol_manual' }, { value: 'external_wins', label: 'extint.pol_external_wins' }, { value: 'local_wins', label: 'extint.pol_local_wins' }] },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+    { key: 'issue_type_map', label: 'extint.issue_type_map', type: 'map', options: ENTITY_TYPES.map((e) => ({ value: e, label: `extint.ent_${e}` })) },
+    { key: 'status_map', label: 'extint.status_map', type: 'map' },
   ],
   // __MORE_KIND_FIELDS__
 };
+
+/** A record editor (migration 9625): local value to provider value, one row per mapping. */
+function MapEditor({ value, keys, onChange }: { value: Record<string, string>; keys?: string[]; onChange: (v: Record<string, string>) => void }) {
+  const { t } = useTranslation();
+  const [newKey, setNewKey] = useState(keys?.[0] ?? '');
+  const [newValue, setNewValue] = useState('');
+  const entries = Object.entries(value);
+  const unused = (keys ?? []).filter((k) => !(k in value));
+  return (
+    <div className="space-y-1">
+      {entries.map(([k, v]) => (
+        <div key={k} className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-medium">{keys ? t(`extint.ent_${k}`) : k}</span>
+          <input className="input min-w-0 flex-1" value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} aria-label={t('extint.map_value')} />
+          <button type="button" className="btn btn-secondary" onClick={() => { const next = { ...value }; delete next[k]; onChange(next); }}>{t('extint.map_remove')}</button>
+        </div>
+      ))}
+      <div className="flex items-center gap-2">
+        {keys ? (
+          <select className="input min-w-0 flex-1" value={newKey} onChange={(e) => setNewKey(e.target.value)} aria-label={t('extint.map_key')}>
+            {unused.map((k) => <option key={k} value={k}>{t(`extint.ent_${k}`)}</option>)}
+          </select>
+        ) : (
+          <input className="input min-w-0 flex-1" value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder={t('extint.map_key')} aria-label={t('extint.map_key')} />
+        )}
+        <input className="input min-w-0 flex-1" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder={t('extint.map_value')} aria-label={t('extint.map_value')} />
+        <button type="button" className="btn btn-secondary" disabled={!newKey.trim() || !newValue.trim()} onClick={() => { onChange({ ...value, [newKey.trim()]: newValue.trim() }); setNewValue(''); }}>{t('extint.map_add')}</button>
+      </div>
+    </div>
+  );
+}
 
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
@@ -95,6 +136,12 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
                   );
                 })}
               </div>
+            )}
+            {f.type === 'number' && (
+              <input className="input w-full" type="number" min={5} max={1440} value={typeof config[f.key] === 'number' ? String(config[f.key]) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
+            )}
+            {f.type === 'map' && (
+              <MapEditor value={typeof config[f.key] === 'object' && config[f.key] !== null ? (config[f.key] as Record<string, string>) : {}} keys={f.options ? f.options.map((o) => o.value) : undefined} onChange={(v) => setField(f.key, v)} />
             )}
           </label>
         ))}
@@ -510,16 +557,119 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function JiraActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const links = useJiraLinks();
+  const runs = useJiraSyncRuns();
+  const saveLink = useSaveJiraLink();
+  const push = usePushJiraLink();
+  const syncNow = useJiraSyncNow();
+  const [entity, setEntity] = useState('task');
+  const [localId, setLocalId] = useState('');
+  const [extId, setExtId] = useState('');
+  const [extKey, setExtKey] = useState('');
+  const [direction, setDirection] = useState('two_way');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [pushId, setPushId] = useState<string | null>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
+  if (!links.data || !runs.data) return <QueryFallback queries={[links, runs]} testid="jira-links-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-jira">
+      <h3 className="font-semibold">{t('extint.kind_jira')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.external_id')}</span>
+          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.external_key')}</span>
+          <input className="input w-full" value={extKey} onChange={(e) => setExtKey(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.direction')}</span>
+          <select className="input w-full" value={direction} onChange={(e) => setDirection(e.target.value)}>
+            <option value="two_way">{t('extint.dir_two_way')}</option>
+            <option value="inbound">{t('extint.dir_inbound')}</option>
+            <option value="outbound">{t('extint.dir_outbound')}</option>
+          </select>
+        </label>
+        <div className="flex items-end justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!localId || !extId || saveLink.isPending}>{t('extint.new_link')}</button>
+        </div>
+      </form>
+      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} reasonRequired onSubmit={async (reason) => {
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId, external_key: extKey || undefined, direction, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {links.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.items.map((l) => (
+            <li key={l.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span><span className="font-medium">{l.external_key || l.external_id}</span><span className="text-mute"> · {l.entity_type} · {l.direction} · {l.status}</span></span>
+              <button className="btn btn-secondary" disabled={push.isPending} onClick={() => setPushId(l.id)}>{t('extint.push')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} reasonRequired onSubmit={async (reason) => {
+        if (pushId) await push.mutateAsync({ id: pushId, reason });
+        toast(t('settings.audited'));
+        setPushId(null);
+      }} />
+      {push.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(push.error)}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn btn-secondary" onClick={() => setSyncOpen(true)} disabled={syncNow.isPending}>{t('extint.sync_now')}</button>
+      </div>
+      {syncNow.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(syncNow.error)}</p>}
+      <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} reasonRequired onSubmit={async (reason) => {
+        await syncNow.mutateAsync({ reason });
+        toast(t('settings.audited'));
+        setSyncOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.sync_runs')}</h4>
+      {runs.data.runs.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_runs')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {runs.data.runs.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <span className="font-medium">{r.trigger} · {r.direction}</span>
+              <span className="text-mute"> · {r.status} · {fmtDateTime(r.started_at, ar)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'calendar') return <CalendarActivity ar={ar} />;
   if (kind === 'schedule') return <ScheduleActivity ar={ar} />;
+  if (kind === 'jira') return <JiraActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }
 
-/** External integrations (migrations 4296, 9619-9622): all kinds, off by default, admin-activated. */
+/** External integrations (migrations 4296, 9619-9622, 9625): all kinds, off by default, admin-activated. */
 export function ExternalIntegrations() {
   const { t, i18n } = useTranslation();
   const list = useExternalIntegrations();
