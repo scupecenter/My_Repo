@@ -126,10 +126,13 @@ describe('pmo stage gates (migration 9795)', () => {
       expect((await api.call('get', stateUrl)).body.current_gate_key).toBe('plan');
 
       // a decision may link an existing goal (OKRs, 4245); the state carries its health
+      // beginAs signs the context for the current transaction, so the goal is saved inside BEGIN/COMMIT (the same pattern as contract-lifecycle.test.ts)
+      await db.query('BEGIN');
       await beginAs(db, admin.id);
       const goal = (await db.query(
         `SELECT public.goal_save(NULL, 'Faster procurement', 'مشتريات أسرع', $1::uuid, '2026-Q1', NULL, 'active', 'okr') AS r`,
         [admin.id])).rows[0].r as { id: string };
+      await db.query('COMMIT');
       const planGo = await api.call('post', '/pmo/stage-gates/decisions', {
         gate_key: 'plan', subject_kind: 'site', subject_id: site.id, decision: 'go', goal_id: goal.id,
         note: 'plan approved with goal linked',
