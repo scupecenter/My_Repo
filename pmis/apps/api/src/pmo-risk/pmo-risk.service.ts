@@ -2,10 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { DbService } from "../db/db.service";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import {
-  effectivePmoRiskSettings,
-  PMO_RISK_SETTINGS_DEFAULTS,
-} from "./pmo-risk.rules";
+import { effectivePmoRiskSettings } from "./pmo-risk.rules";
 
 // PMO-05 (0.15.9905): thin service over the 9794 SQL functions. The SQL
 // does the reading, the visibility check and the writing; this layer only
