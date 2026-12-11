@@ -173,7 +173,8 @@ DELETE FROM settings WHERE key = 'load.historical_waiver';
 -- @category historical-waiver
 -- @expect error 42501 written only by hw_waiver_set
 \ctx ADMIN stepup=300
-UPDATE settings SET key = 'load.historical_waiver' WHERE key = (SELECT min(key) FROM settings WHERE key <> 'load.historical_waiver');
+-- logs.retention is an ordinary unguarded setting (seeded by 0044): min(key) is now advanced_ops, guarded since 9120, and its 0072 guard would refuse before the waiver guard.
+UPDATE settings SET key = 'load.historical_waiver' WHERE key = 'logs.retention';
 -- @end
 
 -- @case HW-24
@@ -189,7 +190,8 @@ UPDATE settings SET key = 'load.historical_waiver_old' WHERE key = 'load.histori
 -- @category historical-waiver
 -- @expect output 1
 \ctx ADMIN stepup=300
-UPDATE settings SET description = description WHERE key = (SELECT min(key) FROM settings WHERE key <> 'load.historical_waiver');
+-- logs.retention is an ordinary unguarded setting (seeded by 0044): min(key) is now advanced_ops, guarded since 9120, and its 0072 guard refuses a direct write.
+UPDATE settings SET description = description WHERE key = 'logs.retention';
 SELECT count(*) FROM settings WHERE key = 'load.historical_waiver';
 -- @end
 
