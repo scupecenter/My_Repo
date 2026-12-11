@@ -37,7 +37,7 @@ export function IntegrationIdentities() {
   const [reason, setReason] = useState('');
   const [secret, setSecret] = useState<IdentityCreated | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
 
   return (
     <section className="space-y-3" data-testid="integration-identities">
@@ -99,3 +99,4 @@ export function IntegrationIdentities() {
     </section>
   );
 }
+
