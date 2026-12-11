@@ -17,6 +17,7 @@
 -- 5. The shared scope: region (the caller's dashboard regions), as-of and the dashboard filter set (pmis.dash_sites). The
 --    permissions and the filters are applied BEFORE any aggregation, so the dashboard, the OData datasets and a scheduled run
 --    report the same figures. The PMO type is a setting and is never read here: no feature is gated by it.
+-- Data reset (0152): pmo_report_runs is report output, deleted with the sites part; classified in data_reset_plan and docs/ops/data-reset.md.
 -- No new role, permission key or token scope. The OData datasets serve under the feed gate until #3849 merges; pmo_odata_allowed
 -- defers to bi_odata_cfg() when that function exists.
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -488,6 +489,42 @@ CREATE POLICY rls_update ON pmo_report_runs FOR UPDATE
 DROP POLICY IF EXISTS rls_delete ON pmo_report_runs;
 CREATE POLICY rls_delete ON pmo_report_runs FOR DELETE
   USING (public.app_is_seeding() OR owner_id = public.app_actor());
+
+GRANT SELECT, INSERT, UPDATE ON public.pmo_report_runs TO pmis_definer;
+
+-- The hourly unattended pass is a registered loop (Report2 A2): its code joins the job registry so the registry list,
+-- the run history and the gate name the same thing; the pass itself is gated by jobEnabled and fails open.
+INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
+  ('pmo_report_schedules', 'Scheduled PMO reports', 'التقارير المجدولة لإدارة المشاريع', 'hourly')
+ON CONFLICT (code) DO NOTHING;
+
+-- Data reset coverage (0152): the runs are report outputs, deleted with the sites part.
+DO $$
+DECLARE def text; anchor text := '(''plan_freeze_rows'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_report_runs''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the plan_freeze_rows anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || ', (''pmo_report_runs'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; marker text := '''plan_freeze_rows'', ''plan_freezes'','; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('pmo_report_runs' IN def) = 0 THEN
+        EXECUTE regexp_replace(def, marker, '''pmo_report_runs'', ' || marker);
+      END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the plan_freeze_rows entry was not found'; END IF;
+END $$;
+
+GRANT SELECT, DELETE ON public.pmo_report_runs TO pmis_reset_owner;
 
 -- Records a run idempotently by its key (sched-<schedule>-<due instant>): a second record of the same due instant
 -- returns the row that is already there. The run starts as running; pmo_report_run_finish closes it.

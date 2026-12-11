@@ -37,13 +37,16 @@ describe('PMO metrics dictionary', () => {
   it('seeds 8 metrics, a direct count matches its drill-down, and a weighted indicator shows its formula, inputs and coverage', async () => {
     const a = await plainAdmin(app, db);
     const site = await makeSite(db, 5);
+    // the value, the drill-down and the portfolio count the shared test database: scope them to the one site
+    // this test creates, through the dashboard filter set the reads already apply (site_code is a dashboard field)
+    const onlySite = `?filter=${encodeURIComponent(JSON.stringify({ op: 'and', items: [{ field: 'site_code', operator: 'is', value: site.code }] }))}`;
     const dict = await a.api.call('get', '/pmo-reports/metrics');
     expect(dict.status).toBe(200);
     expect((dict.body as Dict).items).toHaveLength(8);
-    const value = await a.api.call('get', '/pmo-reports/metrics/sites_active/value');
+    const value = await a.api.call('get', `/pmo-reports/metrics/sites_active/value${onlySite}`);
     expect(value.status).toBe(200);
     expect(value.body.value).toBe(1);
-    const drill = await a.api.call('get', '/pmo-reports/metrics/sites_active/drill');
+    const drill = await a.api.call('get', `/pmo-reports/metrics/sites_active/drill${onlySite}`);
     expect(drill.status).toBe(200);
     expect(drill.body.count).toBe(value.body.value);
     expect((drill.body.rows as { site_code: string }[])).toHaveLength(1);
@@ -55,7 +58,7 @@ describe('PMO metrics dictionary', () => {
     expect((weighted.body.inputs as unknown[]).length).toBeGreaterThan(0);
     expect(weighted.body.coverage_ratio).toBeGreaterThanOrEqual(0);
     expect(weighted.body.coverage_ratio).toBeLessThanOrEqual(1);
-    const portfolio = await a.api.call('get', '/pmo-reports/portfolio');
+    const portfolio = await a.api.call('get', `/pmo-reports/portfolio${onlySite}`);
     expect(portfolio.status).toBe(200);
     expect(portfolio.body.site_count).toBe(1);
     expect(portfolio.body.measured_count).toBe(0);

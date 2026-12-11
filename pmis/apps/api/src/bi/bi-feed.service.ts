@@ -54,7 +54,7 @@ export class BiFeedService {
     const datasets = await this.source.list(auth);
     const sets: { key: string; columns: BiColumn[] }[] = [];
     for (const d of datasets) sets.push({ key: d.key, columns: (await this.source.describe?.(auth, d.key)) ?? [] });
-    await this.audit(auth, 'odata/$metadata', sets.length, 1);
+    await this.audit(auth, 'odata', sets.length, 1);
     return metadataXml(sets);
   }
 
