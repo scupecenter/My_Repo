@@ -6803,6 +6803,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipped defaults of the settings (0.15.10181)
+         * @description 0.15.10181 (migration 10181). View on `admin.settings` (403 `action_forbidden` otherwise). One row per setting key that has an audit row: the shipped value, the current value, whether it changed, and the source (`audit` or `seed`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only.
+         */
+        get: operations["getSettingsDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings of the Settings (0.15.10182)
+         * @description 0.15.10182 (migration 10182). View on `admin.settings` (403 `action_forbidden` otherwise). The sensitive-change notification: on or off, the channel (in-app or mail) and the sensitive list (security, identity, mail-policy, retention, pmo). The seed is off, in-app, all five.
+         */
+        get: operations["getSettingsSystem"];
+        /**
+         * Set the sensitive-change notification (Administration > Settings > Data > System)
+         * @description 0.15.10182 (migration 10182): System Admin or a delegate of `admin.settings` edit for all regions (403 `action_forbidden` otherwise), a reason of at least 3 characters and If-Match. Closed body: `notify` with `enabled`, `channel` and `sensitive` (each sensitive value once, from security, identity, mail-policy, retention, pmo), each one complete (`unknown_key` at its path, `invalid` for a value outside its list). A part not sent keeps its value. Audited (`settings_system_update`, before and after). A change to a sensitive key writes one in-app notice to the System Admins (and one mail when the channel is mail and the kind would not already be mailed).
+         */
+        put: operations["setSettingsSystem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ui-features": {
         parameters: {
             query?: never;
@@ -26333,6 +26377,43 @@ export interface components {
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
         };
+        SettingDefaultRow: {
+            key: string;
+            shipped: unknown;
+            current: unknown;
+            changed: boolean;
+            /** @enum {string} */
+            source: "audit" | "seed";
+            /** Format: date-time */
+            changed_at: string | null;
+            changed_by: string | null;
+            changes: number;
+        };
+        SettingDefaultsLimits: {
+            retention_note: string;
+            never_saved_invisible: string;
+            creation_rows_excluded: string;
+            scoped_and_personal: string;
+        };
+        SettingsDefaults: {
+            items: components["schemas"]["SettingDefaultRow"][];
+            limits: components["schemas"]["SettingDefaultsLimits"];
+        };
+        SettingsSystem: {
+            notify: components["schemas"]["SettingsSystemNotify"];
+            version: number;
+        };
+        SettingsSystemNotify: {
+            enabled: boolean;
+            /** @enum {string} */
+            channel: "in_app" | "email";
+            /** @enum {string} */
+            sensitive: ("security" | "identity" | "mail-policy" | "retention" | "pmo")[];
+        };
+        SettingsSystemInput: {
+            notify: components["schemas"]["SettingsSystemNotify"];
+            reason: string;
+        };
         AlertRule: {
             /** Format: uuid */
             id: string;
@@ -28449,6 +28530,46 @@ export interface components {
              * @enum {string}
              */
             settings_mode?: "basic" | "advanced";
+            /**
+             * @description 0.15.10180 (10180): confirmation dialogs shown (on, default) or skipped for bulk actions (off).
+             * @enum {string}
+             */
+            show_confirmations?: "on" | "off";
+            /**
+             * @description 0.15.10180 (10180): seconds a destructive confirmation waits before its button works (0 = no wait, default 5).
+             * @enum {string}
+             */
+            confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
+            /**
+             * @description 0.15.10182 (10182): the first page of Settings — the start page (default), all sections, or the last section visited.
+             * @enum {string}
+             */
+            settings_default_page?: "start" | "all" | "last";
+            /**
+             * @description 0.15.10182 (10182): the goals strip on the Settings start page (on, default).
+             * @enum {string}
+             */
+            settings_show_goals?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the "changed by others" strip on the Settings start page (on, default).
+             * @enum {string}
+             */
+            settings_show_changed_by_others?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the Changed dots in the Settings navigation (on, default).
+             * @enum {string}
+             */
+            settings_show_changed_dots?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the shipped default beside each setting (on, default).
+             * @enum {string}
+             */
+            settings_show_defaults?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the `/` shortcut that focuses the Settings search (on, default).
+             * @enum {string}
+             */
+            settings_search_shortcut?: "on" | "off";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {
@@ -47378,6 +47499,82 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingsDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shipped defaults. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["SettingsDefaults"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingsSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSystem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSettingsSystem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsSystemInput"];
+            };
+        };
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSystem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

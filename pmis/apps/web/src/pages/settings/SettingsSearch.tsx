@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
+import { useSettingsPrefs } from "@/lib/settingsPrefs";
 import { WHERE_USED } from "./settingsWhereUsed";
 import { SETTINGS_TABS } from "./Settings";
 
@@ -36,8 +37,22 @@ export function settingsIndex(t: (k: string) => string, lang: string, isAdmin: b
 export function SettingsSearch() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
+  const prefs = useSettingsPrefs();
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
+  /** The `/` shortcut (migration 10182): pressing `/` focuses the search, unless the user is typing in a field. Off when the preference is off. */
+  useEffect(() => {
+    if (!prefs.searchShortcut) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      e.preventDefault();
+      document.getElementById('settings-search-input')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [prefs.searchShortcut]);
   const hits = q.trim() ? settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => matches(q, h.haystack)).slice(0, 12) : [];
   const nameOf = (h: SettingsHit) => (h.section ? `${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`));
   return (

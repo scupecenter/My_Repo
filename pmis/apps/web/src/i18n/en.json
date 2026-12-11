@@ -1741,6 +1741,7 @@
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
     "audited": "Saved and audited with your reason.",
+    "changed": "Changed",
     "tab_calendar": "Calendar",
     "tab_sla": "SLA and time",
     "tab_weights": "Weights",
@@ -1913,6 +1914,7 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
+    "section_data_system": "System settings",
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
     "section_registers_meeting-carry": "Carry open actions"
@@ -5386,7 +5388,9 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "show_confirmations": "Confirmation dialogs",
+      "confirm_countdown": "Confirmation countdown"
     },
     "opt": {
       "density": {
@@ -5450,6 +5454,21 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "show_confirmations": {
+        "on": "On",
+        "off": "Off",
+        "standard": "On"
+      },
+      "confirm_countdown": {
+        "0": "No wait",
+        "3": "3 seconds",
+        "5": "5 seconds",
+        "8": "8 seconds",
+        "10": "10 seconds",
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "standard": "5 seconds"
       }
     }
   },
@@ -11177,6 +11196,15 @@
     "go": "Continue",
     "text": "{{what}} will be applied to {{count}} items. Continue?"
   },
+  "confirmations": {
+    "title": "Confirmations",
+    "note": "Whether confirmation dialogs appear, and how long a destructive action waits before it can be confirmed.",
+    "show_label": "Confirmation dialogs",
+    "show_hint": "Off skips the confirmation for bulk actions. Destructive actions still ask.",
+    "countdown_label": "Countdown before confirming",
+    "countdown_hint": "Destructive confirmations wait this many seconds before the confirm button works. 0 means no wait.",
+    "waiting": "You can confirm in {{n}} seconds."
+  },
   "mywork_bulk": {
     "bar": "Bulk actions on selected tasks",
     "selected": "{{count}} selected",
@@ -12851,5 +12879,87 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "settingsSystem": {
+    "mine_title": "Your Settings behaviour",
+    "mine_note": "How the Settings open for you. Saved on your profile at once.",
+    "pref_settings_default_page": "First page of Settings",
+    "pref_settings_show_goals": "Show the goals strip on the start page",
+    "pref_settings_show_changed_by_others": "Show the changes by others on the start page",
+    "pref_settings_show_changed_dots": "Show the Changed dots in the navigation",
+    "pref_settings_show_defaults": "Show each setting's default beside it",
+    "pref_settings_search_shortcut": "The / shortcut focuses the Settings search",
+    "opt_settings_default_page_start": "Start page",
+    "opt_settings_default_page_all": "All sections",
+    "opt_settings_default_page_last": "Last section",
+    "opt_settings_show_goals_on": "On",
+    "opt_settings_show_goals_off": "Off",
+    "opt_settings_show_changed_by_others_on": "On",
+    "opt_settings_show_changed_by_others_off": "Off",
+    "opt_settings_show_changed_dots_on": "On",
+    "opt_settings_show_changed_dots_off": "Off",
+    "opt_settings_show_defaults_on": "On",
+    "opt_settings_show_defaults_off": "Off",
+    "opt_settings_search_shortcut_on": "On",
+    "opt_settings_search_shortcut_off": "Off",
+    "on": "On",
+    "off": "Off",
+    "default_is": "Default: {{value}}",
+    "start_page_note": "Applies on the Settings start page (S2-4).",
+    "notify_title": "Sensitive-change notification",
+    "notify_note": "Notify the System Admins when a sensitive setting changes. The notice names who changed which key; the link opens the change log.",
+    "never_saved": "Shown value is the default — saving will create this setting.",
+    "notify_enabled": "Notify the System Admins on a sensitive change",
+    "notify_channel": "Channel",
+    "channel_in_app": "In the app",
+    "channel_email": "Mail",
+    "notify_sensitive": "Sensitive categories",
+    "sensitive_default": "Default: all five categories.",
+    "sensitive_security": "Security",
+    "sensitive_identity": "Identity",
+    "sensitive_mail-policy": "Mail policy",
+    "sensitive_retention": "Retention",
+    "sensitive_pmo": "PMO",
+    "save": "Save",
+    "notify_confirm": "The System Admins will be notified when a sensitive setting changes.",
+    "admin_only": "The sensitive-change notification is for System Admins.",
+    "reset_title": "Banners and starred sections",
+    "reset_note": "Re-show the banners you closed, or clear the sections you starred.",
+    "reshow_banners": "Re-show all dismissed banners",
+    "clear_stars": "Clear all starred sections",
+    "banners_confirm": "Every dismissed banner will show again in this browser.",
+    "banners_done": "The dismissed banners will show again.",
+    "stars_confirm": "Every starred section will be cleared. This cannot be undone.",
+    "stars_done": "The starred sections are cleared.",
+    "retention_title": "Audit retention",
+    "retention_note": "How long the logs are kept lives on the retention page.",
+    "retention_warn": "The Audit Log is kept 10 years and is never purged. Reducing a retention value needs a fresh step-up and raises a critical alert to the System Admins.",
+    "retention_open": "Open the retention settings",
+    "export_title": "PMO settings audit export",
+    "export_note": "The changes to the PMO settings, as JSON or CSV, for the audit evidence packs.",
+    "export_from": "From",
+    "export_to": "To",
+    "export_actor": "Actor",
+    "export_actor_ph": "A name",
+    "export_count": "{{pmo}} PMO changes among {{loaded}} loaded setting changes",
+    "export_more": "Load more",
+    "export_json": "Download JSON",
+    "export_csv": "Download CSV"
+  },
+  "scopedValue": {
+    "effective": "Effective value from: {{scope}}",
+    "open": "Scoped settings",
+    "remove": "Remove override",
+    "remove_title": "Remove the override of {{key}}",
+    "remove_note": "The value will fall back to {{scope}}.",
+    "from_user": "you",
+    "from_device": "this device",
+    "from_project": "Project {{name}}",
+    "from_portfolio": "Portfolio {{name}}",
+    "from_organization": "the organization",
+    "from_default": "the default"
+  },
+  "rowWhereUsed": {
+    "title": "Where this setting is used"
   }
 }

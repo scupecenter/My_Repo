@@ -1741,6 +1741,7 @@
     "mode_hide_advanced": "إخفاء التبويبات المتقدمة",
     "mode_locked": "قفل المسؤول الاختيارات الشخصية، لذلك لم يتغير الوضع.",
     "audited": "تم الحفظ والتدقيق مع السبب.",
+    "changed": "مغيَّر",
     "tab_calendar": "التقويم",
     "tab_sla": "SLA والوقت",
     "tab_weights": "الأوزان",
@@ -1913,6 +1914,7 @@
     "section_data_training": "وضع التدريب",
     "section_data_schedules": "الجدولة",
     "section_data_values": "قيم النظام",
+    "section_data_system": "إعدادات الإعدادات",
     "section_data_file-limits": "حدود الملفات والتصدير",
     "section_data_scoped": "قوائم الإعدادات",
     "section_registers_meeting-carry": "ترحيل الإجراءات المفتوحة"
@@ -5418,7 +5420,9 @@
       "inbox_panel": "لوحة الإشعارات",
       "inbox_anchor": "ركن اللوحة العائمة",
       "more_menu": "قائمة المزيد",
-      "settings_mode": "وضع الإعدادات"
+      "settings_mode": "وضع الإعدادات",
+      "show_confirmations": "حوارات التأكيد",
+      "confirm_countdown": "العد التنازلي للتأكيد"
     },
     "opt": {
       "density": {
@@ -5482,6 +5486,21 @@
       "settings_mode": {
         "basic": "أساسي (إخفاء التبويبات النادرة)",
         "advanced": "متقدم (كل التبويبات)"
+      },
+      "show_confirmations": {
+        "on": "مفعّلة",
+        "off": "متوقفة",
+        "standard": "مفعّلة"
+      },
+      "confirm_countdown": {
+        "0": "بلا انتظار",
+        "3": "3 ثوانٍ",
+        "5": "5 ثوانٍ",
+        "8": "8 ثوانٍ",
+        "10": "10 ثوانٍ",
+        "15": "15 ثانية",
+        "30": "30 ثانية",
+        "standard": "5 ثوانٍ"
       }
     }
   },
@@ -11282,6 +11301,15 @@
     "go": "متابعة",
     "text": "سيُطبَّق «{{what}}» على {{count}} عنصرًا. هل تتابع؟"
   },
+  "confirmations": {
+    "title": "التأكيدات",
+    "note": "ما إذا كانت حوارات التأكيد تظهر، وكم ينتظر الإجراء المُتلِف قبل أن يمكن تأكيده.",
+    "show_label": "حوارات التأكيد",
+    "show_hint": "إيقافها يتخطى التأكيد لإجراءات المجموعة. الإجراءات المُتلِفة ما زالت تسأل.",
+    "countdown_label": "العد التنازلي قبل التأكيد",
+    "countdown_hint": "حوارات تأكيد الإجراءات المُتلِفة تنتظر هذا العدد من الثواني قبل أن يعمل زر التأكيد. 0 تعني بلا انتظار.",
+    "waiting": "يمكنك التأكيد بعد {{n}} ثوانٍ."
+  },
   "mywork_bulk": {
     "bar": "إجراءات جماعية على المهام المحددة",
     "selected": "تم تحديد {{count}}",
@@ -12965,5 +12993,87 @@
     "smtpTlsNone": "بدون",
     "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
     "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
+  },
+  "settingsSystem": {
+    "mine_title": "سلوك الإعدادات الخاص بك",
+    "mine_note": "كيف تُفتح الإعدادات لك. تُحفظ على ملفك الشخصي دفعة واحدة.",
+    "pref_settings_default_page": "الصفحة الأولى للإعدادات",
+    "pref_settings_show_goals": "إظهار شريط الأهداف في صفحة البداية",
+    "pref_settings_show_changed_by_others": "إظهار تغييرات الآخرين في صفحة البداية",
+    "pref_settings_show_changed_dots": "إظهار نقاط «تغيّر» في التنقل",
+    "pref_settings_show_defaults": "إظهار الافتراضي لكل إعداد بجانبه",
+    "pref_settings_search_shortcut": "الاختصار / يركّز بحث الإعدادات",
+    "opt_settings_default_page_start": "صفحة البداية",
+    "opt_settings_default_page_all": "كل الأقسام",
+    "opt_settings_default_page_last": "القسم الأخير",
+    "opt_settings_show_goals_on": "مفعّل",
+    "opt_settings_show_goals_off": "متوقف",
+    "opt_settings_show_changed_by_others_on": "مفعّل",
+    "opt_settings_show_changed_by_others_off": "متوقف",
+    "opt_settings_show_changed_dots_on": "مفعّل",
+    "opt_settings_show_changed_dots_off": "متوقف",
+    "opt_settings_show_defaults_on": "مفعّل",
+    "opt_settings_show_defaults_off": "متوقف",
+    "opt_settings_search_shortcut_on": "مفعّل",
+    "opt_settings_search_shortcut_off": "متوقف",
+    "on": "مفعّل",
+    "off": "متوقف",
+    "default_is": "الافتراضي: {{value}}",
+    "start_page_note": "يطبَّق في صفحة بداية الإعدادات (S2-4).",
+    "notify_title": "إشعار تغيير الإعداد الحسّاس",
+    "notify_note": "إبلاغ مدراء النظام عند تغيير إعداد حسّاس. يذكر الإشعار من غيّر أي مفتاح، والرابط يفتح سجل التغييرات.",
+    "never_saved": "القيمة المعروضة هي الافتراضية — الحفظ سينشئ هذا الإعداد.",
+    "notify_enabled": "إبلاغ مدراء النظام عند تغيير حسّاس",
+    "notify_channel": "القناة",
+    "channel_in_app": "في التطبيق",
+    "channel_email": "بريد",
+    "notify_sensitive": "الفئات الحسّاسة",
+    "sensitive_default": "الافتراضي: كل الفئات الخمس.",
+    "sensitive_security": "الأمان",
+    "sensitive_identity": "الهوية",
+    "sensitive_mail-policy": "سياسة البريد",
+    "sensitive_retention": "الاحتفاظ",
+    "sensitive_pmo": "PMO",
+    "save": "حفظ",
+    "notify_confirm": "سيُبلَّغ مدراء النظام عند تغيير إعداد حسّاس.",
+    "admin_only": "إشعار تغيير الإعداد الحسّاس لمدراء النظام.",
+    "reset_title": "اللافتات والأقسام المميزة",
+    "reset_note": "أعد إظهار اللافتات التي أغلقتها، أو امسح الأقسام التي ميزتها بنجمة.",
+    "reshow_banners": "إعادة إظهار كل اللافتات المُغلقة",
+    "clear_stars": "مسح كل الأقسام المميزة بنجمة",
+    "banners_confirm": "ستظهر كل لافتة مُغلقة من جديد في هذا المتصفح.",
+    "banners_done": "ستظهر اللافتات المُغلقة من جديد.",
+    "stars_confirm": "ستُمسح كل الأقسام المميزة بنجمة. لا يمكن التراجع عن هذا.",
+    "stars_done": "مُسحت الأقسام المميزة بنجمة.",
+    "retention_title": "الاحتفاظ بالتدقيق",
+    "retention_note": "مدة حفظ السجلات موجودة في صفحة الاحتفاظ.",
+    "retention_warn": "سجل التدقيق يُحفظ 10 سنوات ولا يُمسح أبداً. تقليل أي قيمة احتفاظ يحتاج تحققاً إضافياً ويرفع تنبيهاً حرجاً لمدراء النظام.",
+    "retention_open": "فتح إعدادات الاحتفاظ",
+    "export_title": "تصدير تدقيق إعدادات PMO",
+    "export_note": "التغييرات على إعدادات PMO بصيغة JSON أو CSV لحزم أدلة التدقيق.",
+    "export_from": "من",
+    "export_to": "إلى",
+    "export_actor": "الفاعل",
+    "export_actor_ph": "اسم",
+    "export_count": "{{pmo}} تغييرات PMO من أصل {{loaded}} تغييرات إعداد محمّلة",
+    "export_more": "تحميل المزيد",
+    "export_json": "تنزيل JSON",
+    "export_csv": "تنزيل CSV"
+  },
+  "scopedValue": {
+    "effective": "القيمة الفعّالة من: {{scope}}",
+    "open": "الإعدادات المحددة النطاق",
+    "remove": "إزالة التجاوز",
+    "remove_title": "إزالة تجاوز {{key}}",
+    "remove_note": "ستعود القيمة إلى {{scope}}.",
+    "from_user": "اختيارك",
+    "from_device": "هذا الجهاز",
+    "from_project": "المشروع {{name}}",
+    "from_portfolio": "المحفظة {{name}}",
+    "from_organization": "المنظمة",
+    "from_default": "الافتراضي"
+  },
+  "rowWhereUsed": {
+    "title": "أين يُستخدم هذا الإعداد"
   }
 }
