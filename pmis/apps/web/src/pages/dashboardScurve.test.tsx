@@ -29,6 +29,8 @@ describe('Dashboard progress curve card (dashboard proposals item 2)', () => {
     expect(screen.getByTestId('dash-scurve-forecast')).toHaveTextContent('Jan 11, 2027');
     expect(screen.getByTestId('dash-scurve-basis')).toHaveTextContent('14 saved weekly snapshots');
     expect(screen.getByTestId('dash-scurve-chart')).toHaveAttribute('role', 'img');
+    // the card link opens the weight sets screen (a real route), not an empty Settings page
+    expect(card.querySelector('a[href="/admin/settings/sla/weights"]')).not.toBeNull();
   }, 30_000);
 
   it('is registered in Settings > Dashboard (visibility and order per tab)', async () => {
