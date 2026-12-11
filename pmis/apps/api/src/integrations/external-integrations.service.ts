@@ -13,7 +13,7 @@ import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -29,11 +29,15 @@ const configSchema = z.object({
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  channel: z.string().trim().min(1).max(200).optional(),
+  team_name: z.string().trim().min(1).max(200).optional(),
+  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
+  message_format: z.enum(['card', 'text']).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
   config: configSchema.default({}),
-  secret: z.string().min(16).max(500).optional(),
+  secret: z.string().min(16).max(2000).optional(),
   clear_secret: z.boolean().default(false),
   reason,
 }).strict();
@@ -90,6 +94,16 @@ const releaseItemBody = z.object({
   status: z.enum(['included', 'done', 'deferred', 'removed']).default('included'),
   reason,
 }).strict();
+const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
+const notifyBody = z.object({
+  event_type: z.enum(NOTIFY_EVENTS),
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']).optional(),
+  local_id: z.string().trim().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(300),
+  text: z.string().trim().max(2000).default(''),
+  reason,
+}).strict();
+
 
 const PUBLIC_LIMIT = 120;
 
@@ -98,6 +112,9 @@ const PUBLIC_LIMIT = 120;
  * provider, two-way ERP and tracker sync, and release management. External integrations are OFF by default:
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
  * SCIM and the webhooks authenticate with that secret; outbound calls only go to the admin-configured https
+ * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
+ * stored secret is a JSON envelope {"webhook_url", "security_token?"}; the webhook URL is the
+ * credential, so it never sits in config.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
@@ -223,6 +240,9 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'teams' && !b.config.channel) {
+      throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
@@ -466,6 +486,108 @@ export class ExternalIntegrationsService {
       payload: (body.payload as Json) ?? {},
     };
     return this.doorJob(Prisma.sql`SELECT sync_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'sync_inbound');
+  }
+
+  /**
+   * The stored secret is one JSON envelope so the webhook URL and the inbound credentials both stay
+   * encrypted in the single secret slot (never returned): {"webhook_url", "bot_token?", "signing_secret?"}.
+   */
+  private secretEnvelope(raw: string | null): Json {
+    if (!raw) throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+      return parsed as Json;
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
+    }
+  }
+
+  // ---- Team chat (migration 9619) ----
+  private teamsCard(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
+    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
+    if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
+    return {
+      '@type': 'MessageCard', '@context': 'https://schema.org/extensions', summary: b.title, themeColor: '0078D4',
+      sections: [{ activityTitle: b.title, activitySubtitle: `${b.event_type} · ${where}`, text: b.text }],
+    };
+  }
+
+  /** Posts one notification to the configured channel; a provider failure keeps the message queued with the error. */
+  async teamsNotify(raw: unknown): Promise<Json> {
+    const b = parse(notifyBody, raw);
+    const s = await this.setting('teams');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Team chat is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    if (!/^https:\/\/[^/\s]+/.test(webhookUrl)) {
+      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Teams incoming-webhook URL is required.' }]);
+    }
+    const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
+    if (!allowed.includes(b.event_type)) {
+      throw problems.validation([{ path: '/event_type', code: 'invalid', message: 'This event type is not enabled for Team chat.' }]);
+    }
+    const created = await this.door(Prisma.sql`SELECT teams_message_create(${JSON.stringify({
+      channel: s.config.channel, team_name: s.config.team_name, entity_type: b.entity_type,
+      local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
+      dedup_key: randomUUID(), payload: {},
+    })}::jsonb, ${b.reason}::text) AS r`);
+    const bad = await checkWebhookUrl(webhookUrl);
+    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
+    if (!error) {
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.teamsCard(s.config, b)),
+          signal: AbortSignal.timeout(10_000),
+          redirect: 'error',
+        });
+        if (!res.ok) error = `provider answered ${res.status}`;
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    return this.door(Prisma.sql`SELECT teams_message_mark(${created.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text) AS r`);
+  }
+
+  async teamsMessages(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT teams_messages_json() AS r`);
+  }
+
+  /** Verifies a Teams outgoing-webhook call: HMAC-SHA256 over the raw body with the security token. */
+  private async requireTeamsWebhook(authHeader: string | undefined, rawBody: Buffer | undefined, ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`ext-webhook:teams:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('teams', true);
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const token = typeof env.security_token === 'string' ? env.security_token : '';
+    if (!s.enabled || !token) throw problems.unauthenticated('This integration is off.');
+    const given = (authHeader ?? '').trim().replace(/^HMAC /i, '');
+    const expected = createHmac('sha256', token).update(rawBody ?? Buffer.alloc(0)).digest('base64');
+    const ok = given.length === expected.length
+      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+  }
+
+  async teamsWebhook(authHeader: string | undefined, rawBody: Buffer | undefined, body: Json, ip: string | null): Promise<Json> {
+    await this.requireTeamsWebhook(authHeader, rawBody, ip);
+    const payload = {
+      channel: typeof body.channelName === 'string' ? body.channelName : typeof body.channel === 'string' ? body.channel : null,
+      team_name: typeof body.teamName === 'string' ? body.teamName : null,
+      entity_type: typeof body.entity_type === 'string' ? body.entity_type : null,
+      local_id: typeof body.local_id === 'string' ? body.local_id : null,
+      event_type: typeof body.event_type === 'string' ? body.event_type : 'message',
+      title: typeof body.title === 'string' ? body.title : '',
+      text: typeof body.text === 'string' ? body.text : '',
+      // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: body,
+    };
+    return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
   // ---- Release management (FT-43) ----
