@@ -1,21 +1,46 @@
 # Microsoft 365 / Entra ID SSO and SCIM
 
-Status: implementation complete and **off by default** on the existing
-carriers; activation is on hold until the Entra app-registration data
-(tenant id, client id, client secret or certificate, SCIM secret token)
-is provided and an admin turns it on. Local sign-in stays the fallback.
+Status: OIDC sign-in and SCIM provisioning are implemented (migration
+9632) and **off by default**; activation is on hold until the Entra
+app-registration data (tenant id, client id, client secret, SCIM secret
+token) is provided and an admin turns it on. Local sign-in stays the
+fallback. SAML sign-in is NOT implemented yet (9632 boundary): only its
+settings surface and the SP metadata exist; the ACS always refuses.
 
 ## Carriers (no duplicates)
 
 - OIDC sign-in (Entra is a tenant-specific OIDC issuer): the SSO carrier
   with PKCE, verified-email and allowed-domain rules, Settings > Security
   > SSO, off by default.
-- SAML 2.0 sign-in: the SAML carrier, per-IdP configuration with JIT
-  provisioning off by default, SP disabled by default.
+- SAML 2.0 sign-in: boundary — the settings surface and the SP metadata
+  (`GET /auth/sso/saml/metadata`) exist so the app can be registered in
+  Entra; the ACS (`POST /auth/sso/saml/acs`) always refuses and
+  `saml_enabled` cannot be turned on, because no SAML response validation
+  exists yet. Follow-up: choose a SAML library, then lift the door guard
+  and implement the ACS.
 - SCIM 2.0 provisioning/deprovisioning: the external-integrations carrier
   (`/scim/v2/Users`, `/scim/v2/Groups`), off by default, bearer secret
   stored encrypted and never returned. Provisioned accounts land as
   `pending_assignment`; SCIM never grants access by itself.
+
+## Migration 9632
+
+- Tables `sso_identities`, `sso_auth_states`, `sso_signin_proofs`,
+  `sso_scim_group_links`: closed by grants and by row-level security
+  (9178 pattern), written and read only through the `sso_*` /
+  `scim_group_*` SECURITY DEFINER doors.
+- Settings `security.sso` (the live settings; the 8109 preset below is
+  the seed only — its `scim_enabled` is ignored, the real SCIM gate is
+  the external-integrations setting managed in Settings > Integrations).
+  System Admin only, with a reason, step-up and If-Match; secrets are
+  write-only and never returned.
+- API `apps/api/src/sso/`: OIDC helpers (discovery, JWKS, RS256 verify,
+  PKCE, state/nonce), `SsoService`, `SsoSettingsController`
+  (`settings/sso`) and `SsoAuthController` (`auth/sso`).
+- Web `Settings > Security > SSO` (`SsoSettings.tsx`): OIDC, redirect
+  URIs, SAML surface, SCIM status, test connection.
+- Tests: `apps/api/test/sso-settings.test.ts` (settings, SAML boundary,
+  SCIM Groups flow) and `apps/web/src/pages/settings/SsoSettings.test.tsx`.
 
 ## Preset (migration 8109)
 
@@ -34,8 +59,7 @@ revokes its live sessions (migration 8109).
 ## Activation checklist (admin, later)
 
 1. Register the app in Entra ID; record tenant id and client id.
-2. Configure OIDC (issuer from the template) or SAML in Settings, with
-   the client secret / signing certificate.
+2. Configure OIDC (issuer from the template) in Settings > Security > SSO, with the client secret. SAML stays off until its follow-up lands.
 3. Enable SCIM in Settings > Integrations with a secret token; enter
    the SCIM endpoint and token in Entra provisioning.
 4. Set allowed domains, test with one account, then enable.
