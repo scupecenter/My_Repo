@@ -1,5 +1,5 @@
 [
-  "contractors/contractors.service.ts#gecolHlcCounts",
+  "contractors/contractors.service.ts#gridPowerOpticalFiberCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",
   "dashboard/dashboard-extras.service.ts#kpiValuesForJob",
