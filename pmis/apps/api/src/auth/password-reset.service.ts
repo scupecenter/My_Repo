@@ -11,6 +11,7 @@ import { MailService } from '../mail/mail.service';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
 import { passwordPolicyErrors } from './password.policy';
+import { PasswordPolicyService } from '../settings/password-policy.service';
 import { RateLimiter } from './rate-limiter';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
@@ -46,6 +47,7 @@ export class PasswordResetService {
     private readonly syslog: SyslogService,
     private readonly states: UserStateService,
     private readonly mail: MailService,
+    private readonly passwordPolicy: PasswordPolicyService,
   ) {}
 
   /**
@@ -119,7 +121,9 @@ export class PasswordResetService {
       await this.syslog.write('warn', 'password_reset_failed', { reason: 'bad_link', ip }, undefined, requestId);
       throw this.badLink();
     }
-    const errors = passwordPolicyErrors(body.data.new_password, { email: who.email, employeeId: who.employee_id?.trim() || null, phone: who.phone }, '/new_password');
+    // 9638: the live policy, not the hardcoded defaults: a change an admin saved applies to the next password at once.
+    const policy = await this.passwordPolicy.effectivePolicy();
+    const errors = passwordPolicyErrors(body.data.new_password, { email: who.email, employeeId: who.employee_id?.trim() || null, phone: who.phone }, '/new_password', policy);
     if (await this.passwords.verify(who.password_hash, body.data.new_password)) {
       errors.push({ path: '/new_password', code: 'same_as_current', message: 'The new password must differ from the current one.' });
     }
