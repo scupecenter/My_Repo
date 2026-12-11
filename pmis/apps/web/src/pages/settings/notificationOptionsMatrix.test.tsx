@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /**
- * Migration 9620: the notification policy matrix has all eight channels (in-app, email, sms, whatsapp, telegram,
+ * Migration 9623: the notification policy matrix has all eight channels (in-app, email, sms, whatsapp, telegram,
  * web push, webhook, chat), every row carries the record it notifies about, and every channel has a complete settings
  * surface that is present but off by default — email (SMTP) and web push (VAPID) dormant, SMS/WhatsApp/Telegram on the
  * Outbound channels card of open PR #2819. Nothing here activates SMTP, VAPID or JOBS.
