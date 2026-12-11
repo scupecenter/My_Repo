@@ -14,6 +14,15 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(900),
 }).strict();
 
+const odataPutBody = z.object({
+  datasets: z.array(z.string().trim().min(1).max(100)).max(200),
+  reason: z.string().trim().min(3).max(900),
+}).strict();
+
+export interface BiOdataSettingDto {
+  datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;
+}
+
 export interface BiFeedSettingDto {
   enabled: boolean; row_cap: number; owner_ids: string[]; owners: { id: string; display_name: string; employee_id: string | null }[];
   updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;
@@ -35,6 +44,20 @@ export class BiSettingsService {
     await this.stepUp.require(auth);
     const rows = await this.db.tx.$queryRaw<{ r: BiFeedSettingDto }[]>(Prisma.sql`SELECT admin_set_bi_feed(${b.enabled}::boolean, ${b.row_cap}::int,
       ${b.owner_ids}::uuid[], ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]!.r;
+  }
+
+  /** ERP-SET-Odata-001 (migration 9789): the per-dataset OData allowlist (empty = every dataset off). Same System Admin gate, reason, If-Match and step-up as the feed itself. */
+  async getOdata(): Promise<BiOdataSettingDto> {
+    const rows = await this.db.tx.$queryRaw<{ r: BiOdataSettingDto }[]>(Prisma.sql`SELECT bi_odata_state() AS r`);
+    return rows[0]!.r;
+  }
+
+  async setOdata(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<BiOdataSettingDto> {
+    await this.stepUp.require(auth);
+    const b = parse(odataPutBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    const rows = await this.db.tx.$queryRaw<{ r: BiOdataSettingDto }[]>(Prisma.sql`SELECT admin_set_bi_odata(${JSON.stringify(b.datasets)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
     return rows[0]!.r;
   }
 }

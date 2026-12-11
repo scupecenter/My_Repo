@@ -7342,6 +7342,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/bi-odata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData dataset allowlist of the BI feed (0.15.9789)
+         * @description 0.15.9789. ERP-SET-Odata-001. System Admin only. Returns the per-dataset OData allowlist (logical `odata.datasets`; empty exposes nothing) and the version (ETag). The read gate itself is unchanged (migration 1701).
+         */
+        get: operations["getBiOdataSetting"];
+        /**
+         * Change the OData dataset allowlist (0.15.9789)
+         * @description 0.15.9789. ERP-SET-Odata-001. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row (`bi_odata_update`, datasets and version). Dataset keys are free-form strings; which datasets exist and may be exposed is decided by the feed's own source work, not here.
+         */
+        put: operations["putBiOdataSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/contractor-performance": {
         parameters: {
             query?: never;
@@ -25681,6 +25705,15 @@ export interface components {
             owners: {
                 [key: string]: unknown;
             }[];
+            updated_at: string | null;
+            updated_by: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
+        BiOdataSetting: {
+            datasets: string[];
             updated_at: string | null;
             updated_by: {
                 [key: string]: unknown;
@@ -48517,6 +48550,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BiFeedSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBiOdataSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiOdataSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putBiOdataSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    datasets: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The setting now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiOdataSetting"];
                 };
             };
             401: components["responses"]["Unauthorized"];

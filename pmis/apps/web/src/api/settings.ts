@@ -902,6 +902,15 @@ export const useSetBiFeedSetting = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
   });
 };
+/** ERP-SET-Odata-001 (migration 9789): the per-dataset OData allowlist of the feed (empty = every dataset off). System Admin only, a reason and a fresh step-up to change. */
+export interface BiOdataSettingView { datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export const useBiOdataSetting = () => useQuery({ queryKey: ['bi-odata-setting'], retry: false, queryFn: () => api.get<BiOdataSettingView>('/settings/bi-odata') });
+export const useSetBiOdataSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiOdataSettingView, ApiError, { version: number; datasets: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-odata', { version, body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
+  });
+};
 /** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
 export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */

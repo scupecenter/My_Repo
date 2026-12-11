@@ -58,4 +58,24 @@ describe('Settings, BI feed', () => {
     expect(await screen.findByTestId('bi-datasets-error')).toBeInTheDocument();
     expect(screen.queryByTestId('bi-datasets-table')).toBeNull();
   });
+
+  it('the OData datasets card is empty by default and saves a list through its own reason dialog', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-bi-feed')).toBeInTheDocument();
+    const box = screen.getByTestId('bi-odata-items');
+    expect(box).toHaveValue('');
+    expect(screen.getByTestId('bi-odata-save')).toBeDisabled();
+
+    await u.type(box, 'reports.weekly_status\nreports.contractor_performance');
+    expect(screen.getByTestId('bi-odata-save')).toBeEnabled();
+    await u.click(screen.getByTestId('bi-odata-save'));
+    await api.post('/__mock/step-up');
+    await u.type(await screen.findByTestId('bi-odata-dialog-reason'), 'Expose two datasets over OData');
+    await u.click(screen.getByTestId('bi-odata-dialog-submit'));
+
+    await waitFor(() => expect(screen.getByTestId('bi-odata-items')).toHaveValue('reports.weekly_status\nreports.contractor_performance'));
+    expect(screen.getByTestId('bi-odata-save')).toBeDisabled();
+  });
 });
