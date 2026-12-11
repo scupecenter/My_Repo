@@ -9,9 +9,28 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 
 /** Migration 0565: the lock kinds. The Warehouse kinds are used from 0565, the Daily Plan kinds from 0566. */
-export const LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan", "daily_plan_row"] as const;
+/** Migration 10020 (L4-1): the record kinds (site, company, task, snag, document) and the six PMO kinds. */
+export const LOCK_KINDS = [
+  "wh_item",
+  "wh_movement",
+  "daily_plan",
+  "daily_plan_row",
+  "site",
+  "company",
+  "task",
+  "snag",
+  "document",
+  "project",
+  "baseline",
+  "gate",
+  "benefit",
+  "contract",
+  "risk",
+] as const;
+export const RECORD_LOCK_KINDS = ["site", "company", "task", "snag", "document"] as const;
+export const PMO_LOCK_KINDS = ["project", "baseline", "gate", "benefit", "contract", "risk"] as const;
 export const COLUMN_LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan_row"] as const;
-const reasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();
+const reasonSchema = z.object({ reason: z.string().trim().min(3).max(2000), expires_at: z.string().datetime({ offset: true }).nullable().optional() }).passthrough();
 const kindSchema = z.enum(LOCK_KINDS);
 const columnKindSchema = z.enum(COLUMN_LOCK_KINDS);
 const fieldSchema = z.string().trim().min(1).max(64);
@@ -19,6 +38,8 @@ const fieldSchema = z.string().trim().min(1).max(64);
 /**
  * Locks of the Warehouse and the Daily Plan, on the model of the register locks (0103): the same administer right, reason, audit and step-up.
  * The database decides (ent_lock_set / ent_column_lock_set); a locked target or column answers 403 register_locked from the writers.
+ * Migration 10020 (L4-1): the same door locks sites, companies, tasks, snags, documents and the six PMO objects; the record-lock
+ * switch (locks.records, off by default) gates new record and PMO locks, and an optional expires_at ends a lock by itself.
  */
 @Injectable()
 export class EntityLocksService {
@@ -53,7 +74,9 @@ export class EntityLocksService {
     const id = parse(uuidSchema, idRaw);
     const body = parse(reasonSchema, rawBody ?? {});
     await this.stepUp.require(auth);
-    await this.run(Prisma.sql`SELECT true AS r FROM (SELECT ent_lock_set(${kind}::text, ${id}::uuid, ${locked}::boolean, ${body.reason}::text)) v`);
+    await this.run(
+      Prisma.sql`SELECT true AS r FROM (SELECT ent_lock_set_ex(${kind}::text, ${id}::uuid, ${locked}::boolean, ${body.reason}::text, ${body.expires_at ?? null}::timestamptz)) v`,
+    );
     return { kind, id, locked };
   }
 

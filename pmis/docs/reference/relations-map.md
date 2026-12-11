@@ -70,7 +70,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
 | Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
 | Daily plans, rows and columns | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565, used by 0566) | `entity_kind`, `target_id` | set with a reason; checked by `dp_for_change` |
+| PMO objects (project, baseline, gate, benefit, contract, risk) | Entity locks (`entity_locks`) | lock table (10020, L4-1, P4-1) | `target_kind`, `target_id` | System Admin only until the PMO objects land; baseline auto-freeze and gate-decision lock hook here (L4-2) |
 | Warehouse items and movements | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565) | `entity_kind`, `target_id` | set with a reason; System Admins exempt |
+| Sites, companies, tasks, snags, documents | Entity locks (`entity_locks`) | lock table (10020, L4-1) | `target_kind`, `target_id` | set with a reason; scope administer in the region (company: Contractors in all regions); full freeze by `record_lock_guard()`; System Admins exempt; PMO kinds lock in the same store |
 | Company contacts, company documents | Contractor company (`external_parties`) | foreign key (0745) | `party_id` | chosen; hidden with `is_active`, never deleted |
 | Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
 | Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |

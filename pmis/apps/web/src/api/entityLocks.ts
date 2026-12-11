@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Migration 0565: locks of the Warehouse (item, movement) and the Daily Plan (plan, row), on the model of the register locks (0103). */
-export type EntityLockKind = 'wh_item' | 'wh_movement' | 'daily_plan' | 'daily_plan_row';
+/** Migration 10020 (L4-1): the same door locks a site, company, task, snag, document or PMO object (project, baseline, gate, benefit, contract, risk). */
+export type EntityLockKind = 'wh_item' | 'wh_movement' | 'daily_plan' | 'daily_plan_row' | 'site' | 'company' | 'task' | 'snag' | 'document' | 'project' | 'baseline' | 'gate' | 'benefit' | 'contract' | 'risk';
+export type RecordLockKind = 'site' | 'company' | 'task' | 'snag' | 'document';
+export type PmoLockKind = 'project' | 'baseline' | 'gate' | 'benefit' | 'contract' | 'risk';
 export type EntityColumnKind = 'wh_item' | 'wh_movement' | 'daily_plan_row';
-export type EntityLock = { id: string; kind: EntityLockKind; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null };
+export type EntityLock = { id: string; kind: EntityLockKind; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null; expires_at: string | null; stale: boolean };
 export type EntityColumnLock = { id: string; kind: EntityColumnKind; field: string; reason: string; locked_at: string; locked_by: string | null };
 
 export function useEntityLocks(kind: EntityLockKind, enabled = true) {
