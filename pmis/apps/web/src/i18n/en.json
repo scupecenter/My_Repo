@@ -3424,6 +3424,14 @@
     "unlock_column": "Unlock column",
     "none": "No column is locked."
   },
+  "optimistic_locking": {
+    "conflict_title": "This record changed since you read it",
+    "conflict_note": "Someone else saved a newer copy. Your draft is kept — reload the current copy or merge by hand. Nothing is overwritten silently.",
+    "show_current": "Current copy",
+    "show_draft": "Your draft",
+    "reload": "Reload the current copy",
+    "keep_draft": "Keep my draft"
+  },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
     "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",
