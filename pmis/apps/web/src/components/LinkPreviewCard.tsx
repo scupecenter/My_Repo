@@ -29,7 +29,7 @@ export function LinkPreviewCards({ cards, threadId, messageId, meId, own, testid
 }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const me = useMe();
+  const me = useMe(true);
   const update = useUpdateMyProfile();
   const hide = useHideLinkPreview(threadId);
   const f = useLinkPreviewFeatures();

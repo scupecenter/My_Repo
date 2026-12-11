@@ -27,7 +27,7 @@ function untilOf(choice: string, custom: string): string | null {
 export function PresenceMenu() {
   const { t } = useTranslation();
   const toast = useToast();
-  const me = useMe();
+  const me = useMe(true);
   const f = usePresenceFeatures();
   const on = f.data?.enabled === true;
   const myId = me.data?.user.id;
@@ -51,7 +51,7 @@ export function PresenceMenu() {
       onError: (e) => toast(errText(e, t), 'err'),
     });
   };
-  const setVisibility = (v: string) => {
+  const setVisibility = (v: 'default' | 'everyone' | 'organization' | 'nobody') => {
     const version = me.data?.user.version;
     if (version === undefined) return;
     update.mutate({ version: Number(version), patch: { ui_prefs: { connect: v === 'default' ? {} : { presence_visibility: v } } } }, {
@@ -87,7 +87,7 @@ export function PresenceMenu() {
         {clearAfter === 'custom' && <input type="datetime-local" className="input flex-1 text-xs" data-testid="pres-clear-custom" value={custom} onChange={(e) => setCustom(e.target.value)} aria-label={t('pres.clear_custom')} />}
       </div>
       <label className="mt-2 flex items-center gap-1 text-xs text-mute">{t('pres.visibility')}
-        <select className="input flex-1 text-xs" data-testid="pres-visibility" value={curVis} onChange={(e) => setVisibility(e.target.value)}>
+        <select className="input flex-1 text-xs" data-testid="pres-visibility" value={curVis} onChange={(e) => setVisibility(e.target.value as 'default' | 'everyone' | 'organization' | 'nobody')}>
           <option value="default">{t('pres.vis_default')}</option>
           <option value="everyone">{t('pres.vis_everyone')}</option>
           <option value="organization">{t('pres.vis_organization')}</option>
