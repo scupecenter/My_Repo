@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { DataQualityService, DataQualitySettingsDto } from './data-quality.service';
+import { DataQualityService, DataQualitySettingsDto, DataQualityTrendsDto } from './data-quality.service';
 
-/** Contract 0.15.538 (migration 0476): the read-only Data quality report and its settings. */
+/** Contract 0.15.538 (migration 0476): the read-only Data quality report and its settings. C5-8 (migration 10521) adds the trends settings, the trend series and CSV, the threshold alerts and the snapshot prune. */
 @Controller()
 export class DataQualityController {
   constructor(private readonly svc: DataQualityService) {}
@@ -24,8 +24,45 @@ export class DataQualityController {
     return r;
   }
 
+  @Get('settings/data-quality/trends')
+  async trendsSettings(@Res({ passthrough: true }) res: Response): Promise<DataQualityTrendsDto> {
+    const r = await this.svc.getTrendsSettings();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/data-quality/trends')
+  async setTrendsSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<DataQualityTrendsDto> {
+    const r = await this.svc.setTrendsSettings(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('reports/data-quality')
   report(@Query() q: Record<string, unknown>) {
     return this.svc.report(q);
+  }
+
+  @Get('reports/data-quality/trend')
+  trend(@Query() q: Record<string, unknown>) {
+    return this.svc.trend(q);
+  }
+
+  @Get('reports/data-quality/trend.csv')
+  async trendCsv(@Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<string> {
+    const csv = await this.svc.trendCsv(q);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="data-quality-trend.csv"');
+    return csv;
+  }
+
+  @Get('reports/data-quality/alerts')
+  alerts(@Query() q: Record<string, unknown>) {
+    return this.svc.alerts(q);
+  }
+
+  @Post('reports/data-quality/snapshots/prune')
+  prune(@Auth() auth: AuthContext) {
+    return this.svc.prune(auth);
   }
 }

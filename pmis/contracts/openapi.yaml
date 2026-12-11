@@ -160,6 +160,7 @@ info:
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
+    - C5-8 (2026-12-12): the Data quality board gains a freshness check, threshold alerts and daily trend snapshots (general + PMO; migration 10521, mirror `db/sql/10521_data_quality_trends.sql`): `register_stale` (current register records not updated for X days, X per register, default 30; rows link to their register record), `GET`/`PUT /settings/data-quality/trends` (setting `data_quality.trends`, audited `data_quality_trends_update`), `GET /reports/data-quality/trend` and `GET /reports/data-quality/trend.csv` (the daily series with the day-over-day delta), `GET /reports/data-quality/alerts` (warning at 80% of the threshold, critical at the breach, one alert per check per day, notified through the unified notifications when on, muted inside a maintenance window) and `POST /reports/data-quality/snapshots/prune` (weekly rollup after 90 days, retention 365 days). After each board run the service writes one idempotent snapshot row per check per day and evaluates the thresholds, only when the caller sees all regions. Additive: one setting, two tables, six doors.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
     - 0.15.407 (2026-11-27): the Daily Plan template, hardening layer 3b (migration 0564, mirror `db/sql/563_daily_plan_template.sql`). Additive. (1) `Template.template_kind` lists `daily_plan`: `TPL-DAILY-PLAN`, downloaded with `GET /templates/TPL-DAILY-PLAN/download` (blank, or with `date` and `region_id` filled with the plan as the caller sees it). (2) `POST /daily-plans/import` (`importDailyPlan`): the template only, applied at once and all or nothing through the doors of the screen (`dp_add_site`, `dp_save_row`, `dp_remove_site`), so rights, region, lock and audit apply per row; one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`); other files are 422 `template_rejected`. The editable parts are the manual values, Reason, Remark, sites added or removed by hand; Site name and Region are ignored. The Permits sub-streams and Procurement-HLC are covered by the existing templates (round-trip tests added).
     - 0.15.330 (2026-11-27): links and relations fixes, part 1 (D58; migration 0407, mirror `db/sql/406_links_fixes.sql`). Additive. `advance_id` of an expense or settlement is checked while the row is in entry (an approved advance of the same site; `unknown_advance`); invoices check `procurement_record_id` (`order_not_found`, `order_other_site`) and gain the optional field `supplier_party_id` (a company of the Contractors list; `unknown_company`; fills `supplier` when it is empty). New `GET /registers/financial_advances/advance-options`, `GET /registers/invoices/order-options` and `GET /registers/invoices/supplier-options` (read only, each needs its own module view). The related-records reader also lists the HLC record <-> Procurement record link. No grant, role or permission change.
@@ -14409,6 +14410,49 @@ paths:
       description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_update` with before and after.
       x-step-up: true
       x-db-path: admin_set_data_quality
+  /settings/data-quality/trends:
+    get:
+      tags: [settings]
+      operationId: getDataQualityTrendsSettings
+      summary: The Data quality trends settings (C5-8)
+      description: Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: data_quality_trends_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDataQualityTrendsSettings
+      summary: Set the Data quality trends settings (reason, step-up, If-Match, audited) (C5-8)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_trends_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_data_quality_trends
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {$ref: '#/components/parameters/IfMatch'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataQualityTrendsSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -14437,7 +14481,7 @@ paths:
       summary: The read-only Data quality report (0.15.538)
       description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
       parameters:
-      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos]}}
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
       - {name: region_id, in: query, schema: {type: integer}}
       responses:
         '200':
@@ -14448,6 +14492,82 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/trend:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrend
+      summary: The daily trend series of one data quality check (C5-8)
+      description: Needs the `sites` view. Returns the daily snapshots of one check (oldest first) with the day-over-day delta of the last two days. At most 400 days.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The series.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendSeries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/trend.csv:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrendCsv
+      summary: The daily trend series of one data quality check as CSV (C5-8)
+      description: Needs the `sites` view. The same series as `GET /reports/data-quality/trend`, as `check,date,count` rows.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The CSV.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/alerts:
+    get:
+      tags: [reports]
+      operationId: getDataQualityAlerts
+      summary: The threshold alerts of the Data quality board (C5-8)
+      description: A settings viewer only. The newest alerts first, with a count per severity.
+      parameters:
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The alerts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/snapshots/prune:
+    post:
+      tags: [reports]
+      operationId: pruneDataQualitySnapshots
+      summary: Roll old Data quality snapshots up weekly and delete what is past the retention (C5-8)
+      description: A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Snapshots older than 90 days keep one row per check, scope and register per ISO week (the latest day); anything older than the retention is deleted.
+      x-step-up: true
+      x-db-path: data_quality_snapshot_prune
+      responses:
+        '200':
+          description: What the prune removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityPruneResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /media/items:
     get:
       tags: [media]
@@ -38745,10 +38865,88 @@ components:
             type: object
             required: [check, count, truncated, rows]
             properties:
-              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] }
+              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale] }
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }
+    DataQualityTrendsSettings:
+      type: object
+      description: 'C5-8. Setting `data_quality.trends` (migration 10521).'
+      required: [freshness_enabled, freshness_default_days, freshness_days, thresholds, threshold_warn_pct, summary_frequency, threshold_notify, snapshot_retention_days, pmo_register_keys, maintenance_mute_until, version, can_edit]
+      properties:
+        freshness_enabled: { type: boolean }
+        freshness_default_days: { type: integer, minimum: 1, maximum: 365 }
+        freshness_days: { type: object, additionalProperties: { type: integer, minimum: 1, maximum: 365 } }
+        thresholds: { type: object, additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 1000000 } }
+        threshold_warn_pct: { type: integer, minimum: 1, maximum: 99 }
+        summary_frequency: { type: string, enum: [daily, weekly] }
+        threshold_notify: { type: boolean }
+        snapshot_retention_days: { type: integer, minimum: 30, maximum: 1825 }
+        pmo_register_keys: { type: array, items: { type: string } }
+        maintenance_mute_until: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    DataQualityTrendsSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [freshness_enabled, freshness_default_days, freshness_days, thresholds, threshold_warn_pct, summary_frequency, threshold_notify, snapshot_retention_days, pmo_register_keys, maintenance_mute_until]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            freshness_enabled: { type: boolean }
+            freshness_default_days: { type: integer }
+            freshness_days: { type: object, additionalProperties: { type: integer } }
+            thresholds: { type: object, additionalProperties: { type: number } }
+            threshold_warn_pct: { type: integer }
+            summary_frequency: { type: string, enum: [daily, weekly] }
+            threshold_notify: { type: boolean }
+            snapshot_retention_days: { type: integer }
+            pmo_register_keys: { type: array, items: { type: string } }
+            maintenance_mute_until: { type: [string, 'null'] }
+    DataQualityTrendPoint:
+      type: object
+      required: [date, count]
+      properties:
+        date: { type: string, format: date }
+        count: { type: integer }
+    DataQualityTrendSeries:
+      type: object
+      required: [check, scope, register_key, points, delta]
+      properties:
+        check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale] }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+        points: { type: array, items: { $ref: '#/components/schemas/DataQualityTrendPoint' } }
+        delta: { type: [integer, 'null'], description: 'The last day minus the day before, or null with fewer than two days.' }
+    DataQualityAlertItem:
+      type: object
+      required: [id, check_key, counted_at, count, threshold, severity, notified, muted, scope, register_key]
+      properties:
+        id: { type: string, format: uuid }
+        check_key: { type: string }
+        counted_at: { type: string, format: date-time }
+        count: { type: integer }
+        threshold: { type: number }
+        severity: { type: string, enum: [warning, critical] }
+        notified: { type: boolean }
+        muted: { type: boolean }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+    DataQualityAlerts:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DataQualityAlertItem' } }
+        counts: { type: object, additionalProperties: { type: integer } }
+    DataQualityPruneResult:
+      type: object
+      required: [deleted, rolled_up]
+      properties:
+        deleted: { type: integer }
+        rolled_up: { type: integer }
     MediaSettings:
       type: object
       description: '0.15.292. Setting `media.gallery` (migration 0396).'

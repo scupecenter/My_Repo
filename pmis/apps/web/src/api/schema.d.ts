@@ -9100,6 +9100,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/data-quality/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Data quality trends settings (C5-8)
+         * @description Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getDataQualityTrendsSettings"];
+        /**
+         * Set the Data quality trends settings (reason, step-up, If-Match, audited) (C5-8)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_trends_update` with before and after.
+         */
+        put: operations["setDataQualityTrendsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/data-quality": {
         parameters: {
             query?: never;
@@ -9114,6 +9138,82 @@ export interface paths {
         get: operations["getDataQualityReport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The daily trend series of one data quality check (C5-8)
+         * @description Needs the `sites` view. Returns the daily snapshots of one check (oldest first) with the day-over-day delta of the last two days. At most 400 days.
+         */
+        get: operations["getDataQualityTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/trend.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The daily trend series of one data quality check as CSV (C5-8)
+         * @description Needs the `sites` view. The same series as `GET /reports/data-quality/trend`, as `check,date,count` rows.
+         */
+        get: operations["getDataQualityTrendCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The threshold alerts of the Data quality board (C5-8)
+         * @description A settings viewer only. The newest alerts first, with a count per severity.
+         */
+        get: operations["getDataQualityAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/snapshots/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        post: operations["pruneDataQualitySnapshots"];
+        get?: never;
+        put?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28583,13 +28683,91 @@ export interface components {
             max_rows: number;
             checks: {
                 /** @enum {string} */
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
                 count: number;
                 truncated: boolean;
                 rows: {
                     [key: string]: unknown;
                 }[];
             }[];
+        };
+        DataQualityTrendsSettings: {
+            freshness_enabled: boolean;
+            freshness_default_days: number;
+            freshness_days: {
+                [key: string]: number;
+            };
+            thresholds: {
+                [key: string]: number;
+            };
+            threshold_warn_pct: number;
+            summary_frequency: "daily" | "weekly";
+            threshold_notify: boolean;
+            snapshot_retention_days: number;
+            pmo_register_keys: string[];
+            /** Format: date-time */
+            maintenance_mute_until?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        DataQualityTrendsSettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            freshness_enabled: boolean;
+            freshness_default_days: number;
+            freshness_days: {
+                [key: string]: number;
+            };
+            thresholds: {
+                [key: string]: number;
+            };
+            threshold_warn_pct: number;
+            summary_frequency: "daily" | "weekly";
+            threshold_notify: boolean;
+            snapshot_retention_days: number;
+            pmo_register_keys: string[];
+            maintenance_mute_until?: string | null;
+        };
+        DataQualityTrendPoint: {
+            /** Format: date */
+            date: string;
+            count: number;
+        };
+        DataQualityTrendSeries: {
+            /** @enum {string} */
+            check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+            scope: "general" | "pmo";
+            register_key: string;
+            points: components["schemas"]["DataQualityTrendPoint"][];
+            /** @description The last day minus the day before, or null with fewer than two days. */
+            delta?: number | null;
+        };
+        DataQualityAlertItem: {
+            /** Format: uuid */
+            id: string;
+            check_key: string;
+            /** Format: date-time */
+            counted_at: string;
+            count: number;
+            threshold: number;
+            severity: "warning" | "critical";
+            notified: boolean;
+            muted: boolean;
+            scope: "general" | "pmo";
+            register_key: string;
+        };
+        DataQualityAlerts: {
+            items: components["schemas"]["DataQualityAlertItem"][];
+            counts: {
+                [key: string]: number;
+            };
+        };
+        DataQualityPruneResult: {
+            deleted: number;
+            rolled_up: number;
         };
         /** @description 0.15.292. Setting `media.gallery` (migration 0396). */
         MediaSettings: {
@@ -51745,6 +51923,167 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrendsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDataQualityTrendsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualityTrendsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrend: {
+        parameters: {
+            query: {
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                scope?: "general" | "pmo";
+                register_key?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendSeries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrendCsv: {
+        parameters: {
+            query: {
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                scope?: "general" | "pmo";
+                register_key?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAlerts: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAlerts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pruneDataQualitySnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the prune removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityPruneResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listMediaItems: {
