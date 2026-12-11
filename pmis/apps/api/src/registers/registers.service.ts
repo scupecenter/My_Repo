@@ -63,6 +63,13 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
+/** C3-5 (migration 10420): one paste that runs past the loaded rows creates the missing rows, at most 500 per call. */
+const bulkCreateSchema = z
+  .object({
+    rows: z.array(z.object({ data: z.record(z.string(), z.unknown()), site_id: z.guid().nullable().optional(), record_type: z.string().min(1).max(40).optional() }).strict()).min(1).max(500),
+    bulk_action_id: z.guid().optional(),
+  })
+  .strict();
 const noteSchema = z
   .object({
     note: z.string().max(2000).optional(),
@@ -966,6 +973,49 @@ export class RegistersService {
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /**
+   * C3-5 (migration 10420): create many records in one call, one per pasted row past the loaded rows. The organisation setting
+   * `paste_create` (TableDisplay, off by default) gates it, and `paste_create_max_rows` (default 500) caps the call. Every row goes
+   * through the same create path — the grant, the entry-holder check and the field rules of `reg_save_record` — so a row the caller
+   * may not create is rejected with its reason and the rest still land; the call never half-creates a row. One `bulk_action_id`
+   * (client-generated, or a fresh one) names the whole paste, and one row in `register_bulk_operations` records the operation as a
+   * single auditable unit next to the per-record audit rows `reg_save_record` writes. Undo voids the created records (never deletes).
+   */
+  async bulkCreate(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const body = parse(bulkCreateSchema, rawBody);
+    const settings = await this.pasteCreateSettings();
+    if (!settings.enabled) throw new ProblemException(403, 'action_forbidden', { detail: 'Paste-create is off for this organisation.' });
+    if (body.rows.length > settings.maxRows) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: `At most ${settings.maxRows} rows in one paste.`,
+        errors: [{ path: '/rows', code: 'too_many', message: `At most ${settings.maxRows} rows in one paste.` }],
+      });
+    }
+    const idRows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT gen_random_uuid()::text AS id`);
+    const bulkActionId = body.bulk_action_id ?? idRows[0]?.id;
+    const created: Record<string, unknown>[] = [];
+    const rejected: { index: number; reason: string }[] = [];
+    for (let i = 0; i < body.rows.length; i += 1) {
+      const row = body.rows[i]!;
+      try {
+        created.push(await this.create(auth, key, { data: row.data, ...(row.site_id ? { site_id: row.site_id } : {}), ...(row.record_type ? { record_type: row.record_type } : {}) }));
+      } catch (e) {
+        rejected.push({ index: i, reason: e instanceof ProblemException ? e.code : 'internal_error' });
+      }
+    }
+    await this.db.tx.$executeRaw`INSERT INTO public.register_bulk_operations (bulk_action_id, register_key, kind, actor_id, rows_created, rows_rejected, status)
+      VALUES (${bulkActionId}::uuid, ${key}::text, 'paste_create', ${auth.user.id}::uuid, ${created.length}::int, ${rejected.length}::int, ${rejected.length === 0 ? 'done' : created.length === 0 ? 'failed' : 'partial'}::text)`;
+    return { bulk_action_id: bulkActionId, created, rejected, rows_created: created.length, rows_rejected: rejected.length };
+  }
+
+  /** The paste-create switch and cap from the Display defaults (`table.display`, migration 10420): off and 500 until saved. */
+  private async pasteCreateSettings(): Promise<{ enabled: boolean; maxRows: number }> {
+    const rows = await this.db.tx.$queryRaw<{ j: { defaults?: { paste_create?: unknown; paste_create_max_rows?: unknown } } }[]>(Prisma.sql`SELECT table_display_json() AS j`);
+    const d = rows[0]?.j?.defaults ?? {};
+    const max = typeof d.paste_create_max_rows === 'number' && Number.isInteger(d.paste_create_max_rows) ? Math.min(500, Math.max(1, d.paste_create_max_rows)) : 500;
+    return { enabled: d.paste_create === true, maxRows: max };
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {

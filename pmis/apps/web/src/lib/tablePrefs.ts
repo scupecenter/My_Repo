@@ -10,10 +10,10 @@ export const isDensity = (d: unknown): d is Density => d === 'comfortable' || d 
 /** Decision V6 (0.15.574): the card size of the board views, a personal Display option per screen. */
 export type CardSize = 'sm' | 'md' | 'lg';
 export const CARD_SIZES: readonly CardSize[] = ['sm', 'md', 'lg'];
-export type DisplayOpts = { size: 'sm' | 'md' | 'lg'; align: 'start' | 'center' | 'end'; wrap: boolean; zebra: boolean; /** Item 9: the count and the status distribution bar on the header of every group of a grouped table */ groupbar: boolean; /** Decision V8 (0.15.573): the list-value colours of item 15 (#321) in this screen's cells; on by default */ colors: boolean; /** N-054: range copy, paste and fill-down on the Site Master grid */ rangeedit: boolean; /** V6: card size of the board (compact/comfortable/large), shown in the Layout panel while the board is on */ card: CardSize };
+export type DisplayOpts = { size: 'sm' | 'md' | 'lg'; align: 'start' | 'center' | 'end'; wrap: boolean; zebra: boolean; /** Item 9: the count and the status distribution bar on the header of every group of a grouped table */ groupbar: boolean; /** Decision V8 (0.15.573): the list-value colours of item 15 (#321) in this screen's cells; on by default */ colors: boolean; /** N-054: range copy, paste and fill-down on the Site Master grid */ rangeedit: boolean; /** C3-5 (migration 10420): a paste that runs past the loaded rows creates the missing rows; off by default */ paste_create: boolean; /** C3-5: the most rows one paste may create (1..500) */ paste_create_max_rows: number; /** V6: card size of the board (compact/comfortable/large), shown in the Layout panel while the board is on */ card: CardSize };
 export type Display = DisplayOpts & { density: Density };
 /** The look before W8, used until Settings > Display answers (and when it cannot be read). */
-export const DISPLAY_SEED: Display = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true, colors: true, card: 'md' };
+export const DISPLAY_SEED: Display = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true, paste_create: false, paste_create_max_rows: 500, colors: true, card: 'md' };
 /** Only the known Display keys with a valid value (a stored or saved value from an older build is dropped, never trusted). */
 export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   if (!d || typeof d !== 'object') return undefined;
@@ -24,6 +24,8 @@ export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   if (typeof x.zebra === 'boolean') out.zebra = x.zebra;
   if (typeof x.groupbar === 'boolean') out.groupbar = x.groupbar;
   if (typeof x.rangeedit === 'boolean') out.rangeedit = x.rangeedit;
+  if (typeof x.paste_create === 'boolean') out.paste_create = x.paste_create;
+  if (typeof x.paste_create_max_rows === 'number' && Number.isInteger(x.paste_create_max_rows) && x.paste_create_max_rows >= 1 && x.paste_create_max_rows <= 500) out.paste_create_max_rows = x.paste_create_max_rows;
   if (typeof x.colors === 'boolean') out.colors = x.colors;
   if (x.card === 'sm' || x.card === 'md' || x.card === 'lg') out.card = x.card;
   return Object.keys(out).length ? out : undefined;

@@ -3094,6 +3094,24 @@ model RegisterRecord {
   @@map("register_records")
 }
 
+/// C3-5 (migration 10420): one row per bulk register operation (here: paste-create), the single auditable unit of the
+/// operation. `reg_save_record` writes one audit row per created record and takes no bulk id, so the link between the
+/// records of one paste is this row: `bulk_action_id` (one per paste), the register, the kind, the actor, the counts.
+model RegisterBulkOperation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bulk_action_id String   @unique @db.Uuid
+  register_key   String
+  kind           String
+  actor_id       String?  @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  rows_created   Int      @default(0)
+  rows_rejected  Int      @default(0)
+  status         String   @default("done")
+
+  @@index([register_key, created_at])
+  @@map("register_bulk_operations")
+}
+
 model RegisterStep {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   record_id       String   @db.Uuid

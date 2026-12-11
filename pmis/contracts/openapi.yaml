@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10420 (2026-12-12, C3-5): a paste that runs past the loaded rows creates the missing rows (migration 10420, mirror `db/sql/10420_paste_create_rows.sql`). Additive. New `POST /registers/{register_key}/records/bulk-create` (`bulkCreateRegisterRecords`): at most 500 rows per call (the organisation cap `paste_create_max_rows`, default 500), gated by the organisation switch `paste_create` (TableDisplay, off by default; 403 `action_forbidden` while off). Every row goes through the same create path — the grant, the entry-holder check and the field rules of `reg_save_record` — so a row the caller may not create is rejected with its reason and the rest still land. One `bulk_action_id` names the whole paste and one row in `register_bulk_operations` records the operation as a single auditable unit. The web grid shows a preview before anything is written (cells to update, rows to create, refused rows with reasons) and the undo of a paste restores the updated cells and voids the created records, never deleting them. `TableDisplay` gains the optional `paste_create` (default false) and `paste_create_max_rows` (1..500, default 500); Settings > Screens > Tables. No permission change beyond the existing register create right.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -20628,6 +20629,36 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/bulk-create:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    post:
+      tags: [registers]
+      operationId: bulkCreateRegisterRecords
+      summary: Create many records in one paste (C3-5)
+      description: |
+        0.15.10420 (migration 10420, C3-5). One paste that runs past the loaded rows creates the missing rows: at most 500 rows per call
+        (the organisation cap `paste_create_max_rows`, default 500), gated by the organisation switch `paste_create` (TableDisplay, off by
+        default; 403 `action_forbidden` while off). Every row goes through the same create path — the grant, the entry-holder check and the
+        field rules of `reg_save_record` — so a row the caller may not create is rejected with its reason (`rejected[]`) and the rest still
+        land; the call never half-creates a row. One `bulk_action_id` names the whole paste and one row in `register_bulk_operations`
+        records the operation as a single auditable unit next to the per-record audit rows. Undo voids the created records (never deletes).
+      x-db-path: reg_save_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BulkCreateRegisterRecordsInput'}
+      responses:
+        '201':
+          description: Created (and rejected, per row).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkCreateRegisterRecordsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -36026,6 +36057,8 @@ components:
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
         select_all_max: { type: integer, minimum: 100, maximum: 5000, description: '0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000).' }
         rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+        paste_create: { type: boolean, description: '0.15.10420 (10420, C3-5). A paste that runs past the loaded rows creates the missing rows. Optional in a PUT (an older client keeps working); the GET always returns it (default false).' }
+        paste_create_max_rows: { type: integer, minimum: 1, maximum: 500, description: '0.15.10420 (10420, C3-5). The most rows one paste may create. Optional in a PUT; the GET always returns it (default 500).' }
     TableDisplaySetting:
       type: object
       required: [defaults, version]
@@ -41507,6 +41540,28 @@ components:
         data: { type: object, additionalProperties: true }
         custom: { $ref: '#/components/schemas/CustomValues' }
         external_party_id: { type: [string, 'null'], format: uuid }
+    BulkCreateRegisterRowInput:
+      type: object
+      required: [data]
+      properties:
+        site_id: { type: [string, 'null'], format: uuid, description: 'The site of the new row; taken from the row the paste started on when absent.' }
+        record_type: { type: string }
+        data: { type: object, additionalProperties: true }
+    BulkCreateRegisterRecordsInput:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/BulkCreateRegisterRowInput' } }
+        bulk_action_id: { type: string, format: uuid, description: 'One id for the whole paste; a fresh one is made when absent. One row in register_bulk_operations records the operation.' }
+    BulkCreateRegisterRecordsResult:
+      type: object
+      required: [bulk_action_id, created, rejected, rows_created, rows_rejected]
+      properties:
+        bulk_action_id: { type: string, format: uuid }
+        created: { type: array, items: { $ref: '#/components/schemas/RegisterRecord' } }
+        rejected: { type: array, items: { type: object, required: [index, reason], properties: { index: { type: integer }, reason: { type: string } } } }
+        rows_created: { type: integer }
+        rows_rejected: { type: integer }
     # ---------------------------------------------------------- Document Library
     PhotoRules:
       type: object
