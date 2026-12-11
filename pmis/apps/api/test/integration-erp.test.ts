@@ -1,6 +1,6 @@
-import type { Client as PgClient } from 'pg';
+import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, delegate, makeAdmin, makeUser, superDb } from './helpers';
+import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
  * ERP linkage, the Integration backend (migrations 9569-9580). Every door runs in a rolled-back transaction: the global settings,
