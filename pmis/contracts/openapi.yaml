@@ -1,10 +1,22 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9932
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9928 (2026-12-10): one conflict enum (migration 9780, mirror `db/sql/9780_integration_field_ownership.sql`). The link's `conflict_policy` accepts `erp_wins` beside `queue`, `system_wins` and `newest_wins` (spec 8a43fbd5). The resolve door takes the resolution the screens send (`erp_wins` for the UI's pick `incoming`, `system_wins` for `current`; `newest_wins` and `manual` unchanged).
+    - 0.15.9927 (2026-12-10): per-destination masking (setting ERP-SET-Persourc-012 `destination.mask`, migration 9780). `integration_subscriptions.masked_fields` (jsonb dot-paths, default []) rides `PUT /settings/integration/subscriptions/{id}` and the subscriptions answer; the outbound build blanks them (PR-B part 2).
+    - 0.15.9926 (2026-12-10): `GET` and `PUT /integration/links/{id}/policies` (migration 9780): the per-link operating policies (schedule, dlq, idempotency_required, provenance_enabled, conflict_policy, mask_list). `admin.integrations` view/edit; the PUT is whole-set with reason and If-Match on the link's row_version, audited `integration_link_policies_saved`.
+    - 0.15.9925 (2026-12-10): `POST /integration/links/{id}/silence` (migration 9780): health alerts for the link stay quiet until a future timestamp (`silenced_until`, `admin.integrations` edit, reason, audited `integration_link_silenced`).
+    - 0.15.9924 (2026-12-10): `POST /integration/links/{id}/pause` (migration 9780): scheduled runs of the link stop (enabled false) until the link is saved enabled again (`admin.integrations` edit, reason, audited `integration_link_paused`).
+    - 0.15.9922 (2026-12-10): `POST /integration/deliveries/{id}/discard` (migration 9780): a dead delivery is closed without another attempt (new status `discarded`; `admin.integrations` edit, reason, audited `integration_delivery_discarded`). Sibling of requeue; the dead-letter list is unchanged.
+    - 0.15.9921 (2026-12-10): `PUT /integration/ownership` and the `integration_field_ownership` table (settings ERP-SET-Perregis-005/006, migration 9780; KEEP in the data reset): which side owns a field of a register (`owner` `this_system`|`erp`|`shared`, default `this_system`) and `owner_warn_on_edit` (default true). Upsert per register+field; System Admin or admin.integrations edit, reason, audited `integration_ownership_saved`. The record editor and ingest enforce it (PR-B part 2).
+    - 0.15.9920 (2026-12-10): `GET /integration/ownership` (migration 9780): the ownership rows, optionally filtered by register (`admin.integrations` view).
+    - 0.15.9919 (2026-12-10): `GET /integration/graph` (G8, migration 9780): the register-link catalogue's ERP columns as nodes (registers, ERP entities) and edges (relation, direction, integrity_mode) (`admin.integrations` view).
+    - 0.15.9918 (2026-12-10): `GET /integration/reconciliation` (migration 9780): the rows reconciliation runs queued (conflicts with source `reconciliation`), keyset-paged with `cursor` (`admin.integrations` view).
+    - 0.15.9917 (2026-12-10): `GET /settings/integration/identities` (migration 9780): the identities of a link (or all), metadata only - the token hash never leaves the database (`admin.integrations` view).
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9580 (2026-12-09): the Integration backend (migrations 9569-9580, mirrors `db/sql/9569_integration_links.sql` to `db/sql/9580_integration_link_catalogue.sql`; spec `docs/spec/erp-linkage.md`). Additive, off by default. New permission key `admin.integrations` (view/edit; System Admin or delegate) drives every door. New tables, all row-locked with no policy (definer doors only), all classified in the data reset: `integration_links` and `integration_identities` (KEEP), `integration_value_maps`, `integration_conflicts`, `integration_runs` (KEEP), `integration_record_refs`, `integration_field_provenance` (MIXED with the record), `integration_outbox` (DELETE with imports, written by the register-records trigger only while `integrations.global` `outbox.enabled` is on), `integration_deliveries` (KEEP log), `integration_edi_templates`, `integration_subscriptions` (KEEP), `integration_attachments` (MIXED). New paths: under `/settings/integration` the global settings, links, identities, value maps, subscriptions, EDI templates and the inbound-source link (writes with reason; versioned saves with If-Match); under `/integration` the operations reads and actions (links, runs, run-now, journal, dead letter with requeue, conflicts with resolve, health with the credential-expiry radar, record refs, provenance, attachments, reconciliation with an ERP snapshot, rollback preview and rollback). Token-facing (scope `integrations:read`, GET-only): `GET /integration/feeds/delta` and `GET /integration/feeds/tombstones` (cursor feeds of the outbox) behind the feed gate of the BI-feed shape - the `feeds.enabled` switch of `integrations.global` on and the caller a named feed owner, one audit row per read; the outbox claim/done/purge doors run only as their signed jobs. The register-links catalogue (`GET`/`PUT /settings/register-links`) answers and accepts the optional ERP columns (`link_type`, `erp_entity`, `erp_relation`, `direction`, `integrity_mode`, `resolve_external`); a 0713 body stays valid. Outbound deliveries carry the delivery id in the payload envelope (the receiver's idempotency key), the link's contract pin, the masked data and the value maps in the outbound direction; retries follow the link's retry policy and the dead-letter auto-requeue the link's dlq policy. An automatic conflict policy never writes a record: it only suggests the pick, and a resolve applies through the record's own doors (a refusal is returned, never bypassed). Rollback is a compensating flow (pending deliveries blocked, queued runs failed, run marked rolled_back), never a silent reversal of applied record changes.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -70,6 +82,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.9932 (2026-12-10): ERP-FM-38 partial, the confirmed outbound delivery age on the integration health reads (migration 9788, mirror `db/sql/9788_integration_health_lag.sql`). Additive, optional. `IntegrationLinkHealth.outbound_lag_seconds`: whole seconds since the link's last confirmed outbound delivery (`sent_at`, set by the signed integration_send job on a recorded successful HTTP handoff to the ERP endpoint), computed at read time, null when the link has never delivered. A live authorized read carries the key on both `GET /integration/links/{id}/health` and `GET /integration/health`; the signed integration_health job's refresh omits it, so the persisted `integration_links.health` snapshot and both Links GET responses keep their exact 9575 shape. An instance without this change omits the key entirely: older clients must tolerate absence and newer clients must treat missing as 'not computed'. Inbound is not covered (no applied-level per-link inbound event today), so ERP-FM-38 stays partial. The overview and the JSON-bodied single-link 200 gain typed responses via the new schemas IntegrationLinkHealthRun, IntegrationLinkHealth, IntegrationHealthOverview, IntegrationCredentialsExpiring, IntegrationExpiringIdentity and IntegrationExpiringInboundKey. An unknown well-formed link UUID still returns HTTP 200 with an empty body and no Content-Type, not JSON null or 404. No route, permission, table or grant change.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -29196,6 +29209,589 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integration/global:
+    get:
+      tags: [settings]
+      operationId: getIntegrationGlobal
+      summary: The Integration global settings (0.15.9569)
+      description: 0.15.9569. `admin.integrations` view. The ETag is the settings version.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putIntegrationGlobal
+      summary: Save the Integration global settings
+      description: 0.15.9569. `admin.integrations` edit, reason, If-Match. Ranges validated in the database.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
+  /settings/integration/links:
+    get:
+      tags: [settings]
+      operationId: listIntegrationLinks
+      summary: Every Integration link (0.15.9569)
+      description: 0.15.9569. `admin.integrations` view.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createIntegrationLink
+      summary: Add a link (off, mode test)
+      description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_link_saved`.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integration/links/{id}:
+    put:
+      tags: [settings]
+      operationId: updateIntegrationLink
+      summary: Save a link (If-Match is the row_version)
+      description: 0.15.9569. `admin.integrations` edit, reason, If-Match, audited `integration_link_saved`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
+  /settings/integration/links/{id}/archive:
+    post:
+      tags: [settings]
+      operationId: archiveIntegrationLink
+      summary: Archive or restore a link
+      description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_link_archived`. Archiving stops every schedule and fanout of the link.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integration/identities:
+    get:
+      tags: [settings]
+      operationId: listIntegrationIdentities
+      summary: The machine identities, metadata only (0.15.9917)
+      description: 0.15.9917. `admin.integrations` view. Filter by link. The token hash never leaves the database.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createIntegrationIdentity
+      summary: Add a machine identity (the token is shown once)
+      description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_identity_saved`. The answer carries the token this once; the database keeps the hash only.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integration/identities/{id}/revoke:
+    post:
+      tags: [settings]
+      operationId: revokeIntegrationIdentity
+      summary: Revoke an identity
+      description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_identity_revoked`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integration/links/{id}/value-maps:
+    put:
+      tags: [settings]
+      operationId: putIntegrationValueMaps
+      summary: Replace the value maps of a link (whole set)
+      description: 0.15.9570. `admin.integrations` edit, reason, If-Match on the link row_version, audited `integration_value_maps_saved`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
+  /settings/integration/subscriptions:
+    get:
+      tags: [settings]
+      operationId: listIntegrationSubscriptions
+      summary: The subscriptions (outbound targets) of a link
+      description: 0.15.9579. `admin.integrations` view. A secret is never returned, only has_secret.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createIntegrationSubscription
+      summary: Add a subscription
+      description: 0.15.9579. `admin.integrations` edit, reason, audited `integration_subscription_saved`. The target is https; events must be known kinds.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integration/subscriptions/{id}:
+    put:
+      tags: [settings]
+      operationId: updateIntegrationSubscription
+      summary: Save a subscription (If-Match is the row_version)
+      description: 0.15.9579. `admin.integrations` edit, reason, If-Match. A new secret replaces the old; leaving it out keeps it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
+  /settings/integration/subscriptions/{id}/archive:
+    post:
+      tags: [settings]
+      operationId: archiveIntegrationSubscription
+      summary: Archive or restore a subscription
+      description: 0.15.9579. `admin.integrations` edit, reason, audited `integration_subscription_archived`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integration/templates:
+    get:
+      tags: [settings]
+      operationId: listIntegrationEdiTemplates
+      summary: The EDI templates (0.15.9578)
+      description: 0.15.9578. `admin.integrations` view. Includes the seeded generic_rest_json.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createIntegrationEdiTemplate
+      summary: Add an EDI template (data, not code)
+      description: 0.15.9578. `admin.integrations` edit, reason, audited `integration_edi_template_saved`.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integration/templates/{id}:
+    put:
+      tags: [settings]
+      operationId: updateIntegrationEdiTemplate
+      summary: Save an EDI template (If-Match is the row_version)
+      description: 0.15.9578. `admin.integrations` edit, reason, If-Match.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
+  /settings/integration/templates/{id}/archive:
+    post:
+      tags: [settings]
+      operationId: archiveIntegrationEdiTemplate
+      summary: Archive or restore an EDI template
+      description: 0.15.9578. `admin.integrations` edit, reason. Archiving is refused while a live link names the template.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Template in use.}
+  /settings/integration/inbound-sources/{id}/link:
+    put:
+      tags: [settings]
+      operationId: putInboundSourceLink
+      summary: Bind an inbound source to a link (match mode, match key, ops)
+      description: 0.15.9573. `admin.integrations` edit, reason, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/links:
+    get:
+      tags: [integration]
+      operationId: listIntegrationLinksOps
+      summary: The links (operations view)
+      description: 0.15.9569. `admin.integrations` view. The same list as the settings tab.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/runs:
+    get:
+      tags: [integration]
+      operationId: listIntegrationRuns
+      summary: The runs of a link (0.15.9570)
+      description: 0.15.9570. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/links/{id}/run-now:
+    post:
+      tags: [integration]
+      operationId: integrationRunNow
+      summary: Queue a run now
+      description: 0.15.9570. `admin.integrations` edit, reason, audited. Kinds pull, push, reconciliation, health.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/journal:
+    get:
+      tags: [integration]
+      operationId: integrationJournal
+      summary: One feed of runs, deliveries and conflicts (0.15.9579)
+      description: 0.15.9579. `admin.integrations` view. Newest first, capped.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/dead-letter:
+    get:
+      tags: [integration]
+      operationId: integrationDeadLetter
+      summary: The dead deliveries (0.15.9574)
+      description: 0.15.9574. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/deliveries/{id}/requeue:
+    post:
+      tags: [integration]
+      operationId: integrationRequeue
+      summary: Requeue a dead delivery
+      description: 0.15.9574. `admin.integrations` edit, reason, audited `integration_delivery_requeued`. Counts against the link's dlq cap.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Not dead.}
+  /integration/deliveries/{id}/discard:
+    post:
+      tags: [integration]
+      operationId: integrationDiscard
+      summary: Discard a dead delivery (0.15.9922)
+      description: 0.15.9922. `admin.integrations` edit, reason, audited `integration_delivery_discarded`. The row is closed (status `discarded`) without another attempt.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Not dead.}
+  /integration/links/{id}/pause:
+    post:
+      tags: [integration]
+      operationId: integrationPauseLink
+      summary: Pause a link (0.15.9924)
+      description: 0.15.9924. `admin.integrations` edit, reason, audited `integration_link_paused`. Scheduled runs stop (enabled false) until the link is saved enabled again.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Archived.}
+  /integration/links/{id}/silence:
+    post:
+      tags: [integration]
+      operationId: integrationSilenceLink
+      summary: Silence a link's health alerts (0.15.9925)
+      description: 0.15.9925. `admin.integrations` edit, reason, audited `integration_link_silenced`. The `until` timestamp must be in the future.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {description: Until missing or not in the future.}
+  /integration/links/{id}/policies:
+    get:
+      tags: [integration]
+      operationId: integrationLinkPolicies
+      summary: The operating policies of a link (0.15.9926)
+      description: 0.15.9926. `admin.integrations` view. The ETag is the link's row_version.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [integration]
+      operationId: integrationSaveLinkPolicies
+      summary: Save the operating policies of a link (0.15.9926)
+      description: 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy; omitted keys stay.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+  /integration/reconciliation:
+    get:
+      tags: [integration]
+      operationId: listIntegrationReconciliation
+      summary: The reconciliation rows of a link (0.15.9918)
+      description: 0.15.9918. `admin.integrations` view. Keyset-paged; pass `cursor` = the `next_cursor` of the previous page.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/graph:
+    get:
+      tags: [integration]
+      operationId: integrationGraph
+      summary: The register/ERP relation graph (0.15.9919, G8)
+      description: 0.15.9919. `admin.integrations` view. Nodes are registers and ERP entities; edges are the catalogue's enabled links with relation, direction and integrity_mode.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/ownership:
+    get:
+      tags: [integration]
+      operationId: listIntegrationOwnership
+      summary: The field ownership rows (0.15.9920)
+      description: 0.15.9920. `admin.integrations` view. Filter by register.
+      parameters:
+        - { name: register, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [integration]
+      operationId: saveIntegrationOwnership
+      summary: Set the owner of a register field (0.15.9921)
+      description: 0.15.9921. System Admin or `admin.integrations` edit, reason, audited `integration_ownership_saved`. Upsert per register+field; `owner` `this_system`|`erp`|`shared`, `owner_warn_on_edit` default true.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {description: Invalid owner.}
+  /integration/conflicts:
+    get:
+      tags: [integration]
+      operationId: listIntegrationConflicts
+      summary: The conflicts of a link (0.15.9570)
+      description: 0.15.9570. `admin.integrations` view. Filter by state open or resolved.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [open, resolved] } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/conflicts/{id}/resolve:
+    post:
+      tags: [integration]
+      operationId: resolveIntegrationConflict
+      summary: Resolve a conflict; erp_wins and newest_wins apply through the record's own doors
+      description: 0.15.9573. `admin.integrations` edit, reason, audited `integration_conflict_resolved`. The answer reports applied and, when the record refused, apply_error - the pick is recorded either way.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Already resolved.}
+  /integration/health:
+    get:
+      tags: [integration]
+      operationId: integrationHealth
+      summary: The health of every live link, with the credential-expiry radar (0.15.9575)
+      description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window. 0.15.9932 adds the optional `outbound_lag_seconds` per link on live authorized reads.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationHealthOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/links/{id}/health:
+    get:
+      tags: [integration]
+      operationId: integrationLinkHealth
+      summary: The health of one link
+      description: 0.15.9575. `admin.integrations` view. 0.15.9932 adds the optional `outbound_lag_seconds` on live authorized reads.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Existing link returns the JSON health object. An unknown well-formed link UUID returns an empty body with no Content-Type. This is not a JSON null response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationLinkHealth'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/runs/{id}/rollback-preview:
+    get:
+      tags: [integration]
+      operationId: integrationRollbackPreview
+      summary: What a rollback of this run would cancel (0.15.9577)
+      description: 0.15.9577. `admin.integrations` view. Pending deliveries and queued runs of the run's batch.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/runs/{id}/rollback:
+    post:
+      tags: [integration]
+      operationId: integrationRollback
+      summary: Roll back a run (compensating, never time travel)
+      description: 0.15.9577. `admin.integrations` edit, reason, audited `integration_run_rolled_back`. Blocks the pending deliveries of the batch, fails its queued runs, marks the run rolled_back. Applied record changes are never silently reversed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Already rolled back.}
+  /integration/record-refs:
+    get:
+      tags: [integration]
+      operationId: integrationRecordRefs
+      summary: The external keys of the records under a link (0.15.9571)
+      description: 0.15.9571. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: register, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/records/{id}/provenance:
+    get:
+      tags: [integration]
+      operationId: integrationProvenance
+      summary: Which source wrote which field of the record (0.15.9571)
+      description: 0.15.9571. `admin.integrations` view at the door; the record badge reads it through the API after the API's own register-rights check.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/attachments:
+    get:
+      tags: [integration]
+      operationId: integrationAttachments
+      summary: The attachment crossing log (0.15.9578)
+      description: 0.15.9578. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: record, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/links/{id}/reconcile:
+    post:
+      tags: [integration]
+      operationId: integrationReconcile
+      summary: Reconcile a register against an ERP snapshot (0.15.9577)
+      description: "0.15.9577. `admin.integrations` edit, reason. Body: register_key, rows (ref, fields). Answers missing_here, missing_there and the conflicts queued per differing value (source reconciliation). Runs as a reconciliation run."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/feeds/delta:
+    get:
+      tags: [integration]
+      operationId: integrationFeedDelta
+      summary: The delta feed (0.15.9575)
+      description: 0.15.9575. Token scope `integrations:read` (GET-only) or a signed-in admin. Rows of the outbox after the cursor, oldest first; the answer carries the next cursor. Query register, cursor, limit.
+      parameters:
+        - { name: register, in: query, required: false, schema: { type: string } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integration/feeds/tombstones:
+    get:
+      tags: [integration]
+      operationId: integrationFeedTombstones
+      summary: The tombstone feed (0.15.9575)
+      description: 0.15.9575. Token scope `integrations:read`. The delete ops of the outbox after the cursor.
+      parameters:
+        - { name: register, in: query, required: false, schema: { type: string } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
 components:
   securitySchemes:
     cookieAuth:
@@ -45437,3 +46033,70 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    # 0.15.9932 (migration 9788): typed health responses. The doors are 9575's integration_link_health_json /
+    # integration_health_json; nullability mirrors the door's jsonb_build_object exactly. outbound_lag_seconds is
+    # additive and optional: present on live authorized reads (null = never delivered), omitted by the signed
+    # integration_health job's refresh and by instances without 9788.
+    IntegrationLinkHealthRun:
+      type: object
+      required: [id, kind, status, started_at, finished_at, counts, error]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [pull, push, reconciliation, health, rollback]}
+        status: {type: string, enum: [queued, running, ok, failed, rolled_back]}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        counts: {description: Existing run counts JSON, passed through unchanged.}
+        error: {type: [string, 'null']}
+    IntegrationLinkHealth:
+      type: object
+      required: [link_id, code, enabled, mode, last_run, last_success_at, queue_depth, dead_count, deliveries_24h, errors_24h, error_rate_24h, health]
+      properties:
+        link_id: {type: string, format: uuid}
+        code: {type: string}
+        enabled: {type: boolean}
+        mode: {type: string, enum: [test, live]}
+        last_run:
+          oneOf: [{$ref: '#/components/schemas/IntegrationLinkHealthRun'}, {type: 'null'}]
+        last_success_at: {type: [string, 'null'], format: date-time}
+        queue_depth: {type: integer, format: int64}
+        dead_count: {type: integer, format: int64}
+        deliveries_24h: {type: integer, format: int64}
+        errors_24h: {type: integer, format: int64}
+        error_rate_24h: {type: number}
+        health: {description: Existing stored health JSON, passed through unchanged.}
+        outbound_lag_seconds: {type: [integer, 'null'], format: int64, minimum: 0}
+    IntegrationExpiringIdentity:
+      type: object
+      required: [id, link_id, label, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        link_id: {type: string, format: uuid}
+        label: {type: string}
+        expires_at: {type: string, format: date-time}
+    IntegrationExpiringInboundKey:
+      type: object
+      required: [key_id, source_id, expires_at]
+      properties:
+        key_id: {type: string}
+        source_id: {type: string, format: uuid}
+        expires_at: {type: string, format: date-time}
+    IntegrationCredentialsExpiring:
+      type: object
+      required: [warn_days, identities, inbound_keys]
+      properties:
+        warn_days: {type: integer}
+        identities:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringIdentity'}
+        inbound_keys:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringInboundKey'}
+    IntegrationHealthOverview:
+      type: object
+      required: [links, expiring]
+      properties:
+        links:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationLinkHealth'}
+        expiring: {$ref: '#/components/schemas/IntegrationCredentialsExpiring'}

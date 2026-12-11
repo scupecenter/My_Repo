@@ -314,7 +314,6 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
-| rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -364,6 +363,19 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| integration_links | KEEP | ERP linkage (9569): the links and their policies are configuration. |
+| integration_identities | KEEP | ERP linkage (9569): machine identities (hashes only, never secrets) are configuration; a reset revokes nothing. |
+| integration_value_maps | KEEP | ERP linkage (9570): value, currency and unit translations are configuration of the link. |
+| integration_conflicts | KEEP | ERP linkage (9570): the conflict ledger (pick, who, when) is audit evidence. |
+| integration_runs | KEEP | ERP linkage (9570): run history (started, finished, counters, error) is audit evidence. |
+| integration_record_refs | MIXED with its record | ERP linkage (9571): the external key of a record goes with the part of that record. |
+| integration_field_provenance | MIXED with its record | ERP linkage (9571): field provenance goes with the part of its record. |
+| integration_outbox | DELETE with imports | ERP linkage (9572): the outbox is operational queue state, emptied with the imports part. |
+| integration_deliveries | KEEP | ERP linkage (9574): delivery history (what went where, when, with which result) is audit evidence. |
+| integration_edi_templates | KEEP | ERP linkage (9578): the data-defined templates are configuration. |
+| integration_attachments | MIXED with its record | ERP linkage (9578): the attachment crossing log goes with the part of its record. |
+| integration_subscriptions | KEEP | ERP linkage (9579): event subscriptions are configuration of the link. |
+| integration_field_ownership | KEEP | ERP linkage (9780): which side owns a field (owner, warn-on-edit) is configuration of the link. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
@@ -397,8 +409,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
-| sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
-| sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
@@ -460,8 +470,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
-| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
-| inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
@@ -492,9 +500,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
-| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
-| github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
-| github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
 ### Logs (KEEP, append-only)
 
@@ -517,7 +522,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
-| inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
 
