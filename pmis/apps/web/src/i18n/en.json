@@ -12639,7 +12639,19 @@
     "system": "the system",
     "reason": "Reason",
     "no_values": "No values were recorded for this change.",
-    "more": "Show older changes"
+    "more": "Show older changes",
+    "actor": "Actor (user id, optional)",
+    "actor_ph": "00000000-0000-4000-8000-000000000001",
+    "from": "From",
+    "to": "To",
+    "section": "Section (first part of the key, optional)",
+    "export_json": "Export JSON",
+    "export_csv": "Export CSV",
+    "print": "Print",
+    "export_downloaded": "The export downloaded.",
+    "export_async": "The export is large, so it runs as a job; it downloads when the job finishes.",
+    "export_too_many": "Too many rows for this export: narrow the dates (a section filter cannot run as a job) or export the period in parts.",
+    "export_failed": "The export failed."
   },
   "roadmap": {
     "title": "Roadmap",

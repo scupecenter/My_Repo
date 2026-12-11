@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
@@ -38,5 +38,36 @@ describe('Settings > Data > Configuration changes', () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data' });
     expect(await screen.findByTestId('settings-section-data-changes')).toBeInTheDocument();
+  });
+
+  /** C2-5: export/print of the settings audit log with the full filters (actor/date/setting/section). */
+  it('offers JSON/CSV export with the full filters and a print button', async () => {
+    let probeUrl = '';
+    server.use(
+      http.get(`${API_BASE}/audit-log`, () => HttpResponse.json({ items: [], page: { next_cursor: null } })),
+      http.get(`${API_BASE}/settings/audit/export`, ({ request }) => {
+        probeUrl = request.url;
+        return HttpResponse.json({ row_count: 0, max_rows: 100000, async_required: false, section_narrowed: false });
+      }),
+    );
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    try {
+      await signIn('pm');
+      page();
+      expect(await screen.findByTestId('cc-empty')).toBeInTheDocument();
+      expect(screen.getByTestId('cc-export-json')).toBeInTheDocument();
+      expect(screen.getByTestId('cc-export-csv')).toBeInTheDocument();
+      expect(screen.getByTestId('cc-actor')).toBeInTheDocument();
+      expect(screen.getByTestId('cc-from')).toBeInTheDocument();
+      expect(screen.getByTestId('cc-to')).toBeInTheDocument();
+      expect(screen.getByTestId('cc-section')).toBeInTheDocument();
+      await userEvent.setup().click(screen.getByTestId('cc-print'));
+      expect(printSpy).toHaveBeenCalled();
+      await userEvent.setup().click(screen.getByTestId('cc-export-json'));
+      await waitFor(() => expect(probeUrl).toContain('/settings/audit/export'));
+      expect(probeUrl).toContain('probe=true');
+    } finally {
+      printSpy.mockRestore();
+    }
   });
 });
