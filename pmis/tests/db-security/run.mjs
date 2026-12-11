@@ -227,7 +227,7 @@ function beginLines(userId, opts = '') {
 // Options of sign-context.mjs may follow the name (migration 0073: "\ctx ADMIN stepup=300" is a System Admin whose step-up is valid for 300 seconds).
 function expandCtx(body, ids, id) {
   return body.replace(/^\\ctx\s+(\w+)((?:\s+[a-z_]+=[\w.:-]+)*)\s*$/gm, (_, name, opts) => {
-    // JOB: a signed context with no person (a job: no actor, no region), e.g. "\\ctx JOB job=ext_verify".
+    // JOB: a signed context with no person (a job: no actor, no region), e.g. "\\ctx JOB job=ext_verify" or "\\ctx JOB job=github_inbound".
     if (name !== 'JOB' && !(name in ids)) throw new Error(`case ${id}: unknown user ${name} in \\ctx`);
     return beginLines(name === 'JOB' ? '-' : ids[name], (opts || '').trim()).join('\n');
   });
