@@ -25550,6 +25550,180 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/drill-down/open:
+    post:
+      tags: [reports]
+      operationId: openDrillDown
+      summary: Open a drill-down from a report (C1-4, migration 10263)
+      description: |
+        The linked records of one record, through the read-only relations view (L8): every linked
+        record is re-checked at open (module view and region), and what the caller may not read
+        never appears. The open is recorded in the activity log (read). Depth is 1 or 2 — a record
+        can never loop back to itself past the second level. The web keeps the breadcrumb
+        (report -> record -> linked record) and a back button per level, and opens the linked
+        record with the original report's filters kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DrillDownOpen'}
+      responses:
+        '200':
+          description: The linked records, grouped.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DrillDownOpenResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/drill-down/summary:
+    get:
+      tags: [reports]
+      operationId: recordSummary
+      summary: A record summary for the tooltip (C1-4, migration 10263)
+      description: |
+        The source record's summary before opening it: name, key fields, state and last update, at
+        most 5 values, with the link state (L3) and the health badge (M5-6, null until it lands).
+        The read grant is re-checked at open; a record without grants answers 404 and the tooltip
+        stays hidden. A report row is kind=register with register_key; any other kind goes through
+        the relations view.
+      parameters:
+      - {name: kind, in: query, required: true, schema: {type: string, enum: [register, site, company, task, snag, document, warehouse_item]}}
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: register_key, in: query, required: false, schema: {type: string}, description: 'Required when kind=register.'}
+      responses:
+        '200':
+          description: The record summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/drill-down/view-state:
+    get:
+      tags: [reports]
+      operationId: reportViewState
+      summary: The caller's view state for a report (C1-4, migration 10263)
+      description: |
+        The caller's own view state for a report: the active cross-filters, the named filter sets
+        and the elements opted out of cross-filtering. Another user's state is never returned.
+      parameters:
+      - {name: report_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The view state, or null when the caller has none on this report.
+          content:
+            application/json:
+              schema: {type: ['object', 'null'], $ref: '#/components/schemas/ReportViewState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [reports]
+      operationId: saveReportViewState
+      summary: Save the caller's view state for a report (C1-4, migration 10263)
+      description: |
+        Saves the caller's own view state for a report (upsert). The filter triples are validated
+        against the report's readable columns. This is the caller's own working state, so no reason
+        is needed and nothing is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportViewStateSave'}
+      responses:
+        '200':
+          description: The saved view state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportViewState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/drill-down/queries:
+    get:
+      tags: [reports]
+      operationId: listDrillQueries
+      summary: The caller's saved drill queries for a report (C1-4, migration 10263)
+      description: The caller's own saved visual queries for a report, newest first. Another user's queries are never listed.
+      parameters:
+      - {name: report_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The saved queries.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/SavedDrillQuery'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [reports]
+      operationId: saveDrillQuery
+      summary: Create or edit the caller's saved drill query (C1-4, migration 10263)
+      description: |
+        Saves a visual drill query for the caller (one name per report per user). The query is
+        validated before anything is written: columns the caller may read (calc: columns are
+        display columns only), filters with known operators, a sort on a selected column, a limit
+        of 1 to 500. Saving a query is the caller's own working state: no reason, no audit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SavedDrillQuerySave'}
+      responses:
+        '200':
+          description: The saved query.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SavedDrillQuery'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/drill-down/queries/{id}/delete:
+    post:
+      tags: [reports]
+      operationId: deleteDrillQuery
+      summary: Delete the caller's saved drill query (C1-4, migration 10263)
+      description: Deletes the caller's own saved drill query (404 when it is not theirs — never revealed as someone else's).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The query was deleted.
+          content:
+            application/json:
+              schema: {type: object, required: [id, deleted], properties: {id: {type: string, format: uuid}, deleted: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/drill-down/query/run:
+    post:
+      tags: [reports]
+      operationId: runDrillQuery
+      summary: Run a visual drill query over the report's own register (C1-4, migration 10263)
+      description: |
+        Runs a visual query (columns, filters, sort, limit — no SQL) over the report's own
+        register: the report's filters arrive as the merged tree the web encoded (compiled against
+        the register's whitelist, exactly as the register list compiles it), and the run goes
+        through the register read path (module view, regions, row security, latest version), so
+        grants are re-checked on every run. The row limit is strict (default 100, at most 500);
+        the run is timed out by the statement timeout and logged in the activity log. Calc:
+        display columns are evaluated after the read, in dependency order. The rows carry the
+        record ids for second-level drill-down.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DrillQueryRun'}
+      responses:
+        '200':
+          description: The query result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DrillQueryResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/state-durations:
     get:
       tags: [insights]
@@ -43583,6 +43757,125 @@ components:
         name: {type: string}
         layouts: {$ref: '#/components/schemas/UserDashboardTemplateLayouts'}
         created_at: {type: string, format: date-time}
+    DrillFilter:
+      type: object
+      required: [field, op]
+      properties:
+        field: {type: string, description: 'A column of the report (never a calc: column).'}
+        op: {type: string, enum: ['=', '!=', '<', '<=', '>', '>=', contains, in, is_empty, is_not_empty]}
+        value: {description: 'One value, a list for `in`, absent for is_empty / is_not_empty.'}
+    DrillQuery:
+      type: object
+      required: [columns]
+      properties:
+        columns: {type: array, minItems: 1, items: {type: string}, description: 'The display columns, in order. Calc: columns are display columns only.'}
+        filters: {type: array, items: {$ref: '#/components/schemas/DrillFilter'}}
+        sort: {type: object, required: [field, dir], properties: {field: {type: string, description: 'A selected column (never a calc: column).'}, dir: {type: string, enum: [asc, desc]}}}
+        limit: {type: integer, minimum: 1, maximum: 500, description: 'Default 100.'}
+    DrillDownOpen:
+      type: object
+      required: [report_id, kind, id, depth]
+      properties:
+        report_id: {type: string, format: uuid}
+        kind: {type: string, enum: [site, company, task, snag, document, warehouse_item]}
+        id: {type: string, format: uuid}
+        depth: {type: integer, minimum: 1, maximum: 2}
+    DrillDownOpenResult:
+      type: object
+      required: [kind, groups, depth]
+      properties:
+        kind: {type: string}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group, register_key, count, truncated, items]
+            properties:
+              group: {type: string}
+              register_key: {type: ['string', 'null']}
+              count: {type: integer}
+              truncated: {type: boolean}
+              items: {type: array, items: {type: object, required: [id, title, state, href], properties: {id: {type: string}, title: {type: string}, state: {type: ['string', 'null']}, href: {type: ['string', 'null']}}}}
+        depth: {type: integer}
+    RecordSummary:
+      type: object
+      required: [kind, id, name, fields, links, health, site_id, task_id, register_key]
+      properties:
+        kind: {type: string}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        state: {type: ['string', 'null']}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        fields: {type: array, maxItems: 2, items: {type: object, required: [key, label, value], properties: {key: {type: string}, label: {type: string}, value: {}}}, description: 'Key fields, at most 2 — with name, state and last update the summary holds at most 5 values.'}
+        links: {type: ['object', 'null'], properties: {total: {type: integer}, groups: {type: array, items: {type: object, required: [group, count], properties: {group: {type: string}, register_key: {type: ['string', 'null']}, count: {type: integer}, truncated: {type: boolean}}}}}, description: 'The link state (L3). Null for a register row (its links are its site and task).'}
+        health: {type: ['object', 'null'], properties: {label: {type: string}, tone: {type: string}}, description: 'The health badge (M5-6). Null until it lands.'}
+        site_id: {type: ['string', 'null'], format: uuid}
+        task_id: {type: ['string', 'null'], format: uuid}
+        register_key: {type: ['string', 'null']}
+    ReportViewState:
+      type: object
+      required: [report_id, cross_filters, saved_filter_sets, cross_filter_off, updated_at]
+      properties:
+        report_id: {type: string, format: uuid}
+        cross_filters: {type: array, items: {$ref: '#/components/schemas/DrillFilter'}, description: 'The active cross-filters.'}
+        saved_filter_sets: {type: array, items: {type: object, required: [name, filters], properties: {name: {type: string}, filters: {type: array, items: {$ref: '#/components/schemas/DrillFilter'}}}}, description: 'Named filter sets, saved per user.'}
+        cross_filter_off: {type: array, items: {type: string}, description: 'The column codes opted out of cross-filtering.'}
+        updated_at: {type: string, format: date-time}
+    ReportViewStateSave:
+      type: object
+      required: [report_id]
+      properties:
+        report_id: {type: string, format: uuid}
+        cross_filters: {type: array, items: {$ref: '#/components/schemas/DrillFilter'}}
+        saved_filter_sets: {type: array, items: {type: object, required: [name, filters], properties: {name: {type: string}, filters: {type: array, items: {$ref: '#/components/schemas/DrillFilter'}}}}}
+        cross_filter_off: {type: array, items: {type: string}}
+    SavedDrillQuery:
+      type: object
+      required: [id, report_id, name, query, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        report_id: {type: string, format: uuid}
+        name: {type: string}
+        query: {$ref: '#/components/schemas/DrillQuery'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    SavedDrillQuerySave:
+      type: object
+      required: [report_id, name, query]
+      properties:
+        id: {type: string, format: uuid, description: 'Omit to create; set to edit.'}
+        report_id: {type: string, format: uuid}
+        name: {type: string, maxLength: 80}
+        query: {$ref: '#/components/schemas/DrillQuery'}
+    DrillQueryRun:
+      type: object
+      required: [report_id, query]
+      properties:
+        report_id: {type: string, format: uuid}
+        query: {$ref: '#/components/schemas/DrillQuery'}
+        filter: {type: string, maxLength: 20000, description: 'The merged filter tree (the report filters + the query filters), encoded by the web — the same value the register list reads.'}
+    DrillQueryResult:
+      type: object
+      required: [report_id, register_key, columns, rows, count, limit, truncated]
+      properties:
+        report_id: {type: string, format: uuid}
+        register_key: {type: string}
+        columns: {type: array, items: {type: string}}
+        rows:
+          type: array
+          items:
+            type: object
+            required: [entity_id, values]
+            properties:
+              entity_id: {type: string, format: uuid}
+              site_id: {type: ['string', 'null'], format: uuid}
+              task_id: {type: ['string', 'null'], format: uuid}
+              register_key: {type: string}
+              updated_at: {type: ['string', 'null'], format: date-time}
+              values: {type: object, description: 'Column code -> value, in the query column order.'}
+        count: {type: integer}
+        limit: {type: integer}
+        truncated: {type: boolean, description: 'True when more rows match than the limit returned.'}
     SavedView:
       type: object
       required: [id, screen_key, name, filters, columns, sort, stripped_columns, owner, owner_left, is_owner, shared, can_edit, can_share, is_active, version, imported, created_at, updated_at]

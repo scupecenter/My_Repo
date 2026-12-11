@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, CalendarClock, Download, Plus, Save } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useStartExport } from '@/api/admin';
 import { useSaveExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
 import { decodeFilter, encodeFilter, useFilterFields, useSavedViewOps, useSavedViews, type FilterTree, type SavedView } from '@/api/views';
@@ -13,6 +13,8 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { DrillDown, drillFilterToCondition, mergeFilterTree } from '@/components/DrillDown';
+import { decodeCrossFilters, encodeCrossFilters, type DrillFilter } from '@/reports/drill-query';
 
 /** Parts that are not registers: they have their own screens and no register filter fields. */
 const NOT_REGISTERS = new Set(['sites', 'tasks', 'milestones', 'project_status']);
@@ -48,6 +50,14 @@ export function ReportBuilderPage() {
   const [name, setName] = useState('');
   const [tree, setTree] = useState<FilterTree>(EMPTY_TREE);
   const [cols, setCols] = useState<string[]>([]);
+  const [params, setParams] = useSearchParams();
+  const [crossFilters, setCrossFilters] = useState<DrillFilter[]>(() => decodeCrossFilters(params.get('cf')) ?? []);
+  const changeCrossFilters = (filters: DrillFilter[]) => {
+    setCrossFilters(filters);
+    const next = new URLSearchParams(params);
+    if (filters.length) next.set('cf', encodeCrossFilters(filters)); else next.delete('cf');
+    setParams(next, { replace: true });
+  };
   const [cad, setCad] = useState<ExportScheduleInput['cadence']>('weekly');
   const [mail, setMail] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -66,7 +76,8 @@ export function ReportBuilderPage() {
   };
   const move = (i: number, d: -1 | 1) => setCols((c) => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return c; [n[i], n[j]] = [n[j]!, n[i]!]; return n; });
   const toggle = (code: string) => setCols((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code]));
-  const view = () => ({ source: source as never, filters: tree.items.length ? { filter: encodeFilter(tree) } : {}, columns: cols as never });
+  const mergedTree = mergeFilterTree(tree, crossFilters.map(drillFilterToCondition).filter((c): c is NonNullable<typeof c> => c !== null));
+  const view = () => ({ source: source as never, filters: mergedTree ? { filter: encodeFilter(mergedTree) } : {}, columns: cols as never });
   const body = () => ({ name: name.trim(), filters: { advanced: tree }, columns: { order: cols, hidden: [] as string[] } });
   const ready = !!source && cols.length > 0;
   const save = () => {
@@ -129,6 +140,7 @@ export function ReportBuilderPage() {
               </ol>
             </div>
           </div>
+          <DrillDown reportId={open?.id ?? null} reportName={name.trim() || part?.label_en || source} columns={all.map((c) => ({ code: c.code, label: label(c) }))} cols={cols} filterTree={tree} crossFilters={crossFilters} onCrossFiltersChange={changeCrossFilters} />
           {err && <p className="text-sm text-bad" role="alert" data-testid="reports-error">{err}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
             <button type="button" className="btn" disabled={!ready || !name.trim() || ops.create.isPending || ops.update.isPending} onClick={save} data-testid="reports-save"><Save size={16} aria-hidden /> {open ? t('reports.save_changes') : t('reports.save')}</button>
