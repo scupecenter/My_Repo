@@ -92,7 +92,7 @@ describe('connect chat (M1)', () => {
     const u = userEvent.setup();
     messagesAt();
     await screen.findByTestId('thread-list');
-    await u.type(screen.getByTestId('msg-search-input'), 'WM105');
+    await u.type(await screen.findByTestId('msg-search-input'), 'WM105');
     const hit = await screen.findByTestId(/^msg-hit-/);
     expect(hit).toHaveTextContent('Site visit schedule for Tripoli');
     await u.click(hit);
