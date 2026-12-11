@@ -10862,7 +10862,8 @@
     "mail_tag": "mail",
     "mail": "Mail me when the export is done or failed (a text mail with a link, no file attached)",
     "unattended": "Run when due without me signed in",
-    "unattended_off": "Unattended runs are off in this system: this schedule starts when you open Exports until a System Admin turns them on."
+    "unattended_off": "Unattended runs are off in this system: this schedule starts when you open Exports until a System Admin turns them on.",
+    "cad_hourly_working": "Every working hour"
   },
   "onairboard": {
     "title": "On-Air board of the regions",
@@ -12523,6 +12524,29 @@
     "scheduled": "Scheduled. It runs with your rights each time.",
     "rights_note": "Every run checks your export right, your regions and the field rules again, so a report never gives anyone more than they may see.",
     "manage_schedules": "Manage scheduled exports"
+  },
+  "workingHours": {
+    "title": "Working hours",
+    "subtitle": "The days, times and holidays the every-working-hour export schedule runs in.",
+    "days": "Working days",
+    "day_0": "Sunday",
+    "day_1": "Monday",
+    "day_2": "Tuesday",
+    "day_3": "Wednesday",
+    "day_4": "Thursday",
+    "day_5": "Friday",
+    "day_6": "Saturday",
+    "start_time": "Start time",
+    "end_time": "End time",
+    "timezone": "Time zone",
+    "holidays": "Holidays (one date per line, YYYY-MM-DD)",
+    "reason": "Reason",
+    "save": "Save working hours",
+    "saved": "Working hours saved.",
+    "need_days": "Pick at least one working day.",
+    "need_reason": "Enter a reason.",
+    "next_runs": "Next runs",
+    "no_runs": "No runs in the next year with these hours."
   },
   "health": {
     "title": "System health",

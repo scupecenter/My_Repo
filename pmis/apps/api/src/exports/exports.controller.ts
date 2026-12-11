@@ -35,6 +35,28 @@ export class ExportsController {
   }
 
   /** Scheduled Master exports of the caller (0.15.99): list, save (create or change), delete. Own items only. */
+  /** The working hours the every-working-hour cadence runs in (C1-7, 10284): read by every signed-in user, changed by a System Admin. */
+  @Get('working-hours')
+  async workingHours(@Res({ passthrough: true }) res: Response) {
+    const r = await this.schedules.workingHours();
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
+  @Put('working-hours')
+  async setWorkingHours(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.schedules.setWorkingHours(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
+  /** POST /exports/schedules/preview: the next runs of one schedule draft. */
+  @Post('schedules/preview')
+  @HttpCode(200)
+  previewRuns(@Body() body: unknown) {
+    return this.schedules.previewRuns(body);
+  }
+
   @Get('schedules')
   listSchedules() {
     return this.schedules.list();

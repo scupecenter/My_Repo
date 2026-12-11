@@ -28,3 +28,20 @@ export const useSetExportUnattended = () => {
     mutationFn: ({ version, ...body }) => api.put('/exports/unattended', { version, body }), onSettled: () => void qc.invalidateQueries({ queryKey: ['exportUnattended'] }),
   });
 };
+
+/** C1-7 (10284): the working hours the every-working-hour cadence runs in (System Admin, reason, If-Match). */
+export type WorkingHours = S['WorkingHours'];
+export type WorkingHoursInput = S['WorkingHoursInput'];
+export const useWorkingHours = () => useQuery({ queryKey: ['workingHours'], queryFn: () => api.get<WorkingHours>('/exports/working-hours') });
+export const useSetWorkingHours = () => {
+  const qc = useQueryClient();
+  return useMutation<WorkingHours, ApiError, { version: number; days: number[]; start_time: string; end_time: string; timezone: string; holidays: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/exports/working-hours', { version, body }), onSettled: () => void qc.invalidateQueries({ queryKey: ['workingHours'] }),
+  });
+};
+
+/** C1-7 (10284): the next runs of one schedule draft (default 5, at most 10). */
+export const usePreviewScheduleRuns = () =>
+  useMutation<{ runs: string[] }, ApiError, { item: ExportScheduleInput; after?: string; n?: number }>({
+    mutationFn: (body) => api.post('/exports/schedules/preview', { body }),
+  });
