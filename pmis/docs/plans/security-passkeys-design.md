@@ -23,6 +23,9 @@ Status: built since this design was written (checked against main 2026-12-04): `
 - `GET/PUT /settings/passkeys` (admin, step-up, If-Match). `GET /me/passkeys`, register begin/finish, rename, revoke (own, step-up). `POST /auth/local/passkey/options|verify` as a second-step alternative beside TOTP. `DELETE /users/{id}/passkeys` (admin, reason, audited).
 - Web: Settings > Security card; profile section "Passkeys" (add, name, remove); a "Use a passkey" button on the second-step screen, only when enabled for that account. Arabic RTL and English.
 
+## Base URL as a setting (9634, contract 0.15.9634)
+The toggle refused to turn on (409) unless the server environment set `APP_BASE_URL` (https), and the setting page had nowhere to enter the address. The address is a setting now, stored in `security.passkeys` as `base_url` (null = not set): the relying party reads the stored address first and `APP_BASE_URL` second (`passkey_base_url()`; the API resolves the order). The field is on Settings > Security > Passkeys, next to the toggle: https (http for localhost only), a trailing slash dropped, blank clears it back to the server address, an unusable address is refused with a plain error. Turning passkeys on still needs a usable address from either source; off by default is unchanged; the mail links keep reading `APP_BASE_URL` from the environment only. Writes go through `admin_set_passkeys` (System Admin, reason, step-up, If-Match, audited `passkeys_update` with the address before and after); the three-argument form stays and keeps the stored address. No new table, trigger, permission key or role.
+
 ## Self-review: lockout paths
 1. Lost device: password plus TOTP or backup codes still work; if none, an admin removes the passkey (audited) and the user signs in as before. Passkeys never replace the password.
 2. Admin disables the setting: passkey sign-in stops being offered, nothing else changes, rows are kept, and re-enabling restores them.
