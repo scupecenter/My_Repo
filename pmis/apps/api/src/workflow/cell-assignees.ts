@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { DbService } from '../db/db.service';
 
 /** One row of a matrix cell's configured assignees (user, role or group) with its display label. */
@@ -21,3 +21,4 @@ export async function cellAssignees(db: Pick<DbService, 'tx'>, cells: string[]):
     LEFT JOIN groups g ON a.kind = 'group' AND g.id = a.ref_id
     WHERE a.cell_id = ANY(${cells}::uuid[]) ORDER BY label, a.ref_id`);
 }
+
