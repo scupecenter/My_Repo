@@ -1,5 +1,6 @@
 import { GeoService } from '../media/geo.service';
 import { readMediaGeo } from '../media/geo';
+import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -148,6 +149,7 @@ interface PhotoRow {
   distance_m: string | null;
   geofence_result: string;
   geofence_radius_m: number;
+  stamp_meta: Record<string, unknown> | null;
   uploaded_by: string;
   uploaded_at: Date;
   rejected_at: Date | null;
@@ -347,7 +349,7 @@ export class SnagsService {
     const types = new Map((await this.typeRows(Prisma.sql`id = ANY(${[...new Set(rows.map((r) => r.snag_type_id))]}::uuid[])`)).map((t) => [t.id, t]));
     const photos = await this.db.tx.$queryRaw<PhotoRow[]>(Prisma.sql`
       SELECT p.id::text AS id, p.snag_id::text AS snag_id, p.shot_type, p.exif_date, p.unknown_capture_date, p.captured_in_app, p.distance_m::text AS distance_m,
-        p.geofence_result::text AS geofence_result, p.geofence_radius_m, p.uploaded_by::text AS uploaded_by, p.uploaded_at, p.rejected_at, p.review_note, p.evidence_status, p.evidence_note
+        p.geofence_result::text AS geofence_result, p.geofence_radius_m, p.stamp_meta, p.uploaded_by::text AS uploaded_by, p.uploaded_at, p.rejected_at, p.review_note, p.evidence_status, p.evidence_note
       FROM snag_photos p WHERE p.snag_id = ANY(${ids}::uuid[]) AND p.withdrawn_at IS NULL ORDER BY p.uploaded_at, p.id`);
     const people = rows.flatMap((r) => [r.raised_by, r.pinned, r.found_by, r.fixed_by, r.approved_by]).filter((x): x is string => !!x);
     const refs = await this.view.userRefs([...new Set([...people, ...photos.map((p) => p.uploaded_by)])]);
@@ -417,6 +419,7 @@ export class SnagsService {
             distance_m: p.distance_m === null ? null : Number(p.distance_m),
             geofence_ok: p.geofence_result === 'inside' ? true : p.geofence_result === 'outside' ? false : null,
             geofence_radius_m: p.geofence_radius_m,
+            stamp: p.stamp_meta ?? null,
             ...(u ? { uploaded_by: u } : {}),
             uploaded_at: p.uploaded_at,
           };
@@ -522,14 +525,27 @@ export class SnagsService {
         captured_at: capture.toISOString(), raised_at: raised.toISOString(),
       });
     }
+    // MB-02: the stamp of the in-app camera is stored with the photo and drawn on the image (the EXIF date above was read from the original bytes)
+    const parsedStamp = parseStamp(body?.stamp);
+    if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
+    let bytes = file.buffer;
+    let stampMeta: Record<string, unknown> | null = null;
+    if (parsedStamp.stamp) {
+      // the site fields and the engineer are written from the database, never taken from the client
+      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, String(snag.site_code), { taskId: snag.task_id ? String(snag.task_id) : null, fallback: String(snag.title ?? '') });
+      const burned = await burnStamp(file.buffer, sn.mime, trusted);
+      const usable = burned !== null && burned.length <= rules.max_size_mb * 1024 * 1024;
+      if (usable) bytes = burned;
+      stampMeta = { ...trusted, burned_in: usable };
+    }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
     const key = newObjectKey('docs');
-    await this.storage.store.put(key, file.buffer);
+    await this.storage.store.put(key, bytes);
     try {
       const meta = {
-        storage_key: key, mime_type: sn.mime, ext, size_bytes: file.buffer.length, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
+        storage_key: key, mime_type: sn.mime, ext, size_bytes: bytes.length, stamp: stampMeta, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
         in_app_camera: body?.in_app_camera === 'true' || body?.in_app_camera === true, device_lat: num(body?.device_lat), device_lon: num(body?.device_lon),
       };
       // MB-03: the point of the photo is the device point of the in-app camera, else the GPS point inside the file; the database writes the distance to the site and the geofence result
@@ -539,7 +555,7 @@ export class SnagsService {
       }
       const pid = await this.call<string>(auth, Prisma.sql`SELECT qc_attach_photo(${id}::uuid, ${JSON.stringify(meta)}::jsonb)::text AS r`);
       // Media geotag (0477): the point of the file, else the device point of the in-app camera (never fails the upload)
-      if (sn.image) await this.geo.record('snag_photo', pid, file.buffer, sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
+      if (sn.image) await this.geo.record('snag_photo', pid, bytes, sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
       const after = await this.get(auth, id);
       const photo = (after.photos as { id: string }[]).find((p) => p.id === pid);
       if (!photo) throw problems.notFound();
