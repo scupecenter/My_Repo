@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({

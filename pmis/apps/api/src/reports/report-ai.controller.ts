@@ -1,0 +1,109 @@
+import { Body, Controller, Get, Headers, Param, Post, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
+import { etagHeader } from '../common/etag';
+import { ReportAiService } from './report-ai.service';
+
+/**
+ * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.10142, migration 10142; stacked on
+ * #3799 AI Ask). The existing AI system is consumed, no parallel AI is built: every call runs through the
+ * AI door (mode, switches, right, caps, ai_calls audit) and every output gets a full audit row. A human
+ * must confirm generated content before it is sent anywhere; the kill switch stops every endpoint here.
+ */
+@Controller('reports/ai')
+export class ReportAiController {
+  constructor(private readonly reportAi: ReportAiService) {}
+
+  /** A1: natural-language query over the report, through the existing AI Ask. */
+  @Post('ask')
+  ask(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.reportAi.ask(auth, body);
+  }
+
+  /** A2: executive summary of one report / pack, grounded on the dictionary values in the caller's scope. */
+  @Post('summary')
+  summary(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.reportAi.summary(auth, body);
+  }
+
+  /** A4: variance explainer for one metric at the drill-down. */
+  @Post('variance')
+  variance(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.reportAi.variance(auth, body);
+  }
+
+  /** A3: anomaly and early-warning scan over the banded metrics. Admin only. */
+  @Post('anomaly-scan')
+  anomalyScan(@Auth() auth: AuthContext) {
+    return this.reportAi.anomalyScan(auth);
+  }
+
+  /** The open anomalies, highest severity first (the alert engine's feed). */
+  @Get('anomalies')
+  anomalies() {
+    return this.reportAi.anomalies();
+  }
+
+  /** Acknowledges one open anomaly (a human owns it now). */
+  @Post('anomalies/:id/acknowledge')
+  acknowledgeAnomaly(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reportAi.acknowledgeAnomaly(auth, id, body);
+  }
+
+  /** Dismisses one open or acknowledged anomaly. */
+  @Post('anomalies/:id/dismiss')
+  dismissAnomaly(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reportAi.dismissAnomaly(auth, id, body);
+  }
+
+  /** The caller's AI outputs (a System Admin sees all), latest first. */
+  @Get('outputs')
+  outputs() {
+    return this.reportAi.outputs();
+  }
+
+  /** One AI output with its full audit row. */
+  @Get('outputs/:id')
+  output(@Param('id') id: string) {
+    return this.reportAi.output(id);
+  }
+
+  /** A human confirms a draft output for sending. */
+  @Post('outputs/:id/confirm')
+  confirm(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reportAi.confirm(auth, id, body);
+  }
+
+  /** Sends a confirmed output onward. A draft is refused: confirm it first. */
+  @Post('outputs/:id/send')
+  send(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reportAi.send(auth, id, body);
+  }
+
+  /** Discards a draft or confirmed output. */
+  @Post('outputs/:id/discard')
+  discard(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.reportAi.discard(auth, id, body);
+  }
+
+  /** A5: the report-AI settings (kill switch, confirmation rule, summary length, anomaly bands). */
+  @Get('settings')
+  async settings(@Res({ passthrough: true }) res: Response) {
+    const r = await this.reportAi.settings();
+    res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+
+  @Put('settings')
+  async saveSettings(
+    @Auth() auth: AuthContext,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.reportAi.saveSettings(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+}

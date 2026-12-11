@@ -720,6 +720,257 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/ai/ask:
+    post:
+      summary: Natural-language query over a report, through AI Ask
+      operationId: reportAiAsk
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                report_view_id:
+                  type: string
+                  format: uuid
+                records:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        '200':
+          description: The answer with its cited sources; recorded as a delivered audit row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAiAnswer'
+  /reports/ai/summary:
+    post:
+      summary: Executive summary of a report
+      operationId: reportAiSummary
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [report_view_id]
+              properties:
+                report_view_id:
+                  type: string
+                  format: uuid
+                metric_keys:
+                  type: array
+                  items:
+                    type: string
+                as_of:
+                  type: string
+                  format: date
+                region_id:
+                  type: integer
+      responses:
+        '200':
+          description: The summary as a draft, with its grounding and sources.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAiAnswer'
+  /reports/ai/variance:
+    post:
+      summary: Variance explainer for one metric
+      operationId: reportAiVariance
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [metric_key]
+              properties:
+                metric_key:
+                  type: string
+                as_of:
+                  type: string
+                  format: date
+                region_id:
+                  type: integer
+      responses:
+        '200':
+          description: The explanation, recorded as a delivered audit row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAiAnswer'
+        '404':
+          description: The metric is not available yet.
+  /reports/ai/anomaly-scan:
+    post:
+      summary: Anomaly and early-warning scan over the banded metrics
+      operationId: reportAiAnomalyScan
+      tags: [reports]
+      responses:
+        '200':
+          description: ok, breach (with the anomalies), no_bands, or deferred while the dictionary is absent.
+          content:
+            application/json:
+              schema:
+                type: object
+  /reports/ai/anomalies:
+    get:
+      summary: The open anomalies, highest severity first
+      operationId: listReportAiAnomalies
+      tags: [reports]
+      responses:
+        '200':
+          description: The alert engine's feed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportAiAnomaly'
+  /reports/ai/outputs:
+    get:
+      summary: The caller's AI outputs
+      operationId: listReportAiOutputs
+      tags: [reports]
+      responses:
+        '200':
+          description: The caller's outputs (a System Admin sees all), latest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportAiOutput'
+  /reports/ai/outputs/{id}:
+    get:
+      summary: One AI output with its full audit row
+      operationId: getReportAiOutput
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The output.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAiOutput'
+  /reports/ai/outputs/{id}/confirm:
+    post:
+      summary: A human confirms a draft output for sending
+      operationId: confirmReportAiOutput
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonBody'
+      responses:
+        '200':
+          description: The output is confirmed.
+  /reports/ai/outputs/{id}/send:
+    post:
+      summary: Send a confirmed output onward
+      operationId: sendReportAiOutput
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonBody'
+      responses:
+        '200':
+          description: The output is sent. A draft is refused: confirm it first.
+  /reports/ai/outputs/{id}/discard:
+    post:
+      summary: Discard a draft or confirmed output
+      operationId: discardReportAiOutput
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonBody'
+      responses:
+        '200':
+          description: The output is discarded.
+  /reports/ai/settings:
+    get:
+      summary: The report-AI settings
+      operationId: getReportAiSettings
+      tags: [reports]
+      responses:
+        '200':
+          description: Kill switch, confirmation rule, summary length, anomaly bands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAiSettings'
+    put:
+      summary: Save the report-AI settings
+      operationId: saveReportAiSettings
+      tags: [reports]
+      parameters:
+        - name: If-Match
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportAiSettingsSave'
+      responses:
+        '200':
+          description: The saved settings.
+
   /ai/data-quality:
     post:
       operationId: postAiDataQuality
@@ -44846,6 +45097,157 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
+    ReportAiAnswer:
+      type: object
+      properties:
+        output_id:
+          type: string
+          format: uuid
+        ai_call_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        sources:
+          type: array
+          items:
+            type: object
+        status:
+          type: string
+        grounding:
+          type: string
+    ReportAiOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        feature:
+          type: string
+          enum: [report_summary, report_anomaly, report_variance, report_nl_query]
+        report_view_id:
+          type: string
+          format: uuid
+          nullable: true
+        report_name:
+          type: string
+          nullable: true
+        scope:
+          type: object
+        output_text:
+          type: string
+        model:
+          type: string
+        provider:
+          type: string
+        ai_call_id:
+          type: string
+          format: uuid
+          nullable: true
+        sources:
+          type: array
+          items:
+            type: object
+        status:
+          type: string
+          enum: [draft, confirmed, sent, delivered, discarded]
+        grounding:
+          type: string
+          enum: [system_data_only, report_definition_only]
+        created_by:
+          type: string
+          format: uuid
+        created_by_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        confirmed_by:
+          type: string
+          format: uuid
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+    ReportAiAnomaly:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        metric_key:
+          type: string
+        as_of:
+          type: string
+          format: date
+        observed_value:
+          type: number
+          nullable: true
+        expected_low:
+          type: number
+          nullable: true
+        expected_high:
+          type: number
+          nullable: true
+        severity:
+          type: string
+          enum: [info, warning, high]
+        status:
+          type: string
+          enum: [open, acknowledged, dismissed]
+        ai_output_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    ReportAiSettings:
+      type: object
+      properties:
+        kill_switch:
+          type: boolean
+        require_confirmation:
+          type: boolean
+        summary_max_chars:
+          type: integer
+        anomaly_bands:
+          type: object
+        version:
+          type: integer
+        can_edit:
+          type: boolean
+    ReportAiSettingsSave:
+      type: object
+      required: [kill_switch, require_confirmation, summary_max_chars, anomaly_bands, reason]
+      properties:
+        kill_switch:
+          type: boolean
+        require_confirmation:
+          type: boolean
+        summary_max_chars:
+          type: integer
+          minimum: 500
+          maximum: 20000
+        anomaly_bands:
+          type: object
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    ReasonBody:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]
