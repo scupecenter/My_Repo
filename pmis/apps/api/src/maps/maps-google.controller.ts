@@ -1,0 +1,39 @@
+import { Body, Controller, Get, Param, Put, Query, Res } from "@nestjs/common";
+import type { Response } from "express";
+import type { AuthContext } from "../auth/auth.types";
+import { Auth } from "../auth/decorators";
+import { MapsGoogleService } from "./maps-google.service";
+
+/** Google Maps as a settings option (contract 0.15.9635, migration 9635). The session guard is global; the database checks the rights. The key never appears in any response here. */
+@Controller()
+export class MapsGoogleController {
+  constructor(private readonly svc: MapsGoogleService) {}
+
+  @Get("maps/google/status")
+  status(@Auth() auth: AuthContext) {
+    return this.svc.status();
+  }
+
+  @Get("maps/google/geocode")
+  geocode(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.geocode(query);
+  }
+
+  @Get("maps/google/tiles/:layer/:z/:x/:y")
+  async tile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.tile(params);
+    res.setHeader("Content-Type", r.contentType);
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return r.body;
+  }
+
+  @Get("settings/map-google-key")
+  key(@Auth() auth: AuthContext) {
+    return this.svc.keyJson(auth);
+  }
+
+  @Put("settings/map-google-key")
+  saveKey(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveKey(auth, body);
+  }
+}

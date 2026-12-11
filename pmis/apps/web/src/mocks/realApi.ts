@@ -960,6 +960,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/weather'],
   ['put', '/settings/weather'],
   ['get', '/weather/forecast'],
+  // Contract 0.15.9635 (migration 9635): Google Maps as a settings option (tiles and geocoding through the server, the write-only API key).
+  ['get', '/maps/google/status'],
+  ['get', '/maps/google/geocode'],
+  ['get', '/maps/google/tiles/:layer/:z/:x/:y'],
+  ['get', '/settings/map-google-key'],
+  ['put', '/settings/map-google-key'],
   ['get', '/warranty-dlp/default-months'],
   ['get', '/settings/dashboard/curve-source'],
   ['put', '/settings/dashboard/curve-source'],
