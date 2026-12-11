@@ -29,7 +29,9 @@ export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: s
 
 /**
  * Web Push for field engineers (item 13, contract 0.15.156). Off until VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are set in the environment;
- * the keys are never created or stored by the app. A person manages only their own browsers (definer doors, own rows). The sender job runs only
+ * the server never creates or stores keys. Settings > Alerts > Web push may generate a pair in the admin's browser only — it never leaves that page
+ * and is never sent to the server — for the admin to place in the environment file. A person manages only their own browsers (definer doors, own rows).
+ * The sender job runs only
  * when JOBS_ENABLED is on and push is configured: it finds browsers with new unread in-app notifications and sends the fixed payload above. The bell and
  * the e-mail are not touched.
  */
