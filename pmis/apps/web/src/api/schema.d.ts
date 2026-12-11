@@ -569,6 +569,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/paste-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's paste templates
+         * @description 0.15.10563 (C5-16). Newest first; per person, per kind. At most 20 per person.
+         */
+        get: operations["listPasteTemplates"];
+        put?: never;
+        /**
+         * Save a pasted list as a template
+         * @description 0.15.10563 (C5-16). Same name + kind replaces the names and bumps the version. At most 20 templates per person and 500 names per template; the 21st save answers 422.
+         */
+        post: operations["savePasteTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/paste-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of the caller's paste templates
+         * @description 0.15.10563 (C5-16). 404 when it is not the caller's.
+         */
+        delete: operations["deletePasteTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/web-push": {
         parameters: {
             query?: never;
@@ -19886,6 +19930,20 @@ export interface components {
             decision_retention_days: number;
             version: number;
         };
+        PasteTemplate: {
+            id: string;
+            kind: "site" | "contractor" | "user" | "stakeholder" | "risk";
+            name: string;
+            names: string[];
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        PasteTemplateInput: {
+            kind: "site" | "contractor" | "user" | "stakeholder" | "risk";
+            name: string;
+            names: string[];
+        };
         MyPush: {
             enabled: boolean;
             /** @description The VAPID public key (public by design); null while push is off. */
@@ -36541,6 +36599,77 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPasteTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasteTemplate"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    savePasteTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasteTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deletePasteTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getAdminWebPush: {
