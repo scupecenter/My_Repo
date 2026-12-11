@@ -59,6 +59,7 @@ import { AccessExplanationSettings } from './AccessExplanation';
 import { AccessReviewSettings } from './AccessReview';
 import { ViewLogSettingsPage } from './ViewLog';
 import { ConfigChanges } from './ConfigChanges';
+import { RecentChanges } from './RecentChanges';
 import { StructureByTemplate } from './StructureByTemplate';
 import { Imports, TemplateNoticeCard } from './Imports';
 import { DuplicateRowsCard } from './DuplicateRows';
@@ -281,7 +282,10 @@ function SettingsIndex() {
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
+    <>
+      {/* C2-6: the recent-changes list of the settings home page (last 7 days, excluding my changes, filtered on the server). */}
+      <RecentChanges />
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
         return (
@@ -296,7 +300,8 @@ function SettingsIndex() {
           </div>
         );
       })}
-    </section>
+      </section>
+    </>
   );
 }
 
