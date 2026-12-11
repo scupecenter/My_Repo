@@ -46,7 +46,7 @@ export class PmoRiskService {
     const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
       SELECT public.pmo_risk_aggregation(${portfolioId}, ${siteId}, ${regions}, ${top}) AS result
     `;
-    return row.result;
+    return row!.result;
   }
 
   async exposureTrend(
@@ -60,7 +60,7 @@ export class PmoRiskService {
     const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
       SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks}) AS result
     `;
-    return row.result;
+    return row!.result;
   }
 
   async responses(_auth: AuthContext, riskId: string) {
@@ -69,7 +69,7 @@ export class PmoRiskService {
     const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
       SELECT public.pmo_risk_responses_json(${riskId}, ${regions}) AS result
     `;
-    return row.result;
+    return row!.result;
   }
 
   async createResponse(
@@ -91,7 +91,7 @@ export class PmoRiskService {
         ${body.owner ?? null}, ${body.due_date ?? null}, ${body.notes ?? null},
         ${body.portfolio_id ?? null}, ${body.site_id ?? null}, ${regions}) AS result
     `;
-    return { id: row.result };
+    return { id: row!.result };
   }
 
   async updateResponse(
@@ -112,7 +112,7 @@ export class PmoRiskService {
         ${body.owner ?? null}, ${body.due_date ?? null}, ${body.notes ?? null},
         ${body.row_version ?? null}, ${regions}) AS result
     `;
-    return row.result;
+    return row!.result;
   }
 
   async captureSnapshot(
@@ -123,7 +123,7 @@ export class PmoRiskService {
     const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
       SELECT public.pmo_risk_exposure_capture(${body.scope}, ${body.site_id ?? null}, ${body.portfolio_id ?? null}, ${regions}) AS result
     `;
-    return row.result;
+    return row!.result;
   }
 
   async settings(auth: AuthContext) {
@@ -131,7 +131,7 @@ export class PmoRiskService {
     const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
       SELECT public.pmo_risk_settings() AS result
     `;
-    return effectivePmoRiskSettings(row.result);
+    return effectivePmoRiskSettings(row!.result);
   }
 
   async saveSettings(
@@ -161,6 +161,6 @@ export class PmoRiskService {
     const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
       SELECT public.admin_save_pmo_risk_settings(${JSON.stringify(merged)}::jsonb, ${body.reason}) AS result
     `;
-    return effectivePmoRiskSettings(row.result);
+    return effectivePmoRiskSettings(row!.result);
   }
 }

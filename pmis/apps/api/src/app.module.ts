@@ -127,7 +127,7 @@ import { DashboardSharesService } from './dashboard/dashboard-shares.service';
 import { DashboardSettingsController } from './dashboard/dashboard-settings.controller';
 import { DashboardSettingsService } from './dashboard/dashboard-settings.service';
 import { IssuesTrendController } from './dashboard/issues-trend.controller';
-import { PmoRiskController } from './pmo-risk/pmo-risk.controller';
+import { PmoRiskController, PmoRiskResponseController } from './pmo-risk/pmo-risk.controller';
 import { PmoRiskService } from './pmo-risk/pmo-risk.service';
 import { OnAirBoardController } from './dashboard/on-air-board.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
@@ -413,6 +413,7 @@ GuestAccessController,
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       PmoRiskController, // 0.15.9905 PMO-05 (own line)
+      PmoRiskResponseController, // 0.15.9905 PMO-05 (own line)
       TaskChecklistController, // 0.15.887 (own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)

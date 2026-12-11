@@ -143,7 +143,20 @@ export class PmoRiskController {
     return this.service.createResponse(auth, uuid.parse(riskId), b);
   }
 
-  @Patch("/pmo/risk-responses/:responseId")
+  @Post("exposure-snapshots")
+  async captureSnapshot(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = snapshotBody.parse(raw);
+    return this.service.captureSnapshot(auth, b);
+  }
+}
+
+/** The response update lives at /pmo/risk-responses, not under /pmo/risks: a method path is relative to its controller prefix, so a second
+ * controller carries it (a leading slash on the method path does not make it absolute). */
+@Controller("pmo/risk-responses")
+export class PmoRiskResponseController {
+  constructor(private readonly service: PmoRiskService) {}
+
+  @Patch(":responseId")
   async updateResponse(
     @Auth() auth: AuthContext,
     @Param("responseId") responseId: string,
@@ -151,11 +164,5 @@ export class PmoRiskController {
   ) {
     const b = responsePatchBody.parse(raw);
     return this.service.updateResponse(auth, uuid.parse(responseId), b);
-  }
-
-  @Post("exposure-snapshots")
-  async captureSnapshot(@Auth() auth: AuthContext, @Body() raw: unknown) {
-    const b = snapshotBody.parse(raw);
-    return this.service.captureSnapshot(auth, b);
   }
 }
