@@ -1,3 +1,4 @@
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ApprovalLimitRow, useApprovalLimits, useSetApprovalLimits } from '@/api/settings';
@@ -45,6 +46,7 @@ export function ApprovalLimits() {
         ))}
       </ul>
       {Object.keys(errs).map((p) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {errs[p]}</p>)}
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, rows }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {cur.can_edit && (
         <div className="flex gap-2">
           <button className="btn" data-testid="approval-limits-add" onClick={() => setDraft([...rows, { ...EMPTY }])}>{t('approvalLimits.add')}</button>
@@ -60,3 +62,4 @@ export function ApprovalLimits() {
     </section>
   );
 }
+
