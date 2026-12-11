@@ -15,10 +15,10 @@ describe('PMO integration (Settings > Screens)', () => {
     const u = userEvent.setup();
     open();
     await screen.findByTestId('pmo-connector-erp');
-    expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('pending');
+    expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('Pending');
     expect(screen.getByTestId('pmo-connector-odata_bi')).toHaveTextContent('unmerged_dependency');
     await screen.findByTestId('pmo-module-demand');
-    expect(screen.getByTestId('pmo-module-gates')).toHaveTextContent('pending');
+    expect(screen.getByTestId('pmo-module-gates')).toHaveTextContent('Pending');
     expect(screen.getByTestId('pmo-link-demand->gates')).toBeInTheDocument();
     expect(screen.getByTestId('pmo-integration-gaps')).toHaveTextContent('29');
     expect(screen.getByTestId('pmo-integration-unavailable')).toBeInTheDocument();
@@ -28,11 +28,11 @@ describe('PMO integration (Settings > Screens)', () => {
     await u.click(screen.getByTestId('pmo-integration-save'));
     await u.type(await screen.findByTestId('pmo-integration-dialog-reason'), 'ERP host unreachable for the test');
     await u.click(screen.getByTestId('pmo-integration-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('paused'));
+    await waitFor(() => expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('Paused'));
     await u.selectOptions(screen.getByTestId('pmo-integration-state'), 'pending');
     await u.click(screen.getByTestId('pmo-integration-save'));
     await u.type(await screen.findByTestId('pmo-integration-dialog-reason'), 'Back to pending');
     await u.click(screen.getByTestId('pmo-integration-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('pending'));
+    await waitFor(() => expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('Pending'));
   }, T);
 });

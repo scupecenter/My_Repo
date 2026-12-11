@@ -1224,6 +1224,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
+  // PMO-15 (migration 9614): the connector registry, the wiring checklist and the error states.
+  ['get', '/pmo-integration/connectors'],
+  ['patch', '/pmo-integration/connectors/:key'],
+  ['get', '/pmo-integration/wiring'],
+  ['post', '/pmo-integration/wiring/verify'],
+  ['get', '/pmo-integration/error-states'],
   ['put', '/settings/bi-feed'],
 ] as const;
 
