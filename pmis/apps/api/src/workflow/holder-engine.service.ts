@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -34,3 +34,4 @@ export class HolderEngineService {
     return (await this.db.tx.$queryRaw<{ r: HolderEngineSettings }[]>(Prisma.sql`SELECT admin_set_holder_engine(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`))[0]!.r;
   }
 }
+
