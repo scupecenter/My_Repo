@@ -1,8 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useHealthAlerts } from '@/api/dashboardSettings';
 import { useDashboardHealth } from '@/api/dashboardHealth';
+import { useRegionHealthTrends } from '@/api/siteHealth';
 import { HEALTH_BAND_TONE, bandForScore, type HealthBand } from '@/lib/healthBands';
+import { isStale, type HealthDirection } from '@/lib/healthTrend';
 import { useExtra } from '@/lib/uiExtras';
+import { HealthTrendArrow } from '@/components/HealthTrendArrow';
 
 /**
  * M5-6 (v2): the health chip. One component for every place the health
@@ -60,23 +64,44 @@ export function ProjectHealthChip() {
  * from the same rollup (the region scores weighted by their sites), with one
  * chip per region. It reads the same endpoint as the project chip, so the
  * rollup is the sum of the chips it shows, not a second number.
+ * C5-10: each region chip carries its trend arrow (the move against the
+ * previous day, from the one regions-trend call for the regions on screen).
  */
 export function PortfolioHealthRollup() {
   const { t } = useTranslation();
   const on = useExtra('health_chip');
   const q = useDashboardHealth(on);
+  const ids = (q.data?.by_region ?? []).map((r) => r.region_id);
+  const trends = useRegionHealthTrends(ids, on);
+  const alerts = useHealthAlerts();
   if (!on || !q.data) return null;
   if (q.data.portfolio_score === null) return null;
   // The band of the portfolio score is the rollup band; when the rollup has
   // no band, the band the edges imply — never a guessed colour.
   const band = q.data.band ?? (q.data.bands ? bandForScore(q.data.portfolio_score, q.data.bands.green, q.data.bands.amber) : null);
   if (!band) return null;
+  const staleDays = alerts.data?.stale_days ?? 7;
+  const trendById = new Map((trends.data?.regions ?? []).map((r) => [r.region_id, r]));
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="portfolio-health-rollup">
       <HealthChip score={q.data.portfolio_score} band={band} label={t('healthChip.portfolio')} testid="portfolio-health-chip" />
-      {q.data.by_region.filter((r) => r.score !== null && r.band).map((r) => (
-        <HealthChip key={r.region_id} score={r.score as number} band={r.band as HealthBand} label={r.region_name ?? String(r.region_id)} testid={`portfolio-health-region-${r.region_id}`} />
-      ))}
+      {q.data.by_region.filter((r) => r.score !== null && r.band).map((r) => {
+        const tr = trendById.get(r.region_id);
+        return (
+          <span key={r.region_id} className="inline-flex items-center gap-1">
+            <HealthChip score={r.score as number} band={r.band as HealthBand} label={r.region_name ?? String(r.region_id)} testid={`portfolio-health-region-${r.region_id}`} />
+            {tr && (
+              <HealthTrendArrow
+                direction={tr.direction as HealthDirection}
+                delta={tr.delta}
+                computedAt={tr.computed_at}
+                stale={isStale(tr.computed_at, staleDays)}
+                testid={`portfolio-health-trend-${r.region_id}`}
+              />
+            )}
+          </span>
+        );
+      })}
     </div>
   );
 }

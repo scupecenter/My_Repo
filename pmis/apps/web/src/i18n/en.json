@@ -4089,6 +4089,7 @@
     "t_reply_to_your_comment": "Reply to your comment",
     "t_a_task_is_ready_to_start": "A task is ready to start",
     "t_a_followed_site_changed": "A followed site changed",
+    "p_health_score_changed": "Health score changed: {{x}}",
     "t_new_photo_on_a_followed_site": "New photo on a followed site",
     "t_your_photo_export_is_ready": "Your photo export is ready",
     "t_a_followed_record_changed": "A followed record changed",
@@ -7421,6 +7422,24 @@
     "amber": "Amber from",
     "red": "Red below {{amber}}",
     "invalid": "Green is a whole number from 1 to 100, amber a whole number from 0 to 99, and green must be above amber."
+  },
+  "healthTrend": {
+    "up": "Up",
+    "down": "Down",
+    "flat": "Unchanged",
+    "delta": "Change {{delta}}",
+    "last_computed": "Last computed {{date}}",
+    "stale": "Stale \u2014 the number is older than the alert setting",
+    "factors": "Factors: {{factors}}"
+  },
+  "healthAlerts": {
+    "title": "Health score change alerts",
+    "note": "Off by default. A band change, or a move of at least the threshold points, notifies the site followers \u2014 one notification per user, site and day; later moves the same day update the unread notification instead of sending another.",
+    "enabled": "Alerts on",
+    "threshold": "Change of at least (points)",
+    "stale_days": "Stale after (days)",
+    "hint": "The stale days also mark the trend arrow as stale when the number shown is older than that.",
+    "invalid": "Threshold is a whole number from 1 to 100 and stale days from 1 to 30."
   },
   "customWidgets": {
     "kind_label": "Widget kind (library)",

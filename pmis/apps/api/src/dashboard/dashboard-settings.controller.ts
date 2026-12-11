@@ -53,4 +53,26 @@ export class DashboardSettingsController {
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
+
+  @Get("dashboard/health-alerts")
+  async getAlerts(
+    @Auth() auth: AuthContext,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.getHealthAlerts(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("dashboard/health-alerts")
+  async putAlerts(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.putHealthAlerts(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
 }

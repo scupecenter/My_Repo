@@ -537,6 +537,7 @@ info:
     - 0.15.889 (2026-11-29): the invoiced total of an order (L10; migration 0889, mirror `db/sql/889_order_invoiced_total.sql`). Procurement records carry `data.invoiced_total`, a derived read-only number: the sum of the approved, current, not cancelled invoices that name the order. It is added on read only for a caller who already has Invoices view, over the invoices of the regions that view covers; for anyone else the key is absent. No new endpoint, schema or permission.
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.1310 (2026-12-12): the health chip (M5-6, v2). Additive. New `GET /dashboard/health` (`getDashboardHealth`, schema `DashboardHealthRollup`): the dashboard rollup's own health computation served by ONE endpoint — the site chip, the project chip, the portfolio rollup and the dashboard card all read this same number with the same bands (the setting `dashboard.health_bands`). The endpoint runs the same `GET /dashboard` rollup (the same `dash_overview` call, the same 30 s cache, the same rights and region scope) and returns only its health slice, plus `portfolio_score` (the region scores of the same rollup weighted by their sites) and `by_region` (score and band per region, with the region name and sites). No new table, no new setting; the personal `health_chip` switch (Settings > Screens > Interface > On this device, on by default) hides the chip. No permission change.
+    - C5-10 (2026-12-12): health badge intelligence (v2, migrations 10540-10541). Additive. New GET /dashboard/site-health (trend and history per site), GET /dashboard/site-health/regions-trend, GET /dashboard/project-health (trend and history of the rollup) (schemas SiteHealthTrend, SiteHealthHistory, ProjectHealthTrend, ProjectHealthHistory, RegionHealthTrends): the daily snapshot of the rollup's own health score (the one endpoint of M5-6), the move against the previous day, the last computed time and the counted factors — recorded on read, one row a day, no scheduler. New GET/PUT /settings/dashboard/health-alerts (schemas HealthAlertSettings, HealthAlertsInput): off by default, a band change or a move of at least the threshold points notifies the site followers (project alerts go to the System Admins), one notification per user, site and day (kind health_score_changed), later moves the same day updating the unread notification; the stale days mark the trend arrow stale. Audited as health_alerts_update (settings) and health_score_alert (fired alerts).
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
 
     - 0.15.865 (2026-11-29): typo-tolerant global search (work item N-090, trigram half; no migration - the GIN indexes of 0099 and 0255 serve it). Additive and read only. When the exact substring match of a search group finds nothing, `GET /search` answers that group with the pg_trgm similarity match (same visibility rules; sites, registers, documents, meetings, people and contractors take part, the unindexed groups keep the exact search only), and the group carries `fuzzy: true` (`SearchGroup.fuzzy`).
@@ -18215,6 +18216,53 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/health-alerts:
+    get:
+      tags: [settings]
+      operationId: getHealthAlerts
+      summary: The health score change alerts (C5-10)
+      description: |
+        C5-10 (migration 10541). The setting `dashboard.health_alerts`: off by default; a band change, or a move of at least the threshold points, notifies the site followers (one notification per user, site and day). `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The alerts setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HealthAlertSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setHealthAlerts
+      summary: Save the health score change alerts (reason, If-Match, audited)
+      description: |
+        C5-10 (migration 10541). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` (`threshold` is a whole number from 1 to 100, `stale_days` from 1 to 30). One audit row `health_alerts_update` with before and after values and the reason.
+      x-db-path: admin_save_health_alerts
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/HealthAlertsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HealthAlertSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard/custom-widgets:
     get:
       tags: [settings]
@@ -26486,6 +26534,106 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DashboardHealthRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/site-health/{site_id}/trend:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [dashboard]
+      operationId: getSiteHealthTrend
+      summary: The health trend of a site (C5-10)
+      description: |
+        C5-10 (v2, migrations 10540-10541). The score of the site's region from the one endpoint (GET /dashboard/health) — the rollup has no per-site score — with the move against the previous day, the last computed time and the counted factors. Reading it records today's snapshot (one row a day, never one per read) and runs the score-change alert check. Needs `dashboard.view` and the site in the caller's region scope (404 otherwise, so a site outside the scope is not revealed). No score yet: `score` and `band` are null, `direction` is `none`.
+      responses:
+        '200':
+          description: The trend of the site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthTrend'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /dashboard/site-health/{site_id}/history:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [dashboard]
+      operationId: getSiteHealthHistory
+      summary: The daily health history of a site (C5-10)
+      description: |
+        C5-10 (v2, migration 10540). The daily snapshots of the site's region score, newest first (at most 90 rows; `limit` 1 to 200, default 50). Needs `dashboard.view` and the site in the caller's region scope (404 otherwise).
+      parameters:
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 200}
+        description: Rows to return. Default 50; the database returns at most 90.
+      responses:
+        '200':
+          description: The history of the site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealthHistory'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/site-health/regions-trend:
+    get:
+      tags: [dashboard]
+      operationId: getRegionHealthTrends
+      summary: The health trend of several regions in one call (C5-10)
+      description: |
+        C5-10 (v2, migration 10540). One rollup read on the server, one row per region asked — the portfolio rollup arrows. `ids` is 1 to 50 region ids. Regions outside the caller's region scope are omitted, never an error. Needs `dashboard.view`.
+      parameters:
+      - name: ids
+        in: query
+        required: true
+        schema: {type: string}
+        description: Comma-separated region ids, 1 to 50.
+      responses:
+        '200':
+          description: The trends of the regions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegionHealthTrends'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/project-health/trend:
+    get:
+      tags: [dashboard]
+      operationId: getProjectHealthTrend
+      summary: The health trend of the project rollup (C5-10)
+      description: |
+        C5-10 (v2, migrations 10540-10541). The rollup score itself with the move against the previous day, the last computed time and the counted factors. Reading it records today's snapshot (one row a day) and runs the project score-change alert check (System Admins). Needs `dashboard.view`. No score yet: `score` and `band` are null, `direction` is `none`.
+      responses:
+        '200':
+          description: The trend of the project.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectHealthTrend'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/project-health/history:
+    get:
+      tags: [dashboard]
+      operationId: getProjectHealthHistory
+      summary: The daily health history of the project rollup (C5-10)
+      description: |
+        C5-10 (v2, migration 10540). The daily snapshots of the project rollup score, newest first (at most 90 rows; `limit` 1 to 200, default 50). Needs `dashboard.view`.
+      parameters:
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 200}
+        description: Rows to return. Default 50; the database returns at most 90.
+      responses:
+        '200':
+          description: The history of the project.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectHealthHistory'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -45025,6 +45173,166 @@ components:
               band: {type: [string, 'null'], enum: [green, amber, red, null]}
         portfolio_score: {type: [number, 'null'], description: 'The portfolio rollup: the region scores of the same rollup, weighted by their sites. Null when no region has a score.'}
         computed_at: {type: string, format: date-time, description: 'When the rollup figures were read.'}
+    HealthScoreComponent:
+      description: 'C5-10 (v2): one counted factor of the health index, as the rollup reports it.'
+      type: object
+      required: [code, name_en, weight, value, excluded, contribution]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        weight: {type: number}
+        value: {type: [number, 'null']}
+        excluded: {type: boolean, description: 'No data: left out and its weight redistributed.'}
+        contribution: {type: number}
+        draft: {type: boolean, description: '0.12.7 (D16): the factor is not yet approved by the owner (every factor except D and I; setting dashboard.health_approved_factors).'}
+    SiteHealthTrend:
+      description: 'C5-10 (v2, migrations 10540-10541): the health trend of a site — the score of the site''s region from the one endpoint, the move against the previous day, the last computed time and the counted factors.'
+      type: object
+      required: [site_id, site_code, name, region_id, score, band, bands, components, previous_score, previous_band, direction, delta, computed_at, alert]
+      properties:
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+        region_id: {type: [integer, 'null']}
+        score: {type: [number, 'null'], minimum: 0, maximum: 100}
+        band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        bands:
+          type: [object, 'null']
+          required: [green, amber]
+          properties:
+            green: {type: number, description: 'Green from this score (setting `dashboard.health_bands`, default 85).'}
+            amber: {type: number, description: 'Amber from this score, red below (default 70).'}
+        components:
+          type: array
+          items: {$ref: '#/components/schemas/HealthScoreComponent'}
+        previous_score: {type: [integer, 'null'], description: 'The score of the latest day before today, null when there is none.'}
+        previous_band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        direction: {type: string, enum: [up, down, flat, none], description: 'The move against the previous day; none when there is no previous day.'}
+        delta: {type: [integer, 'null'], description: 'score minus previous_score, null when there is no previous day.'}
+        computed_at: {type: string, format: date-time, description: 'When the rollup figures were read.'}
+        alert:
+          type: object
+          required: [sent]
+          properties:
+            sent: {type: boolean}
+            reason: {type: string, description: 'Why no notification was sent: disabled, below_threshold, no_previous, no_recipients, no_score.'}
+            recipients: {type: integer}
+            notified: {type: integer}
+    SiteHealthHistory:
+      description: 'C5-10 (v2, migration 10540): the daily health history of a site, newest first.'
+      type: object
+      required: [site_id, site_code, name, region_id, history]
+      properties:
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+        region_id: {type: [integer, 'null']}
+        history:
+          type: array
+          items:
+            type: object
+            required: [computed_date, score, band, factors, computed_at]
+            properties:
+              computed_date: {type: string, format: date}
+              score: {type: integer, minimum: 0, maximum: 100}
+              band: {type: string, enum: [green, amber, red]}
+              factors:
+                type: array
+                items: {$ref: '#/components/schemas/HealthScoreComponent'}
+              computed_at: {type: string, format: date-time}
+    ProjectHealthTrend:
+      description: 'C5-10 (v2, migrations 10540-10541): the health trend of the project rollup — the rollup score itself, the move against the previous day, the last computed time and the counted factors.'
+      type: object
+      required: [project_key, score, band, bands, components, previous_score, previous_band, direction, delta, computed_at, alert]
+      properties:
+        project_key: {type: string}
+        score: {type: [number, 'null'], minimum: 0, maximum: 100}
+        band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        bands:
+          type: [object, 'null']
+          required: [green, amber]
+          properties:
+            green: {type: number, description: 'Green from this score (setting `dashboard.health_bands`, default 85).'}
+            amber: {type: number, description: 'Amber from this score, red below (default 70).'}
+        components:
+          type: array
+          items: {$ref: '#/components/schemas/HealthScoreComponent'}
+        previous_score: {type: [integer, 'null'], description: 'The score of the latest day before today, null when there is none.'}
+        previous_band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        direction: {type: string, enum: [up, down, flat, none], description: 'The move against the previous day; none when there is no previous day.'}
+        delta: {type: [integer, 'null'], description: 'score minus previous_score, null when there is no previous day.'}
+        computed_at: {type: string, format: date-time, description: 'When the rollup figures were read.'}
+        alert:
+          type: object
+          required: [sent]
+          properties:
+            sent: {type: boolean}
+            reason: {type: string, description: 'Why no notification was sent: disabled, below_threshold, no_previous, no_recipients, no_score.'}
+            recipients: {type: integer}
+            notified: {type: integer}
+    ProjectHealthHistory:
+      description: 'C5-10 (v2, migration 10540): the daily health history of the project rollup, newest first.'
+      type: object
+      required: [project_key, history]
+      properties:
+        project_key: {type: string}
+        history:
+          type: array
+          items:
+            type: object
+            required: [computed_date, score, band, factors, computed_at]
+            properties:
+              computed_date: {type: string, format: date}
+              score: {type: integer, minimum: 0, maximum: 100}
+              band: {type: string, enum: [green, amber, red]}
+              factors:
+                type: array
+                items: {$ref: '#/components/schemas/HealthScoreComponent'}
+              computed_at: {type: string, format: date-time}
+    RegionHealthTrend:
+      description: 'C5-10 (v2, migration 10540): the health trend of one region.'
+      type: object
+      required: [region_id, region_name, region_name_ar, sites_total, score, band, previous_score, previous_band, direction, delta, computed_at]
+      properties:
+        region_id: {$ref: '#/components/schemas/RegionId'}
+        region_name: {type: [string, 'null']}
+        region_name_ar: {type: [string, 'null']}
+        sites_total: {type: [integer, 'null']}
+        score: {type: [number, 'null']}
+        band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        previous_score: {type: [integer, 'null']}
+        previous_band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        direction: {type: string, enum: [up, down, flat, none]}
+        delta: {type: [integer, 'null']}
+        computed_at: {type: string, format: date-time}
+    RegionHealthTrends:
+      description: 'C5-10 (v2, migration 10540): the health trends of the regions asked, in one call.'
+      type: object
+      required: [regions, computed_at]
+      properties:
+        regions:
+          type: array
+          items: {$ref: '#/components/schemas/RegionHealthTrend'}
+        computed_at: {type: string, format: date-time}
+    HealthAlertsInput:
+      type: object
+      required: [enabled, threshold, stale_days]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean, description: 'The alerts are on.'}
+        threshold: {type: integer, minimum: 1, maximum: 100, description: 'A move of at least this many points notifies (a band change always notifies).'}
+        stale_days: {type: integer, minimum: 1, maximum: 30, description: 'After this many days the number shown is stale.'}
+    HealthAlertSettings:
+      description: 'C5-10 (migration 10541). The setting dashboard.health_alerts (off by default, threshold 10, stale after 7 days).'
+      allOf:
+      - $ref: '#/components/schemas/HealthAlertsInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     DashboardDelay:
       description: 'Delay attribution, rules.md section 8 (draft). Overdue working days, day by day (0.11.0, Q122; 0.12.7, Q7, Q180 to Q184): the working days after the due date (rebuilt from the SLA start plus the maximum when there is none), minus the days of a Change Control suspension of the site (effective start to effective resumption, falling back to the approval dates), go to the party of the task''s approved attribution period that covers them (a contractor or external one only with its named party); every other day is unattributed, with the task''s R party (external party, else default party type) as a suggestion only. A task whose window holds no day is a data gap.'
       type: object

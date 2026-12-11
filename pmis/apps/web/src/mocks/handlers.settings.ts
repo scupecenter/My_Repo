@@ -663,6 +663,9 @@ let fmState = { version: 0, method: 'mean', updated_at: null as string | null, u
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
+/** C5-10 (v2): the health score change alerts — off by default, threshold 10 points, stale after 7 days, version 0 until the first save. */
+let alertsState = { version: 0, enabled: false, threshold: 10, stale_days: 7, updated_at: null as string | null, updated_by: null as null };
+const alertsView = () => ({ ...alertsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
 let inState = { sources: [] as InSrc[] };
@@ -1264,6 +1267,22 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     bandsState = { ...bandsState, version: bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() };
     return HttpResponse.json(bandsView(), tag(bandsState.version));
+  }),
+  // ------------------------------------------------------------------ health score change alerts (C5-10)
+  http.get(`${B}/settings/dashboard/health-alerts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(alertsView(), tag(alertsState.version)); }),
+  http.put(`${B}/settings/dashboard/health-alerts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, alertsState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; threshold?: number; stale_days?: number; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (!Number.isInteger(b.threshold) || b.threshold! < 1 || b.threshold! > 100) errs.push({ path: '/threshold', code: 'invalid' });
+    if (!Number.isInteger(b.stale_days) || b.stale_days! < 1 || b.stale_days! > 30) errs.push({ path: '/stale_days', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    alertsState = { ...alertsState, version: alertsState.version + 1, enabled: b.enabled!, threshold: b.threshold!, stale_days: b.stale_days!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(alertsView(), tag(alertsState.version));
   }),
   // ------------------------------------------------------------------ goals (contract 0.15.160)
   http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(goalsState.version)); }),
