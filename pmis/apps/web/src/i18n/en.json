@@ -11360,6 +11360,12 @@
     "panel_width_wide": "Wide",
     "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel"
   },
+  "lessonSuggest": {
+    "title": "Lessons learned that may apply",
+    "hint": "Approved lessons that share words with this issue. Open one in a new tab; nothing is linked or changed.",
+    "open_hint": "Open this lesson in a new tab",
+    "same_site": "Same site"
+  },
   "scan": {
     "button": "Scan",
     "hint": "Scan a barcode, QR code or serial label with the camera. A hardware scanner can type into the field directly.",

@@ -786,6 +786,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/register-state'],
   ['put', '/settings/register-state/:key'],
   ['get', '/registers/issues/risk-options'],
+  ['get', '/registers/issues/lesson-suggestions'],
   ['get', '/registers/risks/:entity_id/issues'],
   ['post', '/registers/risks/:entity_id/create-issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],

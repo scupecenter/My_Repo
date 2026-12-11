@@ -31,6 +31,7 @@ import { FollowButton } from './FollowButton';
 import { MeetingCarryPanel, RecurrenceChip } from './MeetingCarry';
 import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
+import { LessonSuggestions } from './LessonSuggestions';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
@@ -520,6 +521,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             </section>
           )}
         </form>
+        {!record && rk === 'issues' && <LessonSuggestions siteId={site?.id} text={[data.title, data.description, data.remark].filter((x) => typeof x === 'string').join(' ')} />}
         {rk === 'procurement' && (
           <section aria-labelledby="rs-assignment" data-testid="reg-section-assignment" className="space-y-2">
             <h3 id="rs-assignment" className="font-semibold">{t('procAssign.title')}</h3>
