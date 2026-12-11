@@ -110,7 +110,7 @@ describe('POST /pmo/exports/site-package', () => {
     expect(started.body.export_kind).toBe('site_package');
     expect(started.body.format).toBe('xlsx');
     const done = await finished(a.api, started.body.id as string);
-    expect(done.status).toBe('done');
+    expect(done.status, `export failed: ${done.error ?? 'unknown'}`).toBe('done');
     expect(done.row_count).toBeGreaterThanOrEqual(1); // the site's own row is always in the package
     const f = await fetchFile(a.api, started.body.id as string);
     expect(f.status).toBe(200);
@@ -154,7 +154,7 @@ describe('POST /pmo/exports/bulk', () => {
     expect(started.body.export_kind).toBe('bulk');
     expect((started.body.skipped as { site_id: string }[]).some((s) => s.site_id === '00000000-0000-4000-8000-000000000099')).toBe(true);
     const done = await finished(a.api, started.body.id as string);
-    expect(done.status).toBe('done');
+    expect(done.status, `export failed: ${done.error ?? 'unknown'}`).toBe('done');
     expect(done.row_count).toBe(2); // two site packages in the zip
     const f = await fetchFile(a.api, started.body.id as string);
     expect(f.status).toBe(200);
