@@ -202,7 +202,7 @@ export const useIntegrationJournal = (q: { link?: string; status?: string; day?:
         const d = (e.detail ?? {}) as J;
         const kind = String(e.kind);
         return {
-          id: String(e.id), at: String(e.at), direction: kind === 'delivery' || kind === 'run' ? 'out' : 'in', link_id: q.link || null, link_label: null,
+          id: String(e.id), at: String(e.at), direction: (kind === 'delivery' || kind === 'run' ? 'out' : 'in') as JournalRow['direction'], link_id: q.link || null, link_label: null,
           kind: kind === 'run' ? String(d.run_kind ?? kind) : kind === 'delivery' ? String(d.op ?? kind) : kind,
           status: runStatus(d.status), correlation_id: null,
           detail: kind === 'conflict' ? `${str(d.register_key) ?? ''} ${str(d.field_code) ?? ''}`.trim() : str(d.last_error) ?? str(d.error) ?? str(d.register_key),
@@ -583,3 +583,4 @@ export const useSaveSubscriptionMask = () => {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['integration', 'subscriptions'] }),
   });
 };
+
