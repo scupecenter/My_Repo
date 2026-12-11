@@ -14,7 +14,7 @@ describe('finance hub widget defaults', () => {
 
 describe('grid menus seed (G3-1, migration 10010)', () => {
   it('the interface seed carries the grid_menus home: totals on, 5,000-cell paste limit', () => {
-    expect(UI_FEATURES_SEED.grid_menus).toEqual({ totals: true, paste_max_cells: 5000 });
-    expect(GRID_MENUS_SEED).toEqual({ totals: true, paste_max_cells: 5000 });
+    expect(UI_FEATURES_SEED.grid_menus).toEqual({ totals: true, paste_max_cells: 5000, fill_pattern: 'series', clear_number: 'null', clear_text: 'empty' });
+    expect(GRID_MENUS_SEED).toEqual({ totals: true, paste_max_cells: 5000, fill_pattern: 'series', clear_number: 'null', clear_text: 'empty' });
   });
 });

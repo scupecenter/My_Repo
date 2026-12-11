@@ -62,6 +62,36 @@ describe('guards — a failed cell is skipped, never written', () => {
   });
 });
 
+describe('C3-2: already-converted values and unchanged cells', () => {
+  it('writes a carried value as-is (cut / Ctrl+Enter / series) without parsing', async () => {
+    const patch = vi.fn(async () => ({ recordId: 'r1', version: 4 }));
+    const out = await writeCells(
+      [
+        { record: rec(), field: num, text: '', value: null },
+        { record: rec(), field: text, text: '', value: 'Cut' },
+      ],
+      { maxCells: 5000, patch },
+    );
+    expect(out.status).toBe('done');
+    if (out.status !== 'done') return;
+    expect(out.result.done).toBe(2);
+    expect(patch.mock.calls[0]?.[0].data).toEqual({ amount: null, name: 'Cut' });
+  });
+
+  it('does not write a cell that already holds the value', async () => {
+    const patch = vi.fn(async () => ({ recordId: 'r1', version: 4 }));
+    const out = await writeCells(
+      [cell(rec(), text, 'Old'), cell(rec(), num, '10')],
+      { maxCells: 5000, patch },
+    );
+    expect(out.status).toBe('done');
+    if (out.status !== 'done') return;
+    expect(out.result.done).toBe(0);
+    expect(out.result.skipped.map((s) => s.reason)).toEqual(['unchanged', 'unchanged']);
+    expect(patch).not.toHaveBeenCalled();
+  });
+});
+
 describe('one PATCH per record, one shared bulk id', () => {
   it('groups a record’s fields into one PATCH and reuses the bulk id across records', async () => {
     const patch = vi.fn(async ({ record }: { record: WriteRecord }) => ({ recordId: record.id, version: record.version + 1 }));

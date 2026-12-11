@@ -87,12 +87,48 @@ The per-device `totals_row` preference is untouched; there is no third
 (decision 18): paste/fill re-check the per-cell edit permission on every
 cell, so a separate paste key adds configuration without adding safety.
 
+## C3-2 — the fill family (migration 10400)
+
+List view only; the virtualised grid view gets the same hook in C3-6.
+
+- **Range selection** (`useRangeGrid`, `RangeSelectionBar`): a rectangle
+  over the loaded page only. Shift+click / Shift+arrows extend; plain
+  click still opens the record drawer. Escape clears. The bar shows the
+  selection size, the write result (done + skipped, grouped by reason),
+  and the touch alternatives to every keyboard shortcut.
+- **Drag fill handle** on the selection's end cell (inline-end bottom
+  corner, RTL-aware): drag down fills the dragged rows, drag right copies
+  the anchor column into the dragged columns. A live preview shows the
+  first values before the write.
+- **Sequential fill** (`rangeFill`): the pattern comes from TWO anchors,
+  never one — numbers (step), dates (day step, or a month step for the
+  same day of consecutive months), weekdays (English + Arabic), list
+  fields (cycle through the catalogue, wraps). One anchor only copies.
+  `grid_menus.fill_pattern` ('series' | 'copy', default 'series').
+- **Fill down** (Ctrl+D / bar): the top cell of each selected column,
+  copied down through the same paste conversion.
+- **Ctrl+Enter**: fills the range with the anchor cell's stored value
+  (the raw value, not a text round-trip — a percent or a date must not
+  be re-parsed). The anchor must be editable or the write refuses it.
+- **Cut** (Ctrl+X / bar): copy the range as TSV, then clear it as one
+  bulk operation with one undo. The clear value is explicit per type:
+  text to empty (or null), number to null (or 0 only when the org chose
+  it), date/list to null. A cut never fabricates a zero. The cleared
+  range stays visibly marked until the next action or Escape.
+  `grid_menus.clear_number` ('null' | 'zero', default 'null'),
+  `grid_menus.clear_text` ('empty' | 'null', default 'empty').
+- **Not written**: a cell that already holds the value is skipped as
+  `unchanged` — no wasted PATCH, and the counts stay truthful.
+- **Contract**: `openapi.yaml` + `schema.d.ts` carry `bulk_action_id`
+  on the record PATCH and the `UiGridMenus` component on `UiFeatures` /
+  `UiFeaturesPatch`; the web seed uses the generated type directly.
+
 ## What is NOT here (deferred, not dropped)
 
-Single server-side bulk endpoint, drag fill handle + sequences,
-Ctrl+Enter, copy with headers / multiple ranges, paste preview, header
-matching, cut, live status bar, paste creating rows, totals export,
-context menu. No formulas and no editable computed columns, ever, in
-this group. The totals endpoint + totals row ship in G3-2; range select +
-copy + paste + fill UI ship in G3-3; the full test suite (Playwright
-EN + AR + 390px) is completed in G3-3.
+Single server-side bulk endpoint, copy with headers / multiple ranges,
+paste preview, header matching, live status bar, paste creating rows,
+totals export, context menu. No formulas and no editable computed
+columns, ever, in this group. The totals endpoint + totals row ship in
+G3-2; copy + paste + fill UI ships in C3-3; the live status bar +
+totals in export ship in C3-4; the full test suite (Playwright EN + AR
++ 390px) is completed in C3-3.

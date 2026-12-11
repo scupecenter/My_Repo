@@ -36505,6 +36505,16 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
+    UiGridMenus:
+      type: object
+      description: '0.15.10400. The grid menus section of the interface features setting: the single home for grid keys (totals switch, paste/fill size limit, fill pattern, cut values).'
+      properties:
+        totals: { type: boolean, description: 'The org-level totals switch (default true).' }
+        paste_max_cells: { type: integer, minimum: 100, maximum: 100000, description: 'The paste/fill size limit in cells (default 5000).' }
+        fill_pattern: { type: string, enum: [copy, series], description: 'What a drag fill does: copy repeats the first anchor, series infers a sequence from two anchors (default series).' }
+        clear_number: { type: string, enum: ['null', zero], description: 'What a cut writes into a number cell (default null — a cut never fabricates a zero unless the org chose it).' }
+        clear_text: { type: string, enum: [empty, 'null'], description: 'What a cut writes into a text cell (default empty).' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -36537,6 +36547,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
@@ -41507,6 +41518,7 @@ components:
         data: { type: object, additionalProperties: true }
         custom: { $ref: '#/components/schemas/CustomValues' }
         external_party_id: { type: [string, 'null'], format: uuid }
+        bulk_action_id: { type: string, format: uuid, description: '0.15.10400: the id of the bulk operation this record write belongs to (one paste/fill/cut); the API sets it as a transaction-local setting and reg_audit writes it to audit_log.bulk_action_id, so one bulk write undoes as one step.' }
     # ---------------------------------------------------------- Document Library
     PhotoRules:
       type: object

@@ -26295,6 +26295,19 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            grid_menus?: components["schemas"]["UiGridMenus"];
+        };
+        UiGridMenus: {
+            /** @description The org-level totals switch (default true). */
+            totals?: boolean;
+            /** @description The paste/fill size limit in cells (default 5000). */
+            paste_max_cells?: number;
+            /** @description What a drag fill does: copy repeats the first anchor, series infers a sequence from two anchors (default series). */
+            fill_pattern?: "copy" | "series";
+            /** @description What a cut writes into a number cell (default null). */
+            clear_number?: "null" | "zero";
+            /** @description What a cut writes into a text cell (default empty). */
+            clear_text?: "empty" | "null";
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -26325,6 +26338,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            grid_menus?: components["schemas"]["UiGridMenus"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -31111,6 +31125,8 @@ export interface components {
             custom?: components["schemas"]["CustomValues"];
             /** Format: uuid */
             external_party_id?: string | null;
+            /** Format: uuid */
+            bulk_action_id?: string;
         };
         PhotoRules: {
             min_count?: number;

@@ -11299,7 +11299,7 @@
     "select_group": "تحديد كل ما في {{group}}"
   },
   "totals": {"label": "الإجماليات", "sum": "المجموع", "avg": "المتوسط", "count": "العدد", "min": "الأدنى", "max": "الأعلى", "of_rows": "إجمالي {{count}} من الصفوف المحمّلة", "fn_for": "دالة إجمالي {{col}}"},
-  "gridEdit": {"done": "تم حفظ {{done}} خلية وتخطي {{skipped}}", "undo": "تراجع", "undo_done": "تم التراجع عن العملية الجماعية", "confirm_title": "كتابة {{count}} خلية؟", "confirm_body": "ستُكتب {{affected}} خلية وستُتخطى {{skipped}} خلية. يمكنك التراجع بعد الحفظ.", "confirm": "كتابة", "over_limit": "العملية كبيرة جداً: {{attempted}} خلية، والحد {{max}} خلية. قسّم اللصق إلى أجزاء أصغر.", "progress": "جارٍ الحفظ: {{done}} من {{total}}", "cancel": "إلغاء", "skip_frozen_baseline": "خط الأساس المجمد: التغيير عبر ضبط التغيير فقط", "skip_workflow_state": "حالة سير العمل لا تسمح بالتعديل", "skip_no_edit_right": "لا تملك حق التحرير لهذا السجل", "skip_column_locked": "العمود مقفل", "skip_computed": "حقل محسوب لا يُكتب", "skip_empty": "خلية فارغة", "skip_type_not_pasteable": "نوع الحقل لا يقبل اللصق", "skip_not_a_number": "ليس رقماً: {{text}}", "skip_date_not_iso": "التاريخ ليس بصيغة ISO (YYYY-MM-DD): {{text}}", "skip_not_in_list": "ليس من خيارات القائمة: {{text}}", "skip_version_conflict": "عدّل شخص آخر هذا السجل في الأثناء", "skip_save_failed": "تعذر الحفظ", "skip_cancelled": "أُلغيت العملية"},
+  "gridEdit": {"done": "تم حفظ {{done}} خلية وتخطي {{skipped}}", "undo": "تراجع", "undo_done": "تم التراجع عن العملية الجماعية", "confirm_title": "كتابة {{count}} خلية؟", "confirm_body": "ستُكتب {{affected}} خلية وستُتخطى {{skipped}} خلية. يمكنك التراجع بعد الحفظ.", "confirm": "كتابة", "over_limit": "العملية كبيرة جداً: {{attempted}} خلية، والحد {{max}} خلية. قسّم اللصق إلى أجزاء أصغر.", "progress": "جارٍ الحفظ: {{done}} من {{total}}", "cancel": "إلغاء", "skip_frozen_baseline": "خط الأساس المجمد: التغيير عبر ضبط التغيير فقط", "skip_workflow_state": "حالة سير العمل لا تسمح بالتعديل", "skip_no_edit_right": "لا تملك حق التحرير لهذا السجل", "skip_column_locked": "العمود مقفل", "skip_computed": "حقل محسوب لا يُكتب", "skip_empty": "خلية فارغة", "skip_type_not_pasteable": "نوع الحقل لا يقبل اللصق", "skip_not_a_number": "ليس رقماً: {{text}}", "skip_date_not_iso": "التاريخ ليس بصيغة ISO (YYYY-MM-DD): {{text}}", "skip_not_in_list": "ليس من خيارات القائمة: {{text}}", "skip_version_conflict": "عدّل شخص آخر هذا السجل في الأثناء", "skip_save_failed": "تعذر الحفظ", "skip_cancelled": "أُلغيت العملية", "skip_unchanged": "{{count}} تحمل القيمة أصلاً"},
   "ui": {
     "draft_found": "تم حفظ مسودة لما كتبته هنا.",
     "draft_restore": "استعادة",
@@ -11464,7 +11464,22 @@
     "panel_width_narrow": "ضيق",
     "panel_width_medium": "متوسط",
     "panel_width_wide": "عريض",
-    "panel_tabs": "إظهار التبويبات (الكل، غير المقروء، الأولوية) في اللوحة"
+    "panel_tabs": "إظهار التبويبات (الكل، غير المقروء، الأولوية) في اللوحة",
+    "grid_title": "قوائم الجدول",
+    "grid_note": "جدول السجل: الإجماليات، وحد اللصق والتعبئة، وما يكتبه القص.",
+    "grid_totals": "إظهار الإجماليات في الجدول",
+    "grid_paste_max_cells": "حد اللصق والتعبئة (خلايا)",
+    "grid_paste_max_cells_hint": "يُرفض أي لصق أو تعبئة أكبر من هذا (100–100,000).",
+    "grid_fill_pattern": "التعبئة بالسحب",
+    "grid_fill_pattern_hint": "المتسلسلة تستنتج تتابعاً من خليتين (1، 3 ← 5، 7…)؛ والنسخ يكرر الخلية الأولى.",
+    "grid_fill_pattern_series": "متسلسلة",
+    "grid_fill_pattern_copy": "نسخ",
+    "grid_clear_number": "القص يكتب في الرقم",
+    "grid_clear_number_null": "فارغ (null)",
+    "grid_clear_number_zero": "صفر (0)",
+    "grid_clear_text": "القص يكتب في النص",
+    "grid_clear_text_empty": "فارغ",
+    "grid_clear_text_null": "فارغ (null)"
   },
   "scan": {
     "button": "مسح",
@@ -12966,5 +12981,17 @@
     "smtpTlsNone": "بدون",
     "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
     "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
+  },
+  "range": {
+    "selected": "تم تحديد {{cells}} خلية ({{rows}} صفوف × {{cols}} أعمدة)",
+    "fill_down": "تعبئة لأسفل",
+    "fill_series": "تعبئة متسلسلة",
+    "fill_anchor": "تعبئة بقيمة الخلية المحددة",
+    "fill_handle": "اسحب للتعبئة",
+    "fill_preview_down": "التعبئة: {{values}}…",
+    "fill_preview_right": "النسخ: {{values}}…",
+    "cut": "قص",
+    "cut_done": "تم قص {{done}} خلية",
+    "cut_copy_failed": "فشل النسخ، فلم يتم قص شيء."
   }
 }

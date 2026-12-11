@@ -11,6 +11,8 @@
  * ambiguous with MM/DD/YYYY, so a non-ISO date is rejected with a clear
  * reason instead of being guessed. Lists match the option value in Arabic
  * or English (case-insensitive); a free list (no options) takes the text.
+ * C3-2: register options arrive as objects ({value, label_en, label_ar}) —
+ * a pasted label resolves to the stored value.
  * Only the grid's inline types are pasteable (text, number, date, list);
  * yes_no, user and external_team are not inline-editable and are skipped.
  */
@@ -67,15 +69,65 @@ export function pastedDate(text: string): string | null {
   return t;
 }
 
-/** A pasted list value: the matched option, or the text itself for a free list. Null when it matches nothing. */
+/**
+ * C3-2: a register list option as the client carries it (RegisterField.options):
+ * the stored value plus its Arabic/English labels. A pasted label resolves to
+ * the stored value — the grid shows labels, the database stores values.
+ */
+export interface ListOption {
+  value: string;
+  label_en?: string | null;
+  label_ar?: string | null;
+}
+
+function optionText(o: unknown): string | null {
+  if (typeof o === 'string') return o;
+  if (o && typeof o === 'object') {
+    const v = (o as ListOption).value;
+    return typeof v === 'string' ? v : null;
+  }
+  return null;
+}
+
+/** A pasted list value: the matched option's stored value, or the text itself for a free list. Null when it matches nothing. */
 export function pastedList(text: string, field: PastedField): string | null {
   const t = text.trim();
   const opts = field.options;
   if (Array.isArray(opts)) {
-    const hit = (opts as unknown[]).find((o) => typeof o === 'string' && o.trim().toLowerCase() === t.toLowerCase());
-    return typeof hit === 'string' ? hit : null;
+    const want = t.toLowerCase();
+    for (const o of opts as unknown[]) {
+      if (typeof o === 'string') {
+        if (o.trim().toLowerCase() === want) return o;
+        continue;
+      }
+      if (o && typeof o === 'object') {
+        const opt = o as ListOption;
+        const candidates = [opt.value, opt.label_en, opt.label_ar].filter(
+          (x): x is string => typeof x === 'string' && x.trim() !== '',
+        );
+        if (candidates.some((c) => c.trim().toLowerCase() === want)) return opt.value;
+      }
+    }
+    return null;
   }
   return t;
+}
+
+/** The display labels of a list field's options, in reading order (for series fill and header matching). */
+export function listOptionLabels(field: PastedField, lang: string): Array<{ value: string; label: string }> {
+  const opts = field.options;
+  if (!Array.isArray(opts)) return [];
+  const out: Array<{ value: string; label: string }> = [];
+  for (const o of opts as unknown[]) {
+    const value = optionText(o);
+    if (value === null) continue;
+    const label =
+      o && typeof o === 'object'
+        ? (lang === 'ar' && (o as ListOption).label_ar) || (o as ListOption).label_en || value
+        : value;
+    out.push({ value, label });
+  }
+  return out;
 }
 
 /** The value of pasted text for one field, or the reason it cannot be pasted. */
