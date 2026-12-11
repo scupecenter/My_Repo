@@ -10,15 +10,6 @@ import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const adjustmentSchema = z.object({
-  kind: z.enum(['supply_delay', 'shift', 'extra_crew']),
-  days: z.number().int().min(-365).max(365).optional(),
-  crews_pct: z.number().int().min(1).max(100).optional(),
-  node_id: uuidSchema.optional(),
-  from_node: z.string().max(40).optional(),
-  skill_code: z.string().max(30).optional(),
-  note: z.string().max(200).optional(),
-}).strict();
 const nodeSchema = z.object({
   parent_id: uuidSchema.nullable().optional(),
   code: z.string(),

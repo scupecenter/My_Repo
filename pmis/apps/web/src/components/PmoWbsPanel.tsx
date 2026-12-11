@@ -6,10 +6,11 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import {
   useHidePmoWbsDependency, useHidePmoWbsNode, usePmoWbsCpm, usePmoWbsLevel, usePmoWbsSimulate, usePmoWbsTree,
   useSavePmoWbsDependency, useSavePmoWbsNode,
-  type PmoWbsAdjustment, type PmoWbsNode, type PmoWbsSimulateResult,
+  type PmoWbsAdjustment, type PmoWbsLevel, type PmoWbsNode, type PmoWbsSimulateResult,
 } from '@/api/pmoWbs';
 import { errText } from './FormDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
 type Kind = PmoWbsAdjustment['kind'];
@@ -49,6 +50,7 @@ function PmoWbsBody({ region }: { region: string }) {
   const [fromNode, setFromNode] = useState('');
   const [list, setList] = useState<PmoWbsAdjustment[]>([]);
   const [sim, setSim] = useState<PmoWbsSimulateResult | null>(null);
+  const [levelResult, setLevelResult] = useState<PmoWbsLevel | null>(null);
   const [simErr, setSimErr] = useState('');
 
   const sites = useSites({ q: siteQ, region_id: region, scenario: '', overall_status: '', stage_code: '' }, siteQ.trim().length >= 2);
@@ -64,7 +66,9 @@ function PmoWbsBody({ region }: { region: string }) {
   const nodes = tree.data?.nodes ?? [];
   const deps = tree.data?.dependencies ?? [];
   const canWrite = tree.data?.can_write === true;
-  const pickSite = (id: string) => { setSiteId(id); setSim(null); setEditing(null); setFormErr(''); };
+  // Decision 11: the node edit form is an inline draft; leaving with an unsaved edit asks first (Save runs the same form save).
+  useUnsavedGuard({ scope: 'inline', dirty: () => editing !== null, label: t('pmo_wbs.title'), onSave: () => { saveNodeForm(); return 'stay'; } });
+  const pickSite = (id: string) => { setSiteId(id); setSim(null); setLevelResult(null); setEditing(null); setFormErr(''); };
 
   const startEdit = (n: PmoWbsNode) => {
     setEditing(n); setCode(n.code); setName(n.name); setParent(n.parent_id ?? ''); setMilestone(n.milestone_code ?? '');
@@ -123,7 +127,7 @@ function PmoWbsBody({ region }: { region: string }) {
     setSimErr(''); setList([...list, a]); setSim(null);
   };
   const runSim = () => simulate.mutate({ adjustments: list }, { onSuccess: setSim });
-  const runLevel = () => level.mutate({});
+  const runLevel = () => level.mutate({}, { onSuccess: setLevelResult });
   const tone = (n: number | null | undefined) => (n === null || n === undefined || n === 0 ? '' : n > 0 ? 'text-lateInk' : 'text-doneInk');
 
   return (
@@ -320,9 +324,9 @@ function PmoWbsBody({ region }: { region: string }) {
             <p className="text-xs text-mute">{t('pmo_wbs.suggestions_note')}</p>
             <button type="button" className="btn btn-primary" data-testid="pmo-wbs-level-run" disabled={level.isPending} onClick={runLevel}>{t('pmo_wbs.level_run')}</button>
             {level.isError && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-level-error">{errText(level.error, t)}</p>}
-            {level.data && (
+            {levelResult && (
               <div className="space-y-2" data-testid="pmo-wbs-level">
-                {level.data.skills.map((s) => (
+                {levelResult.skills.map((s) => (
                   <div key={s.skill}>
                     <h4 className="text-sm font-semibold">{s.name_en} · {t('pmo_wbs.capacity')}: {s.capacity_days}</h4>
                     <table className="w-full text-sm" data-testid={`pmo-wbs-skill-${s.skill}`}>
@@ -333,10 +337,10 @@ function PmoWbsBody({ region }: { region: string }) {
                     </table>
                   </div>
                 ))}
-                {level.data.moves.length > 0 && (
+                {levelResult.moves.length > 0 && (
                   <table className="w-full text-sm" data-testid="pmo-wbs-moves">
                     <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.code')}</th><th>{t('pmo_wbs.from_week')}</th><th>{t('pmo_wbs.to_week')}</th><th>{t('pmo_wbs.days')}</th></tr></thead>
-                    <tbody>{level.data.moves.map((m) => (
+                    <tbody>{levelResult.moves.map((m) => (
                       <tr key={m.node_id}><td>{m.code}</td><td className="text-center">{m.from_week}</td><td className="text-center">{m.to_week}</td><td className="text-center">{m.days}</td></tr>
                     ))}</tbody>
                   </table>
