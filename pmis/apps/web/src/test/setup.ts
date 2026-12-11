@@ -20,8 +20,9 @@ for (const proto of [Request.prototype, Object.getPrototypeOf(Request.prototype)
 const readBytes = (blob: Blob) => new Promise<ArrayBuffer>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result as ArrayBuffer); r.onerror = () => bad(r.error); r.readAsArrayBuffer(blob); });
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' });
-  // jsdom 29 files do not survive a Node 24 fetch (Vitest issue 9135, 11587): the part arrives empty and fetch fails. The tests hand fetch Node's own
-  // FormData and File with the same bytes. Installed after server.listen, so it wraps the MSW interceptor.
+  // jsdom files do not survive a Node 24 fetch (Vitest issue 9135, 11587): the part arrives empty and fetch fails. Seen on jsdom 29; the
+  // workaround is kept under jsdom 31 until the suite proves it unneeded. The tests hand fetch Node's own FormData and File with the same
+  // bytes. Installed after server.listen, so it wraps the MSW interceptor.
   const NativeFormData = ((await new Response(new URLSearchParams()).formData()) as FormData).constructor as typeof FormData;
   const send = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
