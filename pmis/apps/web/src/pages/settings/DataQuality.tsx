@@ -83,6 +83,8 @@ export function DataQualityScreen() {
                     <tr key={i} className="border-t border-line" data-testid={`dq-row-${c.check}`}>
                       {Object.entries(r).filter(([k]) => !k.endsWith('_id') || k === 'region_id').map(([k, val]) => <td key={k} className="p-1"><span className="text-xs text-mute">{k}</span> <span className="mono">{cell(val)}</span></td>)}
                       {typeof r.site_id === 'string' && <td className="p-1"><Link className="text-accentText underline" to={`/sites/${r.site_id}`}>{t('dq.open_site')}</Link></td>}
+                      {typeof r.register_key === 'string' && typeof r.record_id === 'string' && <td className="p-1"><Link className="text-accentText underline" to={`/registers/${r.register_key}/records/${r.record_id}`}>{t('dq.open_record')}</Link></td>}
+                      {typeof r.kind === 'string' && <td className="p-1"><Link className="text-accentText underline" to={`/admin/settings/data/mapping?kind=${r.kind}&status=pending`}>{t('dq.open_queue')}</Link></td>}
                     </tr>))}
                 </tbody></table></div>)}
               {c.truncated && <p className="text-xs text-mute" data-testid={`dq-more-${c.check}`}>{t('dq.truncated', { n: rep.data?.max_rows })}</p>}
