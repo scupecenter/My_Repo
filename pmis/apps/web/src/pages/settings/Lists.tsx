@@ -18,6 +18,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { LoadingSkeleton } from '@/components/States';
+import { KIND_ICON, KIND_TONE, STATE_KINDS, suggestKind, type StateKind } from '@/lib/stateKind';
 
 const split = (s: string) =>
   s
@@ -291,6 +292,7 @@ export function Lists() {
                 <th className="p-2 text-start">{t("lists.aliases")}</th>
                 <th className="p-2 text-start">{t("lists.groups")}</th>
                 <th className="p-2 text-start">{t("lists.colour")}</th>
+                <th className="p-2 text-start">{t("lists.kind")}</th>
                 <th className="p-2 text-start">{t("lists.parent_value")}</th>
                 <th />
               </tr>
@@ -358,6 +360,12 @@ export function Lists() {
                     ) : (
                       ", "
                     )}
+                  </td>
+                  <td className="p-2">
+                    <span className={`chip ${KIND_TONE[(v.kind ?? 'neutral') as StateKind]}`}>
+                      <span aria-hidden>{KIND_ICON[(v.kind ?? 'neutral') as StateKind]}</span>
+                      {t(`state_colours.kind_${v.kind ?? 'neutral'}`)}
+                    </span>
                   </td>
                   <td className="p-2 mono text-mute">
                     {v.parent_code ?? "-"}
@@ -591,9 +599,13 @@ function ListDialog({
     multi_select: list?.multi_select ?? false,
     parent_catalogue: list?.parent_catalogue ?? "",
     colour: value?.colour ?? "",
+    kind: (value?.kind ?? "neutral") as StateKind,
     is_default: value?.is_default ?? false,
     parent_code: value?.parent_code ?? "",
   });
+  const [kindTouched, setKindTouched] = useState(false);
+  // Step 3b: the kind defaults to the suggestion from the label until the user picks one.
+  const kind = kindTouched ? (f.kind as StateKind) : (suggestKind(f.label_en) ?? (f.kind as StateKind));
   const m = {
     "new-list": create,
     "edit-list": update,
@@ -668,6 +680,7 @@ function ListDialog({
             aliases: split(f.aliases),
             groups: split(f.groups),
             colour: f.colour.trim() || null,
+            kind,
             is_default: f.is_default,
             parent_code: dlg.list.parent_catalogue
               ? f.parent_code || null
@@ -693,6 +706,7 @@ function ListDialog({
             sort_order: Number(f.sort_order),
             is_active: f.is_active,
             colour: f.colour.trim() || null,
+            kind,
             is_default: f.is_default,
             parent_code: dlg.list?.parent_catalogue
               ? f.parent_code || null
@@ -852,6 +866,27 @@ function ListDialog({
               maxLength: 7,
             })}
             {err("/colour")}
+            <label className="block text-sm font-semibold">
+              {t("lists.kind")}
+              <select
+                className="input mt-1 font-normal"
+                data-testid="lists-in-kind"
+                value={kind}
+                onChange={(e) => { setKindTouched(true); set("kind")(e.target.value); }}
+              >
+                {STATE_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {t(`state_colours.kind_${k}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {err("/kind")}
+            {!kindTouched && suggestKind(f.label_en) && (
+              <p className="text-xs text-mute">
+                {t("lists.kind_suggested", { kind: t(`state_colours.kind_${suggestKind(f.label_en)!}`) })}
+              </p>
+            )}
             {check("is_default", t("lists.is_default_hint"))}
             {err("/is_default")}
             {list?.parent_catalogue && (

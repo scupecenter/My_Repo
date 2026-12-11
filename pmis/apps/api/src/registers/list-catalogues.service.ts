@@ -72,6 +72,7 @@ const valueFields = {
     .regex(/^#[0-9A-Fa-f]{6}$/)
     .nullable()
     .optional(),
+  kind: z.enum(['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral', 'lock']).optional(),
   is_default: z.boolean().optional(),
   parent_code: z.string().min(1).max(80).nullable().optional(),
   reason,
@@ -113,6 +114,7 @@ interface ValueRow {
   is_active: boolean;
   version: number;
   colour: string | null;
+  kind: string;
   is_default: boolean;
   parent_code: string | null;
   deactivate_reason: string | null;
@@ -143,7 +145,7 @@ export class ListCataloguesService {
     const codes = cats.map((c) => c.code);
     const values = await this.db.tx.$queryRaw<ValueRow[]>(Prisma.sql`
       SELECT v.catalogue_code, v.id::text AS id, v.code, v.label_en, v.label_ar, v.aliases, v.groups, v.sort_order, v.is_active, v.version,
-        v.colour, v.is_default, p.code AS parent_code, v.deactivate_reason, v.deactivated_at
+        v.colour, v.kind, v.is_default, p.code AS parent_code, v.deactivate_reason, v.deactivated_at
       FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id
       WHERE v.catalogue_code = ANY(${codes}::text[]) ${inactive ? Prisma.empty : Prisma.sql`AND v.is_active`}
       ORDER BY v.catalogue_code, v.sort_order, v.code COLLATE "C"`);
@@ -181,6 +183,7 @@ export class ListCataloguesService {
           is_active: v.is_active,
           version: v.version,
           colour: v.colour,
+          kind: v.kind,
           is_default: v.is_default,
           parent_code: v.parent_code,
           deactivate_reason: v.deactivate_reason,

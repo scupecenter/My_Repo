@@ -1,6 +1,6 @@
 // All colours come from design/tokens.css variables (light + [data-theme=dark]).
 const v = (n) => `var(--${n})`;
-const STATES = ['done', 'progress', 'late', 'locked', 'na', 'planned'];
+const STATES = ['done', 'progress', 'late', 'rejected', 'locked', 'na', 'planned'];
 const stateColors = Object.fromEntries(STATES.flatMap((s) => ['fg', 'bg', 'border'].map((k) => [`state-${s}-${k}`, v(`state-${s}-${k}`)])));
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
