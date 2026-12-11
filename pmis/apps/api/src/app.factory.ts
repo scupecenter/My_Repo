@@ -21,16 +21,11 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
-  // 4296: the raw body is kept only for the HMAC-signed integration webhooks, so the signature is
-  // verified over the exact bytes the provider sent.
-  app.useBodyParser('json', {
-    limit: '100kb',
-    verify: (req: { originalUrl?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
-      if (/\/integrations\/(sync\/(erp|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
-        req.rawBody = Buffer.from(buf);
-      }
-    },
-  });
+  // 4296: Nest reserves `verify`: with rawBody: true at creation it captures req.rawBody for
+  // every JSON request, overwriting any user-supplied verify (Nest 11 and 12), so the
+  // HMAC-signed integration webhooks still get the exact bytes sent. The path-scoped verify
+  // is removed: it never ran, and the Nest 12 json options type no longer accepts it.
+  app.useBodyParser('json', { limit: '100kb' });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   app.use(requestIdMiddleware);
