@@ -499,7 +499,8 @@ info:
     - 0.15.563 (2026-11-28): the dashboard cards for invoices, pending warehouse movements and stale open risks and issues (migration 0703). Additive and read only. `GET /dashboard/ops` gains `invoices_due`, `warehouse_pending` and `stale_open` (`DashboardOpsInvoicesDue`, `DashboardOpsWarehousePending`, `DashboardOpsStaleOpen`). Each needs the view right of its own register (invoices; warehouse; risks and issues, each answered on its own) and answers `available: false` with null figures without it. Counts and ages only, no amounts. Settings > Dashboard gains the card codes `ops_invoices`, `ops_warehouse` and `ops_stale`.
     - 0.15.560 (2026-11-28): a third generic alert kind `date_approaching` for the alert rules (L5; migration 0700, mirror `db/sql/699_alert_date_approaching.sql`). Params `{register_key, date_field, days_before 0..365}`: `register_key` is an active register and `date_field` a date-type field of it (422 `invalid` at `/params/register_key`, `/params/date_field` or `/params/days_before` otherwise). The daily run notifies for every current approved record whose date falls from today up to `days_before` days ahead, once per record and date, with the EN/AR template, closed audience and in-app delivery of 0342. Placeholders `{{record}}`, `{{due}}`, `{{days}}`, `{{field}}`, `{{register}}`. `GET /settings/alert-rules` lists the kind in `catalogue.kinds` and gains `catalogue.date_fields` (register_key, code, label_en, label_ar) for the form. Additive, no table, no grant or role change. Contractor team records are covered through the contractors field `safety_cert_expiry`; a date field added to any register later (for example a C4 calibration due date) is offered without a code change.
     - 0.15.408 (2026-11-27): hardening layer 1a, locks for the Warehouse (migration 0565). Additive. `GET /entity-locks` lists the open locks of a kind; `POST` and `DELETE` on `/entity-locks/{kind}/{id}` lock or unlock one Warehouse item or movement (the kinds `daily_plan` and `daily_plan_row` are used from the next migration), and `POST` and `DELETE` on `/entity-locks/columns/{kind}/{field}` lock or unlock a column for every record. Same model as the register locks: the administer right, a reason, step-up and an audit entry; a locked record or column answers 403 `register_locked` from the item and movement writers for everyone except a System Admin. `DELETE /warehouse/items/{id}` no longer deletes: it hides the item (`is_active` false, reason, audit); the response keeps `deleted` and adds `hidden`. No grant, role or permission change.
-    - 0.15.409 (2026-11-27): hardening layer 1b, locks for the Daily Plan (migration 0566, after 0565). Additive. The `entity-locks` routes of 0.15.408 take the kinds `daily_plan` (the plan of a region and day) and `daily_plan_row` (one stored row, and a column of the rows for every plan). A locked plan or row refuses the plan doors (a manual value, add, remove, and the template import) with 403 `register_locked` for everyone except a System Admin; a locked column refuses a body that names it. The plan head gains `plan_id` and `entity_locked`, a row gains `row_id` (null until stored), and `can_edit` is false on a locked plan for a non-admin. Same administer right, reason, step-up and audit as the register locks. The day lock of 0149 is unchanged.
+    - 0.15.409 (2026-11-27): hardening layer 1b, locks for the Daily Plan (migration 0566, after 0565). Additive.
+    - 0.15.10020 (2026-12-12): record locks (migration 10020, L4-1). Additive. `entity_locks` grows the kinds site, company, task, snag, document and the six PMO kinds (project, baseline, gate, benefit, contract, risk); no second lock table. `lock_set()` dispatches them and `locks_open` lists them unchanged. A trigger guard (`record_lock_guard()`) refuses every write on a locked record — fields, workflow moves, comments, attachments, links, follows and sub-create under a locked parent — with 403 `register_locked` (who, when, why); reads stay allowed and only unlock writes. New `GET/PUT /settings/record-locks` (locks.records, off by default): master switch, excluded kinds, default expiry, stale review, follower notifications on by default, who may lock (scope administer; only a System Admin unlocks another's lock). Locks may expire; stale locks are flagged. Users cannot be locked. PMO kinds are System Admin only until the PMO objects land. The `entity-locks` routes of 0.15.408 take the kinds `daily_plan` (the plan of a region and day) and `daily_plan_row` (one stored row, and a column of the rows for every plan). A locked plan or row refuses the plan doors (a manual value, add, remove, and the template import) with 403 `register_locked` for everyone except a System Admin; a locked column refuses a body that names it. The plan head gains `plan_id` and `entity_locked`, a row gains `row_id` (null until stored), and `can_edit` is false on a locked plan for a non-admin. Same administer right, reason, step-up and audit as the register locks. The day lock of 0149 is unchanged.
     - 0.15.562 (2026-11-28): a module with registers and no permission grant is told to the System Admins and shown on the Matrix coverage screen (L8; migration 0702, mirror `db/sql/701_module_no_grants_notice.sql`). `GET /matrix/coverage` gains `modules_without_grants` (module_key, name_en, registers). The daily job writes one in-app notification (kind `module_no_grants`, link the Matrix, the admin's language) per System Admin and module the first time the module is seen without grants. Read and notify only: no grant, role, profile or Matrix cell is changed and the seeds stay empty. Additive, no table or setting.
     - 0.15.867 (2026-11-29): `GET /me/drafts/{draft_key}?optional=true` answers 204 when there is no draft (N-031; no migration). Additive. Without the parameter it still answers 404. The web form asks with it, so a missing `form.viewpref.*` draft no longer shows a 404 in the browser console. No table, grant or permission change.
     - 0.15.897 (2026-11-29): `GET /health` gains three words in `checks`: `migrations` (`ok`, `behind`, `unmanaged`), `storage` (`ok`, `failing`) and `pdf` (`ok`, `missing`). Additive; no migration. `degraded` also when the document store is not writable or the database is behind the code. The installer and update.sh stop when database, migrations or storage are not `ok`.
@@ -23951,9 +23952,9 @@ paths:
     get:
       tags: [warehouse]
       operationId: listEntityLocks
-      summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
+      summary: Open locks of the Warehouse, the Daily Plan, the records and the PMO objects (0.15.408, 0.15.10020)
       parameters:
-      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
       responses:
         '200':
           description: The open record locks and column locks.
@@ -23976,6 +23977,8 @@ paths:
                         locked_at: {type: string}
                         locked_by: {type: [string, 'null']}
                         label: {type: [string, 'null']}
+                        expires_at: {type: [string, 'null']}
+                        stale: {type: boolean}
                   columns:
                     type: array
                     items:
@@ -24051,13 +24054,13 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /entity-locks/{kind}/{target_id}:
     parameters:
-    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
     - {name: target_id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       tags: [warehouse]
       operationId: lockEntity
-      summary: Lock one item, movement, plan or plan row (0.15.408)
-      description: The administer right of the target (items and movements in the Warehouse, plans and rows in the Daily Plan region). A reason and step-up are required; audited. A locked target refuses changes (403 `register_locked`) except from a System Admin.
+      summary: Lock one item, movement, plan, plan row, site, company, task, snag, document or PMO object (0.15.408, 0.15.10020)
+      description: The administer right of the target (items and movements in the Warehouse, plans and rows in the Daily Plan region; sites, tasks, snags and documents by administer on Sites in the region; companies by administer on Contractors in all regions; PMO objects by a System Admin until the PMO objects land). A reason and step-up are required; audited. A locked target refuses changes (403 `register_locked`) except from a System Admin. Record and PMO locks need the locks.records switch on; an optional expires_at ends the lock by itself.
       x-step-up: true
       x-db-path: ent_lock_set
       requestBody:
@@ -24108,6 +24111,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/record-locks:
+    get:
+      tags: [settings]
+      operationId: getRecordLocksSettings
+      summary: Record-lock settings (0.15.10020)
+      description: 'The locks.records settings: master switch (off by default), excluded kinds, default expiry days, stale review days, follower notifications (on by default) and who may lock. System Admin or a settings viewer.'
+      responses:
+        '200':
+          description: The record-lock settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLocksSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveRecordLocksSettings
+      summary: Save the record-lock settings (0.15.10020)
+      description: System Admin only. A reason and step-up are required; If-Match by version; audited.
+      x-step-up: true
+      x-db-path: admin_save_record_locks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value, reason]
+              additionalProperties: false
+              properties:
+                value: {$ref: '#/components/schemas/RecordLocksSettingsInput'}
+                reason: {type: string, minLength: 3}
+                version: {type: [integer, 'null']}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLocksSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/items/{item_id}/history:
@@ -37600,6 +37646,29 @@ components:
               register_key: { type: string }
               field_code: { type: string }
               column: { type: string, description: 'The column of a child list.' }
+    RecordLocksSettings:
+      type: object
+      required: [enabled, excluded_kinds, default_expiry_days, stale_review_days, notify_followers, who_may_lock, version]
+      properties:
+        enabled: {type: boolean}
+        excluded_kinds: {type: array, items: {type: string, enum: [site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
+        default_expiry_days: {type: [integer, 'null'], minimum: 1, maximum: 3650}
+        stale_review_days: {type: integer, minimum: 1, maximum: 3650}
+        notify_followers: {type: boolean}
+        who_may_lock: {type: string, enum: [scope_admin, sysadmin_only]}
+        version: {type: integer}
+        updated_at: {type: [string, 'null']}
+        updated_by: {type: [string, 'null']}
+    RecordLocksSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        excluded_kinds: {type: array, items: {type: string, enum: [site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
+        default_expiry_days: {type: [integer, 'null'], minimum: 1, maximum: 3650}
+        stale_review_days: {type: integer, minimum: 1, maximum: 3650}
+        notify_followers: {type: boolean}
+        who_may_lock: {type: string, enum: [scope_admin, sysadmin_only]}
     ListCatalogueInput:
       type: object
       required: [code, name_en, reason]

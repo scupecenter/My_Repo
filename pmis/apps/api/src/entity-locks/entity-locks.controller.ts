@@ -4,7 +4,7 @@ import { Auth } from "../auth/decorators";
 import { oneParam, type Query as Q } from "../common/query";
 import { EntityLocksService } from "./entity-locks.service";
 
-/** Contract tag `locks`: lock and unlock a Warehouse item or movement, a Daily Plan or one of its rows, or a column of them (migration 0565). */
+/** Contract tag `locks`: lock and unlock a Warehouse item or movement, a Daily Plan or one of its rows, a column of them (migration 0565), or a site, company, task, snag, document or PMO object (migration 10020). */
 @Controller("entity-locks")
 export class EntityLocksController {
   constructor(private readonly locks: EntityLocksService) {}
