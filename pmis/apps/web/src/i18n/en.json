@@ -589,7 +589,7 @@
     "incidents": "Incidents & Security",
     "mail": "Mail"
   },
-  "sui": {"locked_reason": "Your administrator set this for everyone", "changed": "Changed", "reset": "Reset", "reset_hint": "Put the default value back", "default_is": "Default: {{value}}", "enabled": "{{name}} enabled", "disabled": "{{name}} disabled", "locked": "{{name}} is locked"},
+  "sui": {"locked_reason": "Your administrator set this for everyone", "changed": "Changed", "reset": "Reset", "reset_hint": "Put the default value back", "default_is": "Default: {{value}}", "enabled": "{{name}} enabled", "disabled": "{{name}} disabled", "locked": "{{name}} is locked", "undo": "Undo", "ok": "OK", "ok_in_zero": "OK", "ok_in_one": "OK ({{count}})", "ok_in_other": "OK ({{count}})", "ok_action": "OK, {{action}}", "countdown_announce_zero": "OK is available now.", "countdown_announce_one": "OK becomes available in {{count}} second.", "countdown_announce_other": "OK becomes available in {{count}} seconds."},
   "toast": {
     "done": "Done",
     "close": "Close the message"
@@ -9454,6 +9454,8 @@
     "max": "Largest"
   },
   "labels": {
+    "added": "Label \"{{name}}\" added",
+    "removed": "Label \"{{name}}\" removed",
     "button": "Labels",
     "personal": "Your own coloured labels. Only you see them; they change nobody's access.",
     "hide": "Hide",

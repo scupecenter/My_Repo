@@ -589,7 +589,7 @@
     "incidents": "الحوادث والأمن",
     "mail": "البريد"
   },
-  "sui": {"locked_reason": "حدّد المسؤول هذا الخيار للجميع", "changed": "معدّل", "reset": "إعادة", "reset_hint": "إرجاع القيمة الافتراضية", "default_is": "الافتراضي: {{value}}", "enabled": "تم تفعيل {{name}}", "disabled": "تم تعطيل {{name}}", "locked": "{{name}} مقفل"},
+  "sui": {"locked_reason": "حدّد المسؤول هذا الخيار للجميع", "changed": "معدّل", "reset": "إعادة", "reset_hint": "إرجاع القيمة الافتراضية", "default_is": "الافتراضي: {{value}}", "enabled": "تم تفعيل {{name}}", "disabled": "تم تعطيل {{name}}", "locked": "{{name}} مقفل", "undo": "تراجع", "ok": "موافق", "ok_in_zero": "موافق", "ok_in_one": "موافق ({{count}})", "ok_in_two": "موافق ({{count}})", "ok_in_few": "موافق ({{count}})", "ok_in_many": "موافق ({{count}})", "ok_in_other": "موافق ({{count}})", "ok_action": "موافق، {{action}}", "countdown_announce_zero": "زر موافق متاح الآن.", "countdown_announce_one": "يصبح زر موافق متاحًا بعد ثانية واحدة.", "countdown_announce_two": "يصبح زر موافق متاحًا بعد ثانيتين.", "countdown_announce_few": "يصبح زر موافق متاحًا بعد {{count}} ثوانٍ.", "countdown_announce_many": "يصبح زر موافق متاحًا بعد {{count}} ثانية.", "countdown_announce_other": "يصبح زر موافق متاحًا بعد {{count}} ثانية."},
   "toast": {
     "done": "تم",
     "close": "إغلاق الرسالة"
@@ -9554,6 +9554,8 @@
     "max": "الأكبر"
   },
   "labels": {
+    "added": "أُضيفت التسمية «{{name}}»",
+    "removed": "أُزيلت التسمية «{{name}}»",
     "button": "التصنيفات",
     "personal": "تصنيفاتك الملونة الخاصة. أنت وحدك تراها، ولا تغيّر صلاحية أحد.",
     "hide": "إخفاء",
