@@ -10,7 +10,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, notifyAdminsCooldown, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -446,6 +446,7 @@ const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
 const productName = { name: DEFAULT_PRODUCT_NAME, version: 1 };
 const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
+const notifyAdminsCooldownView = () => ({ ...notifyAdminsCooldown(), can_edit: isAdmin() });
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
 const CARD_FIELDS = CARD_KEYS;
 const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.97', can_edit: isAdmin() });
@@ -1562,6 +1563,26 @@ export const settingsHandlers = [
     Object.assign(identity(), { default_brand: b.default_brand, allow_user_choice: b.allow_user_choice, defaults: nextDefaults, version: identity().version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
     const j = identityView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.9640: the cooldown between two "notify the System Admins" requests
+  http.get(`${B}/settings/notify-admins/cooldown`, () => { const g = guard(); if (g) return g; const j = notifyAdminsCooldownView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/notify-admins/cooldown`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ cooldown_minutes?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['cooldown_minutes', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.cooldown_minutes !== 'number' || !Number.isInteger(b.cooldown_minutes) || b.cooldown_minutes < 1 || b.cooldown_minutes > 1440) errs.push({ path: '/cooldown_minutes', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, notifyAdminsCooldown().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (notifyAdminsCooldown().cooldown_minutes === b.cooldown_minutes) return problem(409, 'invalid_transition', 'This is already the cooldown.');
+    const v = viewer()!;
+    Object.assign(notifyAdminsCooldown(), { cooldown_minutes: b.cooldown_minutes, version: notifyAdminsCooldown().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
+    const j = notifyAdminsCooldownView();
     return HttpResponse.json(j, tag(j.version));
   }),
 

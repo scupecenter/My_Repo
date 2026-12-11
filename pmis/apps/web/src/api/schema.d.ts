@@ -8988,6 +8988,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notify-admins/cooldown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The wait between two "notify the System Admins" requests (0.15.9640)
+         * @description Every signed-in user may read it (the pending user's request shows the wait). `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getNotifyAdminsCooldown"];
+        /**
+         * Set the wait between two "notify the System Admins" requests (reason, step-up, If-Match, audited) (0.15.9640)
+         * @description A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise, also for a delegate limited to some regions). A reason
+         *     (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and values outside 1 to 1440 minutes are 422. Saving the
+         *     value in force is 409 `invalid_transition`. Audited `notify_admins_cooldown_minutes_update` with `{cooldown_minutes}` before and after.
+         */
+        put: operations["setNotifyAdminsCooldown"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/settings": {
         parameters: {
             query?: never;
@@ -28538,6 +28564,21 @@ export interface components {
             allow_user_choice: boolean;
             /** @description 0.15.230 (0241): the organization appearance defaults; omitted keeps the current ones. */
             defaults?: components["schemas"]["UiPrefs"];
+        };
+        /** @description 0.15.9640. The cooldown between two "notify the System Admins" requests (setting `notify_admins.cooldown_minutes`, migration 9640). */
+        NotifyAdminsCooldown: {
+            /** @description Minutes one person waits between two requests; the default is 60. */
+            cooldown_minutes: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin or a delegate of `settings` edit for all regions. */
+            can_edit: boolean;
+        };
+        NotifyAdminsCooldownInput: components["schemas"]["WithReason"] & {
+            cooldown_minutes: number;
         };
         /** @description 0.15.97. A support link under the sign-in form. http(s) or mailto only. */
         SupportLink: {
@@ -51503,6 +51544,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getNotifyAdminsCooldown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cooldown settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyAdminsCooldown"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setNotifyAdminsCooldown: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyAdminsCooldownInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyAdminsCooldown"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getMediaSettings: {
         parameters: {
             query?: never;
@@ -69761,133 +69858,4 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The inboxes after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSharedInbox"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMailSharedItems: {
-        parameters: {
-            query?: {
-                state?: "open" | "claimed" | "done";
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The items. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSharedItem"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    postMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailSharedPostInput"];
-            };
-        };
-        responses: {
-            /** @description Posted. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    claimMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Claimed (no body). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    doneMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    note: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done (no body). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-}
+            /** @description The inboxes after th

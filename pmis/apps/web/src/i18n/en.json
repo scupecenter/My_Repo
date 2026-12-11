@@ -1776,6 +1776,7 @@
     "section_alerts_push": "Web push",
     "section_alerts_mail": "Mail kinds",
     "section_alerts_access-requests": "Access request notices",
+    "section_alerts_notify-admins": "Notify admins cooldown",
     "section_alerts_outbound": "Outbound",
     "section_alerts_inbound": "Inbound",
     "section_security_locks": "Lock keys",
@@ -8959,6 +8960,18 @@
     "empty": "No active roles.",
     "never": "Never changed: no role is allowed.",
     "confirm": "Allowed roles after saving: {{count}}. Your password is asked again and the change is written to the audit log."
+  },
+  "notifyAdminsCooldown": {
+    "title": "Notify the System Admins: cooldown",
+    "note": "How long one person waits between two requests to the System Admins. A second request inside the wait is refused and shows the time left.",
+    "field": "Cooldown (minutes)",
+    "field_note": "1 to 1440 minutes. The default is 60.",
+    "minutes": "minutes",
+    "invalid": "Use 1 to 1440 minutes.",
+    "updated": "Last changed by {{name}} on {{when}}",
+    "never": "Not changed since installation.",
+    "readonly": "Only a System Admin, or a person they delegated settings to for all regions, can change this.",
+    "confirm": "Change the cooldown to {{minutes}} minutes? The change is audited with your reason."
   },
   "identity": {
     "product_title": "Product name",

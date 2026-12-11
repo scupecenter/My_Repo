@@ -108,6 +108,8 @@ const fresh = () => ({
   profiles: {} as Record<string, { display_name?: string; phone?: string | null; locale?: 'en' | 'ar'; theme?: 'light' | 'dark'; ui_brand?: Brand | null; ui_prefs?: Record<string, unknown>; email?: string; version: number }>,
   /** 0.15.41 (migration 0130): Settings, Identity & themes (setting ui.identity). */
   identity: initIdentity(),
+  /** 0.15.9640 (migration 9640): the cooldown between two "notify the System Admins" requests (setting notify_admins.cooldown_minutes). */
+  notifyAdminsCooldown: initNotifyAdminsCooldown(),
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
   fieldForms: initFieldForms(),
@@ -183,6 +185,9 @@ export function sessionBody(): Session {
   };
 }
 
+function initNotifyAdminsCooldown() {
+  return { cooldown_minutes: 60, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null } };
+}
 function initIdentity() {
   return { default_brand: 'current' as Brand, allow_user_choice: true, defaults: {} as Record<string, string>, pref_options: APPEARANCE_OPTIONS as unknown as Record<string, string[]>, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
     /** 0243: the workspace logo metadata (ui_assets); the bytes live in uiAssetBytes (not persisted). */
@@ -243,6 +248,8 @@ export const putUiAssetBytes = (key: string, mime: string, bytes: Uint8Array) =>
 export const uiAssetBytesOf = (key: string) => uiAssetBytes.get(key);
 /** 0.15.41: the identity settings (older saved mock states have none). */
 export const identity = () => (db().identity ??= initIdentity());
+/** 0.15.9640: the notify-admins cooldown (older saved mock states have none). */
+export const notifyAdminsCooldown = () => (db().notifyAdminsCooldown ??= initNotifyAdminsCooldown());
 /** The design a user sees: their own while the admin allows a choice, else the organization default (ui_effective_brand). */
 export const effectiveBrand = (stored: Brand | null | undefined): Brand => (identity().allow_user_choice && stored ? stored : identity().default_brand);
 /** 0241: the appearance a user sees: their own choices while the admin allows a choice, over the organization defaults (ui_effective_prefs). The dimensions only: a stored ui_prefs may also carry the personal sidebar (0197). */
