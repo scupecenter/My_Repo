@@ -79,6 +79,8 @@ info:
     - 0.15.1502 (2026-11-29): Offline register entry in Field mode (migration 1502, mirror `db/sql/1502_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
+    - 0.15.941 (2026-11-29): affected-preview before saving a risky setting (migration 0941, mirror `db/sql/941_setting_impact_preview.sql`). Additive, read-only. New `POST /settings/impact-preview` ({key, body}) returns what a proposed value of `tasks.idle_alert` or `kanban.wip_limits` would change; it needs the right of the save of that setting. No table, no setting, no write path.
+    - 0.15.4948 (2026-12-03): the affected-preview also covers the progress-RAG thresholds (SL-7; no migration, contract line only). `POST /settings/impact-preview` with key `dashboard.progress_rag` and body `{items}` (the same items the save takes) colours the live figures of the latest progress snapshots of the project and each region with the saved and the proposed thresholds and counts the flips per figure (SPI, progress against plan, weekly velocity). Read-only, same right as the save, nothing stored.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
@@ -101,10 +103,8 @@ info:
 
 
     - 0.15.813 (2026-11-29): no endpoint or field change (N-067, web only, no migration). The Form templates screen can build the HTML file of a checklist from a list of items; the upload, versions, approval and the task code that triggers the form are unchanged.
-    - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
-    - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
     - 0.15.4682 (2026-12-03): the Settings switch of the site-complexity weighting (DAY1-16; migration 4682, mirror `db/sql/4682_dash_site_complexity_switch.sql`). Additive. The setting `dashboard.site_complexity_weighting` exists since 0.15.593 (default true; false pins every derived site coefficient to 1, exactly the previous behaviour) but only SQL could write it. `GET /settings/dashboard/site-complexity-weighting` (`getSiteComplexityWeighting`, needs `dashboard.view`) and `PUT /settings/dashboard/site-complexity-weighting` (`setSiteComplexityWeighting`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_site_complexity_weighting_update`) read and set it. The calculation itself is unchanged. No new key, no table.
 
@@ -19431,6 +19431,32 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/impact-preview:
+    post:
+      tags: [settings]
+      operationId: previewSettingImpact
+      summary: What a proposed value of a setting would change, before it is saved (0.15.941)
+      description: A read, nothing is saved. Needs the right of the save of that setting (System Admin or a settings delegate for every region; 403 otherwise). `key` is `tasks.idle_alert` (body `{enabled, working_days}`), `kanban.wip_limits` (body `{limits}`), `contractors.performance` (body `{thresholds}`, the same object the save takes) or `dashboard.progress_rag` (body `{items}`, the same items the save takes; the figures of the latest progress snapshots of the project and each region are coloured with the saved and the proposed thresholds and the flips counted). 422 for a value out of range or an unknown key.
+      x-db-path: preview_idle_alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingImpactRequest'}
+      responses:
+        '200':
+          description: The counts the proposed value would change.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/IdleImpactPreview'}
+                  - {$ref: '#/components/schemas/WipImpactPreview'}
+                  - {$ref: '#/components/schemas/ContractorImpactPreview'}
+                  - {$ref: '#/components/schemas/ProgressRagImpactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/change-log:
     get:
       tags: [settings]
@@ -45371,6 +45397,115 @@ components:
           required: [items]
           properties:
             items: {type: array, items: {$ref: '#/components/schemas/DashboardRegion'}}
+    SettingImpactRequest:
+      type: object
+      required: [key, body]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits, contractors.performance, dashboard.progress_rag]}
+        body: {type: object, additionalProperties: true}
+    IdleImpactPreview:
+      type: object
+      required: [key, open_tasks, idle_now, idle_after, newly_idle, no_longer_idle, samples]
+      properties:
+        key: {type: string, enum: [tasks.idle_alert]}
+        current: {type: object, additionalProperties: true}
+        proposed: {type: object, additionalProperties: true}
+        open_tasks: {type: integer}
+        idle_now: {type: integer}
+        idle_after: {type: integer}
+        newly_idle: {type: integer}
+        no_longer_idle: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [task_id, label, working_days]
+            properties:
+              task_id: {type: string, format: uuid}
+              label: {type: string}
+              working_days: {type: integer}
+    WipImpactPreview:
+      type: object
+      required: [key, columns, newly_over, no_longer_over, over_after]
+      properties:
+        key: {type: string, enum: [kanban.wip_limits]}
+        newly_over: {type: integer}
+        no_longer_over: {type: integer}
+        over_after: {type: integer}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [key, name_en, name_ar, count, limit_now, limit_after, over_now, over_after]
+            properties:
+              key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              count: {type: integer}
+              limit_now: {type: [integer, 'null']}
+              limit_after: {type: [integer, 'null']}
+              over_now: {type: boolean}
+              over_after: {type: boolean}
+    ContractorImpactPreview:
+      type: object
+      required: [key, contractors, now, after, changed, samples]
+      properties:
+        key: {type: string, enum: [contractors.performance]}
+        contractors: {type: integer}
+        now: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        after: {$ref: '#/components/schemas/ContractorLevelCounts'}
+        changed: {type: integer}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [party_id, name, from, to]
+            properties:
+              party_id: {type: string}
+              name: {type: string}
+              from: {type: string, enum: [ok, amber, red, insufficient]}
+              to: {type: string, enum: [ok, amber, red, insufficient]}
+    ContractorLevelCounts:
+      type: object
+      required: [red, amber, ok, insufficient]
+      properties:
+        red: {type: integer}
+        amber: {type: integer}
+        ok: {type: integer}
+        insufficient: {type: integer}
+    ProgressRagImpactPreview:
+      type: object
+      required: [key, scopes, figures, samples]
+      properties:
+        key: {type: string, enum: [dashboard.progress_rag]}
+        scopes: {type: integer}
+        figures:
+          type: object
+          required: [spi, progress_gap, velocity]
+          properties:
+            spi: {$ref: '#/components/schemas/RagFigureImpact'}
+            progress_gap: {$ref: '#/components/schemas/RagFigureImpact'}
+            velocity: {$ref: '#/components/schemas/RagFigureImpact'}
+        samples:
+          type: array
+          items:
+            type: object
+            required: [scope, region_id, figure, value, before, after]
+            properties:
+              scope: {type: string}
+              region_id: {type: [integer, 'null']}
+              figure: {type: string, enum: [spi, progress_gap, velocity]}
+              value: {type: number}
+              before: {type: [string, 'null'], enum: [green, amber, red, null]}
+              after: {type: [string, 'null'], enum: [green, amber, red, null]}
+    RagFigureImpact:
+      type: object
+      required: [colored_now, colored_after, flips_worse, flips_better]
+      properties:
+        colored_now: {type: integer}
+        colored_after: {type: integer}
+        flips_worse: {type: integer}
+        flips_better: {type: integer}
     TaskSourceRule:
       type: object
       required: [register_key, task_code, date_field, data_eq, data_in, sort_order, is_active]

@@ -5,6 +5,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
+import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { acceptanceSettings, passRateLevel } from '../acceptance/acceptance-rules';
 
@@ -17,6 +18,8 @@ const thresholdsSchema = z.object({
     snag_overdue_pct: pct, snag_return_pct: pct, quality_fail_pct: pct, contract_expiry_days: days,
   }).strict(),
 }).strict();
+
+export const thresholdsBodySchema = thresholdsSchema.shape.thresholds;
 
 export type Level = 'ok' | 'amber' | 'red' | 'insufficient';
 interface Pair { amber: number; red: number }
@@ -102,14 +105,42 @@ export class ContractorPerformanceService {
   }
 
   /**
+   * SL-7 affected-preview of the thresholds (setting `contractors.performance`): the same rows and rules as the report, read twice, once with the saved thresholds and once with the proposed ones.
+   * Counts only, nothing is saved. Needs the right of the save (`can_edit`).
+   */
+  async previewThresholds(raw: unknown) {
+    const cur = await this.thresholdsJson();
+    if (!cur.can_edit) throw new ProblemException(403, 'action_forbidden', { detail: 'Changing the contractor thresholds needs the right of the save.' });
+    const proposed = parse(thresholdsBodySchema, (raw as { thresholds?: unknown } | null)?.thresholds);
+    const before = await this.reportData(null);
+    const after = await this.reportData(null, proposed);
+    const level = new Map(before.items.map((i) => [i.party_id, i.level] as const));
+    const count = (items: { level: Level }[]) => ({
+      red: items.filter((i) => i.level === 'red').length,
+      amber: items.filter((i) => i.level === 'amber').length,
+      ok: items.filter((i) => i.level === 'ok').length,
+      insufficient: items.filter((i) => i.level === 'insufficient').length,
+    });
+    const changed = after.items.filter((i) => level.get(i.party_id) !== i.level);
+    return {
+      key: 'contractors.performance',
+      contractors: after.items.length,
+      now: count(before.items),
+      after: count(after.items),
+      changed: changed.length,
+      samples: changed.slice(0, 10).map((i) => ({ party_id: i.party_id, name: i.name, from: level.get(i.party_id) as Level, to: i.level })),
+    };
+  }
+
+  /**
    * The report without the module gate, for surfaces that gate on their own: the scorecard section of
    * GET /dashboard/ops (0.15.202, item 5) answers available false when the caller lacks contractors view. Same rows,
    * same rules, so the dashboard card and this screen never disagree. 0.15.368: `phase` (the dashboard's phase quick
    * filter) keeps only the rows whose site is in one of those phases; without it nothing changes.
    */
-  async reportData(phase: string[] | null = null) {
+  async reportData(phase: string[] | null = null, override?: Thresholds) {
     const th = await this.thresholdsJson();
-    const t = th.thresholds;
+    const t = override ?? th.thresholds;
     const inPhase = (col: string) =>
       phase && phase.length
         ? Prisma.sql`AND EXISTS (SELECT 1 FROM sites psx WHERE psx.id = ${Prisma.raw(col)} AND psx.project_phase = ANY(${phase}::text[]))`

@@ -896,6 +896,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/boards/tasks'],
   ['get', '/settings/kanban-wip'],
   ['put', '/settings/kanban-wip'],
+  // SL-7 (0.15.941): the affected-preview of a setting (a read).
+  ['post', '/settings/impact-preview'],
   // P0 of the 2026-11-17 audit: routes of controllers declared with double quotes or an empty @Controller(), which the first coverage test missed
   // (warehouse, as-built items, My Work, dashboard extras and settings, documents grid, fleet actions, invitations, admin overrides).
   ['get', '/settings/dashboard'],

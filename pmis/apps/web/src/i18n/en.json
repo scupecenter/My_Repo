@@ -1227,7 +1227,8 @@
     "resize": "Resize drawer",
     "copy_link": "Copy link to this record",
     "link_copied": "Link copied",
-    "link_failed": "Could not copy the link",    "expand": "Full screen",
+    "link_failed": "Could not copy the link",
+    "expand": "Full screen",
     "restore": "Restore size",
     "prev": "Previous",
     "next": "Next",
@@ -1400,12 +1401,18 @@
   },
   "access_guide": {
     "title": "How access works",
-    "step_role": "Role", "step_role_note": "What the person does. Gives the starting profile.",
-    "step_profile": "Profile", "step_profile_note": "Which module and action boxes are ticked.",
-    "step_scope": "Regions and modules", "step_scope_note": "Where and on what the assignment applies, and for which dates.",
-    "step_result": "What the person sees", "step_result_note": "Only what all three allow. The server decides.",
+    "step_role": "Role",
+    "step_role_note": "What the person does. Gives the starting profile.",
+    "step_profile": "Profile",
+    "step_profile_note": "Which module and action boxes are ticked.",
+    "step_scope": "Regions and modules",
+    "step_scope_note": "Where and on what the assignment applies, and for which dates.",
+    "step_result": "What the person sees",
+    "step_result_note": "Only what all three allow. The server decides.",
     "why_title": "Why can't this person see this?",
-    "pick_person": "Person", "pick_module": "Module", "any_region": "Any region",
+    "pick_person": "Person",
+    "pick_module": "Module",
+    "any_region": "Any region",
     "v_no_assignment": "This person has no assignment, so nothing opens.",
     "v_ended": "All of this person's assignments have ended.",
     "v_module_not_in_assignment": "The active assignments do not include this module.",
@@ -1766,7 +1773,7 @@
     "section_sla_calendar": "Calendar",
     "section_sla_holidays": "Holidays",
     "section_sla_weights": "Weights",
-      "section_sla_scope-flags": "Scope flags",
+    "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
     "section_registers_intake": "Public intake forms",
     "section_alerts_overview": "Overview",
@@ -4151,7 +4158,6 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "Your assignment letter is issued: open it and see the copy",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "The assignment letter of the field trip is issued",
     "p_field_trip_needs_attention": "A field trip request needs attention: {{x}}",
-
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_module_no_grants": "Module without permissions: {{x}}",
@@ -4360,10 +4366,70 @@
     "na_short": "n/a",
     "na_hint": "Not available: there is no data for this figure. This is not 0.",
     "empty_filtered": "No sites match the filters of this view.",
-    "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
-    "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
-    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance.", "warranty": "Warranty and DLP", "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days", "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."},
-    "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
+    "card_tools": {
+      "csv": "Export this card as CSV",
+      "note": "Card note",
+      "pdf": "Print this card as PDF",
+      "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.",
+      "drill": "Click a part of the chart to open the matching sites"
+    },
+    "compare": {
+      "label": "Compare with",
+      "hint": "Reads the same view for an earlier date and shows the change beside the numbers.",
+      "none": "No comparison",
+      "week": "Last week",
+      "month": "Last month",
+      "vs_week": "vs last week",
+      "vs_month": "vs last month",
+      "chip_hint": "Change against {{mode}} (same filters)",
+      "sticky_on": "Filters pinned",
+      "sticky_off": "Pin filters",
+      "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."
+    },
+    "hub": {
+      "title": "Hub tiles",
+      "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.",
+      "none": "No hub numbers are available to you.",
+      "work": "Open work",
+      "work_sub": "Waiting for a decision",
+      "work_hint": "Approvals waiting; opens your inbox.",
+      "stock": "Stock",
+      "stock_sub": "Warehouse items waiting",
+      "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.",
+      "ncr": "NCRs open",
+      "ncr_sub": "{{n}} snags open",
+      "ncr_hint": "Open NCRs and snags; opens the quality register.",
+      "pass": "Test pass rate",
+      "pass_sub": "First time acceptance",
+      "pass_hint": "Decided inspections that passed first time.",
+      "safety": "Safety",
+      "safety_sub": "{{n}} permits expired",
+      "safety_hint": "Stop work orders in force; opens the permits register.",
+      "contractors": "Contractors with late snags",
+      "contractors_sub": "of {{n}} compared",
+      "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.",
+      "finance": "Advances open",
+      "finance_sub": "of {{n}} advances",
+      "finance_hint": "Advances not yet closed; opens finance.",
+      "warranty": "Warranty and DLP",
+      "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days",
+      "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."
+    },
+    "alerts_strip": {
+      "title": "Alerts",
+      "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.",
+      "expired": "{{count}} expired",
+      "soon": "{{count}} due within {{days}} days",
+      "jobs": "{{count}} failed job run(s) in 24 hours",
+      "links": "{{links}} link(s) with {{rows}} dangling row(s)",
+      "none": "Nothing needs attention.",
+      "team_certs": "Team safety certificates",
+      "open_team_certs": "Open the Contractors register",
+      "open_expiry": "Open the register",
+      "open_jobs": "Open the job log",
+      "open_links": "Open link health",
+      "settings": "Expiry radar settings"
+    },
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
     },
@@ -4899,11 +4965,11 @@
       "unavailable_gecol": "You cannot see the GECOL register, so these figures are not shown.",
       "unavailable_hlc": "You cannot see the HLC register, so these figures are not shown.",
       "cscore_title": "Company score",
-    "cscore_avg_hint": "Average of the companies that have a total.",
-    "cscore_best": "Highest",
-    "cscore_low": "Lowest",
-    "cscore_open": "Open the ranking",
-    "scorecard_title": "Contractor and supplier scorecard",
+      "cscore_avg_hint": "Average of the companies that have a total.",
+      "cscore_best": "Highest",
+      "cscore_low": "Lowest",
+      "cscore_open": "Open the ranking",
+      "scorecard_title": "Contractor and supplier scorecard",
       "scorecard_hint": "The aggregate of the contractor performance report: on-time rectification, average delay and rejection, with no amounts. Read only.",
       "open_performance": "Contractor performance",
       "unavailable_scorecard": "You do not have the contractors view right, so this section stays hidden.",
@@ -6884,7 +6950,6 @@
     "review_decision_match": "Match",
     "review_decision_review": "Needs review",
     "review_decision_none": "No match",
-
     "source_learned": "Learned",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
@@ -7028,16 +7093,43 @@
   "scopeFlags": {
     "title": "Scope flags",
     "note": "The workflow scope flags a scenario rule can read. The engine flags keep their code and definition; only labels are editable. A new flag is an OR over the site scope columns and works in the Scenario rules at once. A flag is hidden, never deleted.",
-    "code": "Code", "reads": "Reads", "add": "Add a flag", "engine": "(engine)",
-    "cols": { "scope_tower_erection": "Tower erection", "scope_site_adaption": "Site adaption", "scope_gecol_power": "GECOL power", "scope_hlc_fiber": "HLC fiber", "scope_te_full": "TE full", "scope_te_ip_router_only": "TE IP router only" },
-    "sysdef": { "cw": "Tower erection or site adaption", "tower": "Tower erection", "adaption_only": "Site adaption without tower", "gecol": "GECOL power", "hlc": "HLC fiber", "rfi": "Any site work", "te": "TE full or IP router", "hub_terminal": "Site type HUB or Terminal" }
+    "code": "Code",
+    "reads": "Reads",
+    "add": "Add a flag",
+    "engine": "(engine)",
+    "cols": {
+      "scope_tower_erection": "Tower erection",
+      "scope_site_adaption": "Site adaption",
+      "scope_gecol_power": "GECOL power",
+      "scope_hlc_fiber": "HLC fiber",
+      "scope_te_full": "TE full",
+      "scope_te_ip_router_only": "TE IP router only"
+    },
+    "sysdef": {
+      "cw": "Tower erection or site adaption",
+      "tower": "Tower erection",
+      "adaption_only": "Site adaption without tower",
+      "gecol": "GECOL power",
+      "hlc": "HLC fiber",
+      "rfi": "Any site work",
+      "te": "TE full or IP router",
+      "hub_terminal": "Site type HUB or Terminal"
+    }
   },
   "partyTypeMap": {
     "title": "Party type map",
     "note": "Which Company Type of the register list becomes which type of the external party. The party types themselves are fixed engine codes; a new Company Type of the list gets its mapping here. A mapping is never removed: point it at Other instead.",
     "company_type": "Company Type",
     "party_type": "Party type",
-    "types": { "cw_contractor": "CW contractor", "te_vendor": "TE vendor", "gecol": "GECOL", "hlc": "HLC", "supplier": "Supplier", "landlord": "Landlord", "other": "Other" }
+    "types": {
+      "cw_contractor": "CW contractor",
+      "te_vendor": "TE vendor",
+      "gecol": "GECOL",
+      "hlc": "HLC",
+      "supplier": "Supplier",
+      "landlord": "Landlord",
+      "other": "Other"
+    }
   },
   "contractorRules": {
     "title": "Contractor rules",
@@ -10577,7 +10669,6 @@
     "critical_late": "{{days}} day(s) after the baseline finish.",
     "critical_ontime": "{{days}} day(s) ahead of or on the baseline finish.",
     "critical_driver": "Most delay added by {{name}} ({{days}} day(s)).",
-
     "whatif": "What if",
     "whatif_tip": "Move a stage by some days to see the effect on the finish date. A picture only: nothing is saved and no date changes.",
     "whatif_stage": "Stage",
@@ -10587,7 +10678,6 @@
     "whatif_conflicts": "{{count}} stage(s) would be dated before the one they wait for.",
     "whatif_note": "Not saved.",
     "whatif_ghost": "Where this stage would be",
-
     "view": "Layout",
     "view_timeline": "Timeline",
     "view_network": "Network",
@@ -11815,12 +11905,12 @@
     "reset": "Reset the view"
   },
   "photoProof": {
-      "title": "Photo proof",
-      "note": "Rules for the photos that prove a QC fix.",
-      "radius": "Geofence radius (m)",
-      "radius_note": "A snag photo taken farther than this from the registered site point is accepted and flagged outside the geofence for the reviewer. 50 to 5000, default 300.",
-      "radius_invalid": "Enter a whole number from 50 to 5000.",
-      "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
+    "title": "Photo proof",
+    "note": "Rules for the photos that prove a QC fix.",
+    "radius": "Geofence radius (m)",
+    "radius_note": "A snag photo taken farther than this from the registered site point is accepted and flagged outside the geofence for the reviewer. 50 to 5000, default 300.",
+    "radius_invalid": "Enter a whole number from 50 to 5000.",
+    "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
   },
   "photoRules": {
     "title": "Snag photo camera rule",
@@ -12407,8 +12497,7 @@
       "title": "Help",
       "text": "If you cannot see a site or cannot change a record, the cause is usually a region or a right that was not given to you. Ask your administrator. The release notes show what changed recently."
     }
-  }
-,
+  },
   "siteSheet": {
     "action": "Print sheet",
     "title": "Site sheet",
@@ -12661,7 +12750,7 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-},
+  },
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
@@ -12777,6 +12866,27 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "impact": {
+    "title": "What this change affects",
+    "loading": "Counting what this change affects...",
+    "unavailable": "The preview could not be read. The save works as before.",
+    "idle_summary": "{{open}} open tasks. Idle now: {{now}}. Idle with this value: {{after}}.",
+    "idle_change": "Newly idle: {{added}}. No longer idle: {{removed}}.",
+    "idle_days": "{{count}} working days",
+    "wip_summary": "Columns newly over the limit: {{added}}. Back under the limit: {{removed}}. Over the limit after saving: {{over}}.",
+    "wip_column": "{{count}} sites, limit {{limit}}",
+    "wip_over": "(over the limit)",
+    "wip_under": "(within the limit)",
+    "note": "Counts only. Nothing is saved or changed until you confirm.",
+    "cperf_summary": "{{total}} contractors. With these values: red {{red}}, amber {{amber}}, good {{ok}}, not enough data {{none}}.",
+    "cperf_change": "Contractors whose level changes: {{changed}}. Now: red {{red}}, amber {{amber}}.",
+    "rag_summary": "Scopes checked: {{scopes}}.",
+    "rag_figure": "{{name}}: coloured in {{colored}} of {{total}} scopes (now {{was}}); worse {{worse}}, better {{better}}.",
+    "rag_none": "no colour",
+    "rag_spi": "SPI",
+    "rag_progress_gap": "Progress vs plan",
+    "rag_velocity": "Weekly velocity"
   },
   "mailbox": {
     "title": "Mail",
