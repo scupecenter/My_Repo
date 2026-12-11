@@ -180,4 +180,5 @@ REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON bi_tombstones FROM sham_app, pmis_app;  -- 1842: the BI feed tombstones are written only through bi_tombstone_record (job bi_feed, owner pmis_definer); the app role only reads them
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_provider, ai_calls FROM sham_app, pmis_app;  -- 1661: only through admin_set_ai_config / admin_set_ai_key / ai_call_begin / ai_call_finish (owner pmis_definer); the app role only reads ai_state
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_log_archive FROM sham_app, pmis_app;  -- 1844: append-only archive, written only by log_purge_audit_log (signed log_purge job); reads through audit_archive_read (System Admin, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_write_keys, ai_write_requests FROM sham_app, pmis_app;  -- 2020: only through the ai_write_* doors (owner pmis_definer)
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)

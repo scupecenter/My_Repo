@@ -50,3 +50,42 @@ export const useAiDataQuality = () => useMutation<AiAnswer, ApiError, { scope: '
 export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string; instruction?: string }>({
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
+
+/** 0.15.2020 (migration 2020): the AI write side. Off by default; the model only proposes, the asker approves, the existing services run it as that person. */
+export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
+export type AiWriteScope = (typeof WRITE_SCOPES)[number];
+export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean }
+export interface AiWriteState {
+  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean;
+  write?: AiWriteConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
+}
+export interface AiWriteRequest {
+  id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected'; approval_required: boolean;
+  target?: Record<string, unknown>; payload?: Record<string, unknown>; dry_run?: Record<string, unknown>; error_code?: string | null; created_at?: string; mine?: boolean; second_approved?: boolean;
+}
+export const useAiWriteState = () => useQuery({ queryKey: ['ai-write'], queryFn: () => api.get<AiWriteState>('/ai/write') });
+export const useSetAiWrite = () => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteState, ApiError, { version: number; config: AiWriteConfig; reason: string }>({
+    mutationFn: ({ version, config, reason }) => api.put('/settings/ai/write', { version, body: { ...config, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write'] }); },
+  });
+};
+export const useSetAiWriteKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteState, ApiError, { scope: AiWriteScope; key: string; reason: string }>({
+    mutationFn: (body) => api.put('/settings/ai/write/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write'] }); },
+  });
+};
+export const useAiWriteRequests = (pending = false) => useQuery({ queryKey: ['ai-write-requests', pending], queryFn: () => api.get<{ items: AiWriteRequest[] }>('/ai/write/requests', { query: pending ? { pending: '1' } : undefined }) });
+export const useAiWritePropose = () => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteRequest, ApiError, { scope: AiWriteScope; client_id: string; instruction: string; target: Record<string, string> }>({
+    mutationFn: (body) => api.post('/ai/write/propose', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write-requests'] }); },
+  });
+};
+export const useAiWriteDecide = (action: 'approve' | 'reject' | 'second') => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteRequest, ApiError, { id: string }>({
+    mutationFn: ({ id }) => api.post(`/ai/write/requests/${id}/${action}`, { body: {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write-requests'] }); },
+  });
+};

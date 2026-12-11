@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2020 (2026-12-02): the AI write side (migration 2020, mirror `db/sql/2020_ai_write.sql`; spec `docs/spec/ai-write-link.md`, a record of the design, not an approval). Additive. Off by default. The `ai.config` block gains `write` {enabled, scopes {draft_records, comments, status_moves, documents}: {enabled, approval_required}, per_user_daily_writes, global_daily_writes}; everything is off and approval is required for every scope by default. New tables `ai_write_keys` (one encrypted write token per scope, never returned; a scope without a token cannot write) and `ai_write_requests` (the write audit and the proposals). New right `ai.write` (module `ai`, action `create`), granted to no role by default. New routes `GET /ai/write`, `PUT /settings/ai/write`, `PUT /settings/ai/write/key`, `GET /ai/write/requests`, `POST /ai/write/propose`, `POST /ai/write/requests/{id}/approve`, `POST /ai/write/requests/{id}/second` and `POST /ai/write/requests/{id}/reject`. The model only proposes; an approved proposal runs once as the person who asked, through the existing audited doors. The optional switch `write.second_approver` (off by default) also needs another holder of `ai.write` to confirm it first. No existing grant, role or default changes.
     - 0.15.9610 (2026-12-09): FORCE ROW LEVEL SECURITY on the AI-stack audit and write tables (migration 9610, mirror `db/sql/9610_ai_stack_force_rls.sql`): `audit_log_archive` (1844), `ai_write_keys` and `ai_write_requests` (2020) had ENABLE only. No route, schema or permission change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
@@ -14452,6 +14453,102 @@ paths:
         '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/write:
+    get:
+      summary: What AI writing allows this user right now (0.15.2020)
+      description: "can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage."
+      tags: [AI]
+      responses:
+        '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/write:
+    put:
+      summary: Save the AI write block (admin) (0.15.2020)
+      description: "Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default."
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteConfigPut' } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/write/key:
+    put:
+      summary: Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2020)
+      description: "A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value."
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, key, reason], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/write/requests:
+    get:
+      summary: The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020)
+      tags: [AI]
+      parameters:
+        - { name: all, in: query, schema: { type: string, enum: ['1', 'true'] } }
+        - { name: pending, in: query, description: 'Other people proposals waiting for a second approval (needs ai.write while the second approval is on).', schema: { type: string, enum: ['1', 'true'] } }
+      responses:
+        '200': { description: The requests (at most 100)., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiWriteRequest' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/write/propose:
+    post:
+      summary: Ask the model for one write proposal (0.15.2020)
+      description: "The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id."
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, client_id, instruction], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, client_id: { type: string, minLength: 8, maxLength: 80 }, instruction: { type: string, minLength: 3, maxLength: 4000 }, target: { type: object, properties: { register_key: { type: string }, record_id: { type: string, format: uuid }, task_id: { type: string, format: uuid }, slot_id: { type: string, format: uuid } } } } } } } }
+      responses:
+        '201': { description: The proposal (or the outcome when no approval was needed)., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/write/requests/{id}/approve:
+    post:
+      summary: Approve a proposal; it runs once as the person who asked (0.15.2020)
+      description: "Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused."
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: The outcome., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /ai/write/requests/{id}/second:
+    post:
+      summary: Second approval of a proposal by another holder of ai.write (0.15.2020)
+      description: "Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker."
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Confirmed., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /ai/write/requests/{id}/reject:
+    post:
+      summary: Reject a proposal (0.15.2020)
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Closed., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /ai/draft-text:
     post:
       operationId: postAiDraftText
@@ -32260,6 +32357,58 @@ components:
         id: { type: string, format: uuid }
         text: { type: string }
         sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+    AiWriteScope:
+      type: object
+      required: [enabled, approval_required]
+      properties: { enabled: { type: boolean }, approval_required: { type: boolean } }
+    AiWriteConfig:
+      type: object
+      required: [enabled, scopes, per_user_daily_writes, global_daily_writes]
+      properties:
+        enabled: { type: boolean }
+        scopes: { type: object, required: [draft_records, comments, status_moves, documents], properties: { draft_records: { $ref: '#/components/schemas/AiWriteScope' }, comments: { $ref: '#/components/schemas/AiWriteScope' }, status_moves: { $ref: '#/components/schemas/AiWriteScope' }, documents: { $ref: '#/components/schemas/AiWriteScope' } } }
+        per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
+        global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
+        second_approver: { type: boolean, description: 'Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it.' }
+    AiWriteConfigPut:
+      allOf:
+        - $ref: '#/components/schemas/AiWriteConfig'
+        - type: object
+          required: [reason]
+          properties: { reason: { type: string, minLength: 3, maxLength: 1000 } }
+    AiWriteState:
+      type: object
+      required: [can_write, scopes, can_edit]
+      properties:
+        can_write: { type: boolean }
+        scopes: { type: object, additionalProperties: { type: boolean } }
+        can_edit: { type: boolean }
+        second_approver: { type: boolean }
+        write: { $ref: '#/components/schemas/AiWriteConfig' }
+        access: { type: string, enum: [off, read, read_write] }
+        version: { type: integer }
+        has_key: { type: object, additionalProperties: { type: boolean } }
+        usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+    AiWriteRequest:
+      type: object
+      required: [id, scope, kind, status, approval_required]
+      properties:
+        id: { type: string, format: uuid }
+        scope: { type: string, enum: [draft_records, comments, status_moves, documents] }
+        kind: { type: string }
+        target: { type: object, additionalProperties: true }
+        payload: { type: object, additionalProperties: true }
+        dry_run: { type: object, additionalProperties: true }
+        status: { type: string, enum: [proposed, running, applied, failed, rejected] }
+        approval_required: { type: boolean }
+        error_code: { type: [string, 'null'] }
+        result: { type: [object, 'null'], additionalProperties: true }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        requested_by: { type: [object, 'null'], additionalProperties: true }
+        mine: { type: boolean }
+        second_approved: { type: boolean }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'

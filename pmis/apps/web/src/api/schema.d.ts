@@ -9291,6 +9291,400 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What AI writing allows this user right now (0.15.2020)
+         * @description can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the AI write block (admin) (0.15.2020)
+         * @description Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiWriteConfigPut"];
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                412: components["responses"]["PreconditionFailed"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/write/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2020)
+         * @description A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        scope: "draft_records" | "comments" | "status_moves" | "documents";
+                        key: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020) */
+        get: {
+            parameters: {
+                query?: {
+                    all?: "1" | "true";
+                    /** @description Other people proposals waiting for a second approval (needs ai.write while the second approval is on). */
+                    pending?: "1" | "true";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The requests (at most 100). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["AiWriteRequest"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the model for one write proposal (0.15.2020)
+         * @description The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        scope: "draft_records" | "comments" | "status_moves" | "documents";
+                        client_id: string;
+                        instruction: string;
+                        target?: {
+                            register_key?: string;
+                            /** Format: uuid */
+                            record_id?: string;
+                            /** Format: uuid */
+                            task_id?: string;
+                            /** Format: uuid */
+                            slot_id?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description The proposal (or the outcome when no approval was needed). */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteRequest"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a proposal; it runs once as the person who asked (0.15.2020)
+         * @description Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The outcome. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteRequest"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/second": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Second approval of a proposal by another holder of ai.write (0.15.2020)
+         * @description Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Confirmed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteRequest"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a proposal (0.15.2020) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Closed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiWriteRequest"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/draft-text": {
         parameters: {
             query?: never;
@@ -22246,6 +22640,79 @@ export interface components {
             id: string;
             text: string;
             sources: components["schemas"]["AiSource"][];
+        };
+        AiWriteScope: {
+            enabled: boolean;
+            approval_required: boolean;
+        };
+        AiWriteConfig: {
+            enabled: boolean;
+            scopes: {
+                draft_records: components["schemas"]["AiWriteScope"];
+                comments: components["schemas"]["AiWriteScope"];
+                status_moves: components["schemas"]["AiWriteScope"];
+                documents: components["schemas"]["AiWriteScope"];
+            };
+            per_user_daily_writes: number;
+            global_daily_writes: number;
+            /** @description Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it. */
+            second_approver?: boolean;
+        };
+        AiWriteConfigPut: components["schemas"]["AiWriteConfig"] & {
+            reason: string;
+        };
+        AiWriteState: {
+            can_write: boolean;
+            scopes: {
+                [key: string]: boolean;
+            };
+            can_edit: boolean;
+            second_approver?: boolean;
+            write?: components["schemas"]["AiWriteConfig"];
+            /** @enum {string} */
+            access?: "off" | "read" | "read_write";
+            version?: number;
+            has_key?: {
+                [key: string]: boolean;
+            };
+            usage?: {
+                today?: number;
+                mine_today?: number;
+            };
+        };
+        AiWriteRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "draft_records" | "comments" | "status_moves" | "documents";
+            kind: string;
+            target?: {
+                [key: string]: unknown;
+            };
+            payload?: {
+                [key: string]: unknown;
+            };
+            dry_run?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "proposed" | "running" | "applied" | "failed" | "rejected";
+            approval_required: boolean;
+            error_code?: string | null;
+            result?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            requested_by?: {
+                [key: string]: unknown;
+            } | null;
+            mine?: boolean;
+            second_approved?: boolean;
         };
         /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {
