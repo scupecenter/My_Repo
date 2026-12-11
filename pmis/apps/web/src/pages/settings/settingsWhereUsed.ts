@@ -114,4 +114,5 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/weather': { en: 'The weather forecast per site on the site map and the Daily Plan: on or off, the free source, forecast days, refresh interval and the rain, wind and heat limits.', ar: 'توقعات الطقس لكل موقع على خريطة المواقع وفي الخطة اليومية: التشغيل أو الإيقاف والمصدر المجاني وأيام التوقع وفترة التحديث وحدود المطر والرياح والحرارة.', to: '/dashboard' },
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
+  'connect/e2e': { en: 'End-to-end encryption for one-to-one messages: the door, the per-conversation opt-in, my identity key and my devices. The server stores public keys and per-device envelopes only.', ar: 'التشفير من الطرف إلى الطرف للرسائل الفردية: البوابة والاشتراك لكل محادثة ومفتاح هويتي وأجهزتي. يخزّن الخادم المفاتيح العامة والمغلفات لكل جهاز فقط.', to: '/messages' },
 };
