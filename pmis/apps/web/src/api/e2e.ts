@@ -127,7 +127,7 @@ export function useDistributeKeys() {
 
 export function useE2eStartThread() {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { to_user_id: string; subject: string; ciphertext: string; key_version: number; envelopes: Record<string, E2eEnvelope> }>({
+  return useMutation<unknown, ApiError, { thread_id: string; to_user_id: string; subject: string; ciphertext: string; key_version: number; envelopes: Record<string, E2eEnvelope> }>({
     mutationFn: (body) => api.post('/messages/threads/e2e', { body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['threads'] }); void qc.invalidateQueries({ queryKey: ['messages-unread'] }); },
   });
