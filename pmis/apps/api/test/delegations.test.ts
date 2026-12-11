@@ -67,7 +67,7 @@ describe('POST /delegations', () => {
       { module_key: 'admin.integrations', action: 'view', region_ids: [1] },
     ]));
     expect((await integApi.call('get', '/integration/links')).status).toBe(200);
-    expect((await integApi.call('post', '/integration/links', { code: 'test-erp', label: 'Test ERP', channel: 'rest', registers: [], reason: 'test write attempt' })).status).toBe(403);
+    expect((await integApi.call('post', '/settings/integration/links', { code: 'test-erp', label: 'Test ERP', channel: 'rest', registers: [], reason: 'test write attempt' })).status).toBe(403);
     expect((await integApi.call('get', '/settings/change-log?scope=dashboard')).status).toBe(403);
 
     // settings.view: the delegate reads the Settings doors but may not open Integration.

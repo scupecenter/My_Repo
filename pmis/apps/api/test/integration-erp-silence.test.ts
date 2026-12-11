@@ -45,8 +45,8 @@ describe('PMO-08: link silence is honoured by health and the expiry radar (9793)
     // two links with expiring identities; a source bound to the first, with an expiring key
     const a = await mkLink('silence-a');
     const b = await mkLink('silence-b');
-    await mkIdentity(a.id, 'hash_silence_a');
-    await mkIdentity(b.id, 'hash_silence_b');
+    await mkIdentity(a.id, 'a897f49d033954dfd3aa758c0c13d55a038f7ab0efcbe38e0417cce8e30549c1');
+    await mkIdentity(b.id, 'cfc65324a2f82e83f6be14182da070b9e96f077163b6be0fdbbf754dc79ae455');
     const srcId = (await db.query(`SELECT gen_random_uuid() AS id`)).rows[0].id as string;
     await db.query(`INSERT INTO inbound_sources (id, code, label, register_key, field_map, enabled, dry_run)
       VALUES ($1::uuid, 'erp-silence', 'ERP silence', $2, $3::jsonb, true, false)`, [srcId, reg.register_key, JSON.stringify([{ from: 'v', to: reg.field }])]);
