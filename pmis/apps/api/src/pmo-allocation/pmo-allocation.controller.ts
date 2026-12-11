@@ -26,28 +26,28 @@ export class PmoAllocationController {
     return this.svc.simulate(auth, body);
   }
 
-  @Get('simulations')
+  @Get('/pmo/allocation-simulations')
   listSimulations() {
     return this.svc.listSimulations();
   }
 
-  @Post('simulations')
+  @Post('/pmo/allocation-simulations')
   @HttpCode(201)
   createSimulation(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.saveSimulation(auth, null, body);
   }
 
-  @Get('simulations/:id')
+  @Get('/pmo/allocation-simulations/:id')
   getSimulation(@Param('id') id: string) {
     return this.svc.getSimulation(id);
   }
 
-  @Put('simulations/:id')
+  @Put('/pmo/allocation-simulations/:id')
   updateSimulation(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.saveSimulation(auth, id, body);
   }
 
-  @Delete('simulations/:id')
+  @Delete('/pmo/allocation-simulations/:id')
   @HttpCode(204)
   async hideSimulation(@Param('id') id: string): Promise<void> {
     await this.svc.hideSimulation(id);

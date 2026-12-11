@@ -45,7 +45,7 @@ const pmoProposalErrors = (list: PmoProposal[]) => {
   });
   return errs;
 };
-const pmoLoadRows = (region: number | null, extra?: PmoProposal | null, excludeId?: string) => {
+const pmoLoadRows = (region: number | null, extra?: Omit<PmoProposal, 'site_id' | 'skill_code'> | null, excludeId?: string) => {
   const key = (person_id: string | null, person_name: string | null) => `${person_id ?? ''}|${person_name ?? ''}`;
   const rows = new Map<string, { person_id: string | null; person_name: string | null; week: string; allocated: number; ids: string[] }>();
   const add = (person_id: string | null, person_name: string | null, week: string, hours: number, id?: string) => {
@@ -62,7 +62,7 @@ const pmoLoadRows = (region: number | null, extra?: PmoProposal | null, excludeI
   if (extra) for (const w of pmoWeeks(extra.start_date, extra.end_date)) add(extra.person_id ?? null, extra.person_name ?? null, w, pmoWeekly(extra));
   return [...rows.values()].map((r) => ({ person_id: r.person_id, person_name: r.person_name ?? r.person_id, week: r.week, capacity_hours: PMO_WEEK_CAP, allocated_hours: r.allocated, load_pct: Math.round((r.allocated / PMO_WEEK_CAP) * 100), status: r.allocated / PMO_WEEK_CAP > 1 ? 'over' as const : r.allocated / PMO_WEEK_CAP > 0.85 ? 'tight' as const : 'ok' as const, allocation_ids: r.ids }));
 };
-const pmoConflicts = (region: number | null, extra?: PmoProposal | null, excludeId?: string) => pmoLoadRows(region, extra, excludeId).filter((r) => r.status === 'over');
+const pmoConflicts = (region: number | null, extra?: Omit<PmoProposal, 'site_id' | 'skill_code'> | null, excludeId?: string) => pmoLoadRows(region, extra, excludeId).filter((r) => r.status === 'over');
 const pmoSimulate = (proposals: PmoProposal[], region: number | null) => {
   const rows = pmoLoadRows(region);
   const byKey = new Map(rows.map((r) => [`${r.person_id ?? ''}|${r.person_name ?? ''}|${r.week}`, r]));
@@ -72,7 +72,7 @@ const pmoSimulate = (proposals: PmoProposal[], region: number | null) => {
       const cur = byKey.get(k);
       const add = pmoWeekly(p);
       if (cur) { cur.allocated_hours = Math.round((cur.allocated_hours + add) * 100) / 100; cur.load_pct = Math.round((cur.allocated_hours / PMO_WEEK_CAP) * 100); cur.status = cur.load_pct > 100 ? 'over' : cur.load_pct > 85 ? 'tight' : 'ok'; }
-      else byKey.set(k, { person_id: p.person_id ?? null, person_name: p.person_name ?? p.person_id, week: w, capacity_hours: PMO_WEEK_CAP, allocated_hours: add, load_pct: Math.round((add / PMO_WEEK_CAP) * 100), status: add / PMO_WEEK_CAP > 1 ? 'over' : add / PMO_WEEK_CAP > 0.85 ? 'tight' : 'ok', allocation_ids: [] });
+      else byKey.set(k, { person_id: p.person_id ?? null, person_name: p.person_name ?? p.person_id ?? null, week: w, capacity_hours: PMO_WEEK_CAP, allocated_hours: add, load_pct: Math.round((add / PMO_WEEK_CAP) * 100), status: add / PMO_WEEK_CAP > 1 ? 'over' : add / PMO_WEEK_CAP > 0.85 ? 'tight' : 'ok', allocation_ids: [] });
     }
   }
   const all = [...byKey.values()].sort((a, b) => b.load_pct - a.load_pct || a.week.localeCompare(b.week));
@@ -519,11 +519,11 @@ export const xHandlers = [
     if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
     return HttpResponse.json(pmoSimulate(b.proposals, b.region_id ?? null));
   }),
-  http.get(`${B}/pmo/allocations/simulations`, () => {
+  http.get(`${B}/pmo/allocation-simulations`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [...pmoSimulations].reverse().map((x) => ({ id: x.id, name: x.name, note: x.note, region_id: x.region_id, version: x.version, proposals: x.proposal_list.length, summary: x.summary, created_by_name: 'Admin', created_at: x.created_at, updated_at: x.updated_at })), can_write: isLead() });
   }),
-  http.post(`${B}/pmo/allocations/simulations`, async ({ request }) => {
+  http.post(`${B}/pmo/allocation-simulations`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead saves a simulation.');
     const b = (await request.json()) as { name?: string; note?: string | null; region_id?: number | null; proposals?: PmoProposal[] };
@@ -537,12 +537,12 @@ export const xHandlers = [
     pmoSimulations.push(x);
     return HttpResponse.json({ id: x.id, version: x.version, summary: x.summary }, { status: 201 });
   }),
-  http.get(`${B}/pmo/allocations/simulations/:id`, ({ params }) => {
+  http.get(`${B}/pmo/allocation-simulations/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const x = pmoSimulations.find((y) => y.id === params.id);
     return x ? HttpResponse.json(x) : problem(404, 'not_found', 'Not found');
   }),
-  http.put(`${B}/pmo/allocations/simulations/:id`, async ({ params, request }) => {
+  http.put(`${B}/pmo/allocation-simulations/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead saves a simulation.');
     const x = pmoSimulations.find((y) => y.id === params.id);
@@ -554,7 +554,7 @@ export const xHandlers = [
     Object.assign(x, { name: b.name.trim(), note: b.note ?? null, region_id: b.region_id ?? null, version: x.version + 1, updated_at: new Date().toISOString(), proposal_list: b.proposals, summary: { as_of: r.as_of, proposals: r.proposals, people: r.totals.people, over: r.totals.over, tight: r.totals.tight, ok: r.totals.ok } });
     return HttpResponse.json({ id: x.id, version: x.version, summary: x.summary });
   }),
-  http.delete(`${B}/pmo/allocations/simulations/:id`, ({ params }) => {
+  http.delete(`${B}/pmo/allocation-simulations/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead hides a simulation.');
     const i = pmoSimulations.findIndex((y) => y.id === params.id);

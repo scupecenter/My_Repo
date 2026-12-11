@@ -650,11 +650,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo/allocations/conflicts'],
   ['get', '/pmo/allocations/skills/:person_id/:skill'],
   ['post', '/pmo/allocations/simulate'],
-  ['get', '/pmo/allocations/simulations'],
-  ['post', '/pmo/allocations/simulations'],
-  ['get', '/pmo/allocations/simulations/:id'],
-  ['put', '/pmo/allocations/simulations/:id'],
-  ['delete', '/pmo/allocations/simulations/:id'],
+  ['get', '/pmo/allocation-simulations'],
+  ['post', '/pmo/allocation-simulations'],
+  ['get', '/pmo/allocation-simulations/:id'],
+  ['put', '/pmo/allocation-simulations/:id'],
+  ['delete', '/pmo/allocation-simulations/:id'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
   ['get', '/photo-slots/daily-plan'],

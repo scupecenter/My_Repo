@@ -33,7 +33,7 @@ const proposal = z.object({
 const proposals = z.array(proposal).max(20);
 const requestSchema = z.object({
   site_id: uuidSchema,
-  person_id,
+  person_id: personId,
   person_name: personName,
   skill_code: z.string().regex(/^[a-z0-9_]{2,30}$/),
   mode,
@@ -53,7 +53,7 @@ const resolveSchema = z.object({
   end_date: date.nullable().optional(),
   hours: z.number().gt(0).max(10000).nullable().optional(),
   pct: z.number().int().min(1).max(100).nullable().optional(),
-  person_id,
+  person_id: personId,
   person_name: personName,
   reason: z.string().trim().min(3).max(1000),
 }).strict();

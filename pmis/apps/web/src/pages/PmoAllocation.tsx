@@ -61,11 +61,11 @@ export function PmoAllocation() {
   }
   const cur = settings.data;
   const skills = capset.data.skills;
-  const setDraft = draft ?? { pmo_type: cur.pmo_type, default_weekly_hours: cur.default_weekly_hours, over_allocation_pct: cur.over_allocation_pct, request_ttl_days: cur.request_ttl_days, simulation_weeks: cur.simulation_weeks };
+  const effDraft = draft ?? { pmo_type: cur.pmo_type, default_weekly_hours: cur.default_weekly_hours, over_allocation_pct: cur.over_allocation_pct, request_ttl_days: cur.request_ttl_days, simulation_weeks: cur.simulation_weeks };
   const decide = async (a: PmoAllocation, action: 'commit' | 'release' | 'cancel') => {
     if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
     try {
-      await api.post(`/pmo/allocations/${a.id}/${action}`, { version: a.version, reason: reason.trim() });
+      await api.post(`/pmo/allocations/${a.id}/${action}`, { body: { version: a.version, reason: reason.trim() } });
       toast(t('pmo_allocation.decided'));
       refresh();
     } catch (e) { toast(errText(e, t)); }
@@ -77,7 +77,7 @@ export function PmoAllocation() {
     if (resolveAction === 'reduce') { body.hours = a.mode === 'hours' ? Number(rHours) : null; body.pct = a.mode === 'percentages' ? Number(rPct) : null; }
     if (resolveAction === 'reassign') { body.person_name = rPerson.trim() || null; }
     try {
-      await api.post(`/pmo/allocations/${a.id}/resolve`, body);
+      await api.post(`/pmo/allocations/${a.id}/resolve`, { body });
       toast(t('pmo_allocation.decided'));
       setResolveId(null);
       refresh();
@@ -85,37 +85,37 @@ export function PmoAllocation() {
   };
   const request = async () => {
     try {
-      const r = await api.post<{ would_conflict: unknown[] }>('/pmo/allocations', {
+      const r = await api.post<{ would_conflict: unknown[] }>('/pmo/allocations', { body: {
         site_id: fSite.trim(), person_id: null, person_name: fPerson.trim() || null, skill_code: fSkill,
         mode: fMode, hours: fMode === 'hours' ? Number(fHours) : null, pct: fMode === 'percentages' ? Number(fPct) : null,
         start_date: fStart || null, end_date: fEnd || null,
-      });
+      } });
       toast(r.would_conflict.length ? t('pmo_allocation.requested_conflict') : t('pmo_allocation.requested'));
       refresh();
     } catch (e) { toast(errText(e, t)); }
   };
   const runSim = async () => {
     try {
-      const r = await api.post<PmoAllocationSimulationResult>('/pmo/allocations/simulate', {
+      const r = await api.post<PmoAllocationSimulationResult>('/pmo/allocations/simulate', { body: {
         region_id: region ? Number(region) : null,
         proposals: [{ site_id: fSite.trim(), person_id: null, person_name: fPerson.trim() || null, skill_code: fSkill, mode: fMode, hours: fMode === 'hours' ? Number(fHours) : null, pct: fMode === 'percentages' ? Number(fPct) : null, start_date: fStart || null, end_date: fEnd || null }],
-      });
+      } });
       setSim(r);
     } catch (e) { toast(errText(e, t)); }
   };
   const saveSim = async () => {
     if (!simName.trim()) { toast(t('pmo_allocation.sim_name_required')); return; }
     try {
-      await api.post('/pmo/allocations/simulations', {
+      await api.post('/pmo/allocation-simulations', { body: {
         name: simName.trim(), region_id: region ? Number(region) : null,
         proposals: [{ site_id: fSite.trim(), person_id: null, person_name: fPerson.trim() || null, skill_code: fSkill, mode: fMode, hours: fMode === 'hours' ? Number(fHours) : null, pct: fMode === 'percentages' ? Number(fPct) : null, start_date: fStart || null, end_date: fEnd || null }],
-      });
+      } });
       toast(t('pmo_allocation.sim_saved'));
       setSimName('');
       refresh();
     } catch (e) { toast(errText(e, t)); }
   };
-  const saveSettings = (why: string) => setSettings.mutate({ version: cur.version, pmo_type: setDraft.pmo_type as 'supportive' | 'controlling' | 'directive' | 'strategic', default_mode: cur.default_mode, default_weekly_hours: setDraft.default_weekly_hours, over_allocation_pct: setDraft.over_allocation_pct, request_ttl_days: setDraft.request_ttl_days, simulation_weeks: setDraft.simulation_weeks, reason: why }, { onSuccess: () => { toast(t('settings.audited')); setSetOpen(false); setDraft(null); } });
+  const saveSettings = (why: string) => setSettings.mutate({ version: cur.version, pmo_type: effDraft.pmo_type as 'supportive' | 'controlling' | 'directive' | 'strategic', default_mode: cur.default_mode, default_weekly_hours: effDraft.default_weekly_hours, over_allocation_pct: effDraft.over_allocation_pct, request_ttl_days: effDraft.request_ttl_days, simulation_weeks: effDraft.simulation_weeks, reason: why }, { onSuccess: () => { toast(t('settings.audited')); setSetOpen(false); setDraft(null); } });
   const body = () => {
     if (list.isError || conflicts.isError) {
       if ((list.error ?? conflicts.error) instanceof ApiError && ((list.error ?? conflicts.error) as ApiError).status === 403) return <NoPermission testid="pmoalloc-forbidden" />;
@@ -244,14 +244,14 @@ export function PmoAllocation() {
         <p className="text-sm text-mute">{t('pmo_allocation.settings_note')}</p>
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.pmo_type')}
-            <select className="input mt-1 w-full" data-testid="pmoalloc-set-type" disabled={!cur.can_edit} value={setDraft.pmo_type} onChange={(e) => setDraft({ ...setDraft, pmo_type: e.target.value })}>
+            <select className="input mt-1 w-full" data-testid="pmoalloc-set-type" disabled={!cur.can_edit} value={effDraft.pmo_type} onChange={(e) => setDraft({ ...effDraft, pmo_type: e.target.value })}>
               {(['supportive', 'controlling', 'directive', 'strategic'] as const).map((v) => <option key={v} value={v}>{t(`pmo_allocation.type_${v}`)}</option>)}
             </select>
           </label>
-          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.default_weekly_hours')}<input type="number" min={1} max={168} className="input mt-1 w-full" data-testid="pmoalloc-set-hours" disabled={!cur.can_edit} value={setDraft.default_weekly_hours} onChange={(e) => setDraft({ ...setDraft, default_weekly_hours: Number(e.target.value) })} /></label>
-          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.over_threshold')}<input type="number" min={50} max={200} className="input mt-1 w-full" data-testid="pmoalloc-set-over" disabled={!cur.can_edit} value={setDraft.over_allocation_pct} onChange={(e) => setDraft({ ...setDraft, over_allocation_pct: Number(e.target.value) })} /></label>
-          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.request_ttl')}<input type="number" min={1} max={30} className="input mt-1 w-full" data-testid="pmoalloc-set-ttl" disabled={!cur.can_edit} value={setDraft.request_ttl_days} onChange={(e) => setDraft({ ...setDraft, request_ttl_days: Number(e.target.value) })} /></label>
-          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.sim_weeks')}<input type="number" min={1} max={26} className="input mt-1 w-full" data-testid="pmoalloc-set-weeks" disabled={!cur.can_edit} value={setDraft.simulation_weeks} onChange={(e) => setDraft({ ...setDraft, simulation_weeks: Number(e.target.value) })} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.default_weekly_hours')}<input type="number" min={1} max={168} className="input mt-1 w-full" data-testid="pmoalloc-set-hours" disabled={!cur.can_edit} value={effDraft.default_weekly_hours} onChange={(e) => setDraft({ ...effDraft, default_weekly_hours: Number(e.target.value) })} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.over_threshold')}<input type="number" min={50} max={200} className="input mt-1 w-full" data-testid="pmoalloc-set-over" disabled={!cur.can_edit} value={effDraft.over_allocation_pct} onChange={(e) => setDraft({ ...effDraft, over_allocation_pct: Number(e.target.value) })} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.request_ttl')}<input type="number" min={1} max={30} className="input mt-1 w-full" data-testid="pmoalloc-set-ttl" disabled={!cur.can_edit} value={effDraft.request_ttl_days} onChange={(e) => setDraft({ ...effDraft, request_ttl_days: Number(e.target.value) })} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.sim_weeks')}<input type="number" min={1} max={26} className="input mt-1 w-full" data-testid="pmoalloc-set-weeks" disabled={!cur.can_edit} value={effDraft.simulation_weeks} onChange={(e) => setDraft({ ...effDraft, simulation_weeks: Number(e.target.value) })} /></label>
         </div>
         <button type="button" className="btn" data-testid="pmoalloc-set-save" disabled={!cur.can_edit} onClick={() => setSetOpen(true)}>{t('pmo_allocation.save_settings')}</button>
       </section>

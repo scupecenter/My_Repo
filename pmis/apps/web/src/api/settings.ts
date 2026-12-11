@@ -123,7 +123,7 @@ export const useSetPmoAllocationSettings = () => {
 };
 export const usePmoAllocations = (regionId: string, status: string) => useQuery({ queryKey: ['pmo-allocations', regionId, status], queryFn: () => api.get<PmoAllocationList>('/pmo/allocations', { query: { region_id: regionId || undefined, status: status || undefined } }) });
 export const usePmoAllocConflicts = (regionId: string) => useQuery({ queryKey: ['pmo-alloc-conflicts', regionId], queryFn: () => api.get<PmoAllocationConflicts>('/pmo/allocations/conflicts', { query: { region_id: regionId || undefined } }) });
-export const usePmoAllocSimulations = () => useQuery({ queryKey: ['pmo-alloc-simulations'], queryFn: () => api.get<PmoAllocationSimulationList>('/pmo/allocations/simulations') });
+export const usePmoAllocSimulations = () => useQuery({ queryKey: ['pmo-alloc-simulations'], queryFn: () => api.get<PmoAllocationSimulationList>('/pmo/allocation-simulations') });
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });

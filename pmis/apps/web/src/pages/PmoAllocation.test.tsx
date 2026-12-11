@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import type { CapacityPlanSettings, PmoAllocation } from '@/api/types';
+import type { CapacityPlanSettings, PmoAllocation as PmoAllocationRow } from '@/api/types';
 import { renderApp, signIn } from '@/test/utils';
 import { PmoAllocation } from './PmoAllocation';
 
@@ -29,12 +29,12 @@ describe('PMO allocation', () => {
     page();
     await screen.findByTestId('pmoalloc-conflicts');
     expect(screen.getByTestId('pmoalloc-conflict-00000000-0000-4000-8000-000000001004-2026-12-14')).toHaveTextContent('250%');
-    const list = await api.get<{ items: PmoAllocation[] }>('/pmo/allocations');
+    const list = await api.get<{ items: PmoAllocationRow[] }>('/pmo/allocations');
     const req = list.items.find((a) => a.status === 'requested')!;
     expect(screen.getByTestId(`pmoalloc-row-${req.id}`)).toBeInTheDocument();
     await u.type(screen.getByTestId('pmoalloc-reason'), 'Approved for December');
     await u.click(screen.getByTestId(`pmoalloc-commit-${req.id}`));
-    await waitFor(async () => expect((await api.get<{ items: PmoAllocation[] }>('/pmo/allocations')).items.find((a) => a.id === req.id)?.status).toBe('committed'));
+    await waitFor(async () => expect((await api.get<{ items: PmoAllocationRow[] }>('/pmo/allocations')).items.find((a) => a.id === req.id)?.status).toBe('committed'));
   });
 
   it('requests capacity for a new person and simulates the overload', async () => {
@@ -44,7 +44,7 @@ describe('PMO allocation', () => {
     const u = userEvent.setup();
     page();
     await screen.findByTestId('pmoalloc-request');
-    const list = await api.get<{ items: PmoAllocation[] }>('/pmo/allocations');
+    const list = await api.get<{ items: PmoAllocationRow[] }>('/pmo/allocations');
     const siteId = list.items[0]!.site_id;
     await u.type(screen.getByTestId('pmoalloc-req-site'), siteId);
     await u.type(screen.getByTestId('pmoalloc-req-person'), 'New Engineer');
@@ -54,7 +54,7 @@ describe('PMO allocation', () => {
     await u.clear(screen.getByTestId('pmoalloc-req-hours'));
     await u.type(screen.getByTestId('pmoalloc-req-hours'), '100');
     await u.click(screen.getByTestId('pmoalloc-req-submit'));
-    await waitFor(async () => expect((await api.get<{ items: PmoAllocation[] }>('/pmo/allocations')).items.some((a) => a.person_name === 'New Engineer')).toBe(true));
+    await waitFor(async () => expect((await api.get<{ items: PmoAllocationRow[] }>('/pmo/allocations')).items.some((a) => a.person_name === 'New Engineer')).toBe(true));
     await u.click(screen.getByTestId('pmoalloc-sim-run'));
     expect(await screen.findByTestId('pmoalloc-sim-result')).toHaveTextContent('2 over');
   });

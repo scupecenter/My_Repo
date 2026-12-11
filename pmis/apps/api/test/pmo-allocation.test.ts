@@ -39,7 +39,7 @@ beforeAll(async () => {
   siteId = s.id;
   admin = await plainAdmin(app, db);
   personId = admin.user.id;
-  requester = await actor(app, db, { level: 'edit', grants: G('sites', 'edit'), regions: [REGION], modules: null });
+  requester = await actor(app, db, { level: 'entry', grants: G('sites', 'edit'), regions: [REGION], modules: null });
   reader = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [REGION], modules: null });
   outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [1], modules: null });
   capBefore = (await q<{ value: unknown }>(db, `SELECT value FROM settings WHERE key = 'capacity.plan'`))[0]?.value;
@@ -171,17 +171,17 @@ describe('pmo allocation', () => {
     expect(sim.body.totals.over).toBeGreaterThan(0);
     const after = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = 8`))[0]?.n;
     expect(after).toBe(before);
-    const saved = await admin.api.call('post', '/pmo/allocations/simulations', {
+    const saved = await admin.api.call('post', '/pmo/allocation-simulations', {
       name: 'December cover', region_id: REGION,
       proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }],
     });
     expect(saved.status).toBe(201);
     const simId = saved.body.id as string;
-    const list = await reader.api.call('get', '/pmo/allocations/simulations');
+    const list = await reader.api.call('get', '/pmo/allocation-simulations');
     expect((list.body.items as { id: string }[]).some((x) => x.id === simId)).toBe(true);
-    expect((await admin.api.call('put', `/pmo/allocations/simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }] })).status).toBe(412);
-    expect((await admin.api.call('delete', `/pmo/allocations/simulations/${simId}`)).status).toBe(204);
-    expect((await reader.api.call('get', `/pmo/allocations/simulations/${simId}`)).status).toBe(404);
+    expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }] })).status).toBe(412);
+    expect((await admin.api.call('delete', `/pmo/allocation-simulations/${simId}`)).status).toBe(204);
+    expect((await reader.api.call('get', `/pmo/allocation-simulations/${simId}`)).status).toBe(404);
   });
 
   it('guards the settings door', async () => {
