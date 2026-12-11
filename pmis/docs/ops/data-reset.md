@@ -479,6 +479,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
 | announcements | KEEP | Announcements. |
+| e2e_identity_keys | KEEP | End-to-end encryption identity public keys (9631). The private keys never leave the devices. |
+| e2e_devices | KEEP | End-to-end encryption device keys and certificates (9631). |
+| e2e_channel_keys | KEEP | End-to-end encryption channel key envelopes (9631). |
+| e2e_directory_log | KEEP | End-to-end encryption directory audit log (9631). |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
