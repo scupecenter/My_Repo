@@ -95,6 +95,19 @@ export const useSetMailPolicy = () => {
   });
 };
 
+/** 9638 (migration 9638): the password policy (length, complexity, expiry). System Admin only; step-up on save. Local types: the contract file (openapi.yaml) does not carry these schemas yet, so the generated schema has no PasswordPolicy — run gen:api after it does and switch these to it. */
+export interface PasswordPolicyDoc { min_length: number; max_length: number; require_uppercase: boolean; require_lowercase: boolean; require_digit: boolean; require_symbol: boolean; expiry_days: number | null; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null }
+export interface PasswordPolicyPublic { min_length: number; max_length: number; require_uppercase: boolean; require_lowercase: boolean; require_digit: boolean; require_symbol: boolean; expiry_days: number | null }
+export type PasswordPolicySave = Omit<PasswordPolicyDoc, 'version' | 'updated_at' | 'updated_by'> & { reason: string };
+export const usePasswordPolicy = () => useQuery({ queryKey: ['password-policy'], retry: false, queryFn: () => api.get<PasswordPolicyDoc>('/settings/password-policy') });
+export const usePasswordPolicyPublic = () => useQuery({ queryKey: ['password-policy-public'], queryFn: () => api.get<PasswordPolicyPublic>('/settings/password-policy/public'), staleTime: 30_000, retry: 1 });
+export const useSetPasswordPolicy = () => {
+  const qc = useQueryClient();
+  return useMutation<PasswordPolicyDoc, ApiError, { version: number } & PasswordPolicySave>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/password-policy', { version, body }), onSettled: () => refresh(qc, 'password-policy', 'password-policy-public'),
+  });
+};
+
 /** 0.14.6: the background threshold of batches (imports.async_rows). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 /** 0.15.41 (migration 0130): Settings, Identity & themes. Saving refreshes /me so the design of the page follows at once. */
 export const useUiIdentity = () => useQuery({ queryKey: ['ui-identity'], queryFn: () => api.get<UiIdentity>('/settings/identity') });
