@@ -14,6 +14,8 @@ beforeAll(async () => {
   db = await superDb();
 });
 afterAll(async () => {
+  // Leave the switch as the seed left it: files that assume the off default (settings-guard-m-series.test.ts) run after this one.
+  await meetingsOff().catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -30,6 +32,9 @@ const MEETINGS_ON = { enabled: true, allow_join_links: true, allow_maybe: true, 
 const meetingsOn = (over: Record<string, unknown> = {}) =>
   db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'meetings.features'`, [JSON.stringify({ ...MEETINGS_ON, ...over })]);
 const meetingsOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'meetings.features'`);
+const PRES_ON = { enabled: true, away_after_minutes: 10, offline_grace_seconds: 60, default_visibility: 'organization', show_last_seen: false };
+const presOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`, [JSON.stringify(PRES_ON)]);
+const presOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`);
 
 const START = '2027-02-02T09:00:00Z', END = '2027-02-02T10:00:00Z';
 const createMeeting = async (api: Api, participants: { user_id: string }[], over: Record<string, unknown> = {}) => {
@@ -181,6 +186,7 @@ describe('the meetings.features switch (M3)', () => {
 
   it('availability status: set mine, read others; an expired until reads as available', async () => {
     await meetingsOn();
+    await presOn(); // 8072: presence_set needs the presence switch on, not only meetings.features
     const t = await trio();
     const set = await t.aApi.call('put', '/me/presence', { status: 'dnd', message: 'In the field', until: '2027-01-01T00:00:00Z' });
     expect(set.status).toBe(204);
@@ -193,5 +199,6 @@ describe('the meetings.features switch (M3)', () => {
     expect(expired.body[t.a.id].status).toBe('available');
     const bad = await t.aApi.call('put', '/me/presence', { status: 'sleeping' });
     expect(bad.status).toBe(422);
+    await presOff();
   });
 });

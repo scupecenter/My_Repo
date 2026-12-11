@@ -16,6 +16,8 @@ beforeAll(async () => {
   db = await superDb();
 });
 afterAll(async () => {
+  // Leave the switch as the seed left it: files that assume the off default (settings-guard-m-series.test.ts) run after this one.
+  await meetingsOff().catch(() => undefined);
   await app.close();
   await db.end();
 });

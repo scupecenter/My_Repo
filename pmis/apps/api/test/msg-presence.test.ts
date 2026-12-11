@@ -17,6 +17,8 @@ beforeAll(async () => {
   db = await superDb();
 });
 afterAll(async () => {
+  // Leave the switch as the seed left it: files that assume the closed default (messages.test.ts) run after this one.
+  await msgOff().catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -31,6 +33,7 @@ async function pair(): Promise<Pair> {
 const FEATURES_ON = { enabled: true, allow_edit: true, allow_delete: true, allow_forward: true, show_read_state: true };
 const PRES_ON = { enabled: true, away_after_minutes: 10, offline_grace_seconds: 60, default_visibility: 'organization', show_last_seen: false };
 const msgOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
+const msgOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'messaging.features'`);
 const presOn = (over: Record<string, unknown> = {}) =>
   db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`, [JSON.stringify({ ...PRES_ON, ...over })]);
 const presOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`);

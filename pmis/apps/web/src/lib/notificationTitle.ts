@@ -82,7 +82,8 @@ const EXACT: Record<string, string> = {
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready",
-  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record",
+  "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [

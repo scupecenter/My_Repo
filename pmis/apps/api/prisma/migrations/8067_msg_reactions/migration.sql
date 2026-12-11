@@ -218,3 +218,16 @@ BEGIN
     GRANT SELECT, UPDATE ON public.message_reactions TO pmis_reset_owner;
   END IF;
 END $$;
+
+-- The in-app kind of a reaction notice (msg_react) joins the mail catalogue (2120 idiom): an admin may mail it,
+-- nothing is mailed until an admin lists it.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''message_reaction''' IN def) = 0 THEN
+    IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, '(\n\s*)\]\) WITH ORDINALITY', ',\1  ''message_reaction''\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;

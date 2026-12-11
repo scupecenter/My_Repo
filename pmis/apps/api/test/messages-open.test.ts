@@ -14,6 +14,8 @@ beforeAll(async () => {
   db = await superDb();
 });
 afterAll(async () => {
+  // Leave the switch as the seed left it: files that assume the closed default (messages.test.ts) run after this one.
+  await featuresOff().catch(() => undefined);
   await app.close();
   await db.end();
 });
@@ -36,6 +38,7 @@ const FEATURES_ON = {
 };
 const featuresOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(FEATURES_ON)]);
 const featuresOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'messaging.features'`);
+const searchOn = () => db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.search'`, [JSON.stringify({ enabled: true, fuzzy: true, max_results: 25, min_query_length: 2, search_archived_channels: false })]);
 const openThread = async (api: Api, to: TestUser, body = 'Hello, open messaging') => {
   const r = await api.call('post', '/messages/threads', { to_user_id: to.id, subject: 'Open thread', body });
   expect(r.status).toBe(201);
@@ -167,14 +170,16 @@ describe('open messaging behaviors (module on)', () => {
 
   it('search finds a body word only in my own threads', async () => {
     await featuresOn();
+    await searchOn(); // 8068: the chat search door needs its own switch on, not only messaging.features
     const t = await trio();
     await openThread(t.aApi, t.b, 'The zqwxv token appears here');
     const hits = await t.bApi.call('get', '/messages/search?q=zqwxv');
     expect(hits.status).toBe(200);
-    expect(hits.body.items.length).toBe(1);
-    expect(hits.body.items[0].snippet).toContain('zqwxv');
+    expect(hits.body.hits.length).toBe(1);
+    expect(hits.body.hits[0].body).toContain('zqwxv');
+    expect(hits.body.hits[0].ranges.length).toBeGreaterThan(0);
     const none = await t.cApi.call('get', '/messages/search?q=zqwxv');
-    expect(none.body.items).toEqual([]);
+    expect(none.body.hits).toEqual([]);
   });
 
   it('read state: opening the thread marks my messages seen for the other side', async () => {

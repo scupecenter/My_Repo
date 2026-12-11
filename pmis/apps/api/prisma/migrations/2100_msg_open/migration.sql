@@ -238,11 +238,12 @@ BEGIN
     CASE e ->> 'kind'
       WHEN 'site' THEN
         sid := (e ->> 'site_id')::uuid;
+        IF sid IS NULL THEN SELECT id INTO sid FROM public.sites WHERE site_code = (e ->> 'label'); END IF;
         SELECT site_code INTO lbl FROM public.sites WHERE id = sid;
         IF lbl IS NULL THEN RAISE EXCEPTION 'unknown site for a message link' USING ERRCODE = 'check_violation'; END IF;
         INSERT INTO public.message_links (message_id, position, link_kind, site_id, label) VALUES (p_message, n, 'site', sid, lbl);
       WHEN 'register' THEN
-        rkey := e ->> 'register_key';
+        rkey := coalesce(e ->> 'register_key', e ->> 'label');
         IF NOT EXISTS (SELECT 1 FROM public.register_definitions WHERE key = rkey) THEN
           RAISE EXCEPTION 'unknown register for a message link' USING ERRCODE = 'check_violation'; END IF;
         INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, rkey);
@@ -337,7 +338,7 @@ BEGIN
   IF p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND (f ->> 'max_body_length')::int THEN
     RAISE EXCEPTION 'the message text is empty or too long' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
-  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
+  VALUES (m.id, (SELECT coalesce(max(version), 0) + 1 FROM public.message_versions WHERE message_id = m.id), m.body, a);
   UPDATE public.messages SET body = p_body, edited_at = clock_timestamp() WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_edited', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
@@ -359,8 +360,8 @@ BEGIN
   IF clock_timestamp() > m.created_at + make_interval(mins => (f ->> 'delete_window_minutes')::int) THEN
     RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
-  SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
-  UPDATE public.messages SET body = '', deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
+  VALUES (m.id, (SELECT coalesce(max(version), 0) + 1 FROM public.message_versions WHERE message_id = m.id), m.body, a);
+  UPDATE public.messages SET deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_deleted', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
 END $$;
@@ -389,7 +390,7 @@ BEGIN
     SELECT 'Fwd: ' || left(t2.subject, 190), a FROM public.message_threads t2 WHERE t2.id = m.thread_id RETURNING id INTO tid;
     INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   END IF;
-  INSERT INTO public.messages (thread_id, author_id, body, forwarded_from) VALUES (tid, a, m.body, m.id) RETURNING id INTO mid;
+  INSERT INTO public.messages (thread_id, author_id, body, is_original, forwarded_from) VALUES (tid, a, m.body, true, m.id) RETURNING id INTO mid;
   INSERT INTO public.message_attachments (message_id, thread_id, uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   SELECT mid, tid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = tid;
@@ -435,7 +436,7 @@ BEGIN
   SELECT * INTO r FROM public.message_attachments WHERE id = p_attachment;
   IF r.id IS NULL OR r.message_id IS NULL
      OR NOT EXISTS (SELECT 1 FROM public.messages m WHERE m.id = r.message_id AND public.msg_is_participant(m.thread_id)) THEN
-    RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The file does not exist or is not visible to you.')); END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_attachment_download', 'message_attachment', r.id::text,
     jsonb_build_object('message_id', r.message_id, 'original_name', r.original_name, 'size_bytes', r.size_bytes, 'sha256', r.sha256), a);
@@ -525,5 +526,18 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.message_attachments, public.message_links, public.message_versions, public.message_reads TO pmis_reset_owner;
+  END IF;
+END $$;
+
+-- The in-app kind of a new message (msg_start / msg_reply) joins the mail catalogue (2120 idiom): an admin may mail it,
+-- nothing is mailed until an admin lists it.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''message_received''' IN def) = 0 THEN
+    IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, '(\n\s*)\]\) WITH ORDINALITY', ',\1  ''message_received''\1]) WITH ORDINALITY');
+    EXECUTE def;
   END IF;
 END $$;

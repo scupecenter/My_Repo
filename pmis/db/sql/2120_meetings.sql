@@ -150,6 +150,15 @@ CREATE TABLE public.user_presence (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- The single participant check, defined before the policies because they use it: a SECURITY DEFINER function, so its
+-- reads of connect_meeting_participants bypass RLS. A plain EXISTS on the participants table inside its own policy
+-- recurses (PostgreSQL: infinite recursion detected in policy for relation "connect_meeting_participants").
+CREATE OR REPLACE FUNCTION public.meeting_is_participant(p_meeting uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.connect_meetings m WHERE m.id = p_meeting AND m.created_by = public.app_actor())
+      OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id = public.app_actor())
+$$;
+
 ALTER TABLE public.connect_meetings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.connect_meetings FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.connect_meetings FOR SELECT USING (
@@ -163,7 +172,7 @@ ALTER TABLE public.connect_meeting_participants FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.connect_meeting_participants FOR SELECT USING (
   public.app_is_seeding()
   OR user_id = public.app_actor()
-  OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mine WHERE mine.meeting_id = connect_meeting_participants.meeting_id AND mine.user_id = public.app_actor()));
+  OR public.meeting_is_participant(meeting_id));
 CREATE POLICY rls_seed_write ON public.connect_meeting_participants FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 ALTER TABLE public.connect_meeting_decisions ENABLE ROW LEVEL SECURITY;
@@ -180,15 +189,8 @@ CREATE POLICY rls_select ON public.user_presence FOR SELECT USING (public.app_is
 CREATE POLICY rls_seed_write ON public.user_presence FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 3. Doors
+-- 3. Doors (meeting_is_participant is defined above the RLS policies, which use it)
 -- ---------------------------------------------------------------------------------------------------------------------
-
--- The single participant check (the RLS policies use it too where a plain EXISTS is not clearer).
-CREATE OR REPLACE FUNCTION public.meeting_is_participant(p_meeting uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT EXISTS (SELECT 1 FROM public.connect_meetings m WHERE m.id = p_meeting AND m.created_by = public.app_actor())
-      OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id = public.app_actor())
-$$;
 
 CREATE OR REPLACE FUNCTION public.meeting_create(
   p_title text, p_body text, p_site uuid, p_starts timestamptz, p_ends timestamptz,

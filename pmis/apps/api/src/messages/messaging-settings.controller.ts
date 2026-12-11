@@ -11,8 +11,8 @@ export class MessagingSettingsController {
   constructor(private readonly messages: MessagesService) {}
 
   @Get('settings/messaging-features')
-  async messagingSettings(@Res({ passthrough: true }) res: Response) {
-    const r = (await this.messages.settingsState()) as { version?: number };
+  async messagingSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.messages.settingsState(auth)) as { version?: number };
     if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
