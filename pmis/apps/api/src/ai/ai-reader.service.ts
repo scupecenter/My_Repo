@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { problems } from "../common/problem";
+import { AccessService } from "../access/access.service";
 import { DbService } from "../db/db.service";
 
 /**
@@ -16,6 +17,9 @@ import { DbService } from "../db/db.service";
 
 export const AI_RECORD_KINDS = ["register-record", "task", "document", "company", "warehouse-item"] as const;
 export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
+
+/** Longest slice of a library document's extracted text one read returns (characters); the rest is flagged as truncated. */
+export const AI_DOC_TEXT_MAX = 20000;
 
 export const kindParam = z.enum(AI_RECORD_KINDS);
 
@@ -62,7 +66,7 @@ interface GateRow {
 
 @Injectable()
 export class AiReaderService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   /** The door: a signed-in caller with the `ai` view right and a mode that is not off. */
   private async gate(): Promise<void> {
@@ -285,7 +289,9 @@ export class AiReaderService {
     const r = rows[0];
     if (!r) return null;
     const date = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+    const text = await this.documentText(id);
     const fields = this.fixed(masked, [
+      ...text,
       { code: "original_name", value: r.original_name },
       { code: "doc_type", value: r.doc_type },
       { code: "doc_type_code", value: r.code },
@@ -299,6 +305,35 @@ export class AiReaderService {
       { code: "site_code", value: r.site_code },
     ]);
     return { kind: "document", id: r.id, display: r.original_name, fields };
+  }
+
+  /**
+   * AI-INT-F: the text already extracted from a library document (document_texts, migration 0255, OCR 0892). The table
+   * has the same row security as the file; the content also needs the documents view right (sites.documents) in the file's
+   * region and only site documents (no register slot) are read, the same reach global search uses. Nothing is extracted
+   * here: a file with no extracted text answers text_status only (pending, empty, unsupported, too_large, failed).
+   */
+  private async documentText(id: string): Promise<{ code: string; value: AiRecordField["value"] }[]> {
+    const docRegions = await this.access.regions("sites.documents", "view");
+    if (docRegions !== null && docRegions.length === 0) return [];
+    const reach = docRegions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${docRegions}::int[])`;
+    const rows = await this.db.tx.$queryRaw<{ status: string | null; chars: number | null; part: string | null }[]>(Prisma.sql`
+      SELECT dt.status, dt.chars, left(dt.text_norm, ${AI_DOC_TEXT_MAX}) AS part
+      FROM document_files f
+      JOIN document_slots sl ON sl.id = f.slot_id
+      JOIN sites s ON s.id = sl.site_id
+      LEFT JOIN document_texts dt ON dt.file_id = f.id
+      WHERE f.id = ${id}::uuid AND sl.register_key IS NULL ${reach}`);
+    const r = rows[0];
+    if (!r) return [];
+    const status = r.status ?? "pending";
+    if (status !== "done" && status !== "ocr") return [{ code: "text_status", value: status }];
+    return [
+      { code: "text_status", value: status },
+      { code: "text_chars", value: r.chars ?? 0 },
+      { code: "text_truncated", value: (r.chars ?? 0) > AI_DOC_TEXT_MAX },
+      { code: "text", value: r.part ?? "" },
+    ];
   }
 
   private async readCompany(id: string, masked: Set<string>): Promise<AiRecordView | null> {

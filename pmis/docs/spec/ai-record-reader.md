@@ -18,8 +18,12 @@ Status: built in this PR. One read path from the AI features to the workspace re
 - company: name, type, company_type, contract_ref, contract_start, contract_end, is_active, plus `custom.*`.
 - warehouse-item: item_code, item_group, name, unit, serialised, expiry_date, plus `custom.*`.
 
-## Tests
-`apps/api/test/ai-reader.test.ts`: allow and deny per kind (a row outside the caller's regions answers 404, the same shape as a missing id), the ai-right and mode-off refusals, and masked-field omission and restore.
+## Library documents (AI-INT-F, contract 0.15.9591)
+The `document` kind also answers the text already extracted from the file (`document_texts`, the same text global search reads, OCR included when that switch is on). Nothing is extracted by the reader: the background pass owns extraction.
+- Fields added: `text_status` (`done`, `ocr`, `pending` when no row exists yet, `empty`, `unsupported`, `too_large`, `failed`); when status is done or ocr also `text_chars`, `text_truncated` and `text` (the first 20000 characters).
+- Same gates as the rest of the reader: caller row security on the file, slot and text rows (no definer bypass), and `privacy.masked_fields` (a masked `text` or `text_status` is omitted). The content is more sensitive than the file name, so it also needs the documents view right (`sites.documents`) in the file's region, and only site documents (no register slot) carry text, the same reach as global search. A caller without that right still gets the file fields, with no text fields.
+- No new path, table, grant or permission key.
+
 
 ## The multi-record path (lane C, contract 0.15.9587)
 Three endpoints over the same reader - the same gate, the same masking, the same non-revelation:
@@ -35,3 +39,7 @@ The most records one call may touch is `ai.reader.max_records` (migration 9587, 
 `POST /ai/ask` asks one free-form question (`{ question, records? }`) over the reader. With anchor records - the "Ask about this record" button on every record page (register record, task, document, company, warehouse item) sends them - the answer is about exactly those; without anchors the question's significant words (4+ letters, at most 5) are the text filter across the five kinds, a per-kind share of the cap. Every record is read through this reader: caller row security, masked fields omitted, hidden records silently dropped. At most the record cap (`ai.reader.max_records`) enters one ask; more anchors than the cap is 422 naming the cap.
 
 The answer cites the records it read (`sources`, the citations spec); an answer built on no records says so plainly. Every call is an `ai_calls` row like any feature call, behind the `ask` feature switch in `ai.config` (default off; a System Admin switches it on like any feature). Migration 9588 only widens the feature lists of 1661 (the ai_cfg default, admin_set_ai_config, ai_call_begin and the ai_calls feature check) to include `ask`.
+
+## Tests
+`apps/api/test/ai-reader.test.ts` (including the library text case: pending, done, truncation at 20000, masked `text`, a document outside the regions): allow and deny per kind (a row outside the caller's regions answers 404, the same shape as a missing id), the ai-right and mode-off refusals, and masked-field omission and restore.
+`apps/api/test/ai-reader.test.ts`: allow and deny per kind (a row outside the caller's regions answers 404, the same shape as a missing id), the ai-right and mode-off refusals, and masked-field omission and restore.

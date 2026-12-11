@@ -9178,7 +9178,7 @@ export interface paths {
         };
         /**
          * Read one record for the AI features (0.15.9586, citations spec)
-         * @description The single AI record read path. kind is register-record, task, document, company or warehouse-item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes listed in privacy.masked_fields (scope ai or both) are omitted from the answer. Needs the ai view right and a mode that is not off.
+         * @description The single AI record read path. kind is register-record, task, document, company or warehouse-item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes listed in privacy.masked_fields (scope ai or both) are omitted from the answer. Needs the ai view right and a mode that is not off. For kind document the fields also carry the extracted library text (text_status, text_chars, text_truncated, text; 0.15.9591): it needs the documents view right in the file region, covers site documents only and is cut at 20000 characters.
          */
         get: operations["getAiRecord"];
         put?: never;

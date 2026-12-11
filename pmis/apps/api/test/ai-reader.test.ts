@@ -26,7 +26,7 @@ const MISSING = '00000000-0000-4000-8000-000000000000';
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view'), ...G('sites.documents', 'view')], regions: [5], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
 });
@@ -108,5 +108,39 @@ describe('GET /ai/records/{kind}/{id}', () => {
     await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f2), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f2 WHERE f2 ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
     const after = await read(aiUser, 'company', f.company!);
     expect(JSON.stringify(after.body)).toContain('"code":"name"');
+  });
+  it('a document answers its extracted library text (AI-INT-F): status, size, truncation and the masked code', async () => {
+    const f = await fixtures();
+    const slot = await q<{ slot_id: string }>(db, `SELECT slot_id::text FROM document_files WHERE id = $1::uuid`, [f.docIn]);
+    const sc = await q<{ k: string | null }>(db, `SELECT register_key AS k FROM document_slots WHERE id = $1::uuid`, [slot[0]!.slot_id]);
+    const body = (r: { body: unknown }) => (r.body as { fields: { code: string; value: unknown }[] }).fields;
+    const val = (r: { body: unknown }, code: string) => body(r).find((x) => x.code === code)?.value;
+    await db.query(`DELETE FROM document_texts WHERE file_id = $1::uuid`, [f.docIn]);
+    const pending = await read(aiUser, 'document', f.docIn!);
+    expect(pending.status).toBe(200);
+    if (sc[0]?.k === null) expect(val(pending, 'text_status')).toBe('pending');
+    const long = 'tower inspection report '.repeat(1200);
+    await db.query(`INSERT INTO document_texts (file_id, slot_id, status, text_norm, chars) VALUES ($1::uuid, $2::uuid, 'done', $3, $4)`, [f.docIn, slot[0]!.slot_id, long, long.length]);
+    try {
+      const r = await read(aiUser, 'document', f.docIn!);
+      if (sc[0]?.k === null) {
+        expect(val(r, 'text_status')).toBe('done');
+        expect(val(r, 'text_chars')).toBe(long.length);
+        expect(val(r, 'text_truncated')).toBe(true);
+        expect((val(r, 'text') as string).length).toBe(20000);
+        await db.query(`UPDATE settings SET value = jsonb_build_object('fields', value -> 'fields' || jsonb_build_object('field', 'text', 'scope', 'ai', 'note_en', 'test', 'note_ar', 'test')) WHERE key = 'privacy.masked_fields'`);
+        const masked = await read(aiUser, 'document', f.docIn!);
+        expect(JSON.stringify(masked.body)).not.toContain('"code":"text"');
+        await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f2), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f2 WHERE f2 ->> 'field' <> 'text')) WHERE key = 'privacy.masked_fields'`);
+      }
+      const noDocs = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+      const bare = await read(noDocs, 'document', f.docIn!);
+      expect(bare.status).toBe(200);
+      expect(JSON.stringify(bare.body)).not.toContain('"code":"text');
+      const denied = await read(aiUser, 'document', f.docOut);
+      expect(denied.status).toBe(404);
+    } finally {
+      await db.query(`DELETE FROM document_texts WHERE file_id = $1::uuid`, [f.docIn]);
+    }
   });
 });
