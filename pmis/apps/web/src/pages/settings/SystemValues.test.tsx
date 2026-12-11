@@ -63,5 +63,11 @@ describe('System values, timing (Settings > Data)', () => {
     expect(itemInvalid(l, [])).toBe(true);
     expect(itemInvalid(l, [1, 2, 3])).toBe(true);
     expect(itemInvalid(l, [0])).toBe(true);
+    const s = { key: 'system.domain', kind: 'string', max: 253, default: '', value: '', is_set: false, pattern: '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' } as const;
+    expect(itemInvalid(s, 'example.com')).toBe(false);
+    expect(itemInvalid(s, '')).toBe(false);
+    expect(itemInvalid(s, 'not a domain')).toBe(true);
+    expect(itemInvalid(s, 'x'.repeat(254))).toBe(true);
+    expect(itemInvalid(s, 5)).toBe(true);
   });
 });

@@ -20,9 +20,9 @@ export interface UserDto extends UserRef {
   locale: string;
   theme: string;
   /** 0130: the stored personal UI design; null = the organization default. */
-  ui_brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
+  ui_brand: 'current' | 'sapphire' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
   /** 0130: the design the user sees (ui_effective_brand). */
-  brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara';
+  brand: 'current' | 'sapphire' | 'executive' | 'field' | 'obsidian' | 'sahara';
   /** 0241: the stored personal appearance choices; {} = the organization defaults. 0197: may carry the key `sidebar` (the personal side menu). */
   ui_prefs: ProfileUiPrefs;
   /** 0241: the appearance the user sees (ui_effective_prefs: own choices, else the organization defaults). */

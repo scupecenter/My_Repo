@@ -270,6 +270,7 @@ import { DataResetController } from './settings/data-reset.controller';
 import { DataResetService } from './settings/data-reset.service';
 import { DataResetArchiveService } from './settings/data-reset-archive.service';
 import { MaintenanceService } from './settings/maintenance.service';
+import { DomainService } from './settings/domain.service'; // 0.15.9615 (system.domain)
 import { SiteMasterController } from './site-master/site-master.controller';
 import { CustomFieldsController } from './custom-fields/custom-fields.controller';
 import { CustomFieldsService } from './custom-fields/custom-fields.service';
@@ -549,7 +550,7 @@ GuestAccessService,
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)
-      DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146)
+      DataResetService, DataResetArchiveService, MaintenanceService, DomainService, // 0.15.62 (0146); 0.15.9615 (system.domain)
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
