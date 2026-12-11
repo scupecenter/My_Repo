@@ -13,8 +13,8 @@ describe('My Work: the claim pool bucket (N-097)', () => {
     expect(within(pool).getAllByText(/CW access permission/).length).toBeGreaterThan(0);
     // unflagged tasks stay out of the pool
     expect(within(pool).queryByText(/TE PAC/)).toBeNull();
-    // the late / do_now / waiting buckets are untouched
+    // the late / waiting buckets are untouched; do_now drops the one task of the cancelled site (SC-2, 0.15.4070)
     expect(screen.getByTestId('my-work-bucket-late')).toBeInTheDocument();
-    expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('7');
+    expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('6');
   });
 });

@@ -107,6 +107,9 @@ export const REAL_API_AUTH_USERS = [
   // Templates are not in the API yet and stay mocked.
   ['get', '/sites'],
   ['get', '/sites/:id'],
+  // Migration 1591 (SC-1): the warning data for a cancellation and the change-Site-ID door.
+  ['get', '/sites/:id/cancel-impact'],
+  ['post', '/sites/:id/change-code'],
   ['get', '/sites/:id/tasks'],
   ['get', '/sites/:id/weekly-status-draft'],
   ['get', '/tasks/:id'],

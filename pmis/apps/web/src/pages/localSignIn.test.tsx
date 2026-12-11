@@ -256,7 +256,7 @@ describe('hybrid mode list', () => {
       'GET /permission-profiles', 'POST /permission-profiles', 'GET /permission-profiles/:id', 'PUT /permission-profiles/:id',
       'GET /users/:id/assignments', 'GET /assignments', 'GET /assignments/unknown-modules', 'POST /assignments/bulk-assign',
       'POST /assignments/bulk-update', 'POST /assignments/bulk-end', 'POST /assignments/copy', 'GET /delegations',
-      'POST /delegations', 'POST /delegations/:id/revoke', 'GET /sites', 'GET /sites/:id',
+      'POST /delegations', 'POST /delegations/:id/revoke', 'GET /sites', 'GET /sites/:id', 'GET /sites/:id/cancel-impact', 'POST /sites/:id/change-code',
       'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft', 'GET /tasks/:id', 'PATCH /tasks/:id',
       'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve',
       'POST /tasks/:id/reject', 'POST /tasks/:id/claim', 'POST /tasks/:id/release', 'GET /tasks/:id/history',
