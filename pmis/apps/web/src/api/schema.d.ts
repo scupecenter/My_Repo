@@ -17287,6 +17287,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/site-health/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The health badge of the sites or companies on one list page (C5-11)
+         * @description C5-11 (v2, migration 10545). One aggregate call per page — never one request per row. kind=site: one DashboardService.health() call, mapped site to region score and band (M5-6); a site outside the caller's regions, or whose region has no score, reports has_score false. kind=company: company_score_latest_json — the latest frozen monthly company score (K7, migration 1181) with the move against the previous frozen month and the band from the dashboard.health_bands setting edges. A site has no direction here (C5-10's history does not exist on this branch). Needs dashboard.view for sites and contractors.view for companies (403 module_forbidden otherwise). ids is 1 to 100 comma-separated uuids.
+         */
+        get: operations["getSiteHealthBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/site-map": {
         parameters: {
             query?: never;
@@ -34860,6 +34880,30 @@ export interface components {
             computed_at: string;
         };
         /** @description Delay attribution, rules.md section 8 (draft). Overdue working days, day by day (0.11.0, Q122; 0.12.7, Q7, Q180 to Q184): the working days after the due date (rebuilt from the SLA start plus the maximum when there is none), minus the days of a Change Control suspension of the site (effective start to effective resumption, falling back to the approval dates), go to the party of the task's approved attribution period that covers them (a contractor or external one only with its named party); every other day is unattributed, with the task's R party (external party, else default party type) as a suggestion only. A task whose window holds no day is a data gap. */
+        BatchHealthItem: {
+            /** Format: uuid */
+            id: string;
+            has_score: boolean;
+            score: number | null;
+            /** @enum {string|null} */
+            band: "green" | "amber" | "red" | null;
+            previous_score: number | null;
+            /** @enum {string} */
+            direction: "up" | "down" | "flat" | "none";
+            delta: number | null;
+            /** Format: date-time */
+            computed_at?: string | null;
+            period?: string | null;
+            rank?: number | null;
+            rank_of?: number | null;
+        };
+        BatchHealthResponse: {
+            /** @enum {string} */
+            kind: "site" | "company";
+            /** Format: date-time */
+            computed_at: string | null;
+            items: components["schemas"]["BatchHealthItem"][];
+        };
         DashboardDelay: {
             draft: boolean;
             total_late_working_days: number;
@@ -66390,6 +66434,32 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteHealthBatch: {
+        parameters: {
+            query: {
+                kind: "site" | "company";
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The badge of each requested id, in request order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchHealthResponse"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDashboardSiteMap: {

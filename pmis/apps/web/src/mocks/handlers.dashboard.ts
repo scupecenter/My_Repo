@@ -184,6 +184,24 @@ export const dashboardHandlers = [
       portfolio_score: 82, computed_at: new Date().toISOString(),
     });
   }),
+  // C5-11 (v2): the aggregate health badge for list rows — one call per page.
+  http.get(`${B}/dashboard/site-health/batch`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const q = new URL(request.url).searchParams;
+    const kind = q.get('kind');
+    const ids = (q.get('ids') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (kind === 'company') {
+      return HttpResponse.json({
+        kind: 'company', computed_at: null,
+        items: ids.map((id) => ({ id, has_score: true, score: 74, band: 'amber', previous_score: 71, direction: 'up', delta: 3, period: '2026-11', rank: 3, rank_of: 12 })),
+      });
+    }
+    return HttpResponse.json({
+      kind: 'site', computed_at: new Date().toISOString(),
+      items: ids.map((id) => ({ id, has_score: true, score: 82, band: 'amber', previous_score: null, direction: 'none', delta: null, computed_at: new Date().toISOString() })),
+    });
+  }),
   // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {

@@ -537,6 +537,7 @@ info:
     - 0.15.889 (2026-11-29): the invoiced total of an order (L10; migration 0889, mirror `db/sql/889_order_invoiced_total.sql`). Procurement records carry `data.invoiced_total`, a derived read-only number: the sum of the approved, current, not cancelled invoices that name the order. It is added on read only for a caller who already has Invoices view, over the invoices of the regions that view covers; for anyone else the key is absent. No new endpoint, schema or permission.
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.1310 (2026-12-12): the health chip (M5-6, v2). Additive. New `GET /dashboard/health` (`getDashboardHealth`, schema `DashboardHealthRollup`): the dashboard rollup's own health computation served by ONE endpoint — the site chip, the project chip, the portfolio rollup and the dashboard card all read this same number with the same bands (the setting `dashboard.health_bands`). The endpoint runs the same `GET /dashboard` rollup (the same `dash_overview` call, the same 30 s cache, the same rights and region scope) and returns only its health slice, plus `portfolio_score` (the region scores of the same rollup weighted by their sites) and `by_region` (score and band per region, with the region name and sites). No new table, no new setting; the personal `health_chip` switch (Settings > Screens > Interface > On this device, on by default) hides the chip. No permission change.
+    - C5-11 (2026-12-12): health badge in site and company lists (v2, migration 10545). Additive. New GET /dashboard/site-health/batch (schemas BatchHealthItem, BatchHealthResponse): one aggregate call per page — a site's badge is the rollup's own region score (M5-6), a company's badge is its latest frozen monthly company score (K7) with the move against the previous frozen month. Needs dashboard.view for sites and contractors.view for companies; a site outside the caller's regions, or a company with no frozen score, reports no score and shows no badge. No new table, no new setting.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
 
     - 0.15.865 (2026-11-29): typo-tolerant global search (work item N-090, trigram half; no migration - the GIN indexes of 0099 and 0255 serve it). Additive and read only. When the exact substring match of a search group finds nothing, `GET /search` answers that group with the pg_trgm similarity match (same visibility rules; sites, registers, documents, meetings, people and contractors take part, the unindexed groups keep the exact search only), and the group carries `fuzzy: true` (`SearchGroup.fuzzy`).
@@ -26489,6 +26490,31 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/site-health/batch:
+    get:
+      tags: [dashboard]
+      operationId: getSiteHealthBatch
+      summary: The health badge of the sites or companies on one list page (C5-11)
+      description: |
+        C5-11 (v2, migration 10545). One aggregate call per page — never one request per row. kind=site: one DashboardService.health() call, mapped site to region score and band (M5-6); a site outside the caller's regions, or whose region has no score, reports has_score false. kind=company: company_score_latest_json — the latest frozen monthly company score (K7, migration 1181) with the move against the previous frozen month and the band from the dashboard.health_bands setting edges. A site has no direction here (C5-10's history does not exist on this branch). Needs dashboard.view for sites and contractors.view for companies (403 module_forbidden otherwise). ids is 1 to 100 comma-separated uuids.
+      parameters:
+      - name: kind
+        in: query
+        required: true
+        schema: {type: string, enum: [site, company]}
+      - name: ids
+        in: query
+        required: true
+        schema: {type: string, description: 'Comma-separated uuids, 1 to 100.'}
+      responses:
+        '200':
+          description: The badge of each requested id, in request order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BatchHealthResponse'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/site-map:
     get:
       tags: [dashboard]
@@ -45025,6 +45051,32 @@ components:
               band: {type: [string, 'null'], enum: [green, amber, red, null]}
         portfolio_score: {type: [number, 'null'], description: 'The portfolio rollup: the region scores of the same rollup, weighted by their sites. Null when no region has a score.'}
         computed_at: {type: string, format: date-time, description: 'When the rollup figures were read.'}
+    BatchHealthItem:
+      description: 'C5-11 (v2): one row of the list badge. has_score false means no badge is shown — never a grey misleading chip.'
+      type: object
+      required: [id, has_score, score, band, previous_score, direction, delta]
+      properties:
+        id: {type: string, format: uuid}
+        has_score: {type: boolean}
+        score: {type: [integer, 'null'], minimum: 0, maximum: 100}
+        band: {type: [string, 'null'], enum: [green, amber, red, null]}
+        previous_score: {type: [integer, 'null']}
+        direction: {type: string, enum: [up, down, flat, none], description: 'Companies: the move against the previous frozen month. Sites: none (no history on this branch).'}
+        delta: {type: [integer, 'null']}
+        computed_at: {type: [string, 'null'], format: date-time, description: 'Sites: when the rollup figures were read.'}
+        period: {type: [string, 'null'], description: 'Companies: the frozen month (YYYY-MM).'}
+        rank: {type: [integer, 'null']}
+        rank_of: {type: [integer, 'null']}
+    BatchHealthResponse:
+      description: 'C5-11 (v2): the aggregate health badge for one list page.'
+      type: object
+      required: [kind, computed_at, items]
+      properties:
+        kind: {type: string, enum: [site, company]}
+        computed_at: {type: [string, 'null'], format: date-time, description: 'Sites: when the rollup figures were read. Companies: null.'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/BatchHealthItem'}
     DashboardDelay:
       description: 'Delay attribution, rules.md section 8 (draft). Overdue working days, day by day (0.11.0, Q122; 0.12.7, Q7, Q180 to Q184): the working days after the due date (rebuilt from the SLA start plus the maximum when there is none), minus the days of a Change Control suspension of the site (effective start to effective resumption, falling back to the approval dates), go to the party of the task''s approved attribution period that covers them (a contractor or external one only with its named party); every other day is unattributed, with the task''s R party (external party, else default party type) as a suggestion only. A task whose window holds no day is a data gap.'
       type: object
