@@ -19,6 +19,7 @@ import { STAFF } from './staff';
 import { mapItem, SITE_COUNT } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
+import type { SettingsSystem } from '@/api/settingsSystem';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
@@ -34,6 +35,9 @@ const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start',
 /** One saved ui.features section (for the handlers of other screens that read a setting). */
 export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
+/** 0.15.10182 (migration 10182): the settings of the Settings; the seed until an admin saves. */
+let sysStore: SettingsSystem = { notify: { enabled: false, channel: 'in_app', sensitive: ['security', 'identity', 'mail-policy', 'retention', 'pmo'] }, version: 1 };
+const SYS = () => sysStore;
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
 interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
@@ -2835,6 +2839,26 @@ export const settingsHandlers = [
   http.get(`${B}/settings/ui-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(UF(), tag(UF().version)); }),
   // 0.15.10181 (migration 10181): the shipped defaults; the mock holds no changes, so no Changed dot shows in dev
   http.get(`${B}/settings/defaults`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved has no audit row and does not appear here.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the web maps keys to sections and dots only mapped keys.' } }); }),
+  // 0.15.10182 (migration 10182): the settings of the Settings; the mock holds the seed until an admin saves
+  http.get(`${B}/settings/system`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(SYS(), tag(SYS().version)); }),
+  http.put(`${B}/settings/system`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, SYS().version); if (p) return p;
+    const b = await body<{ notify?: Record<string, unknown>; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['notify', 'reason'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const n = b.notify ?? {};
+    for (const k of Object.keys(n)) if (!['enabled', 'channel', 'sensitive'].includes(k)) errs.push({ path: `/notify/${k}`, code: 'unknown_key' });
+    if (typeof n.enabled !== 'boolean') errs.push({ path: '/notify/enabled', code: 'invalid' });
+    if (!['in_app', 'email'].includes(String(n.channel))) errs.push({ path: '/notify/channel', code: 'invalid' });
+    const cats = ['security', 'identity', 'mail-policy', 'retention', 'pmo'];
+    if (!Array.isArray(n.sensitive) || n.sensitive.some((x) => !cats.includes(String(x))) || new Set(n.sensitive).size !== (n.sensitive as unknown[]).length) errs.push({ path: '/notify/sensitive', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    SYS().notify = { enabled: n.enabled as boolean, channel: n.channel as 'in_app' | 'email', sensitive: n.sensitive as string[] };
+    SYS().version += 1;
+    return HttpResponse.json(SYS(), tag(SYS().version));
+  }),
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;
