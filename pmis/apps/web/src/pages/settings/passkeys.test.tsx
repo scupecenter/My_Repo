@@ -13,7 +13,8 @@ import { Profile } from '../Profile';
 import { UserDetailPage } from '../UserDetail';
 import { SettingsRoutes } from './Settings';
 
-/** Passkeys (migration 0294, contract 0.15.194): off by default, an alternative to the code at the second step, never forced. The browser prompt is stubbed. */
+/** Passkeys (migration 0294, contract 0.15.194): off by default, an alternative to the code at the second step, never forced. The browser prompt is stubbed.
+ * The base URL is a setting too (migration 9634, contract 0.15.9634): the stored address first, the server address second. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/passkeys' });
 const submit = async (u: ReturnType<typeof userEvent.setup>, reason: string) => {
   await u.type(await screen.findByTestId('passkeys-dialog-reason'), reason);
@@ -37,7 +38,7 @@ function stubBrowser(id = 'cred-1') {
   Object.defineProperty(window, 'PublicKeyCredential', { value: class {}, configurable: true });
   return { create, get };
 }
-beforeEach(() => { Object.assign(passkeyState, { enabled: false, ready: true, version: 1, updated_at: null, updated_by: null, items: {} }); });
+beforeEach(() => { Object.assign(passkeyState, { enabled: false, ready: true, version: 1, updated_at: null, updated_by: null, items: {}, base_url: null, effective_base_url: 'https://sham.example.test', base_url_source: 'env', env_base_url: 'https://sham.example.test' }); });
 afterEach(() => { Object.defineProperty(navigator, 'credentials', { value: undefined, configurable: true }); Object.defineProperty(window, 'PublicKeyCredential', { value: undefined, configurable: true }); });
 
 describe('Settings, Passkeys', () => {
@@ -61,12 +62,64 @@ describe('Settings, Passkeys', () => {
   });
 
   it('cannot be turned on while the workspace address is not set, and says why', async () => {
-    passkeyState.ready = false;
+    Object.assign(passkeyState, { ready: false, effective_base_url: null, base_url_source: null, env_base_url: null });
     await signIn('pm');
     page();
     expect(await screen.findByTestId('passkeys-not-ready')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByTestId('passkeys-enabled'));
     expect(screen.getByTestId('passkeys-save')).toBeDisabled();
+  });
+
+  it('an admin enters the base URL and turns passkeys on with it', async () => {
+    Object.assign(passkeyState, { ready: false, effective_base_url: null, base_url_source: null, env_base_url: null });
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('passkeys-not-ready')).toBeInTheDocument();
+    await u.type(screen.getByTestId('passkeys-base-url'), 'https://passkeys.example.test');
+    expect(screen.queryByTestId('passkeys-not-ready')).toBeNull();
+    expect(screen.getByTestId('passkeys-effective')).toHaveTextContent('https://passkeys.example.test');
+    await u.click(screen.getByTestId('passkeys-enabled'));
+    await u.click(screen.getByTestId('passkeys-save'));
+    await api.post('/__mock/step-up');
+    await submit(u, 'Turn on passkeys with the stored address');
+    await waitFor(() => expect(screen.getByTestId('passkeys-updated')).toBeInTheDocument());
+    expect(passkeyState.base_url).toBe('https://passkeys.example.test');
+    expect(passkeyState.base_url_source).toBe('setting');
+    expect(screen.getByTestId('passkeys-enabled')).toBeChecked();
+  });
+
+  it('an unusable address is refused in the form, and nothing is saved', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-passkeys')).toBeInTheDocument();
+    const input = screen.getByTestId('passkeys-base-url');
+    await u.type(input, 'http://example.test');
+    expect(await screen.findByTestId('passkeys-base-url-invalid')).toBeInTheDocument();
+    expect(screen.getByTestId('passkeys-save')).toBeDisabled();
+    await u.clear(input);
+    await u.type(input, 'not a url');
+    expect(screen.getByTestId('passkeys-base-url-invalid')).toBeInTheDocument();
+    expect(screen.getByTestId('passkeys-save')).toBeDisabled();
+    expect(passkeyState.base_url).toBeNull();
+  });
+
+  it('clearing the address falls back to the server address', async () => {
+    Object.assign(passkeyState, { base_url: 'https://passkeys.example.test', effective_base_url: 'https://passkeys.example.test', base_url_source: 'setting' });
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-passkeys')).toBeInTheDocument();
+    expect(screen.getByTestId('passkeys-effective')).toHaveTextContent('https://passkeys.example.test');
+    await u.clear(screen.getByTestId('passkeys-base-url'));
+    expect(screen.getByTestId('passkeys-effective')).toHaveTextContent('https://sham.example.test');
+    await u.click(screen.getByTestId('passkeys-save'));
+    await api.post('/__mock/step-up');
+    await submit(u, 'Back to the server address');
+    await waitFor(() => expect(passkeyState.base_url).toBeNull());
+    expect(passkeyState.effective_base_url).toBe('https://sham.example.test');
+    expect(passkeyState.base_url_source).toBe('env');
   });
 
   it('shows a short notice, not the data, to someone who is not a System Admin', async () => {
