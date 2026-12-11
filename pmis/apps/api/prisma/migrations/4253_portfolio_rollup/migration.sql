@@ -229,6 +229,11 @@ BEGIN
   GRANT USAGE ON SEQUENCE audit_log_id_seq TO pmis_definer;
 END $$;
 
+-- The screen in the side menu (My Work > Portfolios): its key in the catalogue that validates a saved menu layout (0081).
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('portfolios', 'work', 4253, '4253')
+ON CONFLICT (key) DO NOTHING;
+
 -- Data reset coverage (0152): portfolios, their site lists and their weekly status updates are leadership reporting data tied to users, so a reset keeps them (KEEP, next to
 -- me_admin_requests; a portfolio_sites row still goes with its site by the cascade). data_reset_plan() is patched in place (0361 pattern), never redefined, once.
 DO $$
@@ -246,3 +251,4 @@ END $$;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.portfolios, public.portfolio_sites, public.portfolio_status_updates FROM pmis_app;
 
 GRANT SELECT, UPDATE ON public.portfolios, public.portfolio_sites, public.portfolio_status_updates TO pmis_reset_owner;
+
