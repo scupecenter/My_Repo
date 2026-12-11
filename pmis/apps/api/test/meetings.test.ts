@@ -193,7 +193,8 @@ describe('the meetings.features switch (M3)', () => {
     const read = await t.bApi.call('get', `/meetings/presence?users=${t.a.id},${t.c.id}`);
     expect(read.body[t.a.id].status).toBe('dnd');
     expect(read.body[t.a.id].message).toBe('In the field');
-    expect(read.body[t.c.id].status).toBe('available');
+    // 8072: a never-active user reads Away (presence_of derives from activity; only a held Busy/DND or recent activity reads otherwise).
+    expect(read.body[t.c.id].status).toBe('away');
     await t.aApi.call('put', '/me/presence', { status: 'busy', until: '2020-01-01T00:00:00Z' });
     const expired = await t.bApi.call('get', `/meetings/presence?users=${t.a.id}`);
     expect(expired.body[t.a.id].status).toBe('available');

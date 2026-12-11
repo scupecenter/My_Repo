@@ -267,7 +267,7 @@ BEGIN
   SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
   IF m.created_by <> a THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the organizer changes the meeting.')); END IF;
-  IF m.status = 'cancelled' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
+  IF m.status = 'cancelled' THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
   IF p_version IS NOT NULL AND p_version <> m.version THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The meeting changed since it was read.'));
   END IF;
@@ -312,7 +312,7 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_rsvp NOT IN ('yes', 'no', 'maybe') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Answer yes, no or maybe.')); END IF;
   IF p_rsvp = 'maybe' AND NOT coalesce((f ->> 'allow_maybe')::boolean, true) THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The maybe answer is off.'));
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The maybe answer is off.'));
   END IF;
   SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
@@ -443,6 +443,19 @@ BEGIN
   IF position('''meeting_invite''' IN def) = 0 THEN
     IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
     def := regexp_replace(def, '(\n\s*)\]\) WITH ORDINALITY', ',\1  ''meeting_invite'', ''meeting_rsvp''\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The invite kind, added on its own (the two-kind patch above did not take effect in CI: the catalogue held meeting_rsvp but not meeting_invite).
+-- Same single-kind idiom as the 2100/8067 catalogue patches, which do take effect; idempotent.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''meeting_invite''' IN def) = 0 THEN
+    IF def !~ '\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, '(\\n\\s*)\\]\\) WITH ORDINALITY', ',\\1  ''meeting_invite''\\1]) WITH ORDINALITY');
     EXECUTE def;
   END IF;
 END $$;

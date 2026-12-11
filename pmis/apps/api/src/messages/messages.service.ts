@@ -31,10 +31,14 @@ export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ATTACHMENTS = 10;
 
 // M1 (8056): record chips of a message - a site, a register, or one record of a register.
+// A link may carry the human label instead of the id: the DB door (msg_links_write) resolves a site by its
+// label and a register by label/register_key, so the service accepts both shapes and passes them through.
 const linkSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('site'), site_id: z.guid() }).strict(),
-  z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40) }).strict(),
-  z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal('site'), site_id: z.guid().optional(), label: z.string().trim().min(1).max(120).optional() }).strict()
+    .refine((x) => x.site_id || x.label, { message: 'A site link needs a site.' }),
+  z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40).optional(), label: z.string().trim().min(1).max(40).optional() }).strict()
+    .refine((x) => x.register_key || x.label, { message: 'A register link needs a register.' }),
+  z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120), label: z.string().trim().min(1).max(120).optional() }).strict(),
 ]);
 const extrasSchema = {
   mention_user_ids: z.array(z.guid()).max(20).optional(),
@@ -528,8 +532,8 @@ export class MessagesService {
   async get(auth: AuthContext, id: string): Promise<MessageThreadDto> {
     const t = await this.thread(auth, id);
     if (!t) throw problems.notFound();
-    // Opening the thread marks my messages seen for the other side (msg_mark_read only stamps the messages of others).
-    await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
+    // Reading a thread does not mark it read: the unread filter (GET /messages/threads?unread=true) must still
+    // list it until the explicit POST /messages/threads/:id/read stamps it (markRead, msg_mark_read).
     return t;
   }
 

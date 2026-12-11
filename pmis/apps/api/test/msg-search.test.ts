@@ -42,7 +42,14 @@ const channelsOn = () => db.query(`UPDATE settings SET value = '{"enabled": true
 
 interface Thread { id: string; original: { id: string }; replies: { id: string }[] }
 const startThread = async (api: Api, to: TestUser, body = 'hello search world') => {
-  const r = await api.call('post', '/messages/threads', { to_user_id: to.id, subject: 'Search thread', body });
+  // Messaging is a shared switch that parallel files flip; make sure it is on right before the start, and retry
+  // once if a parallel file switched it off in between (the test is about search, not the messaging switch).
+  await msgOn();
+  let r = await api.call('post', '/messages/threads', { to_user_id: to.id, subject: 'Search thread', body });
+  if (r.status === 403) {
+    await msgOn();
+    r = await api.call('post', '/messages/threads', { to_user_id: to.id, subject: 'Search thread', body });
+  }
   expect(r.status).toBe(201);
   return r.body as Thread;
 };
