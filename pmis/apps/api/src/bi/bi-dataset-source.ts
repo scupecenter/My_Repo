@@ -15,6 +15,10 @@ export interface BiDatasetSource {
   list(auth: AuthContext): Promise<BiDatasetInfo[]>;
   /** All rows of one dataset under the caller's own rights and regions, or null for an unknown or hidden key. The feed pages and caps them. */
   read(auth: AuthContext, key: string, params: BiReadParams): Promise<BiDatasetRead | null>;
+  /** The OData columns of one dataset, or null for an unknown key. A source without it answers null. */
+  describe?(auth: AuthContext, key: string): Promise<BiColumn[] | null>;
+  /** Whether one dataset is served to this caller over OData. A source without it serves everything. */
+  allowed?(auth: AuthContext, key: string): Promise<boolean>;
 }
 
 export const BI_DATASET_SOURCE = Symbol('BI_DATASET_SOURCE');
@@ -23,4 +27,28 @@ export const BI_DATASET_SOURCE = Symbol('BI_DATASET_SOURCE');
 export class EmptyBiDatasetSource implements BiDatasetSource {
   async list(): Promise<BiDatasetInfo[]> { return []; }
   async read(): Promise<BiDatasetRead | null> { return null; }
+  async describe(): Promise<BiColumn[] | null> { return null; }
+  async allowed(): Promise<boolean> { return true; }
+}
+
+/** Several sources as one: lists in order, reads from the first that answers, and describes and allows through the source that owns the key. */
+export class CompositeBiDatasetSource implements BiDatasetSource {
+  constructor(private readonly sources: BiDatasetSource[]) {}
+  async list(auth: AuthContext): Promise<BiDatasetInfo[]> {
+    const out: BiDatasetInfo[] = [];
+    for (const s of this.sources) out.push(...(await s.list(auth)));
+    return out;
+  }
+  async read(auth: AuthContext, key: string, params: BiReadParams): Promise<BiDatasetRead | null> {
+    for (const s of this.sources) { const r = await s.read(auth, key, params); if (r) return r; }
+    return null;
+  }
+  async describe(auth: AuthContext, key: string): Promise<BiColumn[] | null> {
+    for (const s of this.sources) { const c = await s.describe?.(auth, key); if (c) return c; }
+    return null;
+  }
+  async allowed(auth: AuthContext, key: string): Promise<boolean> {
+    for (const s of this.sources) { const c = await s.describe?.(auth, key); if (c) return (await s.allowed?.(auth, key)) ?? true; }
+    return true;
+  }
 }
