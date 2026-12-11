@@ -34,7 +34,7 @@ export function PmoDemands() {
   const [status, setStatus] = useState('');
   const all = usePmoDemands(status);
   const mine = useMyPmoDemands();
-  const sites = useSites({});
+  const sites = useSites({ q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' });
   const submit = useSubmitPmoDemand();
   const score = useScorePmoDemand();
   const decide = useDecidePmoDemand();
