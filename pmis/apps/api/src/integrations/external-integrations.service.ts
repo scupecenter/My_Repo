@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -10,11 +10,33 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
+import { JobRunsService } from '../logs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
+
+/** One scheduled-sync pass for one system (migration 9626). */
+export interface ExtSyncTickResult {
+  system: 'erp' | 'jira';
+  /** Links due this pass (at most SYNC_TICK_MAX_LINKS). */
+  due: number;
+  pushed: number;
+  failed: number;
+  /** Why the pass did nothing, when it did nothing: off | no_interval | not_configured | error. */
+  skipped: 'off' | 'no_interval' | 'not_configured' | 'error' | null;
+}
+
+/**
+ * FT-34 audit gap #2 (migration 9626): the scheduled sync tick, every minute. A pass only pushes the links whose
+ * last successful push is older than the integration's sync_interval_minutes (5-1440, set by the System Admin
+ * with the toggle). No interval configured means nothing is scheduled; the integration stays off by default.
+ */
+const SYNC_TICK_MS = 60_000;
+/** At most this many due links per system per pass; the next minute's pass picks up the rest. */
+const SYNC_TICK_MAX_LINKS = 50;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -101,12 +123,29 @@ const PUBLIC_LIMIT = 120;
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
-export class ExternalIntegrationsService {
+export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger('ExternalIntegrations');
+  private syncTimer: NodeJS.Timeout | undefined;
+  private syncBusy: Promise<{ systems: ExtSyncTickResult[] }> | null = null;
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly runs: JobRunsService,
   ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.syncTimer = setInterval(() => void gated(this.db, 'ext_sync', () => this.runSyncTickPass()), SYNC_TICK_MS);
+    this.syncTimer.unref();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.syncTimer) clearInterval(this.syncTimer);
+    this.syncTimer = undefined;
+    if (this.syncBusy) await this.syncBusy.catch(() => undefined);
+  }
 
   private encKey(): Buffer {
     const k = parseEncKey(this.config.totpEncKey);
@@ -177,18 +216,19 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * The stored setting with the secret decrypted. `verify` is for the public SCIM and webhook checks (no person, no request transaction): they read it in a
-   * transaction of their own with the signed job context ext_verify, which is the only proof ext_setting_for accepts without a signed-in person.
+   * The stored setting with the secret decrypted. `verify` is for the calls with no person and no request transaction: they read it in a
+   * transaction of their own with a signed job context (`job`, ext_verify for the public SCIM and webhook checks, ext_sync_tick for the
+   * scheduled sync tick), which is the proof ext_setting_for accepts without a signed-in person.
    * Signed-in callers use their request transaction and need the integration write right (checked in the database).
    */
-  private async setting(kind: ExtKind, verify = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+  private async setting(kind: ExtKind, verify = false, job = 'ext_verify'): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const q = (tx: Prisma.TransactionClient) =>
       tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT ext_setting_for(${kind}::text) AS r`);
     let rows: { r: Json }[];
     try {
       rows = verify
         ? await this.db.client.$transaction(async (tx) => {
-            await applyContext(tx, jobContext('ext_verify'));
+            await applyContext(tx, jobContext(job));
             return q(tx);
           })
         : await q(this.db.tx);
@@ -223,6 +263,9 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'erp' && !b.config.company_code) {
+      throw problems.validation([{ path: '/config/company_code', code: 'invalid', message: 'A company code is required to enable the ERP integration.' }]);
     }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
@@ -409,35 +452,157 @@ export class ExternalIntegrationsService {
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
     const s = await this.setting(system);
-    let error: string | null = null;
-    if (!s.secret || typeof s.config.base_url !== 'string') {
-      error = 'integration is not fully configured';
-    } else {
-      const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-            body: JSON.stringify({
-              system, entity_type: ev.entity_type, local_id: ev.local_id,
-              external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
-              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
-            }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          if (!res.ok) error = `provider answered ${res.status}`;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    }
+    const error = await this.pushToProvider(system, s, ev, b.payload);
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
     return { ...ev, ...marked };
+  }
+
+  /**
+   * One push attempt to the provider; null when the provider accepted it, else the error to record.
+   * The ERP push carries the company code (the enable gate in saveSetting refuses an ERP integration
+   * without one; a row enabled before the gate is still refused here). Never throws.
+   */
+  private async pushToProvider(system: 'erp' | 'jira', s: { config: Json; secret: string | null },
+    ev: Json, payload: Json): Promise<string | null> {
+    if (!s.secret || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
+    if (system === 'erp' && typeof s.config.company_code !== 'string') return 'integration is not fully configured';
+    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) return `provider URL refused: ${bad}`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+        body: JSON.stringify({
+          system, entity_type: ev.entity_type, local_id: ev.local_id,
+          external_id: ev.external_id, external_key: ev.external_key, payload,
+          ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
+        }),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      if (!res.ok) return `provider answered ${res.status}`;
+      return null;
+    } catch {
+      return 'provider request failed';
+    }
+  }
+
+  /** Runs a sync now for one system (System Admin): pushes every link that is due, ignoring the schedule. */
+  async runSyncNow(rawKind: string, raw: unknown): Promise<Json> {
+    const system = this.syncKind(rawKind);
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.setting(system);
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is off. A System Admin enables it in Settings first.' });
+    }
+    if (!s.secret || typeof s.config.base_url !== 'string'
+      || (system === 'erp' && typeof s.config.company_code !== 'string')) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is not fully configured.' });
+    }
+    const due = await this.door(Prisma.sql`SELECT sync_links_due(${system}::text) AS r`);
+    const items = ((due.items as Json[]) ?? []).slice(0, SYNC_TICK_MAX_LINKS);
+    const results: Json[] = [];
+    let pushed = 0;
+    let failed = 0;
+    for (const link of items) {
+      const r = await this.pushLink(system, String(link.id),
+        { payload: (link.payload as Json) ?? {}, reason: b.reason });
+      if (r.status === 'sent') pushed++;
+      else failed++;
+      results.push({ link_id: link.id, status: r.status, note: (r as Json).note ?? null });
+    }
+    return { system, due: items.length, pushed, failed, results };
+  }
+
+  /**
+   * The timer's pass: one tick for ERP and Jira, one job_runs row (`ext_sync`) when anything was due.
+   * Never throws; a failed system is logged and the other still runs.
+   */
+  runSyncTickPass(): Promise<{ systems: ExtSyncTickResult[] }> {
+    if (this.syncBusy) return this.syncBusy;
+    const p = this.syncTickPass().finally(() => {
+      this.syncBusy = null;
+    });
+    this.syncBusy = p;
+    return p;
+  }
+
+  private async syncTickPass(): Promise<{ systems: ExtSyncTickResult[] }> {
+    let systems: ExtSyncTickResult[];
+    try {
+      systems = (await this.runSyncTick()).systems;
+    } catch (e) {
+      this.log.warn(`scheduled sync tick failed: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      return { systems: [] };
+    }
+    const due = systems.reduce((n, s) => n + s.due, 0);
+    if (due === 0) return { systems };
+    const run = await this.runs.start('ext_sync');
+    const pushed = systems.reduce((n, s) => n + s.pushed, 0);
+    const failed = systems.reduce((n, s) => n + s.failed, 0);
+    await this.runs.finish(run, failed > 0 && pushed === 0 ? 'failed' : 'ok', due,
+      failed > 0 ? `${failed} sync push(es) failed` : null,
+      { pushed, failed, systems: systems.map((s) => ({ system: s.system, due: s.due, pushed: s.pushed, failed: s.failed })) });
+    return { systems };
+  }
+
+  /**
+   * One scheduled-sync tick for one system, or both when no kind is given. Reads the stored setting as the
+   * signed ext_sync_tick job (migration 9626), so it runs with no signed-in person. A system that is off,
+   * has no sync_interval_minutes, or is not fully configured is skipped, never pushed.
+   */
+  async runSyncTick(rawKind?: string): Promise<{ systems: ExtSyncTickResult[] }> {
+    const systems = rawKind === undefined ? (['erp', 'jira'] as const) : [this.syncKind(rawKind)];
+    const out: ExtSyncTickResult[] = [];
+    for (const system of systems) {
+      try {
+        out.push(await this.syncTickOne(system));
+      } catch (e) {
+        this.log.warn(`scheduled sync tick failed for ${system}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+        out.push({ system, due: 0, pushed: 0, failed: 0, skipped: 'error' });
+      }
+    }
+    return { systems: out };
+  }
+
+  private async syncTickOne(system: 'erp' | 'jira'): Promise<ExtSyncTickResult> {
+    const none = (skipped: ExtSyncTickResult['skipped']): ExtSyncTickResult =>
+      ({ system, due: 0, pushed: 0, failed: 0, skipped });
+    const s = await this.setting(system, true, 'ext_sync_tick');
+    if (!s.enabled) return none('off');
+    const interval = typeof s.config.sync_interval_minutes === 'number' ? s.config.sync_interval_minutes : null;
+    if (!interval) return none('no_interval');
+    if (!s.secret || typeof s.config.base_url !== 'string'
+      || (system === 'erp' && typeof s.config.company_code !== 'string')) {
+      this.log.warn(`scheduled sync skipped for ${system}: integration is not fully configured`);
+      return none('not_configured');
+    }
+    const due = await this.doorJob(Prisma.sql`SELECT sync_links_due(${system}::text, ${interval}::int) AS r`, 'ext_sync_tick');
+    const items = ((due.items as Json[]) ?? []).slice(0, SYNC_TICK_MAX_LINKS);
+    let pushed = 0;
+    let failed = 0;
+    for (const link of items) {
+      if (await this.pushDueLink(system, s, link)) pushed++;
+      else failed++;
+    }
+    return { system, due: items.length, pushed, failed, skipped: null };
+  }
+
+  /** One due link, pushed as the signed ext_sync_tick job and recorded in the event log. Never throws. */
+  private async pushDueLink(system: 'erp' | 'jira', s: { config: Json; secret: string | null }, link: Json): Promise<boolean> {
+    try {
+      const ev = await this.doorJob(Prisma.sql`SELECT sync_event_outbound(${String(link.id)}::uuid, ${randomUUID()}::text,
+        ${JSON.stringify((link.payload as Json) ?? {})}::jsonb, ${'Scheduled sync.'}::text) AS r`, 'ext_sync_tick');
+      const error = await this.pushToProvider(system, s, ev, (link.payload as Json) ?? {});
+      await this.doorJob(Prisma.sql`SELECT sync_event_mark(${String(ev.event_id)}::uuid,
+        ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`, 'ext_sync_tick');
+      return !error;
+    } catch (e) {
+      this.log.warn(`scheduled sync push failed for ${system} link ${String(link.id)}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      return false;
+    }
   }
 
   private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null): Promise<void> {
