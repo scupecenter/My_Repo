@@ -925,6 +925,7 @@
     "code": "Site",
     "name": "Name",
     "region": "Region",
+    "health": "Health",
     "scenario": "Scenario",
     "status": "Status",
     "pipeline": "Pipeline",
@@ -12671,6 +12672,13 @@
     "project": "Project",
     "portfolio": "Portfolio"
 },
+  "healthListChip": {
+    "score": "Health {{score}} of 100, {{band}}",
+    "previous": "Previous {{score}}",
+    "delta": "Change {{delta}}",
+    "period": "Frozen {{period}}",
+    "computed": "Computed {{at}}"
+  },
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",

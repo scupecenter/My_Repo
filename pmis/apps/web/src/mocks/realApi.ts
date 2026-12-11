@@ -240,6 +240,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard'],
   // M5-6 (v2, contract 0.15.1310): the one health endpoint (apps/api: dashboard).
   ['get', '/dashboard/health'],
+  // C5-11 (v2): the aggregate health badge for list rows.
+  ['get', '/dashboard/site-health/batch'],
   ['get', '/dashboard/export'],
   ['get', '/project-status'],
   ['get', '/project-status/snapshots'],

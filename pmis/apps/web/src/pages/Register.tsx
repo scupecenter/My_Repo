@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { HealthListChip } from "@/components/HealthListChip";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -51,6 +52,7 @@ import { cellRule, DEFAULT_REVIEW_RULE, isClosedRisk, rowRule, TONE_STYLE, type 
 import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
+import { useSiteHealthBatch } from "@/api/siteHealthBatch";
 import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
@@ -319,6 +321,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : []),
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // C5-11 (v2): one aggregate health call for the page (100 rows at most, the batch cap); contractors only.
+  // The party key is the party the record is for (r.external_party?.id) — never r.entity_id, which is the record's own logical id.
+  const batchIds = key === "contractors"
+    ? items.map((r) => r.external_party?.id).filter((x): x is string => typeof x === "string" && x.length > 0).slice(0, 100)
+    : [];
+  const batchQ = useSiteHealthBatch("company", batchIds);
+  const batchById = new Map((batchQ.data?.items ?? []).map((b) => [b.id, b]));
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
   const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
@@ -342,6 +351,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ROWNO_COL,
     { id: "site", w: 100, min: 70, pinned: true },
     { id: "region", w: 110, min: 70, max: 240 },
+    ...(key === "contractors" ? [{ id: "health", w: 110, min: 80 }] : []),
     { id: "type", w: 80, min: 60 },
     ...fieldCols.map((c, i) => ({
       id: `f:${c.code}`,
@@ -427,6 +437,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             rowno: "tstd.rowno",
             site: "sites.code",
             region: "sites.region",
+            health: "sites.health",
             type: "registers.record_type",
             state: "registers.state",
             ball: "grid.ball",
@@ -803,6 +814,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             )}
           </>
         );
+      case "health": {
+        const b = batchById.get(r.external_party?.id ?? "");
+        return b ? <HealthListChip item={b} testid={`reg-health-${r.id}`} /> : null;
+      }
       default:
         return r.ball_in_court &&
           (r.state === "in_review" || r.state === "in_approval") ? (
