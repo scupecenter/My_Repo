@@ -1695,7 +1695,7 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ POST /ai/data-quality (the mock reports one canned duplicate pair of the visible sites)
-  http.post(`${B}/ai/data-quality`, async ({ request }) => {
+  http.post(`${B}/ai/data-quality`, async ({ request: _request }) => {
     const g = guard(); if (g) return g;
     const c = aiConfig();
     if (c.access === 'off' || !c.features.data_quality) return problem(403, 'forbidden', 'The data quality feature is off.');
