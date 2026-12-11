@@ -26,6 +26,7 @@ info:
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
     - 0.15.4216 (2026-12-05, G10): generic ready notices (migration 4216, mirror `db/sql/4216_ready_notify_generic.sql`). Additive. New `GET`/`PUT /settings/ready-notify` (the setting `registers.ready_notify`: source register, optional field condition, target register; If-Match, reason, audited). The hard-coded Procurement-HLC notice is the seeded first rule (on); proposals for warehouse, quality, dismantle and issues are seeded off. The notices go to the Matrix entry holders of the target register with the kind `register_assigned`; no new trigger, table, grant, role or permission. Five derive rules for invoices, meetings and contract_boq are proposed and seeded off.
+    - 0.15.4253 (2026-12-05): FT-02, portfolios — a named grouping of sites with a roll-up grid and portfolio-level status updates (migration 4253, mirror `db/sql/4253_portfolio_rollup.sql`; plan `docs/plans/2026-12-05-ft02-portfolio-rollup.md`). Additive. `GET /portfolios` lists every portfolio with its site count and latest status update; `GET /portfolios/{id}` is the roll-up grid — one row per member site in the caller's dashboard regions, rolled up from the Project Status engine (group_by 'site': progress %, planned %, SPI) with the RAG colour from the saved progress-RAG thresholds, plus priority, owner, start/end dates from the site's tasks and the open-task workload. Priority and owner are judgements of the portfolio (a site can carry a different priority and owner in each portfolio); the row owner falls back to the portfolio owner. Writes (create / update with If-Match / delete / add, set or remove a site / post a status update) need a dashboard editor. New tables `portfolios`, `portfolio_sites`, `portfolio_status_updates` (dashboard-view RLS; writes through the portfolio_* doors; status updates are never removed).
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
@@ -26629,6 +26630,180 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /portfolios:
+    get:
+      tags: [portfolios]
+      operationId: listPortfolios
+      summary: The portfolios (FT-02, 0.15.4253)
+      description: Every portfolio, with its site count and its latest status update. No progress here — the roll-up is computed on the detail. Needs `dashboard.view`.
+      responses:
+        '200':
+          description: The portfolios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PortfolioSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [portfolios]
+      operationId: createPortfolio
+      summary: Create a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only (403 `action_forbidden` otherwise). The owner must be an active user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioCreate' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /portfolios/{portfolio_id}:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [portfolios]
+      operationId: getPortfolio
+      summary: The roll-up grid of a portfolio (FT-02, 0.15.4253)
+      description: One row per member site in the caller's dashboard regions — rolled-up status, progress bar (progress % from the Project Status engine, group_by 'site'), planned %, SPI and its RAG colour from the saved progress-RAG thresholds, priority, owner, start/end dates from the site's tasks, and the open-task workload. The header carries the portfolio totals and the latest status update. Needs `dashboard.view`.
+      responses:
+        '200':
+          description: The portfolio with its grid.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [portfolios]
+      operationId: updatePortfolio
+      summary: Rename a portfolio or change its owner (FT-02, 0.15.4253)
+      description: A dashboard editor only. If-Match carries the version last read (412 `precondition_failed` when stale).
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioUpdate' }
+      responses:
+        '200':
+          description: Updated.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+    delete:
+      tags: [portfolios]
+      operationId: deletePortfolio
+      summary: Delete a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. Its memberships and status updates go with it; the sites themselves are untouched.
+      responses:
+        '204': { description: 'Deleted.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portfolios/{portfolio_id}/sites:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [portfolios]
+      operationId: addPortfolioSite
+      summary: Add a site to a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. Adding a site that is already a member changes nothing. Priority and owner are judgements of this portfolio, not attributes of the site.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioAddSite' }
+      responses:
+        '200':
+          description: The portfolio with its grid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /portfolios/{portfolio_id}/sites/{site_id}:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [portfolios]
+      operationId: setPortfolioSite
+      summary: Change a member site's priority or owner in a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. A field not sent keeps its value; sending owner_id null clears the row owner (the portfolio owner is then shown).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioSetSite' }
+      responses:
+        '200':
+          description: The portfolio with its grid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [portfolios]
+      operationId: removePortfolioSite
+      summary: Remove a site from a portfolio (FT-02, 0.15.4253)
+      description: A dashboard editor only. The site itself is untouched.
+      responses:
+        '204': { description: 'Removed.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portfolios/{portfolio_id}/status-updates:
+    parameters:
+      - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [portfolios]
+      operationId: postPortfolioStatusUpdate
+      summary: Post a portfolio-level status update (FT-02, 0.15.4253)
+      description: A dashboard editor only. The update is for the current week (Sunday to Saturday); a new post for a week supersedes the earlier one, and updates are never removed. Health is on_track, at_risk or off_track.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioStatusPost' }
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /project-status:
     get:
       tags: [project-status]
@@ -34093,6 +34268,104 @@ components:
         author: { $ref: '#/components/schemas/UserRef' }
         body: { type: string }
         created_at: { type: string, format: date-time }
+    PortfolioSummary:
+      type: object
+      required: [id, name, description, owner, site_count, latest_status, version, can_edit, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        owner: { $ref: '#/components/schemas/UserRef' }
+        site_count: { type: integer, description: 'Every member site, including ones outside the caller’s dashboard regions.' }
+        latest_status: { oneOf: [{ $ref: '#/components/schemas/PortfolioStatusUpdate' }, { type: 'null' }] }
+        version: { type: integer }
+        can_edit: { type: boolean, description: 'The caller is a dashboard editor.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PortfolioStatusUpdate:
+      type: object
+      required: [id, week_start, health, summary, author, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        week_start: { type: string, format: date, description: 'The Sunday that opens the working week.' }
+        health: { type: string, enum: [on_track, at_risk, off_track] }
+        summary: { type: string }
+        author: { $ref: '#/components/schemas/UserRef' }
+        created_at: { type: string, format: date-time }
+    PortfolioSiteRow:
+      type: object
+      required: [site, status, phase, progress_pct, planned_pct, spi, rag, priority, owner, start_date, end_date, open_tasks, overdue_tasks]
+      properties:
+        site:
+          type: object
+          required: [id, code, name, region_id]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+            region_id: { type: integer }
+        status: { type: string, description: 'The site overall_status: not_started, in_progress, on_hold, completed or cancelled.' }
+        phase: { type: [string, 'null'], description: 'The project phase, when set.' }
+        progress_pct: { type: ['number', 'null'], description: 'Progress % from the Project Status engine; null when the site has nothing measured yet.' }
+        planned_pct: { type: ['number', 'null'] }
+        spi: { type: ['number', 'null'], description: 'Progress vs plan index (actual / planned).' }
+        rag: { type: [string, 'null'], enum: [on_track, at_risk, off_track, null], description: 'From the saved progress-RAG thresholds (the SPI item); null when the admin never turned the colouring on.' }
+        priority: { type: string, enum: [low, medium, high, critical], description: 'The priority of this site in this portfolio.' }
+        owner: { $ref: '#/components/schemas/UserRef' }
+        start_date: { type: [string, 'null'], format: date, description: 'The earliest planned start of the site’s tasks.' }
+        end_date: { type: [string, 'null'], format: date, description: 'The latest due date of the site’s tasks.' }
+        open_tasks: { type: integer, description: 'Tasks not yet decided (locked, open, entry, in review, in approval, suspended).' }
+        overdue_tasks: { type: integer, description: 'Open tasks whose due date has passed.' }
+    PortfolioDetail:
+      type: object
+      required: [id, name, description, owner, site_count, latest_status, version, can_edit, created_at, updated_at, progress_pct, planned_pct, spi, rag, rows, status_updates]
+      allOf:
+        - { $ref: '#/components/schemas/PortfolioSummary' }
+        - type: object
+          properties:
+            progress_pct: { type: ['number', 'null'], description: 'Progress % of the whole portfolio (the engine over its visible sites).' }
+            planned_pct: { type: ['number', 'null'] }
+            spi: { type: ['number', 'null'] }
+            rag: { type: [string, 'null'], enum: [on_track, at_risk, off_track, null] }
+            rows: { type: array, description: 'One row per member site in the caller’s dashboard regions, by site code.', items: { $ref: '#/components/schemas/PortfolioSiteRow' } }
+            status_updates: { type: array, description: 'Newest first, at most 10.', items: { $ref: '#/components/schemas/PortfolioStatusUpdate' } }
+    PortfolioCreate:
+      type: object
+      additionalProperties: false
+      required: [name, owner_id]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        owner_id: { type: string, format: uuid }
+    PortfolioUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, owner_id]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        owner_id: { type: string, format: uuid }
+    PortfolioAddSite:
+      type: object
+      additionalProperties: false
+      required: [site_id]
+      properties:
+        site_id: { type: string, format: uuid }
+        priority: { type: string, enum: [low, medium, high, critical], default: medium }
+        owner_id: { type: [string, 'null'], format: uuid, description: 'The row owner; null clears it (the portfolio owner is then shown).' }
+    PortfolioSetSite:
+      type: object
+      additionalProperties: false
+      properties:
+        priority: { type: string, enum: [low, medium, high, critical] }
+        owner_id: { type: [string, 'null'], format: uuid, description: 'Null clears the row owner.' }
+    PortfolioStatusPost:
+      type: object
+      additionalProperties: false
+      required: [health, summary]
+      properties:
+        health: { type: string, enum: [on_track, at_risk, off_track] }
+        summary: { type: string, minLength: 1, maxLength: 4000 }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]

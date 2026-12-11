@@ -408,6 +408,11 @@ model User {
   threads_started  MessageThread[]
   thread_links     MessageParticipant[]
   messages_written Message[]
+  portfolios_owned Portfolio[]        @relation("PortfolioOwner")
+  portfolios_created Portfolio[]      @relation("PortfolioCreatedBy")
+  portfolio_sites_owned PortfolioSite[] @relation("PortfolioSiteOwner")
+  portfolio_sites_added PortfolioSite[] @relation("PortfolioSiteAddedBy")
+  portfolio_status_posts PortfolioStatusUpdate[]
   announcements    Announcement[]
   announcements_in AnnouncementRecipient[]
   deleter          User?                   @relation("UserDeletedBy", fields: [deleted_by], references: [id], onDelete: SetNull)
@@ -726,6 +731,7 @@ model Site {
   workflow             WorkflowDefinition     @relation(fields: [workflow_version_id], references: [id])
   cluster              Cluster?               @relation(fields: [cluster_id], references: [id])
   tasks                TaskInstance[]
+  portfolio_sites      PortfolioSite[]
   Snag                 Snag[]
   DocumentSlot         DocumentSlot[]
   BaselineEntry        BaselineEntry[]
@@ -751,6 +757,63 @@ model Site {
   @@index([project_phase, delivery_batch])
   @@index([custom], type: Gin)
   @@map("sites")
+}
+
+// FT-02 (0.15.4253): a portfolio — a named grouping of sites for leadership roll-up reporting. It holds no progress of
+// its own; the grid is computed from the Project Status engine. priority and owner on a membership are judgements of
+// that portfolio, not attributes of the site.
+model Portfolio {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  description String?
+  owner_id    String   @db.Uuid
+  created_by  String   @db.Uuid
+  version     Int      @default(1)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+
+  owner  User                    @relation("PortfolioOwner", fields: [owner_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creator User                   @relation("PortfolioCreatedBy", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sites PortfolioSite[]
+  status_updates PortfolioStatusUpdate[]
+
+  @@map("portfolios")
+}
+
+model PortfolioSite {
+  portfolio_id String   @db.Uuid
+  site_id      String   @db.Uuid
+  priority     String   @default("medium")
+  owner_id     String?  @db.Uuid
+  added_by     String   @db.Uuid
+  added_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  portfolio Portfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  site      Site      @relation(fields: [site_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  owner     User?     @relation("PortfolioSiteOwner", fields: [owner_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  adder     User      @relation("PortfolioSiteAddedBy", fields: [added_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([portfolio_id, site_id])
+  @@index([site_id], map: "portfolio_sites_site_idx")
+  @@map("portfolio_sites")
+}
+
+model PortfolioStatusUpdate {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id String   @db.Uuid
+  week_start   DateTime @db.Date
+  health       String
+  summary      String
+  author_id    String   @db.Uuid
+  version      Int      @default(1)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+
+  portfolio Portfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  author    User      @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([portfolio_id, week_start], map: "portfolio_status_updates_portfolio_idx")
+  @@map("portfolio_status_updates")
 }
 
 // ============================================================================

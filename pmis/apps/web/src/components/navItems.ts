@@ -8,6 +8,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'mail', to: '/mail', icon: 'mail', group: 'work' }, // 2200 (M5): the Mail section
   { key: 'approvals', to: '/approvals', icon: 'approval', group: 'work' },
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
+  { key: 'portfolios', to: '/portfolios', icon: 'dashboard', group: 'work' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
