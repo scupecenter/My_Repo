@@ -166,6 +166,10 @@ export function toRecord(r: MockRecord): RegisterRecord {
     ...((r.register_key === 'gecol' || r.register_key === 'hlc') && r.site_index !== null
       ? (() => { const p = R().records.find((x) => x.register_key === 'procurement' && x.site_index === r.site_index && x.state === 'approved' && x.external_party && isCurrent(x)); return p?.external_party ? { procurement_contractor: p.external_party } : {}; })()
       : {}),
+    // 6011 (K2b): a warehouse record shows the value of its purchase order (derive rules; computed on read, never stored)
+    ...(r.register_key === 'warehouse' && r.data.procurement_order_id
+      ? (() => { const p = R().records.find((x) => x.id === r.data.procurement_order_id || x.entity_id === r.data.procurement_order_id); const v = p?.data?.po_value; return v ? { derived: { procurement_po_value: v, procurement_po_currency: p?.data?.po_currency ?? null } } : {}; })()
+      : {}),
   };
 }
 
@@ -225,6 +229,12 @@ export const MOCK_COMPANIES = [
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
 export const registerHandlers = [
+  http.get(`${B}/registers/contractor-companies/:id/status`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json(params.id === '5b0c1d4e-0000-4000-8000-000000000001'
+    ? { status: 'Blacklisted', reason: 'Fake invoices', date: '2026-11-01', history: [{ version_no: 3, status: 'Blacklisted', reason: 'Fake invoices', date: '2026-11-01', approved_at: '2026-11-01T09:00:00.000Z', approved_by: 'Site PM' }] }
+    : { status: 'Active', reason: null, date: null, history: [] }); }),
+  http.get(`${B}/registers/contractor-companies/:id/orders`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ items: params.id === '5b0c1d4e-0000-4000-8000-000000000001'
+    ? [{ status: 'Delivered', currency: 'LYD', total: '125000' }, { status: 'Ordered', currency: 'USD', total: '4200' }]
+    : [] }); }),
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
   http.get(`${B}/registers`, () => {
     const g = guard(); if (g) return g;

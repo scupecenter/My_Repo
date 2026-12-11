@@ -352,6 +352,8 @@ import { CompanyOnboardingController } from './contractors/company-onboarding.co
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
 import { CompanyRecordsController } from './contractors/company-records.controller';
 import { CompanyRecordsService } from './contractors/company-records.service';
+import { CompanyStatusPolicyController } from './contractors/company-status-policy.controller';
+import { CompanyStatusPolicyService } from './contractors/company-status-policy.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
@@ -456,7 +458,7 @@ GuestAccessController,
       ContractorsController,
       CompanyScoreController,
       AdvancedOpsController, // 9120 GAP2-06..09
-      CompanyRecordsController, CompanyOnboardingController,
+      CompanyRecordsController, CompanyStatusPolicyController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
@@ -541,7 +543,7 @@ GuestAccessService,
       { provide: MailPort, useClass: OutboxMail },
       MasterImportService, MappingService,
       ContractorsService,
-      CompanyRecordsService, CompanyOnboardingService,
+      CompanyRecordsService, CompanyOnboardingService, CompanyStatusPolicyService,
       ContractorPerformanceService,
       CompanyScoreService,
       AdvancedOpsService, // 9120 GAP2-06..09

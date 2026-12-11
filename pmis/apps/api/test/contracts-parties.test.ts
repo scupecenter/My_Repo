@@ -336,7 +336,8 @@ describe('Q142 and Q110: teams, companies and contracts in the Contractors regis
   it('Q294: a company with the status Suspended or Blacklisted deactivates its party like Terminated or Inactive; a later version can activate it again; the existing checks refuse its orders', async () => {
     const mk = async (status: string) => {
       const name = `Status Co ${status} ${Date.now()}`;
-      const co = await create({ record_type: 'company', data: { contractor_name: name, company_type: 'CW Contractor', contract_ref: 'S-1', contract_start: '2026-01-01', company_status: status } });
+      const stopped = status === 'Suspended' || status === 'Blacklisted';
+      const co = await create({ record_type: 'company', data: { contractor_name: name, company_type: 'CW Contractor', contract_ref: 'S-1', contract_start: '2026-01-01', company_status: status, ...(stopped ? { status_reason: 'Stopped in test', status_date: '2026-01-02' } : {}) } });
       expect(co.status).toBe(201);
       const done = await approveFlex(t, co.body.id, co.body.version);
       expect(done.status).toBe(200);

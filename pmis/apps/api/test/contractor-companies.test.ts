@@ -45,3 +45,35 @@ describe('contractor companies', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM external_parties`)).rows[0].n).toBe(before.rows[0].n);
   });
 });
+
+describe('company status (K2b, migration 6009)', () => {
+  it('refuses a caller without view, 404 for an unknown company, and returns the status and reason of a company record', async () => {
+    const a = await actor(app, db, { grants: [['sites', 'view']] });
+    expect((await a.api.call('get', '/registers/contractor-companies/00000000-0000-4000-8000-000000000001/status')).status).toBe(403);
+    const api = await loggedIn(app, await makeAdmin(db));
+    expect((await api.call('get', '/registers/contractor-companies/00000000-0000-4000-8000-000000000001/status')).status).toBe(404);
+    const name = `K2B${Date.now()} Co`;
+    const p = await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', false) RETURNING id`, [name]);
+    const none = await api.call('get', `/registers/contractor-companies/${p.rows[0].id}/status`);
+    expect(none.status).toBe(200);
+    expect(none.body).toMatchObject({ status: null, history: [] });
+    const f = await db.query(`SELECT code FROM register_fields WHERE register_key IN ('contractors', 'procurement') AND code IN ('status_reason', 'status_date', 'po_value', 'po_currency') ORDER BY code`);
+    expect(f.rows.map((r) => r.code)).toEqual(['po_currency', 'po_value', 'status_date', 'status_reason']);
+  });
+});
+
+describe('company order totals (K2b, migration 6010)', () => {
+  it('refuses a caller without view, 404 for an unknown company, and empty totals for a company without valued orders', async () => {
+    const a = await actor(app, db, { grants: [['sites', 'view']] });
+    expect((await a.api.call('get', '/registers/contractor-companies/00000000-0000-4000-8000-000000000001/orders')).status).toBe(403);
+    const api = await loggedIn(app, await makeAdmin(db));
+    expect((await api.call('get', '/registers/contractor-companies/00000000-0000-4000-8000-000000000001/orders')).status).toBe(404);
+    const p = await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [`K2BO${Date.now()} Co`]);
+    const r = await api.call('get', `/registers/contractor-companies/${p.rows[0].id}/orders`);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ items: [] });
+    const def = await db.query(`SELECT pg_get_functiondef('public.company_orders_json(uuid)'::regprocedure) AS d`);
+    expect(def.rows[0].d).toContain('po_value');
+    expect(def.rows[0].d).toContain('order_status');
+  });
+});
