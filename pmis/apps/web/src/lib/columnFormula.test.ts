@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFormula, formulaText } from './columnFormula';
+import { parseFormula, formulaText, formulaDisplay, formulaColumns } from './columnFormula';
 
 const codes = ['price', 'qty', 'discount', 'total'];
 describe('parseFormula', () => {
@@ -27,5 +27,21 @@ describe('parseFormula', () => {
   });
   it('limits size', () => {
     expect(parseFormula(Array(30).fill('price').join('+'), codes)).toMatchObject({ ok: false, error: 'too_big' });
+  });
+});
+
+/** C3-7 (0.15.10422): the display text of a formula and the columns it reads (the sample inputs of a test). */
+describe('formulaDisplay and formulaColumns', () => {
+  it('renders an expression and a two-column form', () => {
+    expect(formulaDisplay({ expr: { op: 'add', args: [{ field: 'price' }, { field: 'qty' }] } })).toBe('(price+qty)');
+    expect(formulaDisplay({ op: 'sum', a: 'price', b: 'qty' })).toBe('sum(price, qty)');
+    expect(formulaDisplay({ op: 'days_between', a: 'start', b: 'end' })).toBe('days_between(start, end)');
+    expect(formulaDisplay(undefined)).toBeUndefined();
+  });
+  it('lists the columns a formula reads, in order', () => {
+    expect(formulaColumns({ expr: { op: 'sub', args: [{ field: 'a' }, { op: 'mul', args: [{ field: 'b' }, { const: 2 }] }] } })).toEqual(['a', 'b']);
+    expect(formulaColumns({ op: 'ratio', a: 'x', b: 'y' })).toEqual(['x', 'y']);
+    expect(formulaColumns({ op: 'sum', a: 'x', b: '' })).toEqual(['x']);
+    expect(formulaColumns(undefined)).toEqual([]);
   });
 });

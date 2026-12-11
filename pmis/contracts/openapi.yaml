@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.10422 (2026-12-12, C3-7): formulas and editable computed columns in register grids (migration 10422, mirror `db/sql/10422_register_formulas.sql`). Additive. A computed column's formula is now served on the register definition (`RegisterField.formula`) and on the columns admin screen (`RegisterColumn.formula`, so an existing formula can be loaded and edited — the edit dialog never sent it before), and a formula change is audited with the formula before and after (`register_field_update` on `rcol_json`). New `POST /registers/{register_key}/fields/formula-test` (`testRegisterFieldFormula`): test a formula against sample values before saving it (no write; an unknown column or a computed source is refused with the same 422 as a save; a missing value, a division by zero or a bad sample value gives no result). New `POST /registers/{register_key}/records/recompute` (`recomputeRegisterFormulas`): after a formula changed, recompute the stored computed values of the register (at most 5000 records; unchanged records are not written; a record that changed is saved through the same `reg_save_record` path as a normal edit; one row in `register_bulk_operations`, kind `recompute`, records the operation). New per-register switch `register_definitions.formulas_enabled` (off by default; `RegisterDefinition.formulas_enabled`, `RegisterState.formulas_enabled`): while off, no formula may be created or changed (403 `action_forbidden`); `PUT /registers/{register_key}/formulas` (`setRegisterFormulas`, System Admin or a delegate of `fields.edit`, reason, If-Match, audited `register_formulas_set`) switches it. A formula may carry an optional `metric_key` (the metrics-dictionary hook, j-1: the dictionary adopts these keys when it lands, so a PMO measure is never defined twice). Direct edit of a computed column's value stays forbidden (the trigger stores it; the grid shows it read-only). No permission change beyond the existing `fields.edit` gate.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -19863,6 +19864,66 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/fields/formula-test:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+    post:
+      tags: [registers]
+      operationId: testRegisterFieldFormula
+      summary: Test a formula against sample values before saving it (C3-7)
+      description: |
+        0.15.10422 (migration 10422, C3-7). No write and no audit row. The database validates the formula against the register
+        (`rcol_check_formula`, so an unknown column or a computed source is refused with the same 422 as a save) and evaluates it
+        against the sample data; a missing value, a division by zero or a bad sample value gives no result (`value: null`).
+        System Admin or a delegate of `fields.edit`.
+      x-db-path: reg_formula_test
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FormulaTestInput' }
+      responses:
+        '200':
+          description: The value of the formula on the sample data.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FormulaTestResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /registers/{register_key}/formulas:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyAny'
+    put:
+      tags: [registers]
+      operationId: setRegisterFormulas
+      summary: Switch formulas on or off for a register (C3-7)
+      description: |
+        0.15.10422 (migration 10422, C3-7). The per-register formulas switch (off by default). While off, no formula may be created or
+        changed (403 `action_forbidden`). A reason is required; the change is audited with before and after. Same gate as the register
+        columns: System Admin or a delegate of `fields.edit` for all regions.
+      x-db-path: admin_reg_formulas_set
+      parameters:
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FormulasSetInput' }
+      responses:
+        '200':
+          description: The new formulas state.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FormulasSetResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/fields/{code}:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -20628,6 +20689,31 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/recompute:
+    parameters:
+      - $ref: '#/components/parameters/RegisterKeyPath'
+    post:
+      tags: [registers]
+      operationId: recomputeRegisterFormulas
+      summary: Recompute the stored computed values of a register after a formula changed (C3-7)
+      description: |
+        0.15.10422 (migration 10422, C3-7). The trigger recomputes on every write, so values go stale only when the FORMULA changes;
+        this is the one call that brings them back (at most 5000 records). A record whose values did not change is not written; a record
+        that changed is saved through the same `reg_save_record` path as a normal edit (the grant, the state rules and the per-record audit
+        rows all apply — a record the caller may not change is counted as rejected with its reason, and the rest still land). One row in
+        `register_bulk_operations` (kind `recompute`) records the operation as a single auditable unit. Admin-only (`fields.edit`), and
+        formulas must be on for the register (403 `action_forbidden` while off).
+      x-db-path: reg_save_record
+      responses:
+        '200':
+          description: The recompute counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterFormulasRecomputeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/records/{record_id}:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -31443,6 +31529,7 @@ components:
         module_key: { type: string }
         enabled: { type: boolean }
         locked: { type: boolean }
+        formulas_enabled: { type: boolean, description: '0.15.10422 (C3-7). Formulas for this register are on (off by default).' }
         reason: { type: [string, 'null'] }
         changed_at: { type: [string, 'null'], format: date-time }
         version: { type: integer }
@@ -37278,7 +37365,7 @@ components:
         yearly: { type: boolean, default: false }
         start: { type: integer, minimum: 1, maximum: 999999999, default: 1 }
     RegisterColumnFormula:
-      description: A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns.
+      description: 'A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. `metric_key` (0.15.10422, C3-7) is the metrics-dictionary hook (j-1): the stable key of the dictionary measure this formula implements, adopted by the dictionary when it lands, so a PMO measure is never defined twice.'
       oneOf:
         - type: object
           required: [op, a, b]
@@ -37286,10 +37373,12 @@ components:
             op: { type: string, enum: [sum, diff, product, ratio, days_between] }
             a: { type: string }
             b: { type: string }
+            metric_key: { type: string, pattern: '^[a-z][a-z0-9_.]{0,79}$', description: '0.15.10422 (C3-7). The metrics-dictionary key (j-1 hook).' }
         - type: object
           required: [expr]
           properties:
             expr: { $ref: '#/components/schemas/RegisterColumnExpr' }
+            metric_key: { type: string, pattern: '^[a-z][a-z0-9_.]{0,79}$', description: '0.15.10422 (C3-7). The metrics-dictionary key (j-1 hook).' }
     RegisterColumnExpr:
       type: object
       description: 'One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6).'
@@ -37305,6 +37394,50 @@ components:
         records_with_value: { type: integer }
         records_missing_value: { type: integer }
         records_current: { type: integer }
+    FormulaTestInput:
+      type: object
+      required: [formula, data]
+      properties:
+        formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
+        data: { type: object, additionalProperties: { oneOf: [{ type: number }, { type: string }, { type: 'null' }] }, description: 'Sample values for the columns the formula names (at most 500 keys).' }
+    FormulaTestResult:
+      type: object
+      required: [value]
+      properties:
+        value: { oneOf: [{ type: number }, { type: 'null' }], description: 'The value of the formula on the sample data; null when there is no result (a missing value, a division by zero, a bad sample value).' }
+    FormulasSetInput:
+      type: object
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { $ref: '#/components/schemas/Reason' }
+    FormulasSetResult:
+      type: object
+      required: [register_key, formulas_enabled, version]
+      properties:
+        register_key: { type: string }
+        formulas_enabled: { type: boolean }
+        reason: { type: [string, 'null'] }
+        changed_at: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    RegisterFormulasRecomputeResult:
+      type: object
+      required: [register_key, records, recomputed, unchanged, rejected, bulk_action_id]
+      properties:
+        register_key: { type: string }
+        records: { type: integer, description: 'Current records of the register that were checked.' }
+        recomputed: { type: integer, description: 'Records whose stored computed values changed and were saved.' }
+        unchanged: { type: integer, description: 'Records whose values already matched the formula.' }
+        rejected: { type: integer, description: 'Records that could not be saved (the state rules, the grant); see `rejected_records`.' }
+        rejected_records:
+          type: array
+          items:
+            type: object
+            required: [record_id, reason]
+            properties:
+              record_id: { type: string, format: uuid }
+              reason: { type: string }
+        bulk_action_id: { type: string, format: uuid, description: 'The one bulk operation (kind `recompute`) that records this recompute.' }
     RegisterColumn:
       type: object
       required: [code, label_en, type, is_active, is_system, version]
@@ -37331,6 +37464,7 @@ components:
         system_reason: { type: [string, 'null'] }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
+        formula: { $ref: '#/components/schemas/RegisterColumnFormula', description: '0.15.10422 (C3-7). The formula of a computed column (absent otherwise); served so the formula can be loaded and edited.' }
         derived: { type: boolean }
         usage: { $ref: '#/components/schemas/RegisterColumnUsage' }
         version: { type: integer }
@@ -37472,7 +37606,8 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, multi_user, multi_site, child_list, warehouse_item] }
+        type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, multi_user, multi_site, child_list, warehouse_item, computed] }
+        formula: { $ref: '#/components/schemas/RegisterColumnFormula', description: '0.15.10422 (C3-7). The formula of a computed column (absent otherwise); the grid shows it in the column header.' }
         scan: { type: boolean, description: 'A `scan` column (0.15.957): the form shows the scan button next to the text input.' }
         locked: { type: boolean, description: 'Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes.' }
         required: { type: boolean }
@@ -37736,6 +37871,7 @@ components:
         record_types: { type: array, items: { type: string }, description: 'For example pr, po, wo for procurement.' }
         approval_levels: { type: integer, const: 2, description: 'Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.' }
         triage_enabled: { type: boolean, description: '0.15.240. Intake triage on the register (the Issue Log and the Change Control Log): new records and new versions enter the queue (`pending`) and wait for a triage decision.' }
+        formulas_enabled: { type: boolean, description: '0.15.10422 (C3-7). Formulas for this register are on (off by default; an admin switches them on in Settings > Registers). While off, no formula may be created or changed.' }
         fields: { type: array, items: { $ref: '#/components/schemas/RegisterField' }, description: 'Base fields plus active custom fields visible to the caller.' }
         record_count: { type: integer }
         entry_scopes:

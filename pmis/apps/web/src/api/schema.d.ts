@@ -12972,6 +12972,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/formula-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a formula against sample values before saving it (C3-7)
+         * @description 0.15.10422 (migration 10422, C3-7). No write and no audit row. The database validates the formula against the register
+         *     (`rcol_check_formula`, so an unknown column or a computed source is refused with the same 422 as a save) and evaluates it
+         *     against the sample data; a missing value, a division by zero or a bad sample value gives no result (`value: null`).
+         *     System Admin or a delegate of `fields.edit`.
+         */
+        post: operations["testRegisterFieldFormula"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/formulas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch formulas on or off for a register (C3-7)
+         * @description 0.15.10422 (migration 10422, C3-7). The per-register formulas switch (off by default). While off, no formula may be created or
+         *     changed (403 `action_forbidden`). A reason is required; the change is audited with before and after. Same gate as the register
+         *     columns: System Admin or a delegate of `fields.edit` for all regions.
+         */
+        put: operations["setRegisterFormulas"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields/{code}": {
         parameters: {
             query?: never;
@@ -13409,6 +13460,34 @@ export interface paths {
         put?: never;
         /** Create a record (state `entry`) */
         post: operations["createRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recompute the stored computed values of a register after a formula changed (C3-7)
+         * @description 0.15.10422 (migration 10422, C3-7). The trigger recomputes on every write, so values go stale only when the FORMULA changes;
+         *     this is the one call that brings them back (at most 5000 records). A record whose values did not change is not written; a record
+         *     that changed is saved through the same `reg_save_record` path as a normal edit (the grant, the state rules and the per-record audit
+         *     rows all apply — a record the caller may not change is counted as rejected with its reason, and the rest still land). One row in
+         *     `register_bulk_operations` (kind `recompute`) records the operation as a single auditable unit. Admin-only (`fields.edit`), and
+         *     formulas must be on for the register (403 `action_forbidden` while off).
+         */
+        post: operations["recomputeRegisterFormulas"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21099,6 +21178,8 @@ export interface components {
             module_key?: string;
             enabled: boolean;
             locked: boolean;
+            /** @description 0.15.10422 (C3-7). Formulas for this register are on (off by default). */
+            formulas_enabled?: boolean;
             reason?: string | null;
             /** Format: date-time */
             changed_at?: string | null;
@@ -27145,8 +27226,12 @@ export interface components {
             op: "sum" | "diff" | "product" | "ratio" | "days_between";
             a: string;
             b: string;
+            /** @description 0.15.10422 (C3-7). The metrics-dictionary key (j-1 hook). */
+            metric_key?: string;
         } | {
             expr: components["schemas"]["RegisterColumnExpr"];
+            /** @description 0.15.10422 (C3-7). The metrics-dictionary key (j-1 hook). */
+            metric_key?: string;
         };
         /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
         RegisterColumnExpr: {
@@ -27161,6 +27246,46 @@ export interface components {
             records_with_value?: number;
             records_missing_value?: number;
             records_current?: number;
+        };
+        FormulaTestInput: {
+            formula: components["schemas"]["RegisterColumnFormula"];
+            /** @description Sample values for the columns the formula names (at most 500 keys). */
+            data: {
+                [key: string]: number | string | null;
+            };
+        };
+        FormulaTestResult: {
+            /** @description The value of the formula on the sample data; null when there is no result (a missing value, a division by zero, a bad sample value). */
+            value: number | null;
+        };
+        FormulasSetInput: {
+            enabled: boolean;
+            reason: components["schemas"]["Reason"];
+        };
+        FormulasSetResult: {
+            register_key: string;
+            formulas_enabled: boolean;
+            reason?: string | null;
+            /** Format: date-time */
+            changed_at?: string | null;
+            version: number;
+        };
+        RegisterFormulasRecomputeResult: {
+            register_key: string;
+            /** @description Current records of the register that were checked. */
+            records: number;
+            /** @description Records whose stored computed values changed and were saved. */
+            recomputed: number;
+            /** @description Records whose values already matched the formula. */
+            unchanged: number;
+            /** @description Records that could not be saved (the state rules, the grant); see `rejected_records`. */
+            rejected: number;
+            rejected_records?: {
+                record_id: string;
+                reason: string;
+            }[];
+            /** @description The one bulk operation (kind `recompute`) that records this recompute. */
+            bulk_action_id: string;
         };
         RegisterColumn: {
             code: string;
@@ -27191,6 +27316,8 @@ export interface components {
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
             currency?: string | null;
+            /** @description 0.15.10422 (C3-7). The formula of a computed column (absent otherwise); served so the formula can be loaded and edited. */
+            formula?: components["schemas"]["RegisterColumnFormula"];
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
@@ -27314,9 +27441,11 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item";
+            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item" | "computed";
             /** @description A `scan` column (0.15.957): the form shows the scan button next to the text input. */
             scan?: boolean;
+            /** @description 0.15.10422 (C3-7). The formula of a computed column (absent otherwise); the grid shows it in the column header. */
+            formula?: components["schemas"]["RegisterColumnFormula"];
             /** @description Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes. */
             locked?: boolean;
             required?: boolean;
@@ -27574,6 +27703,8 @@ export interface components {
             approval_levels: 2;
             /** @description 0.15.240. Intake triage on the register (the Issue Log and the Change Control Log): new records and new versions enter the queue (`pending`) and wait for a triage decision. */
             triage_enabled?: boolean;
+            /** @description 0.15.10422 (C3-7). Formulas for this register are on (off by default; an admin switches them on in Settings > Registers). While off, no formula may be created or changed. */
+            formulas_enabled?: boolean;
             /** @description Base fields plus active custom fields visible to the caller. */
             fields: components["schemas"]["RegisterField"][];
             record_count?: number;
@@ -58288,6 +58419,72 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    testRegisterFieldFormula: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormulaTestInput"];
+            };
+        };
+        responses: {
+            /** @description The value of the formula on the sample data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormulaTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setRegisterFormulas: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormulasSetInput"];
+            };
+        };
+        responses: {
+            /** @description The new formulas state. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormulasSetResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     deleteRegisterColumn: {
         parameters: {
             query?: never;
@@ -59204,6 +59401,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recomputeRegisterFormulas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recompute counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterFormulasRecomputeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

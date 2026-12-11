@@ -4,7 +4,7 @@ import type { RegisterRecord } from '@/api/types';
 import { EvidenceDot } from './EvidenceDot';
 import { useVirtualRows } from './useVirtual';
 
-export interface GridColumn { id: string; label: string }
+export interface GridColumn { id: string; label: string; /** C3-7 (10422): a computed column shows its formula in the header and its cells read-only. */ computed?: boolean; formulaText?: string }
 
 /**
  * The Grid view of a register list (F16): the records the list already loaded, one row each, one column per shown field, in a table with a
@@ -33,7 +33,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
           <tr>
             <th scope="col" data-col="#" className="whitespace-nowrap border-b border-line px-2 py-2 text-end font-semibold">#</th>
             {columns.map((c, i) => (
-              <th key={c.id} scope="col" data-col={c.id} className={`whitespace-nowrap border-b border-line px-2 py-2 text-start font-semibold ${i === 0 ? 'sticky start-0 bg-card' : ''}`}>{c.label}</th>
+              <th key={c.id} scope="col" data-col={c.id} className={`whitespace-nowrap border-b border-line px-2 py-2 text-start font-semibold ${i === 0 ? 'sticky start-0 bg-card' : ''}`}>{c.label}{c.computed && c.formulaText ? <span className="ms-1 rounded bg-surface-2 px-1 text-xs font-normal text-mute" data-testid={`reg-grid-formula-${c.id}`} title={c.formulaText}>ƒx</span> : null}</th>
             ))}
           </tr>
         </thead>
@@ -48,9 +48,9 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
                 const on = editing?.id === r.id && editing.col === c.id;
                 const editable = !!onStartEdit && !on && !!canEdit?.(c.id, r);
                 return (
-                  <td key={c.id} data-col={c.id} data-editable={editable || undefined}
+                  <td key={c.id} data-col={c.id} data-editable={editable || undefined} data-computed={c.computed || undefined} title={c.computed && c.formulaText ? c.formulaText : undefined}
                     onClick={editable ? (e) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); } : undefined}
-                    className={`min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''}`}>
+                    className={`min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''} ${c.computed ? 'text-mute' : ''}`}>
                     {on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r)}
                   </td>
                 );

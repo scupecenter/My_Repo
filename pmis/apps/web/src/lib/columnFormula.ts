@@ -90,3 +90,30 @@ export function formulaText(n: ExprNode): string {
   if (n.op === 'round') return `round(${a[0]}, ${n.digits ?? 0})`;
   return `${n.op}(${a.join(', ')})`;
 }
+
+/** C3-7 (10422): the text of a stored formula, either form, for a column header or a list cell. */
+export function formulaDisplay(formula: unknown): string | undefined {
+  if (!formula || typeof formula !== 'object') return undefined;
+  const f = formula as { expr?: ExprNode; op?: string; a?: string; b?: string };
+  if (f.expr) {
+    try { return formulaText(f.expr); } catch { return undefined; }
+  }
+  if (typeof f.op === 'string' && typeof f.a === 'string' && typeof f.b === 'string') return `${f.op}(${f.a}, ${f.b})`;
+  return undefined;
+}
+
+/** C3-7 (10422): the column codes a stored formula reads, in order (the sample inputs of a test). */
+export function formulaColumns(formula: unknown): string[] {
+  if (!formula || typeof formula !== 'object') return [];
+  const f = formula as { expr?: ExprNode; a?: string; b?: string };
+  if (f.expr) {
+    const out: string[] = [];
+    const walk = (n: ExprNode): void => {
+      if ('field' in n) { if (!out.includes(n.field)) out.push(n.field); return; }
+      if ('args' in n) n.args.forEach(walk);
+    };
+    walk(f.expr);
+    return out;
+  }
+  return [f.a, f.b].filter((x): x is string => typeof x === 'string' && x !== '');
+}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
-import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
+import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterFormulasRecomputeResult, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
 export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
 export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
@@ -324,6 +324,15 @@ export function useColumnLock(key: string) {
 export type ContractorCompany = { id: string; name: string; type: string; scopes: string[] | null };
 export const useContractorCompanies = (enabled = true) =>
   useQuery({ queryKey: ['contractor-companies'], enabled, staleTime: 60_000, queryFn: () => api.get<{ items: ContractorCompany[] }>('/registers/contractor-companies').then((r) => r.items) });
+
+/** C3-7 (0.15.10422): recompute the stored computed values of a register after a formula changed (admin only; formulas must be on). */
+export function useRecomputeFormulas(key: string) {
+  const qc = useQueryClient();
+  return useMutation<RegisterFormulasRecomputeResult, ApiError, void>({
+    mutationFn: () => api.post(`/registers/${key}/records/recompute`, {}),
+    onSettled: () => settle(qc, key),
+  });
+}
 
 /**
  * A8: what is still open on a site when its readiness handover (O&M acceptance) is submitted: open snags and open issues (as the site page counts them) and the

@@ -42,6 +42,13 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
+  /** C3-7 (10422): recompute the stored computed values of a register after a formula changed (admin only; formulas must be on). */
+  @Post(':key/records/recompute')
+  @HttpCode(200)
+  recompute(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.registers.recomputeFormulas(auth, key);
+  }
+
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));

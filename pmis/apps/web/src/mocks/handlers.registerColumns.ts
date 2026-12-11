@@ -123,6 +123,57 @@ const impactOf = (c: RegisterColumn, to?: string): RegisterColumnImpact => ({
   dependencies: { computed_columns: [], derive_rules: [], link_triggers: [], in_template: c.in_template ?? false },
 });
 
+/** C3-7 (contract 0.15.10422): evaluates a formula against sample values, as reg_formula_test of migration 10422 does. An unknown column answers 422; a missing value or a division by zero gives null. */
+const formulaEval = (formula: unknown, data: Record<string, number | string | null>, codes: Set<string>): number | null | 'unknown' => {
+  const num = (v: number | string | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const evalNode = (n: any): number | null | 'unknown' => {
+    if (n && typeof n === 'object' && 'field' in n) {
+      if (!codes.has(n.field)) return 'unknown';
+      return num(data[n.field]);
+    }
+    if (n && typeof n === 'object' && 'const' in n) return n.const;
+    if (!n || typeof n !== 'object' || !('op' in n)) return 'unknown';
+    const args = (n.args ?? []).map(evalNode);
+    if (args.includes('unknown')) return 'unknown';
+    if (n.op === 'round') {
+      const v = args[0] as number | null;
+      return v === null ? null : Number(v.toFixed(n.digits ?? 0));
+    }
+    if (args.some((a) => a === null)) return null;
+    const xs = args as number[];
+    switch (n.op) {
+      case 'add': return xs.reduce((a, b) => a + b, 0);
+      case 'sub': return xs[0] - xs[1];
+      case 'mul': return xs.reduce((a, b) => a * b, 1);
+      case 'div': return xs[1] === 0 ? null : xs[0] / xs[1];
+      case 'min': return Math.min(...xs);
+      case 'max': return Math.max(...xs);
+      default: return 'unknown';
+    }
+  };
+  if (formula && typeof formula === 'object' && 'expr' in formula) return evalNode((formula as { expr: unknown }).expr);
+  if (formula && typeof formula === 'object' && 'op' in formula) {
+    const { op, a, b } = formula as { op: string; a: string; b: string };
+    if (!codes.has(a) || !codes.has(b)) return 'unknown';
+    if (op === 'days_between') {
+      const da = new Date(String(data[a] ?? ''));
+      const db = new Date(String(data[b] ?? ''));
+      return Number.isNaN(da.getTime()) || Number.isNaN(db.getTime()) ? null : Math.round((db.getTime() - da.getTime()) / 86400000);
+    }
+    const x = num(data[a]);
+    const y = num(data[b]);
+    if (x === null || y === null) return null;
+    switch (op) {
+      case 'sum': return x + y;
+      case 'diff': return x - y;
+      case 'product': return x * y;
+      case 'ratio': return y === 0 ? null : x / y;
+      default: return 'unknown';
+    }
+  }
+  return 'unknown';
+};
+
 export const registerColumnHandlers = [
   http.get(`${B}/registers/:key/fields`, ({ params }) => {
     const g = guard();
@@ -190,6 +241,7 @@ export const registerColumnHandlers = [
       is_system: false,
       system_reason: null,
       derived: b.field_type === "computed" || b.field_type === "auto_number",
+      ...(b.field_type === "computed" && b.formula ? { formula: b.formula } : {}),
       ...(b.field_type === "currency" && b.currency ? { currency: b.currency } : {}),
       ...(b.field_type === "auto_number" ? { auto_number: { prefix: "", pad: 4, yearly: false, start: 1, ...b.auto_number } } : {}),
       usage: {
@@ -200,6 +252,18 @@ export const registerColumnHandlers = [
       version: 1,
     });
     return HttpResponse.json({ code: b.code, version: 1 }, { status: 201 });
+  }),
+  http.post(`${B}/registers/:key/fields/formula-test`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const s = state(String(params.key));
+    if (!s) return problem(404, 'not_found', 'The register does not exist.');
+    const b = (await request.json()) as { formula?: unknown; data?: Record<string, number | string | null> };
+    const codes = new Set(s.fields.filter((f) => f.is_active && (f.type === 'number' || f.type === 'date')).map((f) => f.code));
+    const v = formulaEval(b.formula, b.data ?? {}, codes);
+    if (v === 'unknown') return invalid('/formula', 'invalid');
+    return HttpResponse.json({ value: v });
   }),
   http.patch(
     `${B}/registers/:key/fields/:code`,
@@ -256,6 +320,7 @@ export const registerColumnHandlers = [
         "in_template",
         "in_export",
         "is_active",
+        "formula",
       ] as const)
         if (k in b) (c as Record<string, unknown>)[k] = b[k];
       c.version += 1;

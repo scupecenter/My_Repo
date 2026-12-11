@@ -2,11 +2,12 @@ import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/api/registerState';
+import { useSetFormulasEnabled } from '@/api/registerColumns';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
-type Change = { r: RegisterState; enabled?: boolean; locked?: boolean };
+type Change = { r: RegisterState; enabled?: boolean; locked?: boolean; formulas?: boolean };
 
 /**
  * Settings > Registers: every register with an enable switch (off = hidden, nothing deleted, back on restores everything) and a lock switch (locked = readable, but
@@ -17,6 +18,7 @@ export function RegisterStatePanel() {
   const toast = useToast();
   const q = useRegisterStates();
   const set = useSetRegisterState();
+  const setFormulas = useSetFormulasEnabled();
   const [chg, setChg] = useState<Change | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const name = (r: RegisterState) => (i18n.language === 'ar' && r.name_ar) || r.name_en;
@@ -25,13 +27,14 @@ export function RegisterStatePanel() {
     if (!chg) return;
     setErr(null);
     try {
-      await set.mutateAsync({ key: chg.r.register_key, version: chg.r.version, enabled: chg.enabled, locked: chg.locked, reason });
+      if (chg.formulas !== undefined) await setFormulas.mutateAsync({ key: chg.r.register_key, version: chg.r.version, enabled: chg.formulas, reason });
+      else await set.mutateAsync({ key: chg.r.register_key, version: chg.r.version, enabled: chg.enabled, locked: chg.locked, reason });
       toast(t('regstate.saved'));
       close();
     } catch (e) { setErr(errText(e, t)); }
   };
   const title = chg
-    ? t(chg.enabled !== undefined ? (chg.enabled ? 'regstate.enable_title' : 'regstate.disable_title') : (chg.locked ? 'regstate.lock_title' : 'regstate.unlock_title'), { name: name(chg.r) })
+    ? t(chg.formulas !== undefined ? (chg.formulas ? 'regstate.formulas_on_title' : 'regstate.formulas_off_title') : chg.enabled !== undefined ? (chg.enabled ? 'regstate.enable_title' : 'regstate.disable_title') : (chg.locked ? 'regstate.lock_title' : 'regstate.unlock_title'), { name: name(chg.r) })
     : '';
   return (
     <div className="card space-y-3 p-4" data-testid="register-state-panel">
@@ -45,6 +48,7 @@ export function RegisterStatePanel() {
             <th className="p-2 text-start">{t('regstate.records')}</th>
             <th className="p-2 text-start">{t('regstate.enabled')}</th>
             <th className="p-2 text-start">{t('regstate.locked')}</th>
+            <th className="p-2 text-start">{t('regstate.formulas')}</th>
             <th className="p-2 text-start">{t('regstate.reason')}</th>
           </tr></thead>
           <tbody>
@@ -60,6 +64,9 @@ export function RegisterStatePanel() {
                     {r.locked ? <Lock size={14} /> : <LockOpen size={14} />}
                   </button>
                 </td>
+                <td className="p-2">
+                  <input type="checkbox" role="switch" data-testid={`regstate-formulas-${r.register_key}`} aria-label={t('regstate.formulas_aria', { name: name(r) })} checked={!!r.formulas_enabled} onChange={() => setChg({ r, formulas: !r.formulas_enabled })} />
+                </td>
                 <td className="p-2 text-mute">{r.reason ?? ''}</td>
               </tr>
             ))}
@@ -67,8 +74,8 @@ export function RegisterStatePanel() {
         </table>
       </div>
       {q.data && !q.data.items.length && <EmptyState testid="regstate-empty" title={t('regstate.empty')} hint={t('regstate.empty_hint')} />}
-      <FormDialog inline open={!!chg} onClose={close} testid="register-state-dialog" title={title} error={err} busy={set.isPending} onSubmit={(reason) => void submit(reason)}>
-        {chg && <p className="text-sm text-mute">{t(chg.enabled === false ? 'regstate.disable_note' : chg.locked ? 'regstate.lock_note' : 'regstate.restore_note')}</p>}
+      <FormDialog inline open={!!chg} onClose={close} testid="register-state-dialog" title={title} error={err} busy={set.isPending || setFormulas.isPending} onSubmit={(reason) => void submit(reason)}>
+        {chg && <p className="text-sm text-mute">{t(chg.formulas !== undefined ? (chg.formulas ? 'regstate.formulas_on_note' : 'regstate.formulas_off_note') : chg.enabled === false ? 'regstate.disable_note' : chg.locked ? 'regstate.lock_note' : 'regstate.restore_note')}</p>}
       </FormDialog>
     </div>
   );
