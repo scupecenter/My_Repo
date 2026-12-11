@@ -9100,6 +9100,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/data-quality/anomaly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Data quality anomaly settings (C5-9)
+         * @description Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getDataQualityAnomalySettings"];
+        /**
+         * Set the Data quality anomaly settings (reason, step-up, If-Match, audited) (C5-9)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_anomaly_update` with before and after.
+         */
+        put: operations["setDataQualityAnomalySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/data-quality": {
         parameters: {
             query?: never;
@@ -9114,6 +9138,42 @@ export interface paths {
         get: operations["getDataQualityReport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The anomaly list of the Data quality board (C5-9)
+         * @description A settings viewer only. The newest anomalies first, with a count per status.
+         */
+        get: operations["getDataQualityAnomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/anomalies/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        post: operations["acknowledgeDataQualityAnomaly"];
+        get?: never;
+        put?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28581,6 +28641,7 @@ export interface components {
         DataQualityReport: {
             enabled: boolean;
             max_rows: number;
+            anomalies?: components["schemas"]["DataQualityAnomaly"][];
             checks: {
                 /** @enum {string} */
                 check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
@@ -28590,6 +28651,62 @@ export interface components {
                     [key: string]: unknown;
                 }[];
             }[];
+        };
+        DataQualityAnomalySettings: {
+            enabled: boolean;
+            sensitivity: {
+                [key: string]: number;
+            };
+            default_sensitivity: number;
+            notify: boolean;
+            /** Format: date-time */
+            maintenance_until?: string | null;
+            min_history_days: number;
+            baseline_days: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        DataQualityAnomalySettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            enabled: boolean;
+            sensitivity: {
+                [key: string]: number;
+            };
+            default_sensitivity: number;
+            notify: boolean;
+            maintenance_until?: string | null;
+            min_history_days: number;
+            baseline_days: number;
+        };
+        DataQualityAnomaly: {
+            /** Format: uuid */
+            id: string;
+            check_key: string;
+            /** Format: date-time */
+            detected_at: string;
+            count: number;
+            expected_low?: number | null;
+            expected_high?: number | null;
+            mean?: number | null;
+            stddev?: number | null;
+            /** @description How many standard deviations the count is from the rolling mean; null for a stalled check. */
+            z?: number | null;
+            kind: "spike" | "collapse" | "stalled";
+            severity: "warning" | "critical";
+            status: "open" | "acknowledged" | "muted";
+            scope: "general" | "pmo";
+            register_key: string;
+            notified: boolean;
+        };
+        DataQualityAnomalies: {
+            items: components["schemas"]["DataQualityAnomaly"][];
+            counts: {
+                [key: string]: number;
+            };
         };
         /** @description 0.15.292. Setting `media.gallery` (migration 0396). */
         MediaSettings: {
@@ -51744,6 +51861,114 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualityAnomalySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAnomalies: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                status?: "open" | "acknowledged" | "muted";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The anomalies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalies"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    acknowledgeDataQualityAnomaly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The anomaly. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomaly"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

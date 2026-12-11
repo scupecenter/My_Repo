@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { DataQualityService, DataQualitySettingsDto } from './data-quality.service';
+import { DataQualityService, DataQualityAnomalySettingsDto, DataQualitySettingsDto } from './data-quality.service';
 
-/** Contract 0.15.538 (migration 0476): the read-only Data quality report and its settings. */
+/** Contract 0.15.538 (migration 0476): the read-only Data quality report and its settings. C5-9 (migration 10522) adds the anomaly settings, the anomaly list and the acknowledge. */
 @Controller()
 export class DataQualityController {
   constructor(private readonly svc: DataQualityService) {}
@@ -24,8 +24,32 @@ export class DataQualityController {
     return r;
   }
 
+  @Get('settings/data-quality/anomaly')
+  async anomalySettings(@Res({ passthrough: true }) res: Response): Promise<DataQualityAnomalySettingsDto> {
+    const r = await this.svc.getAnomalySettings();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/data-quality/anomaly')
+  async setAnomalySettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<DataQualityAnomalySettingsDto> {
+    const r = await this.svc.setAnomalySettings(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('reports/data-quality')
   report(@Query() q: Record<string, unknown>) {
     return this.svc.report(q);
+  }
+
+  @Get('reports/data-quality/anomalies')
+  anomalies(@Query() q: Record<string, unknown>) {
+    return this.svc.anomalies(q);
+  }
+
+  @Post('reports/data-quality/anomalies/:id/acknowledge')
+  acknowledgeAnomaly(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.acknowledgeAnomaly(auth, id);
   }
 }

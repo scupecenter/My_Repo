@@ -160,6 +160,7 @@ info:
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
+    - C5-9 (2026-12-12): automatic anomaly detection in quality checks (migration 10522, mirror `db/sql/10522_data_quality_anomaly.sql`): a rolling baseline (mean + standard deviation) over the daily snapshots of C5-8, per check — a jump (spike), a collapse, or a stop of the updates (stalled); the board marks the check anomalous with the expected range and the deviation; `GET`/`PUT /settings/data-quality/anomaly` (setting `data_quality.anomaly`, audited `data_quality_anomaly_update`), `GET /reports/data-quality/anomalies` and `POST /reports/data-quality/anomalies/{id}/acknowledge` (audited). The notice goes through the unified notifications (off by default), muted inside a maintenance window; one open anomaly per check, scope, register and kind. Before C5-8 lands the scan answers nothing. Additive: one setting, one table, four doors.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
     - 0.15.407 (2026-11-27): the Daily Plan template, hardening layer 3b (migration 0564, mirror `db/sql/563_daily_plan_template.sql`). Additive. (1) `Template.template_kind` lists `daily_plan`: `TPL-DAILY-PLAN`, downloaded with `GET /templates/TPL-DAILY-PLAN/download` (blank, or with `date` and `region_id` filled with the plan as the caller sees it). (2) `POST /daily-plans/import` (`importDailyPlan`): the template only, applied at once and all or nothing through the doors of the screen (`dp_add_site`, `dp_save_row`, `dp_remove_site`), so rights, region, lock and audit apply per row; one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`); other files are 422 `template_rejected`. The editable parts are the manual values, Reason, Remark, sites added or removed by hand; Site name and Region are ignored. The Permits sub-streams and Procurement-HLC are covered by the existing templates (round-trip tests added).
     - 0.15.330 (2026-11-27): links and relations fixes, part 1 (D58; migration 0407, mirror `db/sql/406_links_fixes.sql`). Additive. `advance_id` of an expense or settlement is checked while the row is in entry (an approved advance of the same site; `unknown_advance`); invoices check `procurement_record_id` (`order_not_found`, `order_other_site`) and gain the optional field `supplier_party_id` (a company of the Contractors list; `unknown_company`; fills `supplier` when it is empty). New `GET /registers/financial_advances/advance-options`, `GET /registers/invoices/order-options` and `GET /registers/invoices/supplier-options` (read only, each needs its own module view). The related-records reader also lists the HLC record <-> Procurement record link. No grant, role or permission change.
@@ -14409,6 +14410,49 @@ paths:
       description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_update` with before and after.
       x-step-up: true
       x-db-path: admin_set_data_quality
+  /settings/data-quality/anomaly:
+    get:
+      tags: [settings]
+      operationId: getDataQualityAnomalySettings
+      summary: The Data quality anomaly settings (C5-9)
+      description: Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: data_quality_anomaly_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomalySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDataQualityAnomalySettings
+      summary: Set the Data quality anomaly settings (reason, step-up, If-Match, audited) (C5-9)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_anomaly_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_data_quality_anomaly
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {$ref: '#/components/parameters/IfMatch'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataQualityAnomalySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomalySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -14447,6 +14491,45 @@ paths:
               schema: {$ref: '#/components/schemas/DataQualityReport'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/anomalies:
+    get:
+      tags: [reports]
+      operationId: getDataQualityAnomalies
+      summary: The anomaly list of the Data quality board (C5-9)
+      description: A settings viewer only. The newest anomalies first, with a count per status.
+      parameters:
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: status, in: query, schema: {type: string, enum: [open, acknowledged, muted]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The anomalies.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomalies'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/anomalies/{id}/acknowledge:
+    post:
+      tags: [reports]
+      operationId: acknowledgeDataQualityAnomaly
+      summary: Acknowledge one open anomaly (C5-9)
+      description: A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Idempotent and audited (`data_quality_anomaly_acknowledged`).
+      x-step-up: true
+      x-db-path: data_quality_anomaly_acknowledge
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The anomaly.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomaly'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /media/items:
     get:
@@ -38739,6 +38822,7 @@ components:
       properties:
         enabled: { type: boolean }
         max_rows: { type: integer }
+        anomalies: { type: array, items: { $ref: '#/components/schemas/DataQualityAnomaly' }, description: 'The anomalies of this board run (C5-8 snapshots scanned by C5-9); empty when the setting is off or there is nothing to flag.' }
         checks:
           type: array
           items:
@@ -38749,6 +38833,62 @@ components:
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }
+    DataQualityAnomalySettings:
+      type: object
+      description: 'C5-9. Setting `data_quality.anomaly` (migration 10522).'
+      required: [enabled, sensitivity, default_sensitivity, notify, maintenance_until, min_history_days, baseline_days, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        sensitivity: { type: object, additionalProperties: { type: number, minimum: 0.5, maximum: 10 } }
+        default_sensitivity: { type: number, minimum: 0.5, maximum: 10 }
+        notify: { type: boolean }
+        maintenance_until: { type: [string, 'null'], format: date-time }
+        min_history_days: { type: integer, minimum: 7, maximum: 90 }
+        baseline_days: { type: integer, minimum: 7, maximum: 180 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    DataQualityAnomalySettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, sensitivity, default_sensitivity, notify, maintenance_until, min_history_days, baseline_days]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            enabled: { type: boolean }
+            sensitivity: { type: object, additionalProperties: { type: number } }
+            default_sensitivity: { type: number }
+            notify: { type: boolean }
+            maintenance_until: { type: [string, 'null'] }
+            min_history_days: { type: integer }
+            baseline_days: { type: integer }
+    DataQualityAnomaly:
+      type: object
+      required: [id, check_key, detected_at, count, expected_low, expected_high, mean, stddev, z, kind, severity, status, scope, register_key, notified]
+      properties:
+        id: { type: string, format: uuid }
+        check_key: { type: string }
+        detected_at: { type: string, format: date-time }
+        count: { type: integer }
+        expected_low: { type: [number, 'null'] }
+        expected_high: { type: [number, 'null'] }
+        mean: { type: [number, 'null'] }
+        stddev: { type: [number, 'null'] }
+        z: { type: [number, 'null'], description: 'How many standard deviations the count is from the rolling mean; null for a stalled check.' }
+        kind: { type: string, enum: [spike, collapse, stalled] }
+        severity: { type: string, enum: [warning, critical] }
+        status: { type: string, enum: [open, acknowledged, muted] }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+        notified: { type: boolean }
+    DataQualityAnomalies:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DataQualityAnomaly' } }
+        counts: { type: object, additionalProperties: { type: integer } }
     MediaSettings:
       type: object
       description: '0.15.292. Setting `media.gallery` (migration 0396).'
