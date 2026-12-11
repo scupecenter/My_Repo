@@ -330,6 +330,9 @@
   --state-late-fg:var(--ink-red-8);
   --state-late-bg:var(--surface-red-2);
   --state-late-border:var(--outline-red-3);
+  --state-rejected-fg:var(--ink-orange-8);
+  --state-rejected-bg:var(--surface-orange-2);
+  --state-rejected-border:var(--outline-orange-3);
   --state-locked-fg:var(--ink-gray-6);
   --state-locked-bg:var(--surface-gray-2);
   --state-locked-border:var(--outline-gray-3);
@@ -664,6 +667,9 @@
   --state-late-fg:var(--ink-red-7);
   --state-late-bg:var(--surface-red-2);
   --state-late-border:var(--outline-red-4);
+  --state-rejected-fg:var(--ink-orange-7);
+  --state-rejected-bg:var(--surface-orange-2);
+  --state-rejected-border:var(--outline-orange-4);
   --state-locked-fg:var(--ink-gray-6);
   --state-locked-bg:var(--surface-gray-2);
   --state-locked-border:var(--outline-gray-4);
