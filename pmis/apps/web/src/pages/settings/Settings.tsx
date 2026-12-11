@@ -456,4 +456,49 @@ export function SettingsRoutes() {
           <Route path="export" element={<ExportSchedulesScreen />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
-          <Route path="structure" el
+          <Route path="structure" element={<StructureByTemplate />} />
+          <Route path="start" element={<StartChecklist />} />
+          <Route path="quality" element={<DataQualityScreen />} />
+          <Route path="reset" element={<DataReset />} />
+          <Route path="health" element={<SystemHealth />} />
+          <Route path="training" element={<TrainingModeSettings />} />
+          <Route path="schedules" element={<SchedulesSettings />} />
+          <Route path="file-limits" element={<FileLimitsSettings />} />
+          <Route path="scoped" element={<ScopedSettings />} />
+          <Route path="values" element={<SystemValues />} />
+          <Route path="changes" element={<ConfigChanges />} />
+        </Route>
+        <Route path="security" element={<TabFrame tab="security" />}>
+          <Route index element={<Navigate to="staff" replace />} />
+          <Route path="staff" element={<RequireSecurity><StaffVisibility /></RequireSecurity>} />
+          <Route path="retention" element={<RequireSecurity><Retention /></RequireSecurity>} />
+          <Route path="dlp" element={<RequireSecurity><Dlp /></RequireSecurity>} />
+          <Route path="locks" element={<RequireSecurity><SecurityLocks /></RequireSecurity>} />
+          <Route path="limits" element={<RequireSecurity><OpsLimits /></RequireSecurity>} />
+          <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
+          <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
+          <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
+          <Route path="passkeys" element={<RequireSecurity><Passkeys /></RequireSecurity>} />
+          <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
+          <Route path="staff" element={<StaffVisibility />} />
+          <Route path="retention" element={<Retention />} />
+          <Route path="dlp" element={<Dlp />} />
+          <Route path="locks" element={<SecurityLocks />} />
+          <Route path="limits" element={<OpsLimits />} />
+          <Route path="alerts" element={<AlertSettingsPanel />} />
+          <Route path="support" element={<SupportAccess />} />
+          <Route path="guests" element={<GuestAccess />} />
+          <Route path="newdevice" element={<NewDeviceCode />} />
+          <Route path="passkeys" element={<Passkeys />} />
+          <Route path="signinblock" element={<SigninBlockSettings />} />
+          <Route path="explain" element={<AccessExplanationSettings />} />
+          <Route path="review" element={<AccessReviewSettings />} />
+          <Route path="viewlog" element={<ViewLogSettingsPage />} />
+          <Route path="tokens" element={<ApiTokens />} />
+          <Route path="emailin" element={<EmailInSettingsPage />} />
+        </Route>
+        {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
+      </Route>
+    </Routes>
+  );
+}
