@@ -1,5 +1,5 @@
 // MSW handlers of work package P4c (contract 0.12.11, migration 0063): the HLC purchase requests of an HLC record (Q150), the Dismantle order picker
-// (Q114), the one-time migration of the legacy HLC requests (Q139) and the GECOL order warnings (Q151). Synthetic data; the rules mirror the database.
+// (Q114), the one-time migration of the legacy HLC requests (Q139) and the Grid power order warnings (Q151). Synthetic data; the rules mirror the database.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import { REGISTER_DEFS, recId, type MockRecord } from './registersData';
@@ -8,7 +8,7 @@ const ORDER_LINKS: Record<string, string> = { warehouse: 'procurement_order_id',
 import { db, save, stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { toRecord } from './handlers.registers';
-import { dismantleOrders, gecolCfg } from './p4cData';
+import { dismantleOrders, gridPowerCfg } from './p4cData';
 import { siteIndex, siteMeta } from './sites';
 
 const B = API_BASE;
@@ -21,11 +21,11 @@ const ifMatch = (req: Request, v: number) => {
   if (!h) return problem(428, 'precondition_required', 'If-Match is required');
   return Number(h.replace(/"/g, '')) === v ? null : problem(412, 'precondition_failed', 'Changed by someone else; reload');
 };
-const gecolDates = () => (REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields ?? []).filter((f) => f.type === 'date');
-const gecolJson = () => {
-  const c = gecolCfg();
+const gridPowerDates = () => (REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields ?? []).filter((f) => f.type === 'date');
+const gridPowerJson = () => {
+  const c = gridPowerCfg();
   return { enabled: c.enabled, chains: c.chains, billing_after: c.billing_after, version: c.version, updated_at: null, updated_by: null,
-    fields: gecolDates().map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) };
+    fields: gridPowerDates().map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) };
 };
 
 const deriveSeed = () => ({ version: 1, rules: [
@@ -212,17 +212,17 @@ export const p4cHandlers = [
     return HttpResponse.json({ dry_run: b.dry_run, items, counts });
   }),
 
-  http.get(`${B}/settings/gecol-order-warnings`, () => { const g = guard(); if (g) return g; const j = gecolJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
-  http.put(`${B}/settings/gecol-order-warnings`, async ({ request }) => {
+  http.get(`${B}/settings/grid-power-order-warnings`, () => { const g = guard(); if (g) return g; const j = gridPowerJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
+  http.put(`${B}/settings/grid-power-order-warnings`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
-    const m = ifMatch(request, gecolCfg().version); if (m) return m;
+    const m = ifMatch(request, gridPowerCfg().version); if (m) return m;
     const b = await body<{ reason?: string; enabled?: unknown; chains?: unknown; billing_after?: unknown } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (!['reason', 'enabled', 'chains', 'billing_after'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
-    const dates = gecolDates().map((f) => f.code);
+    const dates = gridPowerDates().map((f) => f.code);
     if (!Array.isArray(b.chains) || b.chains.length > 10) errs.push({ path: '/chains', code: 'invalid' });
     else (b.chains as unknown[]).forEach((c, i) => {
       if (!Array.isArray(c) || c.length < 2 || c.length > 20) { errs.push({ path: `/chains/${i}`, code: 'invalid' }); return; }
@@ -230,10 +230,10 @@ export const p4cHandlers = [
     });
     if (b.billing_after !== null && b.billing_after !== undefined && (typeof b.billing_after !== 'string' || !dates.includes(b.billing_after) || b.billing_after === 'billing_conversion_date')) errs.push({ path: '/billing_after', code: 'unknown_field' });
     if (errs.length) return fields(...errs);
-    const c = gecolCfg();
+    const c = gridPowerCfg();
     Object.assign(c, { enabled: b.enabled as boolean, chains: b.chains as string[][], billing_after: (b.billing_after as string | null) ?? null, version: c.version + 1 });
     save();
-    const j = gecolJson();
+    const j = gridPowerJson();
     return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
   }),
   http.get(`${B}/settings/ready-notify`, () => { const g = guard(); if (g) return g; const j = readyJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),

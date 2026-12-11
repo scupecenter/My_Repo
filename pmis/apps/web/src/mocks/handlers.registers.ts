@@ -13,7 +13,7 @@ import { holdersOf, rowOf } from './matrixData';
 import { REGISTER_DEFS, REGISTER_TEMPLATES, STREAM_TEMPLATES, recId, type MockBatch, type MockBatchRow, type MockRecord, type MockRun } from './registersData';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, TODAY } from './sites';
 import { isSystemAdmin, waiver } from './waiverData';
-import { deriveDismantle, gecolCfg, hlcPrView, p4cWarnings } from './p4cData';
+import { deriveDismantle, gridPowerCfg, hlcPrView, p4cWarnings } from './p4cData';
 
 const B = API_BASE;
 const R = () => db().reg;
@@ -158,7 +158,7 @@ export function toRecord(r: MockRecord): RegisterRecord {
     allowed_actions: actions(r), created_by: { id: uid(r.created_by), display_name: r.created_by }, created_at: r.created_at, updated_at: r.updated_at, version: r.version,
     ...(r.triage ? { triage: r.triage } : {}),
     entity_id: r.entity_id, version_no: r.version_no, supersedes_id: r.supersedes_id ?? null, is_current: isCurrent(r), source: r.source ?? 'manual', ...(r.task ? { task: r.task } : {}),
-    warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gecolCfg())],
+    warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gridPowerCfg())],
     // 0063 (Q150, Q114): the HLC purchase requests of an HLC record; the contractor of a record (derived from the order for an outsourced Dismantle part)
     ...(r.register_key === 'hlc' && r.site_index !== null ? { purchase_requests: hlcPrView(r, R().records) } : {}),
     ...(r.external_party ? { external_party: r.external_party } : {}),

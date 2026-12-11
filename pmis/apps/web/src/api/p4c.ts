@@ -5,14 +5,14 @@ import type { RegisterRecord } from './types';
 
 /**
  * Work package P4c (contract 0.12.11, migration 0063): the HLC purchase requests of an HLC record (Q150), the Dismantle order picker (Q114), the one-time
- * migration of the legacy HLC requests (Q139) and the GECOL order warnings (Q151).
+ * migration of the legacy HLC requests (Q139) and the Grid power order warnings (Q151).
  */
 type S = components['schemas'];
 export type HlcPurchaseRequests = S['HlcPurchaseRequests'];
 export type HlcLegacyMigration = S['HlcLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
-export type GecolOrderWarnings = S['GecolOrderWarnings'];
-export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
+export type GridPowerOrderWarnings = S['GridPowerOrderWarnings'];
+export type GridPowerOrderWarningsInput = S['GridPowerOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
 export type ReadyNotify = S['ReadyNotify'];
@@ -113,12 +113,12 @@ export function useHlcLegacyMigration() {
   });
 }
 
-export const useGecolOrderWarnings = () => useQuery({ queryKey: ['gecolOrderWarnings'], queryFn: () => api.get<GecolOrderWarnings>('/settings/gecol-order-warnings') });
-export function useSetGecolOrderWarnings() {
+export const useGridPowerOrderWarnings = () => useQuery({ queryKey: ['gridPowerOrderWarnings'], queryFn: () => api.get<GridPowerOrderWarnings>('/settings/grid-power-order-warnings') });
+export function useSetGridPowerOrderWarnings() {
   const qc = useQueryClient();
-  return useMutation<GecolOrderWarnings, ApiError, { version: number; body: GecolOrderWarningsInput & { reason: string } }>({
-    mutationFn: ({ version, body }) => api.put('/settings/gecol-order-warnings', { version, body }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['gecolOrderWarnings'] }),
+  return useMutation<GridPowerOrderWarnings, ApiError, { version: number; body: GridPowerOrderWarningsInput & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/grid-power-order-warnings', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['gridPowerOrderWarnings'] }),
   });
 }
 

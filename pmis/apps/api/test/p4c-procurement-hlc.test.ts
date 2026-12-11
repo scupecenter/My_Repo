@@ -9,7 +9,7 @@ import { partyWithContract } from './p4b-helpers';
 
 /**
  * Migration 0063 (work package P4c of the owner answers 2026-11-04): Q150 several HLC purchase requests and C3, Q148 execution needs the approved request(s),
- * Q139 the legacy HLC requests into Procurement drafts, Q114 the Dismantle contractor from the Procurement order, Q151 configurable GECOL order warnings.
+ * Q139 the legacy HLC requests into Procurement drafts, Q114 the Dismantle contractor from the Procurement order, Q151 configurable Grid power order warnings.
  * Region 7 and the register-cell lock of the other register suites (770101).
  */
 let app: NestExpressApplication;
@@ -362,11 +362,11 @@ describe('Q114: the Dismantle contractor (FO / FT) comes from the Procurement or
   });
 });
 
-describe('Q151: configurable GECOL order warnings (off by default)', () => {
+describe('Q151: configurable Grid power order warnings (off by default)', () => {
   it('warns nothing by default, then follows the chains and the billing event of the setting; the setting is admin-only, validated and versioned', async () => {
     const admin = await plainAdmin(app, db);
     const g = await team(app, db, 'gecol', 'gecol', R);
-    const cur = await admin.api.call('get', '/settings/gecol-order-warnings');
+    const cur = await admin.api.call('get', '/settings/grid-power-order-warnings');
     expect(cur.status).toBe(200);
     expect(cur.body.enabled).toBe(false);
     expect(cur.body.chains[0]).toEqual(['request_date', 'survey_date', 'layout_received', 'layout_approved']);
@@ -380,17 +380,17 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
     }
     expect(warnOf(rec)).toEqual([]);                                                         // the current behaviour stays the default
 
-    expect((await g.entry.api.call('put', '/settings/gecol-order-warnings', { reason: 'try', enabled: true, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(403);
-    const badField = await admin.api.call('put', '/settings/gecol-order-warnings', { reason: 'GECOL team draft', enabled: true, chains: [['request_date', 'meter_no']], billing_after: 'remark' }, { 'If-Match': etag });
+    expect((await g.entry.api.call('put', '/settings/grid-power-order-warnings', { reason: 'try', enabled: true, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(403);
+    const badField = await admin.api.call('put', '/settings/grid-power-order-warnings', { reason: 'Grid power team draft', enabled: true, chains: [['request_date', 'meter_no']], billing_after: 'remark' }, { 'If-Match': etag });
     expect(badField.status).toBe(422);
     expect(codesOf(badField.body)).toEqual(['unknown_field', 'unknown_field']);
-    expect((await admin.api.call('put', '/settings/gecol-order-warnings', { reason: 'x1', enabled: true, chains: [], billing_after: null, extra: 1 }, { 'If-Match': etag })).status).toBe(422);
+    expect((await admin.api.call('put', '/settings/grid-power-order-warnings', { reason: 'x1', enabled: true, chains: [], billing_after: null, extra: 1 }, { 'If-Match': etag })).status).toBe(422);
     try {
-      const on = await admin.api.call('put', '/settings/gecol-order-warnings',
-        { reason: 'GECOL team draft order (Q151)', enabled: true, chains: cur.body.chains, billing_after: 'power_on_date' }, { 'If-Match': etag });
+      const on = await admin.api.call('put', '/settings/grid-power-order-warnings',
+        { reason: 'Grid power team draft order (Q151)', enabled: true, chains: cur.body.chains, billing_after: 'power_on_date' }, { 'If-Match': etag });
       expect(on.status).toBe(200);
       expect(on.body.version).toBe(cur.body.version + 1);
-      expect((await admin.api.call('put', '/settings/gecol-order-warnings', { reason: 'stale', enabled: false, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(412);
+      expect((await admin.api.call('put', '/settings/grid-power-order-warnings', { reason: 'stale', enabled: false, chains: [], billing_after: null }, { 'If-Match': etag })).status).toBe(412);
       const w = (await g.entry.api.call('get', recPath('gecol', rec.id))).body.warnings as { code: string; path: string; related_path?: string }[];
       // survey before the request; layout approved before the survey (layout received has no date: skipped); billing before Power-On
       expect(w.filter((x) => x.code !== 'duplicate_number').map((x) => [x.code, x.path, x.related_path])).toEqual([
@@ -401,11 +401,11 @@ describe('Q151: configurable GECOL order warnings (off by default)', () => {
       // a warning never blocks the submit; C-2 negative (installation finish before the request) still does
       const sub = await withHolders(db, g, () => post(g.entry.api, 'gecol', rec.id, 'submit', rec.version));
       expect(sub.status, `submit answered ${sub.status}: ${JSON.stringify(sub.body).slice(0, 300)}`).toBe(200);
-      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'gecol_order_warnings_update' AND entity_id = 'gecol.order_warnings'`);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'grid_power_order_warnings_update' AND entity_id = 'grid_power.order_warnings'`);
       expect(au.length).toBeGreaterThan(0);
     } finally {
-      const now = await admin.api.call('get', '/settings/gecol-order-warnings');
-      await admin.api.call('put', '/settings/gecol-order-warnings', { reason: 'test reset to the default', enabled: false, chains: cur.body.chains, billing_after: null },
+      const now = await admin.api.call('get', '/settings/grid-power-order-warnings');
+      await admin.api.call('put', '/settings/grid-power-order-warnings', { reason: 'test reset to the default', enabled: false, chains: cur.body.chains, billing_after: null },
         { 'If-Match': now.headers.etag as string });
     }
   });

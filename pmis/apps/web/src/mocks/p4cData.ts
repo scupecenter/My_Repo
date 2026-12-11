@@ -7,15 +7,15 @@ import type { MockRecord } from './registersData';
 type W = { path: string; code: string; message?: string; related_path?: string };
 
 /** Q151 setting as the mock keeps it (seed of migration 0063: off, the draft order of the owner answer). */
-export const GECOL_ORDER_SEED = {
+export const GRID_POWER_ORDER_SEED = {
   enabled: false,
   chains: [['request_date', 'survey_date', 'layout_received', 'layout_approved'], ['installation_finish', 'aat_acceptance_date', 'power_on_date']],
   billing_after: null as string | null,
   version: 1,
 };
-export type GecolOrderCfg = typeof GECOL_ORDER_SEED;
+export type GridPowerOrderCfg = typeof GRID_POWER_ORDER_SEED;
 /** The mock store keeps the setting beside the other settings (a store saved before 0.12.11 starts from the seed). */
-export const gecolCfg = (): GecolOrderCfg => ((db().cfg as { gecolOrder?: GecolOrderCfg }).gecolOrder ??= { ...GECOL_ORDER_SEED, chains: GECOL_ORDER_SEED.chains.map((c) => [...c]) });
+export const gridPowerCfg = (): GridPowerOrderCfg => ((db().cfg as { gridPowerOrder?: GridPowerOrderCfg }).gridPowerOrder ??= { ...GRID_POWER_ORDER_SEED, chains: GRID_POWER_ORDER_SEED.chains.map((c) => [...c]) });
 
 export const cancelled = (r: MockRecord | undefined) => /^\s*cancel/i.test(String(r?.data.order_status ?? ''));
 const versions = (all: MockRecord[], entity: string) => all.filter((x) => x.entity_id === entity).sort((a, b) => b.version_no - a.version_no);
@@ -49,16 +49,16 @@ export const dismantleOrders = (all: MockRecord[], site: number | null, part: st
     && currentOf(all, x.entity_id)?.id === x.id);
 };
 
-/** The reviewer warnings of 0063 the mock adds (Q150 HLC, Q151 GECOL, Q114 Dismantle). */
-export function p4cWarnings(r: MockRecord, all: MockRecord[], gecol: GecolOrderCfg): W[] {
+/** The reviewer warnings of 0063 the mock adds (Q150 HLC, Q151 Grid power, Q114 Dismantle). */
+export function p4cWarnings(r: MockRecord, all: MockRecord[], grid_power: GridPowerOrderCfg): W[] {
   const d = r.data as Record<string, string | boolean | undefined>, w: W[] = [];
   if (r.register_key === 'hlc') {
     const v = hlcPrView(r, all);
     if (v.required > 1 && !v.complete) w.push({ path: '/data/hlc_approval_date', code: 'hlc_prs_incomplete' });
     if (v.required > 1 && !v.linked_explicitly) w.push({ path: '/data/pr_no', code: 'hlc_prs_not_linked' });
     if (d.pr_exception === true && !v.complete) w.push({ path: '/data/pr_exception', code: 'pr_exception_used' });
-  } else if (r.register_key === 'gecol' && gecol.enabled) {
-    for (const chain of gecol.chains) {
+  } else if (r.register_key === 'gecol' && grid_power.enabled) {
+    for (const chain of grid_power.chains) {
       let prev: string | undefined, prevCode: string | undefined;
       for (const c of chain) {
         const x = typeof d[c] === 'string' ? (d[c] as string) : undefined;
@@ -67,7 +67,7 @@ export function p4cWarnings(r: MockRecord, all: MockRecord[], gecol: GecolOrderC
         else { prev = x; prevCode = c; }
       }
     }
-    const ev = gecol.billing_after, b = d.billing_conversion_date as string | undefined, e = ev ? (d[ev] as string | undefined) : undefined;
+    const ev = grid_power.billing_after, b = d.billing_conversion_date as string | undefined, e = ev ? (d[ev] as string | undefined) : undefined;
     if (ev && b && e && b < e) w.push({ path: '/data/billing_conversion_date', code: 'billing_before_event', related_path: `/data/${ev}` });
   } else if (r.register_key === 'dismantle') {
     if (!d.execution_mode) w.push({ path: '/data/execution_mode', code: 'execution_mode_missing' });

@@ -36,7 +36,7 @@
     "label_company_document_types": "Company document types",
     "label_company_onboarding_items": "Company onboarding items",
     "label_contractor_performance": "Contractor performance thresholds",
-    "label_gecol_order_warnings": "Order warnings",
+    "label_grid_power_order_warnings": "Order warnings",
     "label_idle_task_alert": "Idle task alert",
     "label_kanban_wip": "Board limits",
     "label_daily_plan": "Daily plan",
@@ -1756,7 +1756,7 @@
     "tab_dashboard": "Dashboard",
     "tab_lists": "Lists",
     "tab_contractor-rules": "Contractor rules",
-    "tab_gecol-order": "GECOL order warnings",
+    "tab_grid_power-order": "Grid power order warnings",
     "tab_mail-kinds": "Mail kinds",
     "tab_historical-waiver": "Historical load",
     "tab_imports": "Imports",
@@ -1811,7 +1811,7 @@
     "section_registers_contractors": "Contractor rules",
     "section_registers_derive": "Derived values (between registers)",
     "section_registers_ready": "Ready notices",
-    "section_registers_gecol": "GECOL order warnings",
+    "section_registers_grid_power": "Grid power order warnings",
     "section_registers_issue-map": "Issue category by task",
     "section_registers_acceptance": "Acceptance tests",
     "section_registers_team-scope": "Team / scope match",
@@ -7555,10 +7555,10 @@
     "remove": "Remove",
     "key": "Rule code"
   },
-  "gecolOrder": {
-    "title": "GECOL order warnings",
-    "note": "Each chain lists GECOL dates in their expected order. A step without a date is skipped; a later step dated before an earlier one warns the reviewer and never blocks. The order and the billing event are to be confirmed by the GECOL team (Q151), so the warnings are off by default.",
-    "enabled": "Warn the reviewer when the GECOL dates are out of order",
+  "gridPowerOrder": {
+    "title": "Grid power order warnings",
+    "note": "Each chain lists Grid power dates in their expected order. A step without a date is skipped; a later step dated before an earlier one warns the reviewer and never blocks. The order and the billing event are to be confirmed by the Grid power team (Q151), so the warnings are off by default.",
+    "enabled": "Warn the reviewer when the Grid power dates are out of order",
     "chain": "Chain {{n}}",
     "add_step": "Add a step…",
     "remove_chain": "Remove this chain",
@@ -10634,12 +10634,12 @@
     "shortcuts_t": "Shortcuts",
     "shortcuts_b": "Press ? to see the list. G then D opens the Dashboard, G then S the Sites, G then W My Work."
   },
-  "gecolHlcCounts": {
-    "title": "GECOL / HLC counts",
-    "note": "Read only. Counts the latest version of each record. Nothing here changes any data; it shows what is in the system before any move of GECOL or HLC data.",
+  "gridPowerOpticalFiberCounts": {
+    "title": "Grid power / Optical fiber counts",
+    "note": "Read only. Counts the latest version of each record. Nothing here changes any data; it shows what is in the system before any move of Grid power or Optical fiber data.",
     "as_of": "As of",
-    "gecol": "GECOL register",
-    "hlc": "HLC register",
+    "grid_power": "Grid power register",
+    "optical_fiber": "Optical fiber register",
     "procurement": "Procurement register",
     "total": "Total",
     "by_state": "By state",
@@ -10652,8 +10652,8 @@
     "count": "Count",
     "no_scope": "(no scope)",
     "sites": "Sites",
-    "sites_gecol": "Sites with the GECOL scope",
-    "sites_hlc": "Sites with the HLC scope",
+    "sites_grid_power": "Sites with the Grid power scope",
+    "sites_optical_fiber": "Sites with the Optical fiber scope",
     "empty": "No records"
   },
   "slaE2e": {

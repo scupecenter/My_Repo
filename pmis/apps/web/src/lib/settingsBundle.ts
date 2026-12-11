@@ -35,7 +35,7 @@ export const BUNDLE_ENTRIES: readonly BundleEntry[] = [
   { key: 'company-document-types', get: '/settings/company-document-types', put: '/settings/company-document-types', route: '/admin/settings/registers/contractors', pick: ['types'] },
   { key: 'company-onboarding-items', get: '/settings/company-onboarding-items', put: '/settings/company-onboarding-items', route: '/admin/settings/registers/contractors', pick: ['items'] },
   { key: 'contractor-performance', get: '/settings/contractor-performance', put: '/settings/contractor-performance', route: '/admin/settings/registers/contractors', pick: ['thresholds'] },
-  { key: 'gecol-order-warnings', get: '/settings/gecol-order-warnings', put: '/settings/gecol-order-warnings', route: '/admin/settings/registers/gecol', pick: ['enabled', 'chains', 'billing_after'] },
+  { key: 'grid-power-order-warnings', get: '/settings/grid-power-order-warnings', put: '/settings/grid-power-order-warnings', route: '/admin/settings/registers/grid_power', pick: ['enabled', 'chains', 'billing_after'] },
   { key: 'idle-task-alert', get: '/settings/idle-task-alert', put: '/settings/idle-task-alert', route: '/admin/settings/workflow/idle', pick: ['enabled', 'working_days'] },
   { key: 'kanban-wip', get: '/settings/kanban-wip', put: '/settings/kanban-wip', route: '/admin/settings/workflow/board', pick: ['limits'] },
   { key: 'daily-plan', get: '/settings/daily-plan', put: '/settings/daily-plan', route: '/admin/settings/screens/daily-plan', pick: ['columns', 'default_region_scope', 'auto_lock_time', 'reminder_hour'] },
