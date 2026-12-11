@@ -159,6 +159,18 @@ export const useSetSecurityLocks = () => {
 };
 /** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */
 export const useSecurityPagesAccess = () => useQuery({ queryKey: ['security-pages-access'], queryFn: () => api.get<SecurityPagesAccess>('/settings/security-pages-access') });
+/** C2-2 (migration 10341): one hit of the deep settings search (`GET /settings/search`). */
+export interface SettingsSearchHit { key: string; group: string; section: string; title_en: string; title_ar: string; desc_en: string; desc_ar: string; changed: boolean; deep_link: string }
+/** C2-2: the deep settings search answer: the total over all matches, the match counts per group, and one page of hits. */
+export interface SettingsSearchResponse { total: number; counts: Record<string, number>; items: SettingsSearchHit[] }
+/** C2-2: the deep settings search, server-side. `changedOnly` keeps the settings with an audit row (`@modified`). */
+export const useSettingsSearch = (q: string, changedOnly: boolean, enabled = true) => useQuery({
+  queryKey: ['settings-search', q, changedOnly],
+  enabled: enabled && q.trim() !== '',
+  staleTime: 30_000,
+  retry: false,
+  queryFn: () => api.get<SettingsSearchResponse>('/settings/search', { query: { q, changed_only: String(changedOnly), limit: 50 } }),
+});
 export const useSecurityRoleAccess = () => useQuery({ queryKey: ['security-role-access'], queryFn: () => api.get<SecurityRoleAccess>('/settings/security-role-access') });
 export const useSetSecurityRoleAccess = () => {
   const qc = useQueryClient();

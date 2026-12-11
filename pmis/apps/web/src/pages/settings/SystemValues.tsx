@@ -7,6 +7,7 @@ import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
+import { CopySettingLinkButton } from "./SettingDeepLink";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
 export const SYSTEM_VALUE_GROUPS = ["timing", "knowledge", "backup"] as const;
@@ -51,7 +52,8 @@ function Group({ group }: { group: string }) {
           const cur = (it.key in draft ? draft[it.key] : it.value) as SystemValueData;
           const invalid = it.key in draft && itemInvalid(it, cur);
           return (
-            <label key={it.key} className="block text-sm">
+            <span key={it.key} data-setting-key={it.key} className="block text-sm">
+              <label className="block text-sm">
               <span className="font-semibold">{t(`systemValues.key_${k}`)}</span>
               {it.kind === "bool" ? (
                 <input type="checkbox" className="mt-1 block" data-testid={`sv-${k}`} checked={cur === true} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.checked })} />
@@ -65,7 +67,9 @@ function Group({ group }: { group: string }) {
               )}
               <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? it.default.join(", ") : String(it.default), min_items: it.min_items, max_items: it.max_items })}</span>
               <FieldErr errs={errs} path={`/values/${it.key}`} />
-            </label>
+              </label>
+              <span className="mt-1 block"><CopySettingLinkButton group="data" section="values" settingKey={it.key} /></span>
+            </span>
           );
         })}
       </div>

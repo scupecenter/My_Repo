@@ -131,6 +131,8 @@ import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { CopySettingLinkButton, SettingNoAccess, useSettingDeepLink } from './SettingDeepLink';
+import { parseSettingHash } from './settingsDeepLink';
 import { SettingsBundle } from './SettingsBundle';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -227,6 +229,7 @@ export function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  useSettingDeepLink();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
@@ -256,10 +259,16 @@ function TabFrame({ tab }: { tab: string }) {
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
   const section = useLocation().pathname.split('/')[4] ?? '';
   if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
+  // C2-1: a deep link to a setting of a section this role may not open shows the
+  // no-access notice and never the setting or its value.
+  const deepKey = parseSettingHash(useLocation().hash);
+  const sectionDef = def?.sections.find((s) => s.key === section);
+  if (deepKey && sectionDef?.adminOnly && me.data && !me.data.is_system_admin) return <SettingNoAccess />;
   return (
-    <div>
+    <div data-settings-section={`${tab}/${section}`}>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+        {section && <span className="ms-auto"><CopySettingLinkButton group={tab} section={section} /></span>}
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}

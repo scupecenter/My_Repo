@@ -135,6 +135,19 @@ export class SettingsScreensService {
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notification_policy(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ deep settings search (C2-2, migration 10341)
+  /**
+   * GET /settings/search: every word of the query must match the folded catalogue
+   * (key, group, section, titles, descriptions, synonyms, both languages). The
+   * caller never sees a hidden setting's name: admin-only sections are hidden
+   * unless the caller is a System Admin, and the security group unless the caller
+   * may view the security settings pages (N-050, the same rule as the UI).
+   */
+  async searchSettings(q: string, changedOnly: boolean, limit: number, offset: number): Promise<unknown> {
+    const [isAdmin, maySecurity] = await Promise.all([this.access.isSystemAdmin(), this.access.mayViewSecuritySettings()]);
+    return this.one(Prisma.sql`SELECT settings_search(${q}::text, ${changedOnly}::boolean, ${isAdmin}::boolean, ${maySecurity}::boolean, ${limit}::int, ${offset}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ unified notifications module (ENG-24, 3030)
   /** GET /settings/notifications-module (view on admin.settings) */
   notificationsModule(): Promise<{ version: number }> {

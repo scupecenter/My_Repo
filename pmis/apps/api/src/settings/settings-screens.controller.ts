@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -107,5 +107,16 @@ export class SettingsScreensController {
     const r = await this.screens.setNotificationsModule(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  /** GET /settings/search (C2-2, migration 10341): the deep settings search, server-side with pagination. */
+  @Get('search')
+  search(
+    @Query('q') q: string | undefined,
+    @Query('changed_only') changedOnly: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Query('offset') offset: string | undefined,
+  ) {
+    return this.screens.searchSettings(q ?? '', changedOnly === 'true', Number(limit ?? 20), Number(offset ?? 0));
   }
 }
