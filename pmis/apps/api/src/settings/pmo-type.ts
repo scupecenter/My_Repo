@@ -6,7 +6,7 @@
  * the type changes GOVERNANCE BEHAVIOR ONLY (who approves, whether compliance is mandatory, whether the
  * office manages directly), never the feature set. The type starts in `controlling`, is switchable at any
  * time, and switching loses no feature or setting. The database mirror of this table is pmo_governance()
- * (migration 9612); the API test proves the two agree on all four types. Nothing here gates a feature or
+ * (migration 9629); the API test proves the two agree on all four types. Nothing here gates a feature or
  * a setting by type: gates_features and gates_settings are false for every type, by definition.
  */
 

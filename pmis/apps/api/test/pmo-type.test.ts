@@ -1,5 +1,5 @@
 /**
- * Migration 9612 / PMO-13 (decision PMO-D01): the PMO type setting. The suite runs in the default test
+ * Migration 9629 / PMO-13 (decision PMO-D01): the PMO type setting. The suite runs in the default test
  * database and touches only its own key (`pmo.type`), which no other suite reads, and leaves it on
  * `controlling` when it finishes.
  *
@@ -23,8 +23,8 @@ import { actor, plainAdmin, type Actor } from './wf-helpers';
 import { PMO_GOVERNANCE, type PmoType } from '../src/settings/pmo-type';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9612_pmo_type_settings', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '9612_pmo_type_settings.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9629_pmo_type_settings', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '9629_pmo_type_settings.sql'), 'utf8');
 const TYPES: PmoType[] = ['supportive', 'controlling', 'directive', 'strategic'];
 
 describe('PMO type setting (PMO-13)', () => {

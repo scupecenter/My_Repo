@@ -1,5 +1,5 @@
--- 9612_pmo_type_settings (PMO-13, decision PMO-D01): the PMO type setting.
--- Mirror: db/sql/9612_pmo_type_settings.sql (kept byte-identical).
+-- 9629_pmo_type_settings (PMO-13, decision PMO-D01): the PMO type setting.
+-- Mirror: db/sql/9629_pmo_type_settings.sql (kept byte-identical).
 --
 -- The PMO type is a setting, not a feature switch: `supportive`, `controlling`, `directive` or `strategic`.
 -- Every feature and every setting stays available in every type; the type changes governance behavior only:

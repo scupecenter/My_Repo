@@ -1,6 +1,6 @@
 # PMO-13: PMO type setting (Supportive / Controlling / Directive / Strategic)
 
-Status: built in this PR (contract 0.15.9612, migration 9612, mirror `db/sql/9612_pmo_type_settings.sql`). Decision PMO-D01 (approved by the owner).
+Status: built in this PR (contract 0.15.9629, migration 9629, mirror `db/sql/9629_pmo_type_settings.sql`). Decision PMO-D01 (approved by the owner).
 
 ## Requirement
 
@@ -30,7 +30,7 @@ Every governance record carries `gates_features: false` and `gates_settings: fal
 
 ## Built
 
-- Database (migration 9612): `pmo_governance(p_type)` — the governance behavior of one type (pure table); `pmo_types_all()` — the four rows in order; `pmo_type_get()` — the effective type with its governance, its source (`global` or `default`) and the four types; `pmo_type_set(p_type, p_reason)` — the guarded write (`admin.settings` edit, reason, audited). All four are SECURITY DEFINER, owned by pmis_definer, PUBLIC revoked, EXECUTE for pmis_app. The `settings` row `pmo.type` is the global layer; its per-setting door owns it, as the scoped doors leave the global layer to its own doors. The 0072 trigger guards only `calendar.official_confirmed` and `mail.notification_kinds`, so `pmo.type` is unaffected.
+- Database (migration 9629): `pmo_governance(p_type)` — the governance behavior of one type (pure table); `pmo_types_all()` — the four rows in order; `pmo_type_get()` — the effective type with its governance, its source (`global` or `default`) and the four types; `pmo_type_set(p_type, p_reason)` — the guarded write (`admin.settings` edit, reason, audited). All four are SECURITY DEFINER, owned by pmis_definer, PUBLIC revoked, EXECUTE for pmis_app. The `settings` row `pmo.type` is the global layer; its per-setting door owns it, as the scoped doors leave the global layer to its own doors. The 0072 trigger guards only `calendar.official_confirmed` and `mail.notification_kinds`, so `pmo.type` is unaffected.
 - API: `GET /settings/pmo-type` (`admin.settings` view; returns the type, its governance, the source, the four types and `can_edit`) and `PUT /settings/pmo-type` (`admin.settings` edit, reason, returns the new type, its governance and the previous type). Canonical TypeScript definition in `apps/api/src/settings/pmo-type.ts` (`PMO_TYPES`, `PMO_TYPE_DEFAULT`, `PMO_GOVERNANCE`, `pmoGovernance`, `isPmoType`); the API test proves the TypeScript table and `pmo_governance()` agree on all four types.
 - Web: Settings > Data > PMO type (`apps/web/src/pages/settings/PmoType.tsx`, route `data/pmo-type`, admin-only section), comparing the four types with their governance and switching with a reason. API hooks in `apps/web/src/api/pmoType.ts`; MSW handlers in `mocks/handlers.settings.ts`.
 - Contract: `GET`/`PUT /settings/pmo-type` in `contracts/openapi.yaml` (operations `getPmoType`/`savePmoType`; schemas `PmoType`, `PmoGovernance`, `PmoTypeSetting`, `PmoTypeSaveInput`, `PmoTypeSaveResult`) and the generated `apps/web/src/api/schema.d.ts`.

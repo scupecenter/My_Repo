@@ -1225,7 +1225,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
-  // PMO-13 (migration 9612; apps/api: settings): PMO type setting routes.
+  // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
   ['get', '/settings/pmo-type'],
   ['put', '/settings/pmo-type'],
 ] as const;

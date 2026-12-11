@@ -1,4 +1,4 @@
--- PMO type setting (migration 9612, PMO-13, decision PMO-D01): the global setting `pmo.type` (supportive, controlling,
+-- PMO type setting (migration 9629, PMO-13, decision PMO-D01): the global setting `pmo.type` (supportive, controlling,
 -- directive or strategic, starting in controlling) and its doors. The type changes governance behavior only — who approves,
 -- whether compliance is mandatory, whether the office manages directly — and never gates a feature or a setting.
 -- pmo_type_get reads the effective type with its governance (the default when the row is missing); pmo_type_set switches it
