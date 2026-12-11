@@ -301,6 +301,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
+| esign_test_runs | KEEP | E-signature test-send runs (migration 9627): provider, sign-in mode, account id, endpoint host and result. Credential-validation history. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
