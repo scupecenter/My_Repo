@@ -1,5 +1,5 @@
 /**
- * The central registry of settings keys (migration 10181, contract 0.15.10181; must-have م-5).
+ * The central registry of settings keys (migration 10181, contract 0.15.10181; must-have م-5; extended by migration 10182, contract 0.15.10182: settings.system, logs.retention, security_alerts).
  *
  * SECTION_KEYS maps each audit key (entity_id of an audit_log row with entity_type 'setting', verified against the
  * door functions in db/sql — see the key list in the PR body) to the Settings section it lives in ('tab/section', or
@@ -62,6 +62,7 @@ export const SECTION_KEYS: Readonly<Record<string, string>> = {
   'registers.ready_notify': 'registers/ready',
   scope_flags: 'sla/scope-flags',
   'security.api_tokens': 'security/tokens',
+  'security_alerts': 'security/alerts',
   'security.download_locks': 'security/locks',
   'security.guest_access': 'security/guests',
   'security.locks': 'security/locks',
@@ -70,6 +71,8 @@ export const SECTION_KEYS: Readonly<Record<string, string>> = {
   'security.signin_block': 'security/signinblock',
   'security.support_access': 'security/support',
   'security.view_log': 'security/viewlog',
+  'logs.retention': 'security/retention',
+  'settings.system': 'data/system',
   'table.display': 'screens/tables',
   'tasks.idle_alert': 'workflow/idle',
   'templates.change_notice': 'data/imports',
@@ -185,9 +188,7 @@ export const EXCLUDED_SECTIONS: Readonly<Record<string, string>> = {
   'alerts/triggers': 'no single audit key verified',
   'alerts/push': 'no single audit key verified',
   'security/staff': 'no single audit key verified',
-  'security/retention': 'audit key not verified against a door function',
   'security/limits': 'no single audit key verified',
-  'security/alerts': 'no single audit key verified',
   'security/newdevice': 'no single audit key verified',
   'security/explain': 'no single audit key verified',
   'security/review': 'no single audit key verified',
