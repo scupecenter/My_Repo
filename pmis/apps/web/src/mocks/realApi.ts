@@ -294,8 +294,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/:id/score/adjustment'],
   ['get', '/reports/team-scope-mismatch'],
   ['get', '/reports/contractors-completeness'],
-  // Contract 0.15.84: the read-only GECOL / HLC counts (apps/api: contractors).
-  ['get', '/reports/gecol-hlc-counts'],
+  // Contract 0.15.84: the read-only Grid power / Optical fiber counts (apps/api: contractors).
+  ['get', '/reports/grid-power-optical-fiber-counts'],
   // Contract 0.15.89: the contractor performance view and its thresholds (apps/api: contractors; migration 0180).
   ['get', '/reports/contractor-performance'],
   ['get', '/settings/contractor-performance'],
@@ -815,8 +815,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
-  ['get', '/settings/gecol-order-warnings'],
-  ['put', '/settings/gecol-order-warnings'],
+  ['get', '/settings/grid-power-order-warnings'],
+  ['put', '/settings/grid-power-order-warnings'],
   ['get', '/settings/derive-rules'],
   ['put', '/settings/derive-rules'],
   ['get', '/settings/ready-notify'],
