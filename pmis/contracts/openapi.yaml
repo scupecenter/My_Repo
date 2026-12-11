@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9614 (2026-12-11): PMO-15, the integration wiring (migration 9614, mirror `db/sql/9614_pmo_integration_wiring.sql`; spec `docs/specs/pmo-15-integration-wiring.md`). Additive. The connector registry `pmo_connectors` (ERP #3781/#3854, Dashboard #3784, Connect #3812/#3813/#3814, mobile #3856, OData/BI #3849 — all pending with `unmerged_dependency` while their source PRs are open and unmerged) with the guarded, audited writer `pmo_connector_update_state`; `GET /pmo-integration/connectors`, `PATCH /pmo-integration/connectors/{key}`, `GET /pmo-integration/wiring`, `POST /pmo-integration/wiring/verify` (one journal row per module and link in `pmo_wiring_checks`, rate-limited 10/min/user) and `GET /pmo-integration/error-states`. A module is verified only when all of its live probes exist (tables and functions of PMO-01..PMO-13); a link only when both ends are verified. Dashboard rule: show data-unavailable, never zero, for anything the error states flag. Merge-time plan: 9612 is claimed by six PRs (#3863, #3868, #3866, #3864, #3867, #3865), 9613 by two (#3873, #3872), 9794 by two (#3869, #3874) — only one per number keeps it; the others renumber at merge time. Reads need the global session guard only; a connector state change needs a settings admin and a reason. Audit `pmo_connector_update`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
@@ -701,6 +702,98 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /pmo-integration/connectors:
+    get:
+      tags: [dashboard]
+      operationId: listPmoConnectors
+      summary: The external connector registry
+      description: |
+        0.15.9614. PMO-15. The registry of the external connectors the PMO depends on (ERP, Dashboard screens, Connect, mobile, OData/BI feed),
+        each with its state, health and error state. Every connector starts pending with `unmerged_dependency` while its source PR is open and
+        unmerged. Needs the global session guard only.
+      x-db-path: pmo_connectors_json
+      responses:
+        '200':
+          description: The connectors, in registry order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PmoConnector'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-integration/connectors/{key}:
+    patch:
+      tags: [dashboard]
+      operationId: updatePmoConnector
+      summary: Change one connector state (audited)
+      description: |
+        0.15.9614. PMO-15. Needs a settings admin for all regions and a reason (403 `action_forbidden` otherwise). The state, health and error
+        code are validated against their allowed sets; an active and healthy connector carries no error. Audit `pmo_connector_update`.
+      x-db-path: pmo_connector_update_state
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoConnectorUpdateInput'}
+      responses:
+        '200':
+          description: The updated connector.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoConnector'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-integration/wiring:
+    get:
+      tags: [dashboard]
+      operationId: getPmoWiring
+      summary: The wiring status of every PMO module and link
+      description: |
+        0.15.9614. PMO-15. Every module of PMO-01..PMO-13 with its live probes, every cross-module link of the intake-to-type chain, the
+        connectors, and the gap count. A module is verified only when all of its probes exist in this database; a link only when both ends are
+        verified. Needs the global session guard only.
+      responses:
+        '200':
+          description: The wiring status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWiringStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-integration/wiring/verify:
+    post:
+      tags: [dashboard]
+      operationId: verifyPmoWiring
+      summary: Run the wiring verification and journal it (audited)
+      description: |
+        0.15.9614. PMO-15. Recomputes the wiring status and writes one journal row per module and link into `pmo_wiring_checks` (24 rows per
+        run). Rate-limited to 10 runs per minute per user. Needs the global session guard only.
+      responses:
+        '200':
+          description: The wiring status that was journaled.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWiringStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /pmo-integration/error-states:
+    get:
+      tags: [dashboard]
+      operationId: getPmoErrorStates
+      summary: The unified error states for the PMO dashboard
+      description: |
+        0.15.9614. PMO-15. One entry per module, link and connector that is not verified, with a code and a message. Dashboard rule: show
+        data-unavailable, never zero, for anything this endpoint flags. Needs the global session guard only.
+      responses:
+        '200':
+          description: The error states.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoErrorStates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -32860,6 +32953,106 @@ components:
               actual: { type: [string, 'null'], format: date }
               days: { type: integer }
               open: { type: boolean }
+    PmoConnectorState:
+      type: string
+      enum: [pending, active, paused, down, not_configured]
+    PmoConnectorHealth:
+      type: string
+      enum: [ok, degraded, down, unknown]
+    PmoConnectorErrorCode:
+      type: string
+      enum: [unmerged_dependency, connector_down, missing_erp_contract, data_unavailable, not_configured]
+    PmoConnector:
+      type: object
+      description: '0.15.9614 (PMO-15): one external connector the PMO depends on, with its state, health and error state.'
+      properties:
+        key: { type: string }
+        kind: { type: string }
+        display_name_en: { type: string }
+        display_name_ar: { type: string }
+        source_pr: { type: integer, nullable: true }
+        source_ref: { type: string, nullable: true }
+        state: { $ref: '#/components/schemas/PmoConnectorState' }
+        health: { $ref: '#/components/schemas/PmoConnectorHealth' }
+        error_code: { $ref: '#/components/schemas/PmoConnectorErrorCode', nullable: true }
+        error_message: { type: string, nullable: true }
+        error_since: { type: string, format: date-time, nullable: true }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+        sort_order: { type: integer }
+        updated_at: { type: string, format: date-time }
+      required: [key, kind, display_name_en, display_name_ar, state, health, sort_order, updated_at]
+    PmoConnectorUpdateInput:
+      type: object
+      description: '0.15.9614 (PMO-15): change one connector state; needs a settings admin and a reason.'
+      properties:
+        state: { $ref: '#/components/schemas/PmoConnectorState' }
+        health: { $ref: '#/components/schemas/PmoConnectorHealth' }
+        error_code: { $ref: '#/components/schemas/PmoConnectorErrorCode', nullable: true }
+        error_message: { type: string, nullable: true }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+      required: [state, health, reason]
+    PmoWiringModule:
+      type: object
+      description: '0.15.9614 (PMO-15): one PMO module with its live probe result.'
+      properties:
+        key: { type: string }
+        title: { type: string }
+        pr: { type: integer }
+        migration: { type: integer, nullable: true }
+        status: { type: string, enum: [verified, pending, missing, error] }
+        detail: { type: string }
+        evidence: { type: string }
+      required: [key, title, pr, status, detail, evidence]
+    PmoWiringLink:
+      type: object
+      description: '0.15.9614 (PMO-15): one cross-module link of the intake-to-type chain.'
+      properties:
+        key: { type: string }
+        from: { type: string }
+        to: { type: string }
+        via: { type: string }
+        status: { type: string, enum: [verified, pending, missing, error] }
+        detail: { type: string }
+        evidence: { type: string }
+      required: [key, from, to, via, status, detail, evidence]
+    PmoWiringStatus:
+      type: object
+      description: '0.15.9614 (PMO-15): the wiring status of every PMO module and link, the connectors, and the gap count.'
+      properties:
+        checked_at: { type: string, format: date-time }
+        modules:
+          type: array
+          items: { $ref: '#/components/schemas/PmoWiringModule' }
+        links:
+          type: array
+          items: { $ref: '#/components/schemas/PmoWiringLink' }
+        connectors:
+          type: array
+          items: { $ref: '#/components/schemas/PmoConnector' }
+        gaps: { type: integer }
+      required: [checked_at, modules, links, connectors, gaps]
+    PmoErrorState:
+      type: object
+      description: '0.15.9614 (PMO-15): one error state for the PMO dashboard (module, link or connector).'
+      properties:
+        scope: { type: string, enum: [module, link, connector] }
+        key: { type: string }
+        title: { type: string }
+        code: { $ref: '#/components/schemas/PmoConnectorErrorCode' }
+        message: { type: string, nullable: true }
+        pr: { type: integer, nullable: true }
+      required: [scope, key, title, code]
+    PmoErrorStates:
+      type: object
+      description: '0.15.9614 (PMO-15): the unified error states. When unavailable is true the dashboard shows data-unavailable, never zero.'
+      properties:
+        unavailable: { type: boolean }
+        dashboard_rule: { type: string }
+        gaps: { type: integer }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/PmoErrorState' }
+      required: [unavailable, dashboard_rule, gaps, errors]
     CommentThreadSettings:
       type: object
       description: '0.15.833. The setting `comments.threads` (migration 0833).'
