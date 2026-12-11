@@ -7471,6 +7471,13 @@
     "hint": "Type a setting name or what it does, then pick a result.",
     "none": "Nothing found."
   },
+  "settingsDeepLink": {
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copySection": "Copy link to this section",
+    "noAccess": "You do not have access to this setting.",
+    "noAccessNote": "Ask a System Admin for access. The setting itself is not shown here."
+  },
   "settingsUse": {
     "title": "Where this is used",
     "hint": "The screens, reports and rules that read this setting.",
