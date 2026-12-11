@@ -1,5 +1,5 @@
--- 9612_benefits_realization: Benefits Realization Management (PMO-11, Phase 4): the whole BRM module, new.
--- Mirror: db/sql/9612_benefits_realization.sql (kept identical to prisma/migrations/9612_benefits_realization/migration.sql).
+-- 9628_benefits_realization: Benefits Realization Management (PMO-11, Phase 4): the whole BRM module, new.
+-- Mirror: db/sql/9628_benefits_realization.sql (kept identical to prisma/migrations/9628_benefits_realization/migration.sql).
 --
 -- Additive only: no existing table, function, grant or permission changes; no grant is seeded (no permission widening); the Matrix rows are
 -- empty in the seed (the convention of 0076 for a new register: the Responsibility Matrix shows the register from its definition and the admin
@@ -214,8 +214,8 @@ CREATE TRIGGER b_benefit_reviews_rules BEFORE INSERT OR UPDATE OF data, state ON
 -- 4. The side-menu catalogue keys (labels, icon, route and rights stay in the web code)
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('benefits_realization', 'registers', 42, '9612'),
-       ('benefit_reviews', 'registers', 43, '9612')
+VALUES ('benefits_realization', 'registers', 42, '9628'),
+       ('benefit_reviews', 'registers', 43, '9628')
 ON CONFLICT (key) DO NOTHING;
 
 -- ---------------------------------------------------------------------------------------------------------------------

@@ -60,7 +60,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', actions: OPERATIONAL },
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
-  // PMO-11 (9612): Benefits Realization Management (BRM).
+  // PMO-11 (9628): Benefits Realization Management (BRM).
   { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },
   { key: 'benefit_reviews', name_en: 'Benefit Realization Reviews', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },

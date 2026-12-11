@@ -23,7 +23,7 @@ import {
 import { actor } from "./wf-helpers";
 
 /**
- * Migration 9612 (PMO-11): Benefits Realization Management. Two registers on the generic framework (contractors/quality pattern of
+ * Migration 9628 (PMO-11): Benefits Realization Management. Two registers on the generic framework (contractors/quality pattern of
  * registers-catalog.test.ts): benefits_realization (owner, baseline, target, plan, status, portfolio code, closure follow-up) and
  * benefit_reviews (post-closure follow-up reviews linked to a benefit). The dependency map is three declared register_links; the PMO
  * type is the pmo.type system value (enum, default Controlling). Region 2, same advisory lock as the catalog suite.

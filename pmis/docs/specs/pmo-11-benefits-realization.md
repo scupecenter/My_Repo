@@ -1,6 +1,6 @@
 # PMO-11: Benefits Realization Management (BRM)
 
-Status: built in migration 9612 (contract 0.15.9612). The whole BRM module, new: no benefit register, no dependency map and no
+Status: built in migration 9628 (contract 0.15.9628). The whole BRM module, new: no benefit register, no dependency map and no
 post-closure follow-up existed on main, and none of the studied platforms has a dedicated BRM module.
 
 ## Agreed requirements
@@ -12,7 +12,7 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
 - The PMO type is a SETTING (Supportive / Controlling / Directive / Strategic). All features and all settings are available in every
   type; the type is never a feature gate and is never hard-coded.
 
-## Design (migration 9612)
+## Design (migration 9628)
 ### 1. The registers (generic framework of 0019 — no new table, no new endpoint)
 - `benefits_realization` — Benefits Realization (تحقيق المنافع), site-scoped, several per site, two approval levels. Sites are the
   projects (the schema has no projects table). Fields:
@@ -71,12 +71,12 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
 - Permission modules `benefits_realization` and `benefit_reviews` (OPERATIONAL actions) in `permissions/catalogue.ts`; the web nav
   entries point at the generic register routes `/registers/benefits_realization` and `/registers/benefit_reviews`. No new endpoint:
   the generic register doors serve both registers, and the generic `GET /settings/system-values/{group}` serves the `pmo` group.
-- Contract 0.15.9612: `SystemValuesInput` values accept a string; `SystemValueItem` gains kind `enum` and the listed `values`.
+- Contract 0.15.9628: `SystemValuesInput` values accept a string; `SystemValueItem` gains kind `enum` and the listed `values`.
 
 ## Rules
 - Additive migration only; nothing deleted; no permission widening; EN/AR; API + web tests (`benefits-realization.test.ts`,
   the `pmo` case in `SystemValues.test.tsx`); openapi history entry; Arabic changelog fragment. CHANGELOG.md and HANDOVER.md untouched.
-- Numbers re-scanned against main + open PRs right before the push (migration 9612, contract 0.15.9612).
+- Numbers re-scanned against main + open PRs right before the push (migration 9628, contract 0.15.9628).
 
 ## Open flags for the owner
 - Portfolio resolution: when the portfolio structure lands, `portfolio_code` resolves against it (a declared link then replaces the

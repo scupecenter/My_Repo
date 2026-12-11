@@ -876,7 +876,7 @@ describe('the seed of the register rows', () => {
       await calc.query(seed);
 
       const rows = await calc.query(`SELECT count(*)::int AS n FROM register_definitions WHERE register_key = ANY($1::text[])`, [[...REGISTER_CODES, 'dismantle']]);
-      expect(rows.rows[0].n).toBe(36); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests; 9612: Benefits Realization, Benefit Reviews
+      expect(rows.rows[0].n).toBe(36); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests; 9628: Benefits Realization, Benefit Reviews
       const back = await calc.query(`SELECT count(*)::int AS n FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id WHERE c.register_key = 'deliverables'`);
       expect(back.rows[0].n).toBeGreaterThanOrEqual(3);
       const kept = await calc.query(`SELECT (SELECT count(*)::int FROM matrix_cell_assignees a JOIN matrix_cells c ON c.id = a.cell_id WHERE c.register_key = 'warehouse' AND c.level = 1) AS emptied,
@@ -890,7 +890,7 @@ describe('the seed of the register rows', () => {
       const n1 = (await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n;
       await calc.query(seed);
       expect((await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n).toBe(n1);
-      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(36); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests; 9612: Benefits Realization, Benefit Reviews
+      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(36); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests; 9628: Benefits Realization, Benefit Reviews
     } finally {
       await calc.end();
     }

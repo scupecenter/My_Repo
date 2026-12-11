@@ -20,7 +20,7 @@ slowest five.
 save may spend in triggers. The test fails when a migration adds a trigger past the cap. To add one, fold its rule into an existing trigger function (the links and the
 state rules are the usual homes), or raise the cap in the same PR and say why. The cap only goes down by itself: when a PR removes triggers, lower the numbers.
 
-9612 raises `register_records.total` from 49 to 51: the two new registers (Benefits Realization, Benefit Reviews) each need their own
+9628 raises `register_records.total` from 49 to 51: the two new registers (Benefits Realization, Benefit Reviews) each need their own
 row trigger (`b_benefits_realization_rules`, `b_benefit_reviews_rules`), one per register like every other register's rule trigger;
 folding them into an existing trigger would mix two registers' rules in one function.
 
