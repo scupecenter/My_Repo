@@ -1915,6 +1915,7 @@
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
+    "section_data_pmo-type": "PMO type",
     "section_registers_meeting-carry": "Carry open actions"
   },
   "scopeMatch": {
@@ -12774,6 +12775,35 @@
     "delete_title": "Delete {{key}}",
     "value_hint": "A JSON value: a number, true or false, text in quotes, a list or an object.",
     "value_invalid": "This is not valid JSON."
+  },
+  "pmoType": {
+    "title": "PMO type",
+    "note": "The way the PMO works: Supportive, Controlling, Directive or Strategic. The type changes governance behavior only \u2014 who approves, whether compliance is mandatory, whether the office manages directly \u2014 and never the feature set: every feature and every setting stays available in every type. Switching the type loses nothing.",
+    "col_type": "Type",
+    "col_approval": "Who approves",
+    "col_compliance": "Compliance mandatory",
+    "col_direct": "Office manages directly",
+    "col_decisions": "Decision rights",
+    "col_current": "Current",
+    "current": "Current",
+    "yes": "Yes",
+    "no": "No",
+    "source": "Source: {{source}}",
+    "type_supportive": "Supportive",
+    "type_controlling": "Controlling",
+    "type_directive": "Directive",
+    "type_strategic": "Strategic",
+    "desc_supportive": "The PMO supports and advises; the project approves and decides.",
+    "desc_controlling": "The PMO approves; compliance with the method is mandatory.",
+    "desc_directive": "The PMO decides and manages the work directly.",
+    "desc_strategic": "The portfolio board approves; the PMO oversees the portfolio.",
+    "approval_project": "The project",
+    "approval_pmo_approval": "The PMO approves",
+    "approval_pmo_decides": "The PMO decides",
+    "approval_portfolio_board": "The portfolio board",
+    "decision_project": "Project",
+    "decision_pmo": "PMO",
+    "decision_portfolio_board": "Portfolio board"
   },
   "noAccess": {
     "line": "No access"

@@ -153,6 +153,17 @@ const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match')
 const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
 const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
 const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
+/** PMO-13 (decision PMO-D01): the PMO type, starting in controlling, with the governance of each type. */
+const PMO_TYPE_VALUES = ['supportive', 'controlling', 'directive', 'strategic'];
+type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
+const PMO_TYPE_GOV: Record<PmoType, { type: PmoType; approval_routing: string; compliance_mandatory: boolean; direct_management: boolean; decision_rights: string; gates_features: boolean; gates_settings: boolean }> = {
+  supportive: { type: 'supportive', approval_routing: 'project', compliance_mandatory: false, direct_management: false, decision_rights: 'project', gates_features: false, gates_settings: false },
+  controlling: { type: 'controlling', approval_routing: 'pmo_approval', compliance_mandatory: true, direct_management: false, decision_rights: 'pmo', gates_features: false, gates_settings: false },
+  directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
+  strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
+};
+let pmoTypeState: { type: PmoType; version: number } = { type: 'controlling', version: 0 };
+const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], source: 'global' as const, types: PMO_TYPE_VALUES.map((v) => PMO_TYPE_GOV[v as PmoType]), can_edit: isAdmin() });
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -2343,6 +2354,22 @@ export const settingsHandlers = [
     const pick = (scope: string, own: string | null) => scRows.find((r) => r.scope === scope && r.owner === own && r.key === key);
     const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
     return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
+  }),
+  // ------------------------------------------------------------------ PMO type (PMO-13, decision PMO-D01)
+  http.get(`${B}/settings/pmo-type`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(pmoTypeView());
+  }),
+  http.put(`${B}/settings/pmo-type`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; type?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const prev = pmoTypeState.type;
+    pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1 };
+    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], previous_type: prev, source: 'global' });
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
