@@ -34,7 +34,7 @@ test('shows the executive totals, trend and portfolio cards once on', async () =
   expect(await screen.findByTestId('pmo-totals-sites')).toHaveTextContent('16');
   expect(await screen.findByTestId('pmo-totals-progress')).toHaveTextContent('51.7%');
   expect(await screen.findByTestId('pmo-totals-spi')).toHaveTextContent('0.878');
-  expect(await screen.findByTestId('pmo-totals-rag')).toHaveTextContent('0 green · 1 amber · 1 red');
+  expect(await screen.findByTestId('pmo-totals-rag')).toHaveTextContent('0 on plan · 1 watch · 1 behind');
   expect(await screen.findByTestId('pmo-trend-2026-11-19')).toHaveTextContent('76.5%');
   expect(await screen.findByTestId('pmo-portfolio-prog-portfolio-progress')).toHaveTextContent('55.2%');
   expect(await screen.findByTestId('pmo-portfolio-unassigned')).toBeInTheDocument();
