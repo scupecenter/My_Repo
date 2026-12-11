@@ -38,6 +38,12 @@ export class ExternalSettingsController {
   pushLink(@Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.pushLink(kind, id, body);
   }
+
+  /** Runs a sync now for one system (System Admin): pushes every link that is due, ignoring the schedule. */
+  @Post(':kind/sync/run')
+  runSync(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.runSyncNow(kind, body);
+  }
 }
 
 /** SCIM 2.0 provisioning (no session; the bearer token is the configured secret). */
