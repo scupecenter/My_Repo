@@ -59,7 +59,7 @@ describe('Contract lifecycle page', () => {
     await screen.findByTestId('cl-open-CL-1');
     screen.getByTestId('cl-open-CL-1').click();
     expect(await screen.findByTestId('cl-detail')).toBeInTheDocument();
-    expect(screen.getByTestId('cl-amend-1')).toHaveTextContent('Extra scope');
+    expect(await screen.findByTestId('cl-amend-1')).toHaveTextContent('Extra scope');
     expect(screen.getByTestId('cl-move-suspended')).toBeInTheDocument();
     expect(screen.getByTestId('cl-start-renewal')).toBeInTheDocument();
     expect(screen.getByTestId('cl-move-closed')).toBeInTheDocument();

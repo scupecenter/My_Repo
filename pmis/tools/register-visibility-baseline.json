@@ -1,4 +1,7 @@
 [
+  "contract-lifecycle/contract-lifecycle.service.ts#list",
+  "contract-lifecycle/contract-lifecycle.service.ts#registerRecordExists",
+  "contract-lifecycle/contract-lifecycle.service.ts#resolveContractor",
   "contractors/contractors.service.ts#gecolHlcCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",

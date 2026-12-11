@@ -122,7 +122,7 @@ export function ContractLifecycle() {
             <section className="card space-y-1 p-4" data-testid="cl-alerts">
               <h2 className="font-bold">{t('cl.alerts_title')}</h2>
               {expiry.data.items.filter((i) => i.level === 'expired' || i.level === 'critical').map((i) => (
-                <button key={i.contract_id} className={`block text-left text-sm hover:underline ${levelTone(i.level)}`} data-testid={`cl-alert-${i.contract_ref}`}
+                <button key={i.contract_id} className={`block text-start text-sm hover:underline ${levelTone(i.level)}`} data-testid={`cl-alert-${i.contract_ref}`}
                   onClick={() => setSelectedId(i.contract_id)}>
                   {i.contract_ref} — {i.title_en} — {t(`cl.level_${i.level}`)} ({i.days_to_expiry ?? '—'} {t('cl.days')})
                 </button>

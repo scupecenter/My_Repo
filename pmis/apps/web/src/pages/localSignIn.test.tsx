@@ -499,6 +499,7 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /contract-lifecycle/summary', 'GET /contract-lifecycle/expiry', 'GET /contract-lifecycle', 'GET /contract-lifecycle/:id', 'POST /contract-lifecycle', 'PUT /contract-lifecycle/:id', 'POST /contract-lifecycle/:id/transition', 'POST /contract-lifecycle/:id/amendments', 'PUT /contract-lifecycle/:id/amendments/:amendmentId', 'POST /contract-lifecycle/:id/amendments/:amendmentId/approve', 'POST /contract-lifecycle/:id/amendments/:amendmentId/reject', 'POST /contract-lifecycle/:id/amendments/:amendmentId/apply', 'POST /contract-lifecycle/:id/renewal/start', 'POST /contract-lifecycle/:id/renewal/complete',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
