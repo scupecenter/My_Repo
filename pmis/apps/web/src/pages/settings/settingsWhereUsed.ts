@@ -44,6 +44,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'documents/pages': { en: 'The switch and the size limit of the wiki pages people read and write.', ar: 'مفتاح تشغيل صفحات الويكي التي يقرؤها الناس ويكتبونها وحدّ حجم نصها.' },
   'documents/numbering': { en: 'The numbers given to documents and records when they are created.', ar: 'الأرقام الممنوحة للمستندات والسجلات عند إنشائها.' },
   'documents/search': { en: 'The text search index of documents, used by the document search.', ar: 'فهرس البحث النصي للمستندات، ويستخدمه بحث المستندات.' },
+  'documents/storage': { en: 'Where document files live: the local disk or the S3-compatible store (MinIO). The driver comes from the server environment; a change is a request the installer applies.', ar: 'مكان ملفات المستندات: القرص المحلي أو المخزن المتوافق مع S3 (MinIO). يأتي المشغّل من بيئة الخادم؛ والتغيير طلب يطبّقه المثبِّت.' },
   'data/start': { en: 'The project start checklist: the standard set-up steps of a new project, read from what exists now, each opening the screen that owns it.', ar: 'قائمة بدء المشروع: خطوات الإعداد القياسية لمشروع جديد، مقروءة من الموجود حالياً، وكل خطوة تفتح الشاشة المالكة لها.' },
   'data/imports': { en: 'The import screens for registers and sites, and the duplicate checks of an import.', ar: 'شاشات الاستيراد للسجلات والمواقع وفحوص التكرار فيه.' },
   'data/mapping': { en: 'How the columns of an uploaded template map to register fields during import.', ar: 'كيفية ربط أعمدة القالب المرفوع بحقول السجل أثناء الاستيراد.' },
