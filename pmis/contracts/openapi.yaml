@@ -23947,6 +23947,43 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# Contract 0.15.10462 (migration 10462, C4-6) — insert under paths.
+  /structural-locks/settings:
+    get:
+      tags: [locks]
+      summary: Structural lock settings (view locks, program locks, cascade) and version for If-Match.
+      responses: { '200': { description: 'Structural lock settings.' } }
+    put:
+      tags: [locks]
+      summary: Save the structural lock settings. System Admin, reason, step-up, If-Match.
+      responses: { '200': { description: 'Saved settings.' }, '412': { description: 'Stale version.' } }
+  /structural-locks/views:
+    get:
+      tags: [locks]
+      summary: Open view structure locks, optionally of one kind.
+      responses: { '200': { description: 'View locks.' } }
+  /structural-locks/views/{kind}/{key}:
+    post:
+      tags: [locks]
+      summary: Lock the structure of one list or view (scope, reason). Step-up.
+      responses: { '200': { description: 'Structure locked.' } }
+    delete:
+      tags: [locks]
+      summary: Unlock the structure of one list or view (reason). Step-up.
+      responses: { '200': { description: 'Structure unlocked.' } }
+  /structural-locks/programs/{kind}/{id}:
+    get:
+      tags: [locks]
+      summary: Freeze state of one program or portfolio (locked, cascade).
+      responses: { '200': { description: 'Freeze state.' } }
+    post:
+      tags: [locks]
+      summary: Freeze a program or portfolio (reason). High-risk action; step-up.
+      responses: { '200': { description: 'Program frozen.' } }
+    delete:
+      tags: [locks]
+      summary: Lift a program or portfolio freeze (reason). Step-up.
+      responses: { '200': { description: 'Freeze lifted.' } }
   /entity-locks:
     get:
       tags: [warehouse]

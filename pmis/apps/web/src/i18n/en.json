@@ -3424,6 +3424,23 @@
     "unlock_column": "Unlock column",
     "none": "No column is locked."
   },
+  "structural_locks": {
+    "view_locked_badge": "Structure locked: {{parts}}",
+    "lock_view": "Lock structure",
+    "unlock_view": "Unlock structure",
+    "lock_view_title": "Lock this list structure",
+    "unlock_view_title": "Unlock this list structure",
+    "view_lock_note": "The columns, order and filters are frozen. Records stay editable.",
+    "freeze_program": "Freeze program",
+    "unfreeze_program": "Lift the freeze",
+    "freeze_program_title": "Freeze this program",
+    "unfreeze_program_title": "Lift the program freeze",
+    "program_frozen_badge": "Frozen",
+    "freeze_note": "Freezing flows down to the projects, gates and baselines under this program while the cascade is on, and blocks creating projects under it. This is a high-risk action.",
+    "unfreeze_note": "The program and everything under it becomes editable again. A reason is required and is kept in the audit.",
+    "countdown": "You can confirm in {{seconds}} seconds.",
+    "countdown_done": "You can confirm now."
+  },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
     "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",

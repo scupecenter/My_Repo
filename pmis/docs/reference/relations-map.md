@@ -374,3 +374,10 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
+
+## Structural locks (C4-6, 0.15.10462)
+
+- `view_locks` → list/view (kind + key, no foreign key: a lock on a removed view is ignored).
+- `entity_locks` gains the target kinds `program` and `portfolio` (a frozen program → its projects → gates → baselines
+  while the cascade is on; `program_child_locked(program_id)` is the call project writers make).
+- `locks_open` gains the `view_structure` leg: the central list shows every open lock.
