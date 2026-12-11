@@ -59,6 +59,26 @@ export const uiNavSchema = z.object({
 }).strict();
 export type UiNav = z.infer<typeof uiNavSchema>;
 
+/**
+ * C2-9: the settings sidebar, the key `settings_sidebar` of ui_prefs (no new migration: users.ui_prefs).
+ * `collapsed` the tab groups the user folded, `read` the sections the user has opened (reading-position
+ * tracking), `last_section` the last visited section (`tab/section`), `home` whether Settings opens there
+ * (optional home, default `default`), `mobile_collapsed` whether the mobile nav starts as a drawer (default true).
+ * Like `sidebar`, this is not an appearance dimension, so a change stays allowed when the admin locks appearance.
+ */
+const SECTION_KEY = /^[a-z0-9_]+\/[a-z0-9_]+$/;
+const GROUP_KEY = /^[a-z0-9_]+(\/[a-z0-9_]+)?$/;
+const sectionKeyList = (max: number) => z.array(z.string().regex(SECTION_KEY)).max(max);
+export const settingsSidebarSchema = z.object({
+  // Groups are tabs (`alerts`), so a collapsed id may be a tab or a tab/section; read ids are always tab/section.
+  collapsed: z.array(z.string().regex(GROUP_KEY)).max(50).optional(),
+  read: sectionKeyList(500).optional(),
+  last_section: z.string().regex(SECTION_KEY).nullable().optional(),
+  home: z.enum(['default', 'last_section']).optional(),
+  mobile_collapsed: z.boolean().optional(),
+}).strict();
+export type SettingsSidebarPrefs = z.infer<typeof settingsSidebarSchema>;
+
 /** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar (never an organization default). */
-export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional() }).strict();
+export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional(), settings_sidebar: settingsSidebarSchema.optional() }).strict();
 export type ProfileUiPrefs = z.infer<typeof profileUiPrefsSchema>;

@@ -1,6 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { markSectionRead, resolveSettingsHome, sanitizeSettingsSidebar, toggleCollapsed, useSaveSettingsSidebar, useSettingsSidebar } from '@/api/settingsSidebar';
+import type { SettingsSidebarPrefs, SettingsSearchMatchCounts } from '@/api/settingsSidebar';
+import { CollapsibleGroupCard, MobileNavDrawer, ReadMark } from './SettingsSidebar';
 import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
@@ -229,19 +233,42 @@ function Layout() {
   const { t } = useTranslation();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
+  const prefs = useSettingsSidebar();
+  const save = useSaveSettingsSidebar();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  // C2-9: the sidebar state follows the user across devices; the mobile nav starts as a drawer (default).
+  const sidebar = sanitizeSettingsSidebar(prefs.data?.settings_sidebar);
+  const mobileCollapsed = sidebar.mobile_collapsed !== false;
+  const homeOn = sidebar.home === 'last_section';
+  const savePrefs = (next: SettingsSidebarPrefs) => {
+    if (!prefs.data || save.isPending) return;
+    save.mutate({ version: prefs.data.version, settings_sidebar: next });
+  };
+  const tabLinks = (<>
+    <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
+    {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+  </>);
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
       <ChangePreviewSwitch />
       <SettingsSearch />
-      <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+      {mobileCollapsed && (
+        <button type="button" className="btn my-3 px-2 py-1 text-xs md:hidden" data-testid="settings-mobile-menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen((v) => !v)}>
+          {t('settingsSidebar.mobile_menu')}
+        </button>
+      )}
+      <nav className={`my-3 flex flex-wrap items-center gap-1 ${mobileCollapsed ? 'hidden md:flex' : ''}`} aria-label={t('nav.admin.settings')}>
+        {tabLinks}
         <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
+        <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-home-toggle" disabled={!prefs.data || save.isPending} aria-pressed={homeOn} onClick={() => savePrefs({ ...sidebar, home: homeOn ? 'default' : 'last_section' })}>
+          {t('settingsSidebar.home_last_section')}
+        </button>
       </nav>
+      <MobileNavDrawer open={mobileOpen && mobileCollapsed} onClose={() => setMobileOpen(false)} title={t('nav.admin.settings')}>{tabLinks}</MobileNavDrawer>
       <Outlet />
     </div>
   );
@@ -255,11 +282,34 @@ function TabFrame({ tab }: { tab: string }) {
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
   const section = useLocation().pathname.split('/')[4] ?? '';
+  // C2-9: reading-position tracking — the section just opened is marked read and remembered as the last section
+  // (best effort: a failed save never blocks the page, and an unchanged value is never sent again).
+  const prefs = useSettingsSidebar();
+  const save = useSaveSettingsSidebar();
+  const savedRef = useRef('');
+  const id = section ? `${tab}/${section}` : '';
+  useEffect(() => {
+    if (!id || !prefs.data || save.isPending) return;
+    const cur = sanitizeSettingsSidebar(prefs.data.settings_sidebar);
+    const next: SettingsSidebarPrefs = { ...cur, read: markSectionRead(cur.read, id), last_section: id };
+    const json = JSON.stringify(next);
+    if (json === JSON.stringify(cur) || json === savedRef.current) return;
+    savedRef.current = json;
+    save.mutate({ version: prefs.data.version, settings_sidebar: next });
+  }, [id, prefs.data, save]);
+  const read = sanitizeSettingsSidebar(prefs.data?.settings_sidebar).read ?? [];
   if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return (
     <div>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+        {sections.map((s) => {
+          const sid = `${tab}/${s.key}`;
+          return (
+            <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>
+              {t(`settings.section_${tab}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}
+            </NavLink>
+          );
+        })}
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
@@ -275,29 +325,73 @@ function LegacyRedirect({ to }: { to: string }) {
 }
 
 /** The first page of Settings (review item 11): every tab with its sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
-function SettingsIndex() {
+function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCounts }) {
   const { t } = useTranslation();
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
+  // C2-9: each group folds; the search match counts (C2-2) ride on the folded groups so folding never hides results.
+  const prefs = useSettingsSidebar();
+  const save = useSaveSettingsSidebar();
+  const sidebar = sanitizeSettingsSidebar(prefs.data?.settings_sidebar);
+  const collapsed = sidebar.collapsed ?? [];
+  const read = sidebar.read ?? [];
   return (
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+        const isCollapsed = collapsed.includes(tab.key);
         return (
-          <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
+          <CollapsibleGroupCard
+            key={tab.key}
+            id={tab.key}
+            testIdPrefix="settings-index"
+            title={t(`settings.tab_${tab.key}`)}
+            description={t(`settings.index_${tab.key}`)}
+            matchCount={matchCounts?.[tab.key]}
+            collapsed={isCollapsed}
+            onToggle={() => {
+              if (!prefs.data || save.isPending) return;
+              save.mutate({ version: prefs.data.version, settings_sidebar: { ...sidebar, collapsed: toggleCollapsed(collapsed, tab.key) } });
+            }}
+          >
             <h2 className="font-bold"><NavLink to={`/admin/settings/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
-            <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
             {sections.length > 0 && (
               <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}</NavLink></li>)}
+                {sections.map((s) => {
+                  const sid = `${tab.key}/${s.key}`;
+                  return (
+                    <li key={s.key}>
+                      <NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">
+                        {t(`settings.section_${tab.key}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}
+                      </NavLink>
+                    </li>
+                  );
+                })}
               </ul>
             )}
-          </div>
+          </CollapsibleGroupCard>
         );
       })}
     </section>
   );
+}
+
+/** The Settings home: the last visited section when the user chose it, else the first tab. A hidden last section falls back to the default home. */
+function SettingsHomeRedirect() {
+  const me = useMe(true);
+  const secVisible = useSecurityVisible();
+  const prefs = useSettingsSidebar();
+  const target = resolveSettingsHome(sanitizeSettingsSidebar(prefs.data?.settings_sidebar), (id) => {
+    const [tab, section] = id.split('/');
+    const def = SETTINGS_TABS.find((x) => x.key === tab);
+    const s = def?.sections.find((x) => x.key === section);
+    if (!def || !s) return false;
+    if (s.adminOnly && !me.data?.is_system_admin) return false;
+    if (tab === 'security' && !secVisible) return false;
+    return true;
+  });
+  return <Navigate to={target ?? 'sla'} replace />;
 }
 
 /** Settings > Access: the People screens (Users, Roles, ...) listed with what each one holds. Each opens only for people who may open it. */
@@ -329,7 +423,7 @@ export function SettingsRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="sla" replace />} />
+        <Route index element={<SettingsHomeRedirect />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
