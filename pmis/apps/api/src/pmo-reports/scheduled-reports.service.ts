@@ -48,7 +48,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
   private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
+  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly jobRuns: JobRunsService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
@@ -123,13 +123,13 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
   }
 
   private async unattendedStep(): Promise<number> {
-    const run = await this.runs.start('pmo_report_schedules');
+    const run = await this.jobRuns.start('pmo_report_schedules');
     try {
       const started = await this.unattendedPass();
-      await this.runs.finish(run, 'ok', started, null);
+      await this.jobRuns.finish(run, 'ok', started, null);
       return started;
     } catch (e) {
-      await this.runs.finish(run, 'failed', null, e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed');
+      await this.jobRuns.finish(run, 'failed', null, e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed');
       throw e;
     }
   }
