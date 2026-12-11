@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sham PMIS</string>
+    <string name="title_activity_main">Sham PMIS</string>
+    <string name="package_name">com.sham.pmis</string>
+    <string name="custom_url_scheme">com.sham.pmis</string>
+</resources>
