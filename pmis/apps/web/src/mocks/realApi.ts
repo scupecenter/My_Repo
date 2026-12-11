@@ -914,6 +914,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/outbound/destinations/:id'],
   ['post', '/settings/integrations/outbound/destinations/:id/archive'],
   ['get', '/settings/integrations/outbound/deliveries'],
+  ['get', '/settings/integrations/github/repos'],
+  ['post', '/settings/integrations/github/repos'],
+  ['delete', '/settings/integrations/github/repos/:id'],
+  ['get', '/integrations/github/links'],
+  ['post', '/integrations/github/webhook'],
   ['get', '/settings/integrations/inbound'],
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],
@@ -935,6 +940,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/external/schedule/links'],
   ['post', '/settings/integrations/external/schedule/import'],
   ['post', '/settings/integrations/external/schedule/export'],
+  // Jira tracker sync (migration 9625): manual run-now and the run history.
+  ['post', '/settings/integrations/external/jira/sync'],
+  ['get', '/settings/integrations/external/jira/sync/runs'],
   // Calendar sync (migration 9621).
   ['post', '/settings/integrations/external/calendar/links'],
   ['get', '/settings/integrations/external/calendar/links'],
