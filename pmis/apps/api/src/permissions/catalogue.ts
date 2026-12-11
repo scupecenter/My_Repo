@@ -31,7 +31,7 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: READ_ONLY },
+  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'edit', 'manage_templates'] }, // C1-15 (10322): reports.edit — apply a layout template; reports.manage_templates — manage shared templates
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
