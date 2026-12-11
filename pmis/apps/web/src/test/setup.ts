@@ -1,9 +1,15 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
+
+// A heavy page needs ~1.5s for its first data on a quiet VM and ~4s under load (vite.config.ts); the 1000ms testing-library
+// default starves its first findBy/waitFor, so the dashboard-settings tests fail with "element not found" while the server
+// tests pass. This is the asyncUtilTimeout 5000 that vite.config.ts says testTimeout 30s "pairs with" (#2950) and that was
+// never wired in anywhere in the repo.
+configure({ asyncUtilTimeout: 5000 });
 
 // Node 24 (undici 7) builds the File objects of a multipart body from the global `File`, and jsdom replaces it, so MSW could not read an
 // upload ("Premature close"). While a body is parsed the global File is Node's own; the browser behaves the same way.

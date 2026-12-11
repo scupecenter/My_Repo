@@ -15,7 +15,7 @@ describe('dashboard tab activities', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const cw = await screen.findByTestId('tab-activities-cw');
+    const cw = await screen.findByTestId('tab-activities-cw', {}, { timeout: 8000 });
     expect(cw).toHaveValue('A2, A4');
     expect(screen.getByTestId('tab-activities-te')).toHaveValue('A5, A6, A7');
     expect(screen.getByTestId('tab-activities-save')).toBeDisabled();

@@ -15,7 +15,7 @@ describe('progress figure colours', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    expect(await screen.findByTestId('progress-rag-green-spi')).toHaveValue('0.95');
+    expect(await screen.findByTestId('progress-rag-green-spi', {}, { timeout: 8000 })).toHaveValue('0.95');
     expect(screen.getByTestId('progress-rag-amber-spi')).toHaveValue('0.85');
     for (const c of ['spi', 'progress_gap', 'velocity']) expect(screen.getByTestId(`progress-rag-on-${c}`)).not.toBeChecked();
     expect(screen.getByTestId('progress-rag-save')).toBeDisabled();
@@ -32,7 +32,7 @@ describe('progress figure colours', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const g = await screen.findByTestId('progress-rag-green-velocity');
+    const g = await screen.findByTestId('progress-rag-green-velocity', {}, { timeout: 8000 });
     await u.clear(g);
     await u.type(g, '0.5');
     expect(await screen.findByTestId('progress-rag-error-velocity')).toBeInTheDocument();

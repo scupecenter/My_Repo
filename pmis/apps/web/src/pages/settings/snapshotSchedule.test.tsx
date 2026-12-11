@@ -15,7 +15,7 @@ describe('weekly snapshot day', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const sel = await screen.findByTestId('snapshot-schedule-weekday');
+    const sel = await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 });
     expect(sel).toHaveValue('4');
     expect(sel.querySelectorAll('option')).toHaveLength(7);
     expect(screen.getByTestId('snapshot-schedule-save')).toBeDisabled();
