@@ -5,12 +5,14 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ExportSchedulesService } from './export-schedules.service';
+import { DrillDownService } from './drill-down.service';
+import { ReportLayoutService } from './report-layout.service';
 import { MasterExportService } from './master-export.service';
 
 /** Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
 @Controller('exports')
 export class ExportsController {
-  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService) {}
+  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly drill: DrillDownService, private readonly layouts: ReportLayoutService) {}
 
   @Get('parts')
   parts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -43,6 +45,28 @@ export class ExportsController {
   @Put('schedules')
   saveSchedule(@Body() body: unknown) {
     return this.schedules.save(body);
+  }
+
+  /** R1-4: drill down from a report row to its record (m-27, P1-8) — the caller's grants are re-checked on open. */
+  @Get('drill/:kind/:id')
+  drill(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
+    return this.drill.drill(auth, kind, id);
+  }
+
+  /** R1-4: the caller's saved layout for a report (m-33..m-36). The key travels URL-encoded. */
+  @Get('layouts/:report_key')
+  layout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string) {
+    return this.layouts.get(auth, reportKey);
+  }
+
+  @Put('layouts/:report_key')
+  saveLayout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string, @Body() body: unknown) {
+    return this.layouts.save(auth, reportKey, body);
+  }
+
+  @Delete('layouts/:report_key')
+  deleteLayout(@Auth() auth: AuthContext, @Param('report_key') reportKey: string) {
+    return this.layouts.remove(auth, reportKey);
   }
 
   /** The system switch for unattended scheduled exports (0659): read by every signed-in user, changed by a System Admin (reason, If-Match). */
