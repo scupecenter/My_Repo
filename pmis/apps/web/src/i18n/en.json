@@ -12778,6 +12778,9 @@
   "noAccess": {
     "line": "No access"
   },
+  "extint": {
+    "test": "Test connection"
+  },
   "mailbox": {
     "title": "Mail",
     "off": "The Mail section is off for this company. A System Admin turns it on in Settings → Mail.",
