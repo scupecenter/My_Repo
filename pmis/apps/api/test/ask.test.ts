@@ -159,7 +159,7 @@ describe('the answer writer (the engine callback door)', () => {
     expect(ok.rows[0].id).toBeTruthy();
     const msgs = (await q.vApi.call('get', `/connect/ask/threads/${tid}/messages`)).body as { role: string; body: string; citations: { href: string; label: string }[] }[];
     expect(msgs.map((m) => m.role)).toEqual(['question', 'answer']);
-    expect(msgs[1].citations[0].href).toBe('/registers/incidents?state=open');
+    expect(msgs[1]!.citations[0]!.href).toBe('/registers/incidents?state=open');
     const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1`, [tid]);
     expect(audit.rows[0]?.actor_id).toBeNull();
     expect(audit.rows[0]?.after?.citations?.[0]?.label).toBe('Incidents register');

@@ -28,11 +28,12 @@ export function ConnectExternalSettings() {
     email_bridge: cur.email_bridge, digest_frequency: cur.digest_frequency, max_guests_per_channel: cur.max_guests_per_channel,
   };
   const v = draft ?? base;
+  const roles = v.allowed_inviter_roles ?? [];
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
   const patch = (p: Partial<ConnectExternalChannels>) => setDraft({ ...v, ...p });
   const toggleRole = (r: 'channel_admin' | 'system_admin') =>
-    patch({ allowed_inviter_roles: v.allowed_inviter_roles.includes(r) ? v.allowed_inviter_roles.filter((x) => x !== r) : [...v.allowed_inviter_roles, r] });
+    patch({ allowed_inviter_roles: roles.includes(r) ? roles.filter((x) => x !== r) : [...roles, r] });
   return (
     <section className="card space-y-4 p-4" data-testid="page-connect-external-settings">
       <div>
@@ -47,8 +48,8 @@ export function ConnectExternalSettings() {
         <legend className="px-1 text-xs font-semibold text-mute">{t('ext_set.options')}</legend>
         <div>
           <span className="text-sm">{t('ext_set.inviters')}</span>
-          <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ext-set-inviter-channel-admin" checked={v.allowed_inviter_roles.includes('channel_admin')} onChange={() => toggleRole('channel_admin')} />{t('ext_set.inviter_channel_admin')}</label>
-          <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ext-set-inviter-system-admin" checked={v.allowed_inviter_roles.includes('system_admin')} onChange={() => toggleRole('system_admin')} />{t('ext_set.inviter_system_admin')}</label>
+          <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ext-set-inviter-channel-admin" checked={roles.includes('channel_admin')} onChange={() => toggleRole('channel_admin')} />{t('ext_set.inviter_channel_admin')}</label>
+          <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ext-set-inviter-system-admin" checked={roles.includes('system_admin')} onChange={() => toggleRole('system_admin')} />{t('ext_set.inviter_system_admin')}</label>
         </div>
         <label className="flex items-center gap-2 text-sm">{t('ext_set.session_days')}
           <input type="number" min={1} max={365} className="input w-28" data-testid="ext-set-session-days" value={v.guest_session_days ?? 30}

@@ -1190,7 +1190,7 @@ function SearchBox({ fixedThread }: { fixedThread?: string }) {
                 <span className="truncate text-xs text-mute" dir="auto">{h.thread_subject}</span>
                 <span className="ms-auto text-xs text-mute">{fmtDateTime(h.created_at, i18n.language)}</span>
               </span>
-              <span className="block truncate text-sm" dir="auto"><SearchSnippet body={h.body} ranges={h.ranges} /></span>
+              <span className="block truncate text-sm" dir="auto"><SearchSnippet body={h.body} ranges={h.ranges.filter((r): r is [number, number] => r.length === 2)} /></span>
               {h.fuzzy && <span className="chip bg-waitBg text-waitInk" data-testid={`msg-hit-fuzzy-${h.message_id}`}>{t('messages.search_fuzzy')}</span>}
             </button>
           ))}
