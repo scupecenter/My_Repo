@@ -225,7 +225,5 @@ BEGIN
   ALTER FUNCTION link_trigger_on_record_change() OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change() FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change() TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid) TO pmis_app;
-  END IF;
+  GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid) TO pmis_app;
 END $$;
