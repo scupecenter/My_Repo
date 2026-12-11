@@ -9,6 +9,16 @@ export type ScopedSettingsList = S["ScopedSettingsList"];
 export type ScopedSettingItem = S["ScopedSettingItem"];
 export type SettingScope = ScopedSettingsList["scope"];
 export type ScopedOwner = { project?: string; user?: string; device?: string };
+export type ResolvedSetting = S["ResolvedSetting"];
+
+/** GET /settings/resolved (P-18, 0.15.9152): the effective value of one key for the caller, with the scope it won at. A missing key answers 404; the caller reads it as "no override" (the default). */
+export const useResolvedSetting = (key: string, owner: ScopedOwner = {}, enabled = true) =>
+  useQuery({
+    queryKey: ["resolvedSetting", key, owner.project ?? "", owner.device ?? ""],
+    enabled: enabled && key.trim().length > 0,
+    retry: false,
+    queryFn: () => api.get<ResolvedSetting>("/settings/resolved", { query: { key, project: owner.project, device: owner.device } }),
+  });
 
 export const useScopedSettings = (scope: SettingScope, owner: ScopedOwner, enabled: boolean) =>
   useQuery({
