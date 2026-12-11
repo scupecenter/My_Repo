@@ -10356,6 +10356,20 @@
     "last": "Last alert sent: {{at}}",
     "never": "No alert sent yet."
   },
+    "vapidgen": {
+      "title": "Generate VAPID keys",
+      "note": "No keys yet? Generate a pair here, in this browser. The keys never leave this page and are never sent to or stored by the server — copy them into the server environment file.",
+      "replace_note": "Generating a new pair replaces the keys: browsers subscribed under the old keys stop receiving pushes until they subscribe again.",
+      "generate": "Generate keys",
+      "regenerate": "Generate a new pair",
+      "generating": "Generating…",
+      "generated_ok": "A new key pair was generated in this browser.",
+      "activation": "Place these values in the server environment file, with VAPID_SUBJECT (a mailto: address or an https:// URL), and restart the server; web push then works at once, with no more building.",
+      "public_key": "VAPID public key (generated)",
+      "private_key": "VAPID private key (generated)",
+      "private_key_hint": "Shown once: copy it into the server environment file now. It is never shown again and never leaves this page.",
+      "err_generate": "The keys could not be generated in this browser."
+    },
   "marks": {
     "title": "Signed and stamped copies",
     "note": "Mark the document types that need a signed copy and a stamped copy. The upload then asks if the file is that copy and the slot shows it is awaited. Nothing is blocked.",
