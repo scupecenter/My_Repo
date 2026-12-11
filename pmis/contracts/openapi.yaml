@@ -70,6 +70,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.10030 (2026-12-12): M5-2, milestone weight, display only (spec migration 1962 renumbered to 10030, wave-0 block 10030-10039; migration 10030, mirror `db/sql/10030_milestone_weight.sql`). Additive. `stage_definitions` gains `counts_in_weight`, `weight_value` (0-100) and `weight_group`; new `PUT /workflow/versions/{version}/milestones/{milestone}/weight` (`admin_wf_milestone_weight`, draft only, weights.edit, step-up, If-Match, audited as `workflow_milestone_weight`) and `GET /workflow/versions/{version}/milestone-weights` (`wf_milestone_weight_items`). The version JSON lists each milestone's weight next to the sum of the weights of its counting tasks. Display only: the weight never enters progress math; PMO progress and EVM keep using task weights until the computational version lands (deferred to a later stage, see `docs/spec/milestone-weight-display-only.md`). The publish gate reads task weights alone. The draft cloner copies the weight columns.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -7827,6 +7828,18 @@ paths:
       responses:
         '200': { description: 'The items, sorted by task code' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /workflow/versions/{version}/milestone-weights:
+    get:
+      operationId: getMilestoneWeights
+      tags: [workflow]
+      summary: Weight of every milestone of a workflow version (display only)
+      description: 'Migration 10030 (M5-2). Per milestone: counts_in_weight, weight_value, weight_group and the sum of the weights of its counting tasks (task_weight_sum) with their count. Display only: no progress math reads it. Drafts included.'
+      x-db-path: wf_milestone_weight_items
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: 'The items, sorted by milestone sequence' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /workflow/versions/{version}/weight-totals:
     get:
       operationId: getWorkflowWeightTotals
@@ -7928,6 +7941,39 @@ paths:
                 reason: { type: string, minLength: 3 }
       responses:
         '200': { description: 'The version and the weight totals' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/milestones/{milestone}/weight:
+    put:
+      operationId: putMilestoneWeight
+      tags: [workflow]
+      summary: Counts in weight, weight value and weight group of a milestone (draft, display only)
+      description: Migration 10030 (admin_wf_milestone_weight). Needs weights.edit, a step-up and If-Match. A draft only. Display only: the weight never enters progress math and the publish gate reads task weights alone.
+      x-db-path: admin_wf_milestone_weight (app_actor_is_admin('weights', 'edit'))
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: milestone, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [counts_in_weight, reason]
+              properties:
+                counts_in_weight: { type: boolean }
+                weight_value: { type: number, minimum: 0, maximum: 100 }
+                weight_group: { type: [string, "null"], maxLength: 20, pattern: '^[A-Z0-9_-]{1,20}$' }
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200': { description: 'The version and the milestone weight items' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -33307,6 +33353,11 @@ components:
         name_ar: { type: [string, 'null'] }
         formula_kind: { type: string, enum: [master, generic] }
         counts_in_project_status: { type: boolean }
+        counts_in_weight: { type: boolean }
+        weight_value: { type: number, minimum: 0, maximum: 100 }
+        weight_group: { type: [string, 'null'] }
+        task_weight_sum: { type: number }
+        task_weight_tasks: { type: integer }
         is_active: { type: boolean }
         master_export_column: { type: [string, 'null'] }
         custom: { $ref: '#/components/schemas/CustomValues' }

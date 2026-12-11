@@ -10,6 +10,7 @@ import { TaskPicker } from '../wf/Dialogs';
 import { DuplicateDialog, PredecessorDialog } from '../wf/Forms';
 import { findCycle, parallelGroups, successorsOf, type P } from '../wf/model';
 import { SlaWeightSection } from '../wf/SlaWeightSection';
+import { MilestoneWeightSection } from '../wf/MilestoneWeightSection';
 import { Chev, Code, ltr, Name, useArrow } from '../wf/rtl';
 import { useErr } from '../wf/useErr';
 import { masterCol, nextMilestone } from './studioModel';
@@ -263,6 +264,11 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-ms-cps" disabled={dis} checked={cps} onChange={(e) => setCps(e.target.checked)} />{t('studio.counts_in_status')}</label>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</button></div>
+      </StudioCard>
+      <StudioCard title={t('wfe.ms_weight.title')} testid="studio-card-ms-weight">
+        <MilestoneWeightSection version={c.v.version} etag={c.etag} code={code} canEdit={c.can.edit} why={c.can.why}
+          weight={{ counts: m.counts_in_weight ?? false, value: Number(m.weight_value ?? 0), group: m.weight_group ?? null }}
+          taskWeightSum={Number(m.task_weight_sum ?? 0)} taskWeightTasks={Number(m.task_weight_tasks ?? 0)} />
       </StudioCard>
       <StudioCard title={t('studio.ms_tasks')} testid="studio-card-ms-tasks">
         <ol className="space-y-1" data-testid="studio-ms-tasks">

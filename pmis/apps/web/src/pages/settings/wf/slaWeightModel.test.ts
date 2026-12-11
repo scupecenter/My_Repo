@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupWarnings, projectedTotal } from './slaWeightModel';
+import { groupWarnings, milestoneWeightWarning, projectedTotal } from './slaWeightModel';
 
 const totals = [
   { group: 'CW', total: 60, tasks: 3, ok: false },
@@ -31,5 +31,15 @@ describe('groupWarnings', () => {
   });
   it('is silent when every group totals 100', () => {
     expect(groupWarnings(totals, { counts: true, value: 60, group: 'CW' }, { counts: true, value: 60, group: 'CW' }).filter((x) => x.group === 'TE')).toEqual([]);
+  });
+});
+
+describe('milestoneWeightWarning', () => {
+  it('is silent when the milestone does not count or matches the sum of its tasks', () => {
+    expect(milestoneWeightWarning(off, 40)).toBeNull();
+    expect(milestoneWeightWarning({ counts: true, value: 40, group: 'CW' }, 40)).toBeNull();
+  });
+  it('warns with both numbers when the explicit weight differs from the task sum', () => {
+    expect(milestoneWeightWarning({ counts: true, value: 20, group: 'CW' }, 40)).toEqual({ value: 20, sum: 40 });
   });
 });
