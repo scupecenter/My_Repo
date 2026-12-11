@@ -23,7 +23,7 @@ const CFG = {
   access: 'read', provider: 'local',
   providers: { local: { ...PROV }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } },
   external_allowed: false, fallback: true,
-  features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false },
+  features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false },
   per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365,
 };
 const OFF = { ...CFG, access: 'off' };
@@ -115,36 +115,57 @@ describe('GET and PUT /settings/ai', () => {
 
 describe('the call doors', () => {
   it('a call needs the mode, the feature switch, the ai view right and the provider lock; the daily cap holds; text stays out while keep_text is off', async () => {
+    // One direct call as a user runs in its own transaction: beginAs signs the context for that transaction only,
+    // and a refused call aborts its transaction, so the calls cannot share one. The transaction commits, so the
+    // audit row of the successful call is there for the calls page below.
+    const asUser = async (userId: string, sql: string, params: unknown[] = []) => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, userId);
+        const r = await db.query(sql, params);
+        await db.query('COMMIT');
+        return r;
+      } catch (e) {
+        await db.query('ROLLBACK').catch(() => undefined);
+        throw e;
+      }
+    };
+    const begin = (userId: string, feature: string, provider: string) =>
+      asUser(userId, `SELECT ai_call_begin($1::text, $2::text, 'm', 10, 'hello')`, [feature, provider]);
     await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)));
-    await beginAs(db, aiUser.user.id);
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`)).rejects.toThrow(/switched off/);
+    await expect(begin(aiUser.user.id, 'draft_text', 'local')).rejects.toThrow(/switched off/);
     await put(admin, { ...CFG, per_user_daily: 1, reason: REASON }, etag(await read(admin)));
-    await beginAs(db, viewer.user.id);
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`)).rejects.toThrow(/No right/);
-    await beginAs(db, aiUser.user.id);
-    await expect(db.query(`SELECT ai_call_begin('summarize', 'local', 'm', 10, 'hello')`)).rejects.toThrow(/feature is switched off/);
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'external', 'm', 10, 'hello')`)).rejects.toThrow(/external provider is locked/i);
-    const first = await db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'secret prompt') AS id`);
+    await expect(begin(viewer.user.id, 'draft_text', 'local')).rejects.toThrow(/No right/);
+    await expect(begin(aiUser.user.id, 'summarize', 'local')).rejects.toThrow(/feature is switched off/);
+    await expect(begin(aiUser.user.id, 'draft_text', 'external')).rejects.toThrow(/external provider is locked/i);
+    const first = await asUser(aiUser.user.id, `SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'secret prompt') AS id`);
     const id = first.rows[0]!.id as string;
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'again')`)).rejects.toThrow(); // per_user_daily 1
-    await db.query(`SELECT ai_call_finish($1::uuid, 'local', 'm', 'ok', 42, NULL, 'the answer')`, [id]);
+    await expect(begin(aiUser.user.id, 'draft_text', 'local')).rejects.toThrow(); // per_user_daily 1
+    await asUser(aiUser.user.id, `SELECT ai_call_finish($1::uuid, 'local', 'm', 'ok', 42, NULL, 'the answer')`, [id]);
     const row = await q<{ status: string; provider: string; prompt_text: string | null; response_text: string | null; response_bytes: number }>(db, `SELECT status, provider, prompt_text, response_text, response_bytes FROM ai_calls WHERE id = $1`, [id]);
     expect(row[0]).toMatchObject({ status: 'ok', provider: 'local', prompt_text: null, response_text: null, response_bytes: 42 });
-    await beginAs(db, admin.user.id);
     const calls = await admin.api.call('get', '/settings/ai/calls');
     expect(calls.status).toBe(200);
     expect(calls.body.items).toMatchObject([{ id, feature: 'draft_text', provider: 'local', status: 'ok' }]);
     expect((await viewer.api.call('get', '/settings/ai/calls')).status).toBe(403);
+    // The row served its purpose; the retention test below counts this user's rows, so it goes now.
+    await db.query(`DELETE FROM ai_calls WHERE id = $1`, [id]);
   });
 });
 
 describe('the retention sweep (1662)', () => {
   it('ai_retention_tick deletes only the audit rows older than retention_days', async () => {
     await put(admin, { ...CFG, retention_days: 30, reason: REASON }, etag(await read(admin)));
+    // The rows go in as the user; the sweep runs as the named signed job (1662 door rule), each in its own transaction.
+    await db.query('BEGIN');
     await beginAs(db, aiUser.user.id);
     await db.query(`INSERT INTO ai_calls (user_id, feature, provider, model, status, created_at)
                     VALUES ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '40 days'), ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '2 days')`, [aiUser.user.id]);
+    await db.query('COMMIT');
+    await db.query('BEGIN');
+    await beginAs(db, null, { jobName: 'ai_retention' });
     const n = await db.query(`SELECT ai_retention_tick() AS n`);
+    await db.query('COMMIT');
     expect(Number(n.rows[0]!.n)).toBe(1);
     const left = await q<{ created_at: string }>(db, `SELECT created_at FROM ai_calls WHERE user_id = $1 AND status = 'ok' AND model = 'm'`, [aiUser.user.id]);
     expect(left.length).toBe(1);

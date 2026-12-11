@@ -8,6 +8,7 @@ import { gated, JOB_REGISTRY_CODES, jobEnabled } from '../src/jobs/job-gate';
 /** Report2 A1/A2 (migration 8040): process role defaults, the complete registry list and the shared gate. Pure checks, no database. */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '8040_worker_registry_complete', 'migration.sql'), 'utf8');
+const migration1662 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '1662_ai_retention', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '8040_worker_registry_complete.sql'), 'utf8');
 const seed1097 = readFileSync(join(root, 'db', 'sql', '1097_notify_pipeline.sql'), 'utf8');
 
@@ -60,7 +61,7 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
     expect(mirror).toBe(migration);
   });
   it('1097 seeds plus 8040 seeds are exactly the canonical code list, default ON', () => {
-    const all = [...seeded(seed1097), ...seeded(migration)];
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(migration1662)];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
     expect(migration).toContain("'minutes'");

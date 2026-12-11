@@ -629,25 +629,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.5069 (migration 1843; apps/api: common/masked-fields): the masking list the AI context and the BI feed share.
   ['get', '/settings/masked-fields'],
   ['put', '/settings/masked-fields'],
-  // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed settings, dictionary, datasets and OData.
-  ['get', '/settings/bi-feed'],
-  ['put', '/settings/bi-feed'],
-  ['get', '/bi/dictionary'],
-  ['get', '/bi/datasets'],
-  ['get', '/bi/datasets/:key'],
-  ['get', '/bi/odata'],
-  ['get', '/bi/odata/:set'],
-  ['get', '/bi/odata/:set/$count'],
-  // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
-  ['get', '/settings/ai'],
-  ['put', '/settings/ai'],
-  ['put', '/settings/ai/key'],
-  ['get', '/settings/ai/calls'],
-  ['post', '/ai/draft-text'],
-  ['post', '/ai/search'],
-  ['post', '/ai/data-quality'],
-  ['post', '/ai/doc-reading'],
-  ['post', '/ai/summarize'],
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
@@ -1249,11 +1230,32 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/companies/:id/onboarding/:item'],
   // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
   ['get', '/bi/datasets'],
+  ['get', '/bi/datasets/:key'],
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
-  // BI OData feed (apps/api: bi/odata): the service document, an entity set and its count.
+  // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed dictionary and OData.
+  ['get', '/bi/dictionary'],
   ['get', '/bi/odata'],
+  ['get', '/bi/odata/:set'],
+  ['get', '/bi/odata/:set/$count'],
+  // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
+  ['get', '/settings/ai'],
+  ['put', '/settings/ai'],
+  ['put', '/settings/ai/key'],
+  ['get', '/settings/ai/calls'],
+  ['post', '/ai/draft-text'],
+  ['post', '/ai/search'],
+  ['post', '/ai/data-quality'],
+  ['post', '/ai/doc-reading'],
+  ['post', '/ai/summarize'],
+  // Contract 0.15.9588 (migration 9588; apps/api: ai): the reader (one record, the list, open, aggregate) and ask.
+  ['get', '/ai/records/:kind/:id'],
+  ['post', '/ai/records/list'],
+  ['post', '/ai/records/open'],
+  ['post', '/ai/records/aggregate'],
+  ['post', '/ai/ask'],
+  // BI OData feed (apps/api: bi/odata): the service document, an entity set and its count.
   ['get', '/bi/odata/:x'],
   ['get', '/bi/odata/:x/$count'],
 ] as const;

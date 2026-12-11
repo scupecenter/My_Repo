@@ -64,10 +64,12 @@ interface GateRow {
 export class AiReaderService {
   constructor(private readonly db: DbService) {}
 
-  /** The door: a signed-in caller with the `ai` view right and a mode that is not off. */
+  /** The door: a signed-in caller with the `ai` view right and a mode that is not off. The right is the caller's own
+   * permission, not a global-config right: a region-scoped user with the ai right reads their own regions (app_can
+   * needs all regions, so it would refuse every region-scoped caller). */
   private async gate(): Promise<void> {
     const rows = await this.db.tx.$queryRaw<GateRow[]>(
-      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.app_can('ai', 'view') AS can`,
+      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.app_has_permission(public.app_actor(), 'ai', 'view') AS can`,
     );
     const g = rows[0];
     if (!g || g.access === "off") throw problems.forbidden("action_forbidden", "AI access is off.");
@@ -219,7 +221,7 @@ export class AiReaderService {
              r.source, r.updated_at, r.data
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
-      LEFT JOIN "Region" rg ON rg.id = r.region_id
+      LEFT JOIN regions rg ON rg.id = r.region_id
       WHERE r.id = ${id}::uuid`);
     const r = rows[0];
     if (!r) return null;
@@ -248,7 +250,7 @@ export class AiReaderService {
       FROM task_instances t
       JOIN task_definitions d ON d.id = t.task_def_id
       JOIN sites s ON s.id = t.site_id
-      LEFT JOIN "Region" rg ON rg.id = t.region_id
+      LEFT JOIN regions rg ON rg.id = t.region_id
       LEFT JOIN external_parties ep ON ep.id = t.external_party_id
       WHERE t.id = ${id}::uuid`);
     const r = rows[0];

@@ -1,4 +1,7 @@
 [
+  "ai/ai-reader.service.ts#countRegisterRecords",
+  "ai/ai-reader.service.ts#listRegisterRecords",
+  "ai/ai-reader.service.ts#readRegisterRecord",
   "contractors/contractors.service.ts#gecolHlcCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",

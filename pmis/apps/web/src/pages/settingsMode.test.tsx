@@ -12,7 +12,7 @@ describe('Settings Basic / Advanced mode', () => {
   beforeEach(async () => { await signIn('pm'); });
 
   it('marks the rarely used tabs as advanced and leaves the daily ones', () => {
-    expect(SETTINGS_TABS.filter((t) => t.advanced).map((t) => t.key)).toEqual(['data', 'security', 'identity']);
+    expect(SETTINGS_TABS.filter((t) => t.advanced).map((t) => t.key)).toEqual(['data', 'security', 'ai', 'identity']);
     expect(SETTINGS_TABS.find((t) => t.key === 'sla')?.advanced).toBeUndefined();
   });
 

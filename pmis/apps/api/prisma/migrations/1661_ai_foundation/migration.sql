@@ -205,7 +205,7 @@ BEGIN
      OR NOT coalesce((c -> 'features' ->> p_feature)::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This AI feature is switched off.'));
   END IF;
-  IF NOT public.app_can('ai', 'view') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'No right to use AI features.')); END IF;
+  IF NOT public.app_has_permission(a, 'ai', 'view') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'No right to use AI features.')); END IF;
   IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN
     PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
   END IF;
@@ -299,3 +299,8 @@ VALUES ('ai_foundation_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_provider', 'ai_calls'),
                            'doors', jsonb_build_array('ai_state', 'admin_set_ai_config', 'admin_set_ai_key', 'ai_key_enc', 'ai_call_begin', 'ai_call_finish', 'ai_calls_of_day')),
         'AI integration foundation (migration 1661). Off by default.');
+
+-- The side-menu catalogue gains the ai screen (default heading work, after the messages), so a saved layout that holds it is valid. Idempotent.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('ai', 'work', 97, '1661')
+ON CONFLICT (key) DO NOTHING;
