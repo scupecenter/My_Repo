@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { beginAs, makeAdmin, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
@@ -17,7 +17,6 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 let app: NestExpressApplication;
 let db: PgClient;
 let adminId: string;
-let userId: string;
 let admin: Actor;
 let plain: Actor;
 
@@ -25,7 +24,6 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   adminId = (await makeAdmin(db)).id;
-  userId = (await makeUser(db)).id;
   admin = await plainAdmin(app, db);
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
 });
