@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9620). Every field the activation
+ * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
  * needs is present — host, port, TLS mode, username, password (write-only), from address, certificate check — and the
  * channel is OFF by default. The values live in the server environment file (SMTP_HOST, SMTP_PORT, SMTP_TLS,
  * SMTP_USER, SMTP_PASS, SMTP_FROM); the app never stores keys, the same rule as web push. Nothing is activated here:
