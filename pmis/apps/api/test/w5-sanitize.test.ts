@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formData, renderForm } from '../src/library/render';
+import { RENDER_LIMITS, RenderLimitError, formData, renderForm } from '../src/library/render';
 import { checkTemplate, sanitizeHtml } from '../src/library/sanitize';
 
 /**
@@ -69,6 +69,36 @@ describe('W5: the allow-list of the forms (sanitize.ts)', () => {
       const tpl = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', `PMIS_CW_${f}.tpl.html`), 'utf8');
       expect(checkTemplate(tpl), f).toEqual([]);
     }
+  });
+});
+
+describe('bounded rendering (quadratic-template guard)', () => {
+  it('keeps the template language: each/if/else, nesting, this, missing and stray tags', () => {
+    const tpl = '{{#each rows}}[{{name}}:{{#if ok}}Y{{else}}N{{/if}}]{{else}}none{{/each}} {{missing.path}} {{/if}} {{else}}';
+    const out = renderForm(tpl, { rows: [{ name: 'a', ok: true }, { name: 'b', ok: false }] });
+    expect(out.html).toContain('[a:Y][b:N]');
+    expect(out.html).not.toContain('{{');
+    expect(out.missing).toEqual(['missing.path']);
+    expect(renderForm('{{#each rows}}x{{else}}none{{/each}}', { rows: [] }).html).toBe('none');
+    expect(renderForm('{{#if a}}yes', { a: true }).html).toBe('yes'); // unclosed block runs to the end
+  });
+
+  it('an unclosed placeholder in a near-cap template returns promptly instead of rescanning', () => {
+    const tpl = '{{' + 'x'.repeat(RENDER_LIMITS.templateChars - 2);
+    const started = Date.now();
+    expect(renderForm(tpl, {}).html).toBe(tpl);
+    expect(Date.now() - started).toBeLessThan(2_000);
+    const many = '{{'.repeat(200_000) + 'x'.repeat(200_000);
+    expect(renderForm(many, {}).html).toBe(many);
+  });
+
+  it('refuses over-cap templates, deep nesting and each-expansion beyond the bounds', () => {
+    expect(() => renderForm('x'.repeat(RENDER_LIMITS.templateChars + 1), {})).toThrow(RenderLimitError);
+    const deep = '{{#if a}}'.repeat(RENDER_LIMITS.depth + 1) + 'x';
+    expect(() => renderForm(deep, { a: true })).toThrow(RenderLimitError);
+    const rows = Array.from({ length: 400 }, () => ({ v: 'y' }));
+    const bomb = '{{#each rows}}{{#each rows}}{{#each rows}}{{v}}{{/each}}{{/each}}{{/each}}';
+    expect(() => renderForm(bomb, { rows })).toThrow(RenderLimitError);
   });
 });
 

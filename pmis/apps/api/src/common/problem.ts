@@ -7,7 +7,7 @@ export type ErrorCode =
   | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
-  | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
+  | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected' | 'template_too_large'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
@@ -88,6 +88,7 @@ const TITLES: Record<string, string> = {
   register_locked: 'This register entry is locked',
   internal_error: 'Internal error',
   template_rejected: 'The file is not an approved template',
+  template_too_large: 'The template is too large to render',
   file_too_large: 'The file is too large',
   file_rejected: 'The file is not accepted',
   export_expired: 'The export has expired',
