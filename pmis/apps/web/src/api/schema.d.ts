@@ -4,6 +4,662 @@
  */
 
 export interface paths {
+    "/settings/pmo-path": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO path settings
+         * @description 0.15.9677. The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch).
+         */
+        get: operations["getPmoPathSettings"];
+        /**
+         * Save the PMO path settings
+         * @description 0.15.9677. Saves the `pmo.path` settings (`admin_save_pmo_path_settings`; partial save, deep-merged so sibling keys are kept; reason 3 to 1000 characters, audited `pmo_path_settings_save`; If-Match, 412 on a stale version).
+         */
+        put: operations["savePmoPathSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/path/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live PMO path metrics
+         * @description 0.15.9677. The live readings: demands by status, projects created from demands, gate decisions and deliveries, kill and hold recorded, automation flows and fires, tick runs in the last 24 hours, settlements by status, the last reconciliation.
+         */
+        get: operations["getPmoPathMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a scored demand
+         * @description 0.15.9670. Accepts a scored demand and creates exactly one project for it (`pmo_demand_accept`; the minimum weighted score is 3.00, the funding amount, the requester may not decide their own demand, reason 3 to 1000 characters, audited; If-Match, 412 on a stale version). When the project object is not merged yet the project is queued and drained later.
+         */
+        post: operations["acceptPmoDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/project-drain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drain the queued demand projects
+         * @description 0.15.9670. Creates the projects for the queued demands once the project object exists (`pmo_demand_project_drain`).
+         */
+        post: operations["drainPmoDemandProjects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/{id}/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The project created for a demand
+         * @description 0.15.9670. The project created from a demand, or the queue state when it is still waiting for the project object (`pmo_demand_projects_json`).
+         */
+        get: operations["getPmoDemandProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/intake-capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The intake capacity for a site
+         * @description 0.15.9670. The intake capacity for a site before a new demand: the open demands against the per-site limit and the funding headroom (`pmo_demand_intake_capacity`).
+         */
+        get: operations["getPmoIntakeCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/dedupe-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check whether an open demand already exists
+         * @description 0.15.9670. Whether an open demand already exists for a site, a title and a requester (`pmo_demand_dedupe_check`).
+         */
+        get: operations["checkPmoDemandDedupe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/{id}/funding-quorum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The funding quorum check for a demand
+         * @description 0.15.9676. The funding quorum check for a demand through the quorum engine (9120): funding is allowed when the quorum approved or when no policy is attached (`pmo_funding_quorum_check`).
+         */
+        get: operations["getPmoFundingQuorum"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/demands/{id}/funding-deciders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may decide the funding of a demand
+         * @description 0.15.9676. Who may decide the funding of a demand, under the current PMO type: the governance route (`pmo_funding_deciders`).
+         */
+        get: operations["getPmoFundingDeciders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/gate-decisions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One stage gate decision
+         * @description 0.15.9671. One stage gate decision with its deliveries and its execution queue state (`pmo_gate_decision_json`).
+         */
+        get: operations["getPmoGateDecision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/gate-decisions/{id}/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deliver a gate decision
+         * @description 0.15.9671. Delivers a gate decision through `notify_emit` with dedup to the goal owner, the quorum voters and, for kill or hold, the System Admins (`pmo_gate_decision_notify`). A kill or hold is recorded in the execution queue and escalated; it is never executed by this call.
+         */
+        post: operations["notifyPmoGateDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/gate-decisions/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The delivery rows of a gate decision
+         * @description 0.15.9671. The delivery rows of a gate decision (`pmo_gate_decision_deliveries_json`).
+         */
+        get: operations["getPmoGateDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/gate-decisions/{id}/execution-complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manually confirm a recorded kill or hold
+         * @description 0.15.9671. Manually confirms a recorded kill or hold after the change to live execution state is made by hand with explicit confirmation (`pmo_gate_execution_complete`; reason 3 to 1000 characters, audited).
+         */
+        post: operations["completePmoGateExecution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/gate-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gate due dates
+         * @description 0.15.9673. The gate due dates with their computed state (open, at risk, late) (`pmo_gate_due_status`).
+         */
+        get: operations["getPmoGateDue"];
+        put?: never;
+        /**
+         * Save a gate due date
+         * @description 0.15.9673. Saves (or moves) the due date of one gate for one subject (`pmo_gate_due_save`; reason 3 to 1000 characters, audited).
+         */
+        post: operations["savePmoGateDue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/automation/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO automation kinds
+         * @description 0.15.9672. The PMO automation kinds: `gate_decided` and `demand_accepted` (`pmo_automation_kinds`).
+         */
+        get: operations["getPmoAutomationKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/automation/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The automation flows
+         * @description 0.15.9672. The automation flows and their kinds (`pmo_automation_flows_json`).
+         */
+        get: operations["listPmoAutomationFlows"];
+        put?: never;
+        /**
+         * Register an automation flow
+         * @description 0.15.9672. Registers one PMO flow: a `pmo_event` trigger for one of the kinds, notify actions only, starting off (`pmo_automation_register`; reason 3 to 1000 characters, audited).
+         */
+        post: operations["registerPmoAutomationFlow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/automation/flows/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable or disable an automation flow
+         * @description 0.15.9672. Switches one PMO flow on or off (`pmo_automation_flow_set_enabled`; reason 3 to 1000 characters, audited).
+         */
+        post: operations["enablePmoAutomationFlow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/automation/emit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emit a PMO automation event
+         * @description 0.15.9672. Emits one PMO event to every enabled flow registered for its kind (`pmo_automation_emit`). A second emit of the same event fires nothing and notifies nobody new.
+         */
+        post: operations["emitPmoAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/ticks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The six PMO ticks
+         * @description 0.15.9673. The six PMO ticks (risk snapshot, contract expiry, allocation expiry, financial overrun, benefit review due, gate due), all off by default (`pmo_ticks_json`).
+         */
+        get: operations["getPmoTicks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/ticks/run-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run all enabled PMO ticks
+         * @description 0.15.9673. Runs all enabled PMO ticks (`pmo_tick_run_all`). A tick that is off never runs, not even from the daily job.
+         */
+        post: operations["runAllPmoTicks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/ticks/{code}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one PMO tick
+         * @description 0.15.9673. Runs one PMO tick (`pmo_tick_run`). A tick that is off is skipped, never run.
+         */
+        post: operations["runPmoTick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/ticks/{code}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable or disable one PMO tick
+         * @description 0.15.9673. Switches one PMO tick on or off (`pmo_tick_set_enabled`; reason 3 to 1000 characters, audited).
+         */
+        post: operations["enablePmoTick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The four governance types
+         * @description 0.15.9674. The four governance types (supportive, controlling, directive, strategic) and the current one (`pmo_governance_types_json`).
+         */
+        get: operations["getPmoGovernanceTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval route for a subject
+         * @description 0.15.9674. The approval route for a subject under the current PMO type: one path that actually branches by type (`pmo_governance_route`). The System Admin is always admitted as a fallback.
+         */
+        get: operations["getPmoGovernanceRoute"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/portfolios/{id}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The named members of a portfolio board
+         * @description 0.15.9674. The named members of a portfolio board (`pmo_portfolio_board_json`).
+         */
+        get: operations["getPmoPortfolioBoard"];
+        put?: never;
+        /**
+         * Save a portfolio board seat
+         * @description 0.15.9674. Seats one named member on a portfolio's board (`pmo_portfolio_board_save`; reason 3 to 1000 characters, audited).
+         */
+        post: operations["savePmoPortfolioBoard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/portfolios/{id}/board/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a portfolio board seat
+         * @description 0.15.9674. Removes a portfolio board seat (`pmo_portfolio_board_remove`; reason 3 to 1000 characters, audited).
+         */
+        post: operations["removePmoBoardMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The maturity measurement
+         * @description 0.15.9674. The measured maturity level of a site or a portfolio, from live gate decisions and assessments (`pmo_maturity_measure`).
+         */
+        get: operations["getPmoMaturity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/maturity/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a maturity assessment
+         * @description 0.15.9674. Records one maturity assessment (`pmo_maturity_assess`; level 1 to 5, a note, the evidence may name the benefit review the assessment rests on; reason 3 to 1000 characters, audited).
+         */
+        post: operations["assessPmoMaturity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/approval-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval areas
+         * @description 0.15.9676. The approval areas, including the four PMO areas (`pmo_approval_areas_json`).
+         */
+        get: operations["getPmoApprovalAreas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settlements linked to allocations
+         * @description 0.15.9673. The settlements linked to allocations, newest first (`pmo_settlements_json`). Committing an allocation creates its settlement; releasing or cancelling it voids the settlement.
+         */
+        get: operations["listPmoSettlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settlements/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle a pending settlement
+         * @description 0.15.9673. Settles a pending settlement (`pmo_settlement_settle`; the amount, a 3-letter currency, reason 3 to 1000 characters, audited).
+         */
+        post: operations["settlePmoSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/reconciliation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scheduled reconciliation runs
+         * @description 0.15.9673. The scheduled reconciliation runs, newest first (`pmo_reconciliation_runs_json`).
+         */
+        get: operations["listPmoReconciliationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -30789,6 +31445,524 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        /** @description 0.15.9677. The PMO path settings document (pmo.path). */
+        PmoPathSettings: {
+            version: number;
+            demand: {
+                intake_max_open_per_site: number;
+                auto_create: boolean;
+                dedup_window_days: number;
+            };
+            gates: {
+                notify_on_decision: boolean;
+                due_default_days: number;
+                late_threshold_days: number;
+                kill_requires_manual_execution: boolean;
+            };
+            automation: {
+                enabled: boolean;
+            };
+            ticks: {
+                contract: {
+                    notice_days: number;
+                    auto_terminate_expired: boolean;
+                };
+            };
+            governance: {
+                board_seat_default: "chair" | "member";
+            };
+            approvals: {
+                pmo_areas_enabled: boolean;
+            };
+        };
+        /** @description 0.15.9677. The saved PMO path settings. */
+        PmoPathSettingsSave: {
+            settings: components["schemas"]["PmoPathSettings"];
+            version: number;
+        };
+        /** @description 0.15.9677. A partial PMO path settings save (deep-merged, siblings are kept). */
+        PmoPathSettingsPutInput: {
+            reason: string;
+            demand?: {
+                intake_max_open_per_site?: number;
+                auto_create?: boolean;
+                dedup_window_days?: number;
+            };
+            gates?: {
+                notify_on_decision?: boolean;
+                due_default_days?: number;
+                late_threshold_days?: number;
+                kill_requires_manual_execution?: boolean;
+            };
+            automation?: {
+                enabled?: boolean;
+            };
+            ticks?: {
+                contract?: {
+                    notice_days?: number;
+                    auto_terminate_expired?: boolean;
+                };
+            };
+            governance?: {
+                board_seat_default?: "chair" | "member";
+            };
+            approvals?: {
+                pmo_areas_enabled?: boolean;
+            };
+        };
+        /** @description 0.15.9677. The live PMO path metrics. */
+        PmoPathMetrics: {
+            demands_by_status: {
+                [key: string]: number;
+            };
+            demands_total: number;
+            projects_from_demands: number;
+            gate_decisions_total: number;
+            gate_deliveries: {
+                [key: string]: number;
+            };
+            gate_kill_recorded: number;
+            gate_hold_recorded: number;
+            automation_flows: number;
+            automation_flows_enabled: number;
+            automation_fires: number;
+            tick_runs_24h: {
+                [key: string]: number;
+            };
+            settlements_by_status: {
+                [key: string]: number;
+            };
+            last_reconciliation?: Record<string, unknown> | null;
+            measured_at: string;
+        };
+        /** @description 0.15.9670. The accepted demand and its project (or queue entry). The accept and the project read share this shape: only project_id and project_queued are always present. */
+        PmoDemandProject: {
+            id?: string;
+            demand_id?: string;
+            status?: string;
+            row_version?: number;
+            project_id: string | null;
+            project_queued: boolean;
+            funding_amount?: number | null;
+            project?: Record<string, unknown> | null;
+            created_at?: string | null;
+            queue_status?: string;
+            queued_at?: string;
+            attempts?: number;
+        };
+        /** @description 0.15.9670. The result of draining the queued demand projects. */
+        PmoDemandDrain: {
+            drained: number;
+            still_queued: number;
+            reason?: string;
+        };
+        /** @description 0.15.9670. The intake capacity for a site before a new demand. */
+        PmoIntakeCapacity: {
+            ok: boolean;
+            site_exists: boolean;
+            reason?: string;
+            open_demands?: number;
+            max_open_per_site?: number;
+            accepted_funding?: number;
+            funding_ceiling?: number | null;
+            funding_headroom?: number | null;
+            capacity_source?: string;
+        };
+        /** @description 0.15.9670. Whether an open demand already exists for a site and title. */
+        PmoDedupeCheck: {
+            duplicate: boolean;
+            demand_id: string | null;
+            code: string | null;
+            status: string | null;
+        };
+        /** @description 0.15.9670. Accept a scored demand. */
+        PmoDemandAcceptInput: {
+            reason: string;
+            funding_amount: number;
+        };
+        /** @description 0.15.9676. The funding quorum check for a demand. */
+        PmoFundingQuorum: {
+            demand_id: string;
+            may_fund: boolean;
+            /** @enum {string} */
+            state: "approved" | "rejected" | "pending" | "no_policy";
+            evaluation?: Record<string, unknown> | null;
+            reason?: string;
+        };
+        /** @description 0.15.9671. One stage gate decision with its deliveries and its execution queue state. */
+        PmoGateDecision: {
+            id: string;
+            gate_key: string;
+            subject_kind: string;
+            subject_id: string;
+            round: number;
+            /** @enum {string} */
+            decision: "go" | "kill" | "hold" | "recycle";
+            goal_id?: string | null;
+            decided_by: string;
+            decided_at: string;
+            note?: string | null;
+            evidence: Record<string, unknown>;
+            quorum_evaluation?: Record<string, unknown> | null;
+            deliveries: components["schemas"]["PmoGateDelivery"][];
+            execution?: {
+                /** @enum {string} */
+                state: "pending_manual" | "executed";
+                /** @enum {string} */
+                requested_action: "kill" | "hold";
+                requested_at: string;
+                executed_by?: string | null;
+                executed_at?: string | null;
+                execution_note?: string | null;
+            } | null;
+        };
+        /** @description 0.15.9671. One delivery row of a gate decision. */
+        PmoGateDelivery: {
+            id: string;
+            recipient_id: string;
+            recipient_name?: string | null;
+            kind: string;
+            dedupe_key: string;
+            /** @enum {string} */
+            execution_state: "delivered" | "recorded_not_executed" | "failed";
+            note?: string | null;
+            delivered_at?: string | null;
+        };
+        /** @description 0.15.9671. The result of delivering a gate decision. */
+        PmoGateNotify: {
+            decision_id: string;
+            notified: number;
+            already_delivered: number;
+            /** @enum {string} */
+            execution: "delivered" | "recorded_not_executed";
+            automation_error?: string | null;
+        };
+        /** @description 0.15.9671. A manually completed kill or hold. */
+        PmoGateExecution: {
+            decision_id: string;
+            subject_kind: string;
+            subject_id: string;
+            /** @enum {string} */
+            requested_action: "kill" | "hold";
+            /** @enum {string} */
+            state: "executed";
+            executed_by?: string | null;
+            executed_at?: string | null;
+        };
+        /** @description 0.15.9671. The delivery rows of a gate decision. */
+        PmoGateDeliveries: components["schemas"]["PmoGateDelivery"][];
+        /** @description 0.15.9673. One gate due date with its computed state. */
+        PmoGateDueRow: {
+            id: string;
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            subject_id: string;
+            /** Format: date */
+            due_date: string;
+            status: string;
+            /** @enum {string} */
+            computed_status: "open" | "at_risk" | "late";
+            days_until: number;
+        };
+        /** @description 0.15.9673. The gate due dates with their computed state. */
+        PmoGateDue: {
+            dues: components["schemas"]["PmoGateDueRow"][];
+            late_threshold_days: number;
+        };
+        /** @description 0.15.9673. Save a gate due date. */
+        PmoGateDueInput: {
+            reason: string;
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            subject_id: string;
+            /** Format: date */
+            due_date: string;
+        };
+        /** @description 0.15.9672. One PMO automation kind. */
+        PmoAutomationKind: {
+            /** @enum {string} */
+            kind: "gate_decided" | "demand_accepted";
+            name_en: string;
+            name_ar: string;
+            event: string;
+            subject: string;
+            dedupe: string;
+            notify_kind: string;
+            description_en: string;
+            description_ar: string;
+        };
+        /** @description 0.15.9672. One automation flow. */
+        PmoAutomationFlow: {
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string;
+            /** @enum {string} */
+            kind: "gate_decided" | "demand_accepted";
+            trigger: Record<string, unknown>;
+            actions: Record<string, unknown>[];
+            enabled: boolean;
+            version: number;
+            created_at: string;
+            updated_at: string;
+        };
+        /** @description 0.15.9672. The automation flows and their kinds. */
+        PmoAutomationFlows: {
+            flows: components["schemas"]["PmoAutomationFlow"][];
+            kinds: components["schemas"]["PmoAutomationKind"][];
+        };
+        /** @description 0.15.9672. The state of a flow after switching it. */
+        PmoAutomationFlowEnable: {
+            id: string;
+            code: string;
+            enabled: boolean;
+            version: number;
+        };
+        /** @description 0.15.9672. Register an automation flow (notify actions only). */
+        PmoAutomationRegisterInput: {
+            reason: string;
+            /** @enum {string} */
+            kind: "gate_decided" | "demand_accepted";
+            code: string;
+            name_en: string;
+            name_ar: string;
+            actions: {
+                /** @enum {string} */
+                type: "notify";
+                audience: {
+                    /** @enum {string} */
+                    type: "system_admin" | "explicit";
+                };
+                title_en: string;
+                title_ar: string;
+                body_en: string;
+                body_ar: string;
+                link?: string;
+            }[];
+        };
+        /** @description 0.15.9672. Emit a PMO automation event. */
+        PmoAutomationEmitInput: {
+            /** @enum {string} */
+            kind: "gate_decided" | "demand_accepted";
+            subject: Record<string, unknown>;
+        };
+        /** @description 0.15.9672. The result of emitting a PMO automation event. */
+        PmoAutomationEmit: {
+            /** @enum {string} */
+            kind: "gate_decided" | "demand_accepted";
+            flows: number;
+            fired: number;
+            notified: number;
+            errors: Record<string, unknown>[];
+        };
+        /** @description 0.15.9673. One PMO tick. */
+        PmoTick: {
+            /** @enum {string} */
+            code: "risk_snapshot" | "contract_expiry" | "allocation_expiry" | "finance_overrun" | "benefit_review_due" | "gate_due";
+            name_en: string;
+            name_ar: string;
+            enabled: boolean;
+            schedule: string;
+            last_run_at?: string | null;
+            last_result?: Record<string, unknown> | null;
+        };
+        /** @description 0.15.9673. The six PMO ticks. */
+        PmoTicks: {
+            ticks: components["schemas"]["PmoTick"][];
+            runs_24h: number;
+        };
+        /** @description 0.15.9673. The result of running one PMO tick. */
+        PmoTickRun: {
+            tick: string;
+            /** @enum {string} */
+            status: "done" | "skipped" | "error";
+            result?: Record<string, unknown>;
+            reason?: string;
+            error?: string;
+        };
+        /** @description 0.15.9673. The result of running all enabled PMO ticks. */
+        PmoTickRunAll: {
+            /** Format: date */
+            date: string;
+            ran: number;
+            done: number;
+            skipped: number;
+            errors: number;
+            ticks: components["schemas"]["PmoTickRun"][];
+        };
+        /** @description 0.15.9673. The state of a tick after switching it. */
+        PmoTickEnable: {
+            code: string;
+            enabled: boolean;
+        };
+        /** @description 0.15.9674. One governance type. */
+        PmoGovernanceType: {
+            /** @enum {string} */
+            type: "supportive" | "controlling" | "directive" | "strategic";
+            approval_routing: string;
+            compliance_mandatory: boolean;
+            direct_management: boolean;
+            decision_rights: string;
+            description_en: string;
+            description_ar: string;
+        };
+        /** @description 0.15.9674. The four governance types and the current one. */
+        PmoGovernanceTypes: {
+            /** @enum {string} */
+            current: "supportive" | "controlling" | "directive" | "strategic";
+            types: components["schemas"]["PmoGovernanceType"][];
+        };
+        /** @description 0.15.9674. The approval route for a subject under the current PMO type. */
+        PmoGovernanceRoute: {
+            /** @enum {string} */
+            type: "supportive" | "controlling" | "directive" | "strategic";
+            approval_routing: string;
+            decision_rights: string;
+            compliance_mandatory: boolean;
+            direct_management: boolean;
+            decider_kind: string;
+            deciders: Record<string, unknown>[];
+            fallback_used: boolean;
+            subject_kind: string;
+            subject_id: string;
+            area: string | null;
+            quorum_area: string | null;
+            quorum_policy_attached: boolean;
+            requires_quorum: boolean;
+        };
+        /** @description 0.15.9674. One named seat on a portfolio board. */
+        PmoBoardMember: {
+            id: string;
+            portfolio_id: string;
+            user_id: string;
+            /** @enum {string} */
+            seat: "chair" | "member";
+            created_at?: string;
+        };
+        /** @description 0.15.9674. The named members of a portfolio board. */
+        PmoPortfolioBoard: {
+            portfolio_id: string;
+            members: components["schemas"]["PmoBoardMember"][];
+        };
+        /** @description 0.15.9674. Seat a named member on a portfolio board. */
+        PmoBoardSaveInput: {
+            reason: string;
+            user_id: string;
+            /** @enum {string} */
+            seat: "chair" | "member";
+        };
+        /** @description 0.15.9674. Remove a portfolio board seat. */
+        PmoBoardRemoveInput: {
+            reason: string;
+            user_id: string;
+        };
+        /** @description 0.15.9674. The removed portfolio board seat. */
+        PmoBoardRemove: {
+            portfolio_id: string;
+            user_id: string;
+            removed: boolean;
+        };
+        /** @description 0.15.9674. The measured maturity level of a scope. */
+        PmoMaturity: {
+            /** @enum {string} */
+            scope: "site" | "portfolio";
+            site_id?: string | null;
+            portfolio_id?: string | null;
+            level: number;
+            target: number;
+            meets_target: boolean;
+            gates_defined: number;
+            decisions: number;
+            gates_with_evidence: number;
+            assessments: number;
+            benefit_review_attested: boolean;
+        };
+        /** @description 0.15.9674. One recorded maturity assessment. */
+        PmoMaturityAssessment: {
+            id: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            subject_id: string;
+            level: number;
+            assessed_at: string;
+        };
+        /** @description 0.15.9674. Record a maturity assessment. */
+        PmoMaturityAssessInput: {
+            reason: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            subject_id: string;
+            level: number;
+            note: string;
+            evidence?: Record<string, unknown>;
+        };
+        /** @description 0.15.9676. One approval area. */
+        PmoApprovalArea: {
+            key: string;
+            table: string;
+            state_col: string;
+            /** @enum {string} */
+            kind: "level" | "single" | "bypass";
+            name_en: string;
+            name_ar: string;
+        };
+        /** @description 0.15.9676. The approval areas, including the PMO areas. */
+        PmoApprovalAreas: {
+            areas: components["schemas"]["PmoApprovalArea"][];
+            pmo_areas: components["schemas"]["PmoApprovalArea"][];
+        };
+        /** @description 0.15.9673. One settlement linked to an allocation. */
+        PmoSettlement: {
+            id: string;
+            allocation_id: string;
+            site_id: string;
+            /** @enum {string} */
+            status: "pending" | "settled" | "voided";
+            amount?: number | null;
+            currency: string;
+            settled_at?: string | null;
+            void_reason?: string | null;
+            version: number;
+            created_at: string;
+            allocation_status: string;
+            allocation_skill: string;
+        };
+        /** @description 0.15.9673. The settlements linked to allocations. */
+        PmoSettlements: {
+            settlements: components["schemas"]["PmoSettlement"][];
+        };
+        /** @description 0.15.9673. Settle a pending settlement. */
+        PmoSettlementSettleInput: {
+            reason: string;
+            amount: number;
+            currency: string;
+        };
+        /** @description 0.15.9673. One scheduled reconciliation run. */
+        PmoReconciliationRun: {
+            id: string;
+            /** Format: date */
+            run_date: string;
+            entries_total: number;
+            matched_total: number;
+            unmatched_total: number;
+            overrun_checked: boolean;
+            overrun_reason?: string | null;
+            result: Record<string, unknown>;
+            created_at: string;
+        };
+        /** @description 0.15.9673. The scheduled reconciliation runs. */
+        PmoReconciliationRuns: {
+            runs: components["schemas"]["PmoReconciliationRun"][];
+        };
+        /** @description 0.15.9670. A reason only (3 to 1000 characters). */
+        PmoReasonInput: components["schemas"]["WithReason"];
+        /** @description 0.15.9672. Switch a flow or a tick on or off. */
+        PmoEnableInput: {
+            reason: string;
+            enabled: boolean;
+        };
         WarrantyDefaultMonthsInput: {
             rows: {
                 /** Format: uuid */
@@ -56592,6 +57766,863 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoPathSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPathSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoPathSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPathSettingsPutInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPathSettingsSave"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoPathMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metrics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPathMetrics"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    acceptPmoDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDemandAcceptInput"];
+            };
+        };
+        responses: {
+            /** @description The accepted demand and its project (or queue entry). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemandProject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    drainPmoDemandProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many queued projects were drained. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemandDrain"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoDemandProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project (or queue entry). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemandProject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoIntakeCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The capacity check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIntakeCapacity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkPmoDemandDedupe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dedup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDedupeCheck"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoFundingQuorum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quorum state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFundingQuorum"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoFundingDeciders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deciders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGovernanceRoute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoGateDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateDecision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    notifyPmoGateDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateNotify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoGateDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateDeliveries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    completePmoGateExecution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The completed execution. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateExecution"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoGateDue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due dates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateDue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    savePmoGateDue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoGateDueInput"];
+            };
+        };
+        responses: {
+            /** @description The saved due date. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateDueRow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAutomationKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAutomationKind"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listPmoAutomationFlows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAutomationFlows"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    registerPmoAutomationFlow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAutomationRegisterInput"];
+            };
+        };
+        responses: {
+            /** @description The registered flow. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAutomationFlow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    enablePmoAutomationFlow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoEnableInput"];
+            };
+        };
+        responses: {
+            /** @description The flow state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAutomationFlowEnable"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    emitPmoAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAutomationEmitInput"];
+            };
+        };
+        responses: {
+            /** @description The emit result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAutomationEmit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoTicks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTicks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    runAllPmoTicks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTickRunAll"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runPmoTick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTickRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    enablePmoTick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoEnableInput"];
+            };
+        };
+        responses: {
+            /** @description The tick state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTickEnable"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoGovernanceTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGovernanceTypes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoGovernanceRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The route. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGovernanceRoute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPortfolioBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The board. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioBoard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    savePmoPortfolioBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBoardSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The saved seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBoardMember"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePmoBoardMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBoardRemoveInput"];
+            };
+        };
+        responses: {
+            /** @description The removed seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBoardRemove"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoMaturity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maturity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessPmoMaturity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoMaturityAssessInput"];
+            };
+        };
+        responses: {
+            /** @description The assessment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoMaturityAssessment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoApprovalAreas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The areas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoApprovalAreas"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listPmoSettlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settlements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoSettlements"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    settlePmoSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoSettlementSettleInput"];
+            };
+        };
+        responses: {
+            /** @description The settled settlement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoSettlement"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoReconciliationRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReconciliationRuns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getWeatherConfig: {

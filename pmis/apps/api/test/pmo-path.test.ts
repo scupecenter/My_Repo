@@ -1,0 +1,553 @@
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { randomUUID } from "node:crypto";
+import { Client as PgClient } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startApp, superDb } from "./helpers";
+import { team, type Team } from "./reg-helpers";
+import { plainAdmin } from "./wf-helpers";
+
+/**
+ * PMO path and automation (contract 0.15.9670, migrations 9670-9677): acceptance case A (exactly one
+ * project per demand, with the queue-then-drain path while the projects table is not merged yet),
+ * acceptance case B (a gate decision reaches its owner through notify_emit with dedup, a kill is
+ * recorded and escalated and only completed by hand), the minimum-score threshold, dedup and intake
+ * capacity, the automation registry, the six ticks with the allocation-to-settlement link, governance
+ * routing by PMO type with the named portfolio board, maturity measurement, the PMO approval areas
+ * with funding quorum, the pmo.path settings document and the path metrics. The database checks the
+ * rules again.
+ *
+ * The projects table is J-1's and is not merged yet, so this file creates a stub with J-1's exact
+ * 9643 DDL when the table is absent, and drops it in afterAll only when this run created it. The
+ * stub must be removed from this test once J-1 merges (merge-order item, see the bundle spec).
+ */
+let app: NestExpressApplication;
+let db: PgClient;
+let hadProjects = false;
+let stubCreated = false;
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  hadProjects = (await db.query("SELECT to_regclass('public.projects') AS r")).rows[0].r !== null;
+});
+afterAll(async () => {
+  if (stubCreated) await db.query("DROP TABLE IF EXISTS public.projects");
+  await db.end();
+  await app.close();
+});
+
+const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[] =>
+  (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
+
+const REASON = "pmo path test";
+const today = new Date().toISOString().slice(0, 10);
+const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+
+const mkDemand = async (o: {
+  code: string;
+  title: string;
+  siteId: string;
+  requestedBy: string;
+  amount: number;
+  score: number | null;
+}): Promise<string> => {
+  const r = await db.query(
+    `INSERT INTO pmo_demands (code, title, site_id, requested_by, requested_amount, status, total_score, scored_at)
+     VALUES ($1, $2, $3, $4, $5, 'scored', $6, now()) RETURNING id`,
+    [o.code, o.title, o.siteId, o.requestedBy, o.amount, o.score],
+  );
+  return r.rows[0].id as string;
+};
+
+const mkDecision = async (o: {
+  gate: string;
+  subjectId: string;
+  decision: string;
+  decidedBy: string;
+  evidence: string;
+}): Promise<string> => {
+  const r = await db.query(
+    `INSERT INTO pmo_stage_gate_decisions (gate_key, subject_kind, subject_id, round, decision, decided_by, note, evidence)
+     VALUES ($1, 'site', $2, 1, $3, $4, $5, $6::jsonb) RETURNING id`,
+    [o.gate, o.subjectId, o.decision, o.decidedBy, `J2 ${o.decision} decision`, o.evidence],
+  );
+  return r.rows[0].id as string;
+};
+
+describe("pmo path and automation (contract 0.15.9670)", () => {
+  it("acceptance case A: one project per demand, queued without the projects table and drained with the stub", async () => {
+    const admin = await plainAdmin(app, db);
+    const a: Team = await team(app, db, "pmo-j2-a", "gecol", 7);
+
+    // the intake capacity pre-check and the dedup pre-check, before anything is accepted
+    const cap = await admin.api.call("get", `/pmo/intake-capacity?site_id=${a.site.id}&amount=10000`);
+    expect(cap.status).toBe(200);
+    expect(cap.body).toMatchObject({ ok: true, site_exists: true, max_open_per_site: 5 });
+    const dedupEmpty = await admin.api.call(
+      "get",
+      `/pmo/demands/dedupe-check?site_id=${a.site.id}&title=${encodeURIComponent("J2 demand one")}&requested_by=${a.entry.user.id}`,
+    );
+    expect(dedupEmpty.status).toBe(200);
+    expect(dedupEmpty.body.duplicate).toBe(false);
+
+    const d1 = await mkDemand({
+      code: "J2-D1",
+      title: "J2 demand one",
+      siteId: a.site.id,
+      requestedBy: a.entry.user.id,
+      amount: 10000,
+      score: 3.5,
+    });
+    const dedup = await admin.api.call(
+      "get",
+      `/pmo/demands/dedupe-check?site_id=${a.site.id}&title=${encodeURIComponent("J2 demand one")}&requested_by=${a.entry.user.id}`,
+    );
+    expect(dedup.status).toBe(200);
+    expect(dedup.body).toMatchObject({ duplicate: true, demand_id: d1, code: "J2-D1", status: "scored" });
+
+    // only a System Admin may accept; If-Match is required; a stale version is refused
+    expect((await a.entry.api.call("post", `/pmo/demands/${d1}/accept`, { reason: REASON, funding_amount: 5000 }, { "If-Match": '"1"' })).status).toBe(403);
+    expect((await admin.api.call("post", `/pmo/demands/${d1}/accept`, { reason: REASON, funding_amount: 5000 })).status).toBe(428);
+    expect((await admin.api.call("post", `/pmo/demands/${d1}/accept`, { reason: REASON, funding_amount: 5000 }, { "If-Match": '"99"' })).status).toBe(412);
+
+    if (!hadProjects) {
+      // the projects table is not merged yet: the accept queues the demand, it creates nothing
+      const accepted = await admin.api.call("post", `/pmo/demands/${d1}/accept`, { reason: REASON, funding_amount: 5000 }, { "If-Match": '"1"' });
+      expect(accepted.status).toBe(200);
+      expect(accepted.body).toMatchObject({ id: d1, status: "accepted", project_queued: true, funding_amount: 5000 });
+      expect(accepted.body.project_id).toBeNull();
+      const queued = await admin.api.call("get", `/pmo/demands/${d1}/project`);
+      expect(queued.status).toBe(200);
+      expect(queued.body).toMatchObject({ demand_id: d1, project_id: null, project_queued: true });
+      const drainedBefore = await admin.api.call("post", "/pmo/demands/project-drain");
+      expect(drainedBefore.status).toBe(200);
+      expect(drainedBefore.body).toMatchObject({ drained: 0, reason: "projects_not_merged" });
+
+      // the stub is J-1's exact 9643 projects table, and only the table (no RLS, no links)
+      await db.query(`CREATE TABLE IF NOT EXISTS public.projects (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        code text NOT NULL UNIQUE CHECK (char_length(btrim(code)) BETWEEN 3 AND 30),
+        name_en text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 1 AND 200),
+        name_ar text CHECK (name_ar IS NULL OR char_length(name_ar) BETWEEN 1 AND 200),
+        status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'on_hold', 'terminated', 'complete')),
+        created_by uuid REFERENCES public.users (id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        row_version integer NOT NULL DEFAULT 1 CHECK (row_version >= 1)
+      )`);
+      stubCreated = true;
+
+      const drained = await admin.api.call("post", "/pmo/demands/project-drain");
+      expect(drained.status).toBe(200);
+      expect(drained.body).toMatchObject({ drained: 1, still_queued: 0 });
+      const linked = await admin.api.call("get", `/pmo/demands/${d1}/project`);
+      expect(linked.status).toBe(200);
+      expect(linked.body.project_queued).toBe(false);
+      expect(linked.body.project_id).toBeTruthy();
+      expect((linked.body.project as { code: string }).code.startsWith("PMO-P-")).toBe(true);
+      const count = await db.query("SELECT count(*)::int AS n FROM pmo_demand_projects WHERE demand_id = $1", [d1]);
+      expect(count.rows[0].n).toBe(1);
+    } else {
+      const accepted = await admin.api.call("post", `/pmo/demands/${d1}/accept`, { reason: REASON, funding_amount: 5000 }, { "If-Match": '"1"' });
+      expect(accepted.status).toBe(200);
+      expect(accepted.body).toMatchObject({ id: d1, status: "accepted", project_queued: false });
+      expect(accepted.body.project_id).toBeTruthy();
+    }
+
+    // a second accept is refused: the once-only guard is the state, the row lock and If-Match
+    expect((await admin.api.call("post", `/pmo/demands/${d1}/accept`, { reason: REASON, funding_amount: 100 }, { "If-Match": '"2"' })).status).toBe(409);
+
+    // the minimum-score threshold: 2.50 is below the 3.00 default and is refused with the path
+    const low = await mkDemand({
+      code: "J2-DLOW",
+      title: "J2 demand low score",
+      siteId: a.site.id,
+      requestedBy: a.entry.user.id,
+      amount: 1000,
+      score: 2.5,
+    });
+    const lowAccept = await admin.api.call("post", `/pmo/demands/${low}/accept`, { reason: REASON, funding_amount: 500 }, { "If-Match": '"1"' });
+    expect(lowAccept.status).toBe(422);
+    expect(codesOf(lowAccept.body)).toContain("/total_score:below_minimum");
+
+    // the requester may not decide an own demand
+    const own = await mkDemand({
+      code: "J2-DOWN",
+      title: "J2 demand own",
+      siteId: a.site.id,
+      requestedBy: admin.user.id,
+      amount: 1000,
+      score: 4.0,
+    });
+    expect((await admin.api.call("post", `/pmo/demands/${own}/accept`, { reason: REASON, funding_amount: 500 }, { "If-Match": '"1"' })).status).toBe(409);
+  });
+
+  it("acceptance case A continued: an accept creates exactly one project when the table exists", async () => {
+    const admin = await plainAdmin(app, db);
+    const a: Team = await team(app, db, "pmo-j2-b", "gecol", 8);
+    const d2 = await mkDemand({
+      code: "J2-D2",
+      title: "J2 demand two",
+      siteId: a.site.id,
+      requestedBy: a.entry.user.id,
+      amount: 8000,
+      score: 4.0,
+    });
+    const accepted = await admin.api.call("post", `/pmo/demands/${d2}/accept`, { reason: REASON, funding_amount: 8000 }, { "If-Match": '"1"' });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body).toMatchObject({ id: d2, status: "accepted", project_queued: false });
+    expect(accepted.body.project_id).toBeTruthy();
+    const count = await db.query("SELECT count(*)::int AS n FROM pmo_demand_projects WHERE demand_id = $1", [d2]);
+    expect(count.rows[0].n).toBe(1);
+    const projects = await db.query("SELECT count(*)::int AS n FROM projects WHERE id = $1", [accepted.body.project_id]);
+    expect(projects.rows[0].n).toBe(1);
+    expect((await admin.api.call("post", `/pmo/demands/${d2}/accept`, { reason: REASON, funding_amount: 100 }, { "If-Match": '"2"' })).status).toBe(409);
+  });
+
+  it("acceptance case B: a gate decision reaches its owner, dedupes, and a kill is recorded not executed", async () => {
+    const admin = await plainAdmin(app, db);
+    const a: Team = await team(app, db, "pmo-j2-c", "gecol", 9);
+
+    const go = await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}' });
+    const goRead = await admin.api.call("get", `/pmo/gate-decisions/${go}`);
+    expect(goRead.status).toBe(200);
+    expect(goRead.body).toMatchObject({ id: go, decision: "go" });
+    expect((goRead.body.deliveries as { execution_state: string }[]).map((d) => d.execution_state)).toEqual(["delivered"]);
+    const notified = await admin.api.call("post", `/pmo/gate-decisions/${go}/notify`);
+    expect(notified.status).toBe(200);
+    expect(notified.body).toMatchObject({ decision_id: go, notified: 0, already_delivered: 1, execution: "delivered" });
+    const notifiedAgain = await admin.api.call("post", `/pmo/gate-decisions/${go}/notify`);
+    expect(notifiedAgain.status).toBe(200);
+    expect(notifiedAgain.body).toMatchObject({ notified: 0, already_delivered: 1 });
+    const deliveries = await admin.api.call("get", `/pmo/gate-decisions/${go}/deliveries`);
+    expect(deliveries.status).toBe(200);
+    expect((deliveries.body.deliveries as unknown[]).length).toBe(1);
+
+    // a kill is recorded and escalated, and nothing is executed by the bundle
+    const kill = await mkDecision({ gate: "execution", subjectId: a.site.id, decision: "kill", decidedBy: admin.user.id, evidence: "{}" });
+    const killRead = await admin.api.call("get", `/pmo/gate-decisions/${kill}`);
+    expect(killRead.status).toBe(200);
+    expect(killRead.body.execution).toMatchObject({ state: "pending_manual", requested_action: "kill" });
+    expect((killRead.body.deliveries as { kind: string; execution_state: string }[]).map((d) => d.kind).sort()).toEqual(
+      ["pmo_gate_decision", "pmo_gate_kill_escalation"],
+    );
+    expect((killRead.body.deliveries as { execution_state: string }[]).every((d) => d.execution_state === "recorded_not_executed")).toBe(true);
+    expect((await a.entry.api.call("post", `/pmo/gate-decisions/${kill}/execution-complete`, { reason: REASON })).status).toBe(403);
+    const completed = await admin.api.call("post", `/pmo/gate-decisions/${kill}/execution-complete`, { reason: REASON });
+    expect(completed.status).toBe(200);
+    expect(completed.body).toMatchObject({ decision_id: kill, state: "executed", requested_action: "kill" });
+    expect((await admin.api.call("post", `/pmo/gate-decisions/${kill}/execution-complete`, { reason: REASON })).status).toBe(404);
+  });
+
+  it("registers PMO automation flows, enables one, and emits each event exactly once", async () => {
+    const admin = await plainAdmin(app, db);
+    const a: Team = await team(app, db, "pmo-j2-d", "gecol", 7);
+    const d2 = await mkDemand({
+      code: "J2-D3",
+      title: "J2 demand three",
+      siteId: a.site.id,
+      requestedBy: a.entry.user.id,
+      amount: 1000,
+      score: 4.0,
+    });
+
+    const kinds = await admin.api.call("get", "/pmo/automation/kinds");
+    expect(kinds.status).toBe(200);
+    expect((kinds.body as { kind: string }[]).map((k) => k.kind).sort()).toEqual(["demand_accepted", "gate_decided"]);
+
+    const flowBody = {
+      reason: REASON,
+      kind: "demand_accepted",
+      code: "pmo-demand-accepted-j2",
+      name_en: "J2 demand accepted",
+      name_ar: "قبول طلب",
+      actions: [
+        {
+          type: "notify",
+          audience: { type: "explicit" },
+          title_en: "Demand accepted: {{demand}}",
+          title_ar: "قُبل الطلب: {{demand}}",
+          body_en: "The demand was accepted.",
+          body_ar: "قُبل الطلب.",
+        },
+      ],
+    };
+    expect((await a.entry.api.call("post", "/pmo/automation/flows", flowBody)).status).toBe(403);
+    const registered = await admin.api.call("post", "/pmo/automation/flows", flowBody);
+    expect(registered.status).toBe(201);
+    expect(registered.body).toMatchObject({ code: "pmo-demand-accepted-j2", kind: "demand_accepted", enabled: false, version: 1 });
+    expect((await admin.api.call("post", "/pmo/automation/flows", flowBody)).status).toBe(409);
+    const badKind = await admin.api.call("post", "/pmo/automation/flows", { ...flowBody, kind: "weekly_status_missing", code: "pmo-bad-kind" });
+    expect(badKind.status).toBe(422);
+
+    const flowId = registered.body.id as string;
+    const enabled = await admin.api.call("post", `/pmo/automation/flows/${flowId}/enable`, { reason: REASON, enabled: true });
+    expect(enabled.status).toBe(200);
+    expect(enabled.body).toMatchObject({ id: flowId, enabled: true });
+
+    const emitted = await admin.api.call("post", "/pmo/automation/emit", {
+      kind: "demand_accepted",
+      subject: { demand_id: d2, recipient_ids: [admin.user.id] },
+    });
+    expect(emitted.status).toBe(200);
+    expect(emitted.body).toMatchObject({ kind: "demand_accepted", flows: 1, fired: 1, notified: 1, errors: [] });
+    const emittedAgain = await admin.api.call("post", "/pmo/automation/emit", {
+      kind: "demand_accepted",
+      subject: { demand_id: d2, recipient_ids: [admin.user.id] },
+    });
+    expect(emittedAgain.status).toBe(200);
+    expect(emittedAgain.body).toMatchObject({ fired: 0, notified: 0 });
+
+    const flows = await admin.api.call("get", "/pmo/automation/flows");
+    expect(flows.status).toBe(200);
+    expect((flows.body.flows as { code: string; enabled: boolean }[]).find((f) => f.code === "pmo-demand-accepted-j2")).toMatchObject({ enabled: true });
+  });
+
+  it("runs the six ticks dormant, settles an allocation through the settlement link, and reconciles", async () => {
+    const admin = await plainAdmin(app, db);
+    const a: Team = await team(app, db, "pmo-j2-e", "gecol", 8);
+
+    const ticks = await admin.api.call("get", "/pmo/ticks");
+    expect(ticks.status).toBe(200);
+    expect((ticks.body.ticks as { code: string; enabled: boolean }[]).map((t) => t.code).sort()).toEqual(
+      ["allocation_expiry", "benefit_review_due", "contract_expiry", "finance_overrun", "gate_due", "risk_snapshot"],
+    );
+    expect((ticks.body.ticks as { enabled: boolean }[]).every((t) => t.enabled === false)).toBe(true);
+    expect((await a.entry.api.call("post", "/pmo/ticks/run-all")).status).toBe(403);
+    const noneRun = await admin.api.call("post", "/pmo/ticks/run-all");
+    expect(noneRun.status).toBe(200);
+    expect(noneRun.body).toMatchObject({ ran: 0, done: 0, skipped: 0, errors: 0 });
+    const disabledRun = await admin.api.call("post", "/pmo/ticks/risk_snapshot/run");
+    expect(disabledRun.status).toBe(200);
+    expect(disabledRun.body).toMatchObject({ tick: "risk_snapshot", status: "skipped", reason: "tick_disabled" });
+
+    // the contract tick notifies about an expiring contract and never auto-terminates while OFF
+    await db.query(
+      `INSERT INTO pmo_contracts (contract_ref, title_en, state, end_date) VALUES ('J2-C1', 'J2 contract', 'active', $1::date)`,
+      [inDays(5)],
+    );
+    await admin.api.call("post", "/pmo/ticks/contract_expiry/enable", { reason: REASON, enabled: true });
+    const contractRun = await admin.api.call("post", "/pmo/ticks/contract_expiry/run");
+    expect(contractRun.status).toBe(200);
+    expect(contractRun.body).toMatchObject({ tick: "contract_expiry", status: "done" });
+    expect((contractRun.body.result as { notified: number; terminated: number }).notified).toBeGreaterThan(0);
+    expect((contractRun.body.result as { terminated: number }).terminated).toBe(0);
+    const contract = await db.query("SELECT state FROM pmo_contracts WHERE contract_ref = 'J2-C1'");
+    expect(contract.rows[0].state).toBe("active");
+
+    // the gate-due tick flags a due date inside the threshold as at risk
+    const due = await admin.api.call("post", "/pmo/gate-due", {
+      reason: REASON,
+      gate_key: "plan",
+      subject_kind: "site",
+      subject_id: a.site.id,
+      due_date: inDays(3),
+    });
+    expect(due.status).toBe(201);
+    await admin.api.call("post", "/pmo/ticks/gate_due/enable", { reason: REASON, enabled: true });
+    const gateRun = await admin.api.call("post", "/pmo/ticks/gate_due/run");
+    expect(gateRun.status).toBe(200);
+    expect((gateRun.body.result as { at_risk: number }).at_risk).toBe(1);
+    const dues = await admin.api.call("get", "/pmo/gate-due");
+    expect(dues.status).toBe(200);
+    expect((dues.body.dues as { computed_status: string }[]).map((d) => d.computed_status)).toContain("at_risk");
+
+    // the settlement link: a commit creates one pending settlement; a release voids it
+    const alloc = await db.query(
+      `INSERT INTO pmo_allocations (site_id, region_id, skill_code, mode, hours, start_date, end_date, status, requested_by)
+       VALUES ($1, 8, 'pm', 'hours', 10, $2::date, $3::date, 'requested', $4) RETURNING id`,
+      [a.site.id, today, inDays(30), admin.user.id],
+    );
+    const allocId = alloc.rows[0].id as string;
+    await db.query("UPDATE pmo_allocations SET status = 'committed' WHERE id = $1", [allocId]);
+    const settlements = await admin.api.call("get", "/pmo/settlements");
+    expect(settlements.status).toBe(200);
+    const pending = (settlements.body.settlements as { id: string; allocation_id: string; status: string }[]).find((s) => s.allocation_id === allocId);
+    expect(pending).toMatchObject({ status: "pending" });
+    const settled = await admin.api.call("post", `/pmo/settlements/${pending!.id as string}/settle`, { reason: REASON, amount: 100, currency: "LYD" });
+    expect(settled.status).toBe(200);
+    expect(settled.body).toMatchObject({ status: "settled", amount: 100, currency: "LYD" });
+    expect((await admin.api.call("post", `/pmo/settlements/${pending!.id as string}/settle`, { reason: REASON, amount: 100, currency: "LYD" })).status).toBe(422);
+    const alloc2 = await db.query(
+      `INSERT INTO pmo_allocations (site_id, region_id, skill_code, mode, hours, start_date, end_date, status, requested_by)
+       VALUES ($1, 8, 'pm', 'hours', 10, $2::date, $3::date, 'requested', $4) RETURNING id`,
+      [a.site.id, today, inDays(30), admin.user.id],
+    );
+    const alloc2Id = alloc2.rows[0].id as string;
+    await db.query("UPDATE pmo_allocations SET status = 'committed' WHERE id = $1", [alloc2Id]);
+    await db.query("UPDATE pmo_allocations SET status = 'released' WHERE id = $1", [alloc2Id]);
+    const settlements2 = await admin.api.call("get", "/pmo/settlements");
+    expect((settlements2.body.settlements as { allocation_id: string; status: string }[]).find((s) => s.allocation_id === alloc2Id)).toMatchObject({
+      status: "voided",
+    });
+
+    // the finance tick reconciles the ledger and reports the overrun rule unchecked
+    await db.query(
+      `INSERT INTO pmo_ledger_entries (source, entry_ref, entry_date, amount, currency, created_by)
+       VALUES ('manual', 'J2-L1', $1::date, 50, 'LYD', $2)`,
+      [today, admin.user.id],
+    );
+    await admin.api.call("post", "/pmo/ticks/finance_overrun/enable", { reason: REASON, enabled: true });
+    const financeRun = await admin.api.call("post", "/pmo/ticks/finance_overrun/run");
+    expect(financeRun.status).toBe(200);
+    expect((financeRun.body.result as { entries: number; matched: number; unmatched: number; overrun_checked: boolean }).entries).toBeGreaterThanOrEqual(1);
+    expect((financeRun.body.result as { matched: number }).matched).toBe(0);
+    expect((financeRun.body.result as { overrun_checked: boolean }).overrun_checked).toBe(false);
+    const recRuns = await admin.api.call("get", "/pmo/reconciliation-runs");
+    expect(recRuns.status).toBe(200);
+    expect((recRuns.body.runs as unknown[]).length).toBeGreaterThanOrEqual(1);
+
+    // the risk and benefit ticks journal their missing sources instead of failing
+    await admin.api.call("post", "/pmo/ticks/risk_snapshot/enable", { reason: REASON, enabled: true });
+    const riskRun = await admin.api.call("post", "/pmo/ticks/risk_snapshot/run");
+    expect(riskRun.status).toBe(200);
+    expect(riskRun.body).toMatchObject({ tick: "risk_snapshot", status: "skipped" });
+    expect((riskRun.body.result as { reason: string }).reason).toBe("risk_source_not_merged");
+    await admin.api.call("post", "/pmo/ticks/benefit_review_due/enable", { reason: REASON, enabled: true });
+    const benefitRun = await admin.api.call("post", "/pmo/ticks/benefit_review_due/run");
+    expect(benefitRun.status).toBe(200);
+    expect(benefitRun.body).toMatchObject({ tick: "benefit_review_due", status: "skipped" });
+    expect((benefitRun.body.result as { reason: string }).reason).toBe("benefit_source_not_merged");
+  });
+
+  it("routes by PMO type, seats a named board, and measures maturity from observed state", async () => {
+    const admin = await plainAdmin(app, db);
+    const a: Team = await team(app, db, "pmo-j2-f", "gecol", 9);
+    const d2 = await mkDemand({
+      code: "J2-D4",
+      title: "J2 demand four",
+      siteId: a.site.id,
+      requestedBy: a.entry.user.id,
+      amount: 1000,
+      score: 4.0,
+    });
+    await admin.api.call("post", `/pmo/demands/${d2}/accept`, { reason: REASON, funding_amount: 1000 }, { "If-Match": '"1"' });
+
+    const types = await admin.api.call("get", "/pmo/governance/types");
+    expect(types.status).toBe(200);
+    expect(types.body.current).toBe("controlling");
+    expect((types.body.types as { type: string }[]).map((t) => t.type).sort()).toEqual(["controlling", "directive", "strategic", "supportive"]);
+    const byType = Object.fromEntries((types.body.types as { type: string; decision_rights: string }[]).map((t) => [t.type, t.decision_rights]));
+    expect(byType.supportive).toBe("project");
+    expect(byType.controlling).toBe("pmo");
+    expect(byType.directive).toBe("pmo");
+    expect(byType.strategic).toBe("portfolio_board");
+
+    // controlling with no portfolio: the PMO members are empty, so the route falls back to the System Admins and says so
+    const route = await admin.api.call("get", `/pmo/governance/route?subject_kind=demand&subject_id=${d2}&area=pmo_demand`);
+    expect(route.status).toBe(200);
+    expect(route.body).toMatchObject({ type: "controlling", decider_kind: "pmo_members", fallback_used: true, quorum_area: "pmo_demand" });
+    expect((route.body.deciders as string[]).includes(admin.user.id)).toBe(true);
+
+    // the named board: seat, move the seat, remove — never a duplicate member
+    const portfolioId = randomUUID();
+    const seated = await admin.api.call("post", `/pmo/portfolios/${portfolioId}/board`, { reason: REASON, user_id: a.entry.user.id, seat: "chair" });
+    expect(seated.status).toBe(201);
+    expect(seated.body).toMatchObject({ portfolio_id: portfolioId, user_id: a.entry.user.id, seat: "chair" });
+    const board = await admin.api.call("get", `/pmo/portfolios/${portfolioId}/board`);
+    expect(board.status).toBe(200);
+    expect((board.body.members as { seat: string }[]).map((m) => m.seat)).toEqual(["chair"]);
+    const moved = await admin.api.call("post", `/pmo/portfolios/${portfolioId}/board`, { reason: REASON, user_id: a.entry.user.id, seat: "member" });
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({ seat: "member" });
+    const board2 = await admin.api.call("get", `/pmo/portfolios/${portfolioId}/board`);
+    expect((board2.body.members as unknown[]).length).toBe(1);
+    const removed = await admin.api.call("post", `/pmo/portfolios/${portfolioId}/board/remove`, { reason: REASON, user_id: a.entry.user.id });
+    expect(removed.status).toBe(200);
+    expect(removed.body).toMatchObject({ removed: true });
+    const board3 = await admin.api.call("get", `/pmo/portfolios/${portfolioId}/board`);
+    expect((board3.body.members as unknown[]).length).toBe(0);
+
+    // maturity: decisions exist for this site, none with evidence on every gate, no assessment yet
+    const go = await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}' });
+    expect(go).toBeTruthy();
+    const measured = await admin.api.call("get", `/pmo/maturity?scope=site&site_id=${a.site.id}`);
+    expect(measured.status).toBe(200);
+    expect(measured.body).toMatchObject({ scope: "site", level: 2, target: 3, meets_target: false });
+    expect((measured.body.decisions as number)).toBeGreaterThanOrEqual(1);
+    expect((measured.body.gates_with_evidence as number)).toBe(1);
+    const assessed = await admin.api.call("post", "/pmo/maturity/assess", {
+      reason: REASON,
+      subject_kind: "site",
+      subject_id: a.site.id,
+      level: 2,
+      note: "J2 assessment",
+    });
+    expect(assessed.status).toBe(201);
+    const measured2 = await admin.api.call("get", `/pmo/maturity?scope=site&site_id=${a.site.id}`);
+    expect(measured2.body).toMatchObject({ level: 4, assessments: 1 });
+    const assessed5 = await admin.api.call("post", "/pmo/maturity/assess", {
+      reason: REASON,
+      subject_kind: "site",
+      subject_id: a.site.id,
+      level: 5,
+      note: "J2 assessment five",
+      evidence: { benefit_review_id: randomUUID() },
+    });
+    expect(assessed5.status).toBe(201);
+    const measured3 = await admin.api.call("get", `/pmo/maturity?scope=site&site_id=${a.site.id}`);
+    expect(measured3.body).toMatchObject({ level: 5, benefit_review_attested: true, meets_target: true });
+    expect((await admin.api.call("post", "/pmo/maturity/assess", { reason: REASON, subject_kind: "site", subject_id: a.site.id, level: 6, note: "bad" })).status).toBe(422);
+  });
+
+  it("lists the PMO approval areas, checks funding quorum, and writes the pmo.path settings with metrics", async () => {
+    const admin = await plainAdmin(app, db);
+    const a: Team = await team(app, db, "pmo-j2-g", "gecol", 7);
+    const d2 = await mkDemand({
+      code: "J2-D5",
+      title: "J2 demand five",
+      siteId: a.site.id,
+      requestedBy: a.entry.user.id,
+      amount: 1000,
+      score: 4.0,
+    });
+    await admin.api.call("post", `/pmo/demands/${d2}/accept`, { reason: REASON, funding_amount: 1000 }, { "If-Match": '"1"' });
+
+    const areas = await admin.api.call("get", "/pmo/approval-areas");
+    expect(areas.status).toBe(200);
+    expect((areas.body.areas as unknown[]).length).toBe(20);
+    expect((areas.body.pmo_areas as { key: string }[]).map((x) => x.key).sort()).toEqual(["pmo_allocation", "pmo_contract", "pmo_demand", "pmo_stage_gate"]);
+
+    const quorum = await admin.api.call("get", `/pmo/demands/${d2}/funding-quorum`);
+    expect(quorum.status).toBe(200);
+    expect(quorum.body).toMatchObject({ demand_id: d2, may_fund: true, state: "no_policy" });
+    const deciders = await admin.api.call("get", `/pmo/demands/${d2}/funding-deciders`);
+    expect(deciders.status).toBe(200);
+    expect((deciders.body.deciders as unknown[]).length).toBeGreaterThan(0);
+
+    const settings = await admin.api.call("get", "/settings/pmo-path");
+    expect(settings.status).toBe(200);
+    expect(settings.body.version).toBe(1);
+    expect(settings.body.demand).toMatchObject({ intake_max_open_per_site: 5, auto_create: true, dedup_window_days: 90 });
+    expect(settings.body.gates).toMatchObject({ late_threshold_days: 7, kill_requires_manual_execution: true });
+    expect(settings.body.ticks.contract).toMatchObject({ notice_days: 30, auto_terminate_expired: false });
+    expect((await a.entry.api.call("put", "/settings/pmo-path", { reason: REASON }, { "If-Match": '"1"' })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/pmo-path", { reason: REASON })).status).toBe(428);
+    expect((await admin.api.call("put", "/settings/pmo-path", { reason: REASON }, { "If-Match": '"99"' })).status).toBe(412);
+    const saved = await admin.api.call(
+      "put",
+      "/settings/pmo-path",
+      { reason: REASON, gates: { late_threshold_days: 5 } },
+      { "If-Match": '"1"' },
+    );
+    expect(saved.status).toBe(200);
+    expect(saved.body.version).toBe(2);
+    expect(saved.body.settings.gates).toMatchObject({ late_threshold_days: 5, due_default_days: 14 });
+    expect(saved.body.settings.demand).toMatchObject({ intake_max_open_per_site: 5 });
+    const badThreshold = await admin.api.call(
+      "put",
+      "/settings/pmo-path",
+      { reason: REASON, demand: { min_total_score: 4 } },
+      { "If-Match": '"2"' },
+    );
+    expect(badThreshold.status).toBe(422);
+
+    const metrics = await admin.api.call("get", "/pmo/path/metrics");
+    expect(metrics.status).toBe(200);
+    expect((metrics.body.demands_total as number)).toBeGreaterThanOrEqual(5);
+    expect((metrics.body.projects_from_demands as number)).toBeGreaterThanOrEqual(2);
+    expect((metrics.body.gate_decisions_total as number)).toBeGreaterThanOrEqual(2);
+    expect((metrics.body.automation_flows as number)).toBeGreaterThanOrEqual(1);
+    expect((metrics.body.settlements_by_status as { settled?: number }).settled).toBeGreaterThanOrEqual(1);
+  });
+});

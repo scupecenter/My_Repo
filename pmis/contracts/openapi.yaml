@@ -5,6 +5,14 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9677 (2026-12-11): PMO bundle J-2, the PMO path settings and metrics (migration 9677, mirror `db/sql/9677_pmo_path_settings.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch) with a Settings > Data > PMO path page (System Admin, reason, audited, deep merge so a partial save never drops sibling keys) and live path metrics (`GET /settings/pmo-path`, `PUT /settings/pmo-path`, `GET /pmo/path/metrics`; `admin_save_pmo_path_settings`, `pmo_path_metrics`).
+    - 0.15.9676 (2026-12-11): PMO bundle J-2, the PMO decision areas and the funding quorum (migration 9676, mirror `db/sql/9676_pmo_approval_areas.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Four PMO areas in `approval_areas()` (`pmo_demand`, `pmo_stage_gate`, `pmo_allocation`, `pmo_contract`) that reuse the quorum engine (9120): a funding decision is blocked until its `pmo_demand` quorum policy is approved, and the deciders follow the governance route (`GET /pmo/approval-areas`, `GET /pmo/demands/{id}/funding-quorum`, `GET /pmo/demands/{id}/funding-deciders`; `pmo_approval_areas_json`, `pmo_funding_quorum_check`, `pmo_funding_deciders`).
+    - 0.15.9675 (2026-12-11): PMO bundle J-2, the PMO minimum-score threshold (migration 9675, mirror `db/sql/9675_pmo_demand_threshold.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). A minimum weighted score of 3.00 for accepting a demand, enforced by a database trigger on every path (the weights still sum to 100, already enforced in the demand settings; the threshold lives in `pmo.demand` only, never in `pmo.path`).
+    - 0.15.9674 (2026-12-11): PMO bundle J-2, routed governance and maturity measurement (migration 9674, mirror `db/sql/9674_pmo_governance_routing.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). `pmo_governance()` is routed, not display-only: one approval path that actually branches by type (supportive: the subject owner; controlling: the PMO portfolio members; directive: the PMO office; strategic: the named portfolio-board members; the System Admin is always admitted as a fallback), and the maturity level is measured from live gate decisions and assessments (`GET /pmo/governance/types`, `GET /pmo/governance/route`, `GET`/`POST /pmo/portfolios/{id}/board`, `POST /pmo/portfolios/{id}/board/remove`, `GET /pmo/maturity`, `POST /pmo/maturity/assess`; `pmo_governance_route`, `pmo_maturity_measure`, `pmo_maturity_assess`).
+    - 0.15.9673 (2026-12-11): PMO bundle J-2, the six scheduled ticks and the allocation-settlement link (migration 9673, mirror `db/sql/9673_pmo_scheduled_ticks.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Six ticks (risk snapshot, contract expiry, allocation expiry, financial overrun, benefit review due, gate due), all off by default and dormant until the isolated test environment activates them, plus the missing allocation-to-settlement link: committing an allocation creates its settlement, releasing or cancelling it voids the settlement (`GET /pmo/ticks`, `POST /pmo/ticks/run-all`, `POST /pmo/ticks/{code}/run`, `POST /pmo/ticks/{code}/enable`, `GET /pmo/settlements`, `POST /pmo/settlements/{id}/settle`, `GET /pmo/reconciliation-runs`, `GET`/`POST /pmo/gate-due`; `pmo_tick_run_all`, `pmo_settlement_settle`, `pmo_tick_set_enabled`).
+    - 0.15.9672 (2026-12-11): PMO bundle J-2, the unified automation registry (migration 9672, mirror `db/sql/9672_pmo_automation_registry.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). One registry (`automation_flows`, `automation_flow_fires`) with the PMO kinds `gate_decided` and `demand_accepted`; flows are registered disabled, enable is audited, and every write goes through `notify_emit` with dedup, never a raw notification insert (`GET /pmo/automation/kinds`, `GET`/`POST /pmo/automation/flows`, `POST /pmo/automation/flows/{id}/enable`, `POST /pmo/automation/emit`; `pmo_automation_register`, `pmo_automation_flow_set_enabled`, `pmo_automation_emit`).
+    - 0.15.9671 (2026-12-11): PMO bundle J-2, gate decisions that reach the owner (migration 9671, mirror `db/sql/9671_pmo_gate_delivery.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). A gate decision is delivered through `notify_emit` with dedup to the goal owner, the quorum voters and, for kill or hold, the System Admins; a kill or hold is recorded in the execution queue and escalated, and the change to live execution state stays manual with explicit confirmation (`GET /pmo/gate-decisions/{id}`, `POST /pmo/gate-decisions/{id}/notify`, `GET /pmo/gate-decisions/{id}/deliveries`, `POST /pmo/gate-decisions/{id}/execution-complete`; `pmo_gate_decision_notify`, `pmo_gate_execution_complete`).
+    - 0.15.9670 (2026-12-11): PMO bundle J-2, the demand-to-project path (migration 9670, mirror `db/sql/9670_pmo_demand_path.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Accepting a demand creates exactly one project, guarded once-only (state, FOR UPDATE, If-Match row version), with demand dedup and an intake-capacity pre-check; when the project object is not merged yet the project is queued and drained later (`POST /pmo/demands/{id}/accept`, `POST /pmo/demands/project-drain`, `GET /pmo/demands/{id}/project`, `GET /pmo/intake-capacity`, `GET /pmo/demands/dedupe-check`; `pmo_demand_accept`, `pmo_demand_project_drain`, `pmo_demand_dedupe_check`, `pmo_demand_intake_capacity`).
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -18598,6 +18606,535 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-path:
+    get:
+      operationId: getPmoPathSettings
+      summary: The PMO path settings (0.15.9677).
+      tags: [settings]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The settings.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoPathSettings'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: savePmoPathSettings
+      summary: Save the PMO path settings (0.15.9677).
+      tags: [settings]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoPathSettingsPutInput'}}}
+      responses:
+        '200':
+          description: The saved settings.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoPathSettingsSave'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo/path/metrics:
+    get:
+      operationId: getPmoPathMetrics
+      summary: The live PMO path metrics (0.15.9677).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The metrics.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoPathMetrics'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/demands/{id}/accept:
+    post:
+      operationId: acceptPmoDemand
+      summary: Accept a scored demand and create exactly one project for it (0.15.9670).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoDemandAcceptInput'}}}
+      responses:
+        '200':
+          description: The accepted demand and its project (or queue entry).
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoDemandProject'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo/demands/project-drain:
+    post:
+      operationId: drainPmoDemandProjects
+      summary: Drain the queued demand projects once the project object exists (0.15.9670).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: How many queued projects were drained.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoDemandDrain'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/demands/{id}/project:
+    get:
+      operationId: getPmoDemandProject
+      summary: The project created for a demand (0.15.9670).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The project (or queue entry).
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoDemandProject'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo/intake-capacity:
+    get:
+      operationId: getPmoIntakeCapacity
+      summary: The intake capacity for a site before a new demand (0.15.9670).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: amount, in: query, required: false, schema: {type: number}}
+      responses:
+        '200':
+          description: The capacity check.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoIntakeCapacity'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/demands/dedupe-check:
+    get:
+      operationId: checkPmoDemandDedupe
+      summary: Check whether an open demand already exists for a site and title (0.15.9670).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: title, in: query, required: true, schema: {type: string}}
+        - {name: requested_by, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The dedup result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoDedupeCheck'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/demands/{id}/funding-quorum:
+    get:
+      operationId: getPmoFundingQuorum
+      summary: The funding quorum check for a demand (0.15.9676).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The quorum state.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoFundingQuorum'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo/demands/{id}/funding-deciders:
+    get:
+      operationId: getPmoFundingDeciders
+      summary: Who may decide the funding of a demand (0.15.9676).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The deciders.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGovernanceRoute'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo/gate-decisions/{id}:
+    get:
+      operationId: getPmoGateDecision
+      summary: One stage gate decision (0.15.9671).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The decision.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateDecision'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo/gate-decisions/{id}/notify:
+    post:
+      operationId: notifyPmoGateDecision
+      summary: Deliver a gate decision through notify_emit (0.15.9671).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The delivery result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateNotify'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo/gate-decisions/{id}/deliveries:
+    get:
+      operationId: getPmoGateDeliveries
+      summary: The delivery rows of a gate decision (0.15.9671).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The deliveries.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateDeliveries'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo/gate-decisions/{id}/execution-complete:
+    post:
+      operationId: completePmoGateExecution
+      summary: Manually confirm a recorded kill or hold (0.15.9671).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoReasonInput'}}}
+      responses:
+        '200':
+          description: The completed execution.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateExecution'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/gate-due:
+    get:
+      operationId: getPmoGateDue
+      summary: The gate due dates with their computed state (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The due dates.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateDue'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: savePmoGateDue
+      summary: Save a gate due date (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateDueInput'}}}
+      responses:
+        '200':
+          description: The saved due date.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateDueRow'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/automation/kinds:
+    get:
+      operationId: getPmoAutomationKinds
+      summary: The PMO automation kinds (0.15.9672).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The kinds.
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/PmoAutomationKind'}}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/automation/flows:
+    get:
+      operationId: listPmoAutomationFlows
+      summary: The automation flows (0.15.9672).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The flows.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoAutomationFlows'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: registerPmoAutomationFlow
+      summary: Register an automation flow (0.15.9672).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoAutomationRegisterInput'}}}
+      responses:
+        '201':
+          description: The registered flow.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoAutomationFlow'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/automation/flows/{id}/enable:
+    post:
+      operationId: enablePmoAutomationFlow
+      summary: Enable or disable an automation flow (0.15.9672).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoEnableInput'}}}
+      responses:
+        '200':
+          description: The flow state.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoAutomationFlowEnable'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/automation/emit:
+    post:
+      operationId: emitPmoAutomation
+      summary: Emit a PMO automation event (0.15.9672).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoAutomationEmitInput'}}}
+      responses:
+        '200':
+          description: The emit result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoAutomationEmit'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/ticks:
+    get:
+      operationId: getPmoTicks
+      summary: The six PMO ticks (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The ticks.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoTicks'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/ticks/run-all:
+    post:
+      operationId: runAllPmoTicks
+      summary: Run all enabled PMO ticks (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The run result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoTickRunAll'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/ticks/{code}/run:
+    post:
+      operationId: runPmoTick
+      summary: Run one PMO tick (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due]}}
+      responses:
+        '200':
+          description: The run result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoTickRun'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/ticks/{code}/enable:
+    post:
+      operationId: enablePmoTick
+      summary: Enable or disable one PMO tick (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due]}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoEnableInput'}}}
+      responses:
+        '200':
+          description: The tick state.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoTickEnable'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/governance/types:
+    get:
+      operationId: getPmoGovernanceTypes
+      summary: The four governance types (0.15.9674).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The types.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGovernanceTypes'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/governance/route:
+    get:
+      operationId: getPmoGovernanceRoute
+      summary: The approval route for a governance type and area (0.15.9674).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site, demand, gate_decision, allocation, contract]}}
+        - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: area, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The route.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoGovernanceRoute'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/portfolios/{id}/board:
+    get:
+      operationId: getPmoPortfolioBoard
+      summary: The named members of a portfolio board (0.15.9674).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The board.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoPortfolioBoard'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: savePmoPortfolioBoard
+      summary: Save a portfolio board seat (0.15.9674).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoBoardSaveInput'}}}
+      responses:
+        '200':
+          description: The saved seat.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoBoardMember'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/portfolios/{id}/board/remove:
+    post:
+      operationId: removePmoBoardMember
+      summary: Remove a portfolio board seat (0.15.9674).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoBoardRemoveInput'}}}
+      responses:
+        '200':
+          description: The removed seat.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoBoardRemove'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/maturity:
+    get:
+      operationId: getPmoMaturity
+      summary: The maturity measurement (0.15.9674).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: scope, in: query, required: true, schema: {type: string, enum: [site, portfolio]}}
+        - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: portfolio_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The maturity.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoMaturity'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/maturity/assess:
+    post:
+      operationId: assessPmoMaturity
+      summary: Record a maturity assessment (0.15.9674).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoMaturityAssessInput'}}}
+      responses:
+        '201':
+          description: The assessment.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoMaturityAssessment'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/approval-areas:
+    get:
+      operationId: getPmoApprovalAreas
+      summary: The approval areas, including the PMO areas (0.15.9676).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The areas.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoApprovalAreas'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/settlements:
+    get:
+      operationId: listPmoSettlements
+      summary: The settlements linked to allocations (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The settlements.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoSettlements'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/settlements/{id}/settle:
+    post:
+      operationId: settlePmoSettlement
+      summary: Settle a pending settlement (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoSettlementSettleInput'}}}
+      responses:
+        '200':
+          description: The settled settlement.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoSettlement'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/reconciliation-runs:
+    get:
+      operationId: listPmoReconciliationRuns
+      summary: The scheduled reconciliation runs (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The runs.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoReconciliationRuns'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -41098,6 +41635,659 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PmoPathSettings:
+      description: '0.15.9677. The PMO path settings document (pmo.path).'
+      type: object
+      required: [version, demand, gates, automation, ticks, governance, approvals]
+      properties:
+        version: {type: integer}
+        demand:
+          type: object
+          required: [intake_max_open_per_site, auto_create, dedup_window_days]
+          properties:
+            intake_max_open_per_site: {type: integer, minimum: 1, maximum: 50}
+            auto_create: {type: boolean}
+            dedup_window_days: {type: integer, minimum: 0, maximum: 365}
+        gates:
+          type: object
+          required: [notify_on_decision, due_default_days, late_threshold_days, kill_requires_manual_execution]
+          properties:
+            notify_on_decision: {type: boolean}
+            due_default_days: {type: integer, minimum: 1, maximum: 90}
+            late_threshold_days: {type: integer, minimum: 1, maximum: 30}
+            kill_requires_manual_execution: {type: boolean}
+        automation:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        ticks:
+          type: object
+          required: [contract]
+          properties:
+            contract:
+              type: object
+              required: [notice_days, auto_terminate_expired]
+              properties:
+                notice_days: {type: integer, minimum: 1, maximum: 365}
+                auto_terminate_expired: {type: boolean}
+        governance:
+          type: object
+          required: [board_seat_default]
+          properties:
+            board_seat_default: {type: string, enum: [chair, member]}
+        approvals:
+          type: object
+          required: [pmo_areas_enabled]
+          properties:
+            pmo_areas_enabled: {type: boolean}
+    PmoPathSettingsSave:
+      description: '0.15.9677. The saved PMO path settings.'
+      type: object
+      required: [settings, version]
+      properties:
+        settings: {$ref: '#/components/schemas/PmoPathSettings'}
+        version: {type: integer}
+    PmoPathSettingsPutInput:
+      description: '0.15.9677. A partial PMO path settings save (deep-merged, siblings are kept).'
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        demand:
+          type: object
+          additionalProperties: false
+          properties:
+            intake_max_open_per_site: {type: integer, minimum: 1, maximum: 50}
+            auto_create: {type: boolean}
+            dedup_window_days: {type: integer, minimum: 0, maximum: 365}
+        gates:
+          type: object
+          additionalProperties: false
+          properties:
+            notify_on_decision: {type: boolean}
+            due_default_days: {type: integer, minimum: 1, maximum: 90}
+            late_threshold_days: {type: integer, minimum: 1, maximum: 30}
+            kill_requires_manual_execution: {type: boolean}
+        automation:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+        ticks:
+          type: object
+          additionalProperties: false
+          properties:
+            contract:
+              type: object
+              additionalProperties: false
+              properties:
+                notice_days: {type: integer, minimum: 1, maximum: 365}
+                auto_terminate_expired: {type: boolean}
+        governance:
+          type: object
+          additionalProperties: false
+          properties:
+            board_seat_default: {type: string, enum: [chair, member]}
+        approvals:
+          type: object
+          additionalProperties: false
+          properties:
+            pmo_areas_enabled: {type: boolean}
+    PmoPathMetrics:
+      description: '0.15.9677. The live PMO path metrics.'
+      type: object
+      required: [demands_by_status, demands_total, projects_from_demands, gate_decisions_total, gate_deliveries, gate_kill_recorded, gate_hold_recorded, automation_flows, automation_flows_enabled, automation_fires, tick_runs_24h, settlements_by_status, last_reconciliation, measured_at]
+      properties:
+        demands_by_status: {type: object, additionalProperties: {type: integer}}
+        demands_total: {type: integer, minimum: 0}
+        projects_from_demands: {type: integer, minimum: 0}
+        gate_decisions_total: {type: integer, minimum: 0}
+        gate_deliveries: {type: object, additionalProperties: {type: integer}}
+        gate_kill_recorded: {type: integer, minimum: 0}
+        gate_hold_recorded: {type: integer, minimum: 0}
+        automation_flows: {type: integer, minimum: 0}
+        automation_flows_enabled: {type: integer, minimum: 0}
+        automation_fires: {type: integer, minimum: 0}
+        tick_runs_24h: {type: object, additionalProperties: {type: integer}}
+        settlements_by_status: {type: object, additionalProperties: {type: integer}}
+        last_reconciliation: {type: [object, 'null']}
+        measured_at: {type: string, format: date-time}
+    PmoDemandProject:
+      description: '0.15.9670. The accepted demand and its project (or queue entry). The accept and the project read share this shape: only project_id and project_queued are always present.'
+      type: object
+      required: [project_id, project_queued]
+      properties:
+        id: {type: string, format: uuid}
+        demand_id: {type: string, format: uuid}
+        status: {type: string}
+        row_version: {type: integer}
+        project_id: {type: [string, 'null'], format: uuid}
+        project_queued: {type: boolean}
+        funding_amount: {type: [number, 'null']}
+        project: {type: [object, 'null']}
+        created_at: {type: [string, 'null'], format: date-time}
+        queue_status: {type: string}
+        queued_at: {type: string, format: date-time}
+        attempts: {type: integer}
+    PmoDemandDrain:
+      description: '0.15.9670. The result of draining the queued demand projects.'
+      type: object
+      required: [drained, still_queued]
+      properties:
+        drained: {type: integer, minimum: 0}
+        still_queued: {type: integer, minimum: 0}
+        reason: {type: string}
+    PmoIntakeCapacity:
+      description: '0.15.9670. The intake capacity for a site before a new demand.'
+      type: object
+      required: [ok, site_exists]
+      properties:
+        ok: {type: boolean}
+        site_exists: {type: boolean}
+        reason: {type: string}
+        open_demands: {type: integer, minimum: 0}
+        max_open_per_site: {type: integer, minimum: 1}
+        accepted_funding: {type: number}
+        funding_ceiling: {type: [number, 'null']}
+        funding_headroom: {type: [number, 'null']}
+        capacity_source: {type: string}
+    PmoDedupeCheck:
+      description: '0.15.9670. Whether an open demand already exists for a site and title.'
+      type: object
+      required: [duplicate, demand_id, code, status]
+      properties:
+        duplicate: {type: boolean}
+        demand_id: {type: [string, 'null'], format: uuid}
+        code: {type: [string, 'null']}
+        status: {type: [string, 'null']}
+    PmoDemandAcceptInput:
+      description: '0.15.9670. Accept a scored demand.'
+      type: object
+      additionalProperties: false
+      required: [reason, funding_amount]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        funding_amount: {type: number, minimum: 0}
+    PmoFundingQuorum:
+      description: '0.15.9676. The funding quorum check for a demand.'
+      type: object
+      required: [demand_id, may_fund, state]
+      properties:
+        demand_id: {type: string, format: uuid}
+        may_fund: {type: boolean}
+        state: {type: string, enum: [approved, rejected, pending, no_policy]}
+        evaluation: {type: [object, 'null']}
+        reason: {type: string}
+    PmoGateDecision:
+      description: '0.15.9671. One stage gate decision with its deliveries and its execution queue state.'
+      type: object
+      required: [id, gate_key, subject_kind, subject_id, round, decision, decided_by, decided_at, deliveries]
+      properties:
+        id: {type: string, format: uuid}
+        gate_key: {type: string}
+        subject_kind: {type: string}
+        subject_id: {type: string, format: uuid}
+        round: {type: integer}
+        decision: {type: string, enum: [go, kill, hold, recycle]}
+        goal_id: {type: [string, 'null'], format: uuid}
+        decided_by: {type: string, format: uuid}
+        decided_at: {type: string, format: date-time}
+        note: {type: [string, 'null']}
+        evidence: {type: object}
+        quorum_evaluation: {type: [object, 'null']}
+        deliveries:
+          type: array
+          items: {$ref: '#/components/schemas/PmoGateDelivery'}
+        execution:
+          type: [object, 'null']
+          properties:
+            state: {type: string, enum: [pending_manual, executed]}
+            requested_action: {type: string, enum: [kill, hold]}
+            requested_at: {type: string, format: date-time}
+            executed_by: {type: [string, 'null'], format: uuid}
+            executed_at: {type: [string, 'null'], format: date-time}
+            execution_note: {type: [string, 'null']}
+    PmoGateDelivery:
+      description: '0.15.9671. One delivery row of a gate decision.'
+      type: object
+      required: [id, recipient_id, kind, dedupe_key, execution_state]
+      properties:
+        id: {type: string, format: uuid}
+        recipient_id: {type: string, format: uuid}
+        recipient_name: {type: [string, 'null']}
+        kind: {type: string}
+        dedupe_key: {type: string}
+        execution_state: {type: string, enum: [delivered, recorded_not_executed, failed]}
+        note: {type: [string, 'null']}
+        delivered_at: {type: [string, 'null'], format: date-time}
+    PmoGateNotify:
+      description: '0.15.9671. The result of delivering a gate decision.'
+      type: object
+      required: [decision_id, notified, already_delivered, execution]
+      properties:
+        decision_id: {type: string, format: uuid}
+        notified: {type: integer, minimum: 0}
+        already_delivered: {type: integer, minimum: 0}
+        execution: {type: string, enum: [delivered, recorded_not_executed]}
+        automation_error: {type: [string, 'null']}
+    PmoGateExecution:
+      description: '0.15.9671. A manually completed kill or hold.'
+      type: object
+      required: [decision_id, subject_kind, subject_id, requested_action, state]
+      properties:
+        decision_id: {type: string, format: uuid}
+        subject_kind: {type: string}
+        subject_id: {type: string, format: uuid}
+        requested_action: {type: string, enum: [kill, hold]}
+        state: {type: string, enum: [executed]}
+        executed_by: {type: [string, 'null'], format: uuid}
+        executed_at: {type: [string, 'null'], format: date-time}
+    PmoGateDeliveries:
+      description: '0.15.9671. The delivery rows of a gate decision.'
+      type: array
+      items: {$ref: '#/components/schemas/PmoGateDelivery'}
+    PmoGateDueRow:
+      description: '0.15.9673. One gate due date with its computed state.'
+      type: object
+      required: [id, gate_key, subject_kind, subject_id, due_date, status, computed_status, days_until]
+      properties:
+        id: {type: string, format: uuid}
+        gate_key: {type: string}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        due_date: {type: string, format: date}
+        status: {type: string}
+        computed_status: {type: string, enum: [open, at_risk, late]}
+        days_until: {type: integer}
+    PmoGateDue:
+      description: '0.15.9673. The gate due dates with their computed state.'
+      type: object
+      required: [dues, late_threshold_days]
+      properties:
+        dues:
+          type: array
+          items: {$ref: '#/components/schemas/PmoGateDueRow'}
+        late_threshold_days: {type: integer, minimum: 1}
+    PmoGateDueInput:
+      description: '0.15.9673. Save a gate due date.'
+      type: object
+      additionalProperties: false
+      required: [reason, gate_key, subject_kind, subject_id, due_date]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        gate_key: {type: string, minLength: 1, maxLength: 100}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        due_date: {type: string, format: date}
+    PmoAutomationKind:
+      description: '0.15.9672. One PMO automation kind.'
+      type: object
+      required: [kind, name_en, name_ar, event, subject, dedupe, notify_kind, description_en, description_ar]
+      properties:
+        kind: {type: string, enum: [gate_decided, demand_accepted]}
+        name_en: {type: string}
+        name_ar: {type: string}
+        event: {type: string}
+        subject: {type: string}
+        dedupe: {type: string}
+        notify_kind: {type: string}
+        description_en: {type: string}
+        description_ar: {type: string}
+    PmoAutomationFlow:
+      description: '0.15.9672. One automation flow.'
+      type: object
+      required: [id, code, name_en, name_ar, kind, trigger, actions, enabled, version, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: string}
+        kind: {type: string, enum: [gate_decided, demand_accepted]}
+        trigger: {type: object}
+        actions: {type: array, items: {type: object}}
+        enabled: {type: boolean}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    PmoAutomationFlows:
+      description: '0.15.9672. The automation flows and their kinds.'
+      type: object
+      required: [flows, kinds]
+      properties:
+        flows:
+          type: array
+          items: {$ref: '#/components/schemas/PmoAutomationFlow'}
+        kinds:
+          type: array
+          items: {$ref: '#/components/schemas/PmoAutomationKind'}
+    PmoAutomationFlowEnable:
+      description: '0.15.9672. The state of a flow after switching it.'
+      type: object
+      required: [id, code, enabled, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        enabled: {type: boolean}
+        version: {type: integer}
+    PmoAutomationRegisterInput:
+      description: '0.15.9672. Register an automation flow (notify actions only).'
+      type: object
+      additionalProperties: false
+      required: [reason, kind, code, name_en, name_ar, actions]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        kind: {type: string, enum: [gate_decided, demand_accepted]}
+        code: {type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$'}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: string, minLength: 1, maxLength: 200}
+        actions:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, audience, title_en, title_ar, body_en, body_ar]
+            properties:
+              type: {type: string, enum: [notify]}
+              audience:
+                type: object
+                additionalProperties: false
+                required: [type]
+                properties:
+                  type: {type: string, enum: [system_admin, explicit]}
+              title_en: {type: string, minLength: 1, maxLength: 200}
+              title_ar: {type: string, minLength: 1, maxLength: 200}
+              body_en: {type: string, minLength: 1, maxLength: 2000}
+              body_ar: {type: string, minLength: 1, maxLength: 2000}
+              link: {type: string, minLength: 1, maxLength: 500}
+    PmoAutomationEmitInput:
+      description: '0.15.9672. Emit a PMO automation event.'
+      type: object
+      additionalProperties: false
+      required: [kind, subject]
+      properties:
+        kind: {type: string, enum: [gate_decided, demand_accepted]}
+        subject: {type: object}
+    PmoAutomationEmit:
+      description: '0.15.9672. The result of emitting a PMO automation event.'
+      type: object
+      required: [kind, flows, fired, notified, errors]
+      properties:
+        kind: {type: string, enum: [gate_decided, demand_accepted]}
+        flows: {type: integer, minimum: 0}
+        fired: {type: integer, minimum: 0}
+        notified: {type: integer, minimum: 0}
+        errors:
+          type: array
+          items: {type: object}
+    PmoTick:
+      description: '0.15.9673. One PMO tick.'
+      type: object
+      required: [code, name_en, name_ar, enabled, schedule]
+      properties:
+        code: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due]}
+        name_en: {type: string}
+        name_ar: {type: string}
+        enabled: {type: boolean}
+        schedule: {type: string}
+        last_run_at: {type: [string, 'null'], format: date-time}
+        last_result: {type: [object, 'null']}
+    PmoTicks:
+      description: '0.15.9673. The six PMO ticks.'
+      type: object
+      required: [ticks, runs_24h]
+      properties:
+        ticks:
+          type: array
+          items: {$ref: '#/components/schemas/PmoTick'}
+        runs_24h: {type: integer, minimum: 0}
+    PmoTickRun:
+      description: '0.15.9673. The result of running one PMO tick.'
+      type: object
+      required: [tick, status]
+      properties:
+        tick: {type: string}
+        status: {type: string, enum: [done, skipped, error]}
+        result: {type: object}
+        reason: {type: string}
+        error: {type: string}
+    PmoTickRunAll:
+      description: '0.15.9673. The result of running all enabled PMO ticks.'
+      type: object
+      required: [date, ran, done, skipped, errors, ticks]
+      properties:
+        date: {type: string, format: date}
+        ran: {type: integer, minimum: 0}
+        done: {type: integer, minimum: 0}
+        skipped: {type: integer, minimum: 0}
+        errors: {type: integer, minimum: 0}
+        ticks:
+          type: array
+          items: {$ref: '#/components/schemas/PmoTickRun'}
+    PmoTickEnable:
+      description: '0.15.9673. The state of a tick after switching it.'
+      type: object
+      required: [code, enabled]
+      properties:
+        code: {type: string}
+        enabled: {type: boolean}
+    PmoGovernanceType:
+      description: '0.15.9674. One governance type.'
+      type: object
+      required: [type, approval_routing, compliance_mandatory, direct_management, decision_rights, description_en, description_ar]
+      properties:
+        type: {type: string, enum: [supportive, controlling, directive, strategic]}
+        approval_routing: {type: string}
+        compliance_mandatory: {type: boolean}
+        direct_management: {type: boolean}
+        decision_rights: {type: string}
+        description_en: {type: string}
+        description_ar: {type: string}
+    PmoGovernanceTypes:
+      description: '0.15.9674. The four governance types and the current one.'
+      type: object
+      required: [current, types]
+      properties:
+        current: {type: string, enum: [supportive, controlling, directive, strategic]}
+        types:
+          type: array
+          items: {$ref: '#/components/schemas/PmoGovernanceType'}
+    PmoGovernanceRoute:
+      description: '0.15.9674. The approval route for a subject under the current PMO type.'
+      type: object
+      required: [type, approval_routing, decision_rights, compliance_mandatory, direct_management, decider_kind, deciders, fallback_used, subject_kind, subject_id, area, quorum_area, quorum_policy_attached, requires_quorum]
+      properties:
+        type: {type: string, enum: [supportive, controlling, directive, strategic]}
+        approval_routing: {type: string}
+        decision_rights: {type: string}
+        compliance_mandatory: {type: boolean}
+        direct_management: {type: boolean}
+        decider_kind: {type: string}
+        deciders:
+          type: array
+          items: {type: object}
+        fallback_used: {type: boolean}
+        subject_kind: {type: string}
+        subject_id: {type: string, format: uuid}
+        area: {type: [string, 'null']}
+        quorum_area: {type: [string, 'null']}
+        quorum_policy_attached: {type: boolean}
+        requires_quorum: {type: boolean}
+    PmoBoardMember:
+      description: '0.15.9674. One named seat on a portfolio board.'
+      type: object
+      required: [id, portfolio_id, user_id, seat]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        seat: {type: string, enum: [chair, member]}
+        created_at: {type: string, format: date-time}
+    PmoPortfolioBoard:
+      description: '0.15.9674. The named members of a portfolio board.'
+      type: object
+      required: [portfolio_id, members]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        members:
+          type: array
+          items: {$ref: '#/components/schemas/PmoBoardMember'}
+    PmoBoardSaveInput:
+      description: '0.15.9674. Seat a named member on a portfolio board.'
+      type: object
+      additionalProperties: false
+      required: [reason, user_id, seat]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        user_id: {type: string, format: uuid}
+        seat: {type: string, enum: [chair, member]}
+    PmoBoardRemoveInput:
+      description: '0.15.9674. Remove a portfolio board seat.'
+      type: object
+      additionalProperties: false
+      required: [reason, user_id]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        user_id: {type: string, format: uuid}
+    PmoBoardRemove:
+      description: '0.15.9674. The removed portfolio board seat.'
+      type: object
+      required: [portfolio_id, user_id, removed]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        user_id: {type: string, format: uuid}
+        removed: {type: boolean}
+    PmoMaturity:
+      description: '0.15.9674. The measured maturity level of a scope.'
+      type: object
+      required: [scope, level, target, meets_target, gates_defined, decisions, gates_with_evidence, assessments, benefit_review_attested]
+      properties:
+        scope: {type: string, enum: [site, portfolio]}
+        site_id: {type: [string, 'null'], format: uuid}
+        portfolio_id: {type: [string, 'null'], format: uuid}
+        level: {type: integer, minimum: 1, maximum: 5}
+        target: {type: integer, minimum: 1, maximum: 5}
+        meets_target: {type: boolean}
+        gates_defined: {type: integer}
+        decisions: {type: integer, minimum: 0}
+        gates_with_evidence: {type: integer, minimum: 0}
+        assessments: {type: integer, minimum: 0}
+        benefit_review_attested: {type: boolean}
+    PmoMaturityAssessment:
+      description: '0.15.9674. One recorded maturity assessment.'
+      type: object
+      required: [id, subject_kind, subject_id, level, assessed_at]
+      properties:
+        id: {type: string, format: uuid}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        level: {type: integer, minimum: 1, maximum: 5}
+        assessed_at: {type: string, format: date-time}
+    PmoMaturityAssessInput:
+      description: '0.15.9674. Record a maturity assessment.'
+      type: object
+      additionalProperties: false
+      required: [reason, subject_kind, subject_id, level, note]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        level: {type: integer, minimum: 1, maximum: 5}
+        note: {type: string, minLength: 3, maxLength: 2000}
+        evidence: {type: object}
+    PmoApprovalArea:
+      description: '0.15.9676. One approval area.'
+      type: object
+      required: [key, table, state_col, kind, name_en, name_ar]
+      properties:
+        key: {type: string}
+        table: {type: string}
+        state_col: {type: string}
+        kind: {type: string, enum: [level, single, bypass]}
+        name_en: {type: string}
+        name_ar: {type: string}
+    PmoApprovalAreas:
+      description: '0.15.9676. The approval areas, including the PMO areas.'
+      type: object
+      required: [areas, pmo_areas]
+      properties:
+        areas:
+          type: array
+          items: {$ref: '#/components/schemas/PmoApprovalArea'}
+        pmo_areas:
+          type: array
+          items: {$ref: '#/components/schemas/PmoApprovalArea'}
+    PmoSettlement:
+      description: '0.15.9673. One settlement linked to an allocation.'
+      type: object
+      required: [id, allocation_id, site_id, status, currency, version, created_at, allocation_status, allocation_skill]
+      properties:
+        id: {type: string, format: uuid}
+        allocation_id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        status: {type: string, enum: [pending, settled, voided]}
+        amount: {type: [number, 'null']}
+        currency: {type: string}
+        settled_at: {type: [string, 'null'], format: date-time}
+        void_reason: {type: [string, 'null']}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        allocation_status: {type: string}
+        allocation_skill: {type: string}
+    PmoSettlements:
+      description: '0.15.9673. The settlements linked to allocations.'
+      type: object
+      required: [settlements]
+      properties:
+        settlements:
+          type: array
+          items: {$ref: '#/components/schemas/PmoSettlement'}
+    PmoSettlementSettleInput:
+      description: '0.15.9673. Settle a pending settlement.'
+      type: object
+      additionalProperties: false
+      required: [reason, amount, currency]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        amount: {type: number, exclusiveMinimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+    PmoReconciliationRun:
+      description: '0.15.9673. One scheduled reconciliation run.'
+      type: object
+      required: [id, run_date, entries_total, matched_total, unmatched_total, overrun_checked, result, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        run_date: {type: string, format: date}
+        entries_total: {type: integer, minimum: 0}
+        matched_total: {type: integer, minimum: 0}
+        unmatched_total: {type: integer, minimum: 0}
+        overrun_checked: {type: boolean}
+        overrun_reason: {type: [string, 'null']}
+        result: {type: object}
+        created_at: {type: string, format: date-time}
+    PmoReconciliationRuns:
+      description: '0.15.9673. The scheduled reconciliation runs.'
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items: {$ref: '#/components/schemas/PmoReconciliationRun'}
+    PmoReasonInput:
+      description: '0.15.9670. A reason only (3 to 1000 characters).'
+      allOf:
+      - $ref: '#/components/schemas/WithReason'
+    PmoEnableInput:
+      description: '0.15.9672. Switch a flow or a tick on or off.'
+      type: object
+      additionalProperties: false
+      required: [reason, enabled]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]

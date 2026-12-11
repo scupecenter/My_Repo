@@ -569,6 +569,30 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
+| pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
+| pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |
+| pmo_demand_projects | Deleted with the sites part | The one project created per accepted demand. |
+| pmo_demand_project_queue | Deleted with the sites part | The demands waiting for the project object. |
+| pmo_stage_gate_definitions | KEEP | The five stage gates. |
+| pmo_stage_gate_decisions | KEEP | The gate decisions (append-only). |
+| pmo_maturity_levels | KEEP | The maturity levels 1 to 5. |
+| pmo_maturity_assessments | KEEP | The recorded maturity assessments. |
+| pmo_gate_decision_deliveries | Deleted with the sites part | The delivery rows of the gate decisions. |
+| pmo_gate_execution_queue | Deleted with the sites part | The kill/hold decisions waiting for manual execution. |
+| automation_flows | KEEP | The automation flows (the unified registry). |
+| automation_flow_fires | LOG | The fired automation events. |
+| pmo_allocations | Deleted with the sites part | The allocations. |
+| pmo_contracts | Deleted with the sites part | The contracts. |
+| pmo_risk_exposure_snapshots | LOG | The risk-exposure snapshots. |
+| pmo_ledger_entries | Deleted with the sites part | The ledger entries. |
+| pmo_ledger_matches | Deleted with the sites part | The ledger matches. |
+| pmo_ticks | KEEP | The six scheduled ticks (all off). |
+| pmo_tick_runs | LOG | The tick runs. |
+| pmo_settlements | Deleted with the sites part | The settlements linked to allocations. |
+| pmo_reconciliation_runs | LOG | The scheduled reconciliation runs. |
+| pmo_gate_due_dates | Deleted with the sites part | The gate due dates. |
+| pmo_portfolio_board_members | KEEP | The named members of the portfolio boards. |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |

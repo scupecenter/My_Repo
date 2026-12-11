@@ -160,6 +160,9 @@ import { ForecastWindowController } from './dashboard/forecast-window.controller
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
+import { PmoPathController } from './pmo-path/pmo-path.controller';
+import { PmoPathSettingsController } from './pmo-path/pmo-path-settings.controller';
+import { PmoPathService } from './pmo-path/pmo-path.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { WeatherController } from './weather/weather.controller';
@@ -441,6 +444,7 @@ GuestAccessController,
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
+      PmoPathController, PmoPathSettingsController, // PMO bundle J-2 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
@@ -527,6 +531,7 @@ GuestAccessService,
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
+      PmoPathService, // PMO bundle J-2 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
