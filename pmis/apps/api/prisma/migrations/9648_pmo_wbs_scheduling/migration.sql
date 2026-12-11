@@ -5,7 +5,7 @@
 -- effort, skill, an optional milestone link), the critical path against the approved baseline version in force, a schedule simulation with the same
 -- three adjustment kinds as the what-if engine (#1933) at WBS granularity, and a resource-levelled preview against the capacity plan (0666).
 --   Nodes keep their finish derived from start plus duration in working days; a started node keeps its actual start and only its remaining duration
---   can shrink; a done node never moves. The plan is read, never written, by a run: a simulation stores one journal row only.
+--   can shrink; a done node never moves. An FS successor starts on its predecessor's finish day (its planned_start does not floor the dependency-driven early start). The plan is read, never written, by a run: a simulation stores one journal row only.
 -- WHO. Switch: ui.features pmo_wbs (this migration, default off); while off every function below answers not_found. A read needs view on the
 -- dashboard module and is limited to the caller's regions. Saving and hiding need the existing overrides.reassign grant. No new permission key.
 -- Hide, never delete. Every save and hide is one audit row. The PMO type is a setting owned by PMO-13; nothing here reads or gates on it.
@@ -436,7 +436,11 @@ BEGIN
       WITH c AS (
         SELECT w.id,
           CASE WHEN w.done OR w.started THEN w.es
-          ELSE greatest(coalesce(w.planned_start, today), w.floor_es,
+          -- A node with incoming dependencies starts on its dependency-driven day: an FS successor starts on the
+          -- predecessor's finish day, so planned_start (the day after the predecessor finishes in the usual plan)
+          -- must not floor the early start, or the finish lands one working day late. planned_start stays the
+          -- floor only for nodes with no incoming dependency; the adjustment floor (floor_es) still applies.
+          WHEN EXISTS (SELECT 1 FROM _wbe e WHERE e.to_node_id = w.id) THEN greatest(w.floor_es,
             (SELECT max(CASE e.kind
               WHEN 'FS' THEN public.cal_add_workdays(p.ef, e.lag_days, cal)
               WHEN 'SS' THEN public.cal_add_workdays(p.es, e.lag_days, cal)
@@ -444,6 +448,7 @@ BEGIN
               WHEN 'SF' THEN public.cal_add_workdays(public.cal_add_workdays(p.es, e.lag_days, cal), -(w.dur_eff - 1), cal)
               END)
              FROM _wbe e JOIN _wbs p ON p.id = e.from_node_id WHERE e.to_node_id = w.id))
+          ELSE greatest(coalesce(w.planned_start, today), w.floor_es)
           END AS nes
         FROM _wbs w
       )
@@ -576,7 +581,7 @@ BEGIN
   per_day := (coalesce((cfg ->> 'days_per_week')::numeric, 5) * coalesce((cfg ->> 'utilization_pct')::numeric, 80)) / 100.0;
   SELECT coalesce(jsonb_agg(to_char(w0 + (g * 7), 'YYYY-MM-DD') ORDER BY g), '[]'::jsonb) INTO weeks FROM generate_series(0, hor - 1) g;
   WITH cap AS (
-    SELECT sk.code AS skill, coalesce(max(sk.name_en), sk.code) AS name_en,
+    SELECT sk.code AS skill, sk.code AS name_en, -- sk is unnest(c.skills): a code only, there is no name_en to take the max of
            round(coalesce(sum(c.size * per_day / greatest(array_length(c.skills, 1), 1)), 0)::numeric, 1) AS cap_days
       FROM jsonb_to_recordset(cfg -> 'crews') AS c(id text, region_id int, name text, size numeric, skills text[])
       JOIN LATERAL unnest(c.skills) AS sk(code) ON true
