@@ -131,6 +131,10 @@ import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { CopySettingLinkButton, SettingNoAccess, useSettingDeepLink } from './SettingDeepLink';
+import { SettingsDefaults } from './SettingsDefaults';
+import { SectionResetButton, SystemResetCard } from './SettingsReset';
+import { parseSettingHash } from './settingsDeepLink';
 import { SettingsBundle } from './SettingsBundle';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -146,7 +150,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
+  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'defaults', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -227,6 +231,7 @@ export function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  useSettingDeepLink();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
@@ -256,10 +261,16 @@ function TabFrame({ tab }: { tab: string }) {
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
   const section = useLocation().pathname.split('/')[4] ?? '';
   if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
+  // C2-1: a deep link to a setting of a section this role may not open shows the
+  // no-access notice and never the setting or its value.
+  const deepKey = parseSettingHash(useLocation().hash);
+  const sectionDef = def?.sections.find((s) => s.key === section);
+  if (deepKey && sectionDef?.adminOnly && me.data && !me.data.is_system_admin) return <SettingNoAccess />;
   return (
-    <div>
+    <div data-settings-section={`${tab}/${section}`}>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+        {section && <span className="ms-auto flex gap-1"><SectionResetButton tab={tab} section={section} /><CopySettingLinkButton group={tab} section={section} /></span>}
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
@@ -281,7 +292,9 @@ function SettingsIndex() {
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
+    <>
+      <SystemResetCard />
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
         return (
@@ -296,7 +309,8 @@ function SettingsIndex() {
           </div>
         );
       })}
-    </section>
+      </section>
+    </>
   );
 }
 
@@ -442,6 +456,7 @@ export function SettingsRoutes() {
           <Route path="file-limits" element={<FileLimitsSettings />} />
           <Route path="scoped" element={<ScopedSettings />} />
           <Route path="values" element={<SystemValues />} />
+          <Route path="defaults" element={<SettingsDefaults />} />
           <Route path="changes" element={<ConfigChanges />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>

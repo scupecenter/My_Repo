@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -107,5 +107,59 @@ export class SettingsScreensController {
     const r = await this.screens.setNotificationsModule(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  /** GET /settings/search (C2-2, migration 10341): the deep settings search, server-side with pagination. */
+  @Get('search')
+  search(
+    @Query('q') q: string | undefined,
+    @Query('changed_only') changedOnly: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Query('offset') offset: string | undefined,
+  ) {
+    return this.screens.searchSettings(q ?? '', changedOnly === 'true', Number(limit ?? 20), Number(offset ?? 0));
+  }
+
+  // ------------------------------------------------------------------ settings reset (C2-3, migration 10340)
+  /** GET /settings/reset-catalogue: every resettable setting with its shipped value (the read-only defaults reference). */
+  @Get('reset-catalogue')
+  resetCatalogue() {
+    return this.screens.resetCatalogue();
+  }
+
+  /** GET /settings/sections/:id/reset-preview: the dry run of a section reset (what would change, with the value now and the shipped value). */
+  @Get('sections/:id/reset-preview')
+  resetSectionPreview(@Param('id') id: string) {
+    return this.screens.resetSectionPreview(id);
+  }
+
+  /** POST /settings/sections/:id/reset: restore one section to its shipped values. The body holds only the mandatory reason. */
+  @Post('sections/:id/reset')
+  resetSection(@Param('id') id: string, @Body() body: unknown) {
+    return this.screens.resetSection(id, body);
+  }
+
+  /** GET /settings/reset-all-preview: the dry run of a system reset, every section with its entries. */
+  @Get('reset-all-preview')
+  resetAllPreview() {
+    return this.screens.resetAllPreview();
+  }
+
+  /** POST /settings/reset-all: restore every section to its shipped values (System Admin, step-up, reason, gate key). */
+  @Post('reset-all')
+  resetAll(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.screens.resetAll(auth, body);
+  }
+
+  /** GET /settings/allow-system-reset: whether a System Admin may reset all settings at once. */
+  @Get('allow-system-reset')
+  allowSystemReset() {
+    return this.screens.allowSystemReset();
+  }
+
+  /** PUT /settings/allow-system-reset: allow or forbid a system reset (System Admin, reason). */
+  @Put('allow-system-reset')
+  setAllowSystemReset(@Body() body: unknown) {
+    return this.screens.setAllowSystemReset(body);
   }
 }
