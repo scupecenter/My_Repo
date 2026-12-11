@@ -947,3 +947,13 @@ export const useSetCalendarEngine = () => {
     onSettled: () => refresh(qc, 'calendar-engine'),
   });
 };
+
+/** SCIM test/verify (FT-27 audit gap #4, contract 0.15.9628, no migration): the admin door that validates the stored bearer token against the SCIM endpoint. The token is never returned. */
+export type ScimTestResult = { ok: boolean; code: string; message: string; checks: { enabled: boolean; has_secret: boolean; token_valid: boolean; endpoint_ok: boolean }; users: number; checked_at: string };
+export const useTestScim = () => {
+  const qc = useQueryClient();
+  return useMutation<ScimTestResult, ApiError, Record<string, never>>({
+    mutationFn: () => api.post('/settings/integrations/external/scim/test', { body: {} }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
