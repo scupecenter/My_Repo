@@ -15,6 +15,7 @@ export function IntegrationHealth() {
   const health = useIntegrationHealth();
   const silence = useSilenceLink();
   const [pending, setPending] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
   const items = health.data?.items ?? [];
 
   return (
@@ -36,7 +37,7 @@ export function IntegrationHealth() {
                 <dt className="text-mute">{t('integration.health_dead')}</dt><dd>{h.dead_count}</dd>
                 <dt className="text-mute">{t('integration.health_failrate')}</dt><dd>{h.failure_rate_pct}%</dd>
               </dl>
-              {ALERT_SILENCE_ENFORCED && (h.silenced_until && Date.parse(h.silenced_until) > Date.now() ? <p className="text-xs text-mute" data-testid={`health-silenced-${h.code}`}>{t('integration.silenced_until', { at: fmtTs(h.silenced_until) })}</p> : (
+              {ALERT_SILENCE_ENFORCED && (h.silenced_until && Date.parse(h.silenced_until) > now ? <p className="text-xs text-mute" data-testid={`health-silenced-${h.code}`}>{t('integration.silenced_until', { at: fmtTs(h.silenced_until) })}</p> : (
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid={`silence-${h.code}`} onClick={() => setPending(h.link_id)}>{t('integration.silence')}</button>
               ))}
             </div>
@@ -51,3 +52,4 @@ export function IntegrationHealth() {
     </section>
   );
 }
+
