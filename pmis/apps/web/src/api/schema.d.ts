@@ -4,6 +4,140 @@
  */
 
 export interface paths {
+    "/auth/saml/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The SAML Assertion Consumer Service (public; IdP form POST)
+         * @description 0.15.4264. FT-03. Public. The IdP POSTs the Response as a form field; a SAMLResponse in the query string is never read. On success sets the
+         *     session cookie and 302 to the app root. A failed assertion answers the same 401 as local sign-in.
+         */
+        post: operations["samlAcs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/login/{idp_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start a SAML sign-in at one identity provider (public, 302)
+         * @description 0.15.4264. FT-03. Public. 302 to the IdP with the AuthnRequest; binds the request to the browser with an HttpOnly, SameSite=None, Secure cookie
+         *     (15 minutes; the ACS answer is a cross-site POST from the IdP).
+         */
+        get: operations["startSamlLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The SAML service-provider metadata document (public)
+         * @description 0.15.4264. FT-03. Public. `Cache-Control: no-store`.
+         */
+        get: operations["getSamlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/saml/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The enabled SAML identity providers for the sign-in page (public)
+         * @description 0.15.4264. FT-03. Public; labels only. `Cache-Control: no-store`.
+         */
+        get: operations["getSamlProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish an SSO sign-in (the issuer redirects here) (0.15.906)
+         * @description No session. The state is checked and consumed (a replay never gets a session), the code is exchanged (`client_secret_post`), and the
+         *     RS256 identity token is verified against the issuer's JWKS: signature, issuer, audience, expiry and the nonce of the attempt. When the
+         *     provider's account email is not the email the identifier on the sign-in form resolved to, the sign-in is refused and logged
+         *     (`callback_account_mismatch`). A first SSO sign-in provisions the account by email with status `pending_assignment` (a System Admin
+         *     assigns roles later; migration 0906, `oidc_user_upsert`). On success the session cookie `pmis_session` is set (`HttpOnly`, `Secure`,
+         *     `SameSite=Strict`, path `/api`, 12 hours, `auth_method` `oidc`) and the answer is 302 to the app (`return_to` of the attempt).
+         *     Failures answer 400 `validation_failed` (unknown, used or expired attempt) or 401 `invalid_credentials` (exchange or token check).
+         *     While the sign-in block (0.15.904) is on, the session create raises `sign_in_paused` for everyone except a System Admin, exactly as
+         *     the local sign-in. Rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["authSsoCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start an SSO sign-in (302 to the configured OpenID Connect issuer) (0.15.906)
+         * @description No session. Answers 302 to the issuer's authorize URL while SSO is on (Settings > Security > SSO), 404 `not_found` while it is off.
+         *     `identifier` (optional) is the same identifier as the sign-in box; only when it is email-shaped does it reach the provider as `login_hint`
+         *     (ADR 0002 section 9b: the resolution stays server-side). `return_to` (optional) is a path on this app the callback returns to
+         *     (default `/my-work`; anything else is ignored, so the flow is never an open redirect). The attempt lives server-side (state, nonce,
+         *     10 minutes, single use; migration 0906, table `oidc_states`). Rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["authSsoLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -1144,6 +1278,191 @@ export interface paths {
          * @description Same rights as create. A department is never deleted; deactivating it keeps its members' link.
          */
         patch: operations["updateDepartment"];
+        trace?: never;
+    };
+    "/settings/integrations/saml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The SAML service provider row plus every identity provider
+         * @description 0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). For Settings > Integrations > SAML. `Cache-Control: no-store`.
+         */
+        get: operations["getSamlOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/saml/idps/{idp_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create or save a SAML identity provider (reason, If-Match, audited)
+         * @description 0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). `new` creates an IdP, any other id saves it (404 `not_found` for an unknown
+         *     one). URLs are https only. An empty or missing `certificate` on an update keeps the stored one; a create must bring one (422 otherwise). `reason` 3
+         *     to 500 characters. If-Match, 412 `precondition_failed` on a stale version.
+         */
+        put: operations["saveSamlIdp"];
+        post?: never;
+        /**
+         * Delete a SAML identity provider (reason, audited)
+         * @description 0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown id. Refused 409 `conflict` while accounts link
+         *     to it. `reason` 3 to 500 characters.
+         */
+        delete: operations["deleteSamlIdp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/saml/sp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the SAML service-provider row (reason, If-Match, audited)
+         * @description 0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). Entity id, https ACS URL and enabled; `reason` 3 to 500 characters. If-Match,
+         *     412 `precondition_failed` on a stale version.
+         */
+        put: operations["setSamlSp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/saml/users/{user_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow or take back the first SAML link of one account (reason, audited)
+         * @description 0.15.4264. FT-03. System Admin (403 `action_forbidden` otherwise). `allowed` true lets the named existing account make its first SAML link; false
+         *     takes the allowance back. `reason` 3 to 500 characters.
+         */
+        put: operations["allowSamlLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/m365-sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Microsoft 365 / Entra ID preset (0.15.8910)
+         * @description System Admin or `admin.settings` view. GAP2-05 (migration 8910). `can_edit` is true for a System Admin.
+         */
+        get: operations["getM365Sso"];
+        /**
+         * Change the Microsoft 365 / Entra ID preset (System Admin, reason, step-up, If-Match, audited) (0.15.8910)
+         * @description System Admin only (403 `action_forbidden`). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+         *     Turning the preset on needs a tenant; a carrier (`oidc_enabled`, `saml_enabled`, `scim_enabled`) can be chosen only while it is on (422 `validation_failed`).
+         *     Saving the preset already in force is 409 `invalid_transition`. Audited `m365_sso_update` with before and after.
+         */
+        put: operations["setM365Sso"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The SSO (OpenID Connect) settings (System Admin only) (0.15.906)
+         * @description System Admin only (403 `action_forbidden` otherwise). The client secret is never returned; `has_secret` says one is stored. N-065 (migration 0906).
+         */
+        get: operations["getSso"];
+        /**
+         * Change the SSO settings (System Admin, reason, step-up, If-Match, audited) (0.15.906)
+         * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Turning SSO on needs an https issuer URL and a client id (422 `invalid` / `required`). An empty `client_secret` keeps the stored
+         *     secret; a new value is encrypted by the API (AES-256-GCM, `TOTP_ENC_KEY`) before it is stored, and is never returned. Saving the configuration
+         *     already in force is 409 `invalid_transition`. Audited `sso_update` with before and after (the secret as `has_secret`, never the envelope).
+         */
+        put: operations["setSso"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public SSO button config (no session) (0.15.906)
+         * @description No session: the little the sign-in page shows before anyone signs in - `enabled` and the button texts, nothing else. No version, no urls,
+         *     no audit data. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address (429 `rate_limited` with `Retry-After`).
+         */
+        get: operations["getSsoPublic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso/users/{user_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow or take back linking an existing account to an OIDC identity (System Admin, step-up, audited)
+         * @description 0.15.9351. System Admin only, with a fresh step-up (403 `action_forbidden` otherwise); a System Admin account is never a target. `allowed` true
+         *     lets the named existing account be linked to an OIDC identity by its email claim on its next sign-in; false takes the allowance back. `reason`
+         *     required. Audited `oidc_link_allow`.
+         */
+        put: operations["allowOidcLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/users/{user_id}/org": {
@@ -19339,6 +19658,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        M365Sso: {
+            config: components["schemas"]["M365SsoConfig"];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            can_edit: boolean;
+        };
+        M365SsoConfig: {
+            enabled: boolean;
+            tenant_id: string;
+            issuer_template: string;
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            scim_enabled: boolean;
+            jit_provision: boolean;
+            allowed_domains: string[];
+        };
+        M365SsoInput: {
+            config: components["schemas"]["M365SsoConfig"];
+            reason: string;
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -19545,6 +19885,46 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        /** @description The SSO (OpenID Connect) settings (0.15.906, migration 0906). The client secret is never returned; `has_secret` says one is stored. */
+        Sso: {
+            enabled: boolean;
+            /** @description The issuer base URL (https); its `/.well-known/openid-configuration` must answer. */
+            issuer_url: string;
+            client_id: string;
+            has_secret: boolean;
+            /** @description Space-separated; default `openid profile email`. */
+            scopes: string;
+            /** @description Sign-in button label in English; empty shows the default. */
+            button_en: string;
+            /** @description Sign-in button label in Arabic; empty shows the default. */
+            button_ar: string;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"];
+            /** @description ETag; send back as `If-Match`. */
+            version: number;
+            can_edit: boolean;
+        };
+        SsoInput: {
+            enabled: boolean;
+            issuer_url: string;
+            client_id: string;
+            /**
+             * Format: password
+             * @description Empty keeps the stored secret. A new value is encrypted by the API before it is stored and is never returned.
+             */
+            client_secret?: string;
+            scopes?: string;
+            button_en?: string;
+            button_ar?: string;
+            reason: string;
+        };
+        /** @description The little the sign-in page shows before anyone signs in (0.15.906). */
+        SsoPublic: {
+            enabled: boolean;
+            button_en: string;
+            button_ar: string;
         };
         StartChecklist: {
             done: number;
@@ -35472,6 +35852,147 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    samlAcs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    SAMLResponse?: string;
+                    RelayState?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in; redirect to the app root. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    startSamlLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                idp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the identity provider. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metadata XML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSamlProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The providers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    authSsoCallback: {
+        parameters: {
+            query: {
+                code: string;
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed in; redirect to the app. */
+            302: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    authSsoLogin: {
+        parameters: {
+            query?: {
+                identifier?: string;
+                return_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the issuer's authorize URL. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;
@@ -37298,6 +37819,360 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSamlOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveSamlIdp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                idp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity_id: string;
+                    label: string;
+                    sso_url: string;
+                    slo_url?: string | null;
+                    certificate?: string | null;
+                    /** @enum {string} */
+                    nameid_format: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress" | "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent" | "urn:oasis:names:tc:SAML:2.0:nameid-format:transient" | "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified";
+                    email_attribute: string;
+                    first_name_attribute: string;
+                    last_name_attribute: string;
+                    jit_provision: boolean;
+                    enforce_sso: boolean;
+                    allowed_domains?: string[];
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteSamlIdp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                idp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSamlSp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity_id: string;
+                    acs_url: string;
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    allowSamlLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    allowed: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getM365Sso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preset. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["M365Sso"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setM365Sso: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["M365SsoInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["M365Sso"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sso"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSso: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sso"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSsoPublic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public SSO button config. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoPublic"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    allowOidcLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    allowed: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

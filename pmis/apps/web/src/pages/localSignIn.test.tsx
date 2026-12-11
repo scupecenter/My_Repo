@@ -500,6 +500,13 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      // routes added by this PR
+      'DELETE /settings/integrations/saml/idps/:id', 'GET /auth/saml/login/:id', 'GET /auth/saml/metadata',
+      'GET /auth/saml/providers', 'GET /auth/sso/callback', 'GET /auth/sso/login',
+      'GET /settings/integrations/saml', 'GET /settings/m365-sso', 'GET /settings/sso',
+      'GET /settings/sso/public', 'POST /auth/saml/acs', 'PUT /settings/integrations/saml/idps/:id',
+      'PUT /settings/integrations/saml/sp', 'PUT /settings/integrations/saml/users/:id/link', 'PUT /settings/m365-sso',
+      'PUT /settings/sso', 'PUT /settings/sso/users/:user_id/link',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
