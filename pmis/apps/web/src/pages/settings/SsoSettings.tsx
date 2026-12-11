@@ -1,0 +1,269 @@
+import { KeyRound } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSetSsoSettings, useSsoSettings, useTestSsoConnection } from '@/api/settings';
+import type { SsoTestResult } from '@/api/types';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
+import { useToast } from '@/components/Toast';
+import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
+
+type Draft = {
+  enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; jit_provision: boolean;
+  allowed_domains: string; oidc_client_id: string; oidc_scopes: string; client_secret: string; clear_client_secret: boolean;
+  saml_entity_id: string; saml_idp_sso_url: string; saml_idp_entity_id: string; saml_nameid_format: string;
+  saml_idp_cert: string; clear_saml_cert: boolean;
+};
+
+const NAMEID_FORMATS = [
+  'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+  'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+  'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified',
+] as const;
+
+/**
+ * Settings > Security > SSO (migration 9632, audit gap #8): single sign-on with Microsoft 365 / Entra ID (OIDC),
+ * SCIM provisioning, and the SAML settings surface. Everything is off by default; local sign-in stays the fallback.
+ * SAML sign-in is not available yet (9632 boundary): the toggle stays off and the metadata is there for the Entra app
+ * registration. Secrets are write-only: they are stored encrypted and never shown again. A System Admin changes this
+ * with a reason and a step-up (audited).
+ */
+export function SsoSettings() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useSsoSettings(), set = useSetSsoSettings(), test = useTestSsoConnection();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [open, setOpen] = useState(false);
+  const [results, setResults] = useState<Partial<Record<'oidc' | 'saml' | 'scim', SsoTestResult>>>({});
+  if (!q.data) return <QueryFallback queries={[q]} testid="sso-loading" />;
+  const cur = q.data;
+  const v: Draft = draft ?? {
+    enabled: cur.enabled, tenant_id: cur.tenant_id, oidc_enabled: cur.oidc_enabled, saml_enabled: cur.saml_enabled,
+    jit_provision: cur.jit_provision, allowed_domains: cur.allowed_domains.join(', '), oidc_client_id: cur.oidc_client_id,
+    oidc_scopes: cur.oidc_scopes, client_secret: '', clear_client_secret: false,
+    saml_entity_id: cur.saml_entity_id, saml_idp_sso_url: cur.saml_idp_sso_url, saml_idp_entity_id: cur.saml_idp_entity_id,
+    saml_nameid_format: cur.saml_nameid_format, saml_idp_cert: '', clear_saml_cert: false,
+  };
+  const domains = v.allowed_domains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+  const clean = { ...v, tenant_id: v.tenant_id.trim(), oidc_client_id: v.oidc_client_id.trim(), oidc_scopes: v.oidc_scopes.trim(),
+    saml_entity_id: v.saml_entity_id.trim(), saml_idp_sso_url: v.saml_idp_sso_url.trim(), saml_idp_entity_id: v.saml_idp_entity_id.trim() };
+  const dirty = clean.enabled !== cur.enabled || clean.tenant_id !== cur.tenant_id || clean.oidc_enabled !== cur.oidc_enabled
+    || clean.saml_enabled !== cur.saml_enabled || clean.jit_provision !== cur.jit_provision
+    || domains.join(',') !== cur.allowed_domains.join(',')
+    || clean.oidc_client_id !== cur.oidc_client_id || clean.oidc_scopes !== cur.oidc_scopes
+    || clean.client_secret !== '' || clean.clear_client_secret
+    || clean.saml_entity_id !== cur.saml_entity_id || clean.saml_idp_sso_url !== cur.saml_idp_sso_url
+    || clean.saml_idp_entity_id !== cur.saml_idp_entity_id || clean.saml_nameid_format !== cur.saml_nameid_format
+    || clean.saml_idp_cert !== '' || clean.clear_saml_cert;
+  const ro = !cur.can_edit;
+  const ar = i18n.language === 'ar';
+  const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
+  const runTest = (provider: 'oidc' | 'saml' | 'scim') =>
+    test.mutate({ provider }, { onSuccess: (r) => setResults((prev) => ({ ...prev, [provider]: r })) });
+  const save = (reason: string, done?: (ok: boolean) => void) => {
+    const c = clean;
+    set.mutate({
+      version: cur.version, enabled: c.enabled, tenant_id: c.tenant_id, oidc_enabled: c.oidc_enabled,
+      saml_enabled: c.saml_enabled, jit_provision: c.jit_provision, allowed_domains: domains,
+      oidc_client_id: c.oidc_client_id, oidc_scopes: c.oidc_scopes,
+      ...(c.client_secret ? { client_secret: c.client_secret } : {}),
+      ...(c.clear_client_secret ? { clear_client_secret: true } : {}),
+      saml_entity_id: c.saml_entity_id, saml_idp_sso_url: c.saml_idp_sso_url, saml_idp_entity_id: c.saml_idp_entity_id,
+      saml_nameid_format: c.saml_nameid_format,
+      ...(c.saml_idp_cert ? { saml_idp_cert: c.saml_idp_cert } : {}),
+      ...(c.clear_saml_cert ? { clear_saml_cert: true } : {}),
+      reason,
+    }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); done?.(true); }, onError: () => done?.(false) });
+  };
+  const uris = cur.redirect_uris;
+  const testRow = (provider: 'oidc' | 'saml' | 'scim', label: string) => {
+    const r = results[provider];
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" data-testid={`sso-test-${provider}`} disabled={test.isPending || ro}
+          onClick={() => runTest(provider)}>{label}</button>
+        {r && (
+          <span className="text-sm" data-testid={`sso-test-${provider}-result`} role="status">
+            <span className={r.ok ? 'font-semibold text-state-done-fg' : 'font-semibold text-lateInk'}>{t(r.ok ? 'sso.test_ok' : 'sso.test_fail')}</span>
+            {' '}{r.detail}
+          </span>
+        )}
+        {test.isPending && test.variables?.provider === provider && <span className="text-sm text-mute">…</span>}
+      </div>
+    );
+  };
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-sso-settings">
+      <div>
+        <h2 className="flex items-center gap-2 font-bold"><KeyRound size={16} aria-hidden />{t('sso.title')}</h2>
+        <p className="text-sm text-mute">{t('sso.note')}</p>
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="sso-enabled" checked={v.enabled} disabled={ro} onChange={(e) => patch({ enabled: e.target.checked })} />
+        <span><span className="font-semibold">{t('sso.enabled')}</span><span className="block text-xs text-mute">{t('sso.enabled_note')}</span></span>
+      </label>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-semibold">{t('sso.oidc_title')}</legend>
+        <p className="mb-2 text-xs text-mute">{t('sso.oidc_note')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-tenant">{t('sso.tenant')}</label>
+            <input id="sso-tenant" dir="ltr" maxLength={253} className="input mt-1 w-full" data-testid="sso-tenant" value={v.tenant_id}
+              disabled={ro} placeholder={t('sso.tenant_placeholder')} onChange={(e) => patch({ tenant_id: e.target.value })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.tenant_note')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-client-id">{t('sso.client_id')}</label>
+            <input id="sso-client-id" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="sso-client-id" value={v.oidc_client_id}
+              disabled={ro} placeholder={t('sso.client_id_placeholder')} onChange={(e) => patch({ client_id: e.target.value })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.client_id_note')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-client-secret">{t('sso.client_secret')}</label>
+            <input id="sso-client-secret" dir="ltr" type="password" autoComplete="new-password" maxLength={500} className="input mt-1 w-full"
+              data-testid="sso-client-secret" value={v.client_secret} disabled={ro} placeholder={t(cur.client_secret_set ? 'sso.client_secret_set' : 'sso.client_secret_empty')}
+              onChange={(e) => patch({ client_secret: e.target.value, clear_client_secret: false })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.client_secret_note')}</p>
+            {cur.client_secret_set && (
+              <label className="mt-1 flex items-center gap-2 text-xs">
+                <input type="checkbox" data-testid="sso-client-secret-clear" checked={v.clear_client_secret} disabled={ro || !!v.client_secret}
+                  onChange={(e) => patch({ clear_client_secret: e.target.checked })} />
+                {t('sso.client_secret_clear')}
+              </label>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-scopes">{t('sso.scopes')}</label>
+            <input id="sso-scopes" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="sso-scopes" value={v.oidc_scopes}
+              disabled={ro} onChange={(e) => patch({ oidc_scopes: e.target.value })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.scopes_note')}</p>
+          </div>
+        </div>
+        <div className="mt-3 space-y-2">
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid="sso-oidc-enabled" checked={v.oidc_enabled} disabled={ro} onChange={(e) => patch({ oidc_enabled: e.target.checked })} />
+            <span><span className="font-semibold">{t('sso.oidc_enabled')}</span><span className="block text-xs text-mute">{t('sso.oidc_enabled_note')}</span></span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid="sso-jit" checked={v.jit_provision} disabled={ro} onChange={(e) => patch({ jit_provision: e.target.checked })} />
+            <span><span className="font-semibold">{t('sso.jit')}</span><span className="block text-xs text-mute">{t('sso.jit_note')}</span></span>
+          </label>
+        </div>
+        <div className="mt-3">
+          <label className="block text-sm font-semibold" htmlFor="sso-domains">{t('sso.domains')}</label>
+          <input id="sso-domains" dir="ltr" maxLength={500} className="input mt-1 w-full" data-testid="sso-domains" value={v.allowed_domains}
+            disabled={ro} placeholder={t('sso.domains_placeholder')} onChange={(e) => patch({ allowed_domains: e.target.value })} />
+          <p className="mt-1 text-xs text-mute">{t('sso.domains_note')}</p>
+        </div>
+        <div className="mt-3 space-y-2">
+          {testRow('oidc', t('sso.test_oidc'))}
+          {uris && (
+            <a className="btn" data-testid="sso-test-signin" href="/api/v1/auth/sso/oidc/login?redirect_after=/admin/settings/security/sso">{t('sso.test_signin')}</a>
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-semibold">{t('sso.redirect_title')}</legend>
+        <p className="mb-2 text-xs text-mute">{t('sso.redirect_note')}</p>
+        {uris ? (
+          <dl className="space-y-1 text-sm">
+            <div className="flex flex-wrap gap-2"><dt className="font-semibold">OIDC</dt><dd dir="ltr" data-testid="sso-redirect-oidc" className="break-all text-mute">{uris.oidc_callback}</dd></div>
+            <div className="flex flex-wrap gap-2"><dt className="font-semibold">SAML ACS</dt><dd dir="ltr" data-testid="sso-redirect-saml-acs" className="break-all text-mute">{uris.saml_acs}</dd></div>
+            <div className="flex flex-wrap gap-2"><dt className="font-semibold">SAML metadata</dt><dd dir="ltr" data-testid="sso-redirect-saml-metadata" className="break-all text-mute">{uris.saml_metadata}</dd></div>
+            <div className="flex flex-wrap gap-2"><dt className="font-semibold">SCIM</dt><dd dir="ltr" data-testid="sso-redirect-scim" className="break-all text-mute">{uris.scim_users}</dd></div>
+          </dl>
+        ) : (
+          <p className="text-sm text-mute" data-testid="sso-redirect-missing">{t('sso.redirect_missing')}</p>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-semibold">{t('sso.saml_title')}</legend>
+        <p className="mb-2 text-xs text-mute">{t('sso.saml_note')}</p>
+        <p className="mb-2 rounded-md bg-card2 p-3 text-sm" data-testid="sso-saml-boundary">{t('sso.saml_boundary')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-entity">{t('sso.saml_entity_id')}</label>
+            <input id="sso-saml-entity" dir="ltr" maxLength={500} className="input mt-1 w-full" data-testid="sso-saml-entity" value={v.saml_entity_id}
+              disabled={ro} onChange={(e) => patch({ saml_entity_id: e.target.value })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.saml_entity_id_note')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-sso-url">{t('sso.saml_idp_sso_url')}</label>
+            <input id="sso-saml-sso-url" dir="ltr" maxLength={500} className="input mt-1 w-full" data-testid="sso-saml-sso-url" value={v.saml_idp_sso_url}
+              disabled={ro} onChange={(e) => patch({ saml_idp_sso_url: e.target.value })} />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-idp-entity">{t('sso.saml_idp_entity_id')}</label>
+            <input id="sso-saml-idp-entity" dir="ltr" maxLength={500} className="input mt-1 w-full" data-testid="sso-saml-idp-entity" value={v.saml_idp_entity_id}
+              disabled={ro} onChange={(e) => patch({ saml_idp_entity_id: e.target.value })} />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-cert">{t('sso.saml_idp_cert')}</label>
+            <textarea id="sso-saml-cert" dir="ltr" rows={3} maxLength={8000} className="input mt-1 w-full"
+              data-testid="sso-saml-cert" value={v.saml_idp_cert} disabled={ro} placeholder={t(cur.saml_idp_cert_set ? 'sso.saml_idp_cert_set' : 'sso.saml_idp_cert_empty')}
+              onChange={(e) => patch({ saml_idp_cert: e.target.value, clear_saml_cert: false })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.saml_idp_cert_note')}</p>
+            {cur.saml_idp_cert_set && (
+              <label className="mt-1 flex items-center gap-2 text-xs">
+                <input type="checkbox" data-testid="sso-saml-cert-clear" checked={v.clear_saml_cert} disabled={ro || !!v.saml_idp_cert}
+                  onChange={(e) => patch({ clear_saml_cert: e.target.checked })} />
+                {t('sso.saml_idp_cert_clear')}
+              </label>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-nameid">{t('sso.saml_nameid')}</label>
+            <select id="sso-saml-nameid" className="input mt-1 w-full" data-testid="sso-saml-nameid" value={v.saml_nameid_format}
+              disabled={ro} onChange={(e) => patch({ saml_nameid_format: e.target.value })}>
+              {NAMEID_FORMATS.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="mt-3 space-y-2">
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid="sso-saml-enabled" checked={v.saml_enabled} disabled
+              onChange={() => undefined} aria-describedby="sso-saml-boundary" />
+            <span><span className="font-semibold">{t('sso.saml_enabled')}</span><span className="block text-xs text-mute">{t('sso.saml_enabled_note')}</span></span>
+          </label>
+          {testRow('saml', t('sso.test_saml'))}
+          {uris && (
+            <p className="text-sm"><span className="font-semibold">{t('sso.saml_metadata')}: </span>
+              <a dir="ltr" className="break-all text-accentText underline" data-testid="sso-saml-metadata" href={uris.saml_metadata} target="_blank" rel="noreferrer">{uris.saml_metadata}</a>
+              <span className="block text-xs text-mute">{t('sso.saml_metadata_note')}</span></p>
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-semibold">{t('sso.scim_title')}</legend>
+        <p className="mb-2 text-xs text-mute">{t('sso.scim_note')}</p>
+        <p className="text-sm" data-testid="sso-scim-status">
+          {cur.scim.enabled ? t('sso.scim_enabled') : t('sso.scim_disabled')}{' '}
+          {cur.scim.has_token ? t('sso.scim_token_set') : t('sso.scim_token_missing')}
+        </p>
+        <p className="mt-1 text-sm"><span className="font-semibold">{t('sso.scim_endpoint')}: </span>
+          <span dir="ltr" data-testid="sso-scim-endpoint" className="break-all text-mute">{cur.callback_paths.scim_users}</span></p>
+        <p className="mt-1 text-xs text-mute">{t('sso.scim_manage_note')}</p>
+        <div className="mt-2">{testRow('scim', t('sso.test_scim'))}</div>
+      </fieldset>
+
+      <p className="text-xs text-mute" data-testid="sso-updated">
+        {cur.updated_by && cur.updated_at ? t('training.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('sso.never')}
+      </p>
+      {ro
+        ? <p className="text-sm text-mute" data-testid="sso-readonly">{t('sso.readonly')}</p>
+        : <button className="btn btn-accent" data-testid="sso-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('sso.title')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="sso-dialog" title={t('sso.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => save(reason)}>
+          <p className="text-sm text-mute" data-testid="sso-confirm">{t('sso.confirm')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
