@@ -266,6 +266,25 @@ export class ScheduleSettingsController {
   }
 }
 
+/** Jira tracker sync (FT-42, migration 9625): manual run-now and the run history. The scheduled
+ *  tick (JobsService, registry code jira_sync) runs the same pass; the interval, direction and
+ *  conflict policy are read from the stored Jira config. */
+@Controller('settings/integrations/external/jira')
+export class JiraSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('sync')
+  syncNow(@Body() body: unknown) {
+    return this.svc.jiraSyncNow(body);
+  }
+
+  @Get('sync/runs')
+  @Header('Cache-Control', 'no-store')
+  syncRuns() {
+    return this.svc.jiraSyncRuns();
+  }
+}
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {
