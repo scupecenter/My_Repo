@@ -463,8 +463,8 @@ BEGIN
     IF array_length(missing, 1) > 0 THEN
       RAISE EXCEPTION 'missing exit evidence: %', array_to_string(missing, ', ') USING ERRCODE = 'check_violation'; END IF;
   END IF;
-  SELECT coalesce(max(round), 0) + 1 INTO round FROM public.pmo_stage_gate_decisions
-    WHERE gate_key = k AND subject_kind = sk AND subject_id = sid;
+  SELECT coalesce(max(d.round), 0) + 1 INTO round FROM public.pmo_stage_gate_decisions d
+    WHERE d.gate_key = k AND d.subject_kind = sk AND d.subject_id = sid;
   IF def.quorum_policy_id IS NOT NULL AND public.advanced_ops_enabled('approval_quorum') THEN
     qeval := public.approval_quorum_evaluate(jsonb_build_object('area', 'pmo_stage_gate',
       'subject_type', 'pmo_stage_gate', 'subject_id', sid::text, 'round', round));
