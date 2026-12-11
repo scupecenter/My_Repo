@@ -13415,6 +13415,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/bulk-operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record one grid bulk operation (fill-down, fill-selection, cut) */
+        post: operations["recordBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}": {
         parameters: {
             query?: never;
@@ -31111,6 +31131,33 @@ export interface components {
             custom?: components["schemas"]["CustomValues"];
             /** Format: uuid */
             external_party_id?: string | null;
+        };
+        /** @description 0.15.10421 (C3-6): one grid bulk operation to record (fill-down, fill-selection, cut). */
+        RegisterBulkOperationInput: {
+            /** Format: uuid */
+            bulk_action_id: string;
+            /** @enum {string} */
+            kind: "fill_down" | "fill_selection" | "cut";
+            rows_created?: number;
+            rows_rejected: number;
+            /** @enum {string} */
+            status: "done" | "partial" | "failed";
+        };
+        /** @description 0.15.10421 (C3-6): one recorded grid bulk operation. */
+        RegisterBulkOperation: {
+            /** Format: uuid */
+            bulk_action_id: string;
+            register_key: string;
+            /** @enum {string} */
+            kind: "paste_create" | "fill_down" | "fill_selection" | "cut";
+            rows_created: number;
+            rows_rejected: number;
+            /** @enum {string} */
+            status: "done" | "partial" | "failed";
+            /** Format: date-time */
+            created_at?: string;
+            /** @description True when the bulk_action_id was already recorded. */
+            duplicate?: boolean;
         };
         PhotoRules: {
             min_count?: number;
@@ -59204,6 +59251,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterBulkOperationInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterBulkOperation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

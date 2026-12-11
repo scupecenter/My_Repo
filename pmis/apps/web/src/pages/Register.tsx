@@ -37,6 +37,7 @@ import {
   downloadTemplate,
   useColumnLock,
   useRecordLock,
+  useRecordBulkOperation,
   useRecordOp,
   useRegisterDefs,
   useRegisterRecord,
@@ -64,7 +65,9 @@ import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
-import { RegisterGrid } from "@/components/RegisterGrid";
+import { RegisterGrid, type GridWriteCell, type GridWriteKind } from "@/components/RegisterGrid";
+import { gridCellText } from "@/lib/gridSelection";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
@@ -239,6 +242,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // The list ("vertical") is the only visible view (owner request 2026-11-22): the Excel-like Grid has no button any more and opens only when
   // `?view=grid` is in the URL (hidden).
   const view: "vertical" | "grid" = sp.get("view") === "grid" ? "grid" : "vertical";
+  // C3-6: on a narrow screen the grid falls back to the list — range selection and the virtual grid need the width (explicit decision, recorded).
+  const narrow = useMediaQuery("(max-width: 639px)");
+  const gridOn = view === "grid" && !narrow;
   // W2 (plan 2026-11-23-next-ui-cleanup): the same view switcher as Site Master. The list is the default; the wide table and the board on every
   // register, the map only where the records carry a site. The layout lives in the URL (layout=wide|board|map) and in saved views.
   const layouts = layoutsOf(def);
@@ -552,6 +558,64 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     lastUndo.current = entry;
     setHistory((h) => [entry, ...h].slice(0, 10));
     toast(text, "ok", { ms: 8000, action: { label: t("common.undo"), onClick: entry.run } });
+  };
+  // C3-6: the grid's range writes (fill-down, fill-selection, cut). One PATCH per record, through the same update path as a hand edit, so
+  // validation, version and audit stay exactly as for a single cell; a cell the caller may not write is refused and counted, never written.
+  // The whole operation is one undo entry (the written cells go back to their before values) and one bulk-operation row (one bulk_action_id).
+  const recordBulkOp = useRecordBulkOperation(key);
+  const writeGridCells = async (cells: GridWriteCell[], kind: GridWriteKind): Promise<{ done: number; skipped: number }> => {
+    const bulkActionId = crypto.randomUUID();
+    const byRecord = new Map<string, { record: RegisterRecord; data: Record<string, unknown>; before: Record<string, unknown> }>();
+    let skipped = 0;
+    for (const w of cells) {
+      const rec = real.find((r) => r.id === w.rowId);
+      const fc = w.col.startsWith("f:") ? fieldCols.find((x) => `f:${x.code}` === w.col) : undefined;
+      if (!rec || !fc || !INLINE_TYPES.includes(fc.type) || fc.read_only || (!admin && fc.locked) || !rec.allowed_actions?.includes("edit")) { skipped++; continue; }
+      if (w.value === null && fc.required) { skipped++; continue; } // a required field can never be cleared by a cut
+      let entry = byRecord.get(rec.id);
+      if (!entry) { entry = { record: rec, data: {}, before: {} }; byRecord.set(rec.id, entry); }
+      if (!(fc.code in entry.before)) entry.before[fc.code] = rec.data[fc.code] ?? null;
+      entry.data[fc.code] = w.value;
+    }
+    let done = 0;
+    const saved: { record: RegisterRecord; before: Record<string, unknown> }[] = [];
+    for (const entry of byRecord.values()) {
+      try {
+        const savedRec = await save.mutateAsync({ record: entry.record, patch: { data: entry.data } });
+        saved.push({ record: savedRec, before: entry.before });
+        done += Object.keys(entry.data).length;
+      } catch {
+        skipped += Object.keys(entry.data).length;
+      }
+    }
+    if (saved.length) {
+      const entry: UndoEntry = { id: Date.now(), text: t("registers.grid_range_done", { done }), at: Date.now(), until: undoDeadline(), used: false, run: () => undefined };
+      entry.run = () => {
+        if (entry.used) return;
+        entry.used = true;
+        setHistory((h) => h.map((x) => (x.id === entry.id ? { ...x, used: true } : x)));
+        void (async () => {
+          for (const s of saved) {
+            try { await save.mutateAsync({ record: s.record, patch: { data: s.before } }); } catch { /* one failed restore must not stop the rest */ }
+          }
+          toast(t("registers.inline_undone"));
+        })();
+      };
+      lastUndo.current = entry;
+      setHistory((h) => [entry, ...h].slice(0, 10));
+      toast(entry.text, "ok", { ms: 8000, action: { label: t("common.undo"), onClick: entry.run } });
+    }
+    // The operation row is a grouping, not the write itself: the PATCHes already carry their own audit rows, so a failed record never loses it.
+    try {
+      await recordBulkOp.mutateAsync({
+        bulk_action_id: bulkActionId,
+        kind,
+        rows_created: done,
+        rows_rejected: skipped,
+        status: done === 0 ? "failed" : skipped === 0 ? "done" : "partial",
+      });
+    } catch { /* best-effort only */ }
+    return { done, skipped };
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1184,7 +1248,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       )}
       <WhatsNewHint id="register-board-preview-2026-11">{t("whatsnew.register_traits")}</WhatsNewHint>
       <ActiveChips chips={chips} onClear={clearAll} />
-      {view === "grid" && (
+      {view === "grid" && narrow && (
+        <p className="mb-2 text-xs text-mute" data-testid="register-grid-mobile-fallback">{t("registers.grid_mobile_fallback")}</p>
+      )}
+      {gridOn && (
         <RegisterGrid
           testid="register-grid"
           rows={real}
@@ -1195,11 +1262,31 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             ...fieldCols.map((c) => ({
               id: `f:${c.code}`,
               label: label(`f:${c.code}`),
+              type: c.type,
+              required: !!c.required,
+              // C3-6: a locked column is read-only for a fill/cut unless the caller is a System Admin (same rule as canEdit below).
+              readOnly: !!c.read_only || (!admin && !!c.locked),
             })),
             { id: "state", label: label("state") },
             { id: "ball", label: label("ball") },
           ]}
           cell={cell}
+          cellText={(cid, r) => {
+            if (cid.startsWith("f:")) {
+              const fc = inlineField(cid);
+              return fc ? gridCellText(fc.type, r.data[fc.code]) : "";
+            }
+            switch (cid) {
+              case "site": return r.site_code ?? "";
+              case "region": return rname(r.region_id as number | null);
+              case "type": return r.record_type ?? "";
+              case "state": return t(`regState.${r.state}`);
+              default: return "";
+            }
+          }}
+          rangeEdit={tbl.display.rangeedit}
+          onWriteCells={writeGridCells}
+          totalsStoreKey={`register-grid-${key}`}
           onOpen={setRecord}
           canEdit={(cid, r) => {
             const fc = inlineField(cid);
@@ -1237,7 +1324,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           }}
         />
       )}
-      {view === "vertical" && (
+      {(view === "vertical" || (view === "grid" && narrow)) && (
         <>
           {layout === "wide" && (
             <div className="mb-2 space-y-2">

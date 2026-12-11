@@ -63,6 +63,17 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
+/** C3-6 (migration 10421): one row per client-side bulk operation (a grid fill-down, fill-selection or cut). The per-record PATCHes carry the
+ *  writes and their own audit rows; this row is the single auditable unit of the operation, keyed by the caller's bulk_action_id. */
+const bulkOperationSchema = z
+  .object({
+    bulk_action_id: uuidSchema,
+    kind: z.enum(['fill_down', 'fill_selection', 'cut']),
+    rows_created: z.number().int().min(0).max(5000).optional(),
+    rows_rejected: z.number().int().min(0).max(5000),
+    status: z.enum(['done', 'partial', 'failed']),
+  })
+  .strict();
 const noteSchema = z
   .object({
     note: z.string().max(2000).optional(),
@@ -966,6 +977,30 @@ export class RegistersService {
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /** C3-6 (migration 10421): record one client-side bulk operation (a grid fill-down, fill-selection or cut) as one row in
+   *  `register_bulk_operations`, the single auditable unit of the operation. The register must exist and the caller must hold `edit` on its
+   *  module; the per-record PATCHes re-check every record again. The same bulk_action_id twice records once (the second call returns the row). */
+  async recordBulkOperation(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const def = await this.definition(key);
+    if (!(await this.access.hasGrant(auth, def.module_key, 'edit'))) {
+      throw problems.forbidden('action_forbidden', 'You need edit on this register to record a bulk operation.');
+    }
+    const body = parse(bulkOperationSchema, rawBody);
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      INSERT INTO register_bulk_operations (bulk_action_id, register_key, kind, actor_id, rows_created, rows_rejected, status)
+      VALUES (${body.bulk_action_id}::uuid, ${key}::text, ${body.kind}::text, ${auth.user.id}::uuid,
+        ${body.rows_created ?? 0}::int, ${body.rows_rejected}::int, ${body.status}::text)
+      ON CONFLICT (bulk_action_id) DO NOTHING
+      RETURNING bulk_action_id::text AS bulk_action_id, register_key, kind, rows_created, rows_rejected, status, created_at`);
+    if (rows.length === 0) {
+      const again = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+        SELECT bulk_action_id::text AS bulk_action_id, register_key, kind, rows_created, rows_rejected, status, created_at
+        FROM register_bulk_operations WHERE bulk_action_id = ${body.bulk_action_id}::uuid`);
+      return { ...(again[0] ?? {}), duplicate: true };
+    }
+    return rows[0]!;
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
