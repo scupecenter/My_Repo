@@ -378,6 +378,17 @@ export const useSetImportsMatch = () => {
 export const useTestImportsMatch = () =>
   useMutation<ImportsMatchTest, ApiError, { kind: 'site' | 'contractor' | 'user'; values: string[] }>({ mutationFn: (body) => api.post('/settings/imports/match/test', { body }) });
 
+/** 0.15.10032 (DI-7): the file inbox rules and limits (imports.inbox). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
+export type ImportsInbox = import('./schema').components['schemas']['ImportsInbox'];
+export type InboxRuleInput = import('./schema').components['schemas']['InboxRule'];
+export const useImportsInbox = () => useQuery({ queryKey: ['imports-inbox'], queryFn: () => api.get<ImportsInbox>('/settings/imports/inbox') });
+export const useSetImportsInbox = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsInbox, ApiError, { version: number; enabled: boolean; min_score: number; max_file_mb: number; max_tables: number; max_rows: number; rules: InboxRuleInput[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/inbox', { version, body }), onSettled: () => refresh(qc, 'imports-inbox'),
+  });
+};
+
 /** 0.15.203 (P3): the notice of a new template version (templates.change_notice). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 export const useTemplateNoticeSettings = () => useQuery({ queryKey: ['template-notice-settings'], queryFn: () => api.get<TemplateChangeNotice>('/settings/template-change-notice') });
 export const useSetTemplateNoticeSettings = () => {

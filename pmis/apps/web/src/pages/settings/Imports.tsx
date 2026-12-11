@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useImportsInbox, useImportsMatch, useImportsMerge, useSetImportsInbox, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsInbox, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -21,6 +21,7 @@ export function Imports() {
       <ImportsThreshold />
       <UploadPolicy />
       <MatchSettings />
+      <InboxSettings />
       <MergeSettings />
     </div>
   );
@@ -134,6 +135,90 @@ function MatchSettings() {
           </table>
         )}
       </div>
+    </section>
+  );
+}
+
+/**
+ * Settings, Imports / File inbox (contract 0.15.10032, migration 10032, DI-7): the rules that classify the tables of a spreadsheet file
+ * (one rule per kind; a header word scores 3 exact, 2 when it contains a word) and the safety limits: the largest file, the most tables
+ * per file, the most rows per table. Off by default. Changing it: System Admin or a delegate of settings edit for all regions, with a
+ * reason (audited). Restore defaults fills the form with the defaults; saving still needs a reason.
+ */
+type InboxDraft = { enabled: boolean; min_score: string; max_file_mb: string; max_tables: string; max_rows: string; rules: { kind: ImportsInbox['rules'][number]['kind']; words: string }[] };
+const toInboxDraft = (c: ImportsInbox): InboxDraft => ({
+  enabled: c.enabled, min_score: String(c.min_score), max_file_mb: String(c.max_file_mb), max_tables: String(c.max_tables), max_rows: String(c.max_rows),
+  rules: c.rules.map((r) => ({ kind: r.kind, words: r.words.join('\n') })),
+});
+function InboxSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useImportsInbox(), set = useSetImportsInbox();
+  const [draft, setDraft] = useState<InboxDraft | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="inbox-loading" />;
+  const cur = q.data;
+  const v = draft ?? toInboxDraft(cur);
+  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : NaN);
+  const ms = num(v.min_score), mf = num(v.max_file_mb), mt = num(v.max_tables), mr = num(v.max_rows);
+  const parsedRules = v.rules.map((r) => ({ kind: r.kind, words: r.words.split('\n').map((w) => w.trim()).filter(Boolean) }));
+  const rulesInvalid = parsedRules.length < 1 || parsedRules.length > 20
+    || new Set(parsedRules.map((r) => r.kind)).size !== parsedRules.length
+    || parsedRules.some((r) => !['site', 'contractor', 'user', 'demand', 'project'].includes(r.kind) || r.words.length < 1 || r.words.length > 50 || r.words.some((w) => w.length > 80));
+  const invalid = !(ms >= 1 && ms <= 10) || !(mf >= 1 && mf <= 5) || !(mt >= 1 && mt <= 20) || !(mr >= 100 && mr <= 10000) || rulesInvalid;
+  const same = draft !== null && v.enabled === cur.enabled && ms === cur.min_score && mf === cur.max_file_mb && mt === cur.max_tables && mr === cur.max_rows
+    && JSON.stringify(parsedRules) === JSON.stringify(cur.rules);
+  const dirty = draft !== null && !invalid && !same;
+  const field = (key: 'min_score' | 'max_file_mb' | 'max_tables' | 'max_rows', min: number, max: number) => (
+    <label className="text-sm" key={key}>{t(`importsSettings.inbox_${key}`)}
+      <input className="input mt-1 block w-24" type="number" inputMode="numeric" min={min} max={max} step={1} dir="ltr" data-testid={`inbox-${key}`} value={v[key]} disabled={!cur.can_edit}
+        onChange={(e) => setDraft({ ...v, [key]: e.target.value })} />
+    </label>
+  );
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-inbox-settings">
+      <h2 className="font-bold">{t('importsSettings.inbox_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.inbox_note')}</p>
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" data-testid="inbox-enabled" checked={v.enabled} disabled={!cur.can_edit} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+        {t('importsSettings.inbox_enabled')}
+      </label>
+      <div className="flex flex-wrap gap-3">{field('min_score', 1, 10)}{field('max_file_mb', 1, 5)}{field('max_tables', 1, 20)}{field('max_rows', 100, 10000)}</div>
+      <p className="text-xs text-mute">{t('importsSettings.inbox_hint', { min_score: cur.defaults.min_score, max_file_mb: cur.defaults.max_file_mb, max_tables: cur.defaults.max_tables, max_rows: cur.defaults.max_rows })}</p>
+      {invalid && <p role="alert" className="text-sm text-lateInk" data-testid="inbox-error">{t('importsSettings.inbox_range')}</p>}
+      <div className="space-y-2 border-t border-line pt-3">
+        <h3 className="text-sm font-semibold">{t('importsSettings.inbox_rules')}</h3>
+        {v.rules.map((r, i) => (
+          <div key={i} className="grid gap-2 border-t border-line pt-2 sm:grid-cols-[10rem_1fr_auto]">
+            <label className="text-sm">{t('importsSettings.inbox_rule_kind')}
+              <select className="input mt-1 w-full" data-testid={`inbox-rule-kind-${i}`} value={r.kind} disabled={!cur.can_edit}
+                onChange={(e) => setDraft({ ...v, rules: v.rules.map((x, j) => (j === i ? { ...x, kind: e.target.value as ImportsInbox['rules'][number]['kind'] } : x)) })}>
+                {(['site', 'contractor', 'user', 'demand', 'project'] as const).map((k) => <option key={k} value={k}>{t(`importsSettings.inbox_kind_${k}`)}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">{t('importsSettings.inbox_rule_words')}
+              <textarea className="input mt-1 w-full" rows={3} data-testid={`inbox-rule-words-${i}`} value={r.words} disabled={!cur.can_edit}
+                onChange={(e) => setDraft({ ...v, rules: v.rules.map((x, j) => (j === i ? { ...x, words: e.target.value } : x)) })} />
+            </label>
+            <button className="btn self-end px-2 py-1 text-sm" data-testid={`inbox-rule-remove-${i}`} disabled={!cur.can_edit || v.rules.length <= 1}
+              onClick={() => setDraft({ ...v, rules: v.rules.filter((_, j) => j !== i) })}>{t('importsSettings.inbox_rule_remove')}</button>
+          </div>
+        ))}
+        <button className="btn px-2 py-1 text-sm" data-testid="inbox-rule-add" disabled={!cur.can_edit || v.rules.length >= 20}
+          onClick={() => setDraft({ ...v, rules: [...v.rules, { kind: 'site', words: '' }] })}>{t('importsSettings.inbox_rule_add')}</button>
+      </div>
+      {cur.can_edit
+        ? <div className="flex flex-wrap gap-2">
+            <button className="btn btn-accent" data-testid="inbox-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <button className="btn px-3 py-1 text-sm" data-testid="inbox-restore" disabled={!cur.can_edit} onClick={() => setDraft(toInboxDraft({ ...cur, ...cur.defaults }))}>{t('importsSettings.inbox_restore')}</button>
+          </div>
+        : <p className="text-sm text-mute" data-testid="inbox-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="inbox-dialog" title={t('importsSettings.inbox_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, enabled: v.enabled, min_score: ms, max_file_mb: mf, max_tables: mt, max_rows: mr, rules: parsedRules, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('importsSettings.inbox_confirm', { min_score: ms, max_file_mb: mf })}</p>
+        </FormDialog>
+      )}
     </section>
   );
 }

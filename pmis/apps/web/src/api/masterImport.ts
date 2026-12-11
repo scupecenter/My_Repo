@@ -19,6 +19,10 @@ export type IntakeStageInput = S['IntakeStageInput'];
 export type IntakeStageResult = S['IntakeStageResult'];
 export type IntakeDecideInput = S['IntakeDecideInput'];
 export type IntakeDecideResult = S['IntakeDecideResult'];
+export type InboxRule = S['InboxRule'];
+export type InboxTablePlan = S['InboxTablePlan'];
+export type InboxPlan = S['InboxPlan'];
+export type InboxStoreResult = S['InboxStoreResult'];
 type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null } };
 
 export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string };
@@ -136,5 +140,17 @@ export function useDecideIntake() {
   return useMutation<IntakeDecideResult, ApiError, IntakeDecideInput>({
     mutationFn: (body) => api.post('/import-intake/decide', { body }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
+  });
+}
+
+/**
+ * DI-7: upload a spreadsheet to the file inbox. `dry` shows the plan (writes nothing); storing puts the names of the site, contractor and
+ * user tables in the review queue. Storing refreshes the queue.
+ */
+export function useInboxUpload() {
+  const qc = useQueryClient();
+  return useMutation<InboxStoreResult, ApiError, { file: File; dry: boolean }>({
+    mutationFn: ({ file, dry }) => { const fd = new FormData(); fd.append('file', file); return api.post(`/import-intake/inbox${dry ? '?dry=1' : ''}`, { body: fd }); },
+    onSuccess: (_r, v) => { if (!v.dry) void qc.invalidateQueries({ queryKey: ['import-intake'] }); },
   });
 }

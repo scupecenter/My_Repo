@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { DraftRegion } from '@/components/DraftRegion';
-import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
+import { useDecideIntake, useInboxUpload, useIntakeQueue, useStageIntake, type InboxStoreResult, type IntakeRow } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -51,6 +51,7 @@ export function IntakeReview() {
     <section className="space-y-3" data-testid="intake-review">
       <DraftRegion id="intake-review" scope="pages">
       <p className="text-sm text-mute">{t('tmap.review_hint')}</p>
+      <InboxUpload />
       <form className="card grid gap-2 p-3 sm:grid-cols-[10rem_1fr_auto]" data-testid="intake-stage-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="text-sm">{t('tmap.review_kind')}
           <select className="input mt-1 w-full" data-testid="intake-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
@@ -106,5 +107,68 @@ export function IntakeReview() {
       </div>
       </DraftRegion>
     </section>
+  );
+}
+
+/**
+ * DI-7: the file inbox. A spreadsheet file is read, its tables are classified by the inbox rules, and the plan is shown first: the sheet, the
+ * score and the chosen kind (or why the table is skipped), and the names it holds. Storing puts the names of the site, contractor and user
+ * tables in the review queue; demand and project tables wait for demand intake. A plan writes nothing.
+ */
+function InboxUpload() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const upload = useInboxUpload();
+  const [file, setFile] = useState<File | null>(null);
+  const [plan, setPlan] = useState<InboxStoreResult | null>(null);
+  const [errs, setErrs] = useState<string[]>([]);
+  const onError = (e: unknown) => setErrs(errorLines(e).length ? errorLines(e) : [registerErrorMessage(t, e)]);
+  const preview = () => {
+    if (!file) return;
+    upload.mutate({ file, dry: true }, { onSuccess: (r) => { setPlan(r); setErrs([]); }, onError });
+  };
+  const store = () => {
+    if (!file) return;
+    upload.mutate({ file, dry: false }, {
+      onSuccess: (r) => {
+        toast(t('tmap.inbox_stored', { n: (r.stored ?? []).reduce((n, s) => n + s.staged, 0) }));
+        setPlan(null); setFile(null); setErrs([]);
+      },
+      onError,
+    });
+  };
+  const namesShown = (names: string[]) => (names.length > 10 ? `${names.slice(0, 10).join(', ')} ${t('tmap.inbox_more', { n: names.length - 10 })}` : names.join(', '));
+  return (
+    <div className="card space-y-2 p-3" data-testid="inbox-upload">
+      <h2 className="text-sm font-semibold">{t('tmap.inbox_title')}</h2>
+      <p className="text-sm text-mute">{t('tmap.inbox_hint')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="file" accept=".xlsx" className="input" data-testid="inbox-file" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPlan(null); }} />
+        <button className="btn px-3 py-1 text-sm" data-testid="inbox-preview" disabled={!file || upload.isPending} onClick={preview}>{t('tmap.inbox_preview')}</button>
+        <button className="btn btn-primary px-3 py-1 text-sm" data-testid="inbox-store" disabled={!plan || !plan.tables.some((x) => x.staged) || upload.isPending} onClick={store}>{t('tmap.inbox_store')}</button>
+      </div>
+      {plan && !plan.enabled && <p className="text-sm text-mute" data-testid="inbox-off">{t('tmap.inbox_off')}</p>}
+      {errs.length > 0 && <ul className="text-sm text-lateInk" role="alert">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
+      {plan && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm" data-testid="inbox-plan">
+            <thead className="bg-card2 text-mute"><tr>{['sheet', 'kind', 'score', 'names', 'staged'].map((c) => <th key={c} className="p-2 text-start">{t(`tmap.inbox_col_${c}`)}</th>)}</tr></thead>
+            <tbody>
+              {plan.tables.map((row, i) => (
+                <tr key={`${i}-${row.sheet}-${row.header_row}`} className="border-t border-line" data-testid={`inbox-plan-row-${i}`}>
+                  <td className="p-2">{row.sheet}{row.title ? ` — ${row.title}` : ''}</td>
+                  <td className="p-2">{row.kind ? t(`tmap.tab_${row.kind}`) : (row.skip_reason ? t(`tmap.inbox_skip_${row.skip_reason}`) : '')}
+                    {(row.kind === 'demand' || row.kind === 'project') && <p className="text-xs text-mute">{t('tmap.inbox_note_demand')}</p>}</td>
+                  <td className="p-2">{row.score}</td>
+                  <td className="p-2">{row.names.length ? `${namesShown(row.names)} (${row.names.length})` : '—'}</td>
+                  <td className="p-2">{row.staged ? t('tmap.inbox_staged_yes') : t('tmap.inbox_staged_no')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {plan.tables.length === 0 && <EmptyState title={t('tmap.inbox_empty')} />}
+        </div>
+      )}
+    </div>
   );
 }
