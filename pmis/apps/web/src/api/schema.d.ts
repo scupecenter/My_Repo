@@ -20970,6 +20970,19 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+            /** @description 0.15.10040 (M5-7): one show/hide toggle per box on the My Day page. */
+            boxes?: {
+                late?: boolean;
+                due_today?: boolean;
+                awaiting?: boolean;
+                followed?: boolean;
+                daily_plan?: boolean;
+                inbox?: boolean;
+                gate_decisions?: boolean;
+                benefit_reviews?: boolean;
+                risk_escalations?: boolean;
+                pmo_approvals?: boolean;
+            };
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {

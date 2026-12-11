@@ -246,6 +246,17 @@ export function InterfaceSettings() {
           <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
+        <fieldset className="space-y-1 border-0 p-0" disabled={!can || v.my_day?.enabled === false}>
+          <legend className="text-sm font-semibold">{t('ui.my_day_boxes_title')}</legend>
+          <p className="text-xs text-mute">{t('ui.my_day_boxes_note')}</p>
+          {(['late', 'due_today', 'awaiting', 'followed', 'daily_plan', 'inbox', 'gate_decisions', 'benefit_reviews', 'risk_escalations', 'pmo_approvals'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" disabled={!can || v.my_day?.enabled === false} data-testid={`ui-my-day-box-${k}`} checked={v.my_day?.boxes?.[k] ?? (k === 'benefit_reviews' || k === 'risk_escalations' ? false : true)} onChange={(e) => set('my_day', { boxes: { ...v.my_day?.boxes, [k]: e.target.checked } })} />
+              {t(`ui.my_day_box_${k}`)}
+            </label>
+          ))}
+          <FieldErr errs={errs} path="/sections/my_day/boxes" />
+        </fieldset>
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
         <div>
