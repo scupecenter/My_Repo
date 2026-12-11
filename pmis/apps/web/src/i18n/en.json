@@ -1890,6 +1890,7 @@
     "index_registers": "Register columns, lists, contractors and the issue map.",
     "index_documents": "Document types, form templates, the archive and numbering.",
     "index_data": "Imports, template mapping, historical data, counts, exports and reset.",
+    "impact_title": "Impact",
     "index_alerts": "Who is told what: policy, mail, alert rules.",
     "index_security": "Staff visibility, retention, DLP, locks, limits, security alert rules, support access and new-device checks.",
     "index_screens": "What people see by default on each screen.",
@@ -11176,6 +11177,25 @@
     "title": "Confirm bulk action",
     "go": "Continue",
     "text": "{{what}} will be applied to {{count}} items. Continue?"
+  },
+  "settingsLive": {
+    "expiry_registers": "{{on}} of {{total}} expiry sources on",
+    "retention_days": "Security log kept {{days}} days",
+    "ui_sections": "{{count}} interface sections",
+    "registers_enabled": "{{count}} registers enabled",
+    "active_users": "{{count}} active users",
+    "settings_keys": "{{global}} settings, {{scoped}} scoped values",
+    "identity_brand": "Brand: {{brand}}",
+    "mail_kinds_on": "Mail on: {{on}} of {{total}} kinds",
+    "mail_kinds_off": "Mail off",
+    "sla_rule_sets": "{{total}} SLA rule sets ({{published}} published)",
+    "workflow_versions": "{{count}} workflow versions",
+    "document_types": "{{total}} document types ({{review}} need review)",
+    "inherited": "inherited",
+    "overridden": "overridden",
+    "no_project_overrides": "No project overrides this setting; every project inherits the portfolio value.",
+    "more_projects": "{{count}} more projects",
+    "gates": "Gates"
   },
   "mywork_bulk": {
     "bar": "Bulk actions on selected tasks",
