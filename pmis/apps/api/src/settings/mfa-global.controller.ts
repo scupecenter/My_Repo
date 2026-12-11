@@ -5,8 +5,8 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { MfaGlobalDto, MfaGlobalService } from "./mfa-global.service";
 
-/** Audit gap P10 (Q621; migration 9633, contract 0.15.9633): GET and PUT /settings/security/mfa, the global MFA switch (Settings > Security > MFA). */
-@Controller("settings/security/mfa")
+/** Audit gap P10 (Q621; migration 9633, contract 0.15.9633): GET and PUT /settings/security-mfa, the global MFA switch (Settings > Security > MFA). */
+@Controller("settings/security-mfa")
 export class MfaGlobalController {
   constructor(private readonly svc: MfaGlobalService) {}
 
