@@ -3424,6 +3424,23 @@
     "unlock_column": "Unlock column",
     "none": "No column is locked."
   },
+    "lock_management": {
+      "title": "Lock management",
+      "count_title": "Locked records",
+      "stats_title": "Lock statistics",
+      "total_open": "{{count}} open lock(s)",
+      "column_open": "{{count}} open column lock(s)",
+      "oldest": "Oldest lock: {{kind}} since {{at}}",
+      "unknown": "Unknown",
+      "stale_count": "{{count}} stale lock(s) older than {{days}} days",
+      "export": "Export the open locks",
+      "bulk_title": "Bulk lock / unlock",
+      "bulk_note": "Pick records, give one reason, confirm. Either every record locks, or the whole action is refused with the per-record report.",
+      "bulk_none": "No record to lock.",
+      "bulk_lock": "Lock selected",
+      "bulk_unlock": "Unlock selected",
+      "bulk_confirm": "Lock or unlock {{count}} record(s) with one reason. This is recorded in the audit."
+    },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
     "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",

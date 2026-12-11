@@ -23947,6 +23947,40 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /lock-management/settings:
+    get:
+      tags: [locks]
+      summary: "Bulk lock settings: the bulk maximum and the stale review age."
+      responses: { '200': { description: 'Settings and version for If-Match.' } }
+    put:
+      tags: [locks]
+      summary: "Save the bulk lock settings. System Admin, reason, step-up, If-Match."
+      responses: { '200': { description: 'Saved settings.' }, '412': { description: 'Stale version.' } }
+  /lock-management/stats:
+    get:
+      tags: [locks]
+      summary: "Lock statistics: open locks by kind, oldest lock, top lockers."
+      responses: { '200': { description: 'total_open, by_kind, oldest, top_lockers.' } }
+  /lock-management/stale:
+    get:
+      tags: [locks]
+      summary: "The open locks older than the review age, oldest first."
+      responses: { '200': { description: 'days, stale list.' } }
+  /lock-management/export:
+    get:
+      tags: [locks]
+      summary: "Export the open locks as JSON or CSV."
+      responses: { '200': { description: 'format, filename, content.' } }
+  /lock-management/bulk-lock:
+    post:
+      tags: [locks]
+      summary: "Lock many records at once (atomic, one reason, step-up)."
+      responses: { '200': { description: 'bulk_action_id, applied, failed.' } }
+  /lock-management/bulk-unlock:
+    post:
+      tags: [locks]
+      summary: "Unlock many records at once (atomic, one reason, step-up)."
+      responses: { '200': { description: 'bulk_action_id, applied, failed.' } }
   /entity-locks:
     get:
       tags: [warehouse]
