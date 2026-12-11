@@ -570,7 +570,10 @@ describe('the run', () => {
     const [a, b] = await Promise.all([post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, tag), post(admin2, `/requests/${id}/run`, { confirm_text: phrase }, tag)]);
     const codes = [a.status, b.status].sort();
     expect(codes[0]).toBe(202);
-    expect([409, 412]).toContain(codes[1]);
+    // The second start is refused: 409 (a run is already open) or 412 (the version moved), or 503 when the winner's run has already put this process
+    // into maintenance mode (the middleware answers before the door is reached). All three mean the second start did not run; under parallel load the
+    // 503 is the one that arrives.
+    expect([409, 412, 503]).toContain(codes[1]);
     const won = a.status === 202 ? a : b;
     expect(won.body).toMatchObject({ status: 'running' });
     expect(won.body.quarantine_dir).toMatch(/\/\.pre-reset-\d{8}-\d{6}(-\d+)?$/); // the code adds -2, -3 when a quarantine of the same second exists (data-reset-files.ts)
