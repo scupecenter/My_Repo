@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
-import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
+import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, useTestSendExportSchedule, useTransferExportSchedule, type ExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
-const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
+const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false, send_time: 8, kind: 'report', recipients: [], deleted: false };
+
+/** The full save body of a row, with a patch applied (used by the row actions: pause/resume, soft-delete, restore). */
+const toBody = (s: ExportSchedule, patch: Partial<ExportScheduleInput>): ExportScheduleInput => ({
+  id: s.id, name: s.name, cadence: s.cadence, spec: s.spec ?? {}, enabled: s.enabled, mail: s.mail === true, unattended: s.unattended === true,
+  send_time: s.send_time ?? 8, kind: s.kind ?? 'report', recipients: s.recipients ?? [], deleted: s.deleted ?? false,
+  ...(s.alert ? { alert: s.alert } : {}),
+  ...(s.cadence === 'weekly' ? { weekday: s.weekday } : {}), ...(s.cadence === 'monthly' ? { day_of_month: s.day_of_month } : {}),
+  ...patch,
+});
 
 /**
  * Settings > Data > Scheduled export (contract 0.15.99, 0.15.584). The caller's own recurring exports. A due schedule starts when the owner next opens Exports,
@@ -20,21 +29,46 @@ export function ExportSchedulesScreen() {
   const parts = useExportParts(true);
   const save = useSaveExportSchedule();
   const del = useDeleteExportSchedule();
+  const testSend = useTestSendExportSchedule();
+  const transfer = useTransferExportSchedule();
   const sw = useExportUnattended();
   const setSw = useSetExportUnattended();
   const [f, setF] = useState<ExportScheduleInput | null>(null);
   const [reason, setReason] = useState('');
+  const [transferTo, setTransferTo] = useState('');
+  const [transferReason, setTransferReason] = useState('');
+  const [alertOn, setAlertOn] = useState(false);
+  const [recipientsText, setRecipientsText] = useState('');
   const ar = i18n.language.startsWith('ar');
   if (!q.data) return <section className="card p-4" data-testid="page-export-schedules"><QueryFallback queries={[q]} testid="es-loading" /></section>;
   const wd = (n: number) => t(`exportSchedules.weekday_${n}`);
-  const when = (s: { cadence: string; weekday?: number; day_of_month?: number }) =>
-    s.cadence === 'daily' ? t('exportSchedules.daily') : s.cadence === 'weekly' ? t('exportSchedules.weekly_on', { day: wd(s.weekday ?? 0) }) : t('exportSchedules.monthly_on', { day: s.day_of_month ?? 1 });
+  const when = (s: { cadence: string; weekday?: number; day_of_month?: number; send_time?: number }) =>
+    (s.cadence === 'daily' ? t('exportSchedules.daily') : s.cadence === 'weekly' ? t('exportSchedules.weekly_on', { day: wd(s.weekday ?? 0) }) : t('exportSchedules.monthly_on', { day: s.day_of_month ?? 1 }))
+    + ' · ' + String(s.send_time ?? 8).padStart(2, '0') + ':00';
   const partName = (k: string) => { const p = parts.data?.find((x) => x.key === k); return p ? (ar && p.label_ar ? p.label_ar : p.label_en) : k; };
   const submit = () => {
     if (!f) return;
+    const recipients = recipientsText.split(',').map((x) => x.trim()).filter(Boolean);
     const body: ExportScheduleInput = { ...(f.id ? { id: f.id } : {}), name: f.name.trim(), cadence: f.cadence, spec: f.spec, enabled: f.enabled, mail: f.mail === true, unattended: f.unattended === true,
+      send_time: f.send_time ?? 8, kind: f.kind ?? 'report', recipients, deleted: f.deleted === true,
+      ...(alertOn && f.alert ? { alert: f.alert } : {}),
       ...(f.cadence === 'weekly' ? { weekday: f.weekday } : {}), ...(f.cadence === 'monthly' ? { day_of_month: f.day_of_month } : {}) };
     save.mutate(body, { onSuccess: () => { toast(t('exportSchedules.saved')); setF(null); } });
+  };
+  const openForm = (s: ExportSchedule | null) => {
+    setF(s ? { ...EMPTY, ...s, spec: s.spec ?? {} } : { ...EMPTY });
+    setRecipientsText(s?.recipients?.join(', ') ?? '');
+    setAlertOn(Boolean(s?.alert));
+    setTransferTo(''); setTransferReason('');
+  };
+  const doTestSend = () => {
+    if (!f) return;
+    const recipients = recipientsText.split(',').map((x) => x.trim()).filter(Boolean);
+    const body: ExportScheduleInput = { name: f.name.trim() || 'test', cadence: f.cadence, spec: f.spec, enabled: f.enabled, mail: f.mail === true, unattended: f.unattended === true,
+      send_time: f.send_time ?? 8, kind: f.kind ?? 'report', recipients, deleted: false,
+      ...(alertOn && f.alert ? { alert: f.alert } : {}),
+      ...(f.cadence === 'weekly' ? { weekday: f.weekday } : {}), ...(f.cadence === 'monthly' ? { day_of_month: f.day_of_month } : {}) };
+    testSend.mutate(body, { onSuccess: (r) => toast(t('exportSchedules.test_sent', { job: r.job_id ?? '-' })) });
   };
   const chosen = new Set(f?.spec?.parts ?? []);
   return (
@@ -61,21 +95,31 @@ export function ExportSchedulesScreen() {
           <tbody>
             {q.data.map((s) => (
               <tr key={s.id} data-testid={`es-row-${s.id}`}>
-                <td>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</td>
+                <td>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}{s.deleted === true && <span className="ms-1 text-bad">({t('exportSchedules.deleted_tag')})</span>}{s.retries ? <span className="ms-1 text-warn" data-testid={`es-retry-${s.id}`}>({t('exportSchedules.retrying')})</span> : null}</td>
                 <td>{when(s)}</td>
-                <td>{s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
-                <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
+                <td>{s.kind && s.kind !== 'report' ? t(`exportSchedules.kind_${s.kind}`) : s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}{s.recipients?.length ? <span className="ms-1 text-mute">({t('exportSchedules.recipients_count', { count: s.recipients.length })})</span> : null}</td>
+                <td>{s.deleted === true ? '—' : s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
                 <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
                 <td className="text-end">
-                  <button type="button" className="btn" onClick={() => setF({ ...EMPTY, ...s, spec: s.spec ?? {} })} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
-                  <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
+                  {s.deleted === true ? (
+                    <>
+                      <button type="button" className="btn" onClick={() => save.mutate(toBody(s, { deleted: false }), { onSuccess: () => toast(t('exportSchedules.restored')) })} data-testid={`es-restore-${s.id}`}>{t('exportSchedules.restore')}</button>{' '}
+                      <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-forever-${s.id}`}>{t('exportSchedules.delete_forever')}</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="btn" onClick={() => openForm(s)} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
+                      <button type="button" className="btn" onClick={() => save.mutate(toBody(s, { enabled: !s.enabled }), { onSuccess: () => toast(t(s.enabled ? 'exportSchedules.paused_toast' : 'exportSchedules.resumed_toast')) })} data-testid={`es-pause-${s.id}`}>{s.enabled ? t('exportSchedules.pause') : t('exportSchedules.resume')}</button>{' '}
+                      <button type="button" className="btn" onClick={() => save.mutate(toBody(s, { deleted: true }), { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
+      {!f && <button type="button" className="btn" onClick={() => openForm(null)} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>
@@ -86,7 +130,48 @@ export function ExportSchedulesScreen() {
             {f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
           </label>
-          <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
+          <label className="flex items-center gap-2">{t('exportSchedules.send_time')}
+            <input className="input w-20" type="number" min={0} max={23} value={f.send_time ?? 8} onChange={(e) => setF({ ...f, send_time: Number(e.target.value) })} data-testid="es-send-time" aria-label={t('exportSchedules.send_time')} />
+            <span className="text-mute">{t('exportSchedules.send_time_note')}</span>
+          </label>
+          <label className="flex items-center gap-2">{t('exportSchedules.kind')}
+            <select className="input" value={f.kind ?? 'report'} onChange={(e) => setF({ ...f, kind: e.target.value as ExportScheduleInput['kind'] })} data-testid="es-kind">
+              <option value="report">{t('exportSchedules.kind_report')}</option>
+              <option value="pmo_portfolio_pack">{t('exportSchedules.kind_pmo_portfolio_pack')}</option>
+              <option value="pmo_gate_pack">{t('exportSchedules.kind_pmo_gate_pack')}</option>
+              <option value="pmo_benefits_pack">{t('exportSchedules.kind_pmo_benefits_pack')}</option>
+            </select>
+          </label>
+          {f.kind && f.kind !== 'report' && <p className="text-mute" data-testid="es-kind-note">{t(`exportSchedules.kind_note_${f.kind}`)}</p>}
+          <label className="flex items-center gap-2">{t('exportSchedules.recipients')}
+            <input className="input flex-1" value={recipientsText} onChange={(e) => setRecipientsText(e.target.value)} placeholder={t('exportSchedules.recipients_hint')} data-testid="es-recipients" aria-label={t('exportSchedules.recipients')} />
+          </label>
+          <p className="text-mute">{t('exportSchedules.recipients_note')}</p>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={alertOn} onChange={(e) => { setAlertOn(e.target.checked); if (e.target.checked && !f.alert) setF({ ...f, alert: { metric: 'count', op: 'gt', value: 100, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' } }); }} data-testid="es-alert-on" />{t('exportSchedules.alert')}</label>
+          {alertOn && f.alert && (
+            <fieldset className="space-y-2 rounded border border-line p-3">
+              <legend className="text-mute">{t('exportSchedules.alert_title')}</legend>
+              <label className="flex items-center gap-2">{t('exportSchedules.alert_metric')}
+                <input className="input" value={f.alert.metric} onChange={(e) => setF({ ...f, alert: { ...f.alert!, metric: e.target.value } })} data-testid="es-alert-metric" />
+              </label>
+              <label className="flex items-center gap-2">{t('exportSchedules.alert_op')}
+                <select className="input" value={f.alert.op} onChange={(e) => setF({ ...f, alert: { ...f.alert!, op: e.target.value as 'gt' | 'gte' | 'lt' | 'lte' } })} data-testid="es-alert-op">
+                  <option value="gt">&gt;</option><option value="gte">&ge;</option><option value="lt">&lt;</option><option value="lte">&le;</option>
+                </select>
+                <input className="input w-24" type="number" value={f.alert.value} onChange={(e) => setF({ ...f, alert: { ...f.alert!, value: Number(e.target.value) } })} data-testid="es-alert-value" aria-label={t('exportSchedules.alert_value')} />
+              </label>
+              <label className="flex items-center gap-2">{t('exportSchedules.alert_pending')}
+                <input className="input w-20" type="number" min={0} max={1440} value={f.alert.pending_minutes ?? 0} onChange={(e) => setF({ ...f, alert: { ...f.alert!, pending_minutes: Number(e.target.value) } })} data-testid="es-alert-pending" />
+                {t('exportSchedules.alert_cooldown')}
+                <input className="input w-20" type="number" min={1} max={720} value={f.alert.cooldown_hours ?? 24} onChange={(e) => setF({ ...f, alert: { ...f.alert!, cooldown_hours: Number(e.target.value) } })} data-testid="es-alert-cooldown" />
+              </label>
+              <label className="flex items-center gap-2">{t('exportSchedules.alert_channels')}
+                <select className="input" value={f.alert.channels ?? 'in_app'} onChange={(e) => setF({ ...f, alert: { ...f.alert!, channels: e.target.value as 'in_app' | 'mail' | 'both' } })} data-testid="es-alert-channels">
+                  <option value="in_app">{t('exportSchedules.channels_in_app')}</option><option value="mail">{t('exportSchedules.channels_mail')}</option><option value="both">{t('exportSchedules.channels_both')}</option>
+                </select>
+              </label>
+            </fieldset>
+          )}
             <input type="checkbox" checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
               onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} />{t('exportSchedules.pack')}
           </label>
@@ -114,7 +199,26 @@ export function ExportSchedulesScreen() {
           <div className="flex gap-2">
             <button type="button" className="btn btn-primary" disabled={f.name.trim().length < 1 || save.isPending} onClick={submit} data-testid="es-save">{t('common.save')}</button>
             <button type="button" className="btn" onClick={() => setF(null)}>{t('common.cancel')}</button>
+            <button type="button" className="btn" disabled={testSend.isPending} title={t('exportSchedules.test_send_hint')} onClick={doTestSend} data-testid="es-test-send">{t('exportSchedules.test_send')}</button>
           </div>
+          {testSend.error && <p className="text-bad" data-testid="es-test-error">{errText(testSend.error, t)}</p>}
+          {testSend.data && <p className="text-sm" data-testid="es-test-ok">{t('exportSchedules.test_sent', { job: testSend.data.job_id ?? '-' })}</p>}
+          {f.id && (
+            <div className="space-y-2 rounded border border-line p-3" data-testid="es-transfer">
+              <div className="font-semibold">{t('exportSchedules.transfer_title')}</div>
+              <label className="flex items-center gap-2">{t('exportSchedules.transfer_to')}
+                <input className="input flex-1" value={transferTo} onChange={(e) => setTransferTo(e.target.value)} placeholder={t('exportSchedules.transfer_to_hint')} data-testid="es-transfer-to" />
+              </label>
+              <label className="flex items-center gap-2">{t('exportSchedules.transfer_reason')}
+                <input className="input flex-1" maxLength={1000} value={transferReason} onChange={(e) => setTransferReason(e.target.value)} data-testid="es-transfer-reason" />
+              </label>
+              <button type="button" className="btn" disabled={transferTo.trim().length < 1 || transferReason.trim().length < 3 || transfer.isPending}
+                onClick={() => transfer.mutate({ id: f.id!, new_owner_id: transferTo.trim(), reason: transferReason.trim() }, { onSuccess: () => { toast(t('exportSchedules.transferred')); setF(null); } })} data-testid="es-transfer-save">
+                {t('exportSchedules.transfer')}
+              </button>
+              {transfer.error && <p className="text-bad" data-testid="es-transfer-error">{errText(transfer.error, t)}</p>}
+            </div>
+          )}
         </div>
       )}
     </section>
