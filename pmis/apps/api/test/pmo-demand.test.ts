@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { loggedIn, makeAdmin, startApp, superDb, type Api } from './helpers';
 import { actor, makeSite } from './wf-helpers';
 import type { Site } from './wf-helpers';
 
@@ -27,7 +27,7 @@ const find = (rows: { id: string }[], id: string) => rows.find((r) => r.id === i
 const site = (): Promise<Site> => makeSite(db, 5, { prefix: 'PMO02' });
 const REASON = 'reviewed against the portfolio plan';
 
-async function settingsOf(api: { call: (m: string, p: string, b?: unknown, h?: Record<string, string>) => Promise<{ status: number; body: Record<string, unknown> }> }) {
+async function settingsOf(api: Api) {
   const cur = await api.call('get', '/settings/pmo-demand');
   expect(cur.status).toBe(200);
   const body = cur.body as { version: number; pmo_type: string; scoring_criteria: { code: string; label_en: string; label_ar: string | null; weight: number }[]; funding_ceiling: number | null };
