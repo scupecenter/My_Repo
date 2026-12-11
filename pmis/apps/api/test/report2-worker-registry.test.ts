@@ -10,6 +10,8 @@ const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '8040_worker_registry_complete', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '8040_worker_registry_complete.sql'), 'utf8');
 const seed1097 = readFileSync(join(root, 'db', 'sql', '1097_notify_pipeline.sql'), 'utf8');
+const migration9625 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9625_external_integrations_jira_sync', 'migration.sql'), 'utf8');
+const mirror9625 = readFileSync(join(root, 'db', 'sql', '9625_external_integrations_jira_sync.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO job_registry \(code, label_en, label_ar, cadence\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
@@ -59,17 +61,26 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds are exactly the canonical code list, default ON', () => {
-    const all = [...seeded(seed1097), ...seeded(migration)];
+  it('the 9625 migration and its db/sql mirror are byte-identical', () => {
+    expect(mirror9625).toBe(migration9625);
+  });
+  it('1097 seeds plus 8040 seeds plus 9625 seeds are exactly the canonical code list, default ON', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(migration9625)];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
     expect(migration).toContain("'minutes'");
     expect(migration).not.toMatch(/is_active[^)]*false/);
+    expect(migration9625).toContain("('jira_sync', 'Jira sync tick', 'مزامنة Jira', 'minutes')");
+    expect(migration9625).not.toMatch(/is_active[^)]*false/);
   });
   it('the five passes that had no run row are registered', () => {
     for (const code of ['dashboard_snapshot', 'contractor_alerts', 'sla_escalation', 'export_schedules', 'data_reset_cooloff']) {
       expect(JOB_REGISTRY_CODES).toContain(code);
     }
+  });
+  it('the Jira sync tick (9625) is registered, minutes cadence, default ON', () => {
+    expect(JOB_REGISTRY_CODES).toContain('jira_sync');
+    expect(seeded(migration9625)).toEqual(['jira_sync']);
   });
 });
 
