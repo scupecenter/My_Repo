@@ -12778,6 +12778,31 @@
   "noAccess": {
     "line": "No access"
   },
+  "extint": {
+    "kind_esign": "E-signature",
+    "desc_esign": "Send documents for electronic signature through the configured provider.",
+    "provider": "Provider",
+    "provider_docusign": "DocuSign",
+    "provider_dropbox_sign": "Dropbox Sign",
+    "provider_generic": "Generic provider",
+    "base_url": "Base URL",
+    "esign_account_id": "Account ID",
+    "esign_auth_mode": "Sign-in mode",
+    "auth_bearer": "API key / bearer token",
+    "auth_oauth_client_credentials": "OAuth client credentials",
+    "auth_oauth_jwt": "OAuth JWT (DocuSign)",
+    "esign_oauth_client_id": "OAuth client ID",
+    "esign_oauth_token_url": "OAuth token URL",
+    "esign_oauth_scope": "OAuth scope",
+    "esign_oauth_user_id": "DocuSign user ID",
+    "esign_userinfo_url": "Validation URL",
+    "test_send": "Test-send",
+    "test_send_hint": "Validates the configured provider credentials without sending an envelope.",
+    "test_ok": "Credentials valid",
+    "test_failed": "Credentials check failed",
+    "tests": "Test-send runs",
+    "empty_tests": "No test-send runs yet."
+  },
   "mailbox": {
     "title": "Mail",
     "off": "The Mail section is off for this company. A System Admin turns it on in Settings → Mail.",
