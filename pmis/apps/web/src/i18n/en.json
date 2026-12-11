@@ -1494,6 +1494,7 @@
     "until_hint": "Leave empty to exempt until revoked.",
     "saved": "MFA exemption saved."
   },
+  "mfa_global": {"title": "MFA required", "note": "Require MFA of everyone at sign-in and step-up. Off by default: nobody is asked for a second step until an administrator turns this on. Per-user exemptions stay in force: an exempted user is not asked. Turning this on does not enrol anyone and never touches MFA enforced by Entra Conditional Access. Every change needs a reason and is written to the audit log.", "enabled": "Require MFA for everyone", "enabled_note": "Everyone signs in and steps up with a second step, except users with an exemption in force.", "on": "MFA is required for everyone.", "off": "MFA is not required globally.", "state_note": "Local accounts: a TOTP code at sign-in and at step-up.", "exemptions": "Per-user MFA exemptions in force: {{count}}.", "exemptions_link": "See Users & Roles", "never": "Never changed: the switch has stayed off since the start.", "confirm_on": "This requires MFA of everyone at sign-in and step-up, except exempted users. Your password is asked again and the change is written to the audit log.", "confirm_off": "This stops requiring MFA globally. Your password is asked again and the change is written to the audit log.", "trail_title": "Changes", "trail_empty": "No changes yet."},
   "assignTpl": {
     "title": "Template",
     "choose": "Choose a template",
@@ -1869,7 +1870,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
-    "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
+    "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block", "section_security_mfa": "MFA required",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
     "section_security_pages": "Pages access",
