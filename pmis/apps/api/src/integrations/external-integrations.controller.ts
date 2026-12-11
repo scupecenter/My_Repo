@@ -173,6 +173,39 @@ export class TeamsSettingsController {
   }
 }
 
+/** Channel chat (migration 9620): channel messages out, channel events in (public, Slack-signed). */
+@Controller('integrations/slack')
+export class SlackEventsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('events')
+  @HttpCode(200)
+  events(@Req() req: RawRequest,
+    @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    return this.svc.slackEvents(req.rawBody, signature, timestamp,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Channel chat settings (System Admin): post a notification now, read the message log. */
+@Controller('settings/integrations/external/slack')
+export class SlackSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  notify(@Body() body: unknown) {
+    return this.svc.slackNotify(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.slackMessages();
+  }
+}
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {

@@ -894,6 +894,16 @@ export const useTeamsNotify = () => {
   });
 };
 
+/** Channel chat (migration 9620): message log + post a notification now. */
+export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+export const useSlackNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -17,6 +17,13 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'team_name', label: 'extint.team_name', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+  ],
+  slack: [
+    { key: 'channel', label: 'extint.channel', type: 'text' },
+    { key: 'workspace_name', label: 'extint.workspace_name', type: 'text' },
+    { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
+    { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -167,8 +174,77 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
+
+function SlackActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const list = useSlackMessages();
+  const notify = useSlackNotify();
+  const [event, setEvent] = useState<string>('task_created');
+  const [entity, setEntity] = useState<string>('task');
+  const [localId, setLocalId] = useState('');
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  if (!list.data) return <QueryFallback queries={[list]} testid="slack-messages-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
+      <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.event')}</span>
+          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
+            {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.title')}</span>
+          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          <span className="mb-1 block font-medium">{t('extint.message_format')}</span>
+          <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <div className="sm:col-span-2 flex justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
+        </div>
+      </form>
+      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} reasonRequired onSubmit={async (reason) => {
+        await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
+      {list.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {list.data.items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.title}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'slack') return <SlackActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }

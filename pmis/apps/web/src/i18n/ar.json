@@ -1871,6 +1871,7 @@
     "section_screens_goals": "الأهداف",
     "section_security_newdevice": "رمز الجهاز الجديد", "section_security_signinblock": "إيقاف تسجيل الدخول",
     "section_security_integrations": "التكاملات",
+    "section_security_integrations": "التكاملات",
     "section_security_tokens": "رموز الوصول البرمجي",
     "section_security_passkeys": "مفاتيح المرور",
     "section_security_pages": "صلاحية الصفحات",
@@ -12932,7 +12933,11 @@
     "ent_document": "مستند",
     "kind_teams": "دردشة الفريق",
     "desc_teams": "انشر رسائل وبطاقات في قناة الفريق، واستقبل أحداث القناة.",
-    "team_name": "اسم الفريق"
+    "team_name": "اسم الفريق",
+    "kind_slack": "دردشة القناة",
+    "desc_slack": "انشر رسائل في قناة، واستقبل أحداث القناة.",
+    "workspace_name": "اسم مساحة العمل",
+    "base_url": "عنوان API الأساسي"
   },
   "mailbox": {
     "title": "البريد",

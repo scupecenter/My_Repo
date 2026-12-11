@@ -1871,6 +1871,7 @@
     "section_screens_goals": "Goals",
     "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
     "section_security_integrations": "Integrations",
+    "section_security_integrations": "Integrations",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
     "section_security_pages": "Pages access",
@@ -12818,7 +12819,11 @@
     "ent_document": "Document",
     "kind_teams": "Team chat",
     "desc_teams": "Post messages and cards to a team channel, and receive channel events.",
-    "team_name": "Team name"
+    "team_name": "Team name",
+    "kind_slack": "Channel chat",
+    "desc_slack": "Post messages to a channel, and receive channel events.",
+    "workspace_name": "Workspace name",
+    "base_url": "API base URL"
   },
   "mailbox": {
     "title": "Mail",
