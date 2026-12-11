@@ -87,7 +87,7 @@ SELECT CASE WHEN (pmo_governance('supportive') ->> 'approval_routing') = 'projec
 -- @end
 
 -- @case PMO-08
--- @title pmo_governance, pmo_types_all, pmo_type_get, pmo_type_set: SECURITY DEFINER, owner pmis_definer, search_path fixed, PUBLIC revoked, EXECUTE for pmis_app
+-- @title pmo_governance, pmo_types_all, pmo_type_get, pmo_type_set: SECURITY DEFINER, owner sham_definer, search_path fixed, PUBLIC revoked, EXECUTE for pmis_app
 -- @category pmo-type
 -- @expect output ok
 SELECT CASE WHEN count(*) = 4 THEN 'ok' ELSE 'no' END
@@ -95,7 +95,7 @@ FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace
   AND p.proname IN ('pmo_governance', 'pmo_types_all', 'pmo_type_get', 'pmo_type_set')
   AND p.prosecdef
-  AND pg_get_userbyid(p.proowner) = 'pmis_definer'
+  AND pg_get_userbyid(p.proowner) = 'sham_definer'
   AND (coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=pg_catalog, public'])
   AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
   AND has_function_privilege('pmis_app', p.oid, 'EXECUTE');

@@ -5,7 +5,7 @@
  *
  * What it proves:
  *   - the migration and its mirror are identical, and the three doors are SECURITY DEFINER, owned by
- *     pmis_definer, with a fixed search_path, PUBLIC revoked and EXECUTE for pmis_app;
+ *     sham_definer, with a fixed search_path, PUBLIC revoked and EXECUTE for pmis_app;
  *   - the type starts in `controlling`, and switching through all four types returns the governance of
  *     the new type and the previous type, with the TypeScript table and the database agreeing on every type;
  *   - a missing row reads as the default (`controlling`, source `default`);
@@ -58,7 +58,7 @@ describe('PMO type setting (PMO-13)', () => {
       expect(rows).toHaveLength(1);
       const r = rows[0];
       expect(r.prosecdef).toBe(true);
-      expect(r.owner).toBe('pmis_definer');
+      expect(r.owner).toBe('sham_definer');
       expect(r.cfg).toContain('search_path=pg_catalog, public');
       expect(r.pub).toBe(false);
       const appRole = (await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`)).rowCount;
