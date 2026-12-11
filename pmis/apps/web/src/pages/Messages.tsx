@@ -1087,7 +1087,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** Highlight the hit line with the door's match ranges (offsets into the raw body, 8068). */
-function SearchSnippet({ body, ranges }: { body: string; ranges: [number, number][] }) {
+function SearchSnippet({ body, ranges }: { body: string; ranges: number[][] }) {
   if (!ranges.length) return <>{body}</>;
   const parts: React.ReactNode[] = [];
   let pos = 0;
