@@ -66,8 +66,17 @@ interface PmoSettingsJson {
   can_edit: boolean;
 }
 
-export interface PmoExportSettingsDto extends PmoSettingsJson {
+export interface PmoExportSettingsDto {
+  default_format: PmoExportFormat;
+  pdf_orientation: PmoPdfOrientation;
+  site_row_cap: number;
+  bulk_max_sites: number;
+  include_cover: boolean;
+  notify_on_done: boolean;
+  updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
 }
 
 /** The job row of a PMO export (document_export_jobs, scope.kind = pmo_export; the same job table as the Master export, owner-only RLS). */
@@ -380,7 +389,7 @@ export class PmoExportsService {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const tmp = join(tmpdir(), `sham-pmo-export-${id}.${scope.export_kind === 'bulk' ? 'zip' : 'bin'}`);
     let key: string | null = null;
-    let settings: PmoSettingsJson | null = null;
+    let settings: PmoExportSettingsDto | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
       const result = await this.inContext(auth, async () => {

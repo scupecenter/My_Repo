@@ -62,7 +62,7 @@ export const usePmoExports = (enabled = true) => useQuery({
   queryKey: ['pmoExports'],
   queryFn: () => api.get<{ items: PmoExportJob[] }>('/pmo/exports').then((r) => r.items),
   enabled,
-  refetchInterval: (data) => ((data ?? []).some((j) => j.status === 'queued' || j.status === 'running') ? 1000 : false),
+  refetchInterval: (query) => (((query.state.data ?? []).some((j) => j.status === 'queued' || j.status === 'running')) ? 1000 : false),
 });
 
 export const useStartSitePackage = () => {
