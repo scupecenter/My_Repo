@@ -230,7 +230,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.integration_links l WHERE l.id = p_link) THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN (SELECT jsonb_build_object('id', l.id, 'schedule', l.schedule, 'dlq', l.dlq,
       'idempotency_required', l.idempotency_required, 'provenance_enabled', l.provenance_enabled,
-      'conflict_policy', l.conflict_policy, 'mask_list', l.mask_list, 'silenced_until', l.silenced_until,
+      'conflict_policy', l.conflict_policy, 'mask_list', l.mask_list, 'mask_mode', l.mask_mode, 'silenced_until', l.silenced_until,
       'version', l.row_version)
     FROM public.integration_links l WHERE l.id = p_link);
 END $$;
@@ -246,6 +246,9 @@ BEGIN
   IF p ? 'conflict_policy' AND coalesce(p ->> 'conflict_policy', 'queue') NOT IN ('queue', 'erp_wins', 'system_wins', 'newest_wins') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/conflict_policy', 'code', 'invalid', 'message', 'queue, erp_wins, system_wins or newest_wins.'))));
   END IF;
+  IF p ? 'mask_mode' AND coalesce(p ->> 'mask_mode', 'drop') NOT IN ('drop', 'hash') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/mask_mode', 'code', 'invalid', 'message', 'drop or hash.'))));
+  END IF;
   SELECT * INTO cur FROM public.integration_links WHERE id = p_link FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF cur.archived_at IS NOT NULL THEN PERFORM public.wf_err('conflict'); END IF;
@@ -256,7 +259,7 @@ BEGIN
     idempotency_required = coalesce((p ->> 'idempotency_required')::boolean, idempotency_required),
     provenance_enabled = coalesce((p ->> 'provenance_enabled')::boolean, provenance_enabled),
     conflict_policy = coalesce(p ->> 'conflict_policy', conflict_policy),
-    mask_list = coalesce(p -> 'mask_list', mask_list),
+    mask_list = coalesce(p -> 'mask_list', mask_list), mask_mode = coalesce(p ->> 'mask_mode', mask_mode),
     row_version = row_version + 1, updated_at = now()
   WHERE id = p_link;
   PERFORM public.log_audit_write('integration_link_policies_saved', 'integration_link', p_link::text, to_jsonb(cur),

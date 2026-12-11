@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
@@ -48,9 +49,20 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
       [JSON.stringify({ code: 'test-erp', label: 'Test ERP', channel: 'rest', registers: [] })])).rows[0].j as J;
     const linkId = link.id as string;
     expect(link.rev).toBe(1);
+    // mask_mode: hash is saved through the door and read back in the links answer; an invalid mode is refused
+    const linkHash = (await db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'Set hash masking', 1::int) AS j`, [linkId, JSON.stringify({ code: 'test-erp', label: 'Test ERP', mask_mode: 'hash' })])).rows[0].j as J;
+    expect(linkHash.rev).toBe(2);
+    const linksAfter = (await db.query(`SELECT integration_links_json() AS j`)).rows[0].j as J;
+    expect((linksAfter.links as J[]).find((x) => x.id === linkId)).toMatchObject({ mask_mode: 'hash' });
+    await fails(() => db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'bad mode', 2::int)`, [linkId, JSON.stringify({ code: 'test-erp', label: 'Test ERP', mask_mode: 'truncate' })]));
+    const linkDrop = (await db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'Back to drop masking', 2::int) AS j`, [linkId, JSON.stringify({ code: 'test-erp', label: 'Test ERP', mask_mode: 'drop' })])).rows[0].j as J;
+    expect(linkDrop.rev).toBe(3);
     await fails(() => db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'stale', 99::int)`, [linkId, JSON.stringify({ code: 'test-erp', label: 'X' })]));
     await fails(() => db.query(`SELECT admin_save_integration_link(NULL::uuid, $1::jsonb, 'bad code', NULL)`, [JSON.stringify({ code: 'BAD CODE!', label: 'X' })]));
 
+    // the lookup only answers for an enabled, live link (a machine token stands for a live link):
+    // enable it for the identity check, then put it back off / test mode
+    await db.query(`UPDATE integration_links SET enabled = true, mode = 'live' WHERE id = $1::uuid`, [linkId]);
     // identities: hash only, lookup and revoke
     const idn = (await db.query(`SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, 'bot one', '{}'::text[], now() + interval '10 days', '{}'::text[], '2ef1ad06c1ae800b179cb0f21f25c8e98e17a7f7782d918d348008340804bc99', 'Add a test identity') AS j`, [linkId])).rows[0].j as J;
     expect(idn.id).toBeTruthy();
@@ -58,6 +70,7 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     expect(look).toMatchObject({ link_id: linkId });
     await db.query(`SELECT admin_revoke_integration_identity($1::uuid, 'test revoke')`, [idn.id]);
     expect((await db.query(`SELECT integration_identity_lookup('2ef1ad06c1ae800b179cb0f21f25c8e98e17a7f7782d918d348008340804bc99') AS j`)).rows[0].j).toBeNull();
+    await db.query(`UPDATE integration_links SET enabled = false, mode = 'test' WHERE id = $1::uuid`, [linkId]);
 
     // value maps: whole set, translate both directions
     await db.query(`SELECT admin_save_integration_value_maps($1::uuid, $2::jsonb, 'Set the maps', 1::int)`, [linkId,
@@ -157,6 +170,35 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const del = (await db.query(`SELECT id, payload FROM integration_deliveries WHERE outbox_id = $1`, [obRow.id])).rows[0] as J;
     expect(del.payload.delivery_id).toBe(del.id);
     expect(del.payload.data[reg.field]).toBeUndefined();   // masked
+    // hash mode: the masked value is replaced by its SHA-256 hex digest and the field stays present
+    await db.query(`UPDATE integration_links SET mask_list = $2::jsonb, mask_mode = 'hash' WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
+    const draftHash = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-3' })])).rows[0].id as string;
+    const obHash = (await db.query(`SELECT id FROM integration_outbox WHERE record_id = $1 LIMIT 1`, [draftHash])).rows[0];
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
+    expect((await db.query(`SELECT integration_outbound_fanout($1::bigint) AS n`, [obHash.id])).rows[0].n).toBe(1);
+    await beginAs(db, adminId);
+    const delHash = (await db.query(`SELECT id, payload FROM integration_deliveries WHERE outbox_id = $1`, [obHash.id])).rows[0] as J;
+    expect(delHash.payload.data[reg.field]).toBe(createHash('sha256').update('OB-3').digest('hex'));
+    // the hash helper itself: a string hashes bare, other JSON hashes as its text
+    expect((await db.query(`SELECT public.integration_mask_hash('"abc"'::jsonb) AS h`)).rows[0].h).toBe(createHash('sha256').update('abc').digest('hex'));
+    expect((await db.query(`SELECT public.integration_mask_hash('42'::jsonb) AS h`)).rows[0].h).toBe(createHash('sha256').update('42').digest('hex'));
+    // dotted path: the leaf hashes, siblings stay, a missing path stays missing
+    await db.query(`UPDATE integration_links SET mask_list = '["meta.note", "meta.gone"]'::jsonb WHERE id = $1::uuid`, [linkId]);
+    const draftDot = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-4' })])).rows[0].id as string;
+    await db.query(`UPDATE register_records SET data = data || '{"meta": {"note": "secret", "keep": "yes"}}'::jsonb WHERE id = $1::uuid`, [draftDot]);
+    const obDot = (await db.query(`SELECT id FROM integration_outbox WHERE record_id = $1 LIMIT 1`, [draftDot])).rows[0];
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
+    expect((await db.query(`SELECT integration_outbound_fanout($1::bigint) AS n`, [obDot.id])).rows[0].n).toBe(1);
+    await beginAs(db, adminId);
+    const delDot = (await db.query(`SELECT id, payload FROM integration_deliveries WHERE outbox_id = $1`, [obDot.id])).rows[0] as J;
+    // the outbound value-map loop stringifies a nested object on its way out, so read it either way
+    const metaDot = typeof delDot.payload.data.meta === 'string' ? JSON.parse(delDot.payload.data.meta as string) : delDot.payload.data.meta;
+    expect(metaDot.note).toBe(createHash('sha256').update('secret').digest('hex'));
+    expect(metaDot.keep).toBe('yes');
+    expect(metaDot.gone).toBeUndefined();
+    expect(delDot.payload.data[reg.field]).toBe('OB-4');
+    // leave the link as the drop-mode sections found it
+    await db.query(`UPDATE integration_links SET mask_list = $2::jsonb, mask_mode = 'drop' WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
     // mark: retries until the policy cap, then dead; the admin requeue puts it back
     await db.query(`UPDATE integration_links SET retry = '{"max_attempts": 1, "backoff": "fixed", "base_seconds": 60, "jitter": false}'::jsonb WHERE id = $1::uuid`, [linkId]);
     await db.query(`UPDATE integration_deliveries SET attempts = 1 WHERE id = $1::uuid`, [del.id]);

@@ -83,7 +83,7 @@ Each item lists: design - default - reuse.
 29. OAuth2-style client credentials: covered by item 28 (client id + secret, scoped, expiring).
 30. IP allowlisting: extended from inbound sources to identities. Reuse the allowlist check.
 31. Secrets: exist (AES-256-GCM, shown once, rotation). Reuse.
-32. Data masking: per-destination mask list (drop or hash named fields) applied in the payload builder. Default off.
+32. Data masking: per-destination mask list (drop or hash named fields) applied in the payload builder. Default off. `mask_mode` per link: `drop` (the masked value is removed, the default, preserving the previous drop-only behaviour) or `hash` (the masked value is replaced by its SHA-256 hex digest, deterministic so the receiver can correlate records without seeing the value; a missing field stays missing).
 33. Audit export: audit as a destination kind (signed webhook or file channel). Default off. Reuse outbound destinations and the system log.
 
 ### F. Operations
@@ -276,7 +276,7 @@ Every configurable value of the section, in four scopes. Nothing is hardcoded: e
 | destination.full_fields | list | empty | register fields | 23 |
 | destination.ordering_sequential | bool | false | - | 11 |
 | destination.mask | list | empty | field names | 32 |
-| destination.mask_mode | enum(drop\|hash) | hash | - | 32 |
+| destination.mask_mode | enum(drop\|hash) | drop | - | 32 |
 | destination.rate_per_min | int | 60 | 1-600 | 39 |
 | destination.event_kinds | list | existing set | catalogue | 24, G9 |
 | identity.prefixes | list | empty | write prefixes | 28 |

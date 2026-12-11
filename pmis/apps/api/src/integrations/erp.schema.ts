@@ -42,6 +42,7 @@ export const integrationLinkSaveSchema = z.object({
     allowed_ops: z.array(z.enum(["constant", "format", "concat"])).max(10).optional(),
   }).strict().optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_mode: z.enum(["drop", "hash"]).optional(),
   entity_map: z.record(z.string(), z.unknown()).optional(),
   fiscal_periods: z.record(z.string(), z.unknown()).optional(),
   attach: z.object({ enabled: z.boolean().optional(), direction: z.enum(["in", "out", "both"]).optional() }).strict().optional(),
@@ -140,6 +141,7 @@ export const integrationLinkPoliciesPutSchema = z.object({
   provenance_enabled: z.boolean().optional(),
   conflict_policy: z.enum(["queue", "erp_wins", "system_wins", "newest_wins"]).optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_mode: z.enum(["drop", "hash"]).optional(),
   reason,
 }).strict();
 
