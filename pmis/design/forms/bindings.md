@@ -29,7 +29,7 @@ Data contract for the four CW templates in `templates/`. Schema references are t
 | `contractor.name` | `external_parties.name` through `procurement_records.party_id` (fallback `task_instances.external_party_id` of the CW task) | |
 | `signatories.<role>.name` / `.position` / `.date` | `matrix_cells` (+ `matrix_cell_assignees`) for the stage, then `users.display_name` and role name | The person who performed or holds that level. The date is the date of the matching `workflow_steps` action when it exists, else the generation date. The signature and stamp cells stay empty. |
 
-## DN (`GSDN_CW_DN.tpl.html`)
+## DN (`PMIS_CW_DN.tpl.html`)
 
 | Placeholder | Source | Rule |
 |---|---|---|
@@ -46,7 +46,7 @@ Rules:
 - An approved DN posts the issue to `warehouse_site_qty.dispatched`.
 - A DN with no printable line cannot be generated.
 
-## RN (`GSDN_CW_RN.tpl.html`)
+## RN (`PMIS_CW_RN.tpl.html`)
 
 | Placeholder | Source | Rule |
 |---|---|---|
@@ -60,7 +60,7 @@ Rules:
 
 Rule: the RN quantity per item cannot exceed the net on site (DN minus earlier RN).
 
-## PAC (`GSDN_CW_PAC.tpl.html`)
+## PAC (`PMIS_CW_PAC.tpl.html`)
 
 | Placeholder | Source | Rule |
 |---|---|---|
@@ -85,7 +85,7 @@ Guards:
 - **PAC cannot render while open snags > 0.** The check is `count(snags where site_id and scope='CW' and status in (open, fix_uploaded, in_review)) > 0`. The API refuses, and the refusal shows in the audit log.
 - The checklist (section 5) is the inspector's judgment, so Pass/Fail/N-A stay unticked for the hand.
 
-## FAC (`GSDN_CW_FAC.tpl.html`)
+## FAC (`PMIS_CW_FAC.tpl.html`)
 
 | Placeholder | Source | Rule |
 |---|---|---|

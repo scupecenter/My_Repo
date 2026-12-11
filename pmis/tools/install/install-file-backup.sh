@@ -6,7 +6,7 @@
 # and sends to a local path, sftp or S3 alike. rsync would copy plaintext-looking trees without encryption or history. See infra/RUNBOOK.md.
 #
 # Asks (or reads FILES_BACKUP_REPO from the environment for a non-interactive run):
-#   FILES_BACKUP_REPO   restic repository: an absolute path on another disk or share (/mnt/backup/gsdn-files),
+#   FILES_BACKUP_REPO   restic repository: an absolute path on another disk or share (/mnt/backup/sham-files),
 #                       or sftp:user@host:/path for another building. The repository must not be on this server's data disk.
 # Writes /etc/sham/backup.env and /etc/sham/restic.password (root and the service user only). The password is kept offline too:
 # without it the backups cannot be read.

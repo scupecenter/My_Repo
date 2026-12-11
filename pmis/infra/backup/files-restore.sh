@@ -3,7 +3,7 @@
 # "Restore drill"); the drill record is in infra/restore-drill.md.
 #
 # Usage:   files-restore.sh <snapshot-id|latest> <empty-target-directory>
-# Example: files-restore.sh latest /var/restore/gsdn-files
+# Example: files-restore.sh latest /var/restore/sham-files
 #
 # It restores into the target directory, which must be empty or absent. It never writes to STORAGE_DIR or the bucket: after the restore,
 # copy the tree back (or mount it) under the API's control, then run the verification in the runbook:

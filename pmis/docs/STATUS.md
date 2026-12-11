@@ -892,7 +892,7 @@ Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-
 | EXC-G-UNKNOWN | In progress |  |
 | EXC-GOLIVE-CHECKLIST | In progress |  |
 | EXC-GRANTS-CATCHALL-PROPOSAL | In progress |  |
-| EXC-GSDN-PKG-ICS | In progress |  |
+| EXC-SHAM-PKG-ICS | In progress |  |
 | EXC-ICS-STRINGS | In progress |  |
 | EXC-M205-JOB-EXEMPT | In progress |  |
 | EXC-PR-3631 | In progress |  |

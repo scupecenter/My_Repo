@@ -240,7 +240,7 @@ var HKEYS=['org','by','contact','date','scen','notes'];
 function validateScenario(o){
  var bad=function(e,d){return {ok:false,error:e,detail:d||''};};
  if(!o||typeof o!=='object'||Array.isArray(o))return bad('errFormat');
- if(o.tool!=='sham-sizing'&&o.tool!=='gsdn-pmis-sizing')return bad('errTool');
+ if(o.tool!=='sham-sizing')return bad('errTool');
  if(o.version!==1)return bad('errVersion');
  if(!o.inputs||typeof o.inputs!=='object'||Array.isArray(o.inputs))return bad('errInputs');
  var inp={},k;
@@ -379,7 +379,7 @@ var WM={
  range:['«{f}» = {v} خارج النطاق المعتاد ({lo}–{hi}).','"{f}" = {v} is outside the usual range ({lo}–{hi}).']
 };
 
-var VER='1.0',VDATE='2026-10-26',SKEY='sham-sizing-scenarios-v1',OLD_SKEY='gsdn-pmis-sizing-scenarios-v1';
+var VER='1.0',VDATE='2026-10-26',SKEY='sham-sizing-scenarios-v1';
 var HF=[['org',['الجهة','Organization']],['by',['أعدّه','Prepared by']],['contact',['جهة الاتصال','Contact']],['date',['التاريخ','Date']],['scen',['اسم السيناريو','Scenario name']],['notes',['ملاحظات','Notes']]];
 function today(){var d=new Date(),z=function(n){return (n<10?'0':'')+n;};return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());}
 var HDR={org:'',by:'',contact:'',date:today(),scen:'',notes:''},scen=[];
@@ -461,8 +461,8 @@ function buildHdr(){
   return k==='notes'?'<div class="wide"><label for="h-'+k+'">'+esc(L(f[1]))+'</label><textarea id="h-'+k+'" data-h="'+k+'" rows="2">'+esc(HDR[k])+'</textarea></div>':
    '<div><label for="h-'+k+'">'+esc(L(f[1]))+'</label><input id="h-'+k+'" data-h="'+k+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(HDR[k])+'"></div>';}).join('');
 }
-function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||localStorage.getItem(OLD_SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){}}
-function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));localStorage.removeItem(OLD_SKEY);}catch(e){}}
+function loadScen(){try{var a=JSON.parse(localStorage.getItem(SKEY)||'[]');if(Array.isArray(a))scen=a.slice(0,3).map(function(x){var v=x&&typeof x.name==='string'&&validateScenario({tool:'sham-sizing',version:1,inputs:x.inputs});return v&&v.ok?{name:x.name.slice(0,60),inputs:v.inputs}:null;}).filter(Boolean);}catch(e){}}
+function saveScen(){try{localStorage.setItem(SKEY,JSON.stringify(scen));}catch(e){}}
 function setMsg(t,ok){var m=$('msg');m.textContent=t||'';m.className=t?(ok?'okm':'err'):'';}
 function cmpHtml(){
  var cols=[{name:tx('cur'),r:R}].concat(scen.map(function(x){return {name:x.name,r:computeSizing(Object.assign({},DEFAULTS,x.inputs))};}));
