@@ -481,6 +481,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/push/my-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's My Day push switches
+         * @description 0.15.10562 (C5-15). One switch per My Day box (late, due_today, awaiting_my_approval, mentions), all off by default. A push opens the My Day page; quiet hours follow the personal do-not-disturb.
+         */
+        get: operations["getMyDayPushPrefs"];
+        /**
+         * Save the caller's My Day push switches
+         * @description 0.15.10562 (C5-15). Partial: keys not sent keep their value. A stale version is refused with 412.
+         */
+        put: operations["setMyDayPushPrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/calendar-feed": {
         parameters: {
             query?: never;
@@ -19886,6 +19910,24 @@ export interface components {
             decision_retention_days: number;
             version: number;
         };
+        MyDayPushPrefs: {
+            version: number;
+            boxes: {
+                late: boolean;
+                due_today: boolean;
+                awaiting_my_approval: boolean;
+                mentions: boolean;
+            };
+        };
+        MyDayPushPrefsInput: {
+            boxes: {
+                late?: boolean;
+                due_today?: boolean;
+                awaiting_my_approval?: boolean;
+                mentions?: boolean;
+            };
+            version?: number | null;
+        };
         MyPush: {
             enabled: boolean;
             /** @description The VAPID public key (public by design); null while push is off. */
@@ -36367,6 +36409,54 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyDayPushPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayPushPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMyDayPushPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDayPushPrefsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayPushPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMyCalendarFeed: {

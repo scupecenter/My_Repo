@@ -16,6 +16,8 @@ export const PUSH_EVERY_MS = 30_000;
 export const PUSH_BATCH = 50;
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
+/** C5-15: the My Day push carries the same fixed shape, but opens the My Day page. */
+export const PUSH_MY_DAY_PAYLOAD = JSON.stringify({ type: 'notification', url: '/my-work/my-day' });
 
 const subscribeSchema = z.object({
   endpoint: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'must be https'),
@@ -23,6 +25,15 @@ const subscribeSchema = z.object({
   user_agent: z.string().max(300).optional(),
 }).strict();
 const endpointSchema = z.object({ endpoint: z.string().url().max(2048) }).strict();
+/** C5-15: the My Day push switches (one per box, all off by default) and the version for If-Match. */
+const myDayPushPrefsSchema = z
+  .object({
+    boxes: z
+      .object({ late: z.boolean().optional(), due_today: z.boolean().optional(), awaiting_my_approval: z.boolean().optional(), mentions: z.boolean().optional() })
+      .strict(),
+    version: z.number().int().min(0).nullable().optional(),
+  })
+  .strict();
 
 interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; newest: string; n: number }
 export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<{ statusCode: number }>;
@@ -54,7 +65,8 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled || !this.enabled) return;
-    this.timer = setInterval(() => { void gated(this.db, 'web_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
+    // C5-15: the My Day pass runs first, so a browser pushed for My Day is not pushed again for the inbox in the same tick.
+    this.timer = setInterval(() => { void gated(this.db, 'web_push', async () => { await this.sendMyDayDue(); await this.sendDue(); }).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 
@@ -84,9 +96,57 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_unsubscribe(${b.endpoint}::text) AS r`);
   }
 
+  /** C5-15: the caller's My Day push switches (all off by default). */
+  async myDayPrefs(auth: AuthContext): Promise<Record<string, unknown>> {
+    return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT my_day_push_prefs() AS r`);
+  }
+
+  /** C5-15: save the caller's My Day push switches. A stale version is refused. */
+  async saveMyDayPrefs(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(myDayPushPrefsSchema, raw);
+    try {
+      return await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT my_day_push_prefs_set(${JSON.stringify(b.boxes)}::jsonb, ${b.version ?? null}::integer) AS r`);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The settings changed since you read them. Reload and try again.' });
+      throw e;
+    }
+  }
+
   async adminStatus(auth: AuthContext): Promise<Record<string, unknown>> {
     const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_status_json() AS r`);
     return { enabled: this.enabled, ...r };
+  }
+
+  /** C5-15: one pass of the My Day sender. Same cursor and mark as the main sender, so a push never goes out twice; runs before sendDue in the tick. */
+  async sendMyDayDue(): Promise<{ sent: number; failed: number }> {
+    if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
+    this.busy = true;
+    try {
+      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM my_day_push_due(${PUSH_BATCH}::int)`);
+      if (rows.length === 0) return { sent: 0, failed: 0 };
+      const id = await this.runs.start('web_push');
+      let sent = 0, failed = 0;
+      for (const r of rows) {
+        let outcome: 'ok' | 'gone' | 'failed' = 'ok';
+        try {
+          await this.send({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, PUSH_MY_DAY_PAYLOAD);
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode;
+          outcome = code === 404 || code === 410 ? 'gone' : 'failed';
+        }
+        // 9470: push_mark checks the signed web_push job context
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('web_push'));
+          await tx.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        });
+        if (outcome === 'ok') sent++; else failed++;
+      }
+      await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', sent, failed > 0 ? `${failed} push(es) failed` : null, { sent, failed });
+      return { sent, failed };
+    } finally {
+      this.busy = false;
+    }
   }
 
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */

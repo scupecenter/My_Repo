@@ -12,6 +12,7 @@ import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
+import { MyDayPushPrefs } from '@/components/MyDayPushPrefs';
 import { InlinePanel } from '@/components/InlinePanel';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { useMe } from '@/api/hooks';
@@ -138,6 +139,7 @@ export function Notifications() {
         <p className="mt-2 text-xs text-mute">{t('np.sensitive_note')}</p>
       </section>
       <NotificationPersonalCard />
+      <MyDayPushPrefs />
       <NotificationEscalationCard />
       <div className="flex gap-2">
         <button className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>

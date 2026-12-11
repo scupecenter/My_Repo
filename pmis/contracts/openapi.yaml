@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10562 (2026-12-12): push notifications specific to the My Day page (C5-15; migration 10562, mirror `db/sql/10562_my_day_push.sql`). Additive. `GET`/`PUT /me/push/my-day` (`MyDayPushPrefs`): one switch per My Day box (late, due_today, awaiting_my_approval, mentions), all off by default, with a version for If-Match (stale answers 412). A push opens the My Day page; quiet hours follow the personal do-not-disturb. The sender shares the push cursor with the main sender, so a browser is never pushed twice.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -1482,6 +1483,38 @@ paths:
               schema: { type: string }
         '404': {$ref: '#/components/responses/NotFound'}
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /me/push/my-day:
+    get:
+      tags: [notifications]
+      operationId: getMyDayPushPrefs
+      summary: The caller's My Day push switches
+      description: 0.15.10562 (C5-15). One switch per My Day box (late, due_today, awaiting_my_approval, mentions), all off by default. A push opens the My Day page; quiet hours follow the personal do-not-disturb.
+      responses:
+        '200':
+          description: The switches.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDayPushPrefs'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [notifications]
+      operationId: setMyDayPushPrefs
+      summary: Save the caller's My Day push switches
+      description: 0.15.10562 (C5-15). Partial: keys not sent keep their value. A stale version is refused with 412.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MyDayPushPrefsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDayPushPrefs'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/push/subscribe:
     post:
       tags: [notifications]
@@ -30123,6 +30156,31 @@ components:
         dedupe_minutes: { type: integer }
         decision_retention_days: { type: integer }
         version: { type: integer }
+    MyDayPushPrefs:
+      type: object
+      required: [version, boxes]
+      properties:
+        version: { type: integer, minimum: 0 }
+        boxes:
+          type: object
+          required: [late, due_today, awaiting_my_approval, mentions]
+          properties:
+            late: { type: boolean }
+            due_today: { type: boolean }
+            awaiting_my_approval: { type: boolean }
+            mentions: { type: boolean }
+    MyDayPushPrefsInput:
+      type: object
+      required: [boxes]
+      properties:
+        boxes:
+          type: object
+          properties:
+            late: { type: boolean }
+            due_today: { type: boolean }
+            awaiting_my_approval: { type: boolean }
+            mentions: { type: boolean }
+        version: { type: [integer, 'null'], minimum: 0 }
     MyPush:
       type: object
       additionalProperties: false

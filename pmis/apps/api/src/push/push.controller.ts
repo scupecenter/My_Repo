@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PushService } from './push.service';
@@ -23,6 +23,17 @@ export class PushController {
   @HttpCode(200)
   unsubscribe(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.push.unsubscribe(auth, body);
+  }
+
+  /** C5-15: the caller's My Day push switches (one per box, all off by default). */
+  @Get('me/push/my-day')
+  myDay(@Auth() auth: AuthContext) {
+    return this.push.myDayPrefs(auth);
+  }
+
+  @Put('me/push/my-day')
+  myDaySave(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.saveMyDayPrefs(auth, body);
   }
 
   @Get('admin/web-push')
