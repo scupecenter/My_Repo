@@ -19451,6 +19451,244 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/changes:
+    get:
+      tags: [settings]
+      operationId: getSettingsChanges
+      summary: Recent changes of the settings home page, filtered on the server (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The audit rows the settings saves already write, newest first, through the same reader (`log_audit_read`) as `GET /audit-log`: the page no longer filters in the browser. Defaults: the last 7 days, excluding the caller's own changes. Needs `admin.settings` view (403 `module_forbidden` otherwise); the whole list is hidden from anyone without the audit read right, and a change to a setting the caller may not see is never sent.
+        `section` is the setting key's first segment (`ops` matches `ops.*` and `ops` itself). Served by the partial index of migration 10360.
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 30, default: 7 } }
+        - { name: exclude_mine, in: query, schema: { type: boolean, default: true } }
+        - { name: section, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The recent changes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days, exclude_mine, section, items, page]
+                additionalProperties: false
+                properties:
+                  days: { type: integer }
+                  exclude_mine: { type: boolean }
+                  section: { type: string, nullable: true }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        id: { type: integer }
+                        at: { type: string, format: date-time }
+                        actor: { type: object, nullable: true, additionalProperties: true }
+                        action: { type: string }
+                        setting: { type: string }
+                        reason: { type: string, nullable: true }
+                        before: { additionalProperties: true, nullable: true }
+                        after: { additionalProperties: true, nullable: true }
+                  page: { $ref: '#/components/schemas/Page' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/settings-digest:
+    get:
+      tags: [settings]
+      operationId: getPmoSettingsDigest
+      summary: Weekly summary of PMO settings changes for the portfolio board (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. Generated on demand from the audit log: the `pmo.*` settings rows of one week, grouped by setting, with before/after, the actor and a deep link (`/admin/settings/all#setting:<key>` until the per-setting links of C2-1 land). Empty weeks answer `empty: true` with no groups. At most 1,000 changes (`truncated: true` above that). For the board members, a System Admin, or `admin.settings` view. Today the PMO settings are portfolio-level keys, so the groups are by setting; project-level grouping activates when project-scoped PMO settings land.
+        `week` is any date inside the week (YYYY-MM-DD); it is normalised to that week's Monday.
+      parameters:
+        - { name: week, in: query, description: 'Any date inside the week (YYYY-MM-DD).', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The weekly summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [week, from, to, empty, truncated, change_count, groups]
+                additionalProperties: false
+                properties:
+                  week: { type: string, format: date }
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  empty: { type: boolean }
+                  truncated: { type: boolean }
+                  change_count: { type: integer }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        setting: { type: string }
+                        count: { type: integer }
+                        changes:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                              id: { type: integer }
+                              at: { type: string, format: date-time }
+                              actor: { type: object, nullable: true, additionalProperties: true }
+                              action: { type: string }
+                              setting: { type: string }
+                              reason: { type: string, nullable: true }
+                              before: { additionalProperties: true, nullable: true }
+                              after: { additionalProperties: true, nullable: true }
+                              link: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/settings-digest/send:
+    post:
+      tags: [settings]
+      operationId: sendPmoSettingsDigest
+      summary: Send the weekly PMO settings digest to the board (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The manual send: one notification per board member through the unified notifications module (in-app, or an email notification row for the module to deliver, by the channel setting). No new scheduler is switched on here. Empty weeks are skipped (`sent: false, skipped: empty_week`), never sent. The send itself is audited (`pmo_settings_digest.send`). Needs `admin.settings` edit or a System Admin. `recipients` and `channel` default to the digest's own settings; unsubscribed members are always left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                week: { type: string, format: date }
+                recipients: { type: array, items: { type: string, format: uuid } }
+                channel: { type: string, enum: [in_app, email] }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Sent, or skipped because the week is empty.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [week, sent, skipped, change_count]
+                additionalProperties: false
+                properties:
+                  week: { type: string, format: date }
+                  sent: { type: boolean }
+                  skipped: { type: string, nullable: true, enum: [empty_week, null] }
+                  change_count: { type: integer }
+                  groups: { type: integer }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  channel: { type: string, enum: [in_app, email] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/settings-digest/settings:
+    get:
+      tags: [settings]
+      operationId: getPmoSettingsDigestSettings
+      summary: The PMO settings digest's own settings (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The `pmo.settings_digest` row: the day/time, the recipients (the board members), the channel (in-app/email) and the per-member opt-outs. Off by default. For the board members, a System Admin, or `admin.settings` view.
+      responses:
+        '200':
+          description: The digest settings.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, enabled, day, time, channel, recipients, unsubscribed]
+                additionalProperties: false
+                properties:
+                  version: { type: integer }
+                  enabled: { type: boolean }
+                  day: { type: integer, minimum: 0, maximum: 6, description: '0 = Sunday, 1 = Monday.' }
+                  time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                  channel: { type: string, enum: [in_app, email] }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  unsubscribed: { type: array, items: { type: string, format: uuid } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setPmoSettingsDigestSettings
+      summary: Save the PMO settings digest's settings (reason, If-Match, audited, versioned) (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. System Admin, or a delegation of `admin.settings` edit (403 `action_forbidden` otherwise). The version travels in If-Match; a stale version answers 412. One audit row per save.
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, day, time, channel, recipients, unsubscribed, reason]
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                day: { type: integer, minimum: 0, maximum: 6 }
+                time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                channel: { type: string, enum: [in_app, email] }
+                recipients: { type: array, items: { type: string, format: uuid } }
+                unsubscribed: { type: array, items: { type: string, format: uuid } }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, enabled, day, time, channel, recipients, unsubscribed]
+                additionalProperties: false
+                properties:
+                  version: { type: integer }
+                  enabled: { type: boolean }
+                  day: { type: integer, minimum: 0, maximum: 6 }
+                  time: { type: string }
+                  channel: { type: string, enum: [in_app, email] }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  unsubscribed: { type: array, items: { type: string, format: uuid } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo/settings-digest/unsubscribe:
+    post:
+      tags: [settings]
+      operationId: unsubscribePmoSettingsDigest
+      summary: A board member opts out of the PMO settings digest (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The signed-in user is added to the digest's unsubscribed list (audited); unsubscribed members are always left out of the send. No body.
+      responses:
+        '200':
+          description: The digest settings with the caller opted out.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, enabled, day, time, channel, recipients, unsubscribed]
+                additionalProperties: false
+                properties:
+                  version: { type: integer }
+                  enabled: { type: boolean }
+                  day: { type: integer, minimum: 0, maximum: 6 }
+                  time: { type: string }
+                  channel: { type: string, enum: [in_app, email] }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  unsubscribed: { type: array, items: { type: string, format: uuid } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /settings/goals:
     get:
       tags: [settings]
