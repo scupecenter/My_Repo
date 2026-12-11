@@ -61,7 +61,7 @@ describe('the connect.features.e2e door', () => {
     const plain = await t.empApi.call('post', '/messages/threads', { to_user_id: t.boss.id, subject: 'Plain', body: 'hello' });
     expect(plain.status).toBe(201);
     expect((await t.empApi.call('post', `/messages/threads/${plain.body.id}/e2e/upgrade`)).status).toBe(403);
-    expect((await t.empApi.call('post', '/messages/threads/e2e', { to_user_id: t.boss.id, subject: 'Secret', ciphertext: CIPHER, key_version: 1, envelopes: {} })).status).toBe(403);
+    expect((await t.empApi.call('post', '/messages/threads/e2e', { thread_id: '22222222-3333-4444-5555-666666666666', to_user_id: t.boss.id, subject: 'Secret', ciphertext: CIPHER, key_version: 1, envelopes: {} })).status).toBe(403);
   });
 
   it('the settings door: read-only for a plain user, unknown keys 422, If-Match 428/412, audited update', async () => {
@@ -156,7 +156,8 @@ describe('encrypted threads', () => {
     const empDev = await enrol(t.empApi, 'A', 'B');
     const bossDev = await enrol(t.bossApi, 'I', 'J');
     const started = await t.empApi.call('post', '/messages/threads/e2e', {
-      to_user_id: t.boss.id, subject: 'Secret', ciphertext: CIPHER, key_version: 1, envelopes: envelopesFor(empDev, bossDev),
+      thread_id: '22222222-3333-4444-5555-666666666666', to_user_id: t.boss.id, subject: 'Secret', ciphertext: CIPHER,
+      key_version: 1, envelopes: envelopesFor(empDev, bossDev),
     });
     expect(started.status).toBe(201);
     const id: string = started.body.id;
