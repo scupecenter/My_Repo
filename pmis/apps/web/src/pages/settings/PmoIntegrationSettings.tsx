@@ -94,17 +94,17 @@ export function PmoIntegrationSettings() {
       <h3 className="font-semibold">{t('pmoIntegration.change_state')}</h3>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">{t('pmoIntegration.col_connector')}
-          <select className="input ml-2" data-testid="pmo-integration-pick" value={key} onChange={(e) => { setKey(e.target.value); const c = connectors.find((x) => x.key === e.target.value); if (c) { setState(c.state); setHealth(c.health); } }}>
+          <select className="input ms-2" data-testid="pmo-integration-pick" value={key} onChange={(e) => { setKey(e.target.value); const c = connectors.find((x) => x.key === e.target.value); if (c) { setState(c.state); setHealth(c.health); } }}>
             {connectors.map((c) => <option key={c.key} value={c.key}>{c.display_name_en}</option>)}
           </select>
         </label>
         <label className="text-sm">{t('pmoIntegration.col_state')}
-          <select className="input ml-2" data-testid="pmo-integration-state" value={state} onChange={(e) => setState(e.target.value as PmoConnectorState)}>
+          <select className="input ms-2" data-testid="pmo-integration-state" value={state} onChange={(e) => setState(e.target.value as PmoConnectorState)}>
             {STATES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </select>
         </label>
         <label className="text-sm">{t('pmoIntegration.col_health')}
-          <select className="input ml-2" data-testid="pmo-integration-health" value={health} onChange={(e) => setHealth(e.target.value as PmoConnectorHealth)}>
+          <select className="input ms-2" data-testid="pmo-integration-health" value={health} onChange={(e) => setHealth(e.target.value as PmoConnectorHealth)}>
             {HEALTHS.map((h) => <option key={h} value={h}>{statusLabel(h)}</option>)}
           </select>
         </label>
