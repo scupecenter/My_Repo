@@ -32970,14 +32970,14 @@ components:
         kind: { type: string }
         display_name_en: { type: string }
         display_name_ar: { type: string }
-        source_pr: { type: integer, nullable: true }
-        source_ref: { type: string, nullable: true }
+        source_pr: { type: [integer, 'null'] }
+        source_ref: { type: [string, 'null'] }
         state: { $ref: '#/components/schemas/PmoConnectorState' }
         health: { $ref: '#/components/schemas/PmoConnectorHealth' }
-        error_code: { $ref: '#/components/schemas/PmoConnectorErrorCode', nullable: true }
-        error_message: { type: string, nullable: true }
-        error_since: { type: string, format: date-time, nullable: true }
-        last_seen_at: { type: string, format: date-time, nullable: true }
+        error_code: { anyOf: [{ $ref: '#/components/schemas/PmoConnectorErrorCode' }, { type: 'null' }] }
+        error_message: { type: [string, 'null'] }
+        error_since: { type: [string, 'null'], format: date-time }
+        last_seen_at: { type: [string, 'null'], format: date-time }
         sort_order: { type: integer }
         updated_at: { type: string, format: date-time }
       required: [key, kind, display_name_en, display_name_ar, state, health, sort_order, updated_at]
@@ -32987,8 +32987,8 @@ components:
       properties:
         state: { $ref: '#/components/schemas/PmoConnectorState' }
         health: { $ref: '#/components/schemas/PmoConnectorHealth' }
-        error_code: { $ref: '#/components/schemas/PmoConnectorErrorCode', nullable: true }
-        error_message: { type: string, nullable: true }
+        error_code: { anyOf: [{ $ref: '#/components/schemas/PmoConnectorErrorCode' }, { type: 'null' }] }
+        error_message: { type: [string, 'null'] }
         reason: { type: string, minLength: 1, maxLength: 500 }
       required: [state, health, reason]
     PmoWiringModule:
@@ -32998,7 +32998,7 @@ components:
         key: { type: string }
         title: { type: string }
         pr: { type: integer }
-        migration: { type: integer, nullable: true }
+        migration: { type: [integer, 'null'] }
         status: { type: string, enum: [verified, pending, missing, error] }
         detail: { type: string }
         evidence: { type: string }
@@ -33039,8 +33039,8 @@ components:
         key: { type: string }
         title: { type: string }
         code: { $ref: '#/components/schemas/PmoConnectorErrorCode' }
-        message: { type: string, nullable: true }
-        pr: { type: integer, nullable: true }
+        message: { type: [string, 'null'] }
+        pr: { type: [integer, 'null'] }
       required: [scope, key, title, code]
     PmoErrorStates:
       type: object

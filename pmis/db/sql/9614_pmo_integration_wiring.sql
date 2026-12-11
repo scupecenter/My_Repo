@@ -74,7 +74,10 @@ CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.pmo_con
 ALTER TABLE public.pmo_wiring_checks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pmo_wiring_checks FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.pmo_wiring_checks FOR SELECT USING (true);
-CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.pmo_wiring_checks FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
+-- pmo_wiring_checks is written directly by the API (verify inserts one row per module and link), so it carries
+-- no backstop trigger; the INSERT policy lets the app append, and with no UPDATE/DELETE policy the journal stays
+-- append-only for the app role. pmo_connectors keeps its trigger: it is written only through the definer door.
+CREATE POLICY rls_insert ON public.pmo_wiring_checks FOR INSERT TO sham_app WITH CHECK (true);
 
 -- The seed: verified live 2026-12-11. Every source PR is open and unmerged, so every connector is
 -- pending with health unknown and error unmerged_dependency. States change only through the guarded
@@ -145,15 +148,63 @@ BEGIN
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_connectors, public.pmo_wiring_checks TO pmis_definer;
-GRANT SELECT ON public.pmo_connectors, public.pmo_wiring_checks TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.pmo_connectors TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.pmo_wiring_checks TO pmis_reset_owner;
 GRANT SELECT ON public.settings TO pmis_definer;
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_connectors_json()', 'pmo_connector_update_state(text,text,text,text,text,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
   GRANT EXECUTE ON FUNCTION public.pmo_connectors_json() TO pmis_app;
+  GRANT EXECUTE ON FUNCTION public.pmo_connector_update_state(text, text, text, text, text, text) TO pmis_app;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The data reset (fix: the migration added the tables with no classification, so the plan errored and every
+-- settings-data-reset test failed). The doc already states the decisions (docs/ops/data-reset.md): pmo_connectors is
+-- configuration, KEEP; pmo_wiring_checks is deleted with the sites part. The journal has no site link and no
+-- foreign key, so it goes last in the delete order.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text;
+  marker text := '(''document_site_overrides'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_wiring_checks''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the document_site_overrides row was not found';
+    END IF;
+    def := replace(def, marker, marker
+      || ' (''pmo_wiring_checks'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+  IF position('''pmo_connectors''' IN def) = 0 THEN
+    IF position('''sla_rules''' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the sla_rules row was not found';
+    END IF;
+    def := replace(def, '''sla_rules''', '''sla_rules'', ''pmo_connectors''');
+  END IF;
+  EXECUTE def;
+END $$;
+
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''pmo_wiring_checks''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''stored_object_meta''];' IN def) > 0 THEN
+      def := replace(def, '''stored_object_meta''];', '''stored_object_meta'', ''pmo_wiring_checks''];');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found';
+  END IF;
 END $$;

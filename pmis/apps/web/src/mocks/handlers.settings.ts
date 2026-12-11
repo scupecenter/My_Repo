@@ -782,7 +782,6 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
-export const settingsHandlers = [
 /** PMO-15 (migration 9614): the connector registry mock — the five connectors verified live 2026-12-11, all pending with unmerged_dependency. */
 type PmoMockConnector = { key: string; kind: string; display_name_en: string; display_name_ar: string; source_pr: number | null; source_ref: string | null; state: string; health: string; error_code: string | null; error_message: string | null; error_since: string | null; last_seen_at: string | null; sort_order: number; updated_at: string };
 let pmoConnectors: PmoMockConnector[] = [
@@ -831,6 +830,7 @@ const pmoErrorStatesView = () => ({
     ...pmoConnectors.filter((c) => c.error_code).map((c) => ({ scope: 'connector', key: c.key, title: c.display_name_en, code: c.error_code, message: c.error_message, pr: null })),
   ],
 });
+export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
