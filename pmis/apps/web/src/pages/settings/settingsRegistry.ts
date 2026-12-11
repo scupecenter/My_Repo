@@ -202,6 +202,21 @@ export const SETTINGS_REGISTRY: readonly SettingsRegistryEntry[] = [
     defaultValue: 72,
   },
   {
+    // C2-3 (migration 10340): the gate key in the settings of settings: whether a System Admin may reset all settings at once. Seeded true.
+    key: 'settings.allow_system_reset',
+    group: 'data',
+    section: 'values',
+    scope: 'general',
+    adminOnly: true,
+    titleEn: 'Allow system reset',
+    titleAr: 'السماح بإعادة تعيين النظام',
+    descEn: 'Whether a System Admin may reset all settings at once.',
+    descAr: 'ما إذا كان بإمكان مسؤول النظام إعادة تعيين كل الإعدادات دفعة واحدة.',
+    synonymsEn: ['reset', 'system', 'allow'],
+    synonymsAr: ['إعادة تعيين', 'النظام', 'سماح'],
+    defaultValue: true,
+  },
+  {
     key: 'drafts.retention_days',
     group: 'data',
     section: 'values',

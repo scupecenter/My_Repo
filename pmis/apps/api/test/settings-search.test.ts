@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { q } from './calc-helpers';
 import { Api, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
@@ -35,16 +36,15 @@ const search = (who: Actor, qs: string) => who.api.call('get', `/settings/search
 const keys = (res: { body: any }): string[] => (res.body.items ?? []).map((i: { key: string }) => i.key);
 
 describe('deep settings search (migration 10341)', () => {
-  it('the web registry and the database catalogue carry the same settings, with the same English titles', () => {
+  it('the web registry and the live database catalogue carry the same settings, with the same English titles', async () => {
     const registry = readFileSync(fileURLToPath(new URL('../../web/src/pages/settings/settingsRegistry.ts', import.meta.url)), 'utf8');
-    const sql = readFileSync(fileURLToPath(new URL('../../db/sql/10341_settings_search.sql', import.meta.url)), 'utf8');
     const registryKeys = [...registry.matchAll(/key: '([a-z][a-z0-9._-]+)'/g)].map((m) => m[1]);
-    const sqlRows = [...sql.matchAll(/^    \('([a-z][a-z0-9._-]+)', '([a-z]+)', '([a-z-]+)', '([^']+)',/gm)];
+    const rows = await q<{ key: string; title_en: string }>(db, 'SELECT key, title_en FROM settings_search_catalogue() ORDER BY key');
     expect(new Set(registryKeys).size).toBe(registryKeys.length);
-    expect(sqlRows.map((r) => r[1]).sort()).toEqual([...registryKeys].sort());
-    for (const [, key, , , titleEn] of sqlRows) {
+    expect(rows.map((r) => r.key).sort()).toEqual([...registryKeys].sort());
+    for (const { key, title_en } of rows) {
       const entry = registry.match(new RegExp(`key: '${key.replace(/\./g, '\\.')}',[\\s\\S]*?titleEn: '([^']+)'`));
-      expect(entry?.[1], key).toBe(titleEn);
+      expect(entry?.[1], key).toBe(title_en);
     }
   });
 

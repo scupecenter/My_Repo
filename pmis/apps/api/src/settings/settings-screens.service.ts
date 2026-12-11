@@ -148,6 +148,60 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT settings_search(${q}::text, ${changedOnly}::boolean, ${isAdmin}::boolean, ${maySecurity}::boolean, ${limit}::int, ${offset}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ settings reset (C2-3, migration 10340)
+  /** A section id as it travels in the URL (`data-values`) is the catalogue section (`data/values`): the tab never holds a dash, the section may. */
+  private static toSection(id: string): string {
+    return id.replace('-', '/');
+  }
+
+  /** GET /settings/reset-catalogue: every resettable setting with its shipped value (the read-only defaults reference). */
+  resetCatalogue(): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT settings_reset_catalogue_json() AS j`);
+  }
+
+  /** GET /settings/sections/:id/reset-preview: the dry run of a section reset. A section with no catalogue entries answers 422 `nothing_to_reset`. */
+  resetSectionPreview(sectionId: string): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT settings_reset_preview(${SettingsScreensService.toSection(sectionId)}::text) AS j`);
+  }
+
+  /** POST /settings/sections/:id/reset: restore one section to its shipped values. The body holds only the mandatory reason. */
+  resetSection(sectionId: string, raw: unknown): Promise<unknown> {
+    const { reason, rest } = split(raw);
+    if (Object.keys(rest).length > 0) {
+      throw problems.validation([{ path: '/', code: 'unknown_key', message: 'Only the reason is accepted.' }]);
+    }
+    return this.one(Prisma.sql`SELECT settings_reset_section(${SettingsScreensService.toSection(sectionId)}::text, ${reason}::text) AS j`);
+  }
+
+  /** GET /settings/reset-all-preview: the dry run of a system reset, every section with its entries. */
+  resetAllPreview(): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT settings_reset_all_preview() AS j`);
+  }
+
+  /** POST /settings/reset-all: restore every section to its shipped values (System Admin, step-up, reason, gate key). */
+  resetAll(auth: AuthContext, raw: unknown): Promise<unknown> {
+    const { reason, rest } = split(raw);
+    if (Object.keys(rest).length > 0) {
+      throw problems.validation([{ path: '/', code: 'unknown_key', message: 'Only the reason is accepted.' }]);
+    }
+    return this.withStepUp(auth, Prisma.sql`SELECT settings_reset_all(${reason}::text) AS j`);
+  }
+
+  /** GET /settings/allow-system-reset: whether a System Admin may reset all settings at once. */
+  allowSystemReset(): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT settings_allow_system_reset_json() AS j`);
+  }
+
+  /** PUT /settings/allow-system-reset: allow or forbid a system reset (System Admin, reason). */
+  setAllowSystemReset(raw: unknown): Promise<unknown> {
+    const { reason, rest } = split(raw);
+    const keys = Object.keys(rest);
+    if (keys.length !== 1 || typeof rest.enabled !== 'boolean') {
+      throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'Only enabled (true or false) is accepted.' }]);
+    }
+    return this.one(Prisma.sql`SELECT admin_set_allow_system_reset(${rest.enabled}::boolean, ${reason}::text) AS j`);
+  }
+
   // ------------------------------------------------------------------ unified notifications module (ENG-24, 3030)
   /** GET /settings/notifications-module (view on admin.settings) */
   notificationsModule(): Promise<{ version: number }> {

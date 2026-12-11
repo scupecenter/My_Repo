@@ -171,6 +171,58 @@ export const useSettingsSearch = (q: string, changedOnly: boolean, enabled = tru
   retry: false,
   queryFn: () => api.get<SettingsSearchResponse>('/settings/search', { query: { q, changed_only: String(changedOnly), limit: 50 } }),
 });
+/** C2-3 (migration 10340): one entry of a reset preview: the key, its value now and its shipped value (a field when only one field of a stored object resets). */
+export interface SettingsResetEntry { key: string; before: unknown; after: unknown; field?: string | null }
+/** C2-3: the dry-run preview of a section reset. */
+export interface SettingsResetPreview { section: string; entries: SettingsResetEntry[] }
+/** C2-3: the dry-run preview of a system reset: every section with its entries. */
+export interface SettingsResetAllPreview { sections: SettingsResetPreview[] }
+/** C2-3: the answer of a reset: the keys restored and how many. */
+export interface SettingsResetResult { section?: string; sections?: string[]; reset: string[]; count: number }
+/** C2-3 (migration 10340): one entry of the reset catalogue: the key, its shipped value (a field when only one field of a stored object resets). */
+export interface SettingsResetCatalogueEntry { key: string; shipped: unknown; field?: string | null }
+/** C2-3: the reset catalogue: every section with its resettable settings and their shipped values (the read-only defaults reference). */
+export interface SettingsResetCatalogue { sections: { section: string; entries: SettingsResetCatalogueEntry[] }[] }
+/** C2-3: every resettable setting with its shipped value (`GET /settings/reset-catalogue`). */
+export const useResetCatalogue = () => useQuery({
+  queryKey: ['settings-reset-catalogue'],
+  retry: false,
+  queryFn: () => api.get<SettingsResetCatalogue>('/settings/reset-catalogue'),
+});
+/** C2-3: the dry run of a section reset (`GET /settings/sections/:id/reset-preview`, `:id` is `<tab>-<section>`). */
+export const useSectionResetPreview = (sectionId: string, enabled = true) => useQuery({
+  queryKey: ['settings-reset-preview', sectionId],
+  enabled,
+  retry: false,
+  queryFn: () => api.get<SettingsResetPreview>(`/settings/sections/${sectionId}/reset-preview`),
+});
+/** C2-3: restore one section to its shipped values (`POST /settings/sections/:id/reset`, the body holds only the mandatory reason). */
+export const useResetSection = (sectionId: string) => {
+  const qc = useQueryClient();
+  return useMutation<SettingsResetResult, ApiError, { reason: string }>({ mutationFn: (body) => api.post(`/settings/sections/${sectionId}/reset`, { body }), onSettled: () => refresh(qc, 'settings-reset-preview', 'settings-search') });
+};
+/** C2-3: the dry run of a system reset (`GET /settings/reset-all-preview`). */
+export const useResetAllPreview = (enabled = true) => useQuery({
+  queryKey: ['settings-reset-all-preview'],
+  enabled,
+  retry: false,
+  queryFn: () => api.get<SettingsResetAllPreview>('/settings/reset-all-preview'),
+});
+/** C2-3: restore every section to its shipped values (`POST /settings/reset-all`, the body holds only the mandatory reason). */
+export const useResetAll = () => {
+  const qc = useQueryClient();
+  return useMutation<SettingsResetResult, ApiError, { reason: string }>({ mutationFn: (body) => api.post('/settings/reset-all', { body }), onSettled: () => refresh(qc, 'settings-reset-preview', 'settings-reset-all-preview', 'settings-search') });
+};
+/** C2-3: whether a System Admin may reset all settings at once (`GET /settings/allow-system-reset`). */
+export const useAllowSystemReset = () => useQuery({
+  queryKey: ['settings-allow-system-reset'],
+  queryFn: () => api.get<{ enabled: boolean }>('/settings/allow-system-reset'),
+});
+/** C2-3: allow or forbid a system reset (`PUT /settings/allow-system-reset`). */
+export const useSetAllowSystemReset = () => {
+  const qc = useQueryClient();
+  return useMutation<{ enabled: boolean }, ApiError, { enabled: boolean; reason: string }>({ mutationFn: (body) => api.put('/settings/allow-system-reset', { body }), onSettled: () => refresh(qc, 'settings-allow-system-reset') });
+};
 export const useSecurityRoleAccess = () => useQuery({ queryKey: ['security-role-access'], queryFn: () => api.get<SecurityRoleAccess>('/settings/security-role-access') });
 export const useSetSecurityRoleAccess = () => {
   const qc = useQueryClient();

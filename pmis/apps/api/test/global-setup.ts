@@ -336,6 +336,12 @@ async function setupInner(): Promise<() => Promise<void>> {
   const srchDb = await buildDatabase(adminUrl, srch, appPassword);
   process.env.TEST_DATABASE_URL_SRCH = srchDb.appUrl;
   process.env.TEST_SUPER_URL_SRCH = srchDb.superUrl;
+  // The settings reset database (migrations 10340 and 10342, C2-3): the suite changes the idle-task alert, the interface features and the gate key,
+  // and resets them, so no other suite may meet those settings.
+  const rst = `${dbName}_rst`;
+  const rstDb = await buildDatabase(adminUrl, rst, appPassword);
+  process.env.TEST_DATABASE_URL_RST = rstDb.appUrl;
+  process.env.TEST_SUPER_URL_RST = rstDb.superUrl;
   // The data reset database (migration 0146): the suite resets the project data of its database (sites, tasks, registers, documents) and ends every session
   // in it, so no other suite may share it.
   const drst = `${dbName}_drst`;
@@ -412,6 +418,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${scols} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ssa} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${srch} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${rst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${slaDb_} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${pstd} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
