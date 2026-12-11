@@ -6,7 +6,7 @@ import { Actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
 /**
- * Migration 9612 (PMO-12): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
+ * Migration 9636 (PMO-12): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
  * New tables only; the contractor records, sites and finance advances it links to are read, never rebuilt.
  */
 let app: NestExpressApplication;
@@ -17,8 +17,8 @@ const iso = (daysFromNow: number) => {
   const d = new Date(Date.now() + daysFromNow * 86400000);
   return d.toISOString().slice(0, 10);
 };
-const REF = 'CL-TEST-9612-1';
-const REF2 = 'CL-TEST-9612-2';
+const REF = 'CL-TEST-9636-1';
+const REF2 = 'CL-TEST-9636-2';
 
 beforeAll(async () => {
   app = await startApp();
@@ -31,7 +31,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('contract lifecycle (9612)', () => {
+describe('contract lifecycle (9636)', () => {
   it('creates the lifecycle objects and the two ui.features sections', async () => {
     const tables = await db.query(`SELECT count(*)::int AS n FROM information_schema.tables
       WHERE table_schema = 'public' AND table_name IN ('pmo_contracts', 'pmo_contract_amendments', 'pmo_contract_events')`);

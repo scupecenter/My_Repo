@@ -3,7 +3,7 @@ import { api, type ApiError } from './client';
 import { useUiFeaturesSetting } from './uiFeatures';
 
 /**
- * PMO-12 (migration 9612): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
+ * PMO-12 (migration 9636): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
  * The types here are local: the OpenAPI UiFeatures schema and the generated schema.d.ts pick the two new
  * ui.features sections (contract_lifecycle, pmo) up on the next regeneration, so the settings page reads and
  * writes them through the generic /settings/ui-features endpoint with a contained cast, and the lifecycle

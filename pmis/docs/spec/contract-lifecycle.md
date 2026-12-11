@@ -1,6 +1,6 @@
 # Contract lifecycle (PMO-12)
 
-Migration 9612. Sham PMIS gains the contract lifecycle itself: until now the system held contractor
+Migration 9636. Sham PMIS gains the contract lifecycle itself: until now the system held contractor
 records (the `contractors` register: companies, performance, the BOQ register), but no lifecycle for a
 contract — no states, no amendments, no renewal, no closure. This item builds the lifecycle.
 
@@ -16,7 +16,7 @@ the database. `closed` and `terminated` are ends: nothing moves out of them, and
 contract takes no further edits. A draft or awarded contract is edited directly; once active, a contract
 changes only through amendments (the API allows only the renewal fields to be edited in place).
 
-## Tables (new, migration 9612)
+## Tables (new, migration 9636)
 
 - `pmo_contracts` — one row per contract: ref (unique), titles, project label, site, contractor link,
   value and currency, advance amount and advance link, dates, state, row version, current amendment
@@ -81,7 +81,7 @@ transaction; `PUT` takes `If-Match` on the row version.
   `POST .../amendments/:amendmentId/approve|reject|apply`.
 - `POST /contract-lifecycle/:id/renewal/start|complete`.
 
-## Settings (ui.features, migration 9612)
+## Settings (ui.features, migration 9636)
 
 Two sections, seeded and validated in place (same pattern as the contractor watch, 8905):
 

@@ -20,7 +20,7 @@ const EMPTY_CREATE: ContractCreateBody = {
 const EMPTY_AMEND: AmendmentBody = { amendment_type: 'scope', title: '', value_delta: undefined, new_end_date: '', effective_date: '', reason: '' };
 
 /**
- * PMO-12 (migration 9612): the contract lifecycle page — draft -> award -> active -> amendments -> renewal -> closure.
+ * PMO-12 (migration 9636): the contract lifecycle page — draft -> award -> active -> amendments -> renewal -> closure.
  * The contractor, site and advance links are ids copied from the Companies, Sites and Advances screens; the page
  * resolves them to names and the open advance balance. The PMO type is shown, never used to hide anything.
  */

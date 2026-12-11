@@ -625,7 +625,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_review_stamps | Multi-reviewer document stamps (migration 9120), deleted with the documents part, before the reviews and files they point at. |
 | incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
 | incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
-| pmo_contracts | Contracts (lifecycle); deleted with the contracts part, before the sites they name (migration 9612). |
+| pmo_contracts | Contracts (lifecycle); deleted with the contracts part, before the sites they name (migration 9636). |
 | pmo_contract_amendments | Amendments of a contract; they follow their contract (ON DELETE CASCADE). |
 | pmo_contract_events | Lifecycle events of a contract; they follow their contract (ON DELETE CASCADE). |
 

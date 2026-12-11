@@ -156,7 +156,7 @@ function invalid(detail: string, path: string, code = 'invalid'): never {
 }
 
 /**
- * PMO-12 (migration 9612): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
+ * PMO-12 (migration 9636): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
  * The lifecycle itself is new tables; the contractor records, the sites and the finance advances it links to are read,
  * never rebuilt: a contractor is the latest version of a 'contractors' register record, a site is a sites row, an advance
  * is a 'financial_advances' register record whose open balance comes from fin_balance(). The PMO type is a setting
@@ -166,7 +166,7 @@ function invalid(detail: string, path: string, code = 'invalid'): never {
 export class ContractLifecycleService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  /** The contract_lifecycle + pmo sections of ui.features, with the seed (migration 9612) as the fallback of each value. */
+  /** The contract_lifecycle + pmo sections of ui.features, with the seed (migration 9636) as the fallback of each value. */
   async settings(): Promise<ContractLifecycleSettings> {
     const rows = await this.db.tx.$queryRaw<{ cl: Record<string, unknown> | null; pmo: Record<string, unknown> | null }[]>(
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'contract_lifecycle' AS cl, ui_features_json() -> 'sections' -> 'pmo' AS pmo`);

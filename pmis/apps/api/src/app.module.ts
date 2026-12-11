@@ -471,7 +471,7 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
-      ContractLifecycleController, // PMO-12 (9612): contract lifecycle
+      ContractLifecycleController, // PMO-12 (9636): contract lifecycle
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -558,7 +558,7 @@ GuestAccessService,
       FinanceHubService, // 0.15.361 (0406)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
-      ContractLifecycleService, // PMO-12 (9612)
+      ContractLifecycleService, // PMO-12 (9636)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed

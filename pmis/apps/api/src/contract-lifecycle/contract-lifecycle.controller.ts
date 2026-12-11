@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ContractLifecycleService } from './contract-lifecycle.service';
 
-/** PMO-12 (migration 9612): the contract lifecycle (draft -> award -> active -> amendments -> renewal -> closure). */
+/** PMO-12 (migration 9636): the contract lifecycle (draft -> award -> active -> amendments -> renewal -> closure). */
 @Controller()
 export class ContractLifecycleController {
   constructor(private readonly svc: ContractLifecycleService) {}

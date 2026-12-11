@@ -1,5 +1,5 @@
--- 9612_pmo_contract_lifecycle: the contract lifecycle (PMO-12, Phase 4): draft -> award -> active -> amendments -> renewal -> closure.
--- Mirror: db/sql/9612_pmo_contract_lifecycle.sql (kept identical).
+-- 9636_pmo_contract_lifecycle: the contract lifecycle (PMO-12, Phase 4): draft -> award -> active -> amendments -> renewal -> closure.
+-- Mirror: db/sql/9636_pmo_contract_lifecycle.sql (kept identical).
 -- Additive only: one enum, three new tables, one view, five functions, three triggers, one nav row and two ui.features sections
 -- (contract_lifecycle, pmo). No existing table, function, grant or permission changes, except the in-place, idempotent seed/validate
 -- patch for the two new ui.features sections (same pattern as 8905).
@@ -196,7 +196,7 @@ CREATE TRIGGER pmo_contract_amendment_apply_tg
 -- The nav row for the lifecycle page (same table as the BOQ register, 1130); the web nav entry is in navItems.ts.
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 SELECT 'contract_lifecycle', 'registers',
-       COALESCE((SELECT max(ord) FROM nav_item_catalogue WHERE default_group = 'registers'), 0) + 1, '9612'
+       COALESCE((SELECT max(ord) FROM nav_item_catalogue WHERE default_group = 'registers'), 0) + 1, '9636'
 WHERE NOT EXISTS (SELECT 1 FROM nav_item_catalogue WHERE key = 'contract_lifecycle');
 
 -- ui.features (the guarded setting, Settings > Screens) gains two sections, same pattern as 8905 (contractor_watch):
@@ -325,7 +325,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_contracts, public.pmo_contrac
 GRANT SELECT, DELETE ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events TO pmis_reset_owner;
 REVOKE ALL ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events FROM pmis_app;
 
--- The data reset, patched in place and idempotently like migration 9612 (benefits) and 9120: a new part, the three
+-- The data reset, patched in place and idempotently like migration 9628 (benefits) and 9120: a new part, the three
 -- plan rows, and the delete order (the contract before the records and sites it names; the amendments and events
 -- follow their contract, ON DELETE CASCADE).
 DO $$

@@ -18,7 +18,7 @@ import { FieldErr } from './Calendar';
  * many approval levels an amendment needs, and whether a lifecycle move needs a reason. The PMO type
  * (Supportive / Controlling / Directive / Strategic) is a setting only: it never hides a feature or a setting.
  * Saved with a reason, If-Match and an audit row, like the other interface features (ui.features, sections
- * contract_lifecycle and pmo, migration 9612).
+ * contract_lifecycle and pmo, migration 9636).
  */
 export function ContractLifecycleSettings() {
   const { t } = useTranslation();
