@@ -5,7 +5,7 @@ import type { AnnouncementAudience, MessageThread } from '@/api/types';
 import { accountKeyOf, db, save, stepUpValid, viewer } from './db';
 import { detail, uref, userBy } from './handlers.admin';
 import { guard, page, problem, stepUp } from './handlers';
-import type { MockAnnRow, MockMsg, MockThreadRow } from './orgData';
+import type { MockAnnRow, MockMeetingRow, MockMsg, MockThreadRow } from './orgData';
 import { O } from './orgState';
 import { uid } from './ids';
 
@@ -32,21 +32,58 @@ const isActive = (id: string) => A().users.some((x) => uref(x).id === id && x.st
 const activeIds = () => A().users.filter((x) => x.status === 'active').map((x) => uref(x).id);
 
 // ------------------------------------------------------------------ messages
-const msgBody = (x: MockMsg) => ({ id: x.id, author: refOf(x.author), body: x.body, created_at: x.created_at });
+const memberIdsOf = (t: MockThreadRow) => t.members ?? [t.a, t.b];
+const msgBody = (x: MockMsg, t: MockThreadRow) => ({
+  id: x.id, author: refOf(x.author), body: x.deleted_at ? '' : x.body, created_at: x.created_at,
+  edited_at: x.edited_at ?? null, deleted: !!x.deleted_at, forwarded_from: x.forwarded_from ?? null,
+  attachments: x.atts ?? [], links: x.links ?? [],
+  read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
+});
+/** M2 (0.15.8057): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
+const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as 'creator_admin' | 'any_member', allow_rename: true, allow_archive: true };
+const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated!.by) : null });
+/** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
+const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
+const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
+const meetingsFeaturesState = () => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated!.by) : null }) as { enabled: boolean; allow_join_links: boolean; allow_maybe: boolean; minutes_edit: string; version: number; can_edit: boolean; updated_at: string | null; updated_by: ReturnType<typeof refOf> | null };
+const siteCodeOf = (id: string | null) => { if (!id) return null; const st = ((A() as unknown as { sites?: { id: string; site_code?: string; code?: string }[] }).sites)?.find((x) => x.id === id); return st?.site_code ?? st?.code ?? null; };
+const meetingSummary = (m: MockMeetingRow, me: string) => {
+  const mine = m.participants.find((p) => p.user_id === me);
+  const isOrg = m.created_by === me;
+  const c = { yes: 0, no: 0, maybe: 0, pending: 0 };
+  for (const p of m.participants) c[p.rsvp] += 1;
+  return { id: m.id, title: m.title, site_code: siteCodeOf(m.site_id), starts_at: m.starts_at, ends_at: m.ends_at, status: m.status, provider: m.provider,
+    has_join: !!m.join_url, organizer: refOf(m.created_by), mine_role: mine?.role ?? (isOrg ? 'organizer' : 'none'), mine_rsvp: mine?.rsvp ?? (isOrg ? 'yes' : 'none'),
+    counts: c, has_minutes: !!m.minutes, version: m.version };
+};
+const meetingDetail = (m: MockMeetingRow, me: string) => ({
+  ...meetingSummary(m, me), body: m.body, site_id: m.site_id, join_url: m.join_url, location: m.location, cancelled_at: m.cancelled_at,
+  participants: [...m.participants].sort((a, b) => (a.role === 'organizer' ? -1 : b.role === 'organizer' ? 1 : 0)).map((p) => ({ user: refOf(p.user_id), role: p.role, rsvp: p.rsvp, responded_at: p.responded_at })),
+  minutes: m.minutes, minutes_at: m.minutes_at, minutes_by: m.minutes_by ? refOf(m.minutes_by) : null,
+  decisions: m.decisions.map((d) => ({ ...d, created_by: refOf(d.created_by), linked_by: d.linked_by ? refOf(d.linked_by) : null })),
+});
+const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
+const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated!.by) : null });
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, subject: t.subject, participants: [refOf(t.a), refOf(t.b)], original: msgBody(t.original), replies: [...t.replies].reverse().map(msgBody), last_read_at: t.read[me] ?? null };
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null } as MessageThread;
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
-  const last = lastOf(t), other = t.a === me ? t.b : t.a;
-  return { id: t.id, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me) };
+  const last = lastOf(t), other = t.kind === 'channel' ? t.started_by : t.a === me ? t.b : t.a;
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at };
 }
-const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me);
+const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me || (t.members ?? []).includes(me));
 const thread = (id: string, me: string) => mine(me).find((t) => t.id === id);
 const lenOk = (s: unknown, max: number): s is string => typeof s === 'string' && s.trim().length >= 1 && s.length <= max;
-const canStart = (me: string, to: string) => isAdmin() || O().managers[me] === to || O().managers[to] === me;
+const canStart = (me: string, to: string) => isAdmin() || O().managers[me] === to || O().managers[to] === me || msgFeaturesState().enabled === true;
+const findMsg = (me: string, id: string) => { for (const t of mine(me)) { if (t.original.id === id) return { t, x: t.original }; const r = t.replies.find((y) => y.id === id); if (r) return { t, x: r }; } return null; };
+const takeExtras = (b: { attachment_ids?: string[]; links?: MockMsg['links'] }) => {
+  const atts = O().pendingAtts.filter((a) => (b.attachment_ids ?? []).includes(a.id));
+  O().pendingAtts = O().pendingAtts.filter((a) => !(b.attachment_ids ?? []).includes(a.id));
+  return { atts, links: b.links ?? [] };
+};
 
 // ------------------------------------------------------------------ announcements
 function resolve(a: AnnouncementAudience, sender: string): string[] {
@@ -147,7 +184,7 @@ export const orgHandlers = [
     return HttpResponse.json({
       manager: mgr && isActive(mgr) ? refOf(mgr) : null,
       reports: Object.entries(O().managers).filter(([id, m]) => m === me && isActive(id)).map(([id]) => refOf(id)).sort((a, b) => a.display_name.localeCompare(b.display_name)),
-      can_message_anyone: isAdmin(),
+      can_message_anyone: isAdmin(), open: msgFeaturesState().enabled === true,
     });
   }),
   http.get(`${B}/messages/threads`, ({ request }) => {
@@ -160,14 +197,14 @@ export const orgHandlers = [
   http.post(`${B}/messages/threads`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const me = meId();
-    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string };
+    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     if (!b.to_user_id || b.to_user_id === me || !isActive(b.to_user_id)) return bad('/to_user_id', 'invalid');
     if (!canStart(me, b.to_user_id)) return problem(403, 'action_forbidden', 'You may write to your manager and your reports only');
     const at = now(), t: MockThreadRow = {
       id: crypto.randomUUID(), subject: b.subject.trim(), a: me, b: b.to_user_id, started_by: me,
-      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at }, replies: [], read: { [me]: at, [b.to_user_id]: null },
+      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }, replies: [], read: { [me]: at, [b.to_user_id]: null },
     };
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
@@ -181,10 +218,11 @@ export const orgHandlers = [
     const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
-    const b = (await request.json()) as { body?: string };
+    if (t.archived) return problem(422, 'archived', 'The channel is archived');
+    const b = (await request.json()) as { body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     const at = now();
-    t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at }); t.read[me] = at; save();
+    t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }); t.read[me] = at; save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
   }),
   http.post(`${B}/messages/threads/:id/read`, ({ params }) => {
@@ -193,6 +231,368 @@ export const orgHandlers = [
     if (!t) return problem(404, 'not_found', 'Thread not found');
     t.read[me] = now(); save();
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---- M1 (0.15.8056): features, search, attachments, edit/delete/forward, per-message read
+  http.get(`${B}/messages/features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(msgFeaturesState());
+  }),
+  http.get(`${B}/settings/messaging-features`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(msgFeaturesState());
+  }),
+  http.put(`${B}/settings/messaging-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().msgFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().msgFeatures = { ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), ...(b.value ?? {}) };
+    O().msgFeaturesVersion = (O().msgFeaturesVersion ?? 1) + 1;
+    O().msgFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(msgFeaturesState());
+  }),
+  http.get(`${B}/messages/search`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), q = (new URL(request.url).searchParams.get('q') ?? '').trim().toLowerCase();
+    if (q.length < 2) return HttpResponse.json({ items: [] });
+    const items = mine(me).flatMap((t) => [t.original, ...t.replies].filter((x) => !x.deleted_at && x.body.toLowerCase().includes(q))
+      .map((x) => ({ message_id: x.id, thread_id: t.id, subject: t.subject, snippet: x.body.replace(/\s+/g, ' ').slice(0, 160), created_at: x.created_at, author: refOf(x.author) })))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 50);
+    return HttpResponse.json({ items });
+  }),
+  http.post(`${B}/messages/uploads`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const fd = await request.formData(); const f = fd.get('file') as { name?: string; type?: string; size?: number } | null;
+    if (!f || typeof f.name !== 'string') return bad('/file', 'required');
+    const name = f.name || 'file', ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+    const a = { id: crypto.randomUUID(), original_name: name, ext, mime_type: f.type || 'application/octet-stream', size_bytes: f.size ?? 0 };
+    O().pendingAtts.push(a); save();
+    return HttpResponse.json(a, { status: 201 });
+  }),
+  http.get(`${B}/messages/attachments/:id/download`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string;
+    const found = O().pendingAtts.find((a) => a.id === id) || mine(meId()).flatMap((t) => [t.original, ...t.replies]).flatMap((x) => x.atts ?? []).find((a) => a.id === id);
+    if (!found) return problem(404, 'not_found', 'Attachment not found');
+    return new HttpResponse('mock file bytes', { headers: { 'Content-Type': found.mime_type } });
+  }),
+  http.patch(`${B}/messages/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { body?: string };
+    if (hit.x.author !== me || hit.x.deleted_at) return problem(403, 'action_forbidden', 'Not your message');
+    if (!lenOk(b.body, 5000)) return bad('/body', 'required');
+    hit.x.body = b.body; hit.x.edited_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete(`${B}/messages/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    if (hit.x.author !== me) return problem(403, 'action_forbidden', 'Not your message');
+    hit.x.deleted_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/messages/:id/forward`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { to_user_id?: string };
+    if (!b.to_user_id || b.to_user_id === me || !isActive(b.to_user_id)) return bad('/to_user_id', 'invalid');
+    const at = now(), t: MockThreadRow = {
+      id: crypto.randomUUID(), subject: `Fwd: ${hit.t.subject}`, a: me, b: b.to_user_id, started_by: me,
+      original: { id: crypto.randomUUID(), author: me, body: hit.x.body, created_at: at, forwarded_from: hit.x.id, atts: hit.x.atts, links: hit.x.links },
+      replies: [], read: { [me]: at, [b.to_user_id]: null },
+    };
+    O().threads.push(t); save();
+    return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  http.post(`${B}/messages/:id/read`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    hit.t.read[me] = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---- M2 (0.15.8057): channels
+  http.get(`${B}/messages/channels/features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(channelsFeaturesState());
+  }),
+  http.get(`${B}/settings/channels-features`, () => {
+    const g = guard(); if (g) return g; // any signed-in user reads it; can_edit marks the admin right
+    return HttpResponse.json(channelsFeaturesState());
+  }),
+  http.put(`${B}/settings/channels-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().channelsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().channelsFeatures = { ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), ...(b.value ?? {}) };
+    O().channelsFeaturesVersion = (O().channelsFeaturesVersion ?? 1) + 1;
+    O().channelsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(channelsFeaturesState());
+  }),
+  // ---- M3 (0.15.8059): meetings
+  http.get(`${B}/meetings/features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(meetingsFeaturesState());
+  }),
+  http.get(`${B}/settings/meetings-features`, () => {
+    const g = guard(); if (g) return g; // any signed-in user reads it; can_edit marks the admin right
+    return HttpResponse.json(meetingsFeaturesState());
+  }),
+  http.put(`${B}/settings/meetings-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().meetingsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().meetingsFeatures = { ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), ...(b.value ?? {}) };
+    O().meetingsFeaturesVersion = (O().meetingsFeaturesVersion ?? 1) + 1;
+    O().meetingsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(meetingsFeaturesState());
+  }),
+  http.get(`${B}/meetings/presence`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const ids = (new URL(request.url).searchParams.get('users') ?? '').split(',').filter(Boolean).slice(0, 200);
+    const out: Record<string, { status: string; message: string | null }> = {};
+    for (const id of ids) {
+      const p = O().presence[id];
+      const expired = p?.until && new Date(p.until).getTime() <= Date.now();
+      out[id] = { status: p && !expired ? p.status : 'available', message: p && !expired ? p.message : null };
+    }
+    return HttpResponse.json(out);
+  }),
+  http.put(`${B}/me/presence`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { status?: string; message?: string | null; until?: string | null };
+    if (!b.status || !['available', 'busy', 'away', 'dnd'].includes(b.status)) return bad('/status', 'invalid');
+    if (b.message != null && b.message.length > 140) return bad('/message', 'too_long');
+    O().presence[meId()] = { status: b.status, message: b.message ?? null, until: b.until ?? null }; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // 8063: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
+  // site's region against the session and write one audit row per read.
+  http.get(`${B}/meetings/site/:siteId/minutes`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const items = O().meetings.filter((m) => m.site_id === params.siteId)
+      .sort((a, b) => (a.starts_at < b.starts_at ? 1 : -1))
+      .map((m) => ({ id: m.id, title: m.title, starts_at: m.starts_at, ends_at: m.ends_at, status: m.status,
+        has_minutes: !!m.minutes, minutes_at: m.minutes_at,
+        mine: m.created_by === me || m.participants.some((p) => p.user_id === me) }));
+    return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/meetings/:id/site-view`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const m = O().meetings.find((x) => x.id === params.id);
+    if (!m) return problem(404, 'not_found', 'The meeting is not available');
+    return HttpResponse.json({ id: m.id, title: m.title, body: m.body, site_id: m.site_id, starts_at: m.starts_at, ends_at: m.ends_at,
+      status: m.status, minutes: m.minutes, minutes_at: m.minutes_at,
+      minutes_by: m.minutes_by ? { id: m.minutes_by, name: refOf(m.minutes_by).display_name } : null });
+  }),
+  http.get(`${B}/meetings`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), u = new URL(request.url), past = u.searchParams.get('past') === 'true';
+    const limit = Math.min(200, Math.max(1, Number(u.searchParams.get('limit') ?? 50) || 50));
+    const siteId = u.searchParams.get('site_id');
+    const nowIso = now();
+    const mine = O().meetings.filter((m) => m.created_by === me || m.participants.some((p) => p.user_id === me))
+      .filter((m) => !siteId || m.site_id === siteId)
+      .filter((m) => past ? m.ends_at < nowIso : m.ends_at >= nowIso)
+      .sort((a, b) => (a.starts_at < b.starts_at ? 1 : -1));
+    return HttpResponse.json({ items: mine.slice(0, limit).map((m) => meetingSummary(m, me)), page: { limit, next_cursor: null } });
+  }),
+  http.post(`${B}/meetings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    if (!meetingsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Meetings are off');
+    const b = (await request.json()) as { title?: string; body?: string; site_id?: string | null; starts_at?: string; ends_at?: string; provider?: MockMeetingRow['provider']; join_url?: string | null; location?: string | null; participants?: { user_id: string; role?: 'required' | 'optional' }[] };
+    if (!lenOk(b.title, 200)) return bad('/title', 'required');
+    if (b.body != null && b.body.length > 5000) return bad('/body', 'too_long');
+    if (!b.starts_at || !b.ends_at || !(new Date(b.ends_at) > new Date(b.starts_at))) return bad('/ends_at', 'invalid', 'The end must be after the start');
+    const provider = b.provider ?? 'none';
+    if (provider !== 'none') {
+      if (!meetingsFeaturesState().allow_join_links) return bad('/join_url', 'forbidden', 'Join links are off');
+      if (!b.join_url || !b.join_url.startsWith('https://')) return bad('/join_url', 'invalid', 'The join link must start with https://');
+    }
+    const ids = [...new Set((b.participants ?? []).map((p) => p.user_id))].filter((id) => id !== me);
+    if (ids.length < 1) return bad('/participants', 'too_few', 'Pick at least one other person');
+    if (ids.some((id) => !isActive(id))) return bad('/participants', 'invalid');
+    const at = now();
+    const m: MockMeetingRow = {
+      id: crypto.randomUUID(), title: b.title.trim(), body: b.body ?? '', site_id: b.site_id ?? null,
+      starts_at: b.starts_at, ends_at: b.ends_at, provider, join_url: provider === 'none' ? null : b.join_url ?? null, location: b.location ?? null,
+      status: 'scheduled', version: 1, created_by: me, cancelled_at: null,
+      participants: [{ user_id: me, role: 'organizer', rsvp: 'yes', responded_at: at },
+        ...ids.map((id) => ({ user_id: id, role: (b.participants ?? []).find((p) => p.user_id === id)?.role ?? 'required' as const, rsvp: 'pending' as const, responded_at: null }))],
+      minutes: null, minutes_at: null, minutes_by: null, decisions: [],
+    };
+    O().meetings.push(m); save();
+    return HttpResponse.json(meetingDetail(m, me), { status: 201 });
+  }),
+  http.get(`${B}/meetings/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.patch(`${B}/meetings/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    if (m.created_by !== me) return problem(403, 'action_forbidden', 'Only the organizer');
+    if (m.status === 'cancelled') return problem(403, 'action_forbidden', 'A cancelled meeting stays cancelled');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== m.version) return problem(412, 'version_conflict', 'The meeting changed since you opened it');
+    const b = (await request.json()) as { title?: string; body?: string; site_id?: string | null; starts_at?: string; ends_at?: string; provider?: MockMeetingRow['provider']; join_url?: string | null; location?: string | null };
+    if (!lenOk(b.title, 200)) return bad('/title', 'required');
+    Object.assign(m, { title: b.title.trim(), body: b.body ?? m.body, site_id: b.site_id ?? null, starts_at: b.starts_at ?? m.starts_at, ends_at: b.ends_at ?? m.ends_at, provider: b.provider ?? m.provider, join_url: b.join_url ?? null, location: b.location ?? null, version: m.version + 1 });
+    save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.post(`${B}/meetings/:id/cancel`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    if (m.created_by !== me) return problem(403, 'action_forbidden', 'Only the organizer');
+    m.status = 'cancelled'; m.cancelled_at = now(); m.version += 1; save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.post(`${B}/meetings/:id/respond`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    const b = (await request.json()) as { rsvp?: 'yes' | 'no' | 'maybe' };
+    if (!b.rsvp || !['yes', 'no', 'maybe'].includes(b.rsvp)) return bad('/rsvp', 'invalid');
+    if (b.rsvp === 'maybe' && !meetingsFeaturesState().allow_maybe) return bad('/rsvp', 'forbidden', 'Maybe is off');
+    const p = m.participants.find((x) => x.user_id === me);
+    if (!p) return problem(403, 'action_forbidden', 'Only a participant answers');
+    p.rsvp = b.rsvp; p.responded_at = now(); save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.put(`${B}/meetings/:id/minutes`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    if (m.created_by !== me && meetingsFeaturesState().minutes_edit !== 'participants') return problem(403, 'action_forbidden', 'Only the organizer edits the minutes');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== m.version) return problem(412, 'version_conflict', 'The meeting changed since you opened it');
+    const b = (await request.json()) as { minutes?: string };
+    if (typeof b.minutes !== 'string' || b.minutes.length > 20000) return bad('/minutes', 'too_long');
+    m.minutes = b.minutes; m.minutes_at = now(); m.minutes_by = me; m.version += 1; save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.post(`${B}/meetings/:id/decisions`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    const b = (await request.json()) as { body?: string };
+    if (!lenOk(b.body, 500)) return bad('/body', 'required');
+    m.decisions.push({ id: crypto.randomUUID(), position: m.decisions.length + 1, body: b.body.trim(), task_id: null, created_by: me, created_at: now(), linked_by: null, linked_at: null });
+    save();
+    return HttpResponse.json(meetingDetail(m, me), { status: 201 });
+  }),
+  http.post(`${B}/meetings/decisions/:id/task`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const m = O().meetings.find((x) => x.decisions.some((d) => d.id === (params.id as string)) && (x.created_by === me || x.participants.some((p) => p.user_id === me)));
+    const d = m?.decisions.find((x) => x.id === (params.id as string));
+    if (!m || !d) return problem(404, 'not_found', 'Decision not found');
+    const b = (await request.json()) as { task_id?: string };
+    if (!b.task_id) return bad('/task_id', 'required');
+    d.task_id = b.task_id; d.linked_by = me; d.linked_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/messages/channels`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    if (!channelsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Channels are off');
+    const b = (await request.json()) as { member_ids?: string[]; subject?: string; body?: string };
+    if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
+    if (!lenOk(b.body, 5000)) return bad('/body', 'required');
+    const ids = [...new Set(b.member_ids ?? [])].filter((id) => id !== me);
+    if (ids.length < 2) return bad('/member_ids', 'too_few', 'Pick at least two people');
+    if (ids.some((id) => !isActive(id))) return bad('/member_ids', 'invalid');
+    if (ids.length + 1 > (channelsFeaturesState().max_members ?? 50)) return bad('/member_ids', 'too_many');
+    const at = now(), members = [me, ...ids], t: MockThreadRow = {
+      id: crypto.randomUUID(), kind: 'channel', members, subject: b.subject.trim(), a: me, b: ids[0]!, started_by: me,
+      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b as { attachment_ids?: string[] }) }, replies: [],
+      read: Object.fromEntries(members.map((m) => [m, m === me ? at : null])),
+    };
+    O().threads.push(t); save();
+    return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  http.post(`${B}/messages/threads/:id/members`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (!channelsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Channels are off');
+    if (t.archived) return problem(422, 'archived', 'The channel is archived');
+    const b = (await request.json()) as { user_id?: string };
+    if (!b.user_id || !isActive(b.user_id)) return bad('/user_id', 'invalid');
+    if (memberIdsOf(t).includes(b.user_id)) return bad('/user_id', 'already_member');
+    if (memberIdsOf(t).length + 1 > (channelsFeaturesState().max_members ?? 50)) return bad('/user_id', 'too_many');
+    if (channelsFeaturesState().member_add !== 'any_member' && t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may add members');
+    t.members = [...memberIdsOf(t), b.user_id]; t.read[b.user_id] = null; save();
+    return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  http.delete(`${B}/messages/threads/:id/members/:userId`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may remove members');
+    const uid = params.userId as string;
+    if (uid === t.started_by) return problem(422, 'creator_locked', 'The creator cannot be removed');
+    if (!memberIdsOf(t).includes(uid)) return problem(404, 'not_found', 'Not a member');
+    t.members = memberIdsOf(t).filter((m) => m !== uid); save();
+    return HttpResponse.json(threadBody(t, me));
+  }),
+  http.post(`${B}/messages/threads/:id/leave`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(422, 'not_a_channel', 'Not a channel');
+    t.members = memberIdsOf(t).filter((m) => m !== me); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.patch(`${B}/messages/threads/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (!channelsFeaturesState().enabled || channelsFeaturesState().allow_rename === false) return problem(403, 'action_forbidden', 'Renaming is off');
+    if (t.archived) return problem(422, 'archived', 'The channel is archived');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may rename');
+    const b = (await request.json()) as { subject?: string };
+    if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
+    t.subject = b.subject.trim(); save();
+    return HttpResponse.json(threadBody(t, me));
+  }),
+  http.post(`${B}/messages/threads/:id/archive`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (!channelsFeaturesState().enabled || channelsFeaturesState().allow_archive === false) return problem(403, 'action_forbidden', 'Archiving is off');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may archive');
+    const b = (await request.json()) as { archived?: boolean };
+    t.archived = b.archived === true; save();
+    return HttpResponse.json(threadBody(t, me));
+  }),
+  http.put(`${B}/messages/threads/:id/prefs`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    const b = (await request.json()) as { muted?: boolean };
+    t.mutedBy = b.muted ? [...new Set([...(t.mutedBy ?? []), me])] : (t.mutedBy ?? []).filter((m) => m !== me); save();
+    return HttpResponse.json(threadBody(t, me));
   }),
 
   // ---- announcements

@@ -478,6 +478,16 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_attachments | KEEP | Message attachment records: name, type, size, uploader (8056, written only through the message doors). |
+| message_links | KEEP | Links from a message to a site, register or record (8056). |
+| message_versions | KEEP | Earlier versions of an edited message (8056). |
+| message_reads | KEEP | Per-user read marks of a message (8056). |
+| message_thread_prefs | KEEP | Per-user thread mute and mute-until (8057). |
+| message_reactions | KEEP | One emoji reaction per person per message (8067): kept with their messages. |
+| connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (8059). Communication, kept like messages. |
+| connect_meeting_participants | KEEP | Meeting participants and their answers (8059). |
+| connect_meeting_decisions | KEEP | Decisions recorded on a meeting (8059). |
+| user_presence | KEEP | Per-user status and status message (8059, personal). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
