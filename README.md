@@ -4,7 +4,7 @@ A full-stack workspace for managing telecom site delivery, from acquisition and 
 
 ## Overview
 
-Delivering a telecom site involves dozens of coordinated tasks across acquisition, civil works, telecom installation, power, and commissioning, each requiring evidence, approvals, and deadline tracking. The workspace is the single system of record for that work: it replaces spreadsheet-based tracking with a governed workflow, versioned documents, and real-time visibility across many regions and sites.
+The workspace is the Project Management Office (PMO) managing a portfolio of telecom site delivery projects; each project runs on a Project Management Information System (PMIS). Delivering a telecom site involves dozens of coordinated tasks across acquisition, civil works, telecom installation, power, and commissioning, each requiring evidence, approvals, and deadline tracking. The workspace is the single system of record for that work: it replaces spreadsheet-based tracking with a governed workflow, versioned documents, and real-time visibility across many regions and sites.
 
 Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
 
