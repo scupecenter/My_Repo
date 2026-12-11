@@ -13,8 +13,16 @@ import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'tracker', 'release'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
+
+/**
+ * Legacy input alias (9612; same pattern as the legacy register names): the tracker sync
+ * integration used to be addressed as `jira`. The old name is accepted as an input alias only
+ * and is normalized to `tracker` before anything is stored or sent; nothing new is written
+ * under the old name.
+ */
+export const LEGACY_EXT_KIND_ALIASES = { jira: 'tracker' } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -172,8 +180,26 @@ export class ExternalIntegrationsService {
   }
 
   private kind(raw: string): ExtKind {
-    if (!(EXT_KINDS as readonly string[]).includes(raw)) throw problems.notFound();
-    return raw as ExtKind;
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (!(EXT_KINDS as readonly string[]).includes(resolved)) throw problems.notFound();
+    return resolved as ExtKind;
+  }
+
+  /**
+   * The secret envelope's AAD is `ext:<kind>`. Secrets stored before 9612 were encrypted with
+   * the legacy AAD `ext:jira` and SQL cannot re-encrypt them (the key lives in app config), so
+   * a tracker secret is read with the new AAD first and the legacy AAD second. New secrets are
+   * always written with the generic AAD.
+   */
+  private decryptSettingSecret(kind: ExtKind, envelope: string): string {
+    try {
+      return decryptSecret(this.encKey(), `ext:${kind}`, envelope).toString('utf8');
+    } catch {
+      if (kind === 'tracker') {
+        return decryptSecret(this.encKey(), 'ext:jira', envelope).toString('utf8');
+      }
+      throw new Error('unreadable');
+    }
   }
 
   /**
@@ -202,7 +228,7 @@ export class ExternalIntegrationsService {
     let secret: string | null = null;
     if (typeof r.secret_enc === 'string' && r.secret_enc) {
       try {
-        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+        secret = this.decryptSettingSecret(kind, r.secret_enc);
       } catch {
         throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
       }
@@ -218,10 +244,10 @@ export class ExternalIntegrationsService {
   async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
     const kind = this.kind(rawKind);
     const b = parse(settingBody, raw);
-    if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
+    if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'tracker') && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
-    if (b.enabled && kind === 'jira' && !b.config.project_key) {
+    if (b.enabled && kind === 'tracker' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
@@ -384,9 +410,10 @@ export class ExternalIntegrationsService {
   }
 
   // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
-  private syncKind(raw: string): 'erp' | 'jira' {
-    if (raw !== 'erp' && raw !== 'jira') throw problems.notFound();
-    return raw;
+  private syncKind(raw: string): 'erp' | 'tracker' {
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (resolved !== 'erp' && resolved !== 'tracker') throw problems.notFound();
+    return resolved;
   }
 
   async saveLink(rawKind: string, raw: unknown): Promise<Json> {
@@ -424,7 +451,7 @@ export class ExternalIntegrationsService {
             body: JSON.stringify({
               system, entity_type: ev.entity_type, local_id: ev.local_id,
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
-              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
+              ...(system === 'tracker' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
             signal: AbortSignal.timeout(10_000),
             redirect: 'error',
@@ -495,3 +522,4 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 }
+

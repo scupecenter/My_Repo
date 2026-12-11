@@ -22,11 +22,13 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
   // 4296: the raw body is kept only for the HMAC-signed integration webhooks, so the signature is
-  // verified over the exact bytes the provider sent.
+  // verified over the exact bytes the provider sent. The tracker sync webhook is the generic
+  // name (9612); the legacy `jira` path is kept as an alias so existing webhook configurations
+  // keep working, and it needs the raw body too.
   app.useBodyParser('json', {
     limit: '100kb',
     verify: (req: { originalUrl?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
-      if (/\/integrations\/(sync\/(erp|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
+      if (/\/integrations\/(sync\/(erp|tracker|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
         req.rawBody = Buffer.from(buf);
       }
     },
@@ -48,3 +50,4 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   }
   return app;
 }
+
