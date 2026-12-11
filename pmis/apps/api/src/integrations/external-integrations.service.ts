@@ -51,6 +51,19 @@ const scimPatchBody = z.object({
     value: z.unknown().optional(),
   }).passthrough()).min(1).max(50),
 }).passthrough();
+const scimGroupBody = z.object({
+  externalId: z.string().trim().min(1).max(512),
+  displayName: z.string().trim().min(1).max(200),
+  active: z.boolean().default(true),
+  members: z.array(z.string().trim().min(1).max(512)).max(5000).optional(),
+}).passthrough();
+const scimGroupPatchBody = z.object({
+  Operations: z.array(z.object({
+    op: z.string().trim().max(20),
+    path: z.string().trim().max(120).optional(),
+    value: z.unknown().optional(),
+  }).passthrough()).min(1).max(50),
+}).passthrough();
 const envelopeBody = z.object({
   subject: z.string().trim().min(1).max(300),
   document_ref: z.string().trim().min(1).max(1000),
@@ -317,13 +330,52 @@ export class ExternalIntegrationsService {
     const r = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');
     const items = ((r.items as Json[]) ?? []).map((g) => ({
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
-      id: g.id, displayName: g.display_name,
+      id: g.id, externalId: g.external_id ?? null, displayName: g.display_name,
       members: ((g.members as string[]) ?? []).map((m) => ({ value: m })),
     }));
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
       totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
     };
+  }
+
+  // ---- SCIM groups (9632): provisioned on top of the local groups, linked by external_id ----
+  private scimGroupResource(r: Json): Json {
+    return {
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+      id: r.id, externalId: r.external_id, displayName: r.display_name, active: r.active,
+      members: ((r.members as string[]) ?? []).map((m) => ({ value: m })),
+      meta: { resourceType: 'Group' },
+    };
+  }
+
+  async scimGroupUpsert(auth: string | undefined, ip: string | null, raw: unknown): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const b = parse(scimGroupBody, raw);
+    // Members absent: leave the membership alone; members present (even empty): Entra owns the list.
+    const payload = { external_id: b.externalId, displayName: b.displayName, active: b.active,
+      ...(b.members !== undefined ? { members: b.members } : {}) };
+    const r = await this.doorJob(Prisma.sql`SELECT scim_group_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
+    return this.scimGroupResource(r);
+  }
+
+  async scimGroupGet(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+    await this.requireScim(auth, ip);
+    return this.scimGroupResource(await this.doorJob(Prisma.sql`SELECT scim_group_get(${id}::text) AS r`, 'scim_inbound'));
+  }
+
+  /** SCIM PATCH for groups (the Entra form): replace/add/remove of displayName, active, members. */
+  async scimGroupPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const b = parse(scimGroupPatchBody, raw);
+    const r = await this.doorJob(
+      Prisma.sql`SELECT scim_group_patch(${JSON.stringify({ external_id: id, Operations: b.Operations })}::jsonb) AS r`, 'scim_inbound');
+    return this.scimGroupResource(r);
+  }
+
+  async scimGroupDeactivate(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+    await this.requireScim(auth, ip);
+    return this.scimGroupResource(await this.doorJob(Prisma.sql`SELECT scim_group_deactivate(${id}::text) AS r`, 'scim_inbound'));
   }
 
   // ---- E-signature (FT-39) ----
