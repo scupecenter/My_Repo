@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import type { GecolOrderWarnings, HlcLegacyMigration } from '@/api/p4c';
+import type { GridPowerOrderWarnings, HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { isHidden, sectionsFor, validateRecord, visibleData } from '@/lib/registerForms';
 import { recId, REGISTER_DEFS } from '@/mocks/registersData';
@@ -15,7 +15,7 @@ import { SettingsRoutes } from './settings/Settings';
 
 /**
  * Work package P4c (contract 0.12.11, migration 0063): Q150 the HLC purchase requests of an HLC record, Q148 the emergency exception, Q114 the Dismantle
- * contractor from the Procurement order, Q139 the legacy HLC requests into Procurement drafts, Q151 the GECOL order warnings (off by default).
+ * contractor from the Procurement order, Q139 the legacy HLC requests into Procurement drafts, Q151 the Grid power order warnings (off by default).
  */
 const Routed = () => <Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>;
 const at = (key: string, q = '') => ({ route: `/registers/${key}${q}` });
@@ -132,25 +132,25 @@ describe('Q139: the legacy HLC requests into Procurement drafts', () => {
   });
 });
 
-describe('Q151: the GECOL order warnings (Settings)', () => {
-  it('is off by default, saves with a reason, and then warns the reviewer of an out-of-order GECOL record', async () => {
+describe('Q151: the Grid power order warnings (Settings)', () => {
+  it('is off by default, saves with a reason, and then warns the reviewer of an out-of-order Grid power record', async () => {
     await signIn('pm');
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/gecol' });
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/grid_power' });
     const u = userEvent.setup();
     const on = await screen.findByTestId('gow-enabled') as HTMLInputElement;
-    expect(screen.getByTestId('settings-section-registers-gecol')).toHaveTextContent('GECOL order warnings');
+    expect(screen.getByTestId('settings-section-registers-grid_power')).toHaveTextContent('Grid power order warnings');
     expect(on.checked).toBe(false);
     expect(screen.getByTestId('gow-step-0-1')).toHaveTextContent('Survey Date');
     const g = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id: siteIdOf(3), data: { pr_no: 'GP-T', request_date: '2026-10-05', survey_date: '2026-10-01' } } });
     expect(g.warnings!.map((w) => w.code)).not.toContain('gecol_order');
     await u.click(on);
     await u.click(screen.getByTestId('gow-save'));
-    await u.type(await screen.findByTestId('gow-dialog-reason'), 'GECOL team draft order');
+    await u.type(await screen.findByTestId('gow-dialog-reason'), 'Grid power team draft order');
     await u.click(screen.getByTestId('gow-dialog-submit'));
-    await waitFor(async () => expect((await api.get<GecolOrderWarnings>('/settings/gecol-order-warnings')).enabled).toBe(true));
+    await waitFor(async () => expect((await api.get<GridPowerOrderWarnings>('/settings/grid-power-order-warnings')).enabled).toBe(true));
     expect((await api.get<RegisterRecord>(`/registers/gecol/records/${g.id}`)).warnings).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'gecol_order', path: '/data/survey_date', related_path: '/data/request_date' })]));
-    expect(await errCode(api.put('/settings/gecol-order-warnings', { version: 1, body: { reason: 'stale', enabled: false, chains: [], billing_after: null } }))).toBe('412:precondition_failed');
-    expect(await errCode(api.put('/settings/gecol-order-warnings', { version: 2, body: { reason: 'bad', enabled: true, chains: [['request_date', 'meter_no']], billing_after: null } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/grid-power-order-warnings', { version: 1, body: { reason: 'stale', enabled: false, chains: [], billing_after: null } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/grid-power-order-warnings', { version: 2, body: { reason: 'bad', enabled: true, chains: [['request_date', 'meter_no']], billing_after: null } }))).toBe('422:validation_failed');
   });
 });
 
