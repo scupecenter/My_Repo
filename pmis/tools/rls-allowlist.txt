@@ -81,3 +81,5 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
+record_locks # FR-6 record locks; REVOKE ALL from pmis_app, reached only through the record_lock_* definer functions (1116_record_locks)
+record_column_locks # FR-6 record column locks; REVOKE ALL from pmis_app, reached only through the definer functions (1117_record_column_locks)

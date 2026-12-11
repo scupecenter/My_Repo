@@ -210,3 +210,37 @@ describe('N-070: the tentative-holiday reminder days (Settings, Work calendar)',
     await waitFor(() => expect(screen.getByTestId('cal-reminder-days')).toHaveTextContent('21'));
   });
 });
+
+describe('FR-6 step 3: locks on records of the catalogue kinds (draft, off by default)', () => {
+  it('is off until an admin switches it on with step-up; then a record is locked and unlocked with a reason', async () => {
+    await signIn('pm');
+    const site = '5a3d0c10-0000-4000-8000-0000000000bb';
+    const cur = await api.get<{ enabled: boolean; version: number; kinds: string[] }>('/settings/record-locks');
+    expect(cur).toMatchObject({ enabled: false, kinds: ['site', 'company', 'task', 'snag', 'document'] });
+    expect(await api.get(`/entities/site/${site}/lock`)).toMatchObject({ locked: false, enabled: false });
+    expect(await errCode(api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'Freeze for audit' } }))).toBe('409:feature_off');
+    expect(await errCode(api.put('/settings/record-locks', { version: cur.version, body: { enabled: true, excluded_kinds: [], reason: 'No step-up yet' } }))).toBe('401:step_up_required');
+    await stepUpDone();
+    expect(await errBody(api.put('/settings/record-locks', { version: cur.version, body: { enabled: true, excluded_kinds: ['user'], reason: 'Unknown kind' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/excluded_kinds', code: 'unknown_kind' })]));
+    await api.put('/settings/record-locks', { version: cur.version, body: { enabled: true, excluded_kinds: ['company'], reason: 'Draft check of the locks' } });
+    expect(await errCode(api.put(`/entities/company/${site}/lock`, { body: { locked: true, reason: 'Excluded kind' } }))).toBe('409:feature_off');
+    expect(await errBody(api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'x' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/reason' })]));
+    expect(await api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'Freeze for audit' } })).toMatchObject({ locked: true, enabled: true });
+    expect(await errCode(api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'Again please' } }))).toBe('409:invalid_transition');
+    expect(await api.put(`/entities/site/${site}/lock`, { body: { locked: false, reason: 'Audit finished' } })).toMatchObject({ locked: false });
+  });
+
+  it('locks and unlocks one column of a kind with a reason and step-up (0.15.1117)', async () => {
+    await signIn('pm');
+    await stepUpDone();
+    const before = await api.get<{ locks: unknown[]; columns: Record<string, string[]> }>('/settings/record-locks/columns');
+    expect(before.locks).toEqual([]);
+    expect(before.columns.site).toContain('name');
+    expect(await errBody(api.put('/settings/record-locks/columns', { body: { kind: 'site', column: 'nope', locked: true, reason: 'Unknown column' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/column', code: 'not_in_list' })]));
+    expect(await errBody(api.put('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: true, reason: 'x' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/reason' })]));
+    const on = await api.put<{ locks: { kind: string; column: string }[] }>('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: true, reason: 'Names are final' } });
+    expect(on.locks).toEqual([expect.objectContaining({ kind: 'site', column: 'name' })]);
+    expect(await errCode(api.put('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: true, reason: 'Again please' } }))).toBe('409:invalid_transition');
+    expect((await api.put<{ locks: unknown[] }>('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: false, reason: 'Names open again' } })).locks).toEqual([]);
+  });
+});

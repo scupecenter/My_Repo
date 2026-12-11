@@ -45,6 +45,8 @@ info:
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
+    - 0.15.1117 (FR-6 step 3, migration 1117, mirror `db/sql/1117_record_column_locks.sql`): column locks for the kinds of 1116. A DRAFT behind the same switch `locks.records` (off by default). New `GET/PUT /settings/record-locks/columns` (System Admin, reason, step-up, audited as `record_column_lock` or `record_column_unlock`). While the switch is on and a column of a kind is locked, an UPDATE that changes it answers 403 `register_locked` with the column; other columns stay writable; System Admins and system jobs are exempt. `record_lock_guard()` of 1116 is extended. Additive; no role, row-level rule or grant changes.
+    - 0.15.1116 (FR-6 step 3, migration 1116, mirror `db/sql/1116_record_locks.sql`): locks on records of the catalogue kinds site, company, task, snag and document. A DRAFT: the setting `locks.records` is off by default and nothing is refused while it is off. New `GET/PUT /settings/record-locks` (System Admin, reason, step-up, If-Match, audited) and `GET/PUT /entities/{kind}/{id}/lock` (System Admin, reason, step-up, audited). While a record is locked and the switch is on, UPDATE and DELETE on its table answer 403 `register_locked`; System Admins, system jobs and seeding are exempt. `GET /entities/{kind}/{id}/activity?include=locks` lists lock and unlock events. Register records and warehouse items keep their own locks. New `ErrorCode` `feature_off`. Additive; no existing role, row-level rule or grant changes.
     - 0.15.5087 (2026-12-03): DAY1-6 code part, the web sends the screen keys `site-master-<menu>` for the saved views and the filter builder of the Site Master menus (the server stores them so since 0.15.75 and still reads the old `site360-<menu>` key as the new one for one release). UI and code only: no database rename, no path, schema or rule change.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
@@ -28520,6 +28522,140 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/record-locks:
+    get:
+      tags: [settings]
+      operationId: getRecordLocksSetting
+      summary: The switch and the kinds of the record locks (0.15.1116)
+      description: '0.15.1116 (FR-6 step 3). System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; nothing is refused while it is off. `kinds` is the closed list that can be locked (site, company, task, snag, document); register records and warehouse items keep their own locks.'
+      responses:
+        '200':
+          description: The setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLocksSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setRecordLocksSetting
+      summary: Change the switch and the excluded kinds (0.15.1116)
+      description: '0.15.1116. System Admin, reason, step-up, If-Match; audited as `record_locks_update`. 422 `validation_failed` (`/enabled`, `/excluded_kinds[/i]` `unknown_kind` or `duplicate`, `unknown_key`).'
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, enabled, excluded_kinds]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                excluded_kinds: {type: array, maxItems: 20, items: {type: string}}
+      responses:
+        '200':
+          description: The saved setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLocksSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+
+  /settings/record-locks/columns:
+    get:
+      tags: [settings]
+      operationId: getRecordColumnLocks
+      summary: The column locks and the lockable columns of each kind (0.15.1117)
+      description: '0.15.1117 (FR-6 step 3). System Admin only (403 `action_forbidden`). `locks` are the open column locks; `columns` lists, per kind, the real columns of its table that can be locked.'
+      responses:
+        '200':
+          description: The locks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordColumnLocks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setRecordColumnLock
+      summary: Lock or unlock one column of a kind (0.15.1117)
+      description: '0.15.1117. System Admin only, reason, step-up; audited as `record_column_lock` or `record_column_unlock`. 422 `validation_failed` (`/kind`, `/column` `not_in_list`), 409 `invalid_transition` when it is already in that state. It takes effect only while the switch of `/settings/record-locks` is on.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, column, locked, reason]
+              additionalProperties: false
+              properties:
+                kind: {type: string, maxLength: 40}
+                column: {type: string, maxLength: 63}
+                locked: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The locks after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordColumnLocks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: invalid_transition., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /entities/{kind}/{id}/lock:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getRecordLock
+      summary: Whether a record is locked (0.15.1116)
+      description: '0.15.1116 (FR-6 step 3). 404 for a kind with no lock here or a record the caller cannot open. `enabled` is false while the switch is off or the kind is excluded.'
+      responses:
+        '200':
+          description: The lock state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLockState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [settings]
+      operationId: setRecordLock
+      summary: Lock or unlock a record (0.15.1116)
+      description: '0.15.1116. System Admin only (403 `action_forbidden`), reason, step-up; audited as `record_lock` or `record_unlock`. 409 `feature_off` while the switch is off or the kind is excluded; 409 `invalid_transition` when it is already in that state. While a record is locked every writer of its table answers 403 `register_locked` except for a System Admin and system jobs.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locked, reason]
+              additionalProperties: false
+              properties:
+                locked: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The new state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLockState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: feature_off or invalid_transition., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/advanced-ops:
     get:
       tags: [settings]
@@ -45437,3 +45573,41 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+
+    RecordLocksSetting:
+      type: object
+      required: [enabled, excluded_kinds, kinds, version]
+      properties:
+        enabled: {type: boolean}
+        excluded_kinds: {type: array, items: {type: string}}
+        kinds: {type: array, items: {type: string}}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+
+    RecordColumnLocks:
+      type: object
+      required: [locks, columns]
+      properties:
+        locks:
+          type: array
+          items:
+            type: object
+            required: [kind, column, reason]
+            properties:
+              kind: {type: string}
+              column: {type: string}
+              reason: {type: string}
+              locked_at: {type: string, format: date-time}
+              locked_by: {type: [string, 'null']}
+        columns: {type: object, additionalProperties: {type: array, items: {type: string}}}
+
+    RecordLockState:
+      type: object
+      required: [locked, enabled]
+      properties:
+        locked: {type: boolean}
+        enabled: {type: boolean}
+        reason: {type: string}
+        locked_at: {type: string, format: date-time}
+        locked_by: {type: [string, 'null']}

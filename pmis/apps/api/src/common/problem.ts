@@ -28,6 +28,8 @@ export type ErrorCode =
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 1116 (0.15.1116): the record locks switch is off
+  | 'feature_off'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off';
 

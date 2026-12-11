@@ -18771,6 +18771,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/record-locks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch and the kinds of the record locks (0.15.1116)
+         * @description 0.15.1116 (FR-6 step 3). System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; nothing is refused while it is off. `kinds` is the closed list that can be locked (site, company, task, snag, document); register records and warehouse items keep their own locks.
+         */
+        get: operations["getRecordLocksSetting"];
+        /**
+         * Change the switch and the excluded kinds (0.15.1116)
+         * @description 0.15.1116. System Admin, reason, step-up, If-Match; audited as `record_locks_update`. 422 `validation_failed` (`/enabled`, `/excluded_kinds[/i]` `unknown_kind` or `duplicate`, `unknown_key`).
+         */
+        put: operations["setRecordLocksSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/record-locks/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The column locks and the lockable columns of each kind (0.15.1117)
+         * @description 0.15.1117 (FR-6 step 3). System Admin only (403 `action_forbidden`). `locks` are the open column locks; `columns` lists, per kind, the real columns of its table that can be locked.
+         */
+        get: operations["getRecordColumnLocks"];
+        /**
+         * Lock or unlock one column of a kind (0.15.1117)
+         * @description 0.15.1117. System Admin only, reason, step-up; audited as `record_column_lock` or `record_column_unlock`. 422 `validation_failed` (`/kind`, `/column` `not_in_list`), 409 `invalid_transition` when it is already in that state. It takes effect only while the switch of `/settings/record-locks` is on.
+         */
+        put: operations["setRecordColumnLock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Whether a record is locked (0.15.1116)
+         * @description 0.15.1116 (FR-6 step 3). 404 for a kind with no lock here or a record the caller cannot open. `enabled` is false while the switch is off or the kind is excluded.
+         */
+        get: operations["getRecordLock"];
+        /**
+         * Lock or unlock a record (0.15.1116)
+         * @description 0.15.1116. System Admin only (403 `action_forbidden`), reason, step-up; audited as `record_lock` or `record_unlock`. 409 `feature_off` while the switch is off or the kind is excluded; 409 `invalid_transition` when it is already in that state. While a record is locked every writer of its table answers 403 `register_locked` except for a System Admin and system jobs.
+         */
+        put: operations["setRecordLock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/advanced-ops": {
         parameters: {
             query?: never;
@@ -35256,6 +35331,40 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        RecordLocksSetting: {
+            enabled: boolean;
+            excluded_kinds: string[];
+            kinds: string[];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
+        };
+        RecordColumnLocks: {
+            locks: {
+                kind: string;
+                column: string;
+                reason: string;
+                /** Format: date-time */
+                locked_at?: string;
+                locked_by?: string | null;
+            }[];
+            columns: {
+                [key: string]: string[];
+            };
+        };
+        RecordLockState: {
+            locked: boolean;
+            enabled: boolean;
+            reason?: string;
+            /** Format: date-time */
+            locked_at?: string;
+            locked_by?: string | null;
         };
     };
     responses: {
@@ -68936,6 +69045,196 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordLocksSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLocksSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecordLocksSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    excluded_kinds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLocksSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRecordColumnLocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The locks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordColumnLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecordColumnLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind: string;
+                    column: string;
+                    locked: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The locks after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordColumnLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description invalid_transition. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lock state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLockState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locked: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLockState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description feature_off or invalid_transition. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["Unprocessable"];
         };
     };

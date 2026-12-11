@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom';
+import { RecordLockButton } from '@/components/RecordLockButton';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
@@ -9,6 +10,7 @@ import { CompanyOnboarding } from '@/components/CompanyOnboarding';
 export function CompanyRecordsBody({ id }: { id: string }) {
   return (
     <div className="space-y-4" data-testid="company-records-body">
+      <div className="flex items-center gap-2"><RecordLockButton kind="company" id={id} testid="company-record-lock" /></div>
       <CompanyContactsDocuments party={id} canEdit />
       <CompanyOnboarding party={id} canEdit />
       <EntityRelated kind="company" id={id} />

@@ -436,6 +436,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_sections | KEEP | Register form sections. |
 | register_task_sources | KEEP | Register to task date sources. |
 | register_column_locks | KEEP | Column locks of register fields (configuration, not records). |
+| record_locks | KEEP | Locks on records of the catalogue kinds site, company, task, snag and document (1116); kept like the entity locks (0565). |
+| record_column_locks | KEEP | Column locks of those kinds (1117): configuration, not records. |
 | structure_proposals | KEEP | Proposals to change the structure of a register through a modified template (configuration history, not records). |
 | task_field_sources | KEEP | Task fields fed by registers. |
 | permit_types | KEEP | Permit types. |
