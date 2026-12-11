@@ -1225,6 +1225,15 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // PMO-05 (migration 9794; apps/api: pmo-risk): cross-project risk routes.
+  ['get', '/pmo/risks/aggregation'],
+  ['get', '/pmo/risks/exposure-trend'],
+  ['get', '/pmo/risks/settings'],
+  ['put', '/pmo/risks/settings'],
+  ['get', '/pmo/risks/:riskId/responses'],
+  ['post', '/pmo/risks/:riskId/responses'],
+  ['patch', '/pmo/risk-responses/:responseId'],
+  ['post', '/pmo/risks/exposure-snapshots'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

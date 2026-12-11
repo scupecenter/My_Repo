@@ -26634,7 +26634,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-  /pmo/risks/responses/{response_id}:
+  /pmo/risk-responses/{response_id}:
     patch:
       tags: [pmo-risk]
       operationId: updatePmoRiskResponse

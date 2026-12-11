@@ -7,11 +7,9 @@ import {
   Post,
   Put,
   Query,
-  UseGuards,
 } from "@nestjs/common";
 import { z } from "zod";
-import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { Auth } from "../auth/auth.decorator";
+import { Auth } from "../auth/decorators";
 import type { AuthContext } from "../auth/auth.types";
 import { PmoRiskService } from "./pmo-risk.service";
 import {
@@ -25,12 +23,14 @@ import {
 // PMO-05 (0.15.9905): cross-project risk response, aggregation and
 // exposure trend. Contract 0.15.9905, migration 9794.
 //
-// Routes (all under /pmo/risks, JWT):
+// Routes (JWT; the response update lives at /pmo/risk-responses, not under
+// /pmo/risks, so the contract has no ambiguous pair with
+// /pmo/risks/{risk_id}/responses):
 //   GET    /pmo/risks/aggregation            portfolio roll-up
 //   GET    /pmo/risks/exposure-trend         weekly exposure series
 //   GET    /pmo/risks/{risk_id}/responses    responses of one risk
 //   POST   /pmo/risks/{risk_id}/responses    create a response (201)
-//   PATCH  /pmo/risks/responses/{response_id} update a response (If-Match via row_version)
+//   PATCH  /pmo/risk-responses/{response_id} update a response (If-Match via row_version)
 //   POST   /pmo/risks/exposure-snapshots    freeze today's exposure (201)
 //   GET    /pmo/risks/settings              effective pmo.risk settings + pmo.type
 //   PUT    /pmo/risks/settings              save pmo.risk settings (admin.settings, reason)
@@ -91,7 +91,6 @@ const settingsSaveBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 });
 
-@UseGuards(JwtAuthGuard)
 @Controller("pmo/risks")
 export class PmoRiskController {
   constructor(private readonly service: PmoRiskService) {}
@@ -144,7 +143,7 @@ export class PmoRiskController {
     return this.service.createResponse(auth, uuid.parse(riskId), b);
   }
 
-  @Patch("responses/:responseId")
+  @Patch("/pmo/risk-responses/:responseId")
   async updateResponse(
     @Auth() auth: AuthContext,
     @Param("responseId") responseId: string,

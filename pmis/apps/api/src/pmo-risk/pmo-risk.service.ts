@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service";
+import { DbService } from "../db/db.service";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import {
@@ -19,16 +19,16 @@ import {
 @Injectable()
 export class PmoRiskService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly db: DbService,
     private readonly access: AccessService,
   ) {}
 
-  private async viewRegions(auth: AuthContext): Promise<number[] | null> {
-    return this.access.regions(auth, "risks", "view");
+  private async viewRegions(): Promise<number[] | null> {
+    return this.access.regions("risks", "view");
   }
 
-  private async editRegions(auth: AuthContext): Promise<number[] | null> {
-    return this.access.requireRegions(auth, "risks", "edit");
+  private async editRegions(): Promise<number[] | null> {
+    return this.access.requireRegions("risks", "edit");
   }
 
   private async unavailable() {
@@ -36,54 +36,44 @@ export class PmoRiskService {
   }
 
   async aggregation(
-    auth: AuthContext,
+    _auth: AuthContext,
     portfolioId: string | null,
     siteId: string | null,
     top: number,
   ) {
-    const regions = await this.viewRegions(auth);
+    const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: unknown }[]>(
-      `SELECT public.pmo_risk_aggregation($1, $2, $3, $4) AS result`,
-      portfolioId,
-      siteId,
-      regions,
-      top,
-    );
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_aggregation(${portfolioId}, ${siteId}, ${regions}, ${top}) AS result
+    `;
     return row.result;
   }
 
   async exposureTrend(
-    auth: AuthContext,
+    _auth: AuthContext,
     portfolioId: string | null,
     siteId: string | null,
     weeks: number,
   ) {
-    const regions = await this.viewRegions(auth);
+    const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: unknown }[]>(
-      `SELECT public.pmo_risk_exposure_trend($1, $2, $3, $4) AS result`,
-      portfolioId,
-      siteId,
-      regions,
-      weeks,
-    );
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks}) AS result
+    `;
     return row.result;
   }
 
-  async responses(auth: AuthContext, riskId: string) {
-    const regions = await this.viewRegions(auth);
+  async responses(_auth: AuthContext, riskId: string) {
+    const regions = await this.viewRegions();
     if (regions && regions.length === 0) return { risk_id: riskId, items: [] };
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: unknown }[]>(
-      `SELECT public.pmo_risk_responses_json($1, $2) AS result`,
-      riskId,
-      regions,
-    );
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_responses_json(${riskId}, ${regions}) AS result
+    `;
     return row.result;
   }
 
   async createResponse(
-    auth: AuthContext,
+    _auth: AuthContext,
     riskId: string,
     body: {
       strategy: string;
@@ -95,24 +85,17 @@ export class PmoRiskService {
       site_id?: string | null;
     },
   ) {
-    const regions = await this.editRegions(auth);
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: string }[]>(
-      `SELECT public.pmo_risk_response_create($1, $2, $3, $4, $5, $6, $7, $8, $9) AS result`,
-      riskId,
-      body.strategy,
-      body.status ?? null,
-      body.owner ?? null,
-      body.due_date ?? null,
-      body.notes ?? null,
-      body.portfolio_id ?? null,
-      body.site_id ?? null,
-      regions,
-    );
+    const regions = await this.editRegions();
+    const [row] = await this.db.tx.$queryRaw<{ result: string }[]>`
+      SELECT public.pmo_risk_response_create(${riskId}, ${body.strategy}, ${body.status ?? null},
+        ${body.owner ?? null}, ${body.due_date ?? null}, ${body.notes ?? null},
+        ${body.portfolio_id ?? null}, ${body.site_id ?? null}, ${regions}) AS result
+    `;
     return { id: row.result };
   }
 
   async updateResponse(
-    auth: AuthContext,
+    _auth: AuthContext,
     responseId: string,
     body: {
       strategy?: string | null;
@@ -123,41 +106,31 @@ export class PmoRiskService {
       row_version?: number | null;
     },
   ) {
-    const regions = await this.editRegions(auth);
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: unknown }[]>(
-      `SELECT public.pmo_risk_response_update($1, $2, $3, $4, $5, $6, $7, $8) AS result`,
-      responseId,
-      body.strategy ?? null,
-      body.status ?? null,
-      body.owner ?? null,
-      body.due_date ?? null,
-      body.notes ?? null,
-      body.row_version ?? null,
-      regions,
-    );
+    const regions = await this.editRegions();
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_response_update(${responseId}, ${body.strategy ?? null}, ${body.status ?? null},
+        ${body.owner ?? null}, ${body.due_date ?? null}, ${body.notes ?? null},
+        ${body.row_version ?? null}, ${regions}) AS result
+    `;
     return row.result;
   }
 
   async captureSnapshot(
-    auth: AuthContext,
+    _auth: AuthContext,
     body: { scope: string; site_id?: string | null; portfolio_id?: string | null },
   ) {
-    const regions = await this.editRegions(auth);
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: unknown }[]>(
-      `SELECT public.pmo_risk_exposure_capture($1, $2, $3, $4) AS result`,
-      body.scope,
-      body.site_id ?? null,
-      body.portfolio_id ?? null,
-      regions,
-    );
+    const regions = await this.editRegions();
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_exposure_capture(${body.scope}, ${body.site_id ?? null}, ${body.portfolio_id ?? null}, ${regions}) AS result
+    `;
     return row.result;
   }
 
   async settings(auth: AuthContext) {
     await this.access.requireModuleView(auth, "admin.settings");
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: unknown }[]>(
-      `SELECT public.pmo_risk_settings() AS result`,
-    );
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_settings() AS result
+    `;
     return effectivePmoRiskSettings(row.result);
   }
 
@@ -165,7 +138,7 @@ export class PmoRiskService {
     auth: AuthContext,
     body: { settings: Record<string, unknown>; reason: string },
   ) {
-    await this.access.requireAdmin(auth, "admin.settings", "edit");
+    await this.access.requireAdmin("admin.settings", "edit");
     const current = await this.settings(auth);
     const merged = {
       trend_weeks:
@@ -185,11 +158,9 @@ export class PmoRiskService {
           ? body.settings.include_closed
           : current.include_closed,
     };
-    const [row] = await this.prisma.$queryRawUnsafe<{ result: unknown }[]>(
-      `SELECT public.admin_save_pmo_risk_settings($1::jsonb, $2) AS result`,
-      JSON.stringify(merged),
-      body.reason,
-    );
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.admin_save_pmo_risk_settings(${JSON.stringify(merged)}::jsonb, ${body.reason}) AS result
+    `;
     return effectivePmoRiskSettings(row.result);
   }
 }
