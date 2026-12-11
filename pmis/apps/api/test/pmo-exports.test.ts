@@ -8,7 +8,7 @@ import { makeSite, plainAdmin, type Site } from './wf-helpers';
 import { PmoExportsService } from '../src/pmo-exports/pmo-exports.service';
 
 /**
- * PMO-10 export (migration 9612): the settings of the site PDF package and the bulk export, one site package per site in the
+ * PMO-10 export (migration 9630): the settings of the site PDF package and the bulk export, one site package per site in the
  * requested format, many sites at once in a zip, the caller's own jobs only, audit on start, completion and download.
  */
 const TAG = randomBytes(3).toString('hex').toUpperCase();

@@ -11,7 +11,7 @@ import { PmoExportsService } from './pmo-exports.service';
 export class PmoExportsController {
   constructor(private readonly svc: PmoExportsService) {}
 
-  /** Settings > PMO exports: the export formats and rules (migration 9612). Read by every signed-in user. */
+  /** Settings > PMO exports: the export formats and rules (migration 9630). Read by every signed-in user. */
   @Get('settings/pmo-exports')
   async getSettings(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getSettings();

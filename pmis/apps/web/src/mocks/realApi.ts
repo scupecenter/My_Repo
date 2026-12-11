@@ -1060,7 +1060,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/exports/schedules/:id'],
   ['get', '/exports/unattended'],
   ['put', '/exports/unattended'],
-  // PMO-10 (migration 9612; apps/api: pmo-exports): the site PDF package and the bulk export, and their settings.
+  // PMO-10 (migration 9630; apps/api: pmo-exports): the site PDF package and the bulk export, and their settings.
   ['get', '/settings/pmo-exports'],
   ['put', '/settings/pmo-exports'],
   ['post', '/pmo/exports/site-package'],

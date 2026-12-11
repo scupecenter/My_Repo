@@ -1,4 +1,4 @@
--- 9612 (PMO-10 export, 2026-12-11): the settings of the PMO export (site PDF package + bulk export). Additive: one setting, two functions; no table,
+-- 9630 (PMO-10 export, 2026-12-11): the settings of the PMO export (site PDF package + bulk export). Additive: one setting, two functions; no table,
 -- column, permission or stored row changes.
 --
 -- WHAT. The PMO export takes the same report data the reports show the caller and writes it as a package: one file per site (pdf, xlsx, docx or png)
@@ -12,7 +12,7 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo_exports', '{"default_format": "pdf", "pdf_orientation": "portrait", "site_row_cap": 1500, "bulk_max_sites": 50, "include_cover": true, "notify_on_done": false}'::jsonb,
-        '9612: the PMO export (site PDF package + bulk export): the default format, the PDF orientation, the rows one part of a site package may hold, the sites one bulk export may hold, whether a package opens with a cover, and whether the owner gets a mail when a bulk export finishes.', now())
+        '9630: the PMO export (site PDF package + bulk export): the default format, the PDF orientation, the rows one part of a site package may hold, the sites one bulk export may hold, whether a package opens with a cover, and whether the owner gets a mail when a bulk export finishes.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION pmo_export_settings_json() RETURNS jsonb
@@ -54,7 +54,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/include_cover', 'invalid', 'true or false.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('pmo_exports', '{"default_format": "pdf", "pdf_orientation": "portrait", "site_row_cap": 1500, "bulk_max_sites": 50, "include_cover": true, "notify_on_done": false}'::jsonb, '9612: the PMO export settings.', now())
+  VALUES ('pmo_exports', '{"default_format": "pdf", "pdf_orientation": "portrait", "site_row_cap": 1500, "bulk_max_sites": 50, "include_cover": true, "notify_on_done": false}'::jsonb, '9630: the PMO export settings.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo_exports' FOR UPDATE;
   cur := public.pmo_export_settings_json();

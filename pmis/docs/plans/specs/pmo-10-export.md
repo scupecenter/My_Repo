@@ -33,7 +33,7 @@ Rules: per-part row cap from settings (default 1500 rows per part; a cut section
 - `GET /pmo/exports` (the caller's jobs, newest first), `GET /pmo/exports/:id/download` (owner only).
 - Web: `PmoExportDialog` (opened from the PMO dashboard with the selected sites), `pmoExports.ts` hooks, `pmoExports` strings in EN/AR.
 
-## Settings (migration 9612, setting `pmo_exports`)
+## Settings (migration 9630, setting `pmo_exports`)
 
 `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100–5000), `bulk_max_sites` (50, 1–200), `include_cover` (true), `notify_on_done` (false: the owner gets a mail when a bulk export finishes). Changed only through `admin_save_pmo_export_settings` (reason, version, audit), read through `pmo_export_settings_json()`. The PMO type gates nothing here: every format and every setting is available in every type.
 
@@ -42,7 +42,7 @@ Rules: per-part row cap from settings (default 1500 rows per part; a cut section
 - Sites: a package belongs to one site; a bulk export belongs to many. A site the caller cannot see is not exported (404 at start, skipped in bulk).
 - Registers and tasks: the sections of a package. The rows come from the register list (`listRecords`, site filter, voided skipped) and the site task grid (`sites.tasks`) — the same read paths the screens and the reports use, with the same visibility and field rules.
 - `document_export_jobs`: one row per export (scope.kind `pmo_export`, export_kind `site_package` or `bulk`), owner-only RLS, same as the Master export.
-- Settings: `pmo_exports` (9612). Audit: `pmo_export.start`, `pmo_export.done`, `pmo_export.download`, `pmo_export_settings_update`.
+- Settings: `pmo_exports` (9630). Audit: `pmo_export.start`, `pmo_export.done`, `pmo_export.download`, `pmo_export_settings_update`.
 - Links: the PMO dashboard opens the export dialog with the selected sites; the Exports list shows the caller's PMO exports with the download; a finished bulk export mails its owner a link to Exports (when the setting is on).
 
 ## Triggers
@@ -63,5 +63,5 @@ Rules: per-part row cap from settings (default 1500 rows per part; a cut section
 ## Open points (owed at merge time, not in this PR)
 
 - `pmis/contracts/openapi.yaml` and the generated `pmis/apps/web/src/api/schema.d.ts` gain the seven routes (the contract text is this spec); the web client uses local types until the schema is regenerated.
-- Migration number 9612 must be re-verified live before merging: it is the next number after main tip 53d1efea25, and another open PR may take it first.
+- Migration number renumbered 9630 -> 9630 on 2026-12-11, verified free live against main (highest 9611) and open PRs; 9630 is kept by PMO-02 (#3863, first in merge order).
 - `renderPng` in this PR is the same method the report formats use: when that PR merges first, the two copies converge and only one stays.

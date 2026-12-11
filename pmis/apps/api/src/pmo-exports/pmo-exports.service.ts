@@ -156,7 +156,7 @@ export class PmoExportsService {
     return { ...j, updated_by };
   }
 
-  /** GET /settings/pmo-exports: the export formats and rules (migration 9612). Read by every signed-in user. */
+  /** GET /settings/pmo-exports: the export formats and rules (migration 9630). Read by every signed-in user. */
   async getSettings(): Promise<PmoExportSettingsDto> {
     const r = await this.db.tx.$queryRaw<{ j: PmoSettingsJson }[]>(Prisma.sql`SELECT pmo_export_settings_json() AS j`);
     return this.settingsDto(r[0]!.j);
