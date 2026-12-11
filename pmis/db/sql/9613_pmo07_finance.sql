@@ -307,10 +307,10 @@ BEGIN
   IF char_length(nm) < 1 OR char_length(nm) > 200 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/name', 'invalid', 'A name of 1 to 200 characters.')));
   END IF;
-  IF p_funder IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.external_parties WHERE id = p_funder) THEN
+  IF p_funder IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.external_parties WHERE external_parties.id = p_funder) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/funder_party_id', 'not_found', 'No contractor or supplier with this id.')));
   END IF;
-  IF p_site IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sites WHERE id = p_site) THEN
+  IF p_site IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sites WHERE sites.id = p_site) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/site_id', 'not_found', 'No site with this id.')));
   END IF;
   IF p_currency IS NULL OR p_currency !~ '^[A-Z]{3}$' THEN
@@ -323,7 +323,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/notes', 'too_long', 'Up to 2000 characters.')));
   END IF;
   INSERT INTO public.pmo_funding_sources (name, funder_party_id, site_id, contract_ref, currency, committed_amount, notes, created_by)
-  VALUES (nm, p_funder, p_site, cr, p_currency, round(p_committed, 2), nt, public.app_actor()) RETURNING id INTO id;
+  VALUES (nm, p_funder, p_site, cr, p_currency, round(p_committed, 2), nt, public.app_actor()) RETURNING pmo_funding_sources.id INTO id;
   PERFORM public.log_audit_write('pmo_funding_source_created', 'pmo_funding_source', id::text, NULL, public.pmo07_funding_row(id), btrim(p_reason));
   RETURN public.pmo07_funding_row(id);
 END $$;
@@ -358,7 +358,7 @@ DECLARE st text; nt text := nullif(btrim(coalesce(p_note, '')), ''); id uuid;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  SELECT status INTO st FROM public.pmo_funding_sources WHERE id = p_source;
+  SELECT status INTO st FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = p_source;
   IF st IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This funding source does not exist.')); END IF;
   IF st <> 'active' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/source_id', 'closed', 'A closed source takes no more money.')));
@@ -376,7 +376,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/note', 'too_long', 'Up to 1000 characters.')));
   END IF;
   INSERT INTO public.pmo_funding_disbursements (source_id, amount, currency, received_date, note, created_by)
-  VALUES (p_source, round(p_amount, 2), p_currency, p_received, nt, public.app_actor()) RETURNING id INTO id;
+  VALUES (p_source, round(p_amount, 2), p_currency, p_received, nt, public.app_actor()) RETURNING pmo_funding_disbursements.id INTO id;
   PERFORM public.log_audit_write('pmo_funding_disbursement_added', 'pmo_funding_disbursement', id::text, NULL,
     jsonb_build_object('id', id, 'source_id', p_source, 'amount', round(p_amount, 2), 'currency', p_currency, 'received_date', p_received, 'note', nt), btrim(p_reason));
   RETURN public.pmo07_funding_row(p_source);
@@ -419,15 +419,15 @@ BEGIN
   IF src IS NOT NULL AND char_length(src) > 200 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/source', 'too_long', 'Up to 200 characters.')));
   END IF;
-  SELECT jsonb_build_object('id', id, 'from_currency', from_currency, 'to_currency', to_currency, 'rate', rate,
-    'effective_date', effective_date, 'source', source, 'created_at', created_at)
-    INTO prev FROM public.pmo_fx_rates
-  WHERE from_currency = p_from AND to_currency = p_to AND effective_date = p_effective;
+  SELECT jsonb_build_object('id', r.id, 'from_currency', r.from_currency, 'to_currency', r.to_currency, 'rate', r.rate,
+    'effective_date', r.effective_date, 'source', r.source, 'created_at', r.created_at)
+    INTO prev FROM public.pmo_fx_rates r
+  WHERE r.from_currency = p_from AND r.to_currency = p_to AND r.effective_date = p_effective;
   INSERT INTO public.pmo_fx_rates (from_currency, to_currency, rate, effective_date, source, created_by)
   VALUES (p_from, p_to, p_rate, p_effective, src, public.app_actor())
   ON CONFLICT (from_currency, to_currency, effective_date)
   DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, created_by = EXCLUDED.created_by, created_at = now()
-  RETURNING id INTO id;
+  RETURNING pmo_fx_rates.id INTO id;
   PERFORM public.log_audit_write('pmo_fx_rate_upserted', 'pmo_fx_rate', id::text, prev,
     jsonb_build_object('id', id, 'from_currency', p_from, 'to_currency', p_to, 'rate', p_rate, 'effective_date', p_effective, 'source', src), btrim(p_reason));
   RETURN jsonb_build_object('id', id, 'from_currency', p_from, 'to_currency', p_to, 'rate', p_rate,
@@ -575,7 +575,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/description', 'too_long', 'Up to 1000 characters.')));
   END IF;
   INSERT INTO public.pmo_ledger_entries (source, entry_ref, entry_date, amount, currency, description, created_by)
-  VALUES (p_source, rf, p_entry_date, round(p_amount, 2), p_currency, ds, public.app_actor()) RETURNING id INTO id;
+  VALUES (p_source, rf, p_entry_date, round(p_amount, 2), p_currency, ds, public.app_actor()) RETURNING pmo_ledger_entries.id INTO id;
   PERFORM public.log_audit_write('pmo_ledger_entry_added', 'pmo_ledger_entry', id::text, NULL, public.pmo07_ledger_entry_row(id), btrim(p_reason));
   RETURN public.pmo07_ledger_entry_row(id);
 END $$;
@@ -592,7 +592,7 @@ DECLARE ent public.pmo_ledger_entries%ROWTYPE; inv jsonb; inv_state text; inv_am
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO ent FROM public.pmo_ledger_entries WHERE id = p_entry;
+  SELECT * INTO ent FROM public.pmo_ledger_entries WHERE pmo_ledger_entries.id = p_entry;
   IF ent.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This ledger entry does not exist.')); END IF;
   IF p_invoice_entity IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/invoice_entity_id', 'invalid', 'An invoice.')));
@@ -636,7 +636,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/note', 'too_long', 'Up to 1000 characters.')));
   END IF;
   INSERT INTO public.pmo_ledger_matches (entry_id, invoice_entity_id, matched_amount, currency, note, created_by)
-  VALUES (p_entry, p_invoice_entity, round(p_amount, 2), ent.currency, nt, public.app_actor()) RETURNING id INTO id;
+  VALUES (p_entry, p_invoice_entity, round(p_amount, 2), ent.currency, nt, public.app_actor()) RETURNING pmo_ledger_matches.id INTO id;
   PERFORM public.log_audit_write('pmo_ledger_match_created', 'pmo_ledger_match', id::text, NULL,
     jsonb_build_object('id', id, 'entry_id', p_entry, 'invoice_entity_id', p_invoice_entity,
       'matched_amount', round(p_amount, 2), 'currency', ent.currency, 'note', nt), btrim(p_reason));
@@ -776,5 +776,67 @@ BEGIN
     ] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The data reset (fix: the migration added six tables with no decision in data_reset_plan, so the plan errored and
+-- every settings-data-reset test failed). The FX rates are kept (shared currency reference data, like sla_rules); the
+-- funding, cost-class and ledger tables are deleted with the sites part (the disbursements before their source, ON
+-- DELETE RESTRICT; the matches follow their entry, ON DELETE CASCADE). Patched in place and idempotently like
+-- migration 9612 (benefits) and 9120. The reset role needs SELECT on every plan table, DELETE on the delete tables
+-- and UPDATE on the kept table (0152 coverage check).
+-- ---------------------------------------------------------------------------------------------------------------------
+GRANT SELECT, DELETE ON public.pmo_funding_sources, public.pmo_funding_disbursements, public.pmo_budget_cost_class, public.pmo_ledger_entries, public.pmo_ledger_matches TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.pmo_fx_rates TO pmis_reset_owner;
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_fx_rates''' IN def) = 0 THEN
+    IF position('''sla_rules'', ''sla_rule_sets''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the sla_rules keep anchor was not found'; END IF;
+    def := replace(def, '''sla_rules'', ''sla_rule_sets''', '''sla_rules'', ''sla_rule_sets'', ''pmo_fx_rates''');
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+  marker text := '(''document_site_overrides'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_funding_sources''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the document_site_overrides row was not found';
+    END IF;
+    def := replace(def, marker, marker
+      || ' (''pmo_funding_sources'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''pmo_funding_disbursements'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''pmo_budget_cost_class'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''pmo_ledger_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''pmo_ledger_matches'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+  EXECUTE def;
+END $$;
+
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''pmo_funding_sources''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0
+      AND position('''import_batch_rows''];' IN def) > 0 THEN
+      def := replace(def, '''register_record_locks'', ''register_records'',',
+        '''register_record_locks'', ''pmo_funding_disbursements'', ''pmo_funding_sources'', ''pmo_budget_cost_class'', ''pmo_ledger_entries'', ''register_records'',');
+      def := replace(def, '''import_batch_rows''];', '''import_batch_rows'', ''pmo_ledger_matches''];');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchors were not found';
   END IF;
 END $$;
