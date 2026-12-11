@@ -14,6 +14,8 @@ import { Holders } from './HolderChip';
 import { OverrideBadge } from './OverrideBadge';
 import { MoreMenu } from './PageHeader';
 import { EmptyState, NoResults } from './States';
+import { FieldHistory } from '@/components/logs/FieldHistory';
+import { useExtra } from '@/lib/uiExtras';
 import { ActiveChips, BulkBar, ColumnMenu, Empty, HEADER_H, HeaderRow, NotApplicable, pin, QuickFilter, SelectBox, totalWidth, tracks, Trunc, useTablePrefs } from './TableKit';
 import { displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WRAP_EXTRA } from './TableStandard';
 import { SavedViews } from './SavedViews';
@@ -110,6 +112,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const patch = useDatePatch(siteId);
   const [sp, setSp] = useSearchParams();
   const api2 = useTablePrefs('task-grid', DEFS);
+  const histOn = useExtra('cell_history');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [active, setActive] = useState({ row: 0, col: 0 });
   const [edit, setEdit] = useState<{ id: string; field: DateCol } | null>(null);
@@ -216,13 +219,15 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(task); } else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; stop(); } }} />
       );
     }
-    return (
+    const btn = (
       <button type="button" tabIndex={-1} data-testid={`grid-cell-${task.id}-${name}`} dir="ltr"
         className={`mono rounded px-1 py-1 text-start text-sm ${editable(task) ? 'hover:bg-hover' : ''} ${isActive ? 'outline outline-2 outline-accent' : ''}`}
         onClick={() => { setActive({ row: rowIx, col: Math.max(0, kcols.indexOf(field)) }); if (editable(task)) startEdit(task, field); }}>
         {task[key] ?? (task.state === 'na' ? <NotApplicable /> : <Empty />)}
       </button>
     );
+    // R3-37: the history popover of the date, when the person switched it on (Settings > On this device)
+    return histOn ? <span className="flex items-center gap-1">{btn}<FieldHistory entityType="task" entityId={task.id} field={key} label={t(`grid.${name}`)} /></span> : btn;
   };
 
   const cell = (id: string, task: TaskSummary, ix: number, name: string) => {
