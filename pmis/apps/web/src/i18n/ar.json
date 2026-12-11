@@ -12638,7 +12638,7 @@
     "investigating": "{{count}} قيد المعالجة",
     "resolved": "{{count}} محلولة",
     "sso_state": "حالة تسجيل الدخول",
-    "sso_line": "تسجيل الدخول {{enabled}} · المستأجر {{tenant}} · OIDC {{oidc}} · SAML {{saml}} · مزامنة الدليل {{scim}} · التجهيز الفوري {{jit}} · النطاقات المسموحة {{domains}}",
+    "sso_line": "تسجيل الدخول {{enabled}} · المستأجر مضبوط {{tenant}} · OIDC {{oidc}} · SAML {{saml}} · مزامنة الدليل {{scim}} · التجهيز الفوري {{jit}} · النطاقات المسموحة {{domains}}",
     "unset": "غير مضبوط",
     "empty": "لا توجد فجوات مسجلة.",
     "gap": "الفجوة",

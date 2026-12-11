@@ -286,7 +286,7 @@ export function useSaveAccessRequestTexts() {
 }
 
 export interface M365GapItem { key: string; area: 'sso' | 'scim' | 'integration' | 'report'; title_en: string; title_ar: string; detail_en: string; detail_ar: string; severity: 'low' | 'medium' | 'high' | 'critical'; detection: 'setting' | 'manual'; detected: boolean; setting_field: string | null; carrier_ref: string | null; status: 'open' | 'investigating' | 'resolved'; status_note: string | null; updated_by: string | null; updated_at: string | null }
-export interface M365GapSso { enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; scim_enabled: boolean; jit_enabled: boolean; allowed_domains: string[] }
+export interface M365GapSso { enabled: boolean; tenant_set: boolean; oidc_enabled: boolean; saml_enabled: boolean; scim_enabled: boolean; jit_provision: boolean; allowed_domains: string[] }
 export interface M365GapReport { version: number; generated_at: string; sso: M365GapSso; summary: { total: number; detected: number; open: number; investigating: number; resolved: number }; items: M365GapItem[] }
 /** REP2-F1: the M365 gap report. The list is computed live, so the page never shows a stale gap. */
 export const useM365GapReport = (enabled: boolean) => useQuery({ queryKey: ['m365-gap-report'], enabled, queryFn: () => api.get<M365GapReport>('/reports/m365-gap') });

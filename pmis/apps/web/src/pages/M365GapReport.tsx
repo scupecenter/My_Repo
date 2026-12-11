@@ -34,11 +34,11 @@ export function M365GapReport() {
         <p className="text-sm" data-testid="m365-gap-sso">
           {t('m365gap.sso_line', {
             enabled: d.sso.enabled ? t('common.yes') : t('common.no'),
-            tenant: d.sso.tenant_id || t('m365gap.unset'),
+            tenant: d.sso.tenant_set ? t('common.yes') : t('common.no'),
             oidc: d.sso.oidc_enabled ? t('common.yes') : t('common.no'),
             saml: d.sso.saml_enabled ? t('common.yes') : t('common.no'),
             scim: d.sso.scim_enabled ? t('common.yes') : t('common.no'),
-            jit: d.sso.jit_enabled ? t('common.yes') : t('common.no'),
+            jit: d.sso.jit_provision ? t('common.yes') : t('common.no'),
             domains: d.sso.allowed_domains.length ? d.sso.allowed_domains.join(', ') : t('m365gap.unset'),
           })}
         </p>

@@ -43,7 +43,7 @@ and the item statuses each time it is read:
 ### Endpoints
 
 - `GET /reports/m365-gap` (reports view): the gap list, the SSO state
-  (enabled, tenant, OIDC/SAML/SCIM/JIT, allowed domains) and the summary
+  (enabled, tenant set, OIDC/SAML/SCIM/JIT, allowed domains) and the summary
   (total, detected, open, investigating, resolved). The web page
   `/reports/m365-gap` is linked from the Reports hub.
 - `PATCH /reports/m365-gap/{key}` (settings-edit right, reason, step-up,

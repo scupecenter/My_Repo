@@ -12533,7 +12533,7 @@
     "investigating": "{{count}} investigating",
     "resolved": "{{count}} resolved",
     "sso_state": "Sign-in state",
-    "sso_line": "Sign-in {{enabled}} · tenant {{tenant}} · OIDC {{oidc}} · SAML {{saml}} · directory sync {{scim}} · just-in-time provisioning {{jit}} · allowed domains {{domains}}",
+    "sso_line": "Sign-in {{enabled}} · tenant set {{tenant}} · OIDC {{oidc}} · SAML {{saml}} · directory sync {{scim}} · just-in-time provisioning {{jit}} · allowed domains {{domains}}",
     "unset": "not set",
     "empty": "No gaps recorded.",
     "gap": "Gap",
