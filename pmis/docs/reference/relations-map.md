@@ -374,3 +374,12 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
+
+## Lock lifecycle and modes (C4-2, 0.15.10441)
+
+- `lock_auto_rules` → lock target (kind + state): one enabled rule per (kind, state) with the fixed automatic reason; the rule fires through `lock_apply_auto_on_transition()` from a workflow-transition writer.
+- `lock_schedules` → lock target (kind + id) + `entity_locks.id` (lock_id once active): a scheduled lock is a schedule row until its start; the hourly tick (`lock_lifecycle_tick()`) creates the lock row and expires it at its end.
+- `entity_locks` → lifecycle columns: `mode` (block|warn), `starts_at`/`ends_at`, `expiry_rule` (next_gate), `auto_locked`, `source_transition`, `gate_project_id`/`gate_id`.
+- `lock_settings` → setting key: `locks.records.lifecycle` (warn mode per kind, default expiry days, stale review days, gate expiry); read by `lock_lifecycle_settings_json()`, written by `admin_set_lock_lifecycle_settings()` (System Admin, reason + If-Match + audit).
+- `ent_lock_check_warn()` / `lock_warn_override()` → `entity_locks`: the warn check (ok|warn|block; a delete is always a block) and the audited override.
+- `lock_expire_gate_locks(project, gate)` → `entity_locks` with `expiry_rule` next_gate: expires the previous gate locks of the same project.
