@@ -9047,6 +9047,136 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+
+  /pmo/dashboards/templates:
+    get:
+      operationId: listPmoDashboardTemplates
+      summary: PMO dashboard templates
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: PMO dashboard templates, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardTemplates' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoDashboardTemplates
+      summary: Set PMO dashboard templates
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardTemplatesInput' } } } }
+      responses:
+        '200': { description: PMO dashboard templates, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardTemplates' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /pmo/dashboards/templates/{key}/preview:
+    get:
+      operationId: previewPmoDashboardTemplate
+      summary: Preview one PMO dashboard template
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: Template preview, content: { application/json: { schema: { type: object, properties: { template: { $ref: '#/components/schemas/PmoDashboardTemplate' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards:
+    get:
+      operationId: listPmoDashboards
+      summary: My dashboards created from a template
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: My PMO dashboards, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/PmoDashboard' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/from-template:
+    post:
+      operationId: createPmoDashboardFromTemplate
+      summary: Create one dashboard from a template
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardCreateInput' } } } }
+      responses:
+        '200': { description: Created dashboard, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboard' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/mine:
+    get:
+      operationId: getMyPmoDashboard
+      summary: My default PMO dashboard
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: My default dashboard, content: { application/json: { schema: { type: object, properties: { board_key: { type: string }, source: { type: string, enum: [favourite, role, fallback] }, role: { type: string, enum: [executive, pmo, delivery] } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/defaults:
+    get:
+      operationId: getPmoDashboardDefaults
+      summary: Default PMO dashboard per role
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Role defaults, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardDefaults' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoDashboardDefaults
+      summary: Set the default PMO dashboard per role
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardDefaultsInput' } } } }
+      responses:
+        '200': { description: Role defaults, content: { application/json: { schema: { $ref: '#/components/schemas/PmoDashboardDefaults' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /pmo/dashboards/cross-filter:
+    get:
+      operationId: getPmoCrossFilterBoards
+      summary: Boards that take part in the shared cross-filter
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Cross-filter boards, content: { application/json: { schema: { $ref: '#/components/schemas/PmoCrossFilterBoards' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setPmoCrossFilterBoards
+      summary: Set the boards that take part in the shared cross-filter
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoCrossFilterBoardsInput' } } } }
+      responses:
+        '200': { description: Cross-filter boards, content: { application/json: { schema: { $ref: '#/components/schemas/PmoCrossFilterBoards' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /pmo/dashboards/prefs:
+    get:
+      operationId: getPmoUserPrefs
+      summary: My PMO prefs
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: My PMO prefs, content: { application/json: { schema: { $ref: '#/components/schemas/PmoUserPrefs' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: savePmoUserPrefs
+      summary: Save my PMO prefs
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PmoUserPrefsInput' } } } }
+      responses:
+        '200': { description: My PMO prefs, content: { application/json: { schema: { $ref: '#/components/schemas/PmoUserPrefs' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/dashboards/{key}:
+    get:
+      operationId: readPmoDashboard
+      summary: Read one PMO board with the shared cross-filter
+      tags: [PMO]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: key, in: path, required: true, schema: { type: string } }, { name: project, in: query, schema: { type: string } }, { name: program, in: query, schema: { type: string } }, { name: portfolio, in: query, schema: { type: string } }, { name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } } ]
+      responses:
+        '200': { description: Board read, content: { application/json: { schema: { $ref: '#/components/schemas/PmoBoardRead' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /exports/master:
     post:
       tags: [exports]
@@ -30211,6 +30341,115 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/ExportSchedule' } }
+
+    PmoTile:
+      type: object
+      properties:
+        key: { type: string }
+        board: { type: string, enum: [portfolio, intelligence, project] }
+        kind: { type: string }
+    PmoDashboardTemplate:
+      type: object
+      properties:
+        key: { type: string }
+        title_en: { type: string }
+        title_ar: { type: string }
+        base_board: { type: string, enum: [portfolio, intelligence, project] }
+        enabled: { type: boolean }
+        scopes: { type: array, items: { type: string } }
+        tiles: { type: array, items: { $ref: '#/components/schemas/PmoTile' } }
+    PmoDashboardTemplates:
+      type: object
+      properties:
+        version: { type: integer }
+        templates: { type: array, items: { $ref: '#/components/schemas/PmoDashboardTemplate' } }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+        can_edit: { type: boolean }
+    PmoDashboardTemplatesInput:
+      type: object
+      required: [templates, reason]
+      properties:
+        templates: { type: array, items: { $ref: '#/components/schemas/PmoDashboardTemplate' }, maxItems: 20 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PmoDashboard:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        template_key: { type: string }
+        scope: { type: string }
+        definition: { type: object }
+        owner_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PmoDashboardCreateInput:
+      type: object
+      required: [template_key, key, name]
+      properties:
+        template_key: { type: string }
+        key: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,59}$' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        scope: { type: string, maxLength: 120 }
+    PmoBoardRead:
+      type: object
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [base, created] }
+        base_board: { type: string }
+        template_key: { type: string }
+        scope: { type: string }
+        definition: { type: object }
+        filter: { type: object }
+        filter_applied: { type: boolean }
+        visible: { type: boolean }
+    PmoDashboardDefaults:
+      type: object
+      properties:
+        executive: { type: string }
+        pmo: { type: string }
+        delivery: { type: string }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+        can_edit: { type: boolean }
+    PmoDashboardDefaultsInput:
+      type: object
+      required: [reason]
+      properties:
+        executive: { type: string }
+        pmo: { type: string }
+        delivery: { type: string }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PmoCrossFilterBoards:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        boards: { type: array, items: { type: string } }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+        can_edit: { type: boolean }
+    PmoCrossFilterBoardsInput:
+      type: object
+      required: [enabled, boards, reason]
+      properties:
+        enabled: { type: boolean }
+        boards: { type: array, items: { type: string } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PmoUserPrefs:
+      type: object
+      properties:
+        favourite_dashboard: { type: string, nullable: true }
+        pmo_role: { type: string, enum: [executive, pmo, delivery] }
+        last_filter: { type: object }
+        updated_at: { type: string, format: date-time, nullable: true }
+    PmoUserPrefsInput:
+      type: object
+      properties:
+        favourite_dashboard: { type: string, maxLength: 60 }
+        pmo_role: { type: string, enum: [executive, pmo, delivery] }
+        last_filter: { type: object }
     MySession:
       type: object
       required: [session_id, signed_in_at, last_activity_at, ip, device, auth_method, is_current]

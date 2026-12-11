@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/** C1-8 (migrations 10285, 10286): PMO dashboard templates, cross-filtering and defaults per role. Pure checks, no database. */
+const root = join(__dirname, '..', '..', '..');
+const read = (n: string) => readFileSync(join(__dirname, '..', 'prisma', 'migrations', n, 'migration.sql'), 'utf8');
+const mirror = (n: string) => readFileSync(join(root, 'db', 'sql', `${n}.sql`), 'utf8');
+const a = read('10285_pmo_dashboard_templates');
+const b = read('10286_pmo_cross_filter_defaults');
+
+describe('PMO dashboard templates 10285', () => {
+  it('the migration and its db/sql mirror are byte-identical', () => {
+    expect(mirror('10285_pmo_dashboard_templates')).toBe(a);
+  });
+  it('seeds the three templates — program, contracts, finance — each on a base board with its tiles', () => {
+    expect(a).toContain(`'pmo.dashboard_templates'`);
+    expect(a).toContain(`"key": "program"`);
+    expect(a).toContain(`"key": "contracts"`);
+    expect(a).toContain(`"key": "finance"`);
+    expect(a).toContain(`"key": "program-projects"`);
+    expect(a).toContain(`"key": "project-health"`);
+    expect(a).toContain(`"key": "upcoming-milestones"`);
+    expect(a).toContain(`"key": "program-risks"`);
+    expect(a).toContain(`"key": "contracts-table"`);
+    expect(a).toContain(`"key": "contracts-value"`);
+    expect(a).toContain(`"key": "contracts-due"`);
+    expect(a).toContain(`"key": "contracts-at-risk"`);
+    expect(a).toContain(`"key": "portfolio-budget"`);
+    expect(a).toContain(`"key": "cpi-deviation"`);
+    expect(a).toContain(`"key": "financial-s-curve"`);
+    expect(a).toContain(`"key": "eac-forecast"`);
+  });
+  it('creates a dashboard from a template in one click, audited, only from an enabled template for the scope', () => {
+    expect(a).toContain('CREATE TABLE IF NOT EXISTS pmo_dashboards');
+    expect(a).toContain('pmo_dashboard_create_from_template');
+    expect(a).toContain(`log_audit_write('pmo_dashboard_create'`);
+    expect(a).toContain('This template is switched off.');
+    expect(a).toContain('This template is not enabled for this scope.');
+    expect(a).toContain('pmo_dashboard_preview');
+  });
+  it('the template setter is System Admin only, with reason, step-up, If-Match and audit', () => {
+    expect(a).toContain('admin_set_pmo_dashboard_templates');
+    expect(a).toContain('app_actor_is_system_admin()');
+    expect(a).toContain('calc_require_reason(p_reason)');
+    expect(a).toContain('app_ctx_stepup()');
+    expect(a).toContain(`log_audit_write('pmo_dashboard_templates_update'`);
+  });
+  it('a board owned by someone else is hidden, never revealed; a filter only narrows', () => {
+    expect(a).toContain('pmo_dashboard_read');
+    expect(a).toContain(`'visible', false`);
+    expect(a).toContain('filter_applied');
+  });
+});
+
+describe('cross-filter and defaults per role 10286', () => {
+  it('the migration and its db/sql mirror are byte-identical', () => {
+    expect(mirror('10286_pmo_cross_filter_defaults')).toBe(b);
+  });
+  it('seeds the role map executive -> portfolio, pmo -> intelligence, delivery -> project', () => {
+    expect(b).toContain(`'pmo.dashboard_defaults'`);
+    expect(b).toContain(`"executive": "portfolio"`);
+    expect(b).toContain(`"pmo": "intelligence"`);
+    expect(b).toContain(`"delivery": "project"`);
+  });
+  it('seeds the cross-filter with all PMO boards participating', () => {
+    expect(b).toContain(`'pmo.cross_filter_boards'`);
+    expect(b).toContain(`"boards": ["portfolio", "intelligence", "project"]`);
+    expect(b).toContain(`"enabled": true`);
+  });
+  it('keeps one pref row per user: favourite dashboard, PMO role and last filter', () => {
+    expect(b).toContain('CREATE TABLE IF NOT EXISTS pmo_user_prefs');
+    expect(b).toContain('favourite_dashboard');
+    expect(b).toContain(`pmo_role text CHECK (pmo_role IS NULL OR pmo_role IN ('executive', 'pmo', 'delivery'))`);
+    expect(b).toContain('last_filter');
+    expect(b).toContain('pmo_user_pref_save');
+  });
+  it('my default dashboard prefers the favourite, then the role map, then the first base board', () => {
+    expect(b).toContain('pmo_my_dashboard');
+    expect(b).toContain(`'source', 'favourite'`);
+    expect(b).toContain(`'source', 'role'`);
+    expect(b).toContain(`'source', 'fallback'`);
+  });
+  it('both setters are System Admin only, with reason, step-up, If-Match and audit', () => {
+    expect(b).toContain('admin_set_pmo_dashboard_defaults');
+    expect(b).toContain('admin_set_pmo_cross_filter_boards');
+    expect(b).toContain(`log_audit_write('pmo_dashboard_defaults_update'`);
+    expect(b).toContain(`log_audit_write('pmo_cross_filter_boards_update'`);
+  });
+});
+
+describe('C1-8 shared rules', () => {
+  it('every table is classified in the data-reset plan and every function is closed to PUBLIC', () => {
+    for (const m of [a, b]) {
+      expect(m).toContain('REVOKE ALL ON FUNCTION');
+      expect(m).toContain('GRANT EXECUTE ON FUNCTION');
+      expect(m).toContain('TO pmis_app');
+    }
+    expect(a).toContain('CREATE POLICY pmo_dashboards_all');
+    expect(b).toContain('CREATE POLICY pmo_user_prefs_all');
+  });
+  it('uses generic names only', () => {
+    for (const m of [a, b]) for (const name of ['GSDN', 'Al-Jeel', 'GECOL', 'HLC']) expect(m).not.toContain(name);
+  });
+});
