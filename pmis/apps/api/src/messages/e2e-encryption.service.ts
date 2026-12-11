@@ -81,9 +81,12 @@ export interface E2eChannelKeyDto { version: number; envelopes: Record<string, u
 export class E2eEncryptionService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly messages: MessagesService) {}
 
-  /** GET /settings/connect-e2e */
-  async settingsGet(auth: AuthContext): Promise<E2eSettingsState> {
-    await this.access.requireModuleView(auth, 'admin.settings');
+  /**
+   * GET /settings/connect-e2e. Any signed-in user may read the state (the thread UI needs `enabled` to offer the
+   * upgrade, and the settings page needs `can_edit` to know whether the switch is theirs to change); the database
+   * still requires a signed-in actor, and only the write is admin-gated. Same shape as messaging.reactions (8067).
+   */
+  async settingsGet(_auth: AuthContext): Promise<E2eSettingsState> {
     const r = await this.db.tx.$queryRaw<{ j: E2eSettingsState }[]>`SELECT e2e_settings_state() AS j`;
     return r[0]!.j;
   }
