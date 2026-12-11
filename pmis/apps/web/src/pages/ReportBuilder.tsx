@@ -100,6 +100,7 @@ export function ReportBuilderPage() {
             </ul>
           ) : <p className="text-sm text-mute" data-testid="reports-empty">{t('reports.no_saved')}</p>}
           <p className="text-xs text-mute">{t('reports.sharing_note')}</p>
+          <p className="text-xs"><Link to="/reports/committee-policy" className="text-link" data-testid="reports-committee-policy-link">{t('reports.committee_policy_link')}</Link></p>
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>
           <label className="block text-sm font-semibold">{t('reports.name')}
