@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -28,11 +30,10 @@ export function GecolOrderWarnings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-gecol-order">
       <h2 className="font-bold">{t('gecolOrder.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('gecolOrder.note')}</p>
       <p className="mono text-xs text-mute" data-testid="gow-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" data-testid="gow-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />{t('gecolOrder.enabled')}
-      </label>
+      <SwitchRow label={t('gecolOrder.enabled')} checked={cur.enabled} testid="gow-enabled" onChange={(on) => setDraft({ ...cur, enabled: on })} />
       {cur.chains.map((chain, i) => (
         <fieldset key={i} className="rounded-md border border-line p-2" data-testid={`gow-chain-${i}`}>
           <legend className="px-1 text-sm font-semibold">{t('gecolOrder.chain', { n: i + 1 })}</legend>

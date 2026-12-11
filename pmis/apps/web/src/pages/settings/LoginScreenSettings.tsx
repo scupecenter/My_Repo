@@ -1,3 +1,4 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { ImagePlus, RotateCcw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
@@ -112,7 +113,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
       <fieldset className="space-y-2" data-testid="lp-frozen">
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.frozen')}</legend>
         <p className="text-xs text-mute">{t('loginPage.frozen_note')}</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="lp-frozen-on" disabled={ro} checked={v.frozen} onChange={(e) => patch({ frozen: e.target.checked })} />{t('loginPage.frozen_on')}</label>
+        <SwitchRow label={t('loginPage.frozen_on')} checked={v.frozen} disabled={ro} testid="lp-frozen-on" onChange={(on) => patch({ frozen: on })} />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('loginPage.frozen_until')}
             <input type="datetime-local" className="input mt-1 w-full" data-testid="lp-frozen-until" disabled={ro} value={toLocal(v.frozen_until)} onChange={(e) => patch({ frozen_until: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>

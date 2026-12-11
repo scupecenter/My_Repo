@@ -5,6 +5,8 @@ import { DASH_NUMBER_FORMAT_SEED, type UiDashNumberFormat } from '@/api/dashNumb
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -29,14 +31,9 @@ export function DashNumberFormatSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-dnf">
       <div><h2 className="font-bold">{t('dnf.title')}</h2><p className="text-sm text-mute">{t('dnf.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dnf-grouping" checked={v.grouping} onChange={(e) => setF({ ...v, grouping: e.target.checked })} />
-        {t('dnf.grouping')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="dnf-arabic-digits" checked={v.arabic_digits} onChange={(e) => setF({ ...v, arabic_digits: e.target.checked })} />
-        {t('dnf.arabic_digits')}
-      </label>
+      <SaveModelNote model="button" />
+      <SwitchRow label={t('dnf.grouping')} checked={v.grouping} disabled={!can} testid="dnf-grouping" def={DASH_NUMBER_FORMAT_SEED.grouping} onChange={(on) => setF({ ...v, grouping: on })} />
+      <SwitchRow label={t('dnf.arabic_digits')} checked={v.arabic_digits} disabled={!can} testid="dnf-arabic-digits" def={DASH_NUMBER_FORMAT_SEED.arabic_digits} onChange={(on) => setF({ ...v, arabic_digits: on })} />
       <FieldErr errs={errs} path="/sections/dash_number_format/grouping" />
       {can ? (
         <div className="flex gap-2">

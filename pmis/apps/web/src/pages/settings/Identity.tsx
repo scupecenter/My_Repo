@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useRef, useState } from 'react';
@@ -97,6 +99,7 @@ export function Identity() {
     <section className="card space-y-4 p-4" data-testid="page-identity-settings">
       <div>
         <h2 className="font-bold">{t('identity.title')}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t('identity.note')}</p>
       </div>
       <ProductNameCard canEdit={!ro} />
@@ -136,10 +139,7 @@ export function Identity() {
           ))}
         </div>
       </fieldset>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="identity-allow" checked={v.allow} disabled={ro} onChange={(e) => setDraft({ ...v, allow: e.target.checked })} />
-        <span><span className="font-semibold">{t('identity.allow')}</span><span className="block text-xs text-mute">{t(v.allow ? 'identity.allow_on' : 'identity.allow_off')}</span></span>
-      </label>
+      <SwitchRow label={t('identity.allow')} hint={t(v.allow ? 'identity.allow_on' : 'identity.allow_off')} checked={v.allow} disabled={ro} testid="identity-allow" onChange={(on) => setDraft({ ...v, allow: on })} />
       <fieldset data-testid="identity-logo">
         <legend className="mb-1 text-sm font-semibold">{t('identity.logo_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.logo_note')}</p>
@@ -165,16 +165,8 @@ export function Identity() {
         {cur.logo && (
           <div className="mt-3 space-y-1" data-testid="identity-logo-public">
             <p className="text-xs text-mute">{t('identity.logo_public_note')}</p>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-login" checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: e.target.checked, fav: cur.logo!.use_as_favicon })} />
-              {t('identity.logo_login')}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="identity-logo-favicon" checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled}
-                onChange={(e) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: e.target.checked })} />
-              {t('identity.logo_favicon')}
-            </label>
+            <SwitchRow label={t('identity.logo_login')} checked={cur.logo.show_on_login} disabled={ro || !cur.logo.enabled} testid="identity-logo-login" onChange={(on) => setDisplayDraft({ login: on, fav: cur.logo!.use_as_favicon })} />
+            <SwitchRow label={t('identity.logo_favicon')} checked={cur.logo.use_as_favicon} disabled={ro || !cur.logo.enabled} testid="identity-logo-favicon" onChange={(on) => setDisplayDraft({ login: cur.logo!.show_on_login, fav: on })} />
             {!cur.logo.enabled && <p className="text-xs text-mute" data-testid="identity-logo-public-off">{t('identity.logo_public_off')}</p>}
           </div>
         )}

@@ -5,6 +5,8 @@ import { getAlertRuleLog, useAlertRules, useAlertRuleRuns, useCreateAlertRule, u
 import type { AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
@@ -175,6 +177,7 @@ export function AlertRules() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
       <table className="w-full text-sm">
         <thead><tr className="text-start text-mute">
@@ -311,10 +314,7 @@ export function AlertRules() {
             </div>
           )}
           {v.kind === 'stock_below_reorder' && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" data-testid="ar-draft-pr" checked={v.draft_pr} onChange={(e) => setF({ ...v, draft_pr: e.target.checked })} />
-              <span><span className="font-semibold">{t('alertRules.draft_pr')}</span><span className="block text-xs text-mute">{t('alertRules.draft_pr_help')}</span></span>
-            </label>
+            <SwitchRow label={t('alertRules.draft_pr')} hint={t('alertRules.draft_pr_help')} checked={v.draft_pr} testid="ar-draft-pr" onChange={(on) => setF({ ...v, draft_pr: on })} />
           )}
           {v.kind === 'region_progress_drop' && (
             <div className="flex flex-wrap gap-3">
@@ -403,10 +403,8 @@ export function AlertRules() {
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-sm font-semibold">{t('alertRules.link')}
               <input className="input mt-1 w-64 font-normal" data-testid="ar-link" dir="ltr" placeholder="/registers/issues" value={v.link} onChange={(e) => setF({ ...v, link: e.target.value })} /></label>
-            <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('alertRules.enabled')}</label>
-            <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />{t('alertRules.locked')}</label>
+            <SwitchRow label={t('alertRules.enabled')} checked={v.enabled} testid="ar-enabled" onChange={(on) => setF({ ...v, enabled: on })} />
+            <SwitchRow label={t('alertRules.locked')} checked={v.locked} testid="ar-locked" onChange={(on) => setF({ ...v, locked: on })} />
           </div>
           {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">

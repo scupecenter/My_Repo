@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -105,6 +107,7 @@ export function Lists() {
     <section className="space-y-3" data-testid="page-lists">
       <div className="card space-y-3 p-4">
         <h2 className="font-bold">{t("lists.title")}</h2>
+        <SaveModelNote model="button" />
         <p className="text-sm text-mute">{t("lists.note")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -365,7 +368,7 @@ export function Lists() {
                   <td className="p-2 text-end whitespace-nowrap">
                     {!mirrored(cur) && rowEd?.id === v.id && (
                       <span className="inline-flex flex-wrap items-center gap-1">
-                        <label className="text-xs"><input type="checkbox" data-testid={`lists-row-active-${v.code}`} checked={rowEd.is_active} onChange={(e) => setRowEd({ ...rowEd, is_active: e.target.checked })} /> {t("lists.active")}</label>
+                        <SwitchRow label={t("lists.active")} checked={rowEd.is_active} testid={`lists-row-active-${v.code}`} onChange={(on) => setRowEd({ ...rowEd, is_active: on })} />
                         <input className="input w-40" data-testid={`lists-row-reason-${v.code}`} aria-label={t("common.reason")} placeholder={t("common.reason")} value={rowEd.reason} onChange={(e) => setRowEd({ ...rowEd, reason: e.target.value })} />
                         <button type="button" className="btn btn-primary p-1" data-testid={`lists-row-save-${v.code}`} disabled={!rowEd.label_en.trim() || rowEd.reason.trim().length < 3} onClick={() => void saveRow(v)}>{t("common.save")}</button>
                         <button type="button" className="btn btn-ghost p-1" data-testid={`lists-row-cancel-${v.code}`} onClick={() => setRowEd(null)}>{t("common.cancel")}</button>

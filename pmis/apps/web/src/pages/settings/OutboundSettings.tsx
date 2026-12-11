@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -73,6 +75,7 @@ export function OutboundSettings() {
       </section>
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
+        <SaveModelNote model="button" />
         <p className="text-xs text-mute">{t("outbound.note")}</p>
         <p className="text-sm" data-testid="outbound-state">
           {s.enabled ? t("outbound.on") : t("outbound.off")}
@@ -248,10 +251,7 @@ export function OutboundSettings() {
                 </div>
               </div>
             )}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
-              {t("outbound.active")}
-            </label>
+            <SwitchRow label={t("outbound.active")} checked={active} testid="outbound-active" onChange={setActive} />
           </div>
         </FormDialog>
       )}
