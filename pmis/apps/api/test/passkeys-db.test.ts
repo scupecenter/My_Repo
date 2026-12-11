@@ -5,7 +5,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { beginAs, makeUser, startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 
-/** Passkey doors (migration 0294), straight against the database: off by default, single-use challenge, atomic counter, revoke never deletes, admin recovery, KEEP in reset plan. */
+/** Passkey doors (migration 0294), straight against the database: off by default, single-use challenge, atomic counter, revoke never deletes, admin recovery, KEEP in reset plan.
+ * The base URL is a setting too (migration 9634): the stored address first, APP_BASE_URL second. */
 let db: Pg;
 let app: NestExpressApplication;
 let admin: Actor;
@@ -22,7 +23,7 @@ async function tx(fn: (c: PgClient) => Promise<void>): Promise<void> {
 describe('passkey doors', () => {
   it('is off by default: no creds, no challenge, no add; the setting row exists and reads false', async () => {
     const u = await makeUser(db, { assigned: true });
-    expect((await db.query(`SELECT value FROM settings WHERE key = 'security.passkeys'`)).rows[0].value).toEqual({ enabled: false });
+    expect((await db.query(`SELECT value FROM settings WHERE key = 'security.passkeys'`)).rows[0].value).toEqual({ enabled: false, base_url: null });
     await tx(async (c) => {
       await beginAs(c, u.id);
       expect((await c.query('SELECT * FROM auth_passkey_creds($1::uuid)', [u.id])).rowCount).toBe(0);
@@ -88,5 +89,34 @@ describe('passkey doors', () => {
     expect(r.rows[0].d).toContain('auth_passkey_challenge');
     const g = await db.query(`SELECT has_table_privilege('sham_reset_owner', 'public.auth_passkey', 'SELECT') AS a, has_table_privilege('sham_reset_owner', 'public.auth_passkey_challenge', 'UPDATE') AS b`);
     expect(g.rows[0]).toEqual({ a: true, b: true });
+  });
+
+  it('the base URL is a setting (9634): refused when unusable, stored when usable, cleared back to null, kept by the old three-argument call', async () => {
+    const adm = admin.user;
+    await tx(async (c) => {
+      await beginAs(c, adm.id);
+      expect((await c.query('SELECT passkey_base_url() AS u')).rows[0].u).toBeNull();
+      expect((await c.query('SELECT passkey_state() AS r')).rows[0].r).toMatchObject({ enabled: false, base_url: null });
+      await c.query('SAVEPOINT b');
+      await expect(c.query(`SELECT admin_set_passkeys(false, 'Owner decision for the test', NULL, 'http://example.test')`)).rejects.toBeTruthy();
+      await c.query('ROLLBACK TO b');
+      await expect(c.query(`SELECT admin_set_passkeys(false, 'Owner decision for the test', NULL, 'not a url')`)).rejects.toBeTruthy();
+      await c.query('ROLLBACK TO b');
+      const saved = (await c.query(`SELECT admin_set_passkeys(false, 'Owner decision for the test', NULL, 'https://passkeys.example.test/') AS r`)).rows[0].r;
+      expect(saved).toMatchObject({ enabled: false, base_url: 'https://passkeys.example.test' });
+      expect((await c.query('SELECT passkey_base_url() AS u')).rows[0].u).toBe('https://passkeys.example.test');
+      // saving the same switch and the same address again is refused, as before (a fresh savepoint: rolling back to b would undo the save itself)
+      await c.query('SAVEPOINT c');
+      await expect(c.query(`SELECT admin_set_passkeys(false, 'Owner decision for the test', NULL, 'https://passkeys.example.test')`)).rejects.toBeTruthy();
+      await c.query('ROLLBACK TO c');
+      // the old three-argument call keeps the stored address when it flips the switch
+      const kept = (await c.query(`SELECT admin_set_passkeys(true, 'Owner decision for the test', NULL) AS r`)).rows[0].r;
+      expect(kept).toMatchObject({ enabled: true, base_url: 'https://passkeys.example.test' });
+      const cleared = (await c.query(`SELECT admin_set_passkeys(false, 'Owner decision for the test', NULL, NULL) AS r`)).rows[0].r;
+      expect(cleared).toMatchObject({ enabled: false, base_url: null });
+      expect((await c.query('SELECT passkey_base_url() AS u')).rows[0].u).toBeNull();
+      const a = await c.query(`SELECT after FROM audit_log WHERE action = 'passkeys_update' AND entity_id = 'security.passkeys' ORDER BY id DESC LIMIT 1`);
+      expect(a.rows[0].after).toMatchObject({ base_url: null });
+    });
   });
 });
