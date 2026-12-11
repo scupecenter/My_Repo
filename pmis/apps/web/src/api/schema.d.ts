@@ -8849,6 +8849,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/paste-names-max": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cap on names pasted at once in the review queue (imports.paste_names_max)
+         * @description 0.15.10212. Every signed-in user may read it. `max_names` (10 to 2000, default 500): the most names taken from one paste in the data intake review queue; names past the cap are dropped and counted as skipped, and the preview says so.
+         */
+        get: operations["getImportsPasteNamesMax"];
+        /**
+         * Change the cap on pasted names (reason, If-Match, audited)
+         * @description 0.15.10212. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when the value is out of range. Audited `imports_paste_names_max_update` with before and after.
+         */
+        put: operations["setImportsPasteNamesMax"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules": {
         parameters: {
             query?: never;
@@ -28330,6 +28354,25 @@ export interface components {
             auto: number;
             review: number;
             gap: number;
+            reason: string;
+        };
+        ImportsPasteNamesMax: {
+            max_names: number;
+            /** @description The default (500). */
+            default_max_names: number;
+            /** @description 10 */
+            min: number;
+            /** @description 2000 */
+            max: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsPasteNamesMaxInput: {
+            max_names: number;
             reason: string;
         };
         ImportsMatchTestInput: {
@@ -51245,6 +51288,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getImportsPasteNamesMax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsPasteNamesMax"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsPasteNamesMax: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsPasteNamesMaxInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsPasteNamesMax"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getPmSchedules: {

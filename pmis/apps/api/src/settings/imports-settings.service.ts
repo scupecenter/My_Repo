@@ -35,6 +35,19 @@ interface MatchJson {
 
 const policySchema = z.object({ reason: z.string().trim().min(3).max(1000), policy: z.enum(['enforce', 'accept_incomplete']) }).strict();
 
+const pasteNamesMaxSchema = z.object({ reason: z.string().trim().min(3).max(1000), max_names: z.number().int().min(10).max(2000) }).strict();
+
+interface PasteNamesMaxJson {
+  max_names: number;
+  default_max_names: number;
+  min: number;
+  max: number;
+  updated_at: string | null;
+  updated_by: string | null;
+  version: number;
+  can_edit: boolean;
+}
+
 interface PolicyJson {
   policy: 'enforce' | 'accept_incomplete';
   default_policy: string;
@@ -166,5 +179,24 @@ export class ImportsSettingsService {
       }
       throw p;
     }
+  }
+
+  private async pasteNamesMaxDto(j: PasteNamesMaxJson) {
+    return { max_names: j.max_names, default_max_names: j.default_max_names, min: j.min, max: j.max, updated_at: j.updated_at, updated_by: await this.who(j.updated_by), version: j.version, can_edit: j.can_edit };
+  }
+
+  /** GET /settings/imports/paste-names-max (DI-10, migration 10212): the cap on names pasted at once in the review queue. */
+  async getPasteNamesMax() {
+    const r = await this.db.tx.$queryRaw<{ j: PasteNamesMaxJson }[]>(Prisma.sql`SELECT imports_paste_names_max_json() AS j`);
+    return this.pasteNamesMaxDto(r[0]!.j);
+  }
+
+  /** PUT /settings/imports/paste-names-max */
+  async putPasteNamesMax(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(pasteNamesMaxSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: PasteNamesMaxJson }[]>(Prisma.sql`SELECT admin_set_imports_paste_names_max(${b.max_names}::int, ${b.reason}::text, ${version}::int) AS j`);
+    return this.pasteNamesMaxDto(r[0]!.j);
   }
 }

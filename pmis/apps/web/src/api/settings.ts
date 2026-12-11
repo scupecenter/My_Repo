@@ -355,6 +355,19 @@ export const useSetImportsSettings = () => {
   });
 };
 
+/** 0.15.10212 (DI-10): the cap on names pasted at once in the intake review queue (imports.paste_names_max). */
+export type ImportsPasteNamesMax = import('./schema').components['schemas']['ImportsPasteNamesMax'];
+const pasteNamesMaxFallback = (): ImportsPasteNamesMax => ({ max_names: 500, default_max_names: 500, min: 10, max: 2000, updated_at: null, updated_by: null, version: 0, can_edit: false });
+export const usePasteNamesMax = () => useQuery({ queryKey: ['imports-paste-names-max'],
+  // The endpoint lands with migration 10212; an older server answers 404 and the preview still caps at the default 500.
+  queryFn: () => api.get<ImportsPasteNamesMax>('/settings/imports/paste-names-max').catch(() => pasteNamesMaxFallback()) });
+export const useSetPasteNamesMax = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsPasteNamesMax, ApiError, { version: number; max_names: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/paste-names-max', { version, body }), onSettled: () => refresh(qc, 'imports-paste-names-max'),
+  });
+};
+
 /** 0.15.322 (D49 part 3): the upload policy of the imports (imports.upload_policy): enforce (default) or accept_incomplete. Read by everyone; changed like the threshold. */
 export type ImportsUploadPolicy = import('./schema').components['schemas']['ImportsUploadPolicy'];
 export const useImportsUploadPolicy = () => useQuery({ queryKey: ['imports-upload-policy'], queryFn: () => api.get<ImportsUploadPolicy>('/settings/imports/upload-policy') });

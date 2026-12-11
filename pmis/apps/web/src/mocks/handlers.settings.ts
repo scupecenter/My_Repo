@@ -507,6 +507,9 @@ const MERGE = { templates_owner: false, version: 1, updated_at: null as string |
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
+/** 0.15.10212 (DI-10): the cap on names pasted at once in the intake review queue. */
+const PNM = { max_names: 500, version: 1, updated_at: null as string | null };
+const pasteNamesMaxView = () => ({ max_names: PNM.max_names, default_max_names: 500, min: 10, max: 2000, updated_at: PNM.updated_at, updated_by: null, version: PNM.version, can_edit: isAdmin() });
 const policyView = () => {
   const c = IM();
   return { policy: c.upload_policy ?? 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete'], updated_at: c.policy_updated_at ?? null,
@@ -1516,6 +1519,23 @@ export const settingsHandlers = [
         candidates: exact ? [{ target_id: '00000000-0000-4000-8000-000000000001', code: 'TRP-001', label: 'Tripoli Central', score: 100, reason: 'code' as const }] : [] };
     });
     return HttpResponse.json({ thresholds: { auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap }, results });
+  }),
+
+  // ------------------------------------------------------------------ 0.15.10212 (10212, DI-10): the cap on names pasted at once in the review queue
+  http.get(`${B}/settings/imports/paste-names-max`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pasteNamesMaxView(), tag(PNM.version)); }),
+  http.put(`${B}/settings/imports/paste-names-max`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, PNM.version); if (p) return p;
+    const b = await body<{ max_names?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['max_names', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.max_names !== 'number' || !Number.isInteger(b.max_names) || b.max_names < 10 || b.max_names > 2000) errs.push({ path: '/max_names', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    if (PNM.max_names === b.max_names) return problem(409, 'invalid_transition', `The paste-names limit is already ${String(b.max_names)} names.`);
+    Object.assign(PNM, { max_names: b.max_names as number, version: PNM.version + 1, updated_at: new Date().toISOString() }); save();
+    const j = pasteNamesMaxView();
+    return HttpResponse.json(j, tag(j.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.203 (P3): the notice of a new template version (Settings, Imports)
