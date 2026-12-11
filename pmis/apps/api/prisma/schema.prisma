@@ -3305,3 +3305,24 @@ model IntakeStaged {
   @@index([batch])
   @@map("intake_staged")
 }
+
+// 10300 (C1-9): one row per recorded version of a scheduled PMO pack. Written only by pmo_pack_version_record(); never updated (trigger).
+model PmoPackVersion {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pack_key   String
+  version_no Int
+  as_of      DateTime @db.Date
+  scope      String   @default("portfolio")
+  scope_ref  String?
+  kind       String   @default("weekly")
+  format     String   @default("xlsx")
+  owner_id   String?  @db.Uuid
+  snapshot   Json     @default("{}")
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([pack_key, version_no])
+  @@index([pack_key, created_at(sort: Desc)])
+  @@index([scope, kind, as_of(sort: Desc)])
+  @@map("pmo_pack_versions")
+}
