@@ -1,7 +1,9 @@
 import { Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEntityLocks, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind } from '@/api/entityLocks';
+import { useEntityLocks, useRecordLock, useRequestUnlock, useSetEntityColumnLock, useSetEntityLock, useSetRecordLock, type EntityColumnKind, type EntityLockKind, type RecordLock, type RecordLockKind } from '@/api/entityLocks';
+import { useMe } from '@/api/hooks';
+import { hasGrant, isAdmin } from '@/lib/perm';
 import { FormDialog, errText } from './FormDialog';
 
 /** Lock or unlock one target (an item, a movement, a plan or a row). Reason and step-up as the register locks; the database decides the right. */
@@ -63,4 +65,76 @@ export function EntityColumnLocks({ kind, options, testid }: { kind: EntityColum
       )}
     </section>
   );
+}
+
+/** Migration 10200: the badge of one open record lock (م-16). Visible to everyone: a lock must be seen. */
+export function RecordLockBadge({ lock, testid }: { lock: RecordLock; testid: string }) {
+  const { t } = useTranslation();
+  return (
+    <span className="chip ms-2 bg-lockBg text-lockInk" data-testid={testid}
+      title={t('record_locks.badge_title', { by: lock.locked_by ?? '', at: lock.locked_at.slice(0, 10), reason: lock.reason })}>
+      <Lock size={12} aria-hidden /> {t('entity_locks.locked_badge')}
+    </span>
+  );
+}
+
+/**
+ * Migration 10200: lock or unlock one record (site, company, task, snag, document) or one PMO object (project, baseline, gate, benefit,
+ * contract, risk). The button shows for a System Admin or anyone holding an administer grant; the database decides the exact scope-admin
+ * right and answers 403 otherwise. A locked record also offers the break-glass: ask a System Admin to unlock it. The badge shows for everyone.
+ */
+export function RecordLockButton({ kind, id, testid }: { kind: RecordLockKind; id: string; testid: string }) {
+  const { t } = useTranslation();
+  const me = useMe(true).data;
+  const lock = useRecordLock(kind, id);
+  const set = useSetRecordLock(kind);
+  const req = useRequestUnlock();
+  const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const locked = lock.data ?? null;
+  const mayManage = isAdmin(me) || hasGrant(me, 'administer');
+  if (!mayManage) return locked ? <RecordLockBadge lock={locked} testid={`${testid}-badge`} /> : null;
+  return (
+    <>
+      {locked && <RecordLockBadge lock={locked} testid={`${testid}-badge`} />}
+      <button className="btn" data-testid={testid} onClick={() => { setErr(null); setOpen(true); }}>{locked ? <Unlock size={14} /> : <Lock size={14} />}{' '}{t(locked ? 'entity_locks.unlock' : 'entity_locks.lock')}</button>
+      {locked && !isAdmin(me) && <button className="btn" data-testid={`${testid}-request`} onClick={() => { setErr(null); setAsk(true); }}>{t('record_locks.request_unlock')}</button>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid={`${testid}-dialog`} busy={set.isPending} error={err} title={t(locked ? 'entity_locks.unlock_title' : 'entity_locks.lock_title')}
+          onSubmit={(reason) => set.mutate({ id, locked: !locked, reason }, {
+            onSuccess: () => setOpen(false),
+            onError: (e) => { if (locked && e.status === 403) { setOpen(false); setAsk(true); } else setErr(errText(e, t)); },
+          })}>
+          <p className="text-sm text-mute">{t(locked ? 'entity_locks.unlock_note' : 'entity_locks.lock_note')}</p>
+        </FormDialog>
+      )}
+      {ask && locked && (
+        <FormDialog open onClose={() => setAsk(false)} testid={`${testid}-request-dialog`} busy={req.isPending} error={err} title={t('record_locks.request_title')}
+          onSubmit={(reason) => req.mutate({ kind, id, reason }, { onSuccess: () => setAsk(false), onError: (e) => setErr(errText(e, t)) })}>
+          <p className="text-sm text-mute">{t('record_locks.request_note')}</p>
+        </FormDialog>
+      )}
+    </>
+  );
+}
+
+/** Migration 10200: the lock banner of an edit that opens on a locked record (م-8). The save re-checks; on a 403 the edit keeps its draft. */
+export function RecordLockBanner({ kind, id, testid }: { kind: RecordLockKind; id: string; testid: string }) {
+  const { t } = useTranslation();
+  const lock = useRecordLock(kind, id);
+  const l = lock.data;
+  if (!l) return null;
+  return (
+    <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid={testid} role="alert">
+      {t('record_locks.banner', { by: l.locked_by ?? '', at: l.locked_at.slice(0, 10), reason: l.reason })}
+    </div>
+  );
+}
+
+/** P4-5 (migration 10200): the lock indicator on a PMO board — the portfolio board and the project board read it for their project and baseline rows. */
+export function PmoLockBadge({ kind, id, testid }: { kind: RecordLockKind; id: string; testid: string }) {
+  const lock = useRecordLock(kind, id);
+  if (!lock.data) return null;
+  return <RecordLockBadge lock={lock.data} testid={testid} />;
 }

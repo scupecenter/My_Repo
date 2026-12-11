@@ -1,5 +1,7 @@
 import { ShieldAlert, Undo2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { RecordLockBanner } from './EntityLocks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminEditSite, useRevertOverride, type SiteAdminEditBody } from '@/api/adminEdit';
@@ -20,6 +22,7 @@ const num = (v: string): number | null | undefined => (v.trim() === '' ? null : 
 export function SiteAdminEdit({ site }: { site: SiteDetail }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const qc = useQueryClient();
   const regions = useRegions();
   const edit = useAdminEditSite(site.id);
   const revert = useRevertOverride(site.id);
@@ -63,6 +66,8 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
     edit.mutate(b, {
       onSuccess: () => { setForm(null); toast(t('siteAdminEdit.applied')); },
       onError: (err) => {
+        /* Migration 10200 (م-8): a refused save refetches the lock state so the banner shows; the form keeps its values. */
+        if (err instanceof ApiError && err.code === 'register_locked') void qc.invalidateQueries({ queryKey: ['entity-locks'] });
         const list = err instanceof ApiError && Array.isArray(err.problem.errors) ? (err.problem.errors as { path: string; code: string }[]) : [];
         setErrors(list);
         if (list.length === 0) { const m = taskErrorMessage(t as never, err); if (m) toast(m, 'err'); }
@@ -84,7 +89,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
   const items = site.admin_edits?.items ?? [];
   return (
     <section className="mt-3 rounded-md border border-line p-3 text-sm" aria-label={t('siteAdminEdit.title')} data-testid="site-admin-edit">
-      <UnsavedGuard scope="inline" dirty={!!form && touched} needsReason label={t('siteAdminEdit.title')} onSave={(reason) => new Promise<boolean>((res) => { if (!b || !touched) { res(false); return; } edit.mutate({ ...b, reason }, { onSuccess: () => { setForm(null); res(true); }, onError: () => res(false) }); })} />
+      <UnsavedGuard scope="inline" dirty={!!form && touched} needsReason label={t('siteAdminEdit.title')} onSave={(reason) => new Promise<boolean>((res) => { if (!b || !touched) { res(false); return; } edit.mutate({ ...b, reason }, { onSuccess: () => { setForm(null); res(true); }, onError: (e) => { if (e instanceof ApiError && e.code === 'register_locked') void qc.invalidateQueries({ queryKey: ['entity-locks'] }); res(false); } }); })} />
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold">{t('siteAdminEdit.title')}</span>
         {site.admin_override_active && <span className="chip bg-waitBg text-waitInk" data-testid="site-admin-badge" title={t('siteAdminEdit.badge_title')}><ShieldAlert size={12} className="me-1" aria-hidden />{t('override.badge')}</span>}
@@ -92,6 +97,8 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
       </div>
       {form && (
         <div className="mt-3 flex flex-col gap-3" data-testid="site-admin-form">
+          {/* Migration 10200 (م-8): the record lock of the site, shown when an edit opens on a locked site. */}
+          <RecordLockBanner kind="site" id={site.id} testid="site-admin-lock-banner" />
           <p className="text-mute">{t('siteAdminEdit.note')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {txt('name', t('siteIdentity.name'))}
