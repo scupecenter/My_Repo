@@ -390,10 +390,12 @@ export class PmoExportsService {
     const tmp = join(tmpdir(), `sham-pmo-export-${id}.${scope.export_kind === 'bulk' ? 'zip' : 'bin'}`);
     let key: string | null = null;
     let settings: PmoExportSettingsDto | null = null;
+    let notifyOnDone = false;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
       const result = await this.inContext(auth, async () => {
         settings = await this.getSettings().catch(() => null);
+        notifyOnDone = settings?.notify_on_done ?? false;
         const rowCap = settings?.site_row_cap ?? 1500;
         if (scope.export_kind === 'bulk') {
           const b = await this.buildBulk(id, auth, scope, rowCap, settings);
@@ -413,14 +415,14 @@ export class PmoExportsService {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${result.count}::int, ${size}::bigint, ${key}::text, NULL)`));
       await this.inContext(auth, () => this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('pmo_export.done', 'pmo_export', ${id}::text, NULL,
         ${JSON.stringify({ ...result.audit, size_bytes: size })}::jsonb, NULL)`));
-      if (scope.export_kind === 'bulk' && settings?.notify_on_done) {
+      if (scope.export_kind === 'bulk' && notifyOnDone) {
         await this.inContext(auth, () => this.notifyOwner(auth, id, `PMO bulk export (${result.count} packages)`, true, result.count, null)).catch(() => undefined);
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
-      if (scope.export_kind === 'bulk' && settings?.notify_on_done) {
+      if (scope.export_kind === 'bulk' && notifyOnDone) {
         await this.inContext(auth, () => this.notifyOwner(auth, id, 'PMO bulk export', false, 0, msg)).catch(() => undefined);
       }
       await this.syslog.write('error', 'pmo export failed', { job_id: id, error: msg });
@@ -444,7 +446,7 @@ export class PmoExportsService {
   }
 
   /** One site package in the requested format: the PDF engine renders the HTML (pdf, png), a workbook holds the rows (xlsx), a Word document holds the HTML (docx). */
-  private async renderPackage(data: PmoSitePackageData, format: PmoExportFormat, settings: PmoSettingsJson | null): Promise<Buffer> {
+  private async renderPackage(data: PmoSitePackageData, format: PmoExportFormat, settings: PmoExportSettingsDto | null): Promise<Buffer> {
     const html = sitePackageHtml(data);
     if (format === 'pdf') return this.pdf.renderHtml(html, { orientation: settings?.pdf_orientation ?? 'portrait', title: `Site package — ${data.site_code}` });
     if (format === 'png') return this.pdf.renderPng(html, { title: `Site package — ${data.site_code}`, height: sitePackagePngHeight(data) });
@@ -453,7 +455,7 @@ export class PmoExportsService {
   }
 
   /** The bulk export: one package per site, zipped with a README that lists what each package holds and which sites were left out and why. */
-  private async buildBulk(id: string, auth: AuthContext, scope: PmoScope, rowCap: number, settings: PmoSettingsJson | null): Promise<{ count: number; audit: Record<string, unknown>; buffer: Buffer }> {
+  private async buildBulk(id: string, auth: AuthContext, scope: PmoScope, rowCap: number, settings: PmoExportSettingsDto | null): Promise<{ count: number; audit: Record<string, unknown>; buffer: Buffer }> {
     const files: Record<string, Uint8Array> = {};
     const counts: { site_code: string; rows: number; sections: { part: string; rows: number; total: number; capped: boolean }[] }[] = [];
     const skipped: { site_id: string; site_code: string | null; reason: string }[] = [...(scope.skipped ?? [])];
