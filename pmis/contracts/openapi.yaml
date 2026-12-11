@@ -160,6 +160,7 @@ info:
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
+    - C5-7 (2026-12-12): email as an inbox source (migration 10520, mirror `db/sql/10520_email_inbox.sql`). Additive. `POST /import-intake/email-in` (multipart, the shared gateway token of `mail.email_in`): a forwarded mail with a `.xlsx` attachment is checked against the intake allowlist, guarded and read with the free-layout reader, classified against the `imports.inbox` rules and staged in the review queue (never auto-accepted); a table that matched no rule but holds one column of names is kept as a paste preview. `GET`/`PUT /settings/imports/email-inbox` (setting `imports.email_inbox`, off by default, audited `email_inbox_settings_update`), `GET /import-intake/email/log`, `GET /import-intake/email/previews/{id}` and `POST .../sheet` / `.../stage`. Every mail is recorded in `email_inbox_log`; a rejected or quarantined attachment is quarantined with an automatic reply that explains the reason. No permission change.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
     - 0.15.407 (2026-11-27): the Daily Plan template, hardening layer 3b (migration 0564, mirror `db/sql/563_daily_plan_template.sql`). Additive. (1) `Template.template_kind` lists `daily_plan`: `TPL-DAILY-PLAN`, downloaded with `GET /templates/TPL-DAILY-PLAN/download` (blank, or with `date` and `region_id` filled with the plan as the caller sees it). (2) `POST /daily-plans/import` (`importDailyPlan`): the template only, applied at once and all or nothing through the doors of the screen (`dp_add_site`, `dp_save_row`, `dp_remove_site`), so rights, region, lock and audit apply per row; one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`); other files are 422 `template_rejected`. The editable parts are the manual values, Reason, Remark, sites added or removed by hand; Site name and Region are ignored. The Permits sub-streams and Procurement-HLC are covered by the existing templates (round-trip tests added).
     - 0.15.330 (2026-11-27): links and relations fixes, part 1 (D58; migration 0407, mirror `db/sql/406_links_fixes.sql`). Additive. `advance_id` of an expense or settlement is checked while the row is in entry (an approved advance of the same site; `unknown_advance`); invoices check `procurement_record_id` (`order_not_found`, `order_other_site`) and gain the optional field `supplier_party_id` (a company of the Contractors list; `unknown_company`; fills `supplier` when it is empty). New `GET /registers/financial_advances/advance-options`, `GET /registers/invoices/order-options` and `GET /registers/invoices/supplier-options` (read only, each needs its own module view). The related-records reader also lists the HLC record <-> Procurement record link. No grant, role or permission change.
@@ -14434,6 +14435,173 @@ paths:
     get:
       tags: [reports]
       operationId: getDataQualityReport
+
+  /settings/imports/email-inbox:
+    get:
+      tags: [settings]
+      operationId: getEmailInboxSettings
+      summary: The email inbox setting (C5-7)
+      description: Every signed-in user may read it (the Imports screen uses it). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: imports_email_inbox_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setEmailInboxSettings
+      summary: Set the email inbox setting (reason, step-up, If-Match, audited) (C5-7)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the ranges are 422. One audit row `email_inbox_settings_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_imports_email_inbox
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /import-intake/email-in:
+    post:
+      tags: [templates]
+      operationId: receiveEmailInbox
+      summary: Receive one forwarded mail with a spreadsheet attachment (mail gateway, token) (C5-7)
+      description: |
+        The public door the dedicated intake mailbox uses (migration 10520). No session: the gateway authenticates with the shared
+        token of the `mail.email_in` setting and the sender must be on the `imports.email_inbox` allowlist. The attachment (multipart
+        `file`, plain .xlsx only) is guarded and read with the free-layout reader, its tables are scored against the `imports.inbox`
+        rules, classified tables are staged in the review queue (never auto-accepted) and a table that matched no rule but holds one
+        column of names is kept as a paste preview. A repeat `message_id` answers the existing log row (`dedup: true`). A rejected or
+        quarantined attachment is quarantined with an automatic reply that explains the reason. Rate limited per address.
+      x-db-path: email_inbox_gate
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [token, from, to, file]
+              properties:
+                token: { type: string }
+                message_id: { type: string }
+                from: { type: string }
+                to: { type: string }
+                subject: { type: string }
+                sheet: { type: string, description: 'The sheet the paste preview shows first (a multi-sheet attachment).' }
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The log row and what happened to the mail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxReceiveResult'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /import-intake/email/log:
+    get:
+      tags: [templates]
+      operationId: getEmailInboxLog
+      summary: The email inbox log (sender, file, result) (C5-7)
+      description: '0.15.10520. `templates` edit for all regions (403 `action_forbidden` otherwise). One row per mail the gateway delivered; `counts` is the number of rows per result.'
+      x-db-path: email_inbox_log_json
+      parameters:
+      - {name: result, in: query, schema: {type: string, enum: [staged, preview, quarantined, rejected]}}
+      - {name: sender, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/email/previews/{id}:
+    get:
+      tags: [templates]
+      operationId: getEmailInboxPreview
+      summary: The paste preview of one mail (C5-7)
+      description: '`templates` edit for all regions. The names of one sheet that matched no rule, waiting for the editable preview (M5-8); nothing is staged from them by reading.'
+      x-db-path: email_inbox_preview_one
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/email/previews/{id}/sheet:
+    post:
+      tags: [templates]
+      operationId: setEmailInboxPreviewSheet
+      summary: Choose the sheet the paste preview shows (C5-7)
+      description: '`templates` edit for all regions. The names were extracted for every sheet at receive time, so choosing a sheet re-reads nothing; the choice is audited `email_inbox_sheet`.'
+      x-db-path: email_inbox_preview_sheet
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxPreviewSheetInput'}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInboxPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/email/previews/{id}/stage:
+    post:
+      tags: [templates]
+      operationId: stageEmailInboxPreview
+      summary: Stage the preview names of one mail in the review queue (C5-7)
+      description: '`templates` edit for all regions. Stages the selected sheet''s preview names of one kind through `intake_stage` (the queue decides; nothing is linked).'
+      x-db-path: intake_stage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInboxStageInput'}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeStageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
       summary: The read-only Data quality report (0.15.538)
       description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
       parameters:
@@ -38749,6 +38917,107 @@ components:
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }
+
+    EmailInboxSettings:
+      type: object
+      description: 'C5-7. Setting `imports.email_inbox` (migration 10520).'
+      required: [enabled, mailbox_address, allowed_senders, max_attachment_mb, reply_on_reject, quarantine_on_reject, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        mailbox_address: { type: string }
+        allowed_senders: { type: array, items: { type: string } }
+        max_attachment_mb: { type: integer, minimum: 1, maximum: 50 }
+        reply_on_reject: { type: boolean }
+        quarantine_on_reject: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    EmailInboxSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, mailbox_address, allowed_senders, max_attachment_mb, reply_on_reject, quarantine_on_reject]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            enabled: { type: boolean }
+            mailbox_address: { type: string }
+            allowed_senders: { type: array, items: { type: string } }
+            max_attachment_mb: { type: integer }
+            reply_on_reject: { type: boolean }
+            quarantine_on_reject: { type: boolean }
+    EmailInboxLogItem:
+      type: object
+      required: [id, sender, filename, sheets, result, staged_count, matched_rules, reply_queued, received_at, preview_count]
+      properties:
+        id: { type: string }
+        message_id: { type: [string, 'null'] }
+        sender: { type: string }
+        filename: { type: string }
+        sheets: { type: array, items: { type: string } }
+        selected_sheet: { type: [string, 'null'] }
+        result: { type: string, enum: [staged, preview, quarantined, rejected] }
+        staged_count: { type: integer }
+        matched_rules: { type: integer }
+        reason: { type: [string, 'null'] }
+        batch: { type: [string, 'null'] }
+        reply_queued: { type: boolean }
+        received_at: { type: string, format: date-time }
+        preview_count: { type: integer }
+    EmailInboxLog:
+      type: object
+      required: [counts, items]
+      properties:
+        counts: { type: object, additionalProperties: { type: integer } }
+        items: { type: array, items: { $ref: '#/components/schemas/EmailInboxLogItem' } }
+    EmailInboxPreviewNames:
+      type: object
+      required: [sheet, names]
+      properties:
+        sheet: { type: string }
+        names: { type: array, items: { type: string } }
+    EmailInboxPreview:
+      type: object
+      required: [id, sender, filename, sheets, result, staged_count, matched_rules, received_at, extracted_names]
+      properties:
+        id: { type: string }
+        message_id: { type: [string, 'null'] }
+        sender: { type: string }
+        filename: { type: string }
+        sheets: { type: array, items: { type: string } }
+        selected_sheet: { type: [string, 'null'] }
+        result: { type: string }
+        staged_count: { type: integer }
+        matched_rules: { type: integer }
+        reason: { type: [string, 'null'] }
+        batch: { type: [string, 'null'] }
+        received_at: { type: string, format: date-time }
+        extracted_names: { type: array, items: { $ref: '#/components/schemas/EmailInboxPreviewNames' } }
+    EmailInboxReceiveResult:
+      type: object
+      required: [log_id, result, staged, preview_names, sheets]
+      properties:
+        log_id: { type: string }
+        result: { type: string, enum: [staged, preview, quarantined, rejected] }
+        staged: { type: integer }
+        preview_names: { type: integer }
+        sheets: { type: array, items: { type: string } }
+        batch: { type: [string, 'null'] }
+        reason: { type: string }
+        dedup: { type: boolean }
+    EmailInboxPreviewSheetInput:
+      type: object
+      required: [sheet]
+      additionalProperties: false
+      properties:
+        sheet: { type: string }
+    EmailInboxStageInput:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
     MediaSettings:
       type: object
       description: '0.15.292. Setting `media.gallery` (migration 0396).'
