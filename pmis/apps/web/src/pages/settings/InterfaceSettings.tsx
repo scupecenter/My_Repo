@@ -236,6 +236,26 @@ export function InterfaceSettings() {
           ))}
         </div>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-pmo-wbs">
+        <div>
+          <h2 className="font-bold">{t('ui.pmo_wbs_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.pmo_wbs_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-pmo-wbs-enabled" checked={v.pmo_wbs?.enabled === true} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, enabled: e.target.checked })} />{t('ui.pmo_wbs_enabled')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-levelling" checked={v.pmo_wbs?.levelling_enabled !== false} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, levelling_enabled: e.target.checked })} />{t('ui.pmo_wbs_levelling')}</label>
+        <label className="block text-sm font-semibold">{t('ui.pmo_wbs_near')}
+          <input type="number" min={0} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-near" value={v.pmo_wbs?.near_days ?? 5} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, near_days: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/pmo_wbs/near_days" />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.pmo_wbs_max_moves')}
+          <input type="number" min={1} max={100} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-max-moves" value={v.pmo_wbs?.max_moves ?? 20} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, max_moves: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/pmo_wbs/max_moves" />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.pmo_wbs_horizon')}
+          <input type="number" min={1} max={26} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-horizon" value={v.pmo_wbs?.horizon_weeks ?? 12} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, horizon_weeks: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/pmo_wbs/horizon_weeks" />
+        </label>
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>

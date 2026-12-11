@@ -1,0 +1,355 @@
+import { FlaskConical, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSites } from '@/api/sites';
+import { useUiFeatures } from '@/api/uiFeatures';
+import {
+  useHidePmoWbsDependency, useHidePmoWbsNode, usePmoWbsCpm, usePmoWbsLevel, usePmoWbsSimulate, usePmoWbsTree,
+  useSavePmoWbsDependency, useSavePmoWbsNode,
+  type PmoWbsAdjustment, type PmoWbsLevel, type PmoWbsNode, type PmoWbsSimulateResult,
+} from '@/api/pmoWbs';
+import { errText } from './FormDialog';
+import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
+
+const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
+type Kind = PmoWbsAdjustment['kind'];
+
+/**
+ * PMO-06: the hierarchical WBS with what-if and resource-levelled scheduling. The tree of work packages of one site with its dependencies, the critical
+ * path against the approved baseline, a simulation that never writes the plan, and a level preview whose moves are suggestions only. Hidden while the
+ * switch (Settings > Screens > Interface) is off.
+ */
+export function PmoWbsPanel({ region }: { region: string }) {
+  const enabled = useUiFeatures().pmo_wbs?.enabled === true;
+  if (!enabled) return null;
+  return <PmoWbsBody region={region} />;
+}
+
+function PmoWbsBody({ region }: { region: string }) {
+  const { t } = useTranslation();
+  const [siteQ, setSiteQ] = useState('');
+  const [siteId, setSiteId] = useState('');
+  const [editing, setEditing] = useState<PmoWbsNode | null>(null);
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [parent, setParent] = useState('');
+  const [milestone, setMilestone] = useState('');
+  const [start, setStart] = useState('');
+  const [duration, setDuration] = useState('5');
+  const [effort, setEffort] = useState('0');
+  const [skill, setSkill] = useState('');
+  const [status, setStatus] = useState('planned');
+  const [formErr, setFormErr] = useState('');
+  const [depFrom, setDepFrom] = useState('');
+  const [depTo, setDepTo] = useState('');
+  const [depKind, setDepKind] = useState('FS');
+  const [depLag, setDepLag] = useState('0');
+  const [kind, setKind] = useState<Kind>('supply_delay');
+  const [amount, setAmount] = useState('5');
+  const [fromNode, setFromNode] = useState('');
+  const [list, setList] = useState<PmoWbsAdjustment[]>([]);
+  const [sim, setSim] = useState<PmoWbsSimulateResult | null>(null);
+  const [levelResult, setLevelResult] = useState<PmoWbsLevel | null>(null);
+  const [simErr, setSimErr] = useState('');
+
+  const sites = useSites({ q: siteQ, region_id: region, scenario: '', overall_status: '', stage_code: '' }, siteQ.trim().length >= 2);
+  const siteItems = (sites.data?.pages ?? []).flatMap((p) => p.items).slice(0, 20);
+  const tree = usePmoWbsTree(siteId);
+  const cpm = usePmoWbsCpm(siteId);
+  const saveNode = useSavePmoWbsNode(siteId);
+  const hideNode = useHidePmoWbsNode(siteId);
+  const saveDep = useSavePmoWbsDependency(siteId);
+  const hideDep = useHidePmoWbsDependency(siteId);
+  const simulate = usePmoWbsSimulate(siteId);
+  const level = usePmoWbsLevel(siteId);
+  const nodes = tree.data?.nodes ?? [];
+  const deps = tree.data?.dependencies ?? [];
+  const canWrite = tree.data?.can_write === true;
+  // Decision 11: the node edit form is an inline draft; leaving with an unsaved edit asks first (Save runs the same form save).
+  useUnsavedGuard({ scope: 'inline', dirty: () => editing !== null, label: t('pmo_wbs.title'), onSave: () => { saveNodeForm(); return 'stay'; } });
+  const pickSite = (id: string) => { setSiteId(id); setSim(null); setLevelResult(null); setEditing(null); setFormErr(''); };
+
+  const startEdit = (n: PmoWbsNode) => {
+    setEditing(n); setCode(n.code); setName(n.name); setParent(n.parent_id ?? ''); setMilestone(n.milestone_code ?? '');
+    setStart(n.planned_start ?? ''); setDuration(String(n.duration_days)); setEffort(String(n.effort_days)); setSkill(n.skill_code ?? ''); setStatus(n.status);
+  };
+  const resetNodeForm = () => { setEditing(null); setCode(''); setName(''); setParent(''); setMilestone(''); setStart(''); setDuration('5'); setEffort('0'); setSkill(''); setStatus('planned'); setFormErr(''); };
+  const saveNodeForm = () => {
+    const dur = Number(duration);
+    if (!code.trim() || !name.trim()) { setFormErr(t('pmo_wbs.err_name')); return; }
+    if (!Number.isInteger(dur) || dur < 1 || dur > 3650) { setFormErr(t('pmo_wbs.err_duration')); return; }
+    const eff = Number(effort);
+    if (!Number.isInteger(eff) || eff < 0 || eff > 36500) { setFormErr(t('pmo_wbs.err_effort')); return; }
+    setFormErr('');
+    saveNode.mutate({
+      ...(editing ? { id: editing.id } : {}),
+      body: {
+        parent_id: parent || null, code: code.trim(), name: name.trim(), milestone_code: milestone.trim() || null,
+        planned_start: start || null, duration_days: dur, effort_days: eff, skill_code: skill.trim() || null,
+        status: status as PmoWbsNode['status'], ...(editing ? { version: editing.version } : {}),
+      },
+    }, { onSuccess: resetNodeForm });
+  };
+  const saveDepForm = () => {
+    const lag = Number(depLag);
+    if (!depFrom || !depTo) { setFormErr(t('pmo_wbs.err_dep')); return; }
+    if (!Number.isInteger(lag) || lag < -365 || lag > 365) { setFormErr(t('pmo_wbs.err_lag')); return; }
+    setFormErr('');
+    saveDep.mutate({ from_node_id: depFrom, to_node_id: depTo, kind: depKind as 'FS' | 'SS' | 'FF' | 'SF', lag_days: lag });
+  };
+  const describe = (a: PmoWbsAdjustment) => {
+    if (a.kind === 'supply_delay') return t('pmo_wbs.adj_supply', { days: a.days ?? 0, from: a.from_node ?? t('pmo_wbs.from_start') });
+    if (a.kind === 'shift') {
+      const n = nodes.find((x) => x.id === a.node_id);
+      return t('pmo_wbs.adj_shift', { days: days(a.days), code: n?.code ?? '' });
+    }
+    return t('pmo_wbs.adj_crew', { pct: a.crews_pct ?? 0, skill: a.skill_code ?? t('pmo_wbs.all_skills') });
+  };
+  const add = () => {
+    const n = Number(amount);
+    if (!Number.isInteger(n)) { setSimErr(t('pmo_wbs.err_number')); return; }
+    let a: PmoWbsAdjustment;
+    if (kind === 'supply_delay') {
+      if (n < 1 || n > 365) { setSimErr(t('pmo_wbs.err_days')); return; }
+      a = { kind, days: n, ...(fromNode ? { from_node: fromNode } : {}) };
+    } else if (kind === 'shift') {
+      if (n === 0 || n < -365 || n > 365) { setSimErr(t('pmo_wbs.err_shift')); return; }
+      if (!siteId) { setSimErr(t('pmo_wbs.err_node')); return; }
+      const target = nodes.find((x) => x.code === fromNode);
+      if (!target) { setSimErr(t('pmo_wbs.err_node')); return; }
+      a = { kind, days: n, node_id: target.id };
+    } else {
+      if (n < 1 || n > 100) { setSimErr(t('pmo_wbs.err_pct')); return; }
+      a = { kind, crews_pct: n, ...(skill.trim() ? { skill_code: skill.trim() } : {}) };
+    }
+    if (list.length >= 20) { setSimErr(t('pmo_wbs.err_max')); return; }
+    setSimErr(''); setList([...list, a]); setSim(null);
+  };
+  const runSim = () => simulate.mutate({ adjustments: list }, { onSuccess: setSim });
+  const runLevel = () => level.mutate({}, { onSuccess: setLevelResult });
+  const tone = (n: number | null | undefined) => (n === null || n === undefined || n === 0 ? '' : n > 0 ? 'text-lateInk' : 'text-doneInk');
+
+  return (
+    <section className="card space-y-4 p-3 sm:p-4" data-testid="pmo-wbs" aria-label={t('pmo_wbs.title')}>
+      <header className="flex items-start gap-2">
+        <FlaskConical size={18} className="mt-1 shrink-0" aria-hidden />
+        <div>
+          <h2 className="font-semibold">{t('pmo_wbs.title')}</h2>
+          <p className="text-xs text-mute">{t('pmo_wbs.subtitle')}</p>
+        </div>
+      </header>
+
+      <label className="block text-sm">{t('pmo_wbs.site')}
+        <input className="input mt-1 w-full" data-testid="pmo-wbs-site-q" value={siteQ} placeholder={t('pmo_wbs.site_search')} onChange={(e) => { setSiteQ(e.target.value); setSiteId(''); }} />
+        {siteItems.length > 0 && siteId === '' && (
+          <select className="input mt-1 w-full" data-testid="pmo-wbs-site" size={Math.min(5, siteItems.length + 1)} value={siteId} onChange={(e) => { pickSite(e.target.value); const s = siteItems.find((x) => x.id === e.target.value); if (s) setSiteQ(s.site_code); }}>
+            <option value="">{t('pmo_wbs.pick')}</option>
+            {siteItems.map((s) => <option key={s.id} value={s.id}>{s.site_code}</option>)}
+          </select>
+        )}
+      </label>
+
+      {!siteId && <EmptyState title={t('pmo_wbs.no_site')} />}
+      {siteId && tree.isLoading && <LoadingSkeleton rows={3} testid="pmo-wbs-loading" />}
+      {siteId && tree.isError && <ErrorState onRetry={() => void tree.refetch()} />}
+      {siteId && tree.data && (
+        <div className="space-y-4">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="pmo-wbs-tree">
+              <thead><tr className="text-start text-mute"><th className="text-start">{t('pmo_wbs.code')}</th><th className="text-start">{t('pmo_wbs.name')}</th><th>{t('pmo_wbs.start')}</th><th>{t('pmo_wbs.finish')}</th><th>{t('pmo_wbs.duration')}</th><th>{t('pmo_wbs.effort')}</th><th>{t('pmo_wbs.skill')}</th><th>{t('pmo_wbs.status')}</th><th>{t('pmo_wbs.baseline_date')}</th>{canWrite && <th><span className="sr-only">{t('pmo_wbs.edit')}</span></th>}</tr></thead>
+              <tbody>{nodes.map((n) => (
+                <tr key={n.id} data-testid={`pmo-wbs-node-${n.code}`}>
+                  <td style={{ paddingInlineStart: `${(n.level - 1) * 16}px` }}>{n.code}</td>
+                  <td>{n.name}</td><td className="text-center">{n.planned_start ?? '-'}</td><td className="text-center">{n.planned_finish ?? '-'}</td>
+                  <td className="text-center">{n.duration_days}</td><td className="text-center">{n.effort_days}</td><td>{n.skill_code ?? '-'}</td>
+                  <td>{t(`pmo_wbs.status_${n.status}`)}</td><td className="text-center">{n.baseline_date ?? '-'}</td>
+                  {canWrite && <td className="flex gap-1">
+                    <button type="button" className="btn btn-ghost" data-testid={`pmo-wbs-edit-${n.code}`} onClick={() => startEdit(n)}>{t('pmo_wbs.edit')}</button>
+                    <button type="button" className="btn btn-ghost" aria-label={t('pmo_wbs.hide')} data-testid={`pmo-wbs-hide-${n.code}`} disabled={hideNode.isPending} onClick={() => hideNode.mutate(n.id)}><Trash2 size={14} /></button>
+                  </td>}
+                </tr>
+              ))}</tbody>
+            </table>
+            {nodes.length === 0 && <EmptyState title={t('pmo_wbs.empty')} />}
+          </div>
+
+          {canWrite && (
+            <fieldset className="space-y-2 rounded-lg border border-line p-2 sm:p-3">
+              <legend className="px-1 text-sm font-semibold">{editing ? t('pmo_wbs.edit_node') : t('pmo_wbs.add_node')}</legend>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="text-sm">{t('pmo_wbs.code')}<input className="input mt-1 w-full" data-testid="pmo-wbs-code" value={code} maxLength={40} onChange={(e) => setCode(e.target.value)} /></label>
+                <label className="text-sm">{t('pmo_wbs.name')}<input className="input mt-1 w-full" data-testid="pmo-wbs-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
+                <label className="text-sm">{t('pmo_wbs.parent')}
+                  <select className="input mt-1 w-full" data-testid="pmo-wbs-parent" value={parent} onChange={(e) => setParent(e.target.value)}>
+                    <option value="">{t('pmo_wbs.no_parent')}</option>
+                    {nodes.filter((n) => !editing || n.id !== editing.id).map((n) => <option key={n.id} value={n.id}>{n.code} · {n.name}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">{t('pmo_wbs.milestone')}<input className="input mt-1 w-full" data-testid="pmo-wbs-milestone" value={milestone} maxLength={60} onChange={(e) => setMilestone(e.target.value)} /></label>
+                <label className="text-sm">{t('pmo_wbs.start')}<input type="date" className="input mt-1 w-full" data-testid="pmo-wbs-start" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+                <label className="text-sm">{t('pmo_wbs.duration')}<input className="input mt-1 w-full" inputMode="numeric" data-testid="pmo-wbs-duration" value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
+                <label className="text-sm">{t('pmo_wbs.effort')}<input className="input mt-1 w-full" inputMode="numeric" data-testid="pmo-wbs-effort" value={effort} onChange={(e) => setEffort(e.target.value)} /></label>
+                <label className="text-sm">{t('pmo_wbs.skill')}<input className="input mt-1 w-full" data-testid="pmo-wbs-skill" value={skill} maxLength={30} onChange={(e) => setSkill(e.target.value)} /></label>
+                <label className="text-sm">{t('pmo_wbs.status')}
+                  <select className="input mt-1 w-full" data-testid="pmo-wbs-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                    {(['planned', 'active', 'done', 'on_hold'] as const).map((s) => <option key={s} value={s}>{t(`pmo_wbs.status_${s}`)}</option>)}
+                  </select>
+                </label>
+              </div>
+              {formErr && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-form-error">{formErr}</p>}
+              {(saveNode.isError || hideNode.isError) && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-error">{errText(saveNode.error ?? hideNode.error, t)}</p>}
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-primary" data-testid="pmo-wbs-save" disabled={saveNode.isPending} onClick={saveNodeForm}><Plus size={14} />{editing ? t('pmo_wbs.save') : t('pmo_wbs.add_node')}</button>
+                {editing && <button type="button" className="btn btn-ghost" data-testid="pmo-wbs-cancel" onClick={resetNodeForm}>{t('pmo_wbs.clear')}</button>}
+              </div>
+            </fieldset>
+          )}
+
+          {canWrite && nodes.length > 1 && (
+            <fieldset className="space-y-2 rounded-lg border border-line p-2 sm:p-3">
+              <legend className="px-1 text-sm font-semibold">{t('pmo_wbs.dependency')}</legend>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="text-sm">{t('pmo_wbs.from')}
+                  <select className="input mt-1 w-full" data-testid="pmo-wbs-dep-from" value={depFrom} onChange={(e) => setDepFrom(e.target.value)}>
+                    <option value="">{t('pmo_wbs.pick')}</option>
+                    {nodes.map((n) => <option key={n.id} value={n.id}>{n.code}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">{t('pmo_wbs.to')}
+                  <select className="input mt-1 w-full" data-testid="pmo-wbs-dep-to" value={depTo} onChange={(e) => setDepTo(e.target.value)}>
+                    <option value="">{t('pmo_wbs.pick')}</option>
+                    {nodes.map((n) => <option key={n.id} value={n.id}>{n.code}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">{t('pmo_wbs.kind')}
+                  <select className="input mt-1 w-full" data-testid="pmo-wbs-dep-kind" value={depKind} onChange={(e) => setDepKind(e.target.value)}>
+                    {(['FS', 'SS', 'FF', 'SF'] as const).map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                </label>
+                <label className="text-sm">{t('pmo_wbs.lag')}<input className="input mt-1 w-full" inputMode="numeric" data-testid="pmo-wbs-dep-lag" value={depLag} onChange={(e) => setDepLag(e.target.value)} /></label>
+              </div>
+              <button type="button" className="btn btn-ghost" data-testid="pmo-wbs-dep-add" disabled={saveDep.isPending} onClick={saveDepForm}><Plus size={14} />{t('pmo_wbs.add_dependency')}</button>
+              {saveDep.isError && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-dep-error">{errText(saveDep.error, t)}</p>}
+              {deps.length > 0 && (
+                <ul className="space-y-1">{deps.map((d) => {
+                  const from = nodes.find((n) => n.id === d.from_node_id)?.code ?? '';
+                  const to = nodes.find((n) => n.id === d.to_node_id)?.code ?? '';
+                  return (
+                    <li key={d.id} className="flex items-center gap-2 text-sm" data-testid={`pmo-wbs-dep-${d.id}`}>
+                      <span>{from} {d.kind} {to} ({days(d.lag_days)})</span>
+                      <button type="button" className="btn btn-ghost !p-1" aria-label={t('pmo_wbs.hide')} data-testid={`pmo-wbs-dep-hide-${d.id}`} disabled={hideDep.isPending} onClick={() => hideDep.mutate(d.id)}><Trash2 size={12} /></button>
+                    </li>
+                  );
+                })}</ul>
+              )}
+            </fieldset>
+          )}
+
+          {cpm.data && (
+            <div className="space-y-2" data-testid="pmo-wbs-cpm">
+              <h3 className="text-sm font-semibold">{t('pmo_wbs.cpm')}</h3>
+              <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.cpm_finish')}</dt><dd className="font-semibold" data-testid="pmo-wbs-finish">{cpm.data.finish ?? '-'}</dd></div>
+                <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.baseline_finish')}</dt><dd className="font-semibold" data-testid="pmo-wbs-baseline-finish">{cpm.data.baseline_finish ?? '-'}</dd></div>
+                <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.variance')}</dt><dd className={`font-semibold ${tone(cpm.data.variance_days)}`} data-testid="pmo-wbs-variance">{days(cpm.data.variance_days)}</dd></div>
+                <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.critical_path')}</dt><dd className="font-semibold" data-testid="pmo-wbs-critical">{cpm.data.critical_path.join(' → ') || '-'}</dd></div>
+              </dl>
+              <table className="w-full text-sm" data-testid="pmo-wbs-float">
+                <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.code')}</th><th>{t('pmo_wbs.start')}</th><th>{t('pmo_wbs.finish')}</th><th>{t('pmo_wbs.float')}</th><th>{t('pmo_wbs.state')}</th></tr></thead>
+                <tbody>{cpm.data.nodes.map((n) => (
+                  <tr key={n.id} data-testid={`pmo-wbs-cpm-${n.code}`}><td>{n.code}</td><td className="text-center">{n.es ?? '-'}</td><td className="text-center">{n.ef ?? '-'}</td><td className="text-center">{n.float_days ?? '-'}</td><td>{t(`pmo_wbs.state_${n.state}`)}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+
+          <fieldset className="space-y-2 rounded-lg border border-line p-2 sm:p-3">
+            <legend className="px-1 text-sm font-semibold">{t('pmo_wbs.simulate')}</legend>
+            <div role="radiogroup" aria-label={t('pmo_wbs.kind')} className="flex flex-wrap gap-2">
+              {(['supply_delay', 'shift', 'extra_crew'] as const).map((k) => (
+                <button key={k} type="button" role="radio" aria-checked={kind === k} data-testid={`pmo-wbs-kind-${k}`} className={`btn ${kind === k ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setKind(k); setAmount(k === 'extra_crew' ? '20' : '5'); setSimErr(''); }}>{t(`pmo_wbs.kind_${k}`)}</button>
+              ))}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-sm">{kind === 'extra_crew' ? t('pmo_wbs.pct') : t('pmo_wbs.days')}
+                <input className="input mt-1 w-full" inputMode="numeric" data-testid="pmo-wbs-amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </label>
+              {kind === 'supply_delay' && (
+                <label className="text-sm">{t('pmo_wbs.from_node')}
+                  <select className="input mt-1 w-full" data-testid="pmo-wbs-from-node" value={fromNode} onChange={(e) => setFromNode(e.target.value)}>
+                    <option value="">{t('pmo_wbs.from_start')}</option>
+                    {nodes.map((n) => <option key={n.id} value={n.code}>{n.code}</option>)}
+                  </select>
+                </label>
+              )}
+              {kind === 'shift' && (
+                <label className="text-sm">{t('pmo_wbs.node')}
+                  <select className="input mt-1 w-full" data-testid="pmo-wbs-shift-node" value={fromNode} onChange={(e) => setFromNode(e.target.value)}>
+                    <option value="">{t('pmo_wbs.pick')}</option>
+                    {nodes.map((n) => <option key={n.id} value={n.code}>{n.code}</option>)}
+                  </select>
+                </label>
+              )}
+              {kind === 'extra_crew' && (
+                <label className="text-sm">{t('pmo_wbs.skill')}<input className="input mt-1 w-full" data-testid="pmo-wbs-crew-skill" value={skill} maxLength={30} onChange={(e) => setSkill(e.target.value)} /></label>
+              )}
+            </div>
+            {simErr && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-sim-error">{simErr}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-ghost" data-testid="pmo-wbs-add" onClick={add}><Plus size={14} />{t('pmo_wbs.add_button')}</button>
+              <button type="button" className="btn btn-primary" data-testid="pmo-wbs-run" disabled={simulate.isPending || list.length === 0} onClick={runSim}><FlaskConical size={14} />{t('pmo_wbs.run')}</button>
+              {list.length > 0 && <button type="button" className="btn btn-ghost" data-testid="pmo-wbs-clear" onClick={() => { setList([]); setSim(null); }}>{t('pmo_wbs.clear')}</button>}
+            </div>
+            {list.length > 0 && (
+              <ul className="flex flex-wrap gap-2" data-testid="pmo-wbs-list">
+                {list.map((a, i) => <li key={`${i}-${a.kind}`} className="rounded-full border border-line px-3 py-1 text-sm" data-testid={`pmo-wbs-adj-${i}`}>{i + 1}. {describe(a)}</li>)}
+              </ul>
+            )}
+            {simulate.isError && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-sim-run-error">{errText(simulate.error, t)}</p>}
+            {sim && (
+              <div className="space-y-2" data-testid="pmo-wbs-sim">
+                <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                  <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.cpm_finish')}</dt><dd className="font-semibold" data-testid="pmo-wbs-sim-cur">{sim.totals?.cur_finish ?? '-'}</dd></div>
+                  <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.sim_finish')}</dt><dd className="font-semibold" data-testid="pmo-wbs-sim-finish">{sim.totals?.sim_finish ?? '-'}</dd></div>
+                  <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.delta')}</dt><dd className={`text-lg font-bold ${tone(sim.totals?.delta_days)}`} data-testid="pmo-wbs-sim-delta">{days(sim.totals?.delta_days)}</dd></div>
+                  <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.affected')}</dt><dd className="font-semibold" data-testid="pmo-wbs-sim-affected">{sim.totals?.affected ?? 0} / {sim.totals?.nodes ?? 0}</dd></div>
+                </dl>
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset className="space-y-2 rounded-lg border border-line p-2 sm:p-3">
+            <legend className="px-1 text-sm font-semibold">{t('pmo_wbs.level')}</legend>
+            <p className="text-xs text-mute">{t('pmo_wbs.suggestions_note')}</p>
+            <button type="button" className="btn btn-primary" data-testid="pmo-wbs-level-run" disabled={level.isPending} onClick={runLevel}>{t('pmo_wbs.level_run')}</button>
+            {level.isError && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-level-error">{errText(level.error, t)}</p>}
+            {levelResult && (
+              <div className="space-y-2" data-testid="pmo-wbs-level">
+                {levelResult.skills.map((s) => (
+                  <div key={s.skill}>
+                    <h4 className="text-sm font-semibold">{s.name_en} · {t('pmo_wbs.capacity')}: {s.capacity_days}</h4>
+                    <table className="w-full text-sm" data-testid={`pmo-wbs-skill-${s.skill}`}>
+                      <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.week')}</th><th>{t('pmo_wbs.demand')}</th><th>{t('pmo_wbs.state')}</th></tr></thead>
+                      <tbody>{(s.cells ?? []).map((c) => (
+                        <tr key={c.week}><td>{c.week}</td><td className="text-center">{c.demand_days}</td><td>{t(`pmo_wbs.cell_${c.status}`)}</td></tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                ))}
+                {levelResult.moves.length > 0 && (
+                  <table className="w-full text-sm" data-testid="pmo-wbs-moves">
+                    <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.code')}</th><th>{t('pmo_wbs.from_week')}</th><th>{t('pmo_wbs.to_week')}</th><th>{t('pmo_wbs.days')}</th></tr></thead>
+                    <tbody>{levelResult.moves.map((m) => (
+                      <tr key={m.node_id}><td>{m.code}</td><td className="text-center">{m.from_week}</td><td className="text-center">{m.to_week}</td><td className="text-center">{m.days}</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+              </div>
+            )}
+          </fieldset>
+        </div>
+      )}
+    </section>
+  );
+}

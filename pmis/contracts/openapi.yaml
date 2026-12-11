@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9648 (2026-12-11): PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling (migration 9648, mirror `db/sql/9648_pmo_wbs_scheduling.sql`; spec `docs/specs/pmo-06-wbs-scheduling.md`). Additive. The interface features setting gains the section `pmo_wbs` (`enabled`, default false; `levelling_enabled`, default true; `near_days`, default 5; `max_moves`, default 20; `horizon_weeks`, default 12); while it is off every `/pmo-wbs/*` route answers 404. `GET /pmo-wbs/{site_id}/wbs`, `POST`/`PUT`/`DELETE /pmo-wbs/{site_id}/wbs/nodes`, `POST`/`DELETE /pmo-wbs/{site_id}/wbs/dependencies` keep the tree of work packages per site (levels, durations in working days on the default work calendar, effort, skill, optional milestone link) and its FS/SS/FF/SF dependencies with lag; `GET /pmo-wbs/{site_id}/cpm` runs the critical-path pass against the approved baseline version in force (the writer of #3179/#2958). `POST /pmo-wbs/{site_id}/simulate` applies the same three adjustment kinds as the what-if engine (`supply_delay`, `shift`, `extra_crew`) at WBS granularity, or the adjustments of a saved what-if scenario, and re-runs the path; the run itself is stored as a journal row and the plan is never written. `POST /pmo-wbs/{site_id}/level` previews the weekly demand per skill against the capacity plan (0666) with suggested moves only; nothing is applied. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `pmo_wbs_node_create`, `pmo_wbs_node_update`, `pmo_wbs_node_hide`, `pmo_wbs_dependency_create`, `pmo_wbs_dependency_update`, `pmo_wbs_dependency_hide`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -703,6 +704,224 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /pmo-wbs/{site_id}/wbs:
+    get:
+      tags: [dashboard]
+      operationId: pmoWbsTree
+      summary: The WBS tree of one site, with its dependencies
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
+        baseline version in force. Needs `view` on the dashboard module (caller's regions).
+      x-db-path: pmo_wbs_nodes_json
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The tree.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsTree'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-wbs/{site_id}/wbs/nodes:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsNodeCreate
+      summary: Add a WBS node (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
+      x-db-path: pmo_wbs_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsNodeWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsNodeSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/wbs/nodes/{node_id}:
+    put:
+      tags: [dashboard]
+      operationId: pmoWbsNodeUpdate
+      summary: Update a WBS node (version required, audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
+        `conflict` on a stale one). Audit `pmo_wbs_node_update`.
+      x-db-path: pmo_wbs_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsNodeWrite'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsNodeSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [dashboard]
+      operationId: pmoWbsNodeHide
+      summary: Hide a WBS node (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
+        `invalid_transition`). Audit `pmo_wbs_node_hide`.
+      x-db-path: pmo_wbs_node_hide
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /pmo-wbs/{site_id}/wbs/dependencies:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsDependencySave
+      summary: Add or update a WBS dependency (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
+      x-db-path: pmo_wbs_dependency_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsDependencyWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsDependencySaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/wbs/dependencies/{dependency_id}:
+    delete:
+      tags: [dashboard]
+      operationId: pmoWbsDependencyHide
+      summary: Hide a WBS dependency (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
+        grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
+      x-db-path: pmo_wbs_dependency_hide
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: dependency_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-wbs/{site_id}/cpm:
+    get:
+      tags: [dashboard]
+      operationId: pmoWbsCpm
+      summary: The critical path of one site's WBS
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
+        baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
+      x-db-path: pmo_wbs_cpm
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: baseline_version, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsCpm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-wbs/{site_id}/simulate:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsSimulate
+      summary: Simulate the WBS schedule with adjustments (computes, never stores the plan)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
+        `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
+        path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
+        scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
+        user (429 `rate_limited`).
+      x-db-path: pmo_wbs_simulate
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsSimulateRequest'}
+      responses:
+        '200':
+          description: The simulation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsSimulateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /pmo-wbs/{site_id}/level:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsLevel
+      summary: The resource-levelled schedule preview with suggested moves (suggests only)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
+        the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
+        applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
+        user (429 `rate_limited`).
+      x-db-path: pmo_wbs_level_preview
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsLevelRequest'}
+      responses:
+        '200':
+          description: The preview and the suggested moves.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsLevel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -31285,6 +31504,15 @@ components:
         deadline: { type: string, enum: [baseline, none], description: 'Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).' }
         deadline_offset_days: { type: integer, minimum: -365, maximum: 365, description: 'Days added to the baseline finish (default 0).' }
         min_duration_days: { type: integer, minimum: 0, maximum: 30, description: 'No stage counts as shorter than this many days (default 0).' }
+    UiPmoWbs:
+      type: object
+      description: '0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404.'
+      properties:
+        enabled: { type: boolean }
+        levelling_enabled: { type: boolean, description: 'Suggest moves that level overloaded weeks (default true).' }
+        near_days: { type: integer, minimum: 0, maximum: 30, description: 'A node with this many days of float or less is near critical (default 5).' }
+        max_moves: { type: integer, minimum: 1, maximum: 100, description: 'At most this many suggested moves per level run (default 20).' }
+        horizon_weeks: { type: integer, minimum: 1, maximum: 26, description: 'The weeks the level preview covers (default 12).' }
     UiFieldFirst:
       type: object
       description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
@@ -32984,6 +33212,278 @@ components:
               actual: { type: [string, 'null'], format: date }
               days: { type: integer }
               open: { type: boolean }
+    PmoWbsNode:
+      type: object
+      description: '0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar.'
+      required: [id, parent_id, level, code, name, milestone_code, baseline_date, planned_start, planned_finish, duration_days, effort_days, skill_code, status, actual_start, actual_finish, version]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: [string, 'null'], format: uuid }
+        level: { type: integer, minimum: 1, maximum: 7 }
+        code: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        name_ar: { type: [string, 'null'] }
+        milestone_code: { type: [string, 'null'] }
+        baseline_date: { type: [string, 'null'], format: date, description: The baseline date of the linked milestone in the approved baseline version in force. }
+        planned_start: { type: [string, 'null'], format: date }
+        planned_finish: { type: [string, 'null'], format: date }
+        duration_days: { type: integer, minimum: 1, maximum: 3650, description: Working days. }
+        effort_days: { type: integer, minimum: 0, maximum: 36500, description: Person-days. }
+        skill_code: { type: [string, 'null'], description: A skill code of the capacity plan. }
+        status: { type: string, enum: [planned, active, done, on_hold] }
+        actual_start: { type: [string, 'null'], format: date }
+        actual_finish: { type: [string, 'null'], format: date }
+        version: { type: integer, minimum: 1 }
+    PmoWbsNodeWrite:
+      type: object
+      description: '0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one).'
+      required: [code, name, duration_days]
+      properties:
+        parent_id: { type: [string, 'null'], format: uuid }
+        code: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        name_ar: { type: [string, 'null'], maxLength: 120 }
+        milestone_code: { type: [string, 'null'], maxLength: 60 }
+        planned_start: { type: [string, 'null'], format: date }
+        duration_days: { type: integer, minimum: 1, maximum: 3650 }
+        effort_days: { type: integer, minimum: 0, maximum: 36500 }
+        skill_code: { type: [string, 'null'] }
+        status: { type: string, enum: [planned, active, done, on_hold] }
+        actual_start: { type: [string, 'null'], format: date }
+        actual_finish: { type: [string, 'null'], format: date }
+        version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    PmoWbsNodeSaved:
+      type: object
+      required: [id, version, level]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        level: { type: integer, minimum: 1, maximum: 7 }
+    PmoWbsDependency:
+      type: object
+      description: '0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days.'
+      required: [id, from_node_id, to_node_id, kind, lag_days, version]
+      properties:
+        id: { type: string, format: uuid }
+        from_node_id: { type: string, format: uuid }
+        to_node_id: { type: string, format: uuid }
+        kind: { type: string, enum: [FS, SS, FF, SF] }
+        lag_days: { type: integer, minimum: -365, maximum: 365 }
+        version: { type: integer, minimum: 1 }
+    PmoWbsDependencyWrite:
+      type: object
+      description: '0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag.'
+      required: [from_node_id, to_node_id]
+      properties:
+        from_node_id: { type: string, format: uuid }
+        to_node_id: { type: string, format: uuid }
+        kind: { type: string, enum: [FS, SS, FF, SF] }
+        lag_days: { type: integer, minimum: -365, maximum: 365 }
+      additionalProperties: false
+    PmoWbsDependencySaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    PmoWbsTree:
+      type: object
+      description: '0.15.9648 (PMO-06): the WBS of one site.'
+      required: [site_id, site_code, region_id, baseline_version, nodes, dependencies, can_write]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        region_id: { type: integer }
+        baseline_version:
+          oneOf:
+            - $ref: '#/components/schemas/PmoWbsBaselineVersion'
+            - type: 'null'
+        nodes: { type: array, items: { $ref: '#/components/schemas/PmoWbsNode' } }
+        dependencies: { type: array, items: { $ref: '#/components/schemas/PmoWbsDependency' } }
+        can_write: { type: boolean, description: False while the caller lacks the grant that saves nodes. }
+    PmoWbsBaselineVersion:
+      type: object
+      description: '0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958).'
+      required: [id, version, label, status]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        label: { type: [string, 'null'] }
+        status: { type: string }
+    PmoWbsCpmNode:
+      type: object
+      description: '0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float.'
+      required: [id, code, level, status, done, es, ef, ls, lf, float_days, state, baseline_date, duration_days, effort_days, skill_code]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        level: { type: integer }
+        status: { type: string, enum: [planned, active, done, on_hold] }
+        done: { type: boolean }
+        es: { type: [string, 'null'], format: date }
+        ef: { type: [string, 'null'], format: date }
+        ls: { type: [string, 'null'], format: date }
+        lf: { type: [string, 'null'], format: date }
+        float_days: { type: [integer, 'null'], description: Working days of float. }
+        state: { type: string, enum: [critical, near, ok, done] }
+        baseline_date: { type: [string, 'null'], format: date }
+        duration_days: { type: integer }
+        effort_days: { type: integer }
+        skill_code: { type: [string, 'null'] }
+    PmoWbsCpm:
+      type: object
+      description: '0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar.'
+      required: [as_of, finish, baseline_finish, variance_days, baseline_version, nodes, critical_path]
+      properties:
+        as_of: { type: string, format: date }
+        finish: { type: [string, 'null'], format: date }
+        baseline_finish: { type: [string, 'null'], format: date }
+        variance_days: { type: [integer, 'null'], description: 'Calendar days the finish sits after the baseline finish (negative: ahead).' }
+        baseline_version:
+          oneOf:
+            - $ref: '#/components/schemas/PmoWbsBaselineVersion'
+            - type: 'null'
+        nodes: { type: array, items: { $ref: '#/components/schemas/PmoWbsCpmNode' } }
+        critical_path: { type: array, items: { type: string }, description: 'The codes of the open nodes with no float, in early-start order.' }
+    PmoWbsAdjustment:
+      type: object
+      description: '0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days.'
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [supply_delay, shift, extra_crew] }
+        days: { type: integer, minimum: -365, maximum: 365 }
+        crews_pct: { type: integer, minimum: 1, maximum: 100 }
+        node_id: { type: string, format: uuid }
+        from_node: { type: string }
+        skill_code: { type: string }
+        note: { type: string, maxLength: 200 }
+      additionalProperties: false
+    PmoWbsSimulateRequest:
+      type: object
+      description: '0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead.'
+      properties:
+        baseline_version_id: { type: [string, 'null'], format: uuid }
+        scenario_id: { type: [string, 'null'], format: uuid }
+        adjustments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/PmoWbsAdjustment' } }
+      additionalProperties: false
+    PmoWbsSimulateResult:
+      type: object
+      description: '0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written.'
+      required: [as_of, source, adjustments, totals, nodes, critical_path, critical_path_cur]
+      properties:
+        as_of: { type: string, format: date }
+        source:
+          type: object
+          required: [kind, baseline_version_id, baseline_version, label, scenario_id]
+          properties:
+            kind: { type: string, enum: [baseline] }
+            baseline_version_id: { type: [string, 'null'], format: uuid }
+            baseline_version: { type: [integer, 'null'] }
+            label: { type: [string, 'null'] }
+            scenario_id: { type: [string, 'null'], format: uuid }
+        adjustments: { type: integer, minimum: 0 }
+        totals:
+          type: object
+          properties:
+            nodes: { type: integer }
+            affected: { type: integer }
+            later: { type: integer }
+            earlier: { type: integer }
+            unchanged: { type: integer }
+            cur_finish: { type: [string, 'null'], format: date }
+            sim_finish: { type: [string, 'null'], format: date }
+            delta_days: { type: [integer, 'null'], description: Calendar days. }
+            vs_base_days: { type: [integer, 'null'] }
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string }
+              cur_start: { type: [string, 'null'], format: date }
+              cur_finish: { type: [string, 'null'], format: date }
+              sim_start: { type: [string, 'null'], format: date }
+              sim_finish: { type: [string, 'null'], format: date }
+              delta_days: { type: [integer, 'null'], description: Calendar days the finish moves. }
+              critical: { type: boolean }
+        critical_path: { type: array, items: { type: string } }
+        critical_path_cur: { type: array, items: { type: string } }
+    PmoWbsLevelRequest:
+      type: object
+      description: '0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks.'
+      properties:
+        baseline_version_id: { type: [string, 'null'], format: uuid }
+        horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+      additionalProperties: false
+    PmoWbsLevel:
+      type: object
+      description: '0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied.'
+      required: [site_id, site_code, region_id, as_of, horizon_weeks, weeks, skills, nodes, unestimated, levelling_enabled, max_moves, baseline_version, finish, moves, levelled]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        region_id: { type: integer }
+        as_of: { type: string, format: date }
+        horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+        weeks: { type: array, items: { type: string, format: date }, description: The Mondays of the horizon. }
+        skills:
+          type: array
+          items:
+            type: object
+            properties:
+              skill: { type: string }
+              name_en: { type: string }
+              capacity_days: { type: number, description: Days per week from the capacity plan. }
+              cells:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    week: { type: string, format: date }
+                    demand_days: { type: number }
+                    status: { type: string, enum: [none, ok, tight, over] }
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string }
+              skill: { type: [string, 'null'] }
+              week: { type: integer, description: The index of the week the node starts in. }
+              days: { type: number, description: Person-days in that week. }
+              planned_finish: { type: [string, 'null'], format: date }
+        unestimated:
+          type: array
+          items:
+            type: object
+            properties:
+              week: { type: string, format: date }
+              count: { type: integer, description: Nodes with no skill or no effort in that week. }
+        levelling_enabled: { type: boolean }
+        max_moves: { type: integer, description: At most this many suggested moves (the pmo_wbs setting). }
+        baseline_version:
+          oneOf:
+            - $ref: '#/components/schemas/PmoWbsBaselineVersion'
+            - type: 'null'
+        finish: { type: [string, 'null'], format: date }
+        moves:
+          type: array
+          items:
+            type: object
+            required: [node_id, site_id, site_code, code, skill, from_week, to_week, days]
+            properties:
+              node_id: { type: string, format: uuid }
+              site_id: { type: string, format: uuid }
+              site_code: { type: string }
+              code: { type: string }
+              skill: { type: string }
+              from_week: { type: integer }
+              to_week: { type: integer }
+              days: { type: number }
+        levelled: { type: boolean, description: 'False while the levelling setting is off (the preview is still shown, with no moves).' }
     CommentThreadSettings:
       type: object
       description: '0.15.833. The setting `comments.threads` (migration 0833).'
@@ -36475,7 +36975,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch, pmo_wbs]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -36505,6 +37005,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -36537,6 +37038,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

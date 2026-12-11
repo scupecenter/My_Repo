@@ -4,6 +4,188 @@
  */
 
 export interface paths {
+    "/pmo-wbs/{site_id}/wbs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The WBS tree of one site, with its dependencies
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+         *     The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
+         *     baseline version in force. Needs `view` on the dashboard module (caller's regions).
+         */
+        get: operations["pmoWbsTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a WBS node (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+         *     otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
+         */
+        post: operations["pmoWbsNodeCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a WBS node (version required, audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+         *     (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
+         *     `conflict` on a stale one). Audit `pmo_wbs_node_update`.
+         */
+        put: operations["pmoWbsNodeUpdate"];
+        post?: never;
+        /**
+         * Hide a WBS node (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+         *     (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
+         *     `invalid_transition`). Audit `pmo_wbs_node_hide`.
+         */
+        delete: operations["pmoWbsNodeHide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or update a WBS dependency (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+         *     otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
+         */
+        post: operations["pmoWbsDependencySave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/dependencies/{dependency_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a WBS dependency (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
+         *     grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
+         */
+        delete: operations["pmoWbsDependencyHide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/cpm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The critical path of one site's WBS
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+         *     The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
+         *     baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
+         */
+        get: operations["pmoWbsCpm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate the WBS schedule with adjustments (computes, never stores the plan)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
+         *     `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
+         *     path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
+         *     scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
+         *     user (429 `rate_limited`).
+         */
+        post: operations["pmoWbsSimulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The resource-levelled schedule preview with suggested moves (suggests only)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
+         *     the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
+         *     applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
+         *     user (429 `rate_limited`).
+         */
+        post: operations["pmoWbsLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -20956,6 +21138,276 @@ export interface components {
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
         };
+        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
+        UiPmoWbs: {
+            enabled?: boolean;
+            /** @description Suggest moves that level overloaded weeks (default true). */
+            levelling_enabled?: boolean;
+            /** @description A node with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /** @description At most this many suggested moves per level run (default 20). */
+            max_moves?: number;
+            /** @description The weeks the level preview covers (default 12). */
+            horizon_weeks?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
+        PmoWbsNode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            level: number;
+            code: string;
+            name: string;
+            name_ar: string | null;
+            milestone_code: string | null;
+            /** @description The baseline date of the linked milestone in the approved baseline version in force. */
+            baseline_date: string | null;
+            planned_start: string | null;
+            planned_finish: string | null;
+            /** @description Working days. */
+            duration_days: number;
+            /** @description Person-days. */
+            effort_days: number;
+            /** @description A skill code of the capacity plan. */
+            skill_code: string | null;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            actual_start: string | null;
+            actual_finish: string | null;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one). */
+        PmoWbsNodeWrite: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            code: string;
+            name: string;
+            name_ar?: string | null;
+            milestone_code?: string | null;
+            planned_start?: string | null;
+            duration_days: number;
+            effort_days?: number;
+            skill_code?: string | null;
+            /** @enum {string} */
+            status?: "planned" | "active" | "done" | "on_hold";
+            actual_start?: string | null;
+            actual_finish?: string | null;
+            version?: number;
+        };
+        PmoWbsNodeSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            level: number;
+        };
+        /** @description 0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days. */
+        PmoWbsDependency: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind: "FS" | "SS" | "FF" | "SF";
+            lag_days: number;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag. */
+        PmoWbsDependencyWrite: {
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind?: "FS" | "SS" | "FF" | "SF";
+            lag_days?: number;
+        };
+        PmoWbsDependencySaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the WBS of one site. */
+        PmoWbsTree: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsNode"][];
+            dependencies: components["schemas"]["PmoWbsDependency"][];
+            /** @description False while the caller lacks the grant that saves nodes. */
+            can_write: boolean;
+        };
+        /** @description 0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958). */
+        PmoWbsBaselineVersion: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            label: string | null;
+            status: string;
+        };
+        /** @description 0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float. */
+        PmoWbsCpmNode: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            level: number;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            done: boolean;
+            es: string | null;
+            ef: string | null;
+            ls: string | null;
+            lf: string | null;
+            /** @description Working days of float. */
+            float_days: number | null;
+            /** @enum {string} */
+            state: "critical" | "near" | "ok" | "done";
+            baseline_date: string | null;
+            duration_days: number;
+            effort_days: number;
+            skill_code: string | null;
+        };
+        /** @description 0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar. */
+        PmoWbsCpm: {
+            as_of: string;
+            finish: string | null;
+            baseline_finish: string | null;
+            /** @description Calendar days the finish sits after the baseline finish (negative: ahead). */
+            variance_days: number | null;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsCpmNode"][];
+            /** @description The codes of the open nodes with no float, in early-start order. */
+            critical_path: string[];
+        };
+        /** @description 0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days. */
+        PmoWbsAdjustment: {
+            /** @enum {string} */
+            kind: "supply_delay" | "shift" | "extra_crew";
+            days?: number;
+            crews_pct?: number;
+            /** Format: uuid */
+            node_id?: string;
+            from_node?: string;
+            skill_code?: string;
+            note?: string;
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead. */
+        PmoWbsSimulateRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            /** Format: uuid */
+            scenario_id?: string | null;
+            adjustments?: components["schemas"]["PmoWbsAdjustment"][];
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written. */
+        PmoWbsSimulateResult: {
+            as_of: string;
+            source: {
+                /** @enum {string} */
+                kind: "baseline";
+                /** Format: uuid */
+                baseline_version_id: string | null;
+                baseline_version: number | null;
+                label: string | null;
+                /** Format: uuid */
+                scenario_id: string | null;
+            };
+            adjustments: number;
+            totals?: {
+                nodes?: number;
+                affected?: number;
+                later?: number;
+                earlier?: number;
+                unchanged?: number;
+                cur_finish?: string | null;
+                sim_finish?: string | null;
+                /** @description Calendar days. */
+                delta_days?: number | null;
+                vs_base_days?: number | null;
+            };
+            nodes?: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                cur_start?: string | null;
+                cur_finish?: string | null;
+                sim_start?: string | null;
+                sim_finish?: string | null;
+                /** @description Calendar days the finish moves. */
+                delta_days?: number | null;
+                critical?: boolean;
+            }[];
+            critical_path: string[];
+            critical_path_cur: string[];
+        };
+        /** @description 0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks. */
+        PmoWbsLevelRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            horizon_weeks?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied. */
+        PmoWbsLevel: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            as_of: string;
+            horizon_weeks: number;
+            /** @description The Mondays of the horizon. */
+            weeks: string[];
+            skills: {
+                skill?: string;
+                name_en?: string;
+                /** @description Days per week from the capacity plan. */
+                capacity_days?: number;
+                cells?: {
+                    week?: string;
+                    demand_days?: number;
+                    /** @enum {string} */
+                    status?: "none" | "ok" | "tight" | "over";
+                }[];
+            }[];
+            nodes: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                skill?: string | null;
+                /** @description The index of the week the node starts in. */
+                week?: number;
+                /** @description Person-days in that week. */
+                days?: number;
+                planned_finish?: string | null;
+            }[];
+            unestimated: {
+                week?: string;
+                /** @description Nodes with no skill or no effort in that week. */
+                count?: number;
+            }[];
+            levelling_enabled: boolean;
+            /** @description At most this many suggested moves (the pmo_wbs setting). */
+            max_moves: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            finish: string | null;
+            moves: {
+                /** Format: uuid */
+                node_id: string;
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                code: string;
+                skill: string;
+                from_week: number;
+                to_week: number;
+                days: number;
+            }[];
+            /** @description False while the levelling setting is off (the preview is still shown, with no moves). */
+            levelled: boolean;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -26295,6 +26747,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            pmo_wbs: components["schemas"]["UiPmoWbs"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -26325,6 +26778,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            pmo_wbs?: components["schemas"]["UiPmoWbs"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -35472,6 +35926,273 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    pmoWbsTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tree. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsTree"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsNodeCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsNodeWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsNodeWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeHide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    pmoWbsDependencySave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsDependencyWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsDependencySaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsDependencyHide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                dependency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsCpm: {
+        parameters: {
+            query?: {
+                baseline_version?: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsCpm"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsSimulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsSimulateRequest"];
+            };
+        };
+        responses: {
+            /** @description The simulation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsSimulateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pmoWbsLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsLevelRequest"];
+            };
+        };
+        responses: {
+            /** @description The preview and the suggested moves. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsLevel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;

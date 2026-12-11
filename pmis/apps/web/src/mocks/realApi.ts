@@ -1229,6 +1229,16 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
+  // PMO-06 (migration 9648): the WBS tree, dependencies, critical path, simulation and level preview.
+  ['get', '/pmo-wbs/:site/wbs'],
+  ['post', '/pmo-wbs/:site/wbs/nodes'],
+  ['put', '/pmo-wbs/:site/wbs/nodes/:id'],
+  ['delete', '/pmo-wbs/:site/wbs/nodes/:id'],
+  ['post', '/pmo-wbs/:site/wbs/dependencies'],
+  ['delete', '/pmo-wbs/:site/wbs/dependencies/:id'],
+  ['get', '/pmo-wbs/:site/cpm'],
+  ['post', '/pmo-wbs/:site/simulate'],
+  ['post', '/pmo-wbs/:site/level'],
   ['put', '/settings/bi-feed'],
 ] as const;
 
