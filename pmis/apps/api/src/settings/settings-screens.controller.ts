@@ -77,6 +77,21 @@ export class SettingsScreensController {
     return r;
   }
 
+  /** K-4 (10600): the one-click grant switch, off by default; System Admin only, a reason, a step-up and If-Match. */
+  @Get('one-click-grant')
+  async oneClickGrant(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.oneClickGrant();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('one-click-grant')
+  async setOneClickGrant(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setOneClickGrant(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('notification-policy/catalogue')
   catalogue() {
     return this.screens.catalogue();

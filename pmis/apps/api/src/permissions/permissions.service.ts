@@ -144,6 +144,19 @@ export class PermissionsService {
   }
 
   /**
+   * K-4 (N-045 one-click grant, migration 10600): one click grants View on the request's module to the chosen profile
+   * and marks the request granted. The switch access_request.one_click_grant must be on (off by default); the database
+   * merges View into the profile's current grants through idm_profile_set_grants, so nothing else is lost.
+   */
+  async grantRequest(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    await this.access.requireAdmin('permission_profiles', 'edit');
+    await this.stepUp.require(auth);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(z.object({ profile_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.door<unknown>(Prisma.sql`SELECT access_request_grant(${id}::uuid, ${b.profile_id}::uuid, ${b.reason}::text)`);
+  }
+
+  /**
    * N-045: modules that no active profile gives View to, so nobody but a System Admin can open them. Read-only. The suggestion is an
    * active profile that already carries another right on the module; granting View stays a manual step in the profile editor
    * (step-up, reason, audit), never done here.

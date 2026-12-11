@@ -9,8 +9,8 @@ import { FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TOP_LEVEL_KEYS } from '../permissions/catalogue';
-import { customModuleKeys } from '../permissions/custom-modules';
+import { MODULES, TOP_LEVEL_KEYS, rightsFromGrants } from '../permissions/catalogue';
+import { customModuleDefs, customModuleKeys } from '../permissions/custom-modules';
 
 const reason = z.string().trim().min(3).max(1000);
 /** Role capabilities (migration 0055, Q165): who reads the whole Audit Log, and who reads it as a Team Lead (their modules and regions). */
@@ -78,6 +78,24 @@ export interface RoleDto extends RoleRefDto {
   version: number;
 }
 
+export interface RoleResponsibilityDto {
+  module_key: string;
+  module_name_en: string;
+  actions: string[];
+  screens: { key: string; name_en: string }[];
+  /** The role that owns this responsibility: the role itself, read from main's roles. */
+  owner_role: { id: string; code: string; name_en: string };
+}
+
+export interface RoleResponsibilitiesDto {
+  role: RoleRefDto;
+  default_profile: { id: string; code: string; name_en: string } | null;
+  responsibilities: RoleResponsibilityDto[];
+  rights: string[];
+  capabilities: string[];
+  dashboard_tabs: string[];
+}
+
 const ROLE_INCLUDE = { default_regions: true, default_modules: true } satisfies Prisma.RoleInclude;
 type RoleRow = Prisma.RoleGetPayload<{ include: typeof ROLE_INCLUDE }>;
 
@@ -108,6 +126,45 @@ export class RolesService {
     const r = await this.find(id);
     if (!r) throw problems.notFound();
     return r;
+  }
+
+  /**
+   * K-4 (DAY1-18): GET /roles/{id}/responsibilities — every responsibility of the role, each linked to its record
+   * and screen. The role's default profile carries the grants; each grant is enriched with the catalogue module
+   * (name and screens, custom modules included), so a responsibility is shown where it is used. A role without a
+   * default profile carries no responsibilities. N-052 is not here: it is carried by open #759.
+   */
+  async responsibilities(auth: AuthContext, id: string): Promise<RoleResponsibilitiesDto> {
+    await this.access.requireAnyModuleView(auth, ['admin.roles', 'admin.users']);
+    const role = await this.find(id);
+    if (!role) throw problems.notFound();
+    const owner = { id: role.id, code: role.code, name_en: role.name_en };
+    const empty: RoleResponsibilitiesDto = { role: ref(role), default_profile: null, responsibilities: [], rights: [], capabilities: role.capabilities, dashboard_tabs: role.dashboard_tabs };
+    if (!role.default_profile_id) return empty;
+    const profile = await this.db.tx.permissionProfile.findUnique({ where: { id: role.default_profile_id }, select: { id: true, code: true, name_en: true } });
+    if (!profile) return empty;
+    const grants = await this.db.tx.permissionGrant.findMany({ where: { profile_id: profile.id }, select: { module_key: true, action: true } });
+    const custom = await customModuleDefs(this.db, true);
+    const byModule = new Map<string, Set<string>>();
+    for (const g of grants) {
+      const set = byModule.get(g.module_key) ?? new Set<string>();
+      set.add(g.action as string);
+      byModule.set(g.module_key, set);
+    }
+    const responsibilities = [...byModule.entries()]
+      .map(([key, actions]) => {
+        const mod = MODULES.find((m) => m.key === key) ?? custom.find((m) => m.key === key);
+        return { module_key: key, module_name_en: mod?.name_en ?? key, actions: [...actions].sort(), screens: mod?.screens ?? [], owner_role: owner };
+      })
+      .sort((a, b) => a.module_key.localeCompare(b.module_key));
+    return {
+      role: ref(role),
+      default_profile: { id: profile.id, code: profile.code, name_en: profile.name_en },
+      responsibilities,
+      rights: rightsFromGrants(grants.map((g) => ({ module_key: g.module_key, action: g.action as string }))),
+      capabilities: role.capabilities,
+      dashboard_tabs: role.dashboard_tabs,
+    };
   }
 
   async create(auth: AuthContext, raw: unknown): Promise<RoleDto> {
