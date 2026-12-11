@@ -2,16 +2,23 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
+import { LockEvents } from '@/components/EntityLocks';
 import { EntityRelated } from '@/components/EntityRelated';
 import { CompanyOnboarding } from '@/components/CompanyOnboarding';
 
 /** The contacts, the documents and the onboarding checklist of a company (Companies K3), shared by the company page tab and the stand-alone page. */
 export function CompanyRecordsBody({ id }: { id: string }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4" data-testid="company-records-body">
       <CompanyContactsDocuments party={id} canEdit />
       <CompanyOnboarding party={id} canEdit />
       <EntityRelated kind="company" id={id} />
+      {/* Migration 10202 (م-2): the lock and unlock events of the company. */}
+      <section aria-label={t('record_locks.events_title')}>
+        <h2 className="mb-1 text-base font-semibold">{t('record_locks.events_title')}</h2>
+        <LockEvents kind="company" id={id} testid="company-lock-events" />
+      </section>
     </div>
   );
 }

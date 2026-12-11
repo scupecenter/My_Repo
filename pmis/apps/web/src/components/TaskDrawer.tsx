@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { EntityRelated } from './EntityRelated';
+import { LockEvents } from './EntityLocks';
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -55,6 +56,9 @@ function History({ task }: { task: TaskDetail }) {
         {h.isSuccess && !h.data.items.length && <li className="text-mute">{t('drawer.no_history')}</li>}
       </ol>
       <ChangeDiff entityType="task" entityId={task.id} />
+      {/* Migration 10202 (م-2): the lock and unlock events of the task. */}
+      <h3 className="mt-3 mb-1 font-semibold">{t('record_locks.events_title')}</h3>
+      <LockEvents kind="task" id={task.id} testid="drawer-lock-events" />
     </section>
   );
 }

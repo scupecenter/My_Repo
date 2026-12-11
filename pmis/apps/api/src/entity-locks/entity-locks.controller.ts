@@ -14,6 +14,12 @@ export class EntityLocksController {
     return this.locks.list(oneParam(q, "kind"));
   }
 
+  /** Migration 10202: the lock and unlock events of one record, newest first. */
+  @Get("events")
+  lockEvents(@Query() q: Q) {
+    return this.locks.lockEvents(oneParam(q, "kind") ?? "", oneParam(q, "id") ?? "");
+  }
+
   @Post("columns/:kind/:field")
   @HttpCode(200)
   lockColumn(@Auth() auth: AuthContext, @Param("kind") kind: string, @Param("field") field: string, @Body() body: unknown) {

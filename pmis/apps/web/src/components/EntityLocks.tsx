@@ -1,7 +1,7 @@
 import { Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEntityLocks, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind } from '@/api/entityLocks';
+import { useEntityLocks, useLockEvents, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind, type LockEventKind } from '@/api/entityLocks';
 import { FormDialog, errText } from './FormDialog';
 
 /** Lock or unlock one target (an item, a movement, a plan or a row). Reason and step-up as the register locks; the database decides the right. */
@@ -62,5 +62,32 @@ export function EntityColumnLocks({ kind, options, testid }: { kind: EntityColum
         </FormDialog>
       )}
     </section>
+  );
+}
+
+/** Migration 10202: the lock and unlock events of one record (م-2), newest first. The audit log is the store; this only reads it. */
+export function LockEvents({ kind, id, testid, hideEmpty }: { kind: LockEventKind; id: string; testid: string; hideEmpty?: boolean }) {
+  const { t } = useTranslation();
+  const events = useLockEvents(kind, id);
+  const rows = events.data ?? [];
+  if (events.isPending) return <p className="text-sm text-mute">{t('common.loading')}</p>;
+  if (!rows.length) return hideEmpty ? null : <p className="text-sm text-mute" data-testid={`${testid}-none`}>{t('record_locks.no_events')}</p>;
+  return (
+    <ul className="space-y-1 text-sm" data-testid={testid}>
+      {rows.map((e) => {
+        const status = typeof e.after?.status === 'string' ? e.after.status : null;
+        const key = e.action === 'entity_lock_unlock_request'
+          ? (status === 'pending' ? 'request' : status === 'approved' ? 'request_approved' : status === 'denied' ? 'request_denied' : 'request')
+          : e.action === 'entity_lock' ? 'locked' : 'unlocked';
+        return (
+          <li key={e.id} data-testid={`${testid}-${e.id}`} className="flex flex-wrap items-center gap-2">
+            <span className="chip bg-lockBg text-lockInk">{t(`record_locks.event_${key}`)}</span>
+            <span>{e.actor_name ?? ''}</span>
+            <span className="text-mute">{e.at.slice(0, 10)}</span>
+            <span className="text-mute">{e.reason ?? ''}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
