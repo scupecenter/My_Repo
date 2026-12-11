@@ -872,6 +872,95 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+/** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
+export type ExtIntegrationSetting = { kind: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string | null };
+export type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
+export const useExternalIntegrations = () => useQuery({ queryKey: ['external-integrations'], retry: false, queryFn: () => api.get<{ items: ExtIntegrationSetting[] }>('/settings/integrations/external') });
+export const useSaveExternalIntegration = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationSetting, ApiError, { kind: string; enabled: boolean; config: Record<string, unknown>; secret?: string; clear_secret?: boolean; reason: string }>({
+    mutationFn: ({ kind, ...body }) => api.put(`/settings/integrations/external/${kind}`, { body }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+
+/** Team chat (migration 9619): message log + post a notification now. */
+export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
+export const useTeamsNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/notify', { body }),
+    onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+
+/** Channel chat (migration 9620): message log + post a notification now. */
+export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+export const useSlackNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+
+/** Calendar sync (migration 9621): links, push, pull, busy times. */
+export type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
+export type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
+export const useCalendarLinks = () => useQuery({ queryKey: ['calendar-links'], queryFn: () => api.get<{ items: CalendarLink[]; events: CalendarEventRow[] }>('/settings/integrations/external/calendar/links') });
+export const useSaveCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<CalendarLink, ApiError, { entity_type: string; local_id: string; external_event_id?: string; title?: string; start?: string; end?: string; direction?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/calendar/links', { body }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePushCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ event_id: string; status: string; note: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/settings/integrations/external/calendar/links/${id}/push`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePullCalendar = () => {
+  const qc = useQueryClient();
+  return useMutation<{ received: number; applied: number; duplicates: number; conflicts: number; unlinked: number }, ApiError, { time_min?: string; time_max?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/calendar/pull', { body }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuery({
+  queryKey: ['calendar-freebusy', timeMin, timeMax],
+  queryFn: () => api.get<{ busy: unknown[] }>('/settings/integrations/external/calendar/freebusy', { query: { time_min: timeMin, time_max: timeMax } }),
+  enabled: timeMin !== '' && timeMax !== '',
+});
+
+/** Project schedule sync (migration 9622): links, import, export, runs. */
+export type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };
+export type ScheduleRun = { id: string; provider: string; project_key: string; direction: string; file_ref: string | null; status: string; counts: Record<string, number>; note: string | null; received_at: string; processed_at: string | null };
+export const useScheduleLinks = () => useQuery({ queryKey: ['schedule-links'], queryFn: () => api.get<{ items: ScheduleLink[]; runs: ScheduleRun[] }>('/settings/integrations/external/schedule/links') });
+export const useSaveScheduleLink = () => {
+  const qc = useQueryClient();
+  return useMutation<ScheduleLink, ApiError, { entity_type: string; local_id: string; external_id: string; wbs?: string; direction?: string; predecessors?: string[]; planned_start?: string; planned_finish?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/links', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useImportSchedule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ run_id: string; status: string; counts: Record<string, number> }, ApiError, { tasks: unknown[]; file_ref?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/import', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useExportSchedule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ run_id: string; status: string; payload?: unknown }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/export', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

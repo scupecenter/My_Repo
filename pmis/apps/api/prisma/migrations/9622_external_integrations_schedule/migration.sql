@@ -1,0 +1,499 @@
+-- 9622_external_integrations_schedule: project schedule sync (MS Project / Primavera P6) as an external integration kind (off by default).
+-- Mirror: db/sql/9622_external_integrations_schedule.sql (kept identical to prisma/migrations/9622_external_integrations_schedule/migration.sql).
+--
+-- WHAT THIS CHANGES. Schedule sync joins the external integrations (migration 4296) as kind 'schedule'.
+--   * Settings: 'schedule' joins the kind list (display order 9). A System Admin enables it in
+--     Settings > Security > Integrations with its config (schedule_provider ms_project/p6, project_key,
+--     base_url for the provider API endpoint, file_format mpp/xml/xer, direction, sync_interval_minutes)
+--     and its secret: the provider API token, stored encrypted and never returned (required to enable per
+--     the existing ext_setting_save rule; used only for API calls — file import/export works with the
+--     returned payload when no base_url is configured).
+--   * Links: schedule_links rows link a system row to one provider schedule task. entity_type is task or
+--     site and local_id IS the system row id (uuid); the door verifies the row exists (task ->
+--     task_instances, site -> sites) and refuses an unknown id, so every relation resolves.
+--     schedule_runs rows are the import/export run log.
+--   * Relations: schedule_links UNIQUE (provider, project_key, entity_type, local_id) and UNIQUE
+--     (provider, project_key, external_id); wbs is the external WBS code; predecessors (jsonb) holds the
+--     external ids the task depends on; the template-level dependencies live in task_predecessors and are
+--     read at export. external_id is the provider task id.
+--   * Triggers: inbound, POST /settings/integrations/external/schedule/import (admin, reason, audited;
+--     body = provider schedule JSON: tasks with external_id, wbs, name, planned_start, planned_finish,
+--     predecessors, optional entity_type/local_id; optional file_ref names the source file) applies each
+--     task through schedule_import_apply: links are upserted and the linked tasks' planned dates are
+--     written (planned_start/planned_date only, never actuals, only for two_way/inbound links, audited
+--     with before/after); outbound, POST /settings/integrations/external/schedule/export (admin, reason,
+--     audited) builds the payload from links + tasks + predecessors and POSTs it to the configured
+--     provider base_url when one is set, else returns the payload for file download.
+--   * Input: import takes the provider schedule JSON + stored config; export takes the links plus the
+--     source tasks (task_instances planned/actual dates and state, task_definitions code/name,
+--     task_predecessors, sites.site_code). Output: import writes schedule_links + task planned dates +
+--     a schedule_runs summary (imported/updated/skipped/conflicts/errors); export writes the provider
+--     endpoint or returns the file payload, and a schedule_runs row either way.
+-- Additive and safe to repeat, in any order with the other external-integration-kind migrations (9619-9622):
+-- the settings-kind CHECK is rebuilt additively from the kinds already present in the live constraint plus
+-- 'schedule', and ext_settings_json() / ext_setting_save() are patched from pg_get_functiondef() (9611 style),
+-- so no kind added by another migration is ever dropped.
+
+-- The settings-kind CHECK, rebuilt additively: every kind already allowed stays allowed, 'schedule' is added.
+DO $$
+DECLARE
+  old_def text;
+  kinds text[] := ARRAY['scim', 'esign', 'erp', 'jira', 'release'];
+  c record;
+  m text[];
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO old_def FROM pg_constraint
+   WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%scim%' LIMIT 1;
+  IF old_def IS NOT NULL THEN
+    FOR m IN SELECT regexp_matches(old_def, '''([a-z_]+)''', 'g') LOOP
+      IF NOT (m[1] = ANY(kinds)) THEN kinds := kinds || m[1]; END IF;
+    END LOOP;
+    FOR c IN SELECT conname FROM pg_constraint
+     WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%scim%' LOOP
+      EXECUTE format('ALTER TABLE public.ext_integration_settings DROP CONSTRAINT %I', c.conname);
+    END LOOP;
+  END IF;
+  IF NOT ('schedule' = ANY(kinds)) THEN kinds := kinds || 'schedule'; END IF;
+  EXECUTE format('ALTER TABLE public.ext_integration_settings ADD CONSTRAINT ext_integration_settings_kind_check CHECK (kind IN (%s))',
+    (SELECT string_agg(quote_literal(k), ', ') FROM unnest(kinds) AS k));
+END $$;
+
+-- ext_settings_json(): add ('schedule', 9) to the kind list (patched from the live definition, 9611 style).
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.ext_settings_json()'::regprocedure);
+  IF position('''schedule''' IN d) = 0 THEN
+    IF position('(''release'', 5)' IN d) = 0 THEN
+      RAISE EXCEPTION 'ext_settings_json: the release entry to patch was not found';
+    END IF;
+    EXECUTE replace(d, '(''release'', 5)', '(''release'', 5), (''schedule'', 9)');
+  END IF;
+END $$;
+
+-- ext_setting_save(): accept 'schedule' (patched from the live definition, 9611 style).
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.ext_setting_save(text,boolean,jsonb,text,boolean,text)'::regprocedure);
+  IF position('''schedule''' IN d) = 0 THEN
+    IF position('(''scim'', ''esign'', ''erp'', ''jira'', ''release'')' IN d) = 0 THEN
+      RAISE EXCEPTION 'ext_setting_save: the kind list to patch was not found';
+    END IF;
+    EXECUTE replace(d, '(''scim'', ''esign'', ''erp'', ''jira'', ''release'')',
+      '(''scim'', ''esign'', ''erp'', ''jira'', ''release'', ''schedule'')');
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.schedule_links (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider         text NOT NULL CHECK (provider IN ('ms_project', 'p6')),
+  project_key      text NOT NULL CHECK (project_key ~ '^[A-Z][A-Z0-9_]{1,19}$'),
+  entity_type      text NOT NULL CHECK (entity_type IN ('task', 'site')),
+  local_id         text NOT NULL CHECK (char_length(btrim(local_id)) BETWEEN 1 AND 200),
+  external_id      text NOT NULL CHECK (char_length(btrim(external_id)) BETWEEN 1 AND 512),
+  wbs              text,
+  external_key     text,
+  direction        text NOT NULL DEFAULT 'two_way' CHECK (direction IN ('two_way', 'inbound', 'outbound')),
+  status           text NOT NULL DEFAULT 'linked' CHECK (status IN ('linked', 'synced', 'conflict', 'error', 'paused')),
+  local_version    text,
+  external_version text,
+  predecessors     jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(predecessors) = 'array'),
+  planned_start    date,
+  planned_finish   date,
+  payload          jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+  last_error       text,
+  last_synced_at   timestamptz,
+  created_by       uuid REFERENCES public.users (id),
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider, project_key, entity_type, local_id),
+  UNIQUE (provider, project_key, external_id)
+);
+CREATE TABLE IF NOT EXISTS public.schedule_runs (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider     text NOT NULL CHECK (provider IN ('ms_project', 'p6')),
+  project_key  text NOT NULL CHECK (project_key ~ '^[A-Z][A-Z0-9_]{1,19}$'),
+  direction    text NOT NULL CHECK (direction IN ('import', 'export')),
+  file_ref     text,
+  status       text NOT NULL DEFAULT 'queued'
+               CHECK (status IN ('queued', 'processed', 'sent', 'failed', 'conflict')),
+  counts       jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(counts) = 'object'),
+  note         text,
+  payload      jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+  received_at  timestamptz NOT NULL DEFAULT now(),
+  processed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS schedule_runs_project_idx ON public.schedule_runs (provider, project_key, received_at DESC);
+CREATE INDEX IF NOT EXISTS schedule_links_project_idx ON public.schedule_links (provider, project_key, updated_at DESC);
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['schedule_links', 'schedule_runs'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
+    EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
+      'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+  END LOOP;
+END $$;
+
+-- Row-level security (9178 pattern): the tables are closed to pmis_app by grants AND by RLS.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['schedule_links', 'schedule_runs'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+  END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.schedule_link_json(p public.schedule_links) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('id', p.id, 'provider', p.provider, 'project_key', p.project_key,
+    'entity_type', p.entity_type, 'local_id', p.local_id, 'external_id', p.external_id,
+    'wbs', p.wbs, 'external_key', p.external_key, 'direction', p.direction, 'status', p.status,
+    'local_version', p.local_version, 'external_version', p.external_version,
+    'predecessors', p.predecessors, 'planned_start', p.planned_start, 'planned_finish', p.planned_finish,
+    'payload', p.payload, 'last_error', p.last_error, 'last_synced_at', p.last_synced_at,
+    'created_at', p.created_at, 'updated_at', p.updated_at)
+$$;
+
+CREATE OR REPLACE FUNCTION public.schedule_run_json(p public.schedule_runs) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('id', p.id, 'provider', p.provider, 'project_key', p.project_key,
+    'direction', p.direction, 'file_ref', p.file_ref, 'status', p.status, 'counts', p.counts,
+    'note', p.note, 'received_at', p.received_at, 'processed_at', p.processed_at)
+$$;
+
+-- The local row a link names must exist, so every relation resolves; an unknown id is refused.
+CREATE OR REPLACE FUNCTION public.schedule_local_exists(p_entity text, p_local text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE p_entity
+    WHEN 'task' THEN EXISTS (SELECT 1 FROM public.task_instances WHERE id::text = p_local)
+    WHEN 'site' THEN EXISTS (SELECT 1 FROM public.sites WHERE id::text = p_local)
+    ELSE false END
+$$;
+
+CREATE OR REPLACE FUNCTION public.schedule_link_save(p_json jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  row public.schedule_links%ROWTYPE;
+  v_provider text := lower(btrim(COALESCE(p_json->>'provider', '')));
+  v_project text := btrim(COALESCE(p_json->>'project_key', ''));
+  v_entity text := lower(btrim(COALESCE(p_json->>'entity_type', '')));
+  v_local text := btrim(COALESCE(p_json->>'local_id', ''));
+  v_ext text := btrim(COALESCE(p_json->>'external_id', ''));
+BEGIN
+  PERFORM public.ext_require_enabled('schedule');
+  PERFORM public.ext_require_write();
+  PERFORM public.calc_require_reason(p_reason);
+  IF v_provider NOT IN ('ms_project', 'p6') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A schedule provider (ms_project or p6) is required.'));
+  END IF;
+  IF v_project !~ '^[A-Z][A-Z0-9_]{1,19}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A project key is required.'));
+  END IF;
+  IF v_entity NOT IN ('task', 'site') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'entity_type is task or site.'));
+  END IF;
+  IF v_local = '' OR NOT public.schedule_local_exists(v_entity, v_local) THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such local record.'));
+  END IF;
+  IF v_ext = '' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'An external task id is required.'));
+  END IF;
+  INSERT INTO public.schedule_links (provider, project_key, entity_type, local_id, external_id, wbs,
+    external_key, direction, local_version, external_version, predecessors,
+    planned_start, planned_finish, payload, created_by)
+  VALUES (v_provider, v_project, v_entity, v_local, v_ext,
+          NULLIF(btrim(COALESCE(p_json->>'wbs', '')), ''),
+          NULLIF(btrim(COALESCE(p_json->>'external_key', '')), ''),
+          COALESCE(NULLIF(p_json->>'direction', ''), 'two_way'),
+          NULLIF(p_json->>'local_version', ''), NULLIF(p_json->>'external_version', ''),
+          COALESCE(p_json->'predecessors', '[]'::jsonb),
+          NULLIF(p_json->>'planned_start', '')::date, NULLIF(p_json->>'planned_finish', '')::date,
+          COALESCE(p_json->'payload', '{}'::jsonb), public.app_actor())
+  ON CONFLICT (provider, project_key, entity_type, local_id) DO UPDATE SET
+    external_id = EXCLUDED.external_id, wbs = EXCLUDED.wbs, external_key = EXCLUDED.external_key,
+    direction = EXCLUDED.direction, local_version = EXCLUDED.local_version,
+    predecessors = EXCLUDED.predecessors,
+    planned_start = COALESCE(EXCLUDED.planned_start, public.schedule_links.planned_start),
+    planned_finish = COALESCE(EXCLUDED.planned_finish, public.schedule_links.planned_finish),
+    payload = EXCLUDED.payload, status = 'linked', last_error = NULL, updated_at = now()
+  RETURNING * INTO row;
+  PERFORM public.ext_audit('schedule_link_save', 'schedule_link', row.id::text, NULL,
+    jsonb_build_object('provider', row.provider, 'project_key', row.project_key,
+                       'entity_type', row.entity_type, 'local_id', row.local_id,
+                       'external_id', row.external_id), btrim(p_reason));
+  RETURN public.schedule_link_json(row);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.schedule_links_json(p_provider text, p_project text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.ext_require_read();
+  RETURN jsonb_build_object('items', COALESCE((
+    SELECT jsonb_agg(public.schedule_link_json(l) ORDER BY l.updated_at DESC)
+    FROM public.schedule_links l
+    WHERE (p_provider IS NULL OR l.provider = p_provider)
+      AND (p_project IS NULL OR l.project_key = p_project)), '[]'::jsonb),
+    'runs', COALESCE((
+    SELECT jsonb_agg(public.schedule_run_json(r) ORDER BY r.received_at DESC)
+    FROM (SELECT * FROM public.schedule_runs
+      WHERE (p_provider IS NULL OR provider = p_provider)
+        AND (p_project IS NULL OR project_key = p_project)
+      ORDER BY received_at DESC LIMIT 20) r), '[]'::jsonb));
+END $$;
+
+-- Export run record (System Admin): the API then posts the payload to the provider (or returns it for file
+-- download) and marks the result. The payload itself is built by schedule_export_json().
+CREATE OR REPLACE FUNCTION public.schedule_run_start(p_provider text, p_project text, p_direction text,
+  p_file_ref text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE run public.schedule_runs%ROWTYPE;
+BEGIN
+  PERFORM public.ext_require_enabled('schedule');
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_provider NOT IN ('ms_project', 'p6') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A schedule provider (ms_project or p6) is required.'));
+  END IF;
+  IF p_project !~ '^[A-Z][A-Z0-9_]{1,19}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A project key is required.'));
+  END IF;
+  IF p_direction NOT IN ('import', 'export') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'direction is import or export.'));
+  END IF;
+  INSERT INTO public.schedule_runs (provider, project_key, direction, file_ref, status)
+  VALUES (p_provider, p_project, p_direction, NULLIF(btrim(COALESCE(p_file_ref, '')), ''), 'queued')
+  RETURNING * INTO run;
+  PERFORM public.ext_audit('schedule_run_start', 'schedule_run', run.id::text, NULL,
+    jsonb_build_object('provider', run.provider, 'project_key', run.project_key,
+                       'direction', run.direction), btrim(p_reason));
+  RETURN public.schedule_run_json(run);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.schedule_run_mark(p_id uuid, p_status text, p_note text, p_counts jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE run public.schedule_runs%ROWTYPE;
+BEGIN
+  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
+  IF p_status NOT IN ('processed', 'sent', 'failed', 'conflict') THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  UPDATE public.schedule_runs SET status = p_status, note = p_note,
+    counts = COALESCE(p_counts, counts), processed_at = now()
+   WHERE id = p_id RETURNING * INTO run;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  PERFORM public.ext_audit('schedule_run_mark', 'schedule_run', run.id::text, NULL,
+    jsonb_build_object('status', run.status, 'note', p_note), 'Schedule run result.');
+  RETURN public.schedule_run_json(run);
+END $$;
+
+-- The export payload: every linked task with its planned/actual dates, state and predecessors.
+CREATE OR REPLACE FUNCTION public.schedule_export_json(p_provider text, p_project text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.ext_require_enabled('schedule');
+  PERFORM public.ext_require_read();
+  RETURN jsonb_build_object('provider', p_provider, 'project_key', p_project,
+    'exported_at', now(),
+    'tasks', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'local_id', l.local_id, 'entity_type', l.entity_type, 'external_id', l.external_id,
+        'wbs', l.wbs, 'name', COALESCE(td.name_en, s.name, l.local_id),
+        'site_code', s.site_code, 'task_code', td.code,
+        'planned_start', COALESCE(l.planned_start, t.planned_start),
+        'planned_finish', COALESCE(l.planned_finish, t.planned_date),
+        'actual_start', t.actual_start, 'actual_date', t.actual_date,
+        'state', t.state::text, 'predecessors', l.predecessors)
+        ORDER BY l.wbs NULLS LAST, l.external_id)
+      FROM public.schedule_links l
+      LEFT JOIN public.task_instances t ON t.id::text = l.local_id AND l.entity_type = 'task'
+      LEFT JOIN public.task_definitions td ON td.id = t.task_def_id
+      LEFT JOIN public.sites s ON s.id = t.site_id OR (l.entity_type = 'site' AND s.id::text = l.local_id)
+      WHERE l.provider = p_provider AND l.project_key = p_project), '[]'::jsonb));
+END $$;
+
+-- Import apply (System Admin): upserts the links and writes the linked tasks' PLANNED dates only (never
+-- actuals, only for two_way/inbound links). One bad task is counted as an error, never aborts the run.
+CREATE OR REPLACE FUNCTION public.schedule_import_apply(p_json jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_provider text := lower(btrim(COALESCE(p_json->>'provider', '')));
+  v_project text := btrim(COALESCE(p_json->>'project_key', ''));
+  v_file text := NULLIF(btrim(COALESCE(p_json->>'file_ref', '')), '');
+  run public.schedule_runs%ROWTYPE;
+  task jsonb;
+  v_entity text; v_local text; v_ext text; v_wbs text;
+  v_ps date; v_pf date;
+  link public.schedule_links%ROWTYPE;
+  trow public.task_instances%ROWTYPE;
+  n_imported int := 0; n_updated int := 0; n_skipped int := 0; n_conflict int := 0; n_errors int := 0;
+  results jsonb := '[]'::jsonb;
+  v_status text := 'processed';
+BEGIN
+  PERFORM public.ext_require_enabled('schedule');
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF v_provider NOT IN ('ms_project', 'p6') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A schedule provider (ms_project or p6) is required.'));
+  END IF;
+  IF v_project !~ '^[A-Z][A-Z0-9_]{1,19}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A project key is required.'));
+  END IF;
+  IF jsonb_typeof(COALESCE(p_json->'tasks', '[]'::jsonb)) <> 'array' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'tasks must be an array.'));
+  END IF;
+  INSERT INTO public.schedule_runs (provider, project_key, direction, file_ref, status)
+  VALUES (v_provider, v_project, 'import', v_file, 'queued') RETURNING * INTO run;
+  FOR task IN SELECT * FROM jsonb_array_elements(COALESCE(p_json->'tasks', '[]'::jsonb)) LOOP
+    BEGIN
+      v_entity := COALESCE(NULLIF(lower(btrim(task->>'entity_type')), ''), 'task');
+      v_local := NULLIF(btrim(COALESCE(task->>'local_id', '')), '');
+      v_ext := btrim(COALESCE(task->>'external_id', ''));
+      v_wbs := NULLIF(btrim(COALESCE(task->>'wbs', '')), '');
+      v_ps := NULLIF(task->>'planned_start', '')::date;
+      v_pf := NULLIF(task->>'planned_finish', '')::date;
+      IF v_ext = '' THEN
+        n_errors := n_errors + 1;
+        results := results || jsonb_build_object('external_id', v_ext, 'result', 'error', 'detail', 'external_id is required');
+        CONTINUE;
+      END IF;
+      IF v_entity NOT IN ('task', 'site') THEN
+        n_errors := n_errors + 1;
+        results := results || jsonb_build_object('external_id', v_ext, 'result', 'error', 'detail', 'entity_type is task or site');
+        CONTINUE;
+      END IF;
+      -- Resolve the local row: the given local_id, else the existing link for this external id.
+      link := NULL;
+      IF v_local IS NOT NULL THEN
+        IF NOT public.schedule_local_exists(v_entity, v_local) THEN
+          n_errors := n_errors + 1;
+          results := results || jsonb_build_object('external_id', v_ext, 'result', 'error', 'detail', 'No such local record');
+          CONTINUE;
+        END IF;
+      ELSE
+        SELECT * INTO link FROM public.schedule_links
+         WHERE provider = v_provider AND project_key = v_project AND external_id = v_ext;
+        v_local := link.local_id;
+        v_entity := COALESCE(link.entity_type, v_entity);
+      END IF;
+      IF v_local IS NULL THEN
+        n_skipped := n_skipped + 1;
+        results := results || jsonb_build_object('external_id', v_ext, 'result', 'skipped', 'detail', 'No local record named; link it first');
+        CONTINUE;
+      END IF;
+      INSERT INTO public.schedule_links (provider, project_key, entity_type, local_id, external_id, wbs,
+        predecessors, planned_start, planned_finish, payload, created_by)
+      VALUES (v_provider, v_project, v_entity, v_local, v_ext, v_wbs,
+              COALESCE(task->'predecessors', '[]'::jsonb), v_ps, v_pf,
+              COALESCE(task->'payload', '{}'::jsonb), public.app_actor())
+      ON CONFLICT (provider, project_key, entity_type, local_id) DO UPDATE SET
+        external_id = EXCLUDED.external_id, wbs = EXCLUDED.wbs,
+        predecessors = EXCLUDED.predecessors,
+        planned_start = COALESCE(EXCLUDED.planned_start, public.schedule_links.planned_start),
+        planned_finish = COALESCE(EXCLUDED.planned_finish, public.schedule_links.planned_finish),
+        payload = EXCLUDED.payload, status = 'synced', last_error = NULL,
+        last_synced_at = now(), updated_at = now()
+      RETURNING * INTO link;
+      n_imported := n_imported + 1;
+      -- Planned dates only, and only when the link accepts inbound changes.
+      IF v_entity = 'task' AND link.direction IN ('two_way', 'inbound')
+         AND (v_ps IS NOT NULL OR v_pf IS NOT NULL) THEN
+        SELECT * INTO trow FROM public.task_instances WHERE id::text = v_local FOR UPDATE;
+        IF FOUND THEN
+          IF (v_ps IS NOT NULL AND trow.planned_start IS DISTINCT FROM v_ps)
+             OR (v_pf IS NOT NULL AND trow.planned_date IS DISTINCT FROM v_pf) THEN
+            UPDATE public.task_instances
+               SET planned_start = COALESCE(v_ps, planned_start),
+                   planned_date = COALESCE(v_pf, planned_date),
+                   updated_at = now()
+             WHERE id = trow.id;
+            PERFORM public.ext_audit('schedule_task_planned_dates', 'task', trow.id::text,
+              jsonb_build_object('planned_start', trow.planned_start, 'planned_date', trow.planned_date),
+              jsonb_build_object('planned_start', COALESCE(v_ps, trow.planned_start),
+                                 'planned_date', COALESCE(v_pf, trow.planned_date)),
+              'Schedule import ' || v_provider || ' ' || v_project || ' (run ' || run.id::text || ').');
+            n_updated := n_updated + 1;
+          END IF;
+        END IF;
+      ELSIF v_entity = 'task' AND link.direction = 'outbound' AND (v_ps IS NOT NULL OR v_pf IS NOT NULL) THEN
+        n_conflict := n_conflict + 1;
+        results := results || jsonb_build_object('external_id', v_ext, 'result', 'conflict',
+          'detail', 'Link is outbound only; planned dates not applied');
+        UPDATE public.schedule_links SET status = 'conflict',
+          last_error = 'Link is outbound only; planned dates not applied', updated_at = now()
+          WHERE id = link.id;
+        CONTINUE;
+      END IF;
+      results := results || jsonb_build_object('external_id', v_ext, 'local_id', v_local, 'result', 'imported');
+    EXCEPTION WHEN OTHERS THEN
+      n_errors := n_errors + 1;
+      results := results || jsonb_build_object('external_id', COALESCE(task->>'external_id', ''),
+        'result', 'error', 'detail', 'Task could not be applied');
+    END;
+  END LOOP;
+  IF n_conflict > 0 THEN v_status := 'conflict'; END IF;
+  IF n_errors > 0 AND n_imported = 0 THEN v_status := 'failed'; END IF;
+  UPDATE public.schedule_runs SET status = v_status, note = 'Import finished.',
+    counts = jsonb_build_object('imported', n_imported, 'updated', n_updated, 'skipped', n_skipped,
+                                'conflicts', n_conflict, 'errors', n_errors),
+    payload = jsonb_build_object('results', results), processed_at = now()
+   WHERE id = run.id RETURNING * INTO run;
+  PERFORM public.ext_audit('schedule_import_apply', 'schedule_run', run.id::text, NULL,
+    jsonb_build_object('provider', v_provider, 'project_key', v_project, 'status', run.status,
+                       'counts', run.counts), btrim(p_reason));
+  RETURN jsonb_build_object('run_id', run.id, 'provider', v_provider, 'project_key', v_project,
+    'status', run.status, 'counts', run.counts, 'results', results);
+END $$;
+
+-- Data reset: KEEP (integration configuration, links and run history are organisation records and audit history).
+DO $$
+DECLARE def text; marker text := '''api_tokens'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('schedule_links' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || '''schedule_links'', ''schedule_runs'', ');
+  END IF;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['schedule_link_json(schedule_links)', 'schedule_run_json(schedule_runs)',
+      'schedule_local_exists(text,text)', 'schedule_link_save(jsonb,text)',
+      'schedule_links_json(text,text)', 'schedule_run_start(text,text,text,text,text)',
+      'schedule_run_mark(uuid,text,text,jsonb)', 'schedule_export_json(text,text)',
+      'schedule_import_apply(jsonb,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  GRANT EXECUTE ON FUNCTION ext_enabled(text), ext_require_enabled(text), ext_audit(text, text, text, jsonb, jsonb, text),
+    wf_err(text, jsonb) TO pmis_definer;
+  GRANT EXECUTE ON FUNCTION app_has_permission(uuid, text, "PermissionAction"),
+    app_actor_is_admin(text, "PermissionAction", integer[]), calc_require_admin(text, boolean),
+    calc_require_reason(text), wf_err(text, jsonb) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION schedule_link_save(jsonb, text), schedule_links_json(text, text),
+      schedule_run_start(text, text, text, text, text), schedule_run_mark(uuid, text, text, jsonb),
+      schedule_export_json(text, text), schedule_import_apply(jsonb, text)
+      TO pmis_app;
+  END IF;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('external_integrations_schedule_applied', 'workflow', NULL,
+        jsonb_build_object('setting', 'external_integrations_schedule',
+          'tables', jsonb_build_array('schedule_links', 'schedule_runs')),
+        'External integration kind schedule (migration 9622).');
