@@ -32283,6 +32283,12 @@ export interface components {
         NotificationChannels: {
             in_app: boolean;
             email: boolean;
+            sms?: boolean;
+            whatsapp?: boolean;
+            telegram?: boolean;
+            web_push?: boolean;
+            webhook?: boolean;
+            chat?: boolean;
         };
         NotificationTypeDef: {
             code: components["schemas"]["NotificationTypeCode"];
