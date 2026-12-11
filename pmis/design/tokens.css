@@ -287,6 +287,16 @@
   --lock:var(--surface-gray-7);
   --lockBg:var(--surface-gray-2);
   --lockInk:var(--ink-gray-6);
+  /* DS-11 (S2-1): info tone, level steps, strong line, pop shadow. Screens use these names only. */
+  --info:var(--surface-blue-7);
+  --infoBg:var(--surface-blue-2);
+  --infoInk:var(--ink-blue-8);
+  --lvl-0:var(--surface-gray-2);
+  --lvl-1:var(--surface-blue-2);
+  --lvl-2:var(--surface-amber-2);
+  --lvl-3:var(--surface-red-2);
+  --line-strong:var(--outline-gray-4);
+  --shadow-pop:var(--shadow-md);
   --pipe:var(--surface-gray-3);
   --scrim:var(--outline-gray-4);
   --radius-0:0px;
@@ -648,6 +658,16 @@
   --lock:var(--surface-gray-6);
   --lockBg:var(--surface-gray-2);
   --lockInk:var(--ink-gray-6);
+  /* DS-11 (S2-1): info tone, level steps, strong line, pop shadow. Screens use these names only. */
+  --info:var(--surface-blue-7);
+  --infoBg:var(--surface-blue-2);
+  --infoInk:var(--ink-blue-9);
+  --lvl-0:var(--surface-gray-2);
+  --lvl-1:var(--surface-blue-2);
+  --lvl-2:var(--surface-amber-2);
+  --lvl-3:var(--surface-red-2);
+  --line-strong:var(--outline-gray-4);
+  --shadow-pop:var(--shadow-md);
   --pipe:var(--surface-gray-3);
   --scrim:var(--outline-gray-4);
   --shadow-sm:inset 0px 0.5px 0.5px 0.5px #ffffff08, 0px 0px 14px 0px #0000002e, 0px 1px 3px 0px #000000b2;

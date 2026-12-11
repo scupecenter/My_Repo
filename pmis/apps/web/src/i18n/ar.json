@@ -11303,6 +11303,8 @@
     "draft_found": "تم حفظ مسودة لما كتبته هنا.",
     "draft_restore": "استعادة",
     "draft_discard": "تجاهل",
+    "toggle_switch": "مفتاح تبديل",
+    "toggle_locked": "مقفل: {{reason}}",
     "gadgets_title": "أدوات التنقل",
     "gadgets_note": "مساعدات صغيرة في كل صفحة. هذه المفاتيح لهذا المتصفح فقط ولا تغيّر شيئًا لدى الآخرين.",
     "gadgets_bar": "مفاتيح سريعة",
