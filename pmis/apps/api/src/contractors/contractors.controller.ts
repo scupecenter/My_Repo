@@ -40,9 +40,9 @@ export class ContractorsController {
     return r;
   }
 
-  @Get('reports/gecol-hlc-counts')
-  gecolHlcCounts() {
-    return this.svc.gecolHlcCounts();
+  @Get('reports/grid-power-optical-fiber-counts')
+  gridPowerOpticalFiberCounts() {
+    return this.svc.gridPowerOpticalFiberCounts();
   }
 
   @Get('settings/party-type-map')
