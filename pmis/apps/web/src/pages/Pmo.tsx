@@ -1,11 +1,31 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useComputePmoMetrics, usePmoMetricDefinitions, usePmoPortfolios, usePmoProjects, usePmoReconciliation, usePmoRegions, usePmoRollup } from "@/api/pmo";
+import { useComputePmoMetrics, usePmoMetricDefinitions, usePmoMetricValue, usePmoPortfolios, usePmoProjects, usePmoReconciliation, usePmoRegions, usePmoRollup } from "@/api/pmo";
 import { PmoAlertsBar } from "@/components/PmoAlertsBar";
 import { PmoExportDialog } from "@/components/PmoExportDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+
+/**
+ * One row of the shared metrics dictionary: the definition plus its LIVE value
+ * for the chosen scope and ref_date. A value is shown only when the API has a
+ * computed row for it; a metric with no computed row (its dependency is not
+ * merged yet) shows the dependency note instead — never a written-in number.
+ */
+function PmoMetricRow({ metricKey, name, recomputable, dependency, refDate }: { metricKey: string; name: string; recomputable: boolean; dependency: string | null; refDate?: string }) {
+  const { t } = useTranslation();
+  const v = usePmoMetricValue(metricKey, "all", refDate);
+  return (
+    <li data-testid="pmo-metric-row">
+      <span className="font-semibold">{metricKey}</span> — {name}
+      {v.data ? (
+        <span data-testid="pmo-metric-value"> · {t("pmo.metric_value", { value: v.data.value })}</span>
+      ) : null}
+      {!recomputable && <span className="text-mute"> ({t("pmo.metric_depends", { dependency: dependency ?? "" })})</span>}
+    </li>
+  );
+}
 
 /**
  * The PMO dashboard (contract 0.15.9643): one portfolio at a time, any number of projects, the shared metrics
@@ -79,14 +99,19 @@ export function Pmo() {
       <section className="card space-y-2 p-4" data-testid="pmo-rollup">
         <h2 className="font-bold">{t("pmo.rollup_title")}</h2>
         {rollup.data ? (
-          <p className="text-sm" data-testid="pmo-rollup-totals">
-            {t("pmo.rollup_totals", {
-              projects: totals?.projects ?? 0,
-              sites: totals?.sites ?? 0,
-              completed: totals?.sites_completed ?? 0,
-              refDate: rollup.data.ref_date,
-            })}
-          </p>
+          <>
+            <p className="text-sm" data-testid="pmo-rollup-totals">
+              {t("pmo.rollup_totals", {
+                projects: totals?.projects ?? 0,
+                sites: totals?.sites ?? 0,
+                completed: totals?.sites_completed ?? 0,
+                refDate: rollup.data.ref_date,
+              })}
+            </p>
+            <p className="text-sm text-mute" data-testid="pmo-rollup-computed">
+              {t("pmo.rollup_computed", { computed: rollup.data.computed_at })}
+            </p>
+          </>
         ) : (
           <QueryFallback queries={[rollup]} testid="pmo-rollup-loading" />
         )}
@@ -98,7 +123,10 @@ export function Pmo() {
           <ul className="space-y-1 text-sm">
             {projects.data.projects.map((p) => (
               <li key={p.id} data-testid="pmo-project-row">
-                <span className="font-semibold">{p.code}</span> — {ar ? p.name_ar ?? p.name_en : p.name_en} ({t(`pmo.status_${p.status}`)}) · {t("pmo.sites_count", { count: p.site_count ?? 0 })}
+                <Link className="font-semibold text-accent hover:underline" to={`/pmo/projects/${p.id}`} data-testid="pmo-project-link">
+                  {p.code}
+                </Link>{" "}
+                — {ar ? p.name_ar ?? p.name_en : p.name_en} ({t(`pmo.status_${p.status}`)}) · {t("pmo.sites_count", { count: p.site_count ?? 0 })}
               </li>
             ))}
           </ul>
@@ -128,10 +156,7 @@ export function Pmo() {
         {defs.data ? (
           <ul className="space-y-1 text-sm">
             {defs.data.definitions.map((d) => (
-              <li key={d.key} data-testid="pmo-metric-row">
-                <span className="font-semibold">{d.key}</span> — {ar ? d.name_ar ?? d.name_en : d.name_en}
-                {!d.recomputable && <span className="text-mute"> ({t("pmo.metric_depends", { dependency: d.dependency ?? "" })})</span>}
-              </li>
+              <PmoMetricRow key={d.key} metricKey={d.key} name={ar ? d.name_ar ?? d.name_en : d.name_en} recomputable={d.recomputable} dependency={d.dependency} refDate={refDate || undefined} />
             ))}
           </ul>
         ) : (

@@ -103,7 +103,11 @@ them. This is the ق-1 gate, enforced in SQL, not in the web client.
   (`all` or `portfolio:<uuid>`); the shared filter scope is #3874's scope.
 - `pmo_metrics_compute(scope, ref_date)` is membership-filtered and upserts;
   `pmo_metrics_get` mirrors #3874's `GET /pmo-reports/metrics/:key/value`.
-  The dashboard shows `ref_date` and the computation time.
+  The dashboard shows `ref_date` and the computation time, and every
+  definition row shows its LIVE computed value for the chosen scope and
+  ref_date (`PmoMetricRow`, `GET /pmo/metrics/:key/value`). A metric with no
+  computed row yet (its dependency is not merged) shows only its dependency
+  note — never a written-in number. The rollup line shows `computed_at`.
 
 ### 1و — Acceptance at N-project scale (9645, API test, web test)
 
@@ -149,7 +153,12 @@ three PMO sections. No code moved.
 
 `GET /pmo/regions/{region_id}/sites` returns the site rows with their project
 and `return_to: '/pmo'`; the site page links back to `/pmo` when opened with
-`?from=pmo`. The rounding deviation bound is the setting
+`?from=pmo`. The same chain runs through the project: every project row on the
+dashboard links to `/pmo/projects/{project_id}`, which lists that project's
+live sites, each linking to its site page (`?from=pmo`), with a return link to
+`/pmo`. No number on any of these pages is written by hand — every count, total
+and value comes from the live API response (the shared metrics dictionary, the
+rollup, or the row counts of the returned lists). The rounding deviation bound is the setting
 `pmo.rounding.deviation_bound` (default 0.01). `pmo_reconciliation_check`
 computes project_count / site_count / progress_weighted twice — the rollup
 path vs the site-direct path — and reports `reconciled` against the bound.
@@ -209,11 +218,14 @@ with an errors item whose code is `unmerged_dependency`.
 ## Web
 
 `/pmo` (portfolio picker, ref_date input, compute, export, alerts bar, rollup
-totals, project list, region links, metric definitions, reconciliation line),
-`/pmo/regions/:regionId` (site rows, return link to `/pmo`), Settings > PMO
+totals + computation time, project list, region links, metric definitions with
+their live values, reconciliation line), `/pmo/projects/:projectId` (the
+project's live site rows, return link to `/pmo`), `/pmo/regions/:regionId`
+(site rows, return link to `/pmo`), Settings > PMO
 (overview + export + allocation + reports). i18n `pmo.*` in `en.json` and
-`ar.json` (70 keys each). MSW handlers `handlers.pmo.ts` (in-memory, one
-portfolio, three projects, three regions, 11 metric definitions).
+`ar.json` (67 keys each). MSW handlers `handlers.pmo.ts` (in-memory, one
+portfolio, three projects, three regions, 11 metric definitions; a metric with
+no computed row answers 404, like the real API).
 
 ## Not changed / not claimed
 
@@ -244,6 +256,9 @@ portfolio, three projects, three regions, 11 metric definitions).
   alerts (`budget: 'unavailable'`), non-admin write 403, stale If-Match 412,
   short reason 422.
 - `apps/web/src/pages/Pmo.test.tsx`, `apps/web/src/pages/settings/PmoSettings.test.tsx`.
+  The dashboard test asserts the live metric values (8 values, including
+  33.33), the rollup computation time, the project drill-down to its site rows
+  and the return link to `/pmo`.
 
 ## Rollout
 

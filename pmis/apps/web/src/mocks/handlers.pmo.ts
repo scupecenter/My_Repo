@@ -110,10 +110,13 @@ export const pmoHandlers = [
     const key = String(params.key);
     const def = definitions.find((d) => d.key === key);
     if (!def) return problem(404, "not_found", "No such indicator");
+    // No computed row yet (the dependency is not merged): the real API answers
+    // 404, so the dashboard shows the dependency note and no value.
+    if (!(key in metricValues)) return problem(404, "not_found", "No computed value for this indicator");
     const url = new URL(request.url);
     return HttpResponse.json({
       scope_key: url.searchParams.get("scope") ?? "all", metric_key: key, ref_date: url.searchParams.get("ref_date") ?? "2026-12-11",
-      value: metricValues[key] ?? 0, inputs_hash: "mock", computed_at: "2026-12-11T10:00:00.000Z",
+      value: metricValues[key], inputs_hash: "mock", computed_at: "2026-12-11T10:00:00.000Z",
       recomputable: def.recomputable, dependency: def.dependency,
     });
   }),
