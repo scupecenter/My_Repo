@@ -61,7 +61,7 @@ export class PasskeyService {
       const u = new URL(base);
       const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
       if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return null;
-      return { rpId: u.hostname, rpName: 'GSDN Workspace', origins: [u.origin] };
+      return { rpId: u.hostname, rpName: 'Sham', origins: [u.origin] };
     } catch { return null; }
   }
 
