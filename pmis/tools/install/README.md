@@ -54,6 +54,14 @@ After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh 
 migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
+## PDF engine (Chromium, optional)
+
+The Executive Weekly Pack renders its PDF with the Chromium on the server (no library is added). The health gate shows `pdf` but does not require it: without Chromium the PDF export answers 503 and points at the installer below.
+
+    sudo bash pmis/tools/install/install-chromium.sh
+
+It installs the system Chromium and needs nothing else: the API finds the binary on its own, and the health check reports `pdf: ok` with no restart. A browser already installed elsewhere works too: set `PDF_CHROMIUM_PATH` to its path.
+
 ## Database backup (pgBackRest, optional, Q196)
 
 - `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`
