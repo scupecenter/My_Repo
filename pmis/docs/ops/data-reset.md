@@ -493,6 +493,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 
+| report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
+| report_portfolio_members | KEEP | Report Center portfolio membership (10140, P1-13): who belongs to which portfolio and project, at which role level. Access evidence. |
+| report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
 ### Logs (KEEP, append-only)
 
 | Table | Decision | Reason |

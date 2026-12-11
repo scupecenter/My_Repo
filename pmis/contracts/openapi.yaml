@@ -11735,6 +11735,165 @@ paths:
               schema: {$ref: '#/components/schemas/PmoDictionary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/visibility:
+    get:
+      summary: The caller's report visibility
+      operationId: getReportVisibility
+      tags: [reports]
+      responses:
+        '200':
+          description: Memberships with per-portfolio depth, the live type profile, the role depths.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVisibility'
+  /reports/visibility/depth:
+    get:
+      summary: The depth profile of the live PMO type
+      operationId: getReportVisibilityDepth
+      tags: [reports]
+      responses:
+        '200':
+          description: The live PMO type and its depth (drill depth, variances, audit, record drill).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoTypeDepth'
+  /reports/visibility/reconciliation:
+    get:
+      summary: The single-engine reconciliation registry
+      operationId: getReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: Every Center report and its one dictionary metric, with its status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReconciliationItem'
+  /reports/visibility/reconciliation/run:
+    post:
+      summary: Run the single-engine reconciliation
+      operationId: runReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: ok, drift (with the missing metrics), or deferred when the dictionary is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcileResult'
+  /reports/visibility/reconciliation/register:
+    post:
+      summary: Register a Center report against one dictionary metric
+      operationId: registerReportReconciliation
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [report_view_id, metric_key, reason]
+              properties:
+                report_view_id:
+                  type: string
+                  format: uuid
+                metric_key:
+                  type: string
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The registry row.
+  /reports/visibility/roles/{level}:
+    put:
+      summary: Set the depth of one role level
+      operationId: setReportRoleDepth
+      tags: [reports]
+      parameters:
+        - name: level
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [executive, pmo, delivery]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleDepth'
+      responses:
+        '200':
+          description: The updated role depth.
+  /reports/visibility/members:
+    post:
+      summary: Seed or replace one portfolio membership
+      operationId: setReportPortfolioMember
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portfolio_key, project_key, user_id, role_level, reason]
+              properties:
+                portfolio_key:
+                  type: string
+                project_key:
+                  type: string
+                user_id:
+                  type: string
+                  format: uuid
+                role_level:
+                  type: string
+                  enum: [executive, pmo, delivery]
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The membership.
+  /reports/visibility/metrics/{key}/value:
+    get:
+      summary: One metric's value through the single engine
+      operationId: getReportMetricValue
+      tags: [reports]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: region_id
+          in: query
+          schema:
+            type: integer
+        - name: as_of
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The dictionary's value for the metric, in the caller's own regions.
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: No such metric.
+
   /pmo-reports/metrics/{key}:
     get:
       tags: [reports]
@@ -44729,6 +44888,109 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
+    ReportVisibility:
+      type: object
+      properties:
+        pmo_type:
+          $ref: '#/components/schemas/PmoTypeDepth'
+        memberships:
+          type: array
+          items:
+            type: object
+            properties:
+              portfolio_key:
+                type: string
+              project_key:
+                type: string
+              role_level:
+                type: string
+                enum: [executive, pmo, delivery]
+              depth:
+                $ref: '#/components/schemas/RoleDepth'
+        role_depth:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/RoleDepth'
+        viewer_regions:
+          type: array
+          items:
+            type: integer
+          nullable: true
+    PmoTypeDepth:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [supportive, controlling, directive, strategic]
+        max_drill_depth:
+          type: integer
+        show_variances:
+          type: boolean
+        show_audit:
+          type: boolean
+        allow_record_drill:
+          type: boolean
+        compliance_mandatory:
+          type: boolean
+        direct_management:
+          type: boolean
+    RoleDepth:
+      type: object
+      properties:
+        domains:
+          type: array
+          items:
+            type: string
+        max_drill_depth:
+          type: integer
+        show_variances:
+          type: boolean
+        show_audit:
+          type: boolean
+        allow_record_drill:
+          type: boolean
+    ReconciliationItem:
+      type: object
+      properties:
+        report_view_id:
+          type: string
+          format: uuid
+        report_name:
+          type: string
+        metric_key:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+          enum: [unchecked, ok, missing_metric, unregistered_metric, stale]
+        last_checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_detail:
+          type: object
+    ReconcileResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, drift, deferred]
+        checked_at:
+          type: string
+          format: date-time
+        missing_metric:
+          type: array
+          items:
+            type: string
+        unregistered_metric:
+          type: array
+          items:
+            type: string
+        stale:
+          type: integer
+        detail:
+          type: string
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]
