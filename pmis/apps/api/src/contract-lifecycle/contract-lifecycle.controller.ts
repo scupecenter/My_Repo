@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -62,6 +62,7 @@ export class ContractLifecycleController {
     return r;
   }
 
+  @HttpCode(200)
   @Post('contract-lifecycle/:id/transition')
   transition(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.transition(auth, id, body);
@@ -77,26 +78,31 @@ export class ContractLifecycleController {
     return this.svc.updateAmendment(auth, id, amendmentId, body);
   }
 
+  @HttpCode(200)
   @Post('contract-lifecycle/:id/amendments/:amendmentId/approve')
   approveAmendment(@Auth() auth: AuthContext, @Param('id') id: string, @Param('amendmentId') amendmentId: string) {
     return this.svc.approveAmendment(auth, id, amendmentId);
   }
 
+  @HttpCode(200)
   @Post('contract-lifecycle/:id/amendments/:amendmentId/reject')
   rejectAmendment(@Auth() auth: AuthContext, @Param('id') id: string, @Param('amendmentId') amendmentId: string, @Body() body: unknown) {
     return this.svc.rejectAmendment(auth, id, amendmentId, body);
   }
 
+  @HttpCode(200)
   @Post('contract-lifecycle/:id/amendments/:amendmentId/apply')
   applyAmendment(@Auth() auth: AuthContext, @Param('id') id: string, @Param('amendmentId') amendmentId: string) {
     return this.svc.applyAmendment(auth, id, amendmentId);
   }
 
+  @HttpCode(200)
   @Post('contract-lifecycle/:id/renewal/start')
   startRenewal(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.startRenewal(auth, id, body);
   }
 
+  @HttpCode(200)
   @Post('contract-lifecycle/:id/renewal/complete')
   completeRenewal(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.completeRenewal(auth, id, body);

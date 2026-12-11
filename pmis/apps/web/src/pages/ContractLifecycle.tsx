@@ -58,7 +58,7 @@ export function ContractLifecycle() {
   const clean = (b: ContractCreateBody): ContractCreateBody => {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(b)) if (v !== '' && v !== undefined) out[k] = v;
-    return out as ContractCreateBody;
+    return out as unknown as ContractCreateBody;
   };
   const submitCreate = () => {
     doCreate.mutate(clean(create), {

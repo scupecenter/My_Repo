@@ -305,3 +305,74 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Row-level security and the data reset (fix: the migration added the tables with neither). The contract service reads
+-- and writes these tables directly as sham_app, so RLS gets a permissive policy for the app role (a policy when the
+-- table is read through the app, per tools/check-rls.mjs); the definer and reset roles bypass RLS, pmis_app has no
+-- direct access. The reset deletes them with the new contracts part (ord 300).
+-- ---------------------------------------------------------------------------------------------------------------------
+ALTER TABLE public.pmo_contracts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_contracts FORCE ROW LEVEL SECURITY;
+CREATE POLICY pmo_contracts_app ON public.pmo_contracts FOR ALL TO sham_app USING (true) WITH CHECK (true);
+ALTER TABLE public.pmo_contract_amendments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_contract_amendments FORCE ROW LEVEL SECURITY;
+CREATE POLICY pmo_contract_amendments_app ON public.pmo_contract_amendments FOR ALL TO sham_app USING (true) WITH CHECK (true);
+ALTER TABLE public.pmo_contract_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_contract_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY pmo_contract_events_app ON public.pmo_contract_events FOR ALL TO sham_app USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events TO pmis_definer;
+GRANT SELECT, DELETE ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events TO pmis_reset_owner;
+REVOKE ALL ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events FROM pmis_app;
+
+-- The data reset, patched in place and idempotently like migration 9612 (benefits) and 9120: a new part, the three
+-- plan rows, and the delete order (the contract before the records and sites it names; the amendments and events
+-- follow their contract, ON DELETE CASCADE).
+DO $$
+DECLARE def text;
+  add text := E'\n    (''contracts'', ''project'', ''project'', 300, ''Contracts (lifecycle, amendments and events)'', ''العقود (دورة الحياة والتعديلات والأحداث)'', ''{sites}''::text[]),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_parts()'::regprocedure);
+  IF position('''contracts''' IN def) = 0 THEN
+    IF position('''tools_equipment''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_parts() has no tools_equipment row to patch'; END IF;
+    EXECUTE regexp_replace(def, E'(\\n    \\(''tools_equipment'',[^\\n]*)', E'\\1' || add);
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+  marker text := '(''document_site_overrides'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_contracts''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the document_site_overrides row was not found';
+    END IF;
+    def := replace(def, marker, marker
+      || ' (''pmo_contracts'', ''delete'', ''contracts'', ''ARRAY[''''contracts'''']''),'
+      || ' (''pmo_contract_amendments'', ''delete'', ''contracts'', ''ARRAY[''''contracts'''']''),'
+      || ' (''pmo_contract_events'', ''delete'', ''contracts'', ''ARRAY[''''contracts'''']''),');
+  END IF;
+  EXECUTE def;
+END $$;
+
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''pmo_contracts''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0
+      AND position('''import_batch_rows''];' IN def) > 0 THEN
+      def := replace(def, '''register_record_locks'', ''register_records'',',
+        '''register_record_locks'', ''pmo_contracts'', ''register_records'',');
+      def := replace(def, '''import_batch_rows''];', '''import_batch_rows'', ''pmo_contract_amendments'', ''pmo_contract_events''];');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchors were not found';
+  END IF;
+END $$;

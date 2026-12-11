@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
@@ -48,10 +48,14 @@ describe('contract lifecycle (9612)', () => {
     expect(view.rows[0].n).toBe(1);
     const nav = await db.query(`SELECT 1 FROM nav_item_catalogue WHERE key = 'contract_lifecycle'`);
     expect(nav.rowCount).toBe(1);
+    // ui_features_json() needs a signed-in actor: begin the verified session context on this connection first.
+    await db.query('BEGIN');
+    await beginAs(db, admin.user.id);
     const seed = await db.query(`SELECT ui_features_json() -> 'sections' -> 'contract_lifecycle' AS cl,
       ui_features_json() -> 'sections' -> 'pmo' AS pmo`);
     expect(seed.rows[0].cl).toMatchObject({ enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14 });
     expect(seed.rows[0].pmo).toMatchObject({ type: 'Controlling' });
+    await db.query('COMMIT');
   });
 
   it('validates the contract_lifecycle and pmo sections: closed, complete, known keys and ranges', async () => {
