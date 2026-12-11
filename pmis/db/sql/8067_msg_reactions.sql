@@ -200,13 +200,13 @@ END $$;
 -- data_reset_plan() the coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text
 -- is patched in place, idempotent; the anchor must be found exactly once.
 DO $$
-DECLARE def text; anchor text := $q$'message_thread_prefs', 'message_attachments', 'message_links', 'message_versions', 'message_reads',$q$; n int;
+DECLARE def text; anchor text := $q$'message_attachments', 'message_links', 'message_versions', 'message_reads',$q$; n int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('message_reactions' IN def) = 0 THEN
     n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
     IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
-    def := replace(def, anchor, $q$'message_thread_prefs', 'message_attachments', 'message_links', 'message_versions', 'message_reads', 'message_reactions',$q$);
+    def := replace(def, anchor, $q$'message_attachments', 'message_links', 'message_versions', 'message_reads', 'message_reactions',$q$);
     EXECUTE def;
   END IF;
 END $$;
