@@ -1,0 +1,141 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
+import { Auth } from "../auth/decorators";
+import type { AuthContext } from "../auth/auth.types";
+import { SalesReadinessService } from "./sales-readiness.service";
+
+/**
+ * PMO bundle J-5 (migrations 9661-9666): the sales-readiness surface (installer, license, setup
+ * wizard, backup/restore, audit export, support/SLA). Reads need admin.settings view (enforced in the
+ * service); writes go through the guarded database writers (admin.settings edit for all regions,
+ * reason, audited). License revoke and restore request additionally require a fresh step-up
+ * (401 step_up_required otherwise). The license key is hashed in the service; the key itself never
+ * reaches the database. Nothing here gates on the PMO type, and nothing here activates JOBS, SMTP or
+ * VAPID: the seal and retention ticks stay dormant until those are activated in the isolated test
+ * environment by a separate decision.
+ */
+@Controller("sales-readiness")
+export class SalesReadinessController {
+  constructor(private readonly svc: SalesReadinessService) {}
+
+  @Get("status")
+  status() {
+    return this.svc.status();
+  }
+
+  @Get("installation/runs")
+  installationRuns() {
+    return this.svc.installationRuns();
+  }
+
+  @Post("installation/runs")
+  @HttpCode(200)
+  recordRun(@Body() body: unknown) {
+    return this.svc.recordRun(body);
+  }
+
+  @Get("license")
+  license() {
+    return this.svc.license();
+  }
+
+  @Post("license/activate")
+  @HttpCode(200)
+  activateLicense(@Body() body: unknown) {
+    return this.svc.activateLicense(body);
+  }
+
+  @Post("license/revoke")
+  @HttpCode(200)
+  revokeLicense(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.revokeLicense(auth, body);
+  }
+
+  @Get("setup")
+  setup() {
+    return this.svc.setup();
+  }
+
+  @Post("setup/step")
+  @HttpCode(200)
+  recordStep(@Body() body: unknown) {
+    return this.svc.recordStep(body);
+  }
+
+  @Post("setup/complete")
+  @HttpCode(200)
+  completeSetup(@Body() body: unknown) {
+    return this.svc.completeSetup(body);
+  }
+
+  @Get("backups")
+  backups() {
+    return this.svc.backups();
+  }
+
+  @Post("backups/record")
+  @HttpCode(200)
+  recordBackup(@Body() body: unknown) {
+    return this.svc.recordBackup(body);
+  }
+
+  @Post("backups/:id/drill")
+  @HttpCode(200)
+  recordDrill(@Param("id") id: string, @Body() body: unknown) {
+    return this.svc.recordDrill(id, body);
+  }
+
+  @Post("backups/:id/restore-request")
+  @HttpCode(200)
+  requestRestore(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.requestRestore(auth, id, body);
+  }
+
+  @Get("audit/exports")
+  auditExports() {
+    return this.svc.auditExports();
+  }
+
+  @Post("audit/export")
+  @HttpCode(200)
+  exportAudit(@Body() body: unknown) {
+    return this.svc.exportAudit(body);
+  }
+
+  @Post("audit/exports/:id/verify")
+  @HttpCode(200)
+  verifyExport(@Param("id") id: string, @Body() body: unknown) {
+    return this.svc.verifyExport(id, body);
+  }
+
+  @Post("audit/seal")
+  @HttpCode(200)
+  sealAudit(@Body() body: unknown) {
+    return this.svc.sealAudit(body);
+  }
+
+  @Get("support/sla")
+  sla() {
+    return this.svc.sla();
+  }
+
+  @Put("support/sla/:plan")
+  saveSla(@Param("plan") plan: string, @Body() body: unknown) {
+    return this.svc.saveSla(plan, body);
+  }
+
+  @Get("support/cases")
+  cases() {
+    return this.svc.cases();
+  }
+
+  @Post("support/cases")
+  @HttpCode(200)
+  openCase(@Body() body: unknown) {
+    return this.svc.openCase(body);
+  }
+
+  @Patch("support/cases/:id")
+  setCaseStatus(@Param("id") id: string, @Body() body: unknown) {
+    return this.svc.setCaseStatus(id, body);
+  }
+}

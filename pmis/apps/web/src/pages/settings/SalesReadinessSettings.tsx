@@ -1,0 +1,649 @@
+import { useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { QueryFallback } from "@/components/States";
+import { fmtDateTime } from "@/lib/time";
+import {
+  useActivateSalesLicense,
+  useCompleteSalesSetup,
+  useExportSalesAudit,
+  useOpenSalesCase,
+  useRecordSalesBackup,
+  useRecordSalesBackupDrill,
+  useRecordSalesRun,
+  useRecordSalesSetupStep,
+  useRequestSalesBackupRestore,
+  useRevokeSalesLicense,
+  useSalesAuditExports,
+  useSalesBackups,
+  useSalesCases,
+  useSalesInstallerRuns,
+  useSalesReadinessStatus,
+  useSalesSla,
+  useSaveSalesSla,
+  useSealSalesAudit,
+  useSetSalesCaseStatus,
+  useVerifySalesAuditExport,
+  type SalesReadinessAuditExport,
+} from "@/api/salesReadiness";
+
+const TONE: Record<string, string> = {
+  ok: "bg-okSoft text-okText",
+  active: "bg-okSoft text-okText",
+  done: "bg-okSoft text-okText",
+  failed: "bg-dangerSoft text-dangerText",
+  expired: "bg-dangerSoft text-dangerText",
+  revoked: "bg-dangerSoft text-dangerText",
+  breached: "bg-dangerSoft text-dangerText",
+  pending: "bg-card2 text-mute",
+  not_activated: "bg-card2 text-mute",
+  running: "bg-warnSoft text-warnText",
+  waiting: "bg-warnSoft text-warnText",
+  skipped: "bg-card2 text-mute",
+  superseded: "bg-card2 text-mute",
+  requested: "bg-warnSoft text-warnText",
+  in_progress: "bg-warnSoft text-warnText",
+  resolved: "bg-okSoft text-okText",
+  closed: "bg-card2 text-mute",
+  open: "bg-warnSoft text-warnText",
+};
+
+const inputCls = "w-full rounded-md border border-line bg-card px-2 py-1 text-sm";
+const labelCls = "block text-sm font-semibold";
+
+/** Read a form into an object of strings (unchecked boxes are absent). */
+function formValues(e: React.FormEvent<HTMLFormElement>) {
+  e.preventDefault();
+  const fd = new FormData(e.currentTarget);
+  const out: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) out[k] = String(v);
+  return { values: out, form: e.currentTarget };
+}
+
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function toCsv(rows: SalesReadinessAuditExport["rows"]) {
+  const head = ["id", "at", "actor_id", "action", "entity_type", "entity_id", "reason"];
+  const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  return [head.join(","), ...rows.map((r) => [r.id, r.at, r.actor_id, r.action, r.entity_type, r.entity_id, r.reason].map(cell).join(","))].join("\r\n") + "\r\n";
+}
+
+/**
+ * Settings > Data > Sales readiness (PMO bundle J-5, migrations 9661-9666). A System Admin page for
+ * one on-prem installation: the installed version and the upgrade/rollback journal, the license key
+ * (only its fingerprint is ever stored or shown), the setup wizard, the backup/restore journal, the
+ * sealed audit exports and seals, and the support SLA with its cases. Writes need a reason and are
+ * audited; license revoke and restore request additionally need a fresh step-up (the API answers 401
+ * step_up_required). Nothing here activates JOBS, SMTP or VAPID, and nothing here caps projects.
+ */
+export function SalesReadinessSettings() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "ar" ? "ar" : "en";
+  const q = useSalesReadinessStatus();
+  const runsQ = useSalesInstallerRuns();
+  const backupsQ = useSalesBackups();
+  const auditQ = useSalesAuditExports();
+  const slaQ = useSalesSla();
+  const casesQ = useSalesCases();
+  const [lastExport, setLastExport] = useState<SalesReadinessAuditExport | null>(null);
+  const [drillBackupId, setDrillBackupId] = useState("");
+  const [restoreBackupId, setRestoreBackupId] = useState("");
+  const [verifyExportId, setVerifyExportId] = useState("");
+  const [caseId, setCaseId] = useState("");
+  const [slaPlan, setSlaPlan] = useState("standard");
+  const recordRun = useRecordSalesRun();
+  const activate = useActivateSalesLicense();
+  const revoke = useRevokeSalesLicense();
+  const recordStep = useRecordSalesSetupStep();
+  const complete = useCompleteSalesSetup();
+  const recordBackup = useRecordSalesBackup();
+  const recordDrill = useRecordSalesBackupDrill(drillBackupId);
+  const requestRestore = useRequestSalesBackupRestore(restoreBackupId);
+  const exportAudit = useExportSalesAudit();
+  const verifyExport = useVerifySalesAuditExport(verifyExportId);
+  const seal = useSealSalesAudit();
+  const saveSla = useSaveSalesSla(slaPlan);
+  const openCase = useOpenSalesCase();
+  const setCaseStatus = useSetSalesCaseStatus(caseId);
+
+  if (!q.data) return <QueryFallback queries={[q]} testid="sales-readiness-loading" />;
+  const s = q.data;
+  const refresh = () => {
+    void q.refetch();
+    void runsQ.refetch();
+    void backupsQ.refetch();
+    void auditQ.refetch();
+    void slaQ.refetch();
+    void casesQ.refetch();
+  };
+  const chip = (value: string) => (
+    <span className={`chip ${TONE[value] ?? "bg-card2 text-mute"}`}>{t(`salesReadiness.st_${value}`, value)}</span>
+  );
+  const reasonField = (name = "reason") => (
+    <label className={labelCls}>
+      {t("salesReadiness.reason")}
+      <input name={name} required minLength={3} maxLength={500} className={inputCls} placeholder={t("salesReadiness.reason_ph")} />
+    </label>
+  );
+
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-sales-readiness">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-bold">{t("salesReadiness.title")}</h2>
+          <p className="text-sm text-mute">{t("salesReadiness.note")}</p>
+        </div>
+        <button type="button" className="btn gap-1" data-testid="sales-refresh" aria-label={t("salesReadiness.refresh")} onClick={refresh}>
+          <RefreshCw size={15} aria-hidden />
+          {t("salesReadiness.refresh")}
+        </button>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-installation">
+        <h3 className="font-semibold">{t("salesReadiness.install_title")}</h3>
+        <p className="text-sm">
+          {t("salesReadiness.installed_version")}{" "}
+          <span className="font-mono text-xs" data-testid="sales-version">{s.installation.installed_version}</span>
+          {" · "}
+          {fmtDateTime(s.installation.installed_at, lang)}
+          {" · "}
+          {t("salesReadiness.runs", { count: s.installation.runs })}
+        </p>
+        <p className="text-sm text-mute">
+          {t("salesReadiness.install_note", {
+            upgrade: s.installation.upgrade_script,
+            rollback: s.installation.rollback_script,
+            backup: s.installation.pre_update_backup_script,
+          })}
+        </p>
+        {s.installation.last_run && (
+          <p className="text-sm" data-testid="sales-last-run">
+            {s.installation.last_run.kind} {s.installation.last_run.from_version} → {s.installation.last_run.to_version}{" "}
+            {chip(s.installation.last_run.status)}
+          </p>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            recordRun.mutate(
+              {
+                kind: values.kind === "rollback" ? "rollback" : "upgrade",
+                from_version: values.from_version,
+                to_version: values.to_version,
+                status: values.status as "ok" | "failed" | "rolled_back",
+                backup_ref: values.backup_ref || undefined,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.kind")}
+            <select name="kind" className={inputCls} defaultValue="upgrade">
+              <option value="upgrade">{t("salesReadiness.kind_upgrade")}</option>
+              <option value="rollback">{t("salesReadiness.kind_rollback")}</option>
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.from_version")}<input name="from_version" required maxLength={50} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.to_version")}<input name="to_version" required maxLength={50} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.status")}
+            <select name="status" className={inputCls} defaultValue="ok">
+              <option value="ok">{t("salesReadiness.st_ok")}</option>
+              <option value="failed">{t("salesReadiness.st_failed")}</option>
+              <option value="rolled_back">{t("salesReadiness.st_rolled_back")}</option>
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.backup_ref")}<input name="backup_ref" maxLength={500} className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-record-run">{t("salesReadiness.record_run")}</button>
+        </form>
+        {runsQ.data && runsQ.data.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {runsQ.data.slice(0, 5).map((r) => (
+              <li key={r.id} data-testid={`sales-run-${r.id}`}>
+                {r.kind} {r.from_version} → {r.to_version} {chip(r.status)} · {fmtDateTime(r.recorded_at, lang)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-license">
+        <h3 className="font-semibold">{t("salesReadiness.license_title")}</h3>
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span data-testid="sales-license-status">{chip(s.license.status)}</span>
+          {s.license.issued_to && <span>{s.license.issued_to}</span>}
+          {s.license.expires_at && <span>{fmtDateTime(s.license.expires_at, lang)}</span>}
+          {s.license.fingerprint_prefix && (
+            <span className="font-mono text-xs" dir="ltr">{s.license.fingerprint_prefix}…</span>
+          )}
+        </p>
+        <p className="text-sm text-mute">{t("salesReadiness.license_note")}</p>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            activate.mutate(
+              {
+                key: values.key,
+                issued_to: values.issued_to,
+                expires_at: values.expires_at || null,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.key")}<input name="key" required className={inputCls} placeholder={t("salesReadiness.key_ph")} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.issued_to")}<input name="issued_to" required maxLength={200} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.expires_at")}<input name="expires_at" type="datetime-local" className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-activate">{t("salesReadiness.activate")}</button>
+        </form>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            revoke.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-revoke">{t("salesReadiness.revoke")}</button>
+        </form>
+        <p className="text-xs text-mute">{t("salesReadiness.revoke_note")}</p>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-setup">
+        <h3 className="font-semibold">{t("salesReadiness.setup_title")}</h3>
+        <p className="text-sm text-mute">{t("salesReadiness.setup_note")}</p>
+        <ul className="space-y-1 text-sm">
+          {s.setup.steps.map((st) => (
+            <li key={st.step} className="flex flex-wrap items-center gap-2" data-testid={`sales-setup-step-${st.step}`}>
+              <span className="font-semibold">{t(`salesReadiness.step_${st.step}`)}</span>
+              {chip(st.status)}
+              {st.choice && <span className="text-mute">{st.choice}</span>}
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm">
+          {s.setup.required_done ? t("salesReadiness.required_done") : t("salesReadiness.required_missing")}
+          {s.setup.completed_at && <> · {fmtDateTime(s.setup.completed_at, lang)}</>}
+        </p>
+        <p className="text-xs text-mute">{t("salesReadiness.project_limit_note")}</p>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            recordStep.mutate(
+              {
+                step: values.step as "domain" | "branding" | "identity" | "mfa" | "license" | "backup",
+                status: values.status as "pending" | "done" | "skipped",
+                choice: values.choice || undefined,
+                detail: values.detail || undefined,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.step")}
+            <select name="step" className={inputCls} defaultValue="domain">
+              {(["domain", "branding", "identity", "mfa", "license", "backup"] as const).map((k) => (
+                <option key={k} value={k}>{t(`salesReadiness.step_${k}`)}</option>
+              ))}
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.status")}
+            <select name="status" className={inputCls} defaultValue="done">
+              <option value="done">{t("salesReadiness.st_done")}</option>
+              <option value="pending">{t("salesReadiness.st_pending")}</option>
+              <option value="skipped">{t("salesReadiness.st_skipped")}</option>
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.choice")}<input name="choice" maxLength={200} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.detail")}<input name="detail" maxLength={1000} className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-record-step">{t("salesReadiness.record_step")}</button>
+        </form>
+        <form
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            complete.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            {reasonField()}
+            <button type="submit" className="btn self-end" data-testid="sales-complete-setup">{t("salesReadiness.complete")}</button>
+          </div>
+        </form>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-backups">
+        <h3 className="font-semibold">{t("salesReadiness.backups_title")}</h3>
+        <p className="text-sm" data-testid="sales-backup-last">
+          {s.backups.last_success
+            ? `${t("salesReadiness.last_success")}: ${fmtDateTime(s.backups.last_success.at, lang)} — ${s.backups.last_success.mode}/${s.backups.last_success.type}`
+            : t("salesReadiness.last_success_never")}
+        </p>
+        <p className="text-sm text-mute">
+          {t("salesReadiness.retention", { count: s.backups.retention_days })} ·{" "}
+          {t("salesReadiness.runs_count", { count: s.backups.runs })} ·{" "}
+          {t("salesReadiness.drills_count", { count: s.backups.drills })} ·{" "}
+          {t("salesReadiness.restores_count", { count: s.backups.restores })}
+        </p>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            recordBackup.mutate(
+              {
+                kind: values.kind === "incremental" ? "incremental" : "full",
+                location: values.location,
+                size_bytes: values.size_bytes ? Number(values.size_bytes) : null,
+                checksum: values.checksum || null,
+                status: values.status as "ok" | "failed" | "running",
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.kind")}
+            <select name="kind" className={inputCls} defaultValue="full">
+              <option value="full">{t("salesReadiness.kind_full")}</option>
+              <option value="incremental">{t("salesReadiness.kind_incremental")}</option>
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.location")}<input name="location" required maxLength={500} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.size_bytes")}<input name="size_bytes" type="number" min={0} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.checksum")}<input name="checksum" maxLength={64} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.status")}
+            <select name="status" className={inputCls} defaultValue="ok">
+              <option value="ok">{t("salesReadiness.st_ok")}</option>
+              <option value="failed">{t("salesReadiness.st_failed")}</option>
+              <option value="running">{t("salesReadiness.st_running")}</option>
+            </select>
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-record-backup">{t("salesReadiness.record_backup")}</button>
+        </form>
+        {backupsQ.data && backupsQ.data.runs.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {backupsQ.data.runs.slice(0, 5).map((b) => (
+              <li key={b.id} data-testid={`sales-backup-${b.id}`}>
+                {b.kind} · {b.location} {chip(b.status)} · {fmtDateTime(b.recorded_at, lang)}
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            recordDrill.mutate({ result: values.result as "ok" | "failed", note: values.note || undefined, reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.backup_id")}
+            <input value={drillBackupId} onChange={(e) => setDrillBackupId(e.target.value)} required className={inputCls} dir="ltr" />
+          </label>
+          <label className={labelCls}>{t("salesReadiness.result")}
+            <select name="result" className={inputCls} defaultValue="ok">
+              <option value="ok">{t("salesReadiness.st_ok")}</option>
+              <option value="failed">{t("salesReadiness.st_failed")}</option>
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.detail")}<input name="note" maxLength={1000} className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-record-drill">{t("salesReadiness.drill")}</button>
+        </form>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            requestRestore.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.backup_id")}
+            <input value={restoreBackupId} onChange={(e) => setRestoreBackupId(e.target.value)} required className={inputCls} dir="ltr" />
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-request-restore">{t("salesReadiness.restore_request")}</button>
+        </form>
+        <p className="text-xs text-mute">{t("salesReadiness.restore_note")}</p>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-audit">
+        <h3 className="font-semibold">{t("salesReadiness.audit_title")}</h3>
+        <p className="text-sm text-mute">{t("salesReadiness.audit_note")}</p>
+        <p className="text-sm">
+          {t("salesReadiness.exports_count", { count: s.audit.exports })} · {t("salesReadiness.seals_count", { count: s.audit.seals })}
+        </p>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            exportAudit.mutate(
+              {
+                since: new Date(values.since).toISOString(),
+                until: new Date(values.until).toISOString(),
+                format: values.format === "csv" ? "csv" : "json",
+                reason: values.reason,
+              },
+              {
+                onSuccess: (r) => {
+                  setLastExport(r);
+                  form.reset();
+                },
+              },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.since")}<input name="since" type="datetime-local" required className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.until")}<input name="until" type="datetime-local" required className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.format")}
+            <select name="format" className={inputCls} defaultValue="json">
+              <option value="json">JSON</option>
+              <option value="csv">CSV</option>
+            </select>
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-export">{t("salesReadiness.export")}</button>
+        </form>
+        {lastExport && (
+          <div className="rounded-md bg-card2 p-3 text-sm" data-testid="sales-last-export">
+            <p>{t("salesReadiness.rows", { count: lastExport.row_count })} · <span className="font-mono text-xs" dir="ltr">{lastExport.sha256}</span></p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className="btn px-2 py-1 text-xs" onClick={() => download(`audit-export-${lastExport.export_id}.json`, JSON.stringify(lastExport.rows, null, 2), "application/json")}>
+                {t("salesReadiness.download_json")}
+              </button>
+              <button type="button" className="btn px-2 py-1 text-xs" onClick={() => download(`audit-export-${lastExport.export_id}.csv`, toCsv(lastExport.rows), "text/csv")}>
+                {t("salesReadiness.download_csv")}
+              </button>
+            </div>
+          </div>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            verifyExport.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.export_id")}
+            <input value={verifyExportId} onChange={(e) => setVerifyExportId(e.target.value)} required className={inputCls} dir="ltr" />
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-verify-export">{t("salesReadiness.verify")}</button>
+        </form>
+        {verifyExport.data && (
+          <p className="text-sm" data-testid="sales-verify-result">
+            {verifyExport.data.matches ? t("salesReadiness.matches") : t("salesReadiness.mismatch")}
+          </p>
+        )}
+        <form
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            seal.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            {reasonField()}
+            <button type="submit" className="btn self-end" data-testid="sales-seal">{t("salesReadiness.seal")}</button>
+          </div>
+        </form>
+        {auditQ.data && auditQ.data.exports.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {auditQ.data.exports.slice(0, 5).map((x) => (
+              <li key={x.id} data-testid={`sales-export-${x.id}`}>
+                {fmtDateTime(x.since, lang)} → {fmtDateTime(x.until, lang)} · {x.row_count} · <span className="font-mono text-xs" dir="ltr">{x.sha256.slice(0, 8)}…</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-support">
+        <h3 className="font-semibold">{t("salesReadiness.support_title")}</h3>
+        <p className="text-sm text-mute">{t("salesReadiness.support_note")}</p>
+        {slaQ.data && (
+          <div className="space-y-2">
+            {slaQ.data.policies.map((p) => (
+              <div key={p.plan} className="rounded-md bg-card2 p-3 text-sm" data-testid={`sales-sla-${p.plan}`}>
+                <p className="font-semibold">
+                  {t(`salesReadiness.plan_${p.plan}`)}
+                  {slaQ.data.default_plan === p.plan && <> · {t("salesReadiness.default_plan")}</>}
+                </p>
+                <p>{t("salesReadiness.response_hours")}: {p.response_hours_critical}/{p.response_hours_high}/{p.response_hours_medium}/{p.response_hours_low}</p>
+                <p>{t("salesReadiness.resolution_hours")}: {p.resolution_hours_critical}/{p.resolution_hours_high}/{p.resolution_hours_medium}/{p.resolution_hours_low}</p>
+                <p>{p.business_hours} · {p.channels.join(", ")}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            const hours = (prefix: string) => ({
+              critical: Number(values[`${prefix}_critical`]),
+              high: Number(values[`${prefix}_high`]),
+              medium: Number(values[`${prefix}_medium`]),
+              low: Number(values[`${prefix}_low`]),
+            });
+            saveSla.mutate(
+              {
+                response_hours: hours("response"),
+                resolution_hours: hours("resolution"),
+                business_hours: values.business_hours,
+                channels: (["in_app", "email", "phone"] as const).filter((c) => values[`channel_${c}`] === "on"),
+                is_default: values.is_default === "on",
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.plan")}
+            <select value={slaPlan} onChange={(e) => setSlaPlan(e.target.value)} className={inputCls}>
+              <option value="standard">{t("salesReadiness.plan_standard")}</option>
+              <option value="premium">{t("salesReadiness.plan_premium")}</option>
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.business_hours")}<input name="business_hours" required maxLength={200} className={inputCls} /></label>
+          {(["critical", "high", "medium", "low"] as const).map((sev) => (
+            <div key={sev} className="grid grid-cols-2 gap-2">
+              <label className={labelCls}>{t("salesReadiness.response_hours")} ({t(`salesReadiness.sev_${sev}`)})
+                <input name={`response_${sev}`} type="number" min={1} max={720} required className={inputCls} />
+              </label>
+              <label className={labelCls}>{t("salesReadiness.resolution_hours")} ({t(`salesReadiness.sev_${sev}`)})
+                <input name={`resolution_${sev}`} type="number" min={1} max={720} required className={inputCls} />
+              </label>
+            </div>
+          ))}
+          <div>
+            <p className={labelCls}>{t("salesReadiness.channels")}</p>
+            {(["in_app", "email", "phone"] as const).map((c) => (
+              <label key={c} className="mr-3 text-sm"><input type="checkbox" name={`channel_${c}`} /> {c}</label>
+            ))}
+          </div>
+          <label className="text-sm"><input type="checkbox" name="is_default" /> {t("salesReadiness.is_default")}</label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-save-sla">{t("salesReadiness.save_sla")}</button>
+        </form>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            openCase.mutate(
+              {
+                title: values.title,
+                severity: values.severity as "critical" | "high" | "medium" | "low",
+                description: values.description || undefined,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.case_title")}<input name="title" required maxLength={200} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.severity")}
+            <select name="severity" className={inputCls} defaultValue="medium">
+              {(["critical", "high", "medium", "low"] as const).map((k) => (
+                <option key={k} value={k}>{t(`salesReadiness.sev_${k}`)}</option>
+              ))}
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.description")}<input name="description" maxLength={2000} className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-open-case">{t("salesReadiness.open_case")}</button>
+        </form>
+        {casesQ.data && casesQ.data.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {casesQ.data.slice(0, 5).map((c) => (
+              <li key={c.id} data-testid={`sales-case-${c.id}`}>
+                {c.title} {chip(c.status)} · {t(`salesReadiness.sev_${c.severity}`)}
+                {c.breached && <> {chip("breached")}</>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            setCaseStatus.mutate(
+              {
+                status: values.status as "open" | "in_progress" | "waiting" | "resolved" | "closed",
+                note: values.note || undefined,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("salesReadiness.case_id")}
+            <input value={caseId} onChange={(e) => setCaseId(e.target.value)} required className={inputCls} dir="ltr" />
+          </label>
+          <label className={labelCls}>{t("salesReadiness.status")}
+            <select name="status" className={inputCls} defaultValue="in_progress">
+              {(["open", "in_progress", "waiting", "resolved", "closed"] as const).map((k) => (
+                <option key={k} value={k}>{t(`salesReadiness.st_${k}`)}</option>
+              ))}
+            </select>
+          </label>
+          <label className={labelCls}>{t("salesReadiness.detail")}<input name="note" maxLength={1000} className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="sales-set-case-status">{t("salesReadiness.set_status")}</button>
+        </form>
+      </div>
+    </section>
+  );
+}

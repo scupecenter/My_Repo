@@ -782,6 +782,45 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+/** PMO bundle J-5 (contracts 0.15.9661-0.15.9666): the sales-readiness mock state (one on-prem installation). */
+interface SalesReadinessRun { id: string; kind: 'upgrade' | 'rollback'; from_version: string; to_version: string; status: 'ok' | 'failed' | 'rolled_back' | 'running'; backup_ref: string | null; reason: string; recorded_at: string }
+interface SalesReadinessStep { step: 'domain' | 'branding' | 'identity' | 'mfa' | 'license' | 'backup'; status: 'pending' | 'done' | 'skipped'; choice: string | null; detail: string | null; updated_at: string }
+interface SalesReadinessBackupRow { id: string; kind: 'full' | 'incremental'; location: string; size_bytes: number | null; checksum: string | null; status: 'ok' | 'failed'; started_at: string; finished_at: string | null; recorded_at: string }
+interface SalesReadinessRestoreRow { id: string; backup_id: string; kind: 'drill' | 'restore'; status: 'requested' | 'ok' | 'failed'; requested_at: string; finished_at: string | null; note: string | null }
+interface SalesReadinessSlaHours { critical: number; high: number; medium: number; low: number }
+interface SalesReadinessSlaPlan { plan: 'standard' | 'premium'; response_hours: SalesReadinessSlaHours; resolution_hours: SalesReadinessSlaHours; business_hours: string; channels: string[] }
+interface SalesReadinessCaseRow { id: string; title: string; severity: 'critical' | 'high' | 'medium' | 'low'; status: 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed'; description: string | null; response_due_at: string; resolution_due_at: string; opened_at: string; resolved_at: string | null; breached: boolean }
+const SR = () => (C() as ReturnType<typeof C> & { salesReadiness?: {
+  installed_version: string; runs: SalesReadinessRun[];
+  license: { status: string; key_fingerprint: string | null; issued_to: string | null; expires_at: string | null; activated_at: string | null };
+  steps: SalesReadinessStep[]; completed_at: string | null;
+  backups: SalesReadinessBackupRow[]; drills: SalesReadinessRestoreRow[]; restores: SalesReadinessRestoreRow[];
+  exports: { id: string; since: string; until: string; format: 'json' | 'csv'; first_id: number; last_id: number; row_count: number; sha256: string; exported_at: string }[];
+  seals: { id: string; sealed_from: string; sealed_to: string; first_id: number; last_id: number; row_count: number; sha256: string; sealed_at: string }[];
+  sla_default: 'standard' | 'premium'; sla: SalesReadinessSlaPlan[]; cases: SalesReadinessCaseRow[];
+} }).salesReadiness ??= {
+  installed_version: '0.15.9666', runs: [],
+  license: { status: 'not_activated', key_fingerprint: null, issued_to: null, expires_at: null, activated_at: null },
+  steps: (['domain', 'branding', 'identity', 'mfa', 'license', 'backup'] as const).map((s) => ({ step: s, status: 'pending' as const, choice: null, detail: null, updated_at: '2026-12-11T00:00:00.000Z' })),
+  completed_at: null, backups: [], drills: [], restores: [], exports: [], seals: [],
+  sla_default: 'standard',
+  sla: [
+    { plan: 'standard', response_hours: { critical: 4, high: 8, medium: 24, low: 72 }, resolution_hours: { critical: 24, high: 72, medium: 120, low: 240 }, business_hours: 'Sun-Thu 08:00-17:00', channels: ['in_app', 'email'] },
+    { plan: 'premium', response_hours: { critical: 1, high: 2, medium: 8, low: 24 }, resolution_hours: { critical: 8, high: 24, medium: 72, low: 120 }, business_hours: 'Sun-Sat 08:00-20:00', channels: ['in_app', 'email', 'phone'] },
+  ],
+  cases: [],
+});
+const srStatus = () => {
+  const s = SR();
+  return {
+    installed_version: s.installed_version, license: s.license,
+    setup: { completed: s.completed_at !== null, completed_at: s.completed_at, required_missing: (['domain', 'branding', 'identity', 'mfa'] as const).filter((st) => s.steps.find((x) => x.step === st)?.status !== 'done'), steps: s.steps },
+    last_successful_backup: [...s.backups].reverse().find((b) => b.status === 'ok')?.finished_at ?? null,
+    audit_exports: s.exports.length, audit_seals: s.seals.length, default_sla_plan: s.sla_default,
+    settings: { license_expiry_reminder_days: 30, show_wizard: true, backup_retention_days: 365, require_before_restore: true, audit_export_retention_days: 365, seal_interval_hours: 24 },
+  };
+};
+
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -3597,6 +3636,159 @@ export const settingsHandlers = [
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
+  // ------------------------------------------------------------------ sales readiness (PMO bundle J-5, contracts 0.15.9661-0.15.9666)
+  http.get(`${B}/sales-readiness/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(srStatus()); }),
+  http.get(`${B}/sales-readiness/installation/runs`, () => { const g = guard(); if (g) return g; return HttpResponse.json([...SR().runs].reverse()); }),
+  http.post(`${B}/sales-readiness/installation/runs`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; from_version?: string; to_version?: string; status?: string; backup_ref?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const run: SalesReadinessRun = { id: crypto.randomUUID(), kind: (b.kind ?? 'upgrade') as 'upgrade' | 'rollback', from_version: b.from_version ?? s.installed_version, to_version: b.to_version ?? s.installed_version, status: (b.status ?? 'ok') as SalesReadinessRun['status'], backup_ref: b.backup_ref ?? null, reason: b.reason ?? '', recorded_at: new Date().toISOString() };
+    s.runs.push(run);
+    if (run.status === 'ok') s.installed_version = run.to_version;
+    return HttpResponse.json(run);
+  }),
+  http.get(`${B}/sales-readiness/license`, () => { const g = guard(); if (g) return g; return HttpResponse.json(SR().license); }),
+  http.post(`${B}/sales-readiness/license/activate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string; issued_to?: string; expires_at?: string | null; reason?: string }>(request);
+    if (!/^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key ?? '')) return problem(422, 'validation_failed', 'The license key must look like SHAM-XXXX-XXXX-XXXX-XXXX');
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    s.license = { status: 'active', key_fingerprint: '0000000000000000000000000000000000000000000000000000000000000000', issued_to: b.issued_to ?? '', expires_at: b.expires_at ?? null, activated_at: new Date().toISOString() };
+    return HttpResponse.json(s.license);
+  }),
+  http.post(`${B}/sales-readiness/license/revoke`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    s.license = { ...s.license, status: 'revoked' };
+    return HttpResponse.json(s.license);
+  }),
+  http.get(`${B}/sales-readiness/setup`, () => { const g = guard(); if (g) return g; const st = srStatus().setup; return HttpResponse.json(st); }),
+  http.post(`${B}/sales-readiness/setup/step`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ step?: string; status?: string; choice?: string | null; detail?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.steps.find((x) => x.step === b.step);
+    if (!row) return problem(422, 'validation_failed', 'Unknown setup step');
+    row.status = (b.status ?? 'done') as SalesReadinessStep['status']; row.choice = b.choice ?? null; row.detail = b.detail ?? null; row.updated_at = new Date().toISOString();
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/setup/complete`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const missing = (['domain', 'branding', 'identity', 'mfa'] as const).filter((st) => s.steps.find((x) => x.step === st)?.status !== 'done');
+    if (missing.length) return problem(422, 'validation_failed', `Required steps are still missing: ${missing.join(', ')}`);
+    s.completed_at = new Date().toISOString();
+    return HttpResponse.json(srStatus().setup);
+  }),
+  http.get(`${B}/sales-readiness/backups`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ last_successful_backup: [...s.backups].reverse().find((x) => x.status === 'ok')?.finished_at ?? null, runs: [...s.backups].reverse(), drills: [...s.drills].reverse(), restores: [...s.restores].reverse() }); }),
+  http.post(`${B}/sales-readiness/backups/record`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; location?: string; size_bytes?: number | null; checksum?: string | null; status?: string; started_at?: string | null; finished_at?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row: SalesReadinessBackupRow = { id: crypto.randomUUID(), kind: (b.kind ?? 'full') as 'full' | 'incremental', location: b.location ?? '', size_bytes: b.size_bytes ?? null, checksum: b.checksum ?? null, status: (b.status ?? 'ok') as 'ok' | 'failed', started_at: b.started_at ?? new Date().toISOString(), finished_at: b.finished_at ?? null, recorded_at: new Date().toISOString() };
+    s.backups.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/backups/:id/drill`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ result?: string; note?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    if (!s.backups.find((x) => x.id === params.id)) return problem(404, 'not_found', 'Backup not found');
+    const row: SalesReadinessRestoreRow = { id: crypto.randomUUID(), backup_id: String(params.id), kind: 'drill', status: (b.result ?? 'ok') as 'ok' | 'failed', requested_at: new Date().toISOString(), finished_at: new Date().toISOString(), note: b.note ?? null };
+    s.drills.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/backups/:id/restore-request`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    if (!s.backups.find((x) => x.id === params.id)) return problem(404, 'not_found', 'Backup not found');
+    const row: SalesReadinessRestoreRow = { id: crypto.randomUUID(), backup_id: String(params.id), kind: 'restore', status: 'requested', requested_at: new Date().toISOString(), finished_at: null, note: null };
+    s.restores.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/audit/exports`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ exports: [...s.exports].reverse(), seals: [...s.seals].reverse() }); }),
+  http.post(`${B}/sales-readiness/audit/export`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ since?: string; until?: string; format?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = { id: crypto.randomUUID(), since: b.since ?? '2026-12-01T00:00:00.000Z', until: b.until ?? '2026-12-11T00:00:00.000Z', format: (b.format ?? 'json') as 'json' | 'csv', first_id: 1, last_id: 0, row_count: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', exported_at: new Date().toISOString() };
+    s.exports.push(row);
+    return HttpResponse.json({ ...row, rows: [] });
+  }),
+  http.post(`${B}/sales-readiness/audit/exports/:id/verify`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.exports.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Export not found');
+    return HttpResponse.json({ id: row.id, matches: true, sha256: row.sha256, recomputed_sha256: row.sha256 });
+  }),
+  http.post(`${B}/sales-readiness/audit/seal`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = { id: crypto.randomUUID(), sealed_from: '2026-12-10T00:00:00.000Z', sealed_to: new Date().toISOString(), first_id: 1, last_id: 0, row_count: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', sealed_at: new Date().toISOString() };
+    s.seals.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/support/sla`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ default_plan: s.sla_default, plans: s.sla }); }),
+  http.put(`${B}/sales-readiness/support/sla/:plan`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ response_hours?: SalesReadinessSlaHours; resolution_hours?: SalesReadinessSlaHours; business_hours?: string; channels?: string[]; is_default?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.sla.find((x) => x.plan === params.plan);
+    if (!row) return problem(404, 'not_found', 'Unknown SLA plan');
+    if (b.response_hours) row.response_hours = b.response_hours;
+    if (b.resolution_hours) row.resolution_hours = b.resolution_hours;
+    if (b.business_hours) row.business_hours = b.business_hours;
+    if (b.channels) row.channels = b.channels;
+    if (b.is_default) s.sla_default = row.plan;
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/support/cases`, () => { const g = guard(); if (g) return g; return HttpResponse.json([...SR().cases].reverse()); }),
+  http.post(`${B}/sales-readiness/support/cases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ title?: string; severity?: string; description?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    if ((b.title ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A title of at least 3 characters is required');
+    const s = SR();
+    const now = new Date();
+    const plan = s.sla.find((x) => x.plan === s.sla_default) ?? s.sla[0];
+    const row: SalesReadinessCaseRow = { id: crypto.randomUUID(), title: b.title ?? '', severity: (b.severity ?? 'medium') as SalesReadinessCaseRow['severity'], status: 'open', description: b.description ?? null, response_due_at: new Date(now.getTime() + plan.response_hours[b.severity as keyof SalesReadinessSlaHours ?? 'medium'] * 3600000).toISOString(), resolution_due_at: new Date(now.getTime() + plan.resolution_hours[b.severity as keyof SalesReadinessSlaHours ?? 'medium'] * 3600000).toISOString(), opened_at: now.toISOString(), resolved_at: null, breached: false };
+    s.cases.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.patch(`${B}/sales-readiness/support/cases/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ status?: string; note?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.cases.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Case not found');
+    const next = (b.status ?? row.status) as SalesReadinessCaseRow['status'];
+    const allowed: Record<string, string[]> = { open: ['in_progress', 'waiting', 'closed'], in_progress: ['waiting', 'resolved', 'closed'], waiting: ['in_progress', 'resolved', 'closed'], resolved: ['closed', 'in_progress'], closed: [] };
+    if (next !== row.status && !allowed[row.status].includes(next)) return problem(422, 'validation_failed', `Cannot move a case from ${row.status} to ${next}`);
+    row.status = next;
+    if (next === 'resolved' && !row.resolved_at) { row.resolved_at = new Date().toISOString(); row.breached = new Date(row.resolved_at) > new Date(row.resolution_due_at); }
+    return HttpResponse.json(row);
+  }),
+
 ];
 
 import { SEC_LOG } from './settingsData';

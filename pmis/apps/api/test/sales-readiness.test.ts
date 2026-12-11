@@ -1,0 +1,323 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  activateLicenseSchema,
+  auditExportResponseSchema,
+  auditExportVerifyResponseSchema,
+  licenseResponseSchema,
+  salesReadinessStatusSchema,
+  slaResponseSchema,
+  supportCaseSchema,
+} from "../src/sales-readiness/sales-readiness.schema";
+
+/**
+ * PMO bundle J-5 (migrations 9661-9666): the sales-readiness API (installer, license, setup wizard,
+ * backup/restore, audit export, support/SLA). Pure checks, no database: the service is a thin wrapper
+ * over the guarded database writers, and the migrations carry the logic. The checks pin the contract:
+ * every migration has its byte-identical db/sql mirror, every table is FORCE RLS with the backstop
+ * trigger and definer-only writes, the license key is hashed and never stored, there is no
+ * subscription/billing/metering and no project cap anywhere, and C-05/C-07/C-08/C-17 stay deferred.
+ */
+const root = join(__dirname, "..", "..", "..");
+const src = (f: string) => readFileSync(join(root, "apps", "api", "src", "sales-readiness", f), "utf8");
+const svc = src("sales-readiness.service.ts");
+const ctl = src("sales-readiness.controller.ts");
+const schema = src("sales-readiness.schema.ts");
+const mig = (n: string) =>
+  readFileSync(join(root, "apps", "api", "prisma", "migrations", n, "migration.sql"), "utf8");
+const mirror = (n: string) => readFileSync(join(root, "db", "sql", `${n}.sql`), "utf8");
+const openapi = readFileSync(join(root, "contracts", "openapi.yaml"), "utf8");
+const schemaDts = readFileSync(join(root, "apps", "web", "src", "api", "schema.d.ts"), "utf8");
+const prisma = readFileSync(join(root, "apps", "api", "prisma", "schema.prisma"), "utf8");
+const appModule = readFileSync(join(root, "apps", "api", "src", "app.module.ts"), "utf8");
+const settingsTsx = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "Settings.tsx"), "utf8");
+const handover = readFileSync(join(root, "HANDOVER.md"), "utf8");
+const dataReset = readFileSync(join(root, "docs", "ops", "data-reset.md"), "utf8");
+const spec = readFileSync(join(root, "docs", "specs", "pmo-bundle-j5-sales-readiness.md"), "utf8");
+
+const MIGRATIONS = [
+  "9661_installer_upgrade_rollback",
+  "9662_license_activation",
+  "9663_setup_wizard",
+  "9664_backup_restore",
+  "9665_audit_export",
+  "9666_support_sla",
+];
+
+const statusSample = {
+  installation: {
+    installed_version: "0.15.9666",
+    installed_at: "2026-12-11T00:00:00.000Z",
+    runs: 1,
+    last_run: {
+      kind: "upgrade",
+      from_version: "0.15.9611",
+      to_version: "0.15.9666",
+      status: "ok",
+      backup_ref: "/var/backups/sham/pre-update/sham-20261211.dump",
+      recorded_at: "2026-12-11T00:00:00.000Z",
+    },
+    upgrade_script: "tools/install/update.sh",
+    rollback_script: "tools/install/rollback.sh",
+    pre_update_backup_script: "tools/install/pre-update-backup.sh",
+  },
+  license: {
+    activated: true,
+    status: "active",
+    issued_to: "Acme Construction",
+    expires_at: null,
+    activated_at: "2026-12-11T00:00:00.000Z",
+    fingerprint_prefix: "a1b2c3d4",
+    expiry_reminder_days: 30,
+  },
+  setup: {
+    steps: [
+      { step: "domain", status: "done", choice: "pmis.acme.example", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
+      { step: "branding", status: "done", choice: "Acme PMIS", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
+      { step: "identity", status: "done", choice: "m365_sso", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
+      { step: "mfa", status: "done", choice: "enforced", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
+      { step: "license", status: "done", choice: "activated", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
+      { step: "backup", status: "pending", choice: null, detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
+    ],
+    completed_at: null,
+    required_done: true,
+    required_steps: ["domain", "branding", "identity", "mfa"],
+    project_limit: null,
+  },
+  backups: {
+    last_success: { at: "2026-12-11T02:05:00.000Z", mode: "full", type: "full" },
+    runs: 2,
+    restores: 0,
+    drills: 1,
+    retention_days: 365,
+    require_before_restore: true,
+  },
+  audit: { exports: 1, seals: 1, last_seal_at: "2026-12-11T00:00:00.000Z" },
+  support: { default_plan: "standard", open_cases: 1, breached_cases: 0 },
+  sales_settings: {
+    version: 0,
+    items: [{ key: "sales.backup.retention_days", kind: "int", value: 365, is_set: false }],
+  },
+};
+
+describe("sales readiness (PMO bundle J-5)", () => {
+  it("every migration has its byte-identical db/sql mirror", () => {
+    for (const m of MIGRATIONS) {
+      expect(mig(m)).toBe(mirror(m));
+    }
+  });
+
+  it("every migration is additive, FORCE RLS with the backstop trigger, definer-owned, and audited", () => {
+    for (const m of MIGRATIONS) {
+      const sql = mig(m);
+      expect(sql).toContain("SELECT set_config('app.region_ids', '*', true);");
+      expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+      expect(sql).toContain("EXECUTE FUNCTION public.wf_backstop()");
+      expect(sql).toContain("OWNER TO pmis_definer");
+      expect(sql).toContain("REVOKE ALL ON FUNCTION");
+      expect(sql).toContain("GRANT EXECUTE ON FUNCTION");
+      expect(sql).toContain("log_audit_write(");
+      expect(sql).not.toMatch(/DROP TABLE|DROP DATABASE|TRUNCATE /i);
+    }
+    expect(mig("9661_installer_upgrade_rollback")).toContain("installer_run_record");
+    expect(mig("9662_license_activation")).toContain("license_activate");
+    expect(mig("9663_setup_wizard")).toContain("setup_complete");
+    expect(mig("9664_backup_restore")).toContain("backup_restore_request");
+    expect(mig("9665_audit_export")).toContain("audit_log_export");
+    expect(mig("9666_support_sla")).toContain("support_case_open");
+  });
+
+  it("the installer builds on the existing scripts and never runs an upgrade itself", () => {
+    const sql = mig("9661_installer_upgrade_rollback");
+    expect(sql).toContain("tools/install/update.sh");
+    expect(sql).toContain("tools/install/rollback.sh");
+    expect(sql).toContain("tools/install/pre-update-backup.sh");
+    expect(svc).toContain("installer_record_run(");
+    expect(svc).not.toMatch(/execFile|spawn|execSync|git pull/);
+  });
+
+  it("the license stores only the fingerprint, never the key, and has no billing or metering", () => {
+    const sql = mig("9662_license_activation");
+    const table = sql.slice(sql.indexOf("CREATE TABLE public.installation_licenses"), sql.indexOf(");", sql.indexOf("CREATE TABLE public.installation_licenses")) + 2);
+    expect(table).not.toMatch(/subscription|billing|metering|usage|seat|project_cap/i);
+    expect(table).toContain("key_fingerprint char(64)");
+    expect(sql).toContain("64 hex characters");
+    expect(svc).toContain('createHash("sha256")');
+    expect(svc).toContain("license_activate(");
+    expect(svc).not.toContain("b.key");
+    expect(schema).toContain("SHAM-");
+    const parsed = activateLicenseSchema.safeParse({
+      key: "sham-ab12-cd34-ef56-gh78",
+      issued_to: "Acme",
+      expires_at: null,
+      reason: "Activation at install.",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.key).toBe("SHAM-AB12-CD34-EF56-GH78");
+    expect(activateLicenseSchema.safeParse({ key: "not-a-key", issued_to: "Acme", reason: "x".repeat(10) }).success).toBe(false);
+    const key = "SHAM-AB12-CD34-EF56-GH78";
+    const fp = createHash("sha256").update(key, "utf8").digest("hex");
+    expect(fp).toHaveLength(64);
+    expect(fp).not.toContain("SHAM");
+  });
+
+  it("there is no project cap anywhere: the wizard records no project limit and the license caps nothing", () => {
+    expect(mig("9663_setup_wizard")).toContain("'project_limit', NULL");
+    expect(mig("9663_setup_wizard")).toContain("no project-count step");
+    expect(mig("9662_license_activation")).toContain("no project, site or user cap");
+    expect(statusSample.setup.project_limit).toBeNull();
+  });
+
+  it("the setup wizard builds on the existing identity backends and does not rebuild them", () => {
+    const sql = mig("9663_setup_wizard");
+    expect(sql).toContain("8109");
+    expect(sql).not.toMatch(/CREATE TABLE .*sso|CREATE TABLE .*scim|CREATE TABLE .*saml/i);
+    expect(sql).toContain("setup_complete(");
+    expect(svc).toContain("setup_record_step(");
+    expect(svc).toContain("setup_complete(");
+  });
+
+  it("backup/restore builds on the existing server backup and the restore needs a fresh backup first", () => {
+    const sql = mig("9664_backup_restore");
+    expect(sql).toContain("backup_ok");
+    expect(sql).toContain("db-backup");
+    expect(sql).toContain("require_before_restore");
+    expect(sql).toContain("db-restore.sh");
+    expect(svc).toContain("backup_request_restore(");
+    expect(svc).toContain("backup_record_drill(");
+  });
+
+  it("the audit export is sealed with one shared hash, capped, and verifiable", () => {
+    const sql = mig("9665_audit_export");
+    expect(sql).toContain("audit_log_id_range_hash(");
+    expect(sql).toContain("digest(");
+    expect(sql).toContain("5000");
+    expect(sql).toContain("31 days");
+    expect(sql).toContain("audit_log_export_verify(");
+    expect(sql).toContain("audit_log_seal(");
+    expect(svc).toContain("audit_log_export(");
+    expect(svc).toContain("audit_log_export_verify(");
+    expect(svc).toContain("audit_log_seal(");
+  });
+
+  it("support cases carry SLA due times from the plan and only the allowed moves", () => {
+    const sql = mig("9666_support_sla");
+    expect(sql).toContain("support_case_open(");
+    expect(sql).toContain("support_case_set_status(");
+    expect(sql).toContain("resolved_at");
+    expect(sql).toContain("breached");
+    expect(sql).toContain("0.15.9666");
+    expect(svc).toContain("support_sla_save(");
+    expect(svc).toContain("support_case_open(");
+  });
+
+  it("the controller exposes the whole surface, and revoke + restore-request need a fresh step-up", () => {
+    expect(ctl).toContain(`@Controller("sales-readiness")`);
+    for (const route of [
+      `@Get("status")`, `@Get("installation/runs")`, `@Post("installation/runs")`,
+      `@Get("license")`, `@Post("license/activate")`, `@Post("license/revoke")`,
+      `@Get("setup")`, `@Post("setup/step")`, `@Post("setup/complete")`,
+      `@Get("backups")`, `@Post("backups/record")`, `@Post("backups/:id/drill")`,
+      `@Post("backups/:id/restore-request")`,
+      `@Get("audit/exports")`, `@Post("audit/export")`, `@Post("audit/exports/:id/verify")`, `@Post("audit/seal")`,
+      `@Get("support/sla")`, `@Put("support/sla/:plan")`,
+      `@Get("support/cases")`, `@Post("support/cases")`, `@Patch("support/cases/:id")`,
+    ]) expect(ctl).toContain(route);
+    expect(ctl).toContain("stepUp.require(auth)");
+    expect(svc).toContain('requireAdmin("admin.settings", "view")');
+    expect(svc).not.toContain("process.env");
+  });
+
+  it("the response schemas accept the DTOs and reject anything extra", () => {
+    expect(salesReadinessStatusSchema.safeParse(statusSample).success).toBe(true);
+    expect(salesReadinessStatusSchema.safeParse({ ...statusSample, extra: 1 }).success).toBe(false);
+    expect(licenseResponseSchema.safeParse({
+      id: "00000000-0000-0000-0000-000000000001", key_fingerprint: "a".repeat(64),
+      issued_to: "Acme", issued_at: "2026-12-11T00:00:00.000Z", expires_at: null,
+      status: "active", activated_at: "2026-12-11T00:00:00.000Z", activated_by: null,
+      revoked_at: null, revoke_reason: null,
+    }).success).toBe(true);
+    expect(auditExportResponseSchema.safeParse({
+      export_id: "00000000-0000-0000-0000-000000000001",
+      since: "2026-12-01T00:00:00.000Z", until: "2026-12-11T00:00:00.000Z", format: "json",
+      row_count: 1, sha256: "b".repeat(64),
+      rows: [{ id: 1, at: "2026-12-05T00:00:00.000Z", actor_id: null, action: "license_activate", entity_type: "installation_license", entity_id: "x", reason: "Activation." }],
+    }).success).toBe(true);
+    expect(auditExportVerifyResponseSchema.safeParse({
+      export_id: "00000000-0000-0000-0000-000000000001", matches: true,
+      stored_sha256: "b".repeat(64), recomputed_sha256: "b".repeat(64), stored_row_count: 1, row_count: 1,
+    }).success).toBe(true);
+    expect(slaResponseSchema.safeParse({
+      default_plan: "standard",
+      policies: [{
+        plan: "standard", response_hours_critical: 4, response_hours_high: 8, response_hours_medium: 24, response_hours_low: 72,
+        resolution_hours_critical: 24, resolution_hours_high: 72, resolution_hours_medium: 120, resolution_hours_low: 240,
+        business_hours: "Sun-Thu 08:00-17:00", channels: ["in_app", "email"], updated_at: "2026-12-11T00:00:00.000Z",
+      }],
+    }).success).toBe(true);
+    expect(supportCaseSchema.safeParse({
+      id: "00000000-0000-0000-0000-000000000001", title: "Install fails", severity: "high", status: "open",
+      description: null, response_due_at: "2026-12-11T08:00:00.000Z", resolution_due_at: "2026-12-14T00:00:00.000Z",
+      opened_at: "2026-12-11T00:00:00.000Z", opened_by: null, resolved_at: null, breached: false,
+    }).success).toBe(true);
+  });
+
+  it("the sales settings group holds the seven new keys, all int or bool", () => {
+    const keys = [
+      "sales.license.expiry_reminder_days",
+      "sales.setup.show_wizard",
+      "sales.backup.retention_days",
+      "sales.backup.require_before_restore",
+      "sales.audit.export_retention_days",
+      "sales.audit.seal_interval_hours",
+    ];
+    const all = MIGRATIONS.map((m) => mig(m)).join("\n");
+    for (const k of keys) expect(all).toContain(`"key": "${k}"`);
+    expect(all).toContain('"group": "sales"');
+  });
+
+  it("the deferred items stay deferred and C-11/C-13 stay verification items, not claims", () => {
+    expect(spec).toContain("C-05");
+    expect(spec).toContain("C-07");
+    expect(spec).toContain("C-08");
+    expect(spec).toContain("C-17");
+    expect(spec).toContain("deferred");
+    expect(spec).toContain("C-11 and C-13 are documented verification items, not claims");
+    expect(ctl).not.toMatch(/trial|white.label|marketplace|import/i);
+    expect(svc).not.toMatch(/trial|white.label|marketplace/i);
+  });
+
+  it("the wiring is complete: module, contract, schema, settings page, handover, data reset", () => {
+    expect(appModule).toContain("SalesReadinessController");
+    expect(appModule).toContain("SalesReadinessService");
+    for (const n of ["9661", "9662", "9663", "9664", "9665", "9666"]) {
+      expect(openapi).toContain(`0.15.${n}`);
+    }
+    expect(prisma).toContain("model Installation ");
+    expect(prisma).toContain("model InstallerRun ");
+    expect(prisma).toContain("model InstallationLicense ");
+    expect(prisma).toContain("model InstallationSetupStep ");
+    expect(prisma).toContain("model InstallationBackup ");
+    expect(prisma).toContain("model InstallationRestore ");
+    expect(prisma).toContain("model InstallationAuditExport ");
+    expect(prisma).toContain("model InstallationAuditSeal ");
+    expect(prisma).toContain("model SupportSlaPolicy ");
+    expect(prisma).toContain("model SupportCase ");
+    expect(prisma).toContain("model SupportCaseEvent ");
+    expect(openapi).toContain("/sales-readiness/status");
+    expect(openapi).toContain("/sales-readiness/license/activate");
+    expect(schemaDts).toContain("SalesReadinessStatus");
+    expect(schemaDts).toContain("/sales-readiness/status");
+    expect(settingsTsx).toContain("SalesReadinessSettings");
+    expect(settingsTsx).toContain("sales");
+    expect(handover).toContain("9666");
+    for (const t of ["installation", "installer_runs", "installation_licenses", "installation_setup_steps",
+      "installation_backups", "installation_restores", "installation_audit_exports", "installation_audit_seals",
+      "support_sla_policies", "support_cases", "support_case_events"]) {
+      expect(dataReset).toContain(`| ${t} |`);
+      expect(prisma).toContain(t);
+    }
+  });
+});

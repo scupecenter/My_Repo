@@ -5,6 +5,12 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9666 (2026-12-11): PMO bundle J-5, support model and SLA (migration 9666, mirror `db/sql/9666_support_sla.sql`; spec `docs/specs/pmo-bundle-j5-sales-readiness.md`). Two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and support cases with due times from the default plan (`GET /sales-readiness/support/sla`, `PUT /sales-readiness/support/sla/{plan}`, `GET`/`POST /sales-readiness/support/cases`, `PATCH /sales-readiness/support/cases/{id}`; `support_sla_save`, `support_case_open`, `support_case_set_status`; reason, audited). Customer guides `docs/customer/12-support-sla-and-training.md`.
+    - 0.15.9665 (2026-12-11): PMO bundle J-5, tamper-resistant audit log export (migration 9665, mirror `db/sql/9665_audit_export.sql`; spec `docs/specs/pmo-bundle-j5-sales-readiness.md`). Sealed exports of the append-only audit log with a SHA-256 checksum over the row range and periodic seals (`GET /sales-readiness/audit/exports`, `POST /sales-readiness/audit/export`, `POST /sales-readiness/audit/exports/{id}/verify`, `POST /sales-readiness/audit/seal`; `audit_log_export`, `audit_log_export_verify`, `audit_log_seal`; at most 31 days and 5000 rows per export; reason, audited). Customer guide `docs/customer/11-backup-restore-and-audit.md`.
+    - 0.15.9664 (2026-12-11): PMO bundle J-5, backup and restore per installation (migration 9664, mirror `db/sql/9664_backup_restore.sql`; spec `docs/specs/pmo-bundle-j5-sales-readiness.md`). The backup and restore journal (`GET /sales-readiness/backups`, `POST /sales-readiness/backups/record`, `POST /sales-readiness/backups/{id}/drill`, `POST /sales-readiness/backups/{id}/restore-request`; `backup_record_run`, `backup_record_drill`, `backup_request_restore`; a restore request is refused without a successful backup within the last 24 hours while `sales.backup.require_before_restore` is on; reason, audited). Customer guide `docs/customer/11-backup-restore-and-audit.md`.
+    - 0.15.9663 (2026-12-11): PMO bundle J-5, setup wizard at installation (migration 9663, mirror `db/sql/9663_setup_wizard.sql`; spec `docs/specs/pmo-bundle-j5-sales-readiness.md`). The guided setup: domain, branding, identity (SSO/SAML/SCIM, migration 8109), MFA, license and backup (`GET /sales-readiness/setup`, `POST /sales-readiness/setup/step`, `POST /sales-readiness/setup/complete`; `setup_record_step`, `setup_complete`; the wizard completes only when domain, branding, identity and MFA are done; reason, audited). No new identity backend. Customer guide `docs/customer/10-installation-and-setup.md`.
+    - 0.15.9662 (2026-12-11): PMO bundle J-5, license key per installation (migration 9662, mirror `db/sql/9662_license_activation.sql`; spec `docs/specs/pmo-bundle-j5-sales-readiness.md`). One license per installation, activated at setup; only the SHA-256 fingerprint of the key is stored, never the key (`GET /sales-readiness/license`, `POST /sales-readiness/license/activate`, `POST /sales-readiness/license/revoke`; `license_activate`, `license_revoke`; reason, audited). No subscription, no billing, no usage metering; the license does not limit projects, sites or users. Customer guide `docs/customer/10-installation-and-setup.md`.
+    - 0.15.9661 (2026-12-11): PMO bundle J-5, installer, upgrade and rollback (migration 9661, mirror `db/sql/9661_installer_upgrade_rollback.sql`; spec `docs/specs/pmo-bundle-j5-sales-readiness.md`). The installed version and the journal of upgrades and rollbacks (`GET /sales-readiness/status`, `GET`/`POST /sales-readiness/installation/runs`; `installer_record_run`; a successful upgrade moves the version forward, a successful rollback moves it back; reason, audited). The API never runs an upgrade or a rollback. Operator procedure `docs/ops/install-upgrade-rollback.md`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -18597,6 +18603,473 @@ paths:
               schema: {$ref: '#/components/schemas/ScopedSettingDeleteResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/status:
+    get:
+      tags: [settings]
+      operationId: getSalesReadinessStatus
+      summary: The sales-readiness status of this installation (0.15.9661)
+      description: |
+        0.15.9661-0.15.9666. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings (license reminder days, show wizard, backup retention, require a fresh backup before restore, audit export retention, seal interval). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /sales-readiness/installation/runs:
+    get:
+      tags: [settings]
+      operationId: listInstallerRuns
+      summary: The recorded installer runs (0.15.9661)
+      description: |
+        0.15.9661. The journal of upgrades and rollbacks recorded for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/SalesReadinessInstallerRun'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: recordInstallerRun
+      summary: Record an installer run (0.15.9661)
+      description: |
+        0.15.9661. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`). A successful upgrade moves the installed version to the new version; a successful rollback moves it back; a failed run moves nothing. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: installer_record_run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessRecordRunInput'}
+      responses:
+        '200':
+          description: The recorded run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessInstallerRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license:
+    get:
+      tags: [settings]
+      operationId: getSalesLicense
+      summary: The license of this installation (0.15.9662)
+      description: |
+        0.15.9662. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The license.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /sales-readiness/license/activate:
+    post:
+      tags: [settings]
+      operationId: activateSalesLicense
+      summary: Activate the license key (0.15.9662)
+      description: |
+        0.15.9662. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: license_activate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessActivateLicenseInput'}
+      responses:
+        '200':
+          description: The activated license.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/revoke:
+    post:
+      tags: [settings]
+      operationId: revokeSalesLicense
+      summary: Revoke the license (0.15.9662)
+      description: |
+        0.15.9662. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
+      x-db-path: license_revoke
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The revoked license.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/setup:
+    get:
+      tags: [settings]
+      operationId: getSalesSetup
+      summary: The setup wizard state (0.15.9663)
+      description: |
+        0.15.9663. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The setup state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /sales-readiness/setup/step:
+    post:
+      tags: [settings]
+      operationId: recordSalesSetupStep
+      summary: Record one setup step (0.15.9663)
+      description: |
+        0.15.9663. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made, for example the identity provider or the MFA mode; a detail; reason 3 to 500 characters, audited `setup_step_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: setup_record_step
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessSetupStepInput'}
+      responses:
+        '200':
+          description: The recorded step.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSetupStep'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/setup/complete:
+    post:
+      tags: [settings]
+      operationId: completeSalesSetup
+      summary: Complete the setup wizard (0.15.9663)
+      description: |
+        0.15.9663. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps. Needs `admin.settings` edit (403 `action_forbidden`).
+      x-db-path: setup_complete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The setup state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/backups:
+    get:
+      tags: [settings]
+      operationId: getSalesBackups
+      summary: The backup and restore journal (0.15.9664)
+      description: |
+        0.15.9664. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The journal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessBackups'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /sales-readiness/backups/record:
+    post:
+      tags: [settings]
+      operationId: recordSalesBackup
+      summary: Record a backup run (0.15.9664)
+      description: |
+        0.15.9664. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: backup_record_run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessRecordBackupInput'}
+      responses:
+        '200':
+          description: The recorded backup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessBackup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/backups/{id}/drill:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: recordSalesBackupDrill
+      summary: Record a restore drill (0.15.9664)
+      description: |
+        0.15.9664. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup; field errors (422 `validation_failed`).
+      x-db-path: backup_record_drill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessRecordDrillInput'}
+      responses:
+        '200':
+          description: The recorded drill.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessRestore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/backups/{id}/restore-request:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: requestSalesBackupRestore
+      summary: Request a restore (0.15.9664)
+      description: |
+        0.15.9664. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup.
+      x-db-path: backup_request_restore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The recorded restore request.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessRestore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/audit/exports:
+    get:
+      tags: [settings]
+      operationId: listSalesAuditExports
+      summary: The sealed audit exports and seals (0.15.9665)
+      description: |
+        0.15.9665. The journal of sealed audit exports and seals for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The journal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditExports'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /sales-readiness/audit/export:
+    post:
+      tags: [settings]
+      operationId: exportSalesAudit
+      summary: Export a sealed slice of the audit log (0.15.9665)
+      description: |
+        0.15.9665. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export. Returns the rows with a SHA-256 checksum over the row range; the export's own audit row is written after the hash, so it is not part of the hashed range. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: audit_log_export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessAuditExportInput'}
+      responses:
+        '200':
+          description: The export with its rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditExportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/audit/exports/{id}/verify:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: verifySalesAuditExport
+      summary: Verify a sealed audit export (0.15.9665)
+      description: |
+        0.15.9665. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown export.
+      x-db-path: audit_log_export_verify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The verification result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditExportVerify'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/audit/seal:
+    post:
+      tags: [settings]
+      operationId: sealSalesAudit
+      summary: Seal the audit log since the previous seal (0.15.9665)
+      description: |
+        0.15.9665. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page. Needs `admin.settings` edit (403 `action_forbidden`).
+      x-db-path: audit_log_seal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The seal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditSeal'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/support/sla:
+    get:
+      tags: [settings]
+      operationId: getSalesSla
+      summary: The support SLA plans (0.15.9666)
+      description: |
+        0.15.9666. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The plans.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSla'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /sales-readiness/support/sla/{plan}:
+    parameters:
+    - {name: plan, in: path, required: true, schema: {type: string, enum: [standard, premium]}}
+    put:
+      tags: [settings]
+      operationId: saveSalesSla
+      summary: Save one SLA plan (0.15.9666)
+      description: |
+        0.15.9666. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: support_sla_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessSaveSlaInput'}
+      responses:
+        '200':
+          description: The saved plan.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSlaPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/support/cases:
+    get:
+      tags: [settings]
+      operationId: listSalesCases
+      summary: The support cases (0.15.9666)
+      description: |
+        0.15.9666. The support cases of this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The cases.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/SalesReadinessCase'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: openSalesCase
+      summary: Open a support case (0.15.9666)
+      description: |
+        0.15.9666. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: support_case_open
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessOpenCaseInput'}
+      responses:
+        '200':
+          description: The opened case.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessCase'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/support/cases/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [settings]
+      operationId: setSalesCaseStatus
+      summary: Move a support case (0.15.9666)
+      description: |
+        0.15.9666. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`). Resolving stamps the resolution time and whether the resolution breached its due time. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown case; field errors (422 `validation_failed`).
+      x-db-path: support_case_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessSetCaseStatusInput'}
+      responses:
+        '200':
+          description: The moved case.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessCase'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/system-values/{group}:
     parameters:
@@ -41098,6 +41571,272 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    SalesReadinessStatus:
+      description: '0.15.9661. The sales-readiness status of one on-prem installation.'
+      type: object
+      required: [installed_version, license, setup, last_successful_backup, audit_exports, audit_seals, default_sla_plan, settings]
+      properties:
+        installed_version: {type: string}
+        license: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        setup: {$ref: '#/components/schemas/SalesReadinessSetup'}
+        last_successful_backup: {type: [string, 'null'], format: date-time}
+        audit_exports: {type: integer, minimum: 0}
+        audit_seals: {type: integer, minimum: 0}
+        default_sla_plan: {type: string, enum: [standard, premium]}
+        settings:
+          type: object
+          required: [license_expiry_reminder_days, show_wizard, backup_retention_days, require_before_restore, audit_export_retention_days, seal_interval_hours]
+          properties:
+            license_expiry_reminder_days: {type: integer}
+            show_wizard: {type: boolean}
+            backup_retention_days: {type: integer}
+            require_before_restore: {type: boolean}
+            audit_export_retention_days: {type: integer}
+            seal_interval_hours: {type: integer}
+    SalesReadinessInstallerRun:
+      description: '0.15.9661. One recorded upgrade or rollback of this installation.'
+      type: object
+      required: [id, kind, from_version, to_version, status, reason, recorded_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [upgrade, rollback]}
+        from_version: {type: string}
+        to_version: {type: string}
+        status: {type: string, enum: [ok, failed, rolled_back, running]}
+        backup_ref: {type: [string, 'null']}
+        reason: {type: string}
+        recorded_at: {type: string, format: date-time}
+    SalesReadinessRecordRunInput:
+      type: object
+      additionalProperties: false
+      required: [kind, from_version, to_version, status]
+      properties:
+        kind: {type: string, enum: [upgrade, rollback]}
+        from_version: {type: string, minLength: 1, maxLength: 50}
+        to_version: {type: string, minLength: 1, maxLength: 50}
+        status: {type: string, enum: [ok, failed, rolled_back, running]}
+        backup_ref: {type: [string, 'null'], maxLength: 500}
+    SalesReadinessReasonInput:
+      description: '0.15.9661. A reason only (3 to 500 characters).'
+      allOf:
+      - $ref: '#/components/schemas/WithReason'
+    SalesReadinessLicense:
+      description: '0.15.9662. The license of one installation. Only the fingerprint is stored.'
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [not_activated, active, expired, revoked, superseded]}
+        key_fingerprint: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        issued_to: {type: [string, 'null']}
+        expires_at: {type: [string, 'null'], format: date-time}
+        activated_at: {type: [string, 'null'], format: date-time}
+    SalesReadinessActivateLicenseInput:
+      type: object
+      additionalProperties: false
+      required: [key, issued_to]
+      properties:
+        key: {type: string, pattern: '^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$'}
+        issued_to: {type: string, minLength: 3, maxLength: 200}
+        expires_at: {type: [string, 'null'], format: date-time}
+    SalesReadinessSetup:
+      description: '0.15.9663. The setup wizard of one installation.'
+      type: object
+      required: [completed, required_missing, steps]
+      properties:
+        completed: {type: boolean}
+        completed_at: {type: [string, 'null'], format: date-time}
+        required_missing: {type: array, items: {type: string, enum: [domain, branding, identity, mfa]}}
+        steps: {type: array, items: {$ref: '#/components/schemas/SalesReadinessSetupStep'}}
+    SalesReadinessSetupStep:
+      type: object
+      required: [step, status]
+      properties:
+        step: {type: string, enum: [domain, branding, identity, mfa, license, backup]}
+        status: {type: string, enum: [pending, done, skipped]}
+        choice: {type: [string, 'null']}
+        detail: {type: [string, 'null']}
+        updated_at: {type: string, format: date-time}
+    SalesReadinessSetupStepInput:
+      type: object
+      additionalProperties: false
+      required: [step, status]
+      properties:
+        step: {type: string, enum: [domain, branding, identity, mfa, license, backup]}
+        status: {type: string, enum: [pending, done, skipped]}
+        choice: {type: [string, 'null'], maxLength: 200}
+        detail: {type: [string, 'null'], maxLength: 1000}
+    SalesReadinessBackups:
+      description: '0.15.9664. The backup and restore journal of one installation.'
+      type: object
+      required: [last_successful_backup, runs, drills, restores]
+      properties:
+        last_successful_backup: {type: [string, 'null'], format: date-time}
+        runs: {type: array, items: {$ref: '#/components/schemas/SalesReadinessBackup'}}
+        drills: {type: array, items: {$ref: '#/components/schemas/SalesReadinessRestore'}}
+        restores: {type: array, items: {$ref: '#/components/schemas/SalesReadinessRestore'}}
+    SalesReadinessBackup:
+      type: object
+      required: [id, kind, location, status, started_at, recorded_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [full, incremental]}
+        location: {type: string}
+        size_bytes: {type: [integer, 'null'], minimum: 0}
+        checksum: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        status: {type: string, enum: [ok, failed]}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        recorded_at: {type: string, format: date-time}
+    SalesReadinessRecordBackupInput:
+      type: object
+      additionalProperties: false
+      required: [kind, location, status]
+      properties:
+        kind: {type: string, enum: [full, incremental]}
+        location: {type: string, minLength: 1, maxLength: 500}
+        size_bytes: {type: [integer, 'null'], minimum: 0}
+        checksum: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        status: {type: string, enum: [ok, failed]}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+    SalesReadinessRestore:
+      type: object
+      required: [id, backup_id, kind, status, requested_at]
+      properties:
+        id: {type: string, format: uuid}
+        backup_id: {type: string, format: uuid}
+        kind: {type: string, enum: [drill, restore]}
+        status: {type: string, enum: [requested, ok, failed]}
+        requested_at: {type: string, format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        note: {type: [string, 'null']}
+    SalesReadinessRecordDrillInput:
+      type: object
+      additionalProperties: false
+      required: [result]
+      properties:
+        result: {type: string, enum: [ok, failed]}
+        note: {type: [string, 'null'], maxLength: 1000}
+    SalesReadinessAuditExports:
+      description: '0.15.9665. The sealed audit exports and seals of one installation.'
+      type: object
+      required: [exports, seals]
+      properties:
+        exports: {type: array, items: {$ref: '#/components/schemas/SalesReadinessAuditExport'}}
+        seals: {type: array, items: {$ref: '#/components/schemas/SalesReadinessAuditSeal'}}
+    SalesReadinessAuditExport:
+      type: object
+      required: [id, since, until, format, first_id, last_id, row_count, sha256, exported_at]
+      properties:
+        id: {type: string, format: uuid}
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+        format: {type: string, enum: [json, csv]}
+        first_id: {type: integer, minimum: 0}
+        last_id: {type: integer, minimum: 0}
+        row_count: {type: integer, minimum: 0}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        exported_at: {type: string, format: date-time}
+    SalesReadinessAuditExportResult:
+      description: '0.15.9665. A sealed audit export with its rows.'
+      allOf:
+      - $ref: '#/components/schemas/SalesReadinessAuditExport'
+      - type: object
+        required: [rows]
+        properties:
+          rows: {type: array, items: {type: object}}
+    SalesReadinessAuditExportVerify:
+      type: object
+      required: [id, matches, sha256]
+      properties:
+        id: {type: string, format: uuid}
+        matches: {type: boolean}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        recomputed_sha256: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+    SalesReadinessAuditExportInput:
+      type: object
+      additionalProperties: false
+      required: [since, until, format]
+      properties:
+        since: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+        format: {type: string, enum: [json, csv]}
+    SalesReadinessAuditSeal:
+      type: object
+      required: [id, sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_at]
+      properties:
+        id: {type: string, format: uuid}
+        sealed_from: {type: string, format: date-time}
+        sealed_to: {type: string, format: date-time}
+        first_id: {type: integer, minimum: 0}
+        last_id: {type: integer, minimum: 0}
+        row_count: {type: integer, minimum: 0}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        sealed_at: {type: string, format: date-time}
+    SalesReadinessSla:
+      description: '0.15.9666. The two support SLA plans of one installation.'
+      type: object
+      required: [default_plan, plans]
+      properties:
+        default_plan: {type: string, enum: [standard, premium]}
+        plans: {type: array, items: {$ref: '#/components/schemas/SalesReadinessSlaPolicy'}}
+    SalesReadinessSlaHours:
+      type: object
+      required: [critical, high, medium, low]
+      properties:
+        critical: {type: integer, minimum: 1, maximum: 720}
+        high: {type: integer, minimum: 1, maximum: 720}
+        medium: {type: integer, minimum: 1, maximum: 720}
+        low: {type: integer, minimum: 1, maximum: 720}
+    SalesReadinessSlaPolicy:
+      type: object
+      required: [plan, response_hours, resolution_hours, business_hours, channels]
+      properties:
+        plan: {type: string, enum: [standard, premium]}
+        response_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
+        resolution_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
+        business_hours: {type: string}
+        channels: {type: array, items: {type: string}}
+    SalesReadinessSaveSlaInput:
+      type: object
+      additionalProperties: false
+      required: [response_hours, resolution_hours, business_hours, channels]
+      properties:
+        response_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
+        resolution_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
+        business_hours: {type: string, minLength: 1, maxLength: 200}
+        channels: {type: array, items: {type: string, minLength: 1, maxLength: 50}, maxItems: 10}
+        is_default: {type: boolean}
+    SalesReadinessCase:
+      description: '0.15.9666. One support case of one installation.'
+      type: object
+      required: [id, title, severity, status, response_due_at, resolution_due_at, opened_at, breached]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        severity: {type: string, enum: [critical, high, medium, low]}
+        status: {type: string, enum: [open, in_progress, waiting, resolved, closed]}
+        description: {type: [string, 'null']}
+        response_due_at: {type: string, format: date-time}
+        resolution_due_at: {type: string, format: date-time}
+        opened_at: {type: string, format: date-time}
+        resolved_at: {type: [string, 'null'], format: date-time}
+        breached: {type: boolean}
+    SalesReadinessOpenCaseInput:
+      type: object
+      additionalProperties: false
+      required: [title, severity]
+      properties:
+        title: {type: string, minLength: 3, maxLength: 200}
+        severity: {type: string, enum: [critical, high, medium, low]}
+        description: {type: [string, 'null'], maxLength: 2000}
+    SalesReadinessSetCaseStatusInput:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [open, in_progress, waiting, resolved, closed]}
+        note: {type: [string, 'null'], maxLength: 1000}
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]
