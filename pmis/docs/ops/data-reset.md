@@ -305,6 +305,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
+| schedule_links | KEEP | Schedule links (migration 9622): local rows linked to provider schedule tasks, WBS and dependencies. Integration history. |
+| schedule_runs | KEEP | Schedule runs (migration 9622): import/export runs with counts. Integration audit history. |
 | calendar_links | KEEP | Calendar links (migration 9621): local rows linked to provider events, dates and sync state. Integration history. |
 | calendar_events | KEEP | Calendar sync events (migration 9621): the deduplicated inbound/outbound event log. Integration audit history. |
 | slack_messages | KEEP | Channel chat messages (migration 9620): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |

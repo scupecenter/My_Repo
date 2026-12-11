@@ -930,6 +930,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  // Project schedule sync (migration 9622).
+  ['post', '/settings/integrations/external/schedule/links'],
+  ['get', '/settings/integrations/external/schedule/links'],
+  ['post', '/settings/integrations/external/schedule/import'],
+  ['post', '/settings/integrations/external/schedule/export'],
   // Calendar sync (migration 9621).
   ['post', '/settings/integrations/external/calendar/links'],
   ['get', '/settings/integrations/external/calendar/links'],

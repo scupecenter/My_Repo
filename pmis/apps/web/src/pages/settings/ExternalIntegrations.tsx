@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -31,6 +31,14 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'client_id', label: 'extint.client_id', type: 'text' },
     { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
     { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'text' },
+  ],
+  schedule: [
+    { key: 'schedule_provider', label: 'extint.schedule_provider', type: 'select', options: [{ value: 'ms_project', label: 'extint.provider_ms_project' }, { value: 'p6', label: 'extint.provider_p6' }] },
+    { key: 'project_key', label: 'extint.project_key', type: 'text' },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'file_format', label: 'extint.file_format', type: 'select', options: [{ value: 'mpp', label: 'MPP' }, { value: 'xml', label: 'XML' }, { value: 'xer', label: 'XER' }] },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'text' },
   ],
@@ -380,10 +388,133 @@ function CalendarActivity({ ar }: { ar: boolean }) {
   );
 }
 
+
+function ScheduleActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const links = useScheduleLinks();
+  const saveLink = useSaveScheduleLink();
+  const imp = useImportSchedule();
+  const exp = useExportSchedule();
+  const [entity, setEntity] = useState('task');
+  const [localId, setLocalId] = useState('');
+  const [extId, setExtId] = useState('');
+  const [wbs, setWbs] = useState('');
+  const [direction, setDirection] = useState('two_way');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [tasksJson, setTasksJson] = useState('');
+  const [fileRef, setFileRef] = useState('');
+  const [exportPayload, setExportPayload] = useState<string | null>(null);
+  if (!links.data) return <QueryFallback queries={[links]} testid="schedule-links-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-schedule">
+      <h3 className="font-semibold">{t('extint.kind_schedule')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+            <option value="task">{t('extint.ent_task')}</option>
+            <option value="site">{t('extint.ent_site')}</option>
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.external_id')}</span>
+          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.wbs')}</span>
+          <input className="input w-full" value={wbs} onChange={(e) => setWbs(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.direction')}</span>
+          <select className="input w-full" value={direction} onChange={(e) => setDirection(e.target.value)}>
+            <option value="two_way">{t('extint.dir_two_way')}</option>
+            <option value="inbound">{t('extint.dir_inbound')}</option>
+            <option value="outbound">{t('extint.dir_outbound')}</option>
+          </select>
+        </label>
+        <div className="flex items-end justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!localId || !extId || saveLink.isPending}>{t('extint.new_link')}</button>
+        </div>
+      </form>
+      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} reasonRequired onSubmit={async (reason) => {
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId, wbs: wbs || undefined, direction, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {links.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.items.map((l) => (
+            <li key={l.id} className="py-2 text-sm">
+              <span className="font-medium">{l.external_id}</span>
+              <span className="text-mute"> · {l.entity_type} · {l.wbs ?? ''} · {l.direction} · {l.status}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn btn-secondary" onClick={() => setImportOpen(true)}>{t('extint.import')}</button>
+        <button className="btn btn-secondary" onClick={() => setExportOpen(true)}>{t('extint.export')}</button>
+      </div>
+      {imp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(imp.error)}</p>}
+      {exp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(exp.error)}</p>}
+      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={t('extint.import')} reasonRequired onSubmit={async (reason) => {
+        let tasks: unknown[] = [];
+        try { tasks = JSON.parse(tasksJson || '[]') as unknown[]; } catch { throw new Error('Invalid JSON'); }
+        await imp.mutateAsync({ tasks, file_ref: fileRef || undefined, reason });
+        toast(t('settings.audited'));
+        setImportOpen(false);
+      }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.tasks_json')}</span>
+          <textarea className="input w-full" rows={6} value={tasksJson} onChange={(e) => setTasksJson(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.file_ref')}</span>
+          <input className="input w-full" value={fileRef} onChange={(e) => setFileRef(e.target.value)} />
+        </label>
+      </FormDialog>
+      <FormDialog open={exportOpen} onClose={() => setExportOpen(false)} title={t('extint.export')} reasonRequired onSubmit={async (reason) => {
+        const res = await exp.mutateAsync({ reason });
+        if (res.payload) setExportPayload(JSON.stringify(res.payload, null, 2));
+        toast(t('settings.audited'));
+        setExportOpen(false);
+      }} />
+      {exportPayload && (
+        <pre className="mt-2 max-h-64 overflow-auto rounded bg-surface-muted p-2 text-xs">{exportPayload}</pre>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.runs')}</h4>
+      {links.data.runs.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_runs')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.runs.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <span className="font-medium">{r.direction}</span>
+              <span className="text-mute"> · {r.status} · {fmtDateTime(r.received_at, ar)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'calendar') return <CalendarActivity ar={ar} />;
+  if (kind === 'schedule') return <ScheduleActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }

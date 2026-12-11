@@ -13,7 +13,7 @@ import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar', 'schedule'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -29,6 +29,8 @@ const configSchema = z.object({
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  schedule_provider: z.enum(['ms_project', 'p6']).optional(),
+  file_format: z.enum(['mpp', 'xml', 'xer']).optional(),
   calendar_provider: z.enum(['google', 'outlook']).optional(),
   calendar_id: z.string().trim().min(1).max(500).optional(),
   client_id: z.string().trim().min(1).max(500).optional(),
@@ -101,6 +103,37 @@ const releaseItemBody = z.object({
   reason,
 }).strict();
 
+const scheduleLinkBody = z.object({
+  entity_type: z.enum(['task', 'site']),
+  local_id: z.string().trim().min(1).max(200),
+  external_id: z.string().trim().min(1).max(512),
+  wbs: z.string().trim().max(100).optional(),
+  external_key: z.string().trim().max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
+  local_version: z.string().max(200).optional(),
+  external_version: z.string().max(200).optional(),
+  predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
+  planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  reason,
+}).strict();
+const scheduleImportBody = z.object({
+  tasks: z.array(z.object({
+    external_id: z.string().trim().min(1).max(512),
+    wbs: z.string().trim().max(100).optional(),
+    name: z.string().trim().max(300).optional(),
+    planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
+    entity_type: z.enum(['task', 'site']).optional(),
+    local_id: z.string().trim().min(1).max(200).optional(),
+  }).passthrough()).max(5000),
+  file_ref: z.string().trim().max(1000).optional(),
+  reason,
+}).strict();
+
+
 const calendarLinkBody = z.object({
   entity_type: z.enum(['task', 'record', 'site']),
   local_id: z.string().trim().min(1).max(200),
@@ -157,6 +190,8 @@ const PUBLIC_LIMIT = 120;
  * Calendar sync (migration 9621): task dates to and from an external calendar, plus busy times.
  * The stored secret is the OAuth client secret or a service-account JSON key; access tokens are
  * acquired by the service, never hardcoded.
+ * Project schedule sync (migration 9622): import/export of project schedules, WBS, tasks and
+ * dependencies. The stored secret is the provider API token, used only for API calls.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
@@ -282,6 +317,9 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'schedule' && (!b.config.schedule_provider || !b.config.project_key)) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A schedule provider and project key are required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'calendar' && (!b.config.calendar_provider || !b.config.calendar_id)) {
       throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar provider and calendar id are required to enable this integration.' }]);
@@ -1009,6 +1047,78 @@ export class ExternalIntegrationsService {
     const data = (await res.json().catch(() => ({}))) as Json;
     const first = ((data.value as Json[]) ?? [])[0] ?? {};
     return { provider, calendar_id: calendarId, busy: (first.scheduleItems as unknown[]) ?? [] };
+  }
+
+  // ---- Project schedule sync (migration 9622) ----
+  private async scheduleSetting(): Promise<{ provider: string; projectKey: string; config: Json; secret: string }> {
+    const s = await this.setting('schedule');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Project schedule sync is off. A System Admin enables it in Settings first.' });
+    }
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : '';
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    if (provider !== 'ms_project' && provider !== 'p6') {
+      throw problems.validation([{ path: '/config/schedule_provider', code: 'invalid', message: 'A schedule provider is required.' }]);
+    }
+    if (!/^[A-Z][A-Z0-9_]{1,19}$/.test(projectKey)) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required.' }]);
+    }
+    return { provider, projectKey, config: s.config, secret: s.secret };
+  }
+
+  async saveScheduleLink(raw: unknown): Promise<Json> {
+    const b = parse(scheduleLinkBody, raw);
+    const { provider, projectKey } = await this.scheduleSetting();
+    const payload = { ...b, provider, project_key: projectKey };
+    return this.door(Prisma.sql`SELECT schedule_link_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async listScheduleLinks(): Promise<Json> {
+    const s = await this.setting('schedule');
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : null;
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : null;
+    return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text) AS r`);
+  }
+
+  /** Applies a provider schedule: links are upserted and the linked tasks' planned dates are written. */
+  async importSchedule(raw: unknown): Promise<Json> {
+    const b = parse(scheduleImportBody, raw);
+    const { provider, projectKey } = await this.scheduleSetting();
+    const payload = { ...b, provider, project_key: projectKey };
+    return this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  /** Exports the linked schedule: posts it to the provider API when one is configured, else returns the payload for file download. */
+  async exportSchedule(raw: unknown): Promise<Json> {
+    const b = parse(pushBody, raw);
+    const { provider, projectKey, config, secret } = await this.scheduleSetting();
+    const run = await this.door(Prisma.sql`SELECT schedule_run_start(${provider}::text, ${projectKey}::text, 'export'::text, NULL::text, ${b.reason}::text) AS r`);
+    const payload = await this.door(Prisma.sql`SELECT schedule_export_json(${provider}::text, ${projectKey}::text) AS r`);
+    const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
+    if (!baseUrl) {
+      const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid, 'processed'::text, 'export payload returned for file download'::text, NULL::jsonb) AS r`);
+      return { ...run, ...marked, payload };
+    }
+    const url = baseUrl.replace(/\/$/, '');
+    const bad = await checkWebhookUrl(url);
+    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
+    if (!error) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30_000),
+          redirect: 'error',
+        });
+        if (!res.ok) error = `provider answered ${res.status}`;
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'exported'}::text, NULL::jsonb) AS r`);
+    return { ...run, ...marked };
   }
 
   // ---- Release management (FT-43) ----

@@ -935,6 +935,32 @@ export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuer
   enabled: timeMin !== '' && timeMax !== '',
 });
 
+/** Project schedule sync (migration 9622): links, import, export, runs. */
+export type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };
+export type ScheduleRun = { id: string; provider: string; project_key: string; direction: string; file_ref: string | null; status: string; counts: Record<string, number>; note: string | null; received_at: string; processed_at: string | null };
+export const useScheduleLinks = () => useQuery({ queryKey: ['schedule-links'], queryFn: () => api.get<{ items: ScheduleLink[]; runs: ScheduleRun[] }>('/settings/integrations/external/schedule/links') });
+export const useSaveScheduleLink = () => {
+  const qc = useQueryClient();
+  return useMutation<ScheduleLink, ApiError, { entity_type: string; local_id: string; external_id: string; wbs?: string; direction?: string; predecessors?: string[]; planned_start?: string; planned_finish?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/links', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useImportSchedule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ run_id: string; status: string; counts: Record<string, number> }, ApiError, { tasks: unknown[]; file_ref?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/import', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useExportSchedule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ run_id: string; status: string; payload?: unknown }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/export', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

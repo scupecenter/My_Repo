@@ -1,0 +1,76 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as Pg } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+
+/** Project schedule sync (migration 9622): off by default, admin-activated, import counts bad tasks, export returns the payload when no provider API is set. */
+let app: NestExpressApplication;
+let db: Pg;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await app.close();
+  await db.end();
+});
+
+const SECRET = 'test-schedule-token-0123456789';
+const reason = 'schedule sync test';
+const UNKNOWN_ID = '00000000-0000-0000-0000-000000000000';
+
+async function viewer(): Promise<Api> {
+  const u = await makeUser(db, { assigned: false });
+  await grantProfile(db, u.id, [['sites', 'view']]);
+  await db.query("UPDATE users SET status = 'active' WHERE id = $1", [u.id]);
+  return loggedIn(app, u);
+}
+
+describe('project schedule sync integration (9622)', () => {
+  it('off refuses import and export; enabling needs a provider and a project key; the secret is never returned', async () => {
+    const { api } = await adminApi(app, db);
+    expect((await api.call('post', '/settings/integrations/external/schedule/import',
+      { tasks: [], reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/schedule/export',
+      { reason })).status).toBe(403);
+
+    const v = await viewer();
+    expect((await v.call('get', '/settings/integrations/external/schedule/links')).status).toBe(403);
+
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: {}, secret: SECRET, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'p6' }, secret: SECRET, reason })).status).toBe(422);
+    const saved = await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' }, secret: SECRET, reason });
+    expect(saved.status).toBe(200);
+    expect(saved.body.enabled).toBe(true);
+    expect(saved.body.has_secret).toBe(true);
+    expect(JSON.stringify(saved.body)).not.toContain(SECRET);
+  });
+
+  it('a link to a local row that does not exist is 404; the list is empty otherwise', async () => {
+    const { api } = await adminApi(app, db);
+    expect((await api.call('post', '/settings/integrations/external/schedule/links',
+      { entity_type: 'task', local_id: UNKNOWN_ID, external_id: 'EXT-1', reason })).status).toBe(404);
+    const list = await api.call('get', '/settings/integrations/external/schedule/links');
+    expect(list.status).toBe(200);
+    expect(list.body.items).toEqual([]);
+    expect(list.body.runs).toEqual([]);
+  });
+
+  it('import counts a task with no local record as an error and does not abort; export returns the payload when no provider API is set', async () => {
+    const { api } = await adminApi(app, db);
+    const imported = await api.call('post', '/settings/integrations/external/schedule/import',
+      { tasks: [{ external_id: 'EXT-1', entity_type: 'task', local_id: UNKNOWN_ID, planned_start: '2026-12-14' }], reason });
+    expect(imported.status).toBe(200);
+    expect(imported.body.run_id).toBeTruthy();
+    expect(imported.body.counts.errors).toBe(1);
+    expect(imported.body.counts.imported).toBe(0);
+    const exported = await api.call('post', '/settings/integrations/external/schedule/export', { reason });
+    expect(exported.status).toBe(200);
+    expect(exported.body.payload.provider).toBe('p6');
+    expect(exported.body.payload.project_key).toBe('SHAM_P6');
+    expect(exported.body.payload.tasks).toEqual([]);
+  });
+});
