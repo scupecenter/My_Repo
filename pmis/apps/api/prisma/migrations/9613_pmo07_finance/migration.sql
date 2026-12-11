@@ -795,8 +795,8 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''pmo_fx_rates''' IN def) = 0 THEN
-    IF position('''sla_rules'', ''sla_rule_sets''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the sla_rules keep anchor was not found'; END IF;
-    def := replace(def, '''sla_rules'', ''sla_rule_sets''', '''sla_rules'', ''sla_rule_sets'', ''pmo_fx_rates''');
+    IF position('''sla_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the sla_rules keep anchor was not found'; END IF;
+    def := replace(def, '''sla_rules''', '''sla_rules'', ''pmo_fx_rates''');
     EXECUTE def;
   END IF;
 END $$;
