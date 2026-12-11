@@ -660,10 +660,10 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''pmo_stage_gate_definitions''' IN def) = 0 THEN
-    IF position('(''approval_quorum_policies'', ''keep'')' IN def) = 0 THEN
+    IF position('''approval_quorum_policies''' IN def) = 0 THEN
       RAISE EXCEPTION 'data_reset_plan: the keep list anchor approval_quorum_policies was not found'; END IF;
-    def := replace(def, '(''approval_quorum_policies'', ''keep'')',
-      '(''approval_quorum_policies'', ''keep''), (''pmo_stage_gate_definitions'', ''keep''), (''pmo_stage_gate_decisions'', ''keep''), (''pmo_maturity_levels'', ''keep''), (''pmo_maturity_assessments'', ''keep'')');
+    def := replace(def, '''approval_quorum_policies''',
+      '''approval_quorum_policies'', ''pmo_stage_gate_definitions'', ''pmo_stage_gate_decisions'', ''pmo_maturity_levels'', ''pmo_maturity_assessments''');
     EXECUTE def;
   END IF;
 END $$;

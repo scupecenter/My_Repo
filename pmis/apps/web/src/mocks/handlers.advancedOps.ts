@@ -54,7 +54,7 @@ const stageGateSettingsBody = () => ({
   updated_at: null, updated_by: null, version: stageGateVersion, can_edit: true,
   definitions: stageGateDefinitions, levels: stageGateLevels,
 });
-let stageGateDecisions: Record<string, unknown>[] = [];
+const stageGateDecisions: Record<string, unknown>[] = [];
 const stageGateStateBody = (kind: string, id: string) => ({
   subject_kind: kind, subject_id: id, type: 'controlling', status: 'in_flight', current_gate_key: 'idea',
   gates: stageGateDefinitions.map((d) => ({ ...d, latest_decision: null, next_round: 1 })),
