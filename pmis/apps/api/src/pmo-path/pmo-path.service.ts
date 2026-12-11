@@ -1,0 +1,409 @@
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+import { AccessService } from "../access/access.service";
+import type { AuthContext } from "../auth/auth.types";
+import { parseIfMatch } from "../common/etag";
+import { parse, uuidSchema } from "../common/zod";
+import { DbService } from "../db/db.service";
+import {
+  automationEmitSchema,
+  automationEnableSchema,
+  automationRegisterSchema,
+  boardRemoveSchema,
+  boardSaveSchema,
+  demandAcceptSchema,
+  executionCompleteSchema,
+  gateDueSchema,
+  maturityAssessSchema,
+  pmoPathSettingsPutSchema,
+  settlementSettleSchema,
+  tickEnableSchema,
+} from "./pmo-path.schema";
+
+const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
+const scopeSchema = z.enum(["site", "portfolio"]);
+const tickCodeSchema = z.enum([
+  "risk_snapshot",
+  "contract_expiry",
+  "allocation_expiry",
+  "finance_overrun",
+  "benefit_review_due",
+  "gate_due",
+]);
+
+/**
+ * PMO path and automation (contract 0.15.9670, migrations 9670-9677): the demand path that creates
+ * exactly one project, gate decisions delivered through notify_emit, the unified automation registry,
+ * the six scheduled ticks with the allocation-to-settlement link, governance routing by PMO type with
+ * the named portfolio board, maturity measurement, the minimum-score threshold and the PMO approval
+ * areas with funding quorum. Writes need admin.settings edit, a reason and If-Match where the row is
+ * versioned, and are audited by the definer functions. The database checks the rules again.
+ */
+@Injectable()
+export class PmoPathService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+  ) {}
+
+  private async one<T>(sql: Promise<{ j: T }[]>): Promise<T> {
+    const r = await sql;
+    return r[0]!.j;
+  }
+
+  private userId(auth: AuthContext): string {
+    return parse(uuidSchema, auth.user.id);
+  }
+
+  private refDate(raw: unknown): string | null {
+    if (raw === undefined || raw === null || raw === "") return null;
+    return parse(dateStringSchema, raw);
+  }
+
+  private async read(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+  }
+
+  /** POST /pmo/demands/:id/accept */
+  async acceptDemand(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(demandAcceptSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_demand_accept(${parse(uuidSchema, id)}::uuid, ${b.funding_amount}::numeric, ${b.reason}::text, ${version}::int) AS j`,
+    );
+  }
+
+  /** POST /pmo/demands/project-drain */
+  async drainProjects(_auth: AuthContext) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_demand_project_drain() AS j`,
+    );
+  }
+
+  /** GET /pmo/demands/:id/project */
+  async demandProject(auth: AuthContext, id: string) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_demand_projects_json(${parse(uuidSchema, id)}::uuid) AS j`,
+    );
+  }
+
+  /** GET /pmo/intake-capacity?site_id=&amount= */
+  async intakeCapacity(auth: AuthContext, siteId: unknown, amount: unknown) {
+    await this.read(auth);
+    const n = amount === undefined || amount === null || amount === "" ? null : Number(amount);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_demand_intake_capacity(${parse(uuidSchema, siteId)}::uuid, ${Number.isFinite(n) ? n : null}::numeric) AS j`,
+    );
+  }
+
+  /** GET /pmo/demands/dedupe-check?site_id=&title=&requested_by= */
+  async dedupeCheck(auth: AuthContext, siteId: unknown, title: unknown, requestedBy: unknown) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_demand_dedupe_check(${parse(uuidSchema, siteId)}::uuid, ${parse(z.string().trim().min(1).max(200), title)}::text, ${parse(uuidSchema, requestedBy)}::uuid) AS j`,
+    );
+  }
+
+  /** GET /pmo/demands/:id/funding-quorum */
+  async fundingQuorum(auth: AuthContext, id: string) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_funding_quorum_check(${parse(uuidSchema, id)}::uuid) AS j`,
+    );
+  }
+
+  /** GET /pmo/demands/:id/funding-deciders */
+  async fundingDeciders(auth: AuthContext, id: string) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_funding_deciders(${parse(uuidSchema, id)}::uuid) AS j`,
+    );
+  }
+
+  /** GET /pmo/gate-decisions/:id */
+  async gateDecision(auth: AuthContext, id: string) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_gate_decision_json(${parse(uuidSchema, id)}::uuid) AS j`,
+    );
+  }
+
+  /** POST /pmo/gate-decisions/:id/notify */
+  async notifyGateDecision(_auth: AuthContext, id: string) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_gate_decision_notify(${parse(uuidSchema, id)}::uuid) AS j`,
+    );
+  }
+
+  /** GET /pmo/gate-decisions/:id/deliveries */
+  async gateDeliveries(auth: AuthContext, id: string) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_gate_decision_deliveries_json(${parse(uuidSchema, id)}::uuid) AS j`,
+    );
+  }
+
+  /** POST /pmo/gate-decisions/:id/execution-complete */
+  async completeGateExecution(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(executionCompleteSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_gate_execution_complete(${parse(uuidSchema, id)}::uuid, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/gate-due */
+  async gateDue(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_gate_due_status() AS j`,
+    );
+  }
+
+  /** POST /pmo/gate-due */
+  async saveGateDue(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(gateDueSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_gate_due_save(${b.gate_key}::text, ${b.subject_kind}::text, ${b.subject_id}::uuid, ${b.due_date}::date, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/automation/kinds */
+  async automationKinds(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_automation_kinds() AS j`,
+    );
+  }
+
+  /** GET /pmo/automation/flows */
+  async automationFlows(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_automation_flows_json() AS j`,
+    );
+  }
+
+  /** POST /pmo/automation/flows */
+  async registerAutomationFlow(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(automationRegisterSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_automation_register(${b.kind}::text, ${b.code}::text, ${b.name_en}::text, ${b.name_ar}::text, ${JSON.stringify(b.actions)}::jsonb, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo/automation/flows/:id/enable */
+  async setAutomationFlowEnabled(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(automationEnableSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_automation_flow_set_enabled(${parse(uuidSchema, id)}::uuid, ${b.enabled}::boolean, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo/automation/emit */
+  async emitAutomation(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(automationEmitSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_automation_emit(${b.kind}::text, ${JSON.stringify(b.subject)}::jsonb) AS j`,
+    );
+  }
+
+  /** GET /pmo/ticks */
+  async ticks(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_ticks_json() AS j`,
+    );
+  }
+
+  /** POST /pmo/ticks/run-all */
+  async runAllTicks(_auth: AuthContext) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_tick_run_all() AS j`,
+    );
+  }
+
+  /** POST /pmo/ticks/:code/run */
+  async runTick(_auth: AuthContext, code: string) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_tick_run(${parse(tickCodeSchema, code)}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo/ticks/:code/enable */
+  async setTickEnabled(_auth: AuthContext, code: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(tickEnableSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_tick_set_enabled(${parse(tickCodeSchema, code)}::text, ${b.enabled}::boolean, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/governance/types */
+  async governanceTypes(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_governance_types_json() AS j`,
+    );
+  }
+
+  /** GET /pmo/governance/route?subject_kind=&subject_id=&area= */
+  async governanceRoute(auth: AuthContext, subjectKind: unknown, subjectId: unknown, area: unknown) {
+    await this.read(auth);
+    const kind = parse(subjectKindSchema, subjectKind);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_governance_route(${kind}::text, ${parse(uuidSchema, subjectId)}::uuid, ${area === undefined || area === null || area === "" ? null : String(area)}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/portfolios/:id/board */
+  async board(auth: AuthContext, id: string) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_portfolio_board_json(${parse(uuidSchema, id)}::uuid) AS j`,
+    );
+  }
+
+  /** POST /pmo/portfolios/:id/board */
+  async saveBoardMember(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(boardSaveSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_portfolio_board_save(${parse(uuidSchema, id)}::uuid, ${b.user_id}::uuid, ${b.seat}::text, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo/portfolios/:id/board/remove */
+  async removeBoardMember(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(boardRemoveSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_portfolio_board_remove(${parse(uuidSchema, id)}::uuid, ${b.user_id}::uuid, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/maturity?scope=&site_id=&portfolio_id= */
+  async maturity(auth: AuthContext, scope: unknown, siteId: unknown, portfolioId: unknown) {
+    await this.read(auth);
+    const s = parse(scopeSchema, scope);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_maturity_measure(${s}::text, ${siteId === undefined || siteId === null || siteId === "" ? null : parse(uuidSchema, siteId)}::uuid, ${portfolioId === undefined || portfolioId === null || portfolioId === "" ? null : parse(uuidSchema, portfolioId)}::uuid) AS j`,
+    );
+  }
+
+  /** POST /pmo/maturity/assess */
+  async assessMaturity(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(maturityAssessSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_maturity_assess(${b.subject_kind}::text, ${b.subject_id}::uuid, ${b.level}::int, ${b.note}::text, ${b.evidence ? JSON.stringify(b.evidence) : null}::jsonb, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/approval-areas */
+  async approvalAreas(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_approval_areas_json() AS j`,
+    );
+  }
+
+  /** GET /pmo/settlements */
+  async settlements(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_settlements_json() AS j`,
+    );
+  }
+
+  /** POST /pmo/settlements/:id/settle */
+  async settleSettlement(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(settlementSettleSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_settlement_settle(${parse(uuidSchema, id)}::uuid, ${b.amount}::numeric, ${b.currency}::text, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/reconciliation-runs */
+  async reconciliationRuns(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_reconciliation_runs_json() AS j`,
+    );
+  }
+
+  /** GET /pmo/path/metrics */
+  async pathMetrics(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_path_metrics() AS j`,
+    );
+  }
+
+  /** GET /settings/pmo-path */
+  async pathSettings(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_path_settings_json() AS j`,
+    );
+  }
+
+  /** PUT /settings/pmo-path */
+  async savePathSettings(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(pmoPathSettingsPutSchema, raw);
+    const { reason, ...config } = b;
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT admin_save_pmo_path_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`,
+    );
+  }
+}

@@ -1,0 +1,213 @@
+import { Body, Controller, Get, Headers, Param, Post, Query, Res } from "@nestjs/common";
+import type { Response } from "express";
+import type { AuthContext } from "../auth/auth.types";
+import { Auth } from "../auth/decorators";
+import { etagHeader } from "../common/etag";
+import { PmoPathService } from "./pmo-path.service";
+
+/** The PMO path and automation API (contract 0.15.9670, migrations 9670-9677). */
+@Controller("pmo")
+export class PmoPathController {
+  constructor(private readonly svc: PmoPathService) {}
+
+  private tag(res: Response, r: Record<string, unknown>) {
+    if (typeof r.row_version === "number") res.setHeader("ETag", etagHeader(r.row_version));
+  }
+
+  @Post("demands/:id/accept")
+  async acceptDemand(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.acceptDemand(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("demands/project-drain")
+  async drainProjects(@Auth() auth: AuthContext) {
+    return this.svc.drainProjects(auth);
+  }
+
+  @Get("demands/:id/project")
+  async demandProject(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.demandProject(auth, id);
+  }
+
+  @Get("intake-capacity")
+  async intakeCapacity(
+    @Auth() auth: AuthContext,
+    @Query("site_id") siteId: string | undefined,
+    @Query("amount") amount: string | undefined,
+  ) {
+    return this.svc.intakeCapacity(auth, siteId, amount);
+  }
+
+  @Get("demands/dedupe-check")
+  async dedupeCheck(
+    @Auth() auth: AuthContext,
+    @Query("site_id") siteId: string | undefined,
+    @Query("title") title: string | undefined,
+    @Query("requested_by") requestedBy: string | undefined,
+  ) {
+    return this.svc.dedupeCheck(auth, siteId, title, requestedBy);
+  }
+
+  @Get("demands/:id/funding-quorum")
+  async fundingQuorum(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.fundingQuorum(auth, id);
+  }
+
+  @Get("demands/:id/funding-deciders")
+  async fundingDeciders(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.fundingDeciders(auth, id);
+  }
+
+  @Get("gate-decisions/:id")
+  async gateDecision(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.gateDecision(auth, id);
+  }
+
+  @Post("gate-decisions/:id/notify")
+  async notifyGateDecision(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.notifyGateDecision(auth, id);
+  }
+
+  @Get("gate-decisions/:id/deliveries")
+  async gateDeliveries(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.gateDeliveries(auth, id);
+  }
+
+  @Post("gate-decisions/:id/execution-complete")
+  async completeGateExecution(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.completeGateExecution(auth, id, body);
+  }
+
+  @Get("gate-due")
+  async gateDue(@Auth() auth: AuthContext) {
+    return this.svc.gateDue(auth);
+  }
+
+  @Post("gate-due")
+  async saveGateDue(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveGateDue(auth, body);
+  }
+
+  @Get("automation/kinds")
+  async automationKinds(@Auth() auth: AuthContext) {
+    return this.svc.automationKinds(auth);
+  }
+
+  @Get("automation/flows")
+  async automationFlows(@Auth() auth: AuthContext) {
+    return this.svc.automationFlows(auth);
+  }
+
+  @Post("automation/flows")
+  async registerAutomationFlow(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.registerAutomationFlow(auth, body);
+  }
+
+  @Post("automation/flows/:id/enable")
+  async setAutomationFlowEnabled(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.setAutomationFlowEnabled(auth, id, body);
+  }
+
+  @Post("automation/emit")
+  async emitAutomation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.emitAutomation(auth, body);
+  }
+
+  @Get("ticks")
+  async ticks(@Auth() auth: AuthContext) {
+    return this.svc.ticks(auth);
+  }
+
+  @Post("ticks/run-all")
+  async runAllTicks(@Auth() auth: AuthContext) {
+    return this.svc.runAllTicks(auth);
+  }
+
+  @Post("ticks/:code/run")
+  async runTick(@Auth() auth: AuthContext, @Param("code") code: string) {
+    return this.svc.runTick(auth, code);
+  }
+
+  @Post("ticks/:code/enable")
+  async setTickEnabled(@Auth() auth: AuthContext, @Param("code") code: string, @Body() body: unknown) {
+    return this.svc.setTickEnabled(auth, code, body);
+  }
+
+  @Get("governance/types")
+  async governanceTypes(@Auth() auth: AuthContext) {
+    return this.svc.governanceTypes(auth);
+  }
+
+  @Get("governance/route")
+  async governanceRoute(
+    @Auth() auth: AuthContext,
+    @Query("subject_kind") subjectKind: string | undefined,
+    @Query("subject_id") subjectId: string | undefined,
+    @Query("area") area: string | undefined,
+  ) {
+    return this.svc.governanceRoute(auth, subjectKind, subjectId, area);
+  }
+
+  @Get("portfolios/:id/board")
+  async board(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.board(auth, id);
+  }
+
+  @Post("portfolios/:id/board")
+  async saveBoardMember(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.saveBoardMember(auth, id, body);
+  }
+
+  @Post("portfolios/:id/board/remove")
+  async removeBoardMember(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.removeBoardMember(auth, id, body);
+  }
+
+  @Get("maturity")
+  async maturity(
+    @Auth() auth: AuthContext,
+    @Query("scope") scope: string | undefined,
+    @Query("site_id") siteId: string | undefined,
+    @Query("portfolio_id") portfolioId: string | undefined,
+  ) {
+    return this.svc.maturity(auth, scope, siteId, portfolioId);
+  }
+
+  @Post("maturity/assess")
+  async assessMaturity(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessMaturity(auth, body);
+  }
+
+  @Get("approval-areas")
+  async approvalAreas(@Auth() auth: AuthContext) {
+    return this.svc.approvalAreas(auth);
+  }
+
+  @Get("settlements")
+  async settlements(@Auth() auth: AuthContext) {
+    return this.svc.settlements(auth);
+  }
+
+  @Post("settlements/:id/settle")
+  async settleSettlement(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.settleSettlement(auth, id, body);
+  }
+
+  @Get("reconciliation-runs")
+  async reconciliationRuns(@Auth() auth: AuthContext) {
+    return this.svc.reconciliationRuns(auth);
+  }
+
+  @Get("path/metrics")
+  async pathMetrics(@Auth() auth: AuthContext) {
+    return this.svc.pathMetrics(auth);
+  }
+}
