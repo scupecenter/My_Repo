@@ -303,6 +303,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
+| jira_sync_runs | KEEP | Jira sync runs (migration 9625): scheduled and manual sync passes with counts. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | schedule_links | KEEP | Schedule links (migration 9622): local rows linked to provider schedule tasks, WBS and dependencies. Integration history. |
@@ -498,6 +499,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
+| github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
+| github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
 ### Logs (KEEP, append-only)
 
