@@ -1,0 +1,98 @@
+import { Body, Controller, Get, Header, Headers, Inject, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth, Public } from '../auth/decorators';
+import { parseCookie } from '../auth/session.service';
+import { SessionService } from '../auth/session.service';
+import { etagHeader } from '../common/etag';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { SSO_STATE_COOKIE, SsoService, SsoSettingsDto } from './sso.service';
+
+/**
+ * Contract `settings` (migration 9632): GET and PUT /settings/sso, the SSO settings, POST /settings/sso/test-connection,
+ * and GET /settings/sso/public, the public read of only which carriers are on. Secrets are write-only and never
+ * returned. The OIDC carrier is Microsoft Entra ID; SAML sign-in is not available yet (9632 boundary).
+ */
+@Controller('settings/sso')
+export class SsoSettingsController {
+  constructor(private readonly svc: SsoService) {}
+
+  @Public()
+  @Get('public')
+  async publicConfig(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    const r = await this.svc.publicConfig(req.ip ?? null);
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return r;
+  }
+
+  @Get()
+  async get(@Res({ passthrough: true }) res: Response): Promise<SsoSettingsDto> {
+    const r = await this.svc.get();
+    res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+
+  @Put()
+  async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<SsoSettingsDto> {
+    const r = await this.svc.set(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+
+  @Post('test-connection')
+  async testConnection(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.testConnection(auth, body);
+  }
+}
+
+/**
+ * The SSO sign-in flow: OIDC login start + callback (Entra ID, PKCE), the SAML metadata (public, for the Entra app
+ * registration) and the SAML ACS, which always refuses until SAML sign-in is built (9632 boundary).
+ */
+@Controller('auth/sso')
+export class SsoAuthController {
+  constructor(
+    private readonly svc: SsoService,
+    private readonly sessions: SessionService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  /** GET /auth/sso/oidc/login: starts the Entra sign-in (the state lives in a 10-minute HttpOnly cookie). */
+  @Public()
+  @Get('oidc/login')
+  async oidcLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
+    const after = redirectAfter && (redirectAfter === '/' || /^\/[^/\s]/.test(redirectAfter)) ? redirectAfter : '/';
+    const { url, state } = await this.svc.oidcLogin(req.ip ?? null, after);
+    res.cookie(SSO_STATE_COOKIE, state, {
+      httpOnly: true, secure: this.config.cookieSecure, sameSite: 'lax', path: '/api', maxAge: 600_000,
+    });
+    res.redirect(url);
+  }
+
+  /** GET /auth/sso/oidc/callback: the Entra answer; signs the user in and returns them to the app. */
+  @Public()
+  @Get('oidc/callback')
+  async oidcCallback(@Req() req: Request, @Query() query: Record<string, unknown>, @Res() res: Response): Promise<void> {
+    const r = await this.svc.oidcCallback(req.ip ?? null, req.header('user-agent'), req.id ?? '',
+      { code: query.code, state: query.state, error: query.error }, parseCookie(req.headers.cookie, SSO_STATE_COOKIE));
+    res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
+    if (r.token) this.sessions.setCookie(res, r.token);
+    res.redirect(r.redirect);
+  }
+
+  /** GET /auth/sso/saml/metadata: the SP metadata Entra needs for the app registration. */
+  @Public()
+  @Get('saml/metadata')
+  @Header('Content-Type', 'application/xml')
+  @Header('Cache-Control', 'public, max-age=300')
+  samlMetadata(@Req() req: Request): Promise<string> {
+    return this.svc.samlMetadata(req.ip ?? null);
+  }
+
+  /** POST /auth/sso/saml/acs: SAML sign-in is not available yet (9632 boundary). */
+  @Public()
+  @Post('saml/acs')
+  async samlAcs(@Req() req: Request): Promise<void> {
+    await this.svc.samlAcs(req.ip ?? null);
+  }
+}

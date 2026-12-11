@@ -4,6 +4,7 @@ import { threadCfg } from './commentThreads';
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { sblock } from './signinBlock';
+import { sso } from './sso';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
@@ -379,6 +380,10 @@ export const whLotsEnabled = () => whLots.enabled;
 const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
+/** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
+const ssoView = () => ({ ...sso, saml_available: false,
+  callback_paths: { oidc: '/api/v1/auth/sso/oidc/callback', saml_acs: '/api/v1/auth/sso/saml/acs', saml_metadata: '/api/v1/auth/sso/saml/metadata', scim_users: '/api/v1/scim/v2/Users', scim_groups: '/api/v1/scim/v2/Groups' },
+  scim: { enabled: false, has_token: false }, redirect_uris: null, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
@@ -1775,6 +1780,52 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = sblockView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+  /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never returned. */
+  http.get(`${B}/settings/sso/public`, () => HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: false, saml_available: false, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null })),
+  http.get(`${B}/settings/sso`, () => { const g = needAdmin(); if (g) return g; const j = ssoView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; tenant_id?: unknown; oidc_enabled?: unknown; saml_enabled?: unknown; jit_provision?: unknown; allowed_domains?: unknown; oidc_client_id?: unknown; oidc_scopes?: unknown; client_secret?: unknown; clear_client_secret?: unknown; saml_entity_id?: unknown; saml_idp_sso_url?: unknown; saml_idp_entity_id?: unknown; saml_nameid_format?: unknown; saml_idp_cert?: unknown; clear_saml_cert?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.tenant_id !== 'string' || b.tenant_id.length > 253) errs.push({ path: '/tenant_id', code: 'required' });
+    if (typeof b.oidc_enabled !== 'boolean') errs.push({ path: '/oidc_enabled', code: 'required' });
+    if (typeof b.saml_enabled !== 'boolean') errs.push({ path: '/saml_enabled', code: 'required' });
+    if (typeof b.jit_provision !== 'boolean') errs.push({ path: '/jit_provision', code: 'required' });
+    if (!Array.isArray(b.allowed_domains)) errs.push({ path: '/allowed_domains', code: 'required' });
+    if (typeof b.oidc_client_id !== 'string' || b.oidc_client_id.length > 200) errs.push({ path: '/oidc_client_id', code: 'required' });
+    if (typeof b.oidc_scopes !== 'string' || b.oidc_scopes.length > 200) errs.push({ path: '/oidc_scopes', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    // SAML cannot be turned on yet (9632 boundary) and enabling OIDC needs its data.
+    if (b.saml_enabled) return fields({ path: '/saml_enabled', code: 'invalid' });
+    if (b.enabled && b.oidc_enabled && (!(b.tenant_id as string).trim() || !(b.oidc_client_id as string).trim() || (!sso.client_secret_set && !(b.client_secret as string)?.trim()))) return fields({ path: '/oidc_client_id', code: 'required' });
+    const v = viewer()!;
+    Object.assign(sso, {
+      enabled: b.enabled as boolean, tenant_id: (b.tenant_id as string).trim(), oidc_enabled: b.oidc_enabled as boolean,
+      saml_enabled: false, jit_provision: b.jit_provision as boolean, allowed_domains: b.allowed_domains as string[],
+      oidc_client_id: (b.oidc_client_id as string).trim(), oidc_scopes: (b.oidc_scopes as string).trim(),
+      client_secret_set: sso.client_secret_set || !!(b.client_secret as string)?.trim(),
+      saml_entity_id: ((b.saml_entity_id as string) ?? '').trim(), saml_idp_sso_url: ((b.saml_idp_sso_url as string) ?? '').trim(),
+      saml_idp_entity_id: ((b.saml_idp_entity_id as string) ?? '').trim(),
+      saml_nameid_format: (b.saml_nameid_format as string) ?? sso.saml_nameid_format,
+      saml_idp_cert_set: sso.saml_idp_cert_set || !!(b.saml_idp_cert as string)?.trim(),
+      version: sso.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
+    });
+    const j = ssoView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/settings/sso/test-connection`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: unknown }>(request);
+    if (b.provider !== 'oidc' && b.provider !== 'saml' && b.provider !== 'scim') return fields({ path: '/provider', code: 'invalid' });
+    const ok = b.provider === 'oidc' ? sso.enabled && sso.oidc_enabled : false;
+    return HttpResponse.json({ provider: b.provider, ok, detail: ok ? 'Reachable.' : 'Not reachable.' });
   }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {

@@ -7,7 +7,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -123,6 +123,20 @@ export const useSetSigninBlock = () => {
   const qc = useQueryClient();
   return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/signin-block', { version, body }), onSettled: () => refresh(qc, 'signin-block', 'signin-block-public'),
+  });
+};
+/** SSO (migration 9632): Settings > Security > SSO (Microsoft 365 / Entra ID), off by default; secrets write-only. */
+export const useSsoSettings = () => useQuery({ queryKey: ['sso-settings'], queryFn: () => api.get<SsoSettings>('/settings/sso') });
+export const useSsoPublic = () => useQuery({ queryKey: ['sso-public'], queryFn: () => api.get<SsoPublic>('/settings/sso/public'), staleTime: 30_000, retry: 1 });
+export const useSetSsoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoSettings, ApiError, { version: number } & SsoSettingsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/sso', { version, body }), onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
+  });
+};
+export const useTestSsoConnection = () => {
+  return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' }>({
+    mutationFn: (body) => api.post<SsoTestResult>('/settings/sso/test-connection', { body }),
   });
 };
 export const useSetLoginPage = () => {

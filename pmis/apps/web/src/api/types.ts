@@ -143,6 +143,66 @@ export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
 export type SigninBlock = S['SigninBlock'];
 export type SigninBlockPublic = S['SigninBlockPublic'];
+/** SSO (migration 9632): hand-written until the contract gains the SSO schemas (openapi.yaml + `gen:api` follow-up). Secrets are write-only and never appear here. */
+export interface SsoSettings {
+  enabled: boolean;
+  tenant_id: string;
+  issuer_template: string;
+  oidc_enabled: boolean;
+  saml_enabled: boolean;
+  jit_provision: boolean;
+  allowed_domains: string[];
+  oidc_client_id: string;
+  oidc_scopes: string;
+  client_secret_set: boolean;
+  saml_entity_id: string;
+  saml_idp_sso_url: string;
+  saml_idp_entity_id: string;
+  saml_nameid_format: string;
+  saml_idp_cert_set: boolean;
+  saml_available: boolean;
+  callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string };
+  scim: { enabled: boolean; has_token: boolean };
+  redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string } | null;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+}
+export interface SsoSettingsInput {
+  enabled: boolean;
+  tenant_id: string;
+  oidc_enabled: boolean;
+  saml_enabled: boolean;
+  jit_provision: boolean;
+  allowed_domains: string[];
+  oidc_client_id: string;
+  oidc_scopes: string;
+  client_secret?: string;
+  clear_client_secret?: boolean;
+  saml_entity_id: string;
+  saml_idp_sso_url: string;
+  saml_idp_entity_id: string;
+  saml_nameid_format: string;
+  saml_idp_cert?: string;
+  clear_saml_cert?: boolean;
+  reason: string;
+}
+export interface SsoTestResult {
+  provider: 'oidc' | 'saml' | 'scim';
+  ok: boolean;
+  detail: string;
+  issuer?: string;
+  jwks_reachable?: boolean;
+  metadata_url?: string | null;
+  endpoint?: string;
+}
+export interface SsoPublic {
+  oidc_enabled: boolean;
+  saml_enabled: boolean;
+  saml_available: boolean;
+  oidc_login_url: string | null;
+}
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];

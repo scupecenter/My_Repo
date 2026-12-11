@@ -1,0 +1,60 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { api } from '@/api/client';
+import { sso } from '@/mocks/sso';
+import { renderApp, signIn } from '@/test/utils';
+import { SettingsRoutes } from './Settings';
+
+/** Settings > Security > SSO (migration 9632, audit gap #8): single sign-on with Microsoft 365 / Entra ID (OIDC),
+ * SCIM provisioning, and the SAML settings surface. Everything is off by default; secrets are write-only. */
+describe('SSO settings', () => {
+  afterEach(() => {
+    Object.assign(sso, { enabled: false, tenant_id: '', oidc_enabled: false, saml_enabled: false, jit_provision: false,
+      allowed_domains: [], oidc_client_id: '', oidc_scopes: 'openid profile email offline_access', client_secret_set: false,
+      saml_entity_id: '', saml_idp_sso_url: '', saml_idp_entity_id: '',
+      saml_nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', saml_idp_cert_set: false,
+      version: 1, updated_at: null, updated_by: null });
+  });
+
+  it('a System Admin turns OIDC on with tenant, client id and a secret; the state shows it and the secret is never returned', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/sso' });
+    await screen.findByTestId('page-sso-settings');
+    expect(screen.getByTestId('sso-save')).toBeDisabled();
+    await u.click(screen.getByTestId('sso-enabled'));
+    await u.type(screen.getByTestId('sso-tenant'), '11111111-1111-1111-1111-111111111111');
+    await u.type(screen.getByTestId('sso-client-id'), '22222222-2222-2222-2222-222222222222');
+    await u.type(screen.getByTestId('sso-client-secret'), 'demo-secret-12345678');
+    await u.click(screen.getByTestId('sso-oidc-enabled'));
+    expect(screen.getByTestId('sso-save')).toBeEnabled();
+    await u.click(screen.getByTestId('sso-save'));
+    const dialog = await screen.findByTestId('sso-dialog');
+    expect(dialog.textContent).toContain('single sign-on');
+    await u.type(screen.getByTestId('sso-dialog-reason'), 'Entra app registration');
+    await u.click(screen.getByTestId('sso-dialog-submit'));
+    await screen.findByTestId('toast');
+    const st = await api.get<{ enabled: boolean; oidc_enabled: boolean; client_secret_set: boolean; client_secret?: string }>('/settings/sso');
+    expect(st.enabled).toBe(true);
+    expect(st.oidc_enabled).toBe(true);
+    expect(st.client_secret_set).toBe(true);
+    expect(st).not.toHaveProperty('client_secret');
+  });
+
+  it('the SAML toggle is disabled and the boundary is shown', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/sso' });
+    await screen.findByTestId('page-sso-settings');
+    expect(screen.getByTestId('sso-saml-enabled')).toBeDisabled();
+    expect(screen.getByTestId('sso-saml-boundary')).toHaveTextContent('not available yet');
+  });
+
+  it('is listed under the Security tab for a System Admin', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security' });
+    expect(await screen.findByTestId('settings-section-security-sso')).toBeInTheDocument();
+  });
+});
