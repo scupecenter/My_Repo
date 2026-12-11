@@ -1,0 +1,86 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
+import { renderApp, signIn } from '@/test/utils';
+import { SettingsRoutes } from './settings/Settings';
+
+/**
+ * Migration 9623: the notification policy matrix has all eight channels (in-app, email, sms, whatsapp, telegram,
+ * web push, webhook, chat), every row carries the record it notifies about, and every channel has a complete settings
+ * surface that is present but off by default — email (SMTP) and web push (VAPID) dormant, SMS/WhatsApp/Telegram on the
+ * Outbound channels card of open PR #2819. Nothing here activates SMTP, VAPID or JOBS.
+ */
+const policy = () =>
+  renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/policy' });
+const mail = () =>
+  renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/mail' });
+const push = () =>
+  renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/push' });
+
+const MAIL_OFF = { enabled: false, state: 'disabled', settings: null, verified_at: null, counts: { queued: 0, retrying: 0, sending: 0, dead: 0, dead_24h: 0, sent_24h: 0, logged_24h: 3, suppressed_24h: 0 }, last_sent_at: null, last_error: null };
+
+describe('Settings > Alerts > Policy: the complete options matrix', () => {
+  it('every type has all eight channel switches, the six new ones off by default, and a record link', async () => {
+    await signIn('pm');
+    policy();
+    const row = await screen.findByTestId('np-row-task_rejected');
+    for (const ch of ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat']) {
+      expect(within(row).getByTestId(`np-ch-task_rejected-${ch}`)).toBeInTheDocument();
+    }
+    expect(within(row).getByTestId('np-ch-task_rejected-in_app')).toBeChecked();
+    for (const ch of ['sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat']) {
+      expect(within(row).getByTestId(`np-ch-task_rejected-${ch}`)).not.toBeChecked();
+    }
+    expect(screen.getByTestId('np-record-task_rejected')).toHaveTextContent('Task');
+    expect(screen.getByTestId('np-record-task_rejected')).toHaveTextContent('/tasks/{id}');
+    expect(screen.getByTestId('np-matrix-chat-note')).toHaveTextContent('Slack');
+    const u = userEvent.setup();
+    await u.click(within(row).getByTestId('np-ch-task_rejected-sms'));
+    expect(within(row).getByTestId('np-ch-task_rejected-sms')).toBeChecked();
+  });
+});
+
+describe('Settings > Alerts > Mail: the complete dormant email (SMTP) settings', () => {
+  it('shows every SMTP field off and unconfigured, checks the values, and the test mail answers mail_not_configured', async () => {
+    server.use(http.get(`${API_BASE}/admin/mail/status`, () => HttpResponse.json(MAIL_OFF)));
+    server.use(http.post(`${API_BASE}/admin/mail/test`, () => HttpResponse.json({ type: 'about:blank', status: 422, code: 'mail_not_configured', title: 'Mail not configured', detail: 'SMTP is not configured on the server.' }, { status: 422 })));
+    await signIn('pm');
+    mail();
+    const sec = await screen.findByTestId('email-channel-settings');
+    expect(within(sec).getByTestId('email-channel-state')).toHaveTextContent(/off/i);
+    for (const id of ['emailchan-host', 'emailchan-port', 'emailchan-tls', 'emailchan-username', 'emailchan-password', 'emailchan-from', 'emailchan-verify-cert']) {
+      expect(within(sec).getByTestId(id)).toBeInTheDocument();
+    }
+    const u = userEvent.setup();
+    await u.type(within(sec).getByTestId('emailchan-host'), 'smtp.example.com');
+    await u.type(within(sec).getByTestId('emailchan-port'), '587');
+    await u.type(within(sec).getByTestId('emailchan-from'), 'noreply@example.com');
+    await u.click(within(sec).getByTestId('emailchan-check'));
+    expect(await within(sec).findByTestId('emailchan-checked')).toHaveTextContent('SMTP_HOST=smtp.example.com');
+    await u.click(within(sec).getByTestId('emailchan-test'));
+    expect(await within(sec).findByTestId('emailchan-test-error')).toHaveTextContent(/not configured/i);
+  });
+});
+
+describe('Settings > Alerts > Web push: the complete dormant VAPID settings', () => {
+  it('shows the VAPID fields off and unconfigured, and checks the keys', async () => {
+    server.use(http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })));
+    await signIn('pm');
+    push();
+    expect(await screen.findByTestId('wps-off')).toBeInTheDocument();
+    const sec = screen.getByTestId('wps-vapid');
+    for (const id of ['wps-public-key', 'wps-private-key', 'wps-subject']) {
+      expect(within(sec).getByTestId(id)).toBeInTheDocument();
+    }
+    const u = userEvent.setup();
+    await u.type(within(sec).getByTestId('wps-public-key'), 'B'.repeat(87));
+    await u.type(within(sec).getByTestId('wps-private-key'), 'C'.repeat(43));
+    await u.type(within(sec).getByTestId('wps-subject'), 'mailto:admin@example.com');
+    await u.click(within(sec).getByTestId('wps-check'));
+    expect(await within(sec).findByTestId('wps-checked')).toHaveTextContent('VAPID_PUBLIC_KEY=');
+  });
+});
