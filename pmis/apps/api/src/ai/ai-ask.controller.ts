@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, Post } from "@nestjs/common";
 import { AiAskService } from "./ai-ask.service";
 import type { AiSource } from "./ai-features.service";
 
@@ -8,6 +8,7 @@ export class AiAskController {
   constructor(private readonly svc: AiAskService) {}
 
   @Post("ai/ask")
+  @HttpCode(200)
   async ask(@Body() body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
     return this.svc.ask(body);
   }

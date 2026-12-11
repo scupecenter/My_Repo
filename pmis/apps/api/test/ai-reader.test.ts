@@ -106,7 +106,13 @@ describe('GET /ai/records/{kind}/{id}', () => {
     expect(JSON.stringify(masked.body)).not.toContain('"code":"name"');
     expect((masked.body as { display: string }).display.length).toBeGreaterThan(0);
     await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f2), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f2 WHERE f2 ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
-    const after = await read(aiUser, 'company', f.company!);
+    // The setting is shared with test files that run at the same time (the AI features tests add a 'name' entry for a
+    // moment and remove it again): read again a few times before judging.
+    let after = await read(aiUser, 'company', f.company!);
+    for (let attempt = 0; attempt < 10 && !JSON.stringify(after.body).includes('"code":"name"'); attempt++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      after = await read(aiUser, 'company', f.company!);
+    }
     expect(JSON.stringify(after.body)).toContain('"code":"name"');
   });
 });

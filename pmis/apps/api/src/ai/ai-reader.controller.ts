@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { z } from "zod";
 import { AiReaderService, kindParam, type AiRecordAggregate, type AiRecordList, type AiRecordOpenResult, type AiRecordView } from "./ai-reader.service";
 import { parse } from "../common/zod";
@@ -31,18 +31,21 @@ export class AiReaderController {
   }
 
   @Post("ai/records/list")
+  @HttpCode(200)
   async list(@Body() body: unknown): Promise<AiRecordList> {
     const b = parse(listBody, body);
     return this.svc.listRecords(b.kind, b.q, b.cursor, b.limit);
   }
 
   @Post("ai/records/open")
+  @HttpCode(200)
   async open(@Body() body: unknown): Promise<AiRecordOpenResult> {
     const b = parse(openBody, body);
     return this.svc.openRecords(b.items);
   }
 
   @Post("ai/records/aggregate")
+  @HttpCode(200)
   async aggregate(@Body() body: unknown): Promise<AiRecordAggregate> {
     const b = parse(aggregateBody, body);
     return this.svc.aggregateRecords(b.kind, b.q);

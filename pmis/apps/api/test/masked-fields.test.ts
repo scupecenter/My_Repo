@@ -36,7 +36,7 @@ describe('masked fields (1843)', () => {
     };
     const same = (a: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...SEED].sort());
     let { st, ai, feed } = await readState();
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 10; attempt++) {
       if (same(st.fields.map((f: { field: string }) => f.field)) && same(ai) && same(feed)) break;
       await new Promise((r) => setTimeout(r, 1000));
       ({ st, ai, feed } = await readState());
