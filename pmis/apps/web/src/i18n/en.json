@@ -7469,6 +7469,9 @@
     "label": "Search settings",
     "placeholder": "Search settings...",
     "hint": "Type a setting name or what it does, then pick a result.",
+    "loading": "Searching…",
+    "modified": "Changed only",
+    "modifiedHint": "Only settings changed from their shipped value",
     "none": "Nothing found."
   },
   "settingsDeepLink": {
