@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { ScheduledReportsService } from '../src/pmo-reports/scheduled-reports.service';
 import { makeSite, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.9794 (migration 9794): the PMO metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports. */
+/** Contract 0.15.9649 (migration 9649): the PMO metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports. */
 let app: NestExpressApplication;
 let db: PgClient;
 

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /**
- * 0.15.9794: the PMO reports — the metrics dictionary, the portfolio aggregation and the scheduled reports.
+ * 0.15.9649: the PMO reports — the metrics dictionary, the portfolio aggregation and the scheduled reports.
  * Local types: the generated api types are regenerated after the contract lands (`npm run gen:api`), so this file does not import them.
  */
 export interface PmoMetricInputRef { name: string; source: 'sites' | 'dash_project_status' | 'dictionary' }

@@ -4,7 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ScheduledReportsService } from './scheduled-reports.service';
 
 /**
- * Scheduled PMO reports (contract 0.15.9794, migration 9794): the caller's schedules and runs. Opening the schedules also
+ * Scheduled PMO reports (contract 0.15.9649, migration 9649): the caller's schedules and runs. Opening the schedules also
  * runs the caller's due schedules in that same request. A run stores the computed snapshot; no mail is sent and no file is
  * written here — delivery is the separate export item.
  */

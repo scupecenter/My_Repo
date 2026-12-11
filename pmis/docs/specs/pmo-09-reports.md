@@ -1,6 +1,6 @@
 # PMO reports (metrics dictionary, OData v4, scheduled reports)
 
-Status: built (contract 0.15.9794, migration 9794). Report outputs only: content, dictionary, OData, scheduling. Export formats and delivery (mail, file) are the separate export item and are not built here.
+Status: built (contract 0.15.9649, migration 9649). Report outputs only: content, dictionary, OData, scheduling. Export formats and delivery (mail, file) are the separate export item and are not built here.
 
 ## What it is
 
@@ -39,15 +39,15 @@ A metrics dictionary, a portfolio aggregation over the shared report scope, thre
 
 ## Isolation
 
-The PMO reports are one removable stack: the folder `apps/api/src/pmo-reports`, migration 9794 (settings, functions, runs table), the test `pmo-reports.test.ts`, the web client and this spec. It reads the dashboard aggregation and the BI feed through their existing interfaces and adds no grant beyond the runs table narrowing in `app_grants.sql`. Removing it means deleting the folder, the migration, the test, the web client and the two spreads in `app.module.ts`, and the `pmo_report_schedules` line in `job-gate.ts`.
+The PMO reports are one removable stack: the folder `apps/api/src/pmo-reports`, migration 9649 (settings, functions, runs table), the test `pmo-reports.test.ts`, the web client and this spec. It reads the dashboard aggregation and the BI feed through their existing interfaces and adds no grant beyond the runs table narrowing in `app_grants.sql`. Removing it means deleting the folder, the migration, the test, the web client and the two spreads in `app.module.ts`, and the `pmo_report_schedules` line in `job-gate.ts`.
 
 ## Steps
 
-1. Migration 9794: settings, dictionary, portfolio, runs table, schedule functions, audit rows (this PR).
+1. Migration 9649: settings, dictionary, portfolio, runs table, schedule functions, audit rows (this PR).
 2. API: the dictionary service and controller, the scheduled reports service and controller, the PMO BI source, the OData controller (this PR).
 3. Web client hooks (this PR); the reports page itself is a separate step.
 4. Tests on PostgreSQL in CI (`pmo-reports.test.ts`): dictionary, admin doors, settings switch, schedules, run-now, unattended, OData (this PR).
-5. OpenAPI: 18 routes, 12 schemas, version entry 0.15.9794 (this PR).
+5. OpenAPI: 18 routes, 12 schemas, version entry 0.15.9649 (this PR).
 
 ## Known gaps
 

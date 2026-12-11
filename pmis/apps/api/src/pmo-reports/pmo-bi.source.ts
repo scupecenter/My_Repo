@@ -47,7 +47,7 @@ const COLUMNS: Record<string, BiColumn[]> = {
 };
 
 /**
- * The PMO datasets of the BI feed (contract 0.15.9794, migration 9794): the metrics dictionary with one value per metric,
+ * The PMO datasets of the BI feed (contract 0.15.9649, migration 9649): the metrics dictionary with one value per metric,
  * the portfolio aggregation as one row per site, and the scheduled report runs. The feed gate already ran before this
  * source is read, so the rows are the caller's own: the region and the row security of the caller apply inside every
  * function, and a scheduled run only ever shows its own owner's runs (a System Admin sees all). The as-of of a read is

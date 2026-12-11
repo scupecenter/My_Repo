@@ -385,7 +385,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
-      ...PMO_REPORTS_CONTROLLERS, // 0.15.9794 (own line)
+      ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -474,7 +474,7 @@ GuestAccessController,
     ],
     providers: [
       ...BI_PROVIDERS,
-      ...PMO_REPORTS_PROVIDERS, // 0.15.9794 (own line)
+      ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)

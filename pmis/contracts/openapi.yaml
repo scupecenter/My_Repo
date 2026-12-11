@@ -68,7 +68,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-    - 0.15.9794 (2026-12-11): PMO reports (migration 9794, mirror `db/sql/9794_pmo_reports.sql`). Additive. The metrics dictionary (8 seeded metrics, each with definition, formula, inputs and coverage ratio; a direct count matches its drill-down count), the portfolio aggregation over the shared report scope (region, as-of and row security applied before aggregation), three OData v4 datasets (`pmo_metrics`, `pmo_portfolio`, `pmo_report_runs`) over the BI feed gate and the `odata.datasets` allowlist seam, and scheduled reports (due schedules run when the owner opens them; an hourly unattended pass runs while the `pmo.reports` switch is on). New paths: `GET/PUT/DELETE /pmo-reports/metrics/{key}`, `GET /pmo-reports/metrics/{key}/value`, `GET /pmo-reports/metrics/{key}/drill`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT /pmo-reports/schedules`, `DELETE /pmo-reports/schedules/{id}`, `POST /pmo-reports/schedules/{id}/run`, `GET /pmo-reports/runs/{id}`, `GET /bi/odata`, `GET /bi/odata/$metadata`, `GET /bi/odata/{key}`. New schemas PmoMetric, PmoMetricInputRef, PmoMetricInput, PmoDictionary, PmoMetricValue, PmoDrill, PmoPortfolio, PmoReportSettings, PmoReportSettingsInput, PmoReportSchedule, PmoReportScheduleInput, PmoReportRun. Report outputs only; no mail, no file, no export format. Spec `docs/specs/pmo-09-reports.md`.
+    - 0.15.9649 (2026-12-11): PMO reports (migration 9649, mirror `db/sql/9649_pmo_reports.sql`). Additive. The metrics dictionary (8 seeded metrics, each with definition, formula, inputs and coverage ratio; a direct count matches its drill-down count), the portfolio aggregation over the shared report scope (region, as-of and row security applied before aggregation), three OData v4 datasets (`pmo_metrics`, `pmo_portfolio`, `pmo_report_runs`) over the BI feed gate and the `odata.datasets` allowlist seam, and scheduled reports (due schedules run when the owner opens them; an hourly unattended pass runs while the `pmo.reports` switch is on). New paths: `GET/PUT/DELETE /pmo-reports/metrics/{key}`, `GET /pmo-reports/metrics/{key}/value`, `GET /pmo-reports/metrics/{key}/drill`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT /pmo-reports/schedules`, `DELETE /pmo-reports/schedules/{id}`, `POST /pmo-reports/schedules/{id}/run`, `GET /pmo-reports/runs/{id}`, `GET /bi/odata`, `GET /bi/odata/$metadata`, `GET /bi/odata/{key}`. New schemas PmoMetric, PmoMetricInputRef, PmoMetricInput, PmoDictionary, PmoMetricValue, PmoDrill, PmoPortfolio, PmoReportSettings, PmoReportSettingsInput, PmoReportSchedule, PmoReportScheduleInput, PmoReportRun. Report outputs only; no mail, no file, no export format. Spec `docs/specs/pmo-09-reports.md`.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -11647,8 +11647,8 @@ paths:
     get:
       tags: [reports]
       operationId: getOdataDocument
-      summary: The OData service document (0.15.9794)
-      description: 0.15.9794. One entity set per dataset the caller may read, over the same gate as the JSON feed. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      summary: The OData service document (0.15.9649)
+      description: 0.15.9649. One entity set per dataset the caller may read, over the same gate as the JSON feed. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
       responses:
         '200':
           description: The service document.
@@ -11674,8 +11674,8 @@ paths:
     get:
       tags: [reports]
       operationId: getOdataMetadata
-      summary: The OData $metadata document (0.15.9794)
-      description: 0.15.9794. The CSDL XML of the datasets the caller may read, one entity set per dataset, over the same gate as the JSON feed. One audit row per call.
+      summary: The OData $metadata document (0.15.9649)
+      description: 0.15.9649. The CSDL XML of the datasets the caller may read, one entity set per dataset, over the same gate as the JSON feed. One audit row per call.
       responses:
         '200':
           description: The $metadata document.
@@ -11688,8 +11688,8 @@ paths:
     get:
       tags: [reports]
       operationId: getOdataRows
-      summary: One OData entity set (0.15.9794)
-      description: 0.15.9794. Reads the dataset under the caller's own rights and regions, then applies $filter, $orderby, $skip, $top, $select and $count. An unknown dataset, or one the allowlist does not serve, is 404; an option that is not supported is 400 with the option named. One audit row per call.
+      summary: One OData entity set (0.15.9649)
+      description: 0.15.9649. Reads the dataset under the caller's own rights and regions, then applies $filter, $orderby, $skip, $top, $select and $count. An unknown dataset, or one the allowlist does not serve, is 404; an option that is not supported is 400 with the option named. One audit row per call.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
@@ -11725,8 +11725,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoMetrics
-      summary: The metrics dictionary (0.15.9794)
-      description: 0.15.9794. The metrics of the dictionary, each with its definition, formula, inputs and coverage inputs, with the dictionary version for If-Match. Every signed-in user.
+      summary: The metrics dictionary (0.15.9649)
+      description: 0.15.9649. The metrics of the dictionary, each with its definition, formula, inputs and coverage inputs, with the dictionary version for If-Match. Every signed-in user.
       responses:
         '200':
           description: The dictionary.
@@ -11739,8 +11739,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoMetric
-      summary: One metric of the dictionary (0.15.9794)
-      description: 0.15.9794. One metric with its definition, formula, inputs and coverage inputs. Unknown key is 404.
+      summary: One metric of the dictionary (0.15.9649)
+      description: 0.15.9649. One metric with its definition, formula, inputs and coverage inputs. Unknown key is 404.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       responses:
@@ -11755,8 +11755,8 @@ paths:
     put:
       tags: [reports]
       operationId: putPmoMetric
-      summary: Save one metric (0.15.9794)
-      description: 0.15.9794. Saves one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_save). A save that changes nothing is 409.
+      summary: Save one metric (0.15.9649)
+      description: 0.15.9649. Saves one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_save). A save that changes nothing is 409.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: If-Match, in: header, required: true, schema: {type: string}}
@@ -11781,8 +11781,8 @@ paths:
     delete:
       tags: [reports]
       operationId: deletePmoMetric
-      summary: Delete one metric (0.15.9794)
-      description: 0.15.9794. Deletes one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_delete). A metric used by a schedule is 409.
+      summary: Delete one metric (0.15.9649)
+      description: 0.15.9649. Deletes one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_delete). A metric used by a schedule is 409.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: If-Match, in: header, required: true, schema: {type: string}}
@@ -11804,8 +11804,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoMetricValue
-      summary: The value of one metric (0.15.9794)
-      description: 0.15.9794. The value of one metric for a region and an as-of date, with its formula, inputs, numerator, denominator and coverage ratio. A weighted indicator shows its formula, inputs and coverage ratio; a direct count matches its drill-down count. Unknown key is 404.
+      summary: The value of one metric (0.15.9649)
+      description: 0.15.9649. The value of one metric for a region and an as-of date, with its formula, inputs, numerator, denominator and coverage ratio. A weighted indicator shows its formula, inputs and coverage ratio; a direct count matches its drill-down count. Unknown key is 404.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
@@ -11824,8 +11824,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoMetricDrill
-      summary: The drill-down of one metric (0.15.9794)
-      description: 0.15.9794. The records behind one metric, under the same predicates as its value, so the count matches the value of a direct metric. Unknown key is 404.
+      summary: The drill-down of one metric (0.15.9649)
+      description: 0.15.9649. The records behind one metric, under the same predicates as its value, so the count matches the value of a direct metric. Unknown key is 404.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
@@ -11845,8 +11845,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoPortfolio
-      summary: The portfolio aggregation (0.15.9794)
-      description: 0.15.9794. One row per site in scope with progress and planned percentages, and the totals (site count, measured count, coverage ratio, progress, planned, ahead). The region, the as-of date and the row security of the caller are applied before aggregation.
+      summary: The portfolio aggregation (0.15.9649)
+      description: 0.15.9649. One row per site in scope with progress and planned percentages, and the totals (site count, measured count, coverage ratio, progress, planned, ahead). The region, the as-of date and the row security of the caller are applied before aggregation.
       parameters:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
@@ -11863,8 +11863,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoReportSettings
-      summary: The PMO reports setting (0.15.9794)
-      description: 0.15.9794. The switch that lets schedules marked unattended run without their owner, the default window and the row cap. Every signed-in user.
+      summary: The PMO reports setting (0.15.9649)
+      description: 0.15.9649. The switch that lets schedules marked unattended run without their owner, the default window and the row cap. Every signed-in user.
       responses:
         '200':
           description: The setting.
@@ -11876,8 +11876,8 @@ paths:
     put:
       tags: [reports]
       operationId: putPmoReportSettings
-      summary: Save the PMO reports setting (0.15.9794)
-      description: 0.15.9794. Saves the switch, the default window and the row cap (System Admin, reason, If-Match version, audited as pmo_reports_update). A save that changes nothing is 409.
+      summary: Save the PMO reports setting (0.15.9649)
+      description: 0.15.9649. Saves the switch, the default window and the row cap (System Admin, reason, If-Match version, audited as pmo_reports_update). A save that changes nothing is 409.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -11901,8 +11901,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoReportSchedules
-      summary: The caller's report schedules (0.15.9794)
-      description: 0.15.9794. The caller's own schedules. Opening the schedules also runs the caller's due schedules in that same request.
+      summary: The caller's report schedules (0.15.9649)
+      description: 0.15.9649. The caller's own schedules. Opening the schedules also runs the caller's due schedules in that same request.
       responses:
         '200':
           description: The schedules.
@@ -11920,8 +11920,8 @@ paths:
     put:
       tags: [reports]
       operationId: putPmoReportSchedule
-      summary: Save a report schedule (0.15.9794)
-      description: 0.15.9794. Saves one of the caller's own schedules (at most 20 per owner). A schedule names one report, at most 20 metrics, at most one region, and an optional from/to window.
+      summary: Save a report schedule (0.15.9649)
+      description: 0.15.9649. Saves one of the caller's own schedules (at most 20 per owner). A schedule names one report, at most 20 metrics, at most one region, and an optional from/to window.
       requestBody:
         required: true
         content:
@@ -11947,8 +11947,8 @@ paths:
     delete:
       tags: [reports]
       operationId: deletePmoReportSchedule
-      summary: Delete a report schedule (0.15.9794)
-      description: 0.15.9794. Deletes one of the caller's own schedules. Another person's schedule is 404.
+      summary: Delete a report schedule (0.15.9649)
+      description: 0.15.9649. Deletes one of the caller's own schedules. Another person's schedule is 404.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -11971,8 +11971,8 @@ paths:
     post:
       tags: [reports]
       operationId: runPmoReportSchedule
-      summary: Run a report schedule now (0.15.9794)
-      description: 0.15.9794. Runs one of the caller's own schedules now, as the owner, and records the run. A replay of the same due instant returns the run that is already there.
+      summary: Run a report schedule now (0.15.9649)
+      description: 0.15.9649. Runs one of the caller's own schedules now, as the owner, and records the run. A replay of the same due instant returns the run that is already there.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -11989,8 +11989,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoReportRuns
-      summary: The report runs (0.15.9794)
-      description: 0.15.9794. The runs of the caller's own schedules, newest first; a System Admin sees all.
+      summary: The report runs (0.15.9649)
+      description: 0.15.9649. The runs of the caller's own schedules, newest first; a System Admin sees all.
       responses:
         '200':
           description: The runs.
@@ -12009,8 +12009,8 @@ paths:
     get:
       tags: [reports]
       operationId: getPmoReportRun
-      summary: One report run (0.15.9794)
-      description: 0.15.9794. One run of the caller's own schedules, with the computed snapshot. Another person's run is 404.
+      summary: One report run (0.15.9649)
+      description: 0.15.9649. One run of the caller's own schedules, with the computed snapshot. Another person's run is 404.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:

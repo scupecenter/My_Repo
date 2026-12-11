@@ -1225,7 +1225,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
-  // Contract 0.15.9794 (migration 9794; apps/api: pmo-reports): the metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports.
+  // Contract 0.15.9649 (migration 9649; apps/api: pmo-reports): the metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports.
   ['get', '/pmo-reports/metrics'],
   ['get', '/pmo-reports/metrics/:x'],
   ['put', '/pmo-reports/metrics/:x'],

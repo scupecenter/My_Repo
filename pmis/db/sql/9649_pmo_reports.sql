@@ -1,7 +1,7 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 9794_pmo_reports: PMO-09 reports — the metrics dictionary, the OData v4 datasets and the scheduled reports.
+-- 9649_pmo_reports: PMO-09 reports — the metrics dictionary, the OData v4 datasets and the scheduled reports.
 -- Report OUTPUTS only (content, dictionary, OData, scheduling). No export format, no mail and no file: that is the
--- separate export item. Mirror: db/sql/9794_pmo_reports.sql (kept identical to prisma/migrations/9794_pmo_reports/migration.sql).
+-- separate export item. Mirror: db/sql/9649_pmo_reports.sql (kept identical to prisma/migrations/9649_pmo_reports/migration.sql).
 -- Reuses, does not rebuild: the Report Center route contracts (#3474, open), the PDF engine for scheduled mail (#1994, open),
 -- the OData setting odata.datasets (#3849, open) and the BI feed (1701: gate, per-read audit, scope reports:bi_read).
 -- 1. Settings pmo.reports {unattended, default_window_days, max_rows} (admin door admin_set_pmo_reports, System Admin or a
@@ -26,7 +26,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.reports', '{"unattended": false, "default_window_days": 30, "max_rows": 100}'::jsonb,
-        'PMO reports (9794): the scheduled-report switch and defaults. Changed only through admin_set_pmo_reports.', now())
+        'PMO reports (9649): the scheduled-report switch and defaults. Changed only through admin_set_pmo_reports.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO settings (key, value, description, updated_at)
@@ -41,12 +41,12 @@ VALUES ('pmo.metrics_dictionary',
           {"key": "portfolio_ahead", "title_en": "Sites ahead of plan", "title_ar": "المواقع المتقدمة على الخطة", "definition_en": "Share of measured sites with a plan whose progress is at or ahead of the plan.", "definition_ar": "حصة المواقع المقاسة ذات الخطة التي تقدمها مساو للخطة أو متقدم عليها.", "kind": "weighted", "formula": "count(progress_pct >= planned_pct) / count(sites with a plan)", "inputs": [{"name": "progress_pct", "source": "dash_project_status"}, {"name": "planned_pct", "source": "dash_project_status"}], "source": "dash_project_status", "drill": "values", "unit": "ratio", "active": true},
           {"key": "metrics_coverage", "title_en": "Metrics coverage", "title_ar": "تغطية المقاييس", "definition_en": "Share of sites in scope with measured progress.", "definition_ar": "حصة المواقع ضمن النطاق ذات التقدم المقاس.", "kind": "weighted", "formula": "measured sites / sites in scope", "inputs": [{"name": "measured", "source": "dash_project_status"}, {"name": "sites", "source": "sites"}], "source": "dash_project_status", "drill": "values", "unit": "ratio", "active": true}
         ]}'::jsonb,
-        'PMO reports (9794): the metrics dictionary. Changed only through admin_set_pmo_metric / admin_delete_pmo_metric.', now())
+        'PMO reports (9649): the metrics dictionary. Changed only through admin_set_pmo_metric / admin_delete_pmo_metric.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.report_schedules', '{"items": []}'::jsonb,
-        'PMO reports (9794): the scheduled reports of every owner; changed only through pmo_report_schedule_* (own items only).', now())
+        'PMO reports (9649): the scheduled reports of every owner; changed only through pmo_report_schedule_* (own items only).', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_pmo_reports ON settings;
@@ -136,7 +136,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   nxt := public.pmo_reports_normalize(p_body, true);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('pmo.reports', public.pmo_reports_normalize(NULL, false), 'PMO reports (9794): the scheduled-report switch and defaults. Changed only through admin_set_pmo_reports.', now())
+  VALUES ('pmo.reports', public.pmo_reports_normalize(NULL, false), 'PMO reports (9649): the scheduled-report switch and defaults. Changed only through admin_set_pmo_reports.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo.reports' FOR UPDATE;
   cur := public.pmo_reports_cfg();
@@ -236,7 +236,7 @@ BEGIN
   
   nxt := jsonb_build_object('key', p_key) || validated;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('pmo.metrics_dictionary', '{"items": []}'::jsonb, 'PMO reports (9794): the metrics dictionary. Changed only through admin_set_pmo_metric / admin_delete_pmo_metric.', now())
+  VALUES ('pmo.metrics_dictionary', '{"items": []}'::jsonb, 'PMO reports (9649): the metrics dictionary. Changed only through admin_set_pmo_metric / admin_delete_pmo_metric.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo.metrics_dictionary' FOR UPDATE;
   cur := public.pmo_metrics_json();
@@ -803,4 +803,4 @@ VALUES ('pmo_reports_applied', 'workflow', NULL,
           'read', jsonb_build_array('pmo_metrics_json', 'pmo_metric_value', 'pmo_metric_drill', 'pmo_portfolio_json', 'pmo_report_schedules_json', 'pmo_report_runs_json', 'pmo_report_run_get'),
           'write', jsonb_build_array('admin_set_pmo_reports', 'admin_set_pmo_metric', 'admin_delete_pmo_metric', 'pmo_report_schedule_save', 'pmo_report_schedule_delete', 'pmo_report_schedule_mark', 'pmo_report_run_record', 'pmo_report_run_finish'),
           'audit', jsonb_build_array('pmo_reports_update', 'pmo_metric_save', 'pmo_metric_delete', 'pmo_report_schedule_save', 'pmo_report_schedule_delete')),
-        'PMO-09 reports (migration 9794): metrics dictionary, OData v4 datasets and scheduled reports; outputs only.');
+        'PMO-09 reports (migration 9649): metrics dictionary, OData v4 datasets and scheduled reports; outputs only.');

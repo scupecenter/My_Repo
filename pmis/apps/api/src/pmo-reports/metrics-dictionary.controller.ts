@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import type { Query as PmoQuery } from '../common/query';
 import { MetricsDictionaryService } from './metrics-dictionary.service';
 
-/** PMO reports (contract 0.15.9794, migration 9794): the metrics dictionary, one metric's value and drill-down, the portfolio aggregation and the report settings. */
+/** PMO reports (contract 0.15.9649, migration 9649): the metrics dictionary, one metric's value and drill-down, the portfolio aggregation and the report settings. */
 @Controller('pmo-reports')
 export class MetricsDictionaryController {
   constructor(private readonly svc: MetricsDictionaryService) {}

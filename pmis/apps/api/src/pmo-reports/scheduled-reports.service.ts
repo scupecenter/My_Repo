@@ -35,7 +35,7 @@ interface RunRow { id: string; schedule_id: string | null; owner_id: string; rep
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 
 /**
- * Scheduled PMO reports (contract 0.15.9794, migration 9794). No job runs as a person: when the owner opens the schedules,
+ * Scheduled PMO reports (contract 0.15.9649, migration 9649). No job runs as a person: when the owner opens the schedules,
  * each due schedule of the owner runs in that same request through the same run path (the owner's own session, grants and
  * region rules are checked again by it). Once an hour the unattended pass runs the schedules their owners marked
  * unattended, while the pmo.reports switch is on, each in a transaction as its owner. A run is recorded idempotently by

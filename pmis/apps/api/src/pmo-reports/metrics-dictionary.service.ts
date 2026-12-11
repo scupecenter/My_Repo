@@ -45,7 +45,7 @@ export interface PmoDictionary {
 
 /**
  * The PMO metrics dictionary, one metric's value and drill-down, the portfolio aggregation and the report settings
- * (contract 0.15.9794, migration 9794). The database owns every check; this service is a thin wrapper. Reads need the
+ * (contract 0.15.9649, migration 9649). The database owns every check; this service is a thin wrapper. Reads need the
  * dashboard view right; the figures come from the shared scope (region, as-of, the dashboard filter set), so the
  * dashboard, the OData datasets and a scheduled run report the same figures.
  */
