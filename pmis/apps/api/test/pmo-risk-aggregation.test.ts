@@ -50,7 +50,7 @@ const approved = async (entityId: string) => {
 };
 
 async function createRiskRecord(fields: Record<string, unknown>) {
-  const res = await a.api.call('post', recPath('risks'), { data: fields, region_id: REGION });
+  const res = await a.api.call('post', recPath('risks'), { data: fields });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   expect(UUID.test(res.body.entity_id)).toBe(true);
   const entityId = res.body.entity_id as string;
