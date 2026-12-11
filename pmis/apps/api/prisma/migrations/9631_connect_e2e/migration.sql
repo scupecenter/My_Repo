@@ -214,40 +214,40 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE want uuid[]; got uuid[]; k text; env jsonb;
 BEGIN
   IF p_version <> coalesce((SELECT max(version) FROM public.e2e_channel_keys WHERE thread_id = p_thread), 0) + 1 THEN
-    RAISE EXCEPTION 'the channel key version must be %', coalesce((SELECT max(version) FROM public.e2e_channel_keys WHERE thread_id = p_thread), 0) + 1 USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the channel key version must be %', coalesce((SELECT max(version) FROM public.e2e_channel_keys WHERE thread_id = p_thread), 0) + 1 USING ERRCODE = 'check_violation';
   END IF;
   IF p_envelopes IS NULL OR jsonb_typeof(p_envelopes) <> 'object' THEN
-    RAISE EXCEPTION 'envelopes must be an object of one envelope per device' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'envelopes must be an object of one envelope per device' USING ERRCODE = 'check_violation';
   END IF;
   IF (SELECT count(*) FROM jsonb_object_keys(p_envelopes)) < 1 OR (SELECT count(*) FROM jsonb_object_keys(p_envelopes)) > 200 THEN
-    RAISE EXCEPTION 'one envelope per active device, at most 200' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'one envelope per active device, at most 200' USING ERRCODE = 'check_violation';
   END IF;
   SELECT array_agg(dv.id ORDER BY dv.id) INTO want FROM public.e2e_devices dv
     JOIN public.message_participants mp ON mp.user_id = dv.user_id
     WHERE mp.thread_id = p_thread AND dv.state = 'active';
   FOR k IN SELECT kk FROM jsonb_object_keys(p_envelopes) kk LOOP
     IF k !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
-      RAISE EXCEPTION 'an envelope key is a device id' USING ERRCODE = 'invalid_parameter_value';
+      RAISE EXCEPTION 'an envelope key is a device id' USING ERRCODE = 'check_violation';
     END IF;
   END LOOP;
   SELECT array_agg((kk)::uuid ORDER BY (kk)::uuid) INTO got FROM jsonb_object_keys(p_envelopes) kk;
   IF want IS DISTINCT FROM got THEN
-    RAISE EXCEPTION 'envelopes must cover every active device of every participant' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'envelopes must cover every active device of every participant' USING ERRCODE = 'check_violation';
   END IF;
   FOR k IN SELECT kk FROM jsonb_object_keys(p_envelopes) kk LOOP
     env := p_envelopes -> k;
-    IF jsonb_typeof(env) <> 'object' THEN RAISE EXCEPTION 'an envelope is an object' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    IF jsonb_typeof(env) <> 'object' THEN RAISE EXCEPTION 'an envelope is an object' USING ERRCODE = 'check_violation'; END IF;
     IF (SELECT count(*) FROM jsonb_object_keys(env) o WHERE o NOT IN ('epk','nonce','wrapped')) > 0 THEN
-      RAISE EXCEPTION 'an envelope holds epk, nonce and wrapped only' USING ERRCODE = 'invalid_parameter_value';
+      RAISE EXCEPTION 'an envelope holds epk, nonce and wrapped only' USING ERRCODE = 'check_violation';
     END IF;
-    IF NOT (env ? 'epk' AND env ? 'nonce' AND env ? 'wrapped') THEN RAISE EXCEPTION 'an envelope holds epk, nonce and wrapped' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    IF NOT (env ? 'epk' AND env ? 'nonce' AND env ? 'wrapped') THEN RAISE EXCEPTION 'an envelope holds epk, nonce and wrapped' USING ERRCODE = 'check_violation'; END IF;
     IF jsonb_typeof(env -> 'epk') <> 'string' OR length(env ->> 'epk') NOT BETWEEN 40 AND 128
        OR jsonb_typeof(env -> 'nonce') <> 'string' OR length(env ->> 'nonce') NOT BETWEEN 16 AND 32
        OR jsonb_typeof(env -> 'wrapped') <> 'string' OR length(env ->> 'wrapped') NOT BETWEEN 40 AND 128 THEN
-      RAISE EXCEPTION 'an envelope field is the wrong shape' USING ERRCODE = 'invalid_parameter_value';
+      RAISE EXCEPTION 'an envelope field is the wrong shape' USING ERRCODE = 'check_violation';
     END IF;
     IF (env ->> 'epk') !~ '^[A-Za-z0-9_-]+={0,2}$' OR (env ->> 'nonce') !~ '^[A-Za-z0-9_-]+={0,2}$' OR (env ->> 'wrapped') !~ '^[A-Za-z0-9_-]+={0,2}$' THEN
-      RAISE EXCEPTION 'an envelope field is not base64url' USING ERRCODE = 'invalid_parameter_value';
+      RAISE EXCEPTION 'an envelope field is not base64url' USING ERRCODE = 'check_violation';
     END IF;
   END LOOP;
 END $$;
@@ -262,12 +262,12 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_identity_public_key IS NULL OR NOT public.e2e_key_ok(p_identity_public_key) THEN
-    RAISE EXCEPTION 'the identity public key is not a public key' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the identity public key is not a public key' USING ERRCODE = 'check_violation';
   END IF;
   SELECT identity_public_key INTO cur FROM public.e2e_identity_keys WHERE user_id = a;
   IF cur IS NOT NULL THEN
     IF cur = p_identity_public_key THEN RETURN; END IF;
-    RAISE EXCEPTION 'this person already has an identity key' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'this person already has an identity key' USING ERRCODE = 'check_violation';
   END IF;
   INSERT INTO public.e2e_identity_keys (user_id, identity_public_key) VALUES (a, p_identity_public_key);
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id, key_fingerprint)
@@ -282,10 +282,10 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_backup IS NULL OR p_backup !~ '^[A-Za-z0-9_-]{1,4096}={0,2}$' THEN
-    RAISE EXCEPTION 'the recovery backup is not an encrypted backup' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the recovery backup is not an encrypted backup' USING ERRCODE = 'check_violation';
   END IF;
   UPDATE public.e2e_identity_keys SET recovery_backup = p_backup WHERE user_id = a;
-  IF NOT FOUND THEN RAISE EXCEPTION 'create an identity key first' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'create an identity key first' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id) VALUES (a, 'identity_backup_saved', a);
 END $$;
 
@@ -298,19 +298,19 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.e2e_identity_keys WHERE user_id = a) THEN
-    RAISE EXCEPTION 'create an identity key first' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'create an identity key first' USING ERRCODE = 'check_violation';
   END IF;
   IF p_device_public_key IS NULL OR NOT public.e2e_key_ok(p_device_public_key)
      OR p_device_signing_public_key IS NULL OR NOT public.e2e_key_ok(p_device_signing_public_key)
      OR p_certificate IS NULL OR length(p_certificate) NOT BETWEEN 40 AND 1024
      OR p_certificate !~ '^[A-Za-z0-9_-]+={0,2}$' THEN
-    RAISE EXCEPTION 'the device keys or the certificate are not shaped right' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the device keys or the certificate are not shaped right' USING ERRCODE = 'check_violation';
   END IF;
   st := CASE WHEN EXISTS (SELECT 1 FROM public.e2e_devices WHERE user_id = a AND state = 'active') THEN 'pending' ELSE 'active' END;
   INSERT INTO public.e2e_devices (user_id, device_public_key, device_signing_public_key, certificate, state, approved_at)
   VALUES (a, p_device_public_key, p_device_signing_public_key, p_certificate, st, CASE WHEN st = 'active' THEN now() ELSE NULL END)
   ON CONFLICT (user_id, device_public_key) DO NOTHING RETURNING id INTO did;
-  IF did IS NULL THEN RAISE EXCEPTION 'this device is already registered' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF did IS NULL THEN RAISE EXCEPTION 'this device is already registered' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id, key_fingerprint)
   VALUES (a, 'device_registered', a, left(md5(p_device_public_key), 16));
   RETURN did;
@@ -324,10 +324,10 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO d FROM public.e2e_devices WHERE id = p_device;
-  IF d.id IS NULL THEN RAISE EXCEPTION 'unknown device' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF d.id IS NULL THEN RAISE EXCEPTION 'unknown device' USING ERRCODE = 'check_violation'; END IF;
   IF d.user_id <> a THEN RAISE EXCEPTION 'a device is approved by its own owner' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF d.state = 'active' THEN RETURN; END IF;
-  IF d.state <> 'pending' THEN RAISE EXCEPTION 'only a pending device can be approved' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF d.state <> 'pending' THEN RAISE EXCEPTION 'only a pending device can be approved' USING ERRCODE = 'check_violation'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.e2e_devices WHERE user_id = a AND state = 'active' AND id <> p_device) THEN
     RAISE EXCEPTION 'approve from a device that is already active' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -345,7 +345,7 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO d FROM public.e2e_devices WHERE id = p_device;
-  IF d.id IS NULL THEN RAISE EXCEPTION 'unknown device' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF d.id IS NULL THEN RAISE EXCEPTION 'unknown device' USING ERRCODE = 'check_violation'; END IF;
   IF d.user_id <> a THEN RAISE EXCEPTION 'a device is revoked by its own owner' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF d.state = 'revoked' THEN RETURN; END IF;
   UPDATE public.e2e_devices SET state = 'revoked', revoked_at = now() WHERE id = p_device;
@@ -362,19 +362,19 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
-  IF t.id IS NULL THEN RAISE EXCEPTION 'unknown thread' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF t.id IS NULL THEN RAISE EXCEPTION 'unknown thread' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.msg_is_participant(p_thread) THEN RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF t.e2e THEN RETURN; END IF;
   SELECT mp.user_id INTO missing FROM public.message_participants mp
   WHERE mp.thread_id = p_thread
     AND NOT EXISTS (SELECT 1 FROM public.e2e_identity_keys k WHERE k.user_id = mp.user_id)
   LIMIT 1;
-  IF missing IS NOT NULL THEN RAISE EXCEPTION 'every participant needs an identity key first' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF missing IS NOT NULL THEN RAISE EXCEPTION 'every participant needs an identity key first' USING ERRCODE = 'check_violation'; END IF;
   SELECT mp.user_id INTO missing FROM public.message_participants mp
   WHERE mp.thread_id = p_thread
     AND NOT EXISTS (SELECT 1 FROM public.e2e_devices dv WHERE dv.user_id = mp.user_id AND dv.state = 'active')
   LIMIT 1;
-  IF missing IS NOT NULL THEN RAISE EXCEPTION 'every participant needs an active device first' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF missing IS NOT NULL THEN RAISE EXCEPTION 'every participant needs an active device first' USING ERRCODE = 'check_violation'; END IF;
   UPDATE public.message_threads SET e2e = true WHERE id = p_thread;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('e2e_thread_upgraded', 'message_thread', p_thread::text, jsonb_build_object('e2e', true), a);
@@ -389,11 +389,11 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.message_threads WHERE id = p_thread AND e2e) THEN
-    RAISE EXCEPTION 'this thread is not encrypted' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'this thread is not encrypted' USING ERRCODE = 'check_violation';
   END IF;
   IF NOT public.msg_is_participant(p_thread) THEN RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.e2e_devices WHERE user_id = a AND state = 'active') THEN
-    RAISE EXCEPTION 'this device needs to be registered first' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'this device needs to be registered first' USING ERRCODE = 'check_violation';
   END IF;
   PERFORM public.e2e_check_envelopes(p_thread, p_version, p_envelopes);
   INSERT INTO public.e2e_channel_keys (thread_id, version, envelopes, created_by) VALUES (p_thread, p_version, p_envelopes, a);
@@ -413,18 +413,18 @@ BEGIN
     RAISE EXCEPTION 'you can message your direct manager and the people who report to you' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_subject IS NULL OR length(btrim(p_subject)) NOT BETWEEN 1 AND 200 THEN
-    RAISE EXCEPTION 'the subject is 1 to 200 characters' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the subject is 1 to 200 characters' USING ERRCODE = 'check_violation';
   END IF;
   IF p_ciphertext IS NULL OR NOT public.e2e_ciphertext_ok(p_ciphertext) THEN
-    RAISE EXCEPTION 'the message is not an encrypted message' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the message is not an encrypted message' USING ERRCODE = 'check_violation';
   END IF;
-  IF p_key_version <> 1 THEN RAISE EXCEPTION 'a new encrypted thread starts at key version 1' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF p_key_version <> 1 THEN RAISE EXCEPTION 'a new encrypted thread starts at key version 1' USING ERRCODE = 'check_violation'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.e2e_devices WHERE user_id = a AND state = 'active') THEN
-    RAISE EXCEPTION 'this device needs to be registered first' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'this device needs to be registered first' USING ERRCODE = 'check_violation';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.e2e_identity_keys WHERE user_id = p_to)
      OR NOT EXISTS (SELECT 1 FROM public.e2e_devices WHERE user_id = p_to AND state = 'active') THEN
-    RAISE EXCEPTION 'the other person needs an identity key and an active device first' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the other person needs an identity key and an active device first' USING ERRCODE = 'check_violation';
   END IF;
   INSERT INTO public.message_threads (subject, created_by, e2e) VALUES (btrim(p_subject), a, true) RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
@@ -445,16 +445,16 @@ BEGIN
   END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.message_threads WHERE id = p_thread AND e2e) THEN
-    RAISE EXCEPTION 'this thread is not encrypted' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'this thread is not encrypted' USING ERRCODE = 'check_violation';
   END IF;
   IF p_ciphertext IS NULL OR NOT public.e2e_ciphertext_ok(p_ciphertext) THEN
-    RAISE EXCEPTION 'the message is not an encrypted message' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the message is not an encrypted message' USING ERRCODE = 'check_violation';
   END IF;
   IF p_key_version IS NULL OR NOT EXISTS (SELECT 1 FROM public.e2e_channel_keys WHERE thread_id = p_thread AND version = p_key_version) THEN
-    RAISE EXCEPTION 'the key version is unknown for this thread' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'the key version is unknown for this thread' USING ERRCODE = 'check_violation';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.e2e_devices WHERE user_id = a AND state = 'active') THEN
-    RAISE EXCEPTION 'this device needs to be registered first' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'this device needs to be registered first' USING ERRCODE = 'check_violation';
   END IF;
   INSERT INTO public.messages (thread_id, author_id, body, e2e, key_version) VALUES (p_thread, a, p_ciphertext, true, p_key_version) RETURNING id INTO mid;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = p_thread;
@@ -471,7 +471,7 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_user_ids IS NULL OR cardinality(p_user_ids) < 1 OR cardinality(p_user_ids) > 50 THEN
-    RAISE EXCEPTION 'one to fifty people' USING ERRCODE = 'invalid_parameter_value';
+    RAISE EXCEPTION 'one to fifty people' USING ERRCODE = 'check_violation';
   END IF;
   FOREACH u IN ARRAY p_user_ids LOOP
     IF u <> a AND NOT EXISTS (
