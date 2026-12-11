@@ -1,7 +1,9 @@
 -- 9574_integration_outbound (contract 0.15.9574, ERP linkage PR-A part 6): the outbound upgrade.
 -- Mirror: db/sql/9574_integration_outbound.sql (kept byte-identical).
 --
---   1. outbound_event_kinds gains register_record_changed, register_link_changed and master_data_changed (the 612
+--   1. outbound_event_kinds is the full catalogue of main (5066 + 612 + 1575 + 1601 + 8108): this migration used to re-create it from its own
+--      shorter list, which dropped the 5066 kinds (record_created, record_status_changed, record_approved, record_deleted, approval_due,
+--      sla_escalation) and the 1575/1601/8108 kinds. The 612 additions are register_record_changed, register_link_changed and master_data_changed (the
 --      notification-driven destinations keep their shape; the ERP path is the outbox-driven table below).
 --   2. register_links gains a change trigger: while the outbox switch is on, a change of an ERP-relevant link rule
 --      (link_type or erp_entity set) writes a link_changed row.
@@ -15,8 +17,12 @@
 CREATE OR REPLACE FUNCTION outbound_event_kinds() RETURNS text[]
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT ARRAY['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved',
-               'site_draft_returned', 'absence_alert', 'import_batch',
-               'register_record_changed', 'register_link_changed', 'master_data_changed']::text[]
+               'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted',
+               'approval_due', 'sla_escalation',
+               'register_record_changed', 'register_link_changed', 'master_data_changed',
+               'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded',
+               'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'expiry_radar',
+               'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed']::text[]
 $$;
 
 CREATE TABLE IF NOT EXISTS integration_deliveries (

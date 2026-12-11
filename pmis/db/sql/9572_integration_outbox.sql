@@ -22,7 +22,7 @@ CREATE INDEX IF NOT EXISTS integration_outbox_register ON integration_outbox (re
 ALTER TABLE integration_outbox ENABLE ROW LEVEL SECURITY;   -- no policy: only the doors below
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON integration_outbox TO pmis_definer;
-GRANT SELECT, UPDATE ON integration_outbox TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON integration_outbox TO pmis_reset_owner;
 REVOKE ALL ON integration_outbox FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_outbox FROM sham_app'; END IF;

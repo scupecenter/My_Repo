@@ -39,7 +39,7 @@ ALTER TABLE integration_attachments ENABLE ROW LEVEL SECURITY;   -- no policy: o
 
 GRANT SELECT, INSERT, UPDATE ON integration_edi_templates, integration_attachments TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_edi_templates TO pmis_reset_owner;
-GRANT SELECT, UPDATE ON integration_attachments TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON integration_attachments TO pmis_reset_owner;
 REVOKE ALL ON integration_edi_templates, integration_attachments FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_edi_templates, integration_attachments FROM sham_app'; END IF;
