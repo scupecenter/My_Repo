@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createSign, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -21,6 +21,15 @@ const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.t
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
   provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  // E-sign provider auth (migration 9627): the DocuSign account ID / Dropbox Sign account ID, the
+  // sign-in mode, and the OAuth fields (client id, token URL, scope, JWT user id, validation URL).
+  esign_account_id: z.string().trim().min(1).max(200).optional(),
+  esign_auth_mode: z.enum(['bearer', 'oauth_client_credentials', 'oauth_jwt']).optional(),
+  esign_oauth_client_id: z.string().trim().min(1).max(200).optional(),
+  esign_oauth_token_url: httpsUrl.optional(),
+  esign_oauth_scope: z.string().trim().min(1).max(300).optional(),
+  esign_oauth_user_id: z.string().trim().min(1).max(200).optional(),
+  esign_userinfo_url: httpsUrl.optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
@@ -63,6 +72,7 @@ const envelopeBody = z.object({
   }).strict()).min(1).max(20),
   reason,
 }).strict();
+const testSendBody = z.object({ reason }).strict();
 const linkBody = z.object({
   entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
   local_id: z.string().trim().min(1).max(200),
@@ -99,6 +109,10 @@ const PUBLIC_LIMIT = 120;
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
  * SCIM and the webhooks authenticate with that secret; outbound calls only go to the admin-configured https
  * base URL after the same public-address check the outbound webhooks use.
+ * E-sign provider auth + test-send (migration 9627): the provider fields (account id, sign-in mode, OAuth
+ * client id / token URL / scope / JWT user id, validation URL) are config; the secret slot holds the API key
+ * or bearer token as plain text, or a JSON envelope {"api_key", "oauth_client_secret?"} when an OAuth mode
+ * needs a client secret (or RSA key) as well. Test-send validates the credentials without sending anything.
  */
 @Injectable()
 export class ExternalIntegrationsService {
@@ -224,6 +238,24 @@ export class ExternalIntegrationsService {
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
+    if (b.enabled && kind === 'esign') {
+      // Provider-specific auth (migration 9627): an OAuth mode needs the fields that mode needs, and
+      // the JWT mode is DocuSign-only (Dropbox Sign has no JWT grant).
+      const provider = b.config.provider ?? 'generic';
+      const mode = b.config.esign_auth_mode ?? 'bearer';
+      const need = (path: string, message: string) => problems.validation([{ path, code: 'invalid', message }]);
+      if (mode === 'oauth_client_credentials' || mode === 'oauth_jwt') {
+        if (!b.config.esign_oauth_client_id) throw need('/config/esign_oauth_client_id', 'An OAuth client ID is required for this sign-in mode.');
+        if (!b.config.esign_oauth_token_url) throw need('/config/esign_oauth_token_url', 'An OAuth token URL is required for this sign-in mode.');
+      }
+      if (mode === 'oauth_jwt') {
+        if (provider !== 'docusign') throw need('/config/esign_auth_mode', 'The JWT sign-in mode is only available for DocuSign.');
+        if (!b.config.esign_oauth_user_id) throw need('/config/esign_oauth_user_id', 'A DocuSign user ID is required for the JWT sign-in mode.');
+      }
+      if (provider === 'docusign' && mode !== 'bearer' && !b.config.esign_account_id) {
+        throw need('/config/esign_account_id', 'An account ID is required for this provider and sign-in mode.');
+      }
+    }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
@@ -343,6 +375,106 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT esign_get(${id}::uuid) AS r`);
   }
 
+  /**
+   * The e-sign secret is the provider API key / bearer token as plain text, or a JSON envelope
+   * {"api_key": "...", "oauth_client_secret": "..."} when an OAuth mode needs a client secret as well
+   * (the RSA private key for the JWT grant). Same envelope idea as Team chat (migration 9619).
+   * The envelope is never returned or logged.
+   */
+  private esignSecrets(raw: string | null): { apiKey: string | null; oauthClientSecret: string | null } {
+    if (!raw) return { apiKey: null, oauthClientSecret: null };
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const env = parsed as Json;
+        return {
+          apiKey: typeof env.api_key === 'string' ? env.api_key : null,
+          oauthClientSecret: typeof env.oauth_client_secret === 'string' ? env.oauth_client_secret : null,
+        };
+      }
+    } catch { /* Not JSON: the whole secret is the API key. */ }
+    return { apiKey: raw, oauthClientSecret: null };
+  }
+
+  /**
+   * Provider-specific auth for e-sign (migration 9627). Bearer mode keeps the current behaviour for
+   * generic providers (Authorization: Bearer); Dropbox Sign takes HTTP Basic with the API key as the
+   * username; DocuSign takes the bearer access token. The OAuth modes exchange the configured
+   * credentials for an access token first (client-credentials grant, or the DocuSign JWT grant: an
+   * RS256 JWT, iss = client id, sub = configured user id, aud = token-URL origin) and then use it as
+   * a bearer token. Returns the header value, or an error string the caller records without ever
+   * exposing the secret or the token.
+   */
+  private async resolveEsignAuth(config: Json, secrets: { apiKey: string | null; oauthClientSecret: string | null }):
+      Promise<{ header: string | null; error: string | null }> {
+    const provider = (config.provider as string) ?? 'generic';
+    const mode = (config.esign_auth_mode as string) ?? 'bearer';
+    if (mode === 'bearer') {
+      if (!secrets.apiKey) return { header: null, error: 'integration is not fully configured' };
+      if (provider === 'dropbox_sign') {
+        return { header: `Basic ${Buffer.from(`${secrets.apiKey}:`, 'utf8').toString('base64')}`, error: null };
+      }
+      return { header: `Bearer ${secrets.apiKey}`, error: null };
+    }
+    const clientId = config.esign_oauth_client_id as string | undefined;
+    const tokenUrl = config.esign_oauth_token_url as string | undefined;
+    const clientSecret = secrets.oauthClientSecret ?? secrets.apiKey;
+    if (!clientId || !tokenUrl || !clientSecret) return { header: null, error: 'integration is not fully configured' };
+    let params: URLSearchParams;
+    if (mode === 'oauth_jwt') {
+      // DocuSign JWT grant: the assertion is signed before any network call, so a bad key is reported
+      // even when the token URL itself is unreachable.
+      const userId = config.esign_oauth_user_id as string | undefined;
+      if (!userId) return { header: null, error: 'integration is not fully configured' };
+      let aud: string;
+      try {
+        aud = new URL(tokenUrl).origin;
+      } catch {
+        return { header: null, error: 'provider token URL cannot be read' };
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' }), 'utf8').toString('base64url');
+      const payload = Buffer.from(JSON.stringify({
+        iss: clientId, sub: userId, aud, iat: now, exp: now + 3600,
+        scope: (config.esign_oauth_scope as string) ?? 'signature impersonation',
+      }), 'utf8').toString('base64url');
+      const signingInput = `${header}.${payload}`;
+      let signature: string;
+      try {
+        signature = createSign('RSA-SHA256').update(signingInput).end().sign(clientSecret, 'base64url');
+      } catch {
+        return { header: null, error: 'provider signing key cannot be read' };
+      }
+      params = new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion: `${signingInput}.${signature}`,
+      });
+    } else {
+      params = new URLSearchParams({
+        grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret,
+        ...(typeof config.esign_oauth_scope === 'string' ? { scope: config.esign_oauth_scope } : {}),
+      });
+    }
+    const bad = await checkWebhookUrl(tokenUrl);
+    if (bad) return { header: null, error: `provider URL refused: ${bad}` };
+    try {
+      const res = await fetch(tokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      const body = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok) return { header: null, error: `provider answered ${res.status}` };
+      const token = body.access_token;
+      if (typeof token !== 'string' || !token) return { header: null, error: 'provider returned no access token' };
+      return { header: `Bearer ${token}`, error: null };
+    } catch {
+      return { header: null, error: 'provider request failed' };
+    }
+  }
+
   /** Sends a draft envelope through the configured provider; a provider failure keeps it a draft with the error. */
   async sendEnvelope(id: string): Promise<Json> {
     parse(z.string().uuid(), id);
@@ -356,26 +488,127 @@ export class ExternalIntegrationsService {
     let externalId: string | null = null;
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
-          body: JSON.stringify({
-            subject: env.subject, document_ref: env.document_ref, signers: env.signers,
-            record_register: env.record_register, record_id: env.record_id,
-          }),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
-        });
-        const body = (await res.json().catch(() => ({}))) as Json;
-        if (!res.ok) error = `provider answered ${res.status}`;
-        else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
-        if (!error && !externalId) error = 'provider returned no envelope id';
-      } catch {
-        error = 'provider request failed';
+      const auth = await this.resolveEsignAuth(s.config, this.esignSecrets(s.secret));
+      if (auth.error || !auth.header) error = auth.error ?? 'integration is not fully configured';
+      else {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: auth.header },
+            body: JSON.stringify({
+              provider: (s.config.provider as string) ?? 'generic',
+              account_id: (s.config.esign_account_id as string) ?? null,
+              subject: env.subject, document_ref: env.document_ref, signers: env.signers,
+              record_register: env.record_register, record_id: env.record_id,
+            }),
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          const body = (await res.json().catch(() => ({}))) as Json;
+          if (!res.ok) error = `provider answered ${res.status}`;
+          else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
+          if (!error && !externalId) error = 'provider returned no envelope id';
+        } catch {
+          error = 'provider request failed';
+        }
       }
     }
     return this.door(Prisma.sql`SELECT esign_mark_sent(${id}::uuid, ${externalId}::text, ${error}::text) AS r`);
+  }
+
+  /** The endpoint test-send validates against: the admin-configured URL, or the provider default. */
+  private esignValidationUrl(config: Json): string | null {
+    if (typeof config.esign_userinfo_url === 'string' && config.esign_userinfo_url) return config.esign_userinfo_url;
+    const provider = (config.provider as string) ?? 'generic';
+    if (provider === 'dropbox_sign') return 'https://api.hellosign.com/v3/account';
+    if (provider === 'docusign') {
+      const tokenUrl = config.esign_oauth_token_url as string | undefined;
+      if (typeof tokenUrl === 'string' && tokenUrl) {
+        try {
+          return `${new URL(tokenUrl).origin}/oauth/userinfo`;
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+    return null;
+  }
+
+  private hostOf(url: string): string {
+    try {
+      return new URL(url).host;
+    } catch {
+      return '';
+    }
+  }
+
+  /** The provider account id when the provider answer carries one (evidence next to the configured id). */
+  private providerAccountId(provider: string, body: Json): string | null {
+    if (provider === 'docusign') {
+      const accounts = body.accounts;
+      if (Array.isArray(accounts) && accounts[0] && typeof accounts[0] === 'object') {
+        const id = (accounts[0] as Json).account_id;
+        return typeof id === 'string' ? id : null;
+      }
+      return null;
+    }
+    if (provider === 'dropbox_sign') {
+      const account = body.account;
+      if (account && typeof account === 'object') {
+        const id = (account as Json).account_id;
+        return typeof id === 'string' ? id : null;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  /**
+   * Test-send (migration 9627): validates the configured provider credentials WITHOUT sending an
+   * envelope. It resolves the provider auth exactly as sendEnvelope does, then calls the provider's
+   * account/userinfo endpoint with a GET and records the run in esign_test_runs (provider, sign-in
+   * mode, account id, endpoint host, result). No envelope is created, no document is sent, and no
+   * secret or token is ever returned or logged.
+   */
+  async testEsign(raw: unknown): Promise<Json> {
+    const b = parse(testSendBody, raw);
+    const s = await this.setting('esign');
+    if (!s.enabled || !s.secret || typeof s.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
+    }
+    const provider = (s.config.provider as string) ?? 'generic';
+    const mode = (s.config.esign_auth_mode as string) ?? 'bearer';
+    const accountId = (s.config.esign_account_id as string) ?? null;
+    const url = this.esignValidationUrl(s.config);
+    const host = url ? this.hostOf(url) : this.hostOf(s.config.base_url);
+    const record = (ok: boolean, error: string | null, providerAccountId: string | null) =>
+      this.door(Prisma.sql`SELECT esign_test_record(${JSON.stringify({
+        provider, auth_mode: mode, account_id: providerAccountId ?? accountId,
+        endpoint_host: host, ok, error,
+      })}::jsonb, ${b.reason}::text) AS r`);
+    const auth = await this.resolveEsignAuth(s.config, this.esignSecrets(s.secret));
+    if (auth.error || !auth.header) return record(false, auth.error ?? 'integration is not fully configured', null);
+    if (!url) return record(false, 'no validation endpoint configured for this provider', null);
+    const bad = await checkWebhookUrl(url);
+    if (bad) return record(false, `provider URL refused: ${bad}`, null);
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { Authorization: auth.header },
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      const body = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok) return record(false, `provider answered ${res.status}`, null);
+      return record(true, null, this.providerAccountId(provider, body));
+    } catch {
+      return record(false, 'provider request failed', null);
+    }
+  }
+
+  async listEsignTests(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT esign_tests_json() AS r`);
   }
 
   async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null): Promise<Json> {
