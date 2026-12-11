@@ -11,8 +11,9 @@ import { StaffRegistryService } from './staff-registry.service';
 type Json = Record<string, unknown>;
 
 /**
- * Contract `staff-registry` (0.15.56, migration 0142): the hover card, the field-visibility settings and the edit of a row. The visibility routes come first,
- * so `visibility` is never read as an employee ID. 9102 added the admin list and create; 9103 completes B16 with
+ * Contract `staff-registry` (0.15.56, migration 0142; directory 0.15.9154, migration 9154): the hover card, the field-visibility settings, the edit of a row, and
+ * the employee directory (every signed-in employee, visibility applied). The visibility and directory routes come first,
+ * so `visibility` and `directory` are never read as an employee ID. 9102 added the admin list and create; 9103 completes B16 with
  * deactivate/reactivate, bulk deactivation and the TPL-STAFF import (template download, preview, apply).
  * Every route is administrator-only except the card, and the database doors decide again inside.
  */
@@ -50,6 +51,12 @@ export class StaffRegistryController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<Json> {
     return this.tag(res, await this.svc.setVisibility(auth, ifMatch, body));
+  }
+
+  /** GET /staff-registry/directory (REP2-F2) */
+  @Get('directory')
+  async directory(@Query() q: Record<string, unknown>): Promise<Json> {
+    return this.svc.directory(q);
   }
 
   /** POST /staff-registry/bulk-deactivate (9103): literal route before `:employee_id`, one step-up for the batch. */

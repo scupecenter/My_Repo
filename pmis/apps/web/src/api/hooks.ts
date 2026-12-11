@@ -39,6 +39,20 @@ export const useTask = (id: string | null) =>
 export const useStaffCard = (employeeId: string, enabled: boolean) =>
   useQuery({ queryKey: ['staff', employeeId], enabled, staleTime: 300_000, queryFn: () => api.get<StaffCard>(`/staff-registry/${employeeId}`) });
 
+export type StaffDirectoryFilters = { q?: string; team?: string; region?: string; status?: 'active' | 'inactive' | 'all'; limit?: number; cursor?: string };
+
+/** REP2-F2 (0.15.9154): the employee directory — every signed-in employee, visibility applied by the database. */
+export const useStaffDirectory = (f: StaffDirectoryFilters) =>
+  useQuery({
+    queryKey: ['staff-directory', f.q ?? '', f.team ?? '', f.region ?? '', f.status ?? 'active', f.limit ?? 50, f.cursor ?? ''],
+    placeholderData: keepPreviousData,
+    queryFn: () => api.get<Page<StaffCard>>('/staff-registry/directory', {
+      query: { limit: f.limit ?? 50, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.team ? { team: f.team } : {}),
+        ...(f.region ? { region: f.region } : {}), ...(f.status && f.status !== 'active' ? { status: f.status } : {}),
+        ...(f.cursor ? { cursor: f.cursor } : {}) },
+    }),
+  });
+
 export const useNotifications = (enabled: boolean) =>
   useQuery({ queryKey: ['notifications'], enabled, queryFn: () => api.get<Page<Notification> & { unread_count: number }>('/notifications') });
 

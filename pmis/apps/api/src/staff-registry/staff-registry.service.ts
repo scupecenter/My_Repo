@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { SessionService } from '../auth/session.service';
 import { StepUpService } from '../auth/step-up.service';
+import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { SyslogService } from '../auth/syslog.service';
 import { UserStateService } from '../auth/user-state.service';
 import { mapDbError } from '../common/db-errors';
@@ -114,11 +115,22 @@ const patchBody = z
   })
   .strict();
 
+/** Directory query (REP2-F2): search, team, region and status filters; limit and cursor are parsed by the shared helpers. */
+const directoryQuery = z
+  .object({
+    q: z.string().trim().max(200).optional(),
+    team: z.enum(['cw', 'te', 'both', 'none']).optional(),
+    region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']).optional(),
+    status: z.enum(['active', 'inactive', 'all']).optional(),
+  })
+  .strict();
+
 /**
  * Staff registry (B13; migration 0142, contract 0.15.56): the hover card for any signed-in employee, the field-visibility settings of email and phone, and the
  * edit of a row (including hiding a field for one employee). The database decides everything (people_* doors, owner sham_definer): who may administer (System
  * Admin or an all-regions holder of users.edit), the visibility of each field for the caller, the version, the uniqueness and the audit row. Nothing here logs
- * a phone or an email.
+ * a phone or an email. REP2-F2 (migration 9154, contract 0.15.9154) adds the directory: the same card-shaped rows, visibility applied, for every signed-in
+ * employee — the admin list (GET /staff-registry, #3410) stays the administrators' full rows.
  */
 @Injectable()
 export class StaffRegistryService {
@@ -145,6 +157,20 @@ export class StaffRegistryService {
 
   private static notFound(): ProblemException {
     return new ProblemException(404, 'not_found', { detail: 'This employee ID is not in the staff registry.' });
+  }
+
+  /** GET /staff-registry/directory (REP2-F2): card-shaped rows, visibility applied, for every signed-in employee. */
+  async directory(q: Record<string, unknown>): Promise<Json> {
+    const { limit: _limit, cursor: _cursor, ...filters } = q; // limit and cursor are read below by the shared helpers; the strict filter schema must not see them
+    void _limit; void _cursor;
+    const b = parse(directoryQuery, filters);
+    const limit = parseLimit(q.limit);
+    const cursor = decodeCursor(typeof q.cursor === 'string' ? q.cursor : undefined, 1);
+    const r = await this.one(
+      Prisma.sql`SELECT people_staff_directory(${b.q ?? null}::text, ${b.team ?? null}::text, ${b.region ?? null}::text, ${b.status ?? null}::text, ${limit}::int, ${cursor?.[0] ?? null}::text) AS r`,
+    );
+    const page = (r.page ?? {}) as { next_cursor?: string | null };
+    return { items: r.items ?? [], page: { limit, next_cursor: page.next_cursor ? encodeCursor([page.next_cursor]) : null } };
   }
 
   /** GET /staff-registry/{employee_id}. N-092 (0899): a served card is a 'staff' who-viewed row when that type is on. */

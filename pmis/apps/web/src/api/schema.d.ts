@@ -6388,6 +6388,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The employee directory (every signed-in employee, visibility applied)
+         * @description Search and filters over the staff registry as card-shaped rows. Any signed-in employee; the database applies the field visibility of email and phone for the caller (a hidden field comes back null and is named in `hidden_fields`); a registry administrator sees both. Search matches the English or Arabic name, the employee ID or the position — never email or phone. `status` defaults to `active`; `all` lists inactive rows too.
+         */
+        get: operations["listStaffDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/{employee_id}": {
         parameters: {
             query?: never;
@@ -46469,6 +46489,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listStaffDirectory: {
+        parameters: {
+            query?: {
+                /** @description Name EN/AR, employee ID or position. */
+                q?: string;
+                team?: components["schemas"]["TeamKind"];
+                region?: components["schemas"]["StaffRegion"];
+                status?: "active" | "inactive" | "all";
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["StaffCard"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listStaffRegistry: {

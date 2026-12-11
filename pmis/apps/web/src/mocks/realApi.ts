@@ -1138,6 +1138,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/staff-registry'],
   ['get', '/staff-registry/visibility'],
   ['put', '/staff-registry/visibility'],
+  ['get', '/staff-registry/directory'],
   ['post', '/staff-registry/bulk-deactivate'],
   ['get', '/staff-registry/import/template'],
   ['post', '/staff-registry/import'],

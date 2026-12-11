@@ -481,7 +481,7 @@ describe('hybrid mode list', () => {
       'GET /settings/daily-plan', 'PUT /settings/daily-plan', 'GET /absences', 'POST /absences',
       'GET /absences/:id', 'PATCH /absences/:id', 'DELETE /absences/:id', 'GET /reassignments/alerts',
       'GET /reassignments/eligible-users', 'POST /tasks/reassign', 'POST /tasks/:id/act-on-behalf', 'GET /staff-registry',
-      'POST /staff-registry', 'GET /staff-registry/visibility', 'PUT /staff-registry/visibility', 'POST /staff-registry/bulk-deactivate',
+      'POST /staff-registry', 'GET /staff-registry/visibility', 'PUT /staff-registry/visibility', 'GET /staff-registry/directory', 'POST /staff-registry/bulk-deactivate',
       'GET /staff-registry/import/template', 'POST /staff-registry/import', 'GET /staff-registry/:employeeId', 'PATCH /staff-registry/:employeeId',
       'POST /staff-registry/:employeeId/deactivate', 'POST /staff-registry/:employeeId/reactivate', 'GET /users/:id/effective-access', 'GET /users/:id/mfa-exemption',
       'PUT /users/:id/mfa-exemption', 'POST /users/:id/mfa-exemption/revoke', 'POST /groups', 'POST /me/notify-admins', 'POST /auth/employee-id',
