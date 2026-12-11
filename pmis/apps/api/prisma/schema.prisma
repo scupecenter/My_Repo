@@ -3305,3 +3305,33 @@ model IntakeStaged {
   @@index([batch])
   @@map("intake_staged")
 }
+
+// 10303 (C1-12): self-subscribe to a scheduled report; unsubscribe from the mail.
+model ReportSubscription {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id     String   @db.Uuid
+  schedule_id String   @db.Uuid
+  channel     String   @default("mail")
+  paused      Boolean  @default(false)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([user_id, schedule_id, channel])
+  @@index([schedule_id])
+  @@index([user_id])
+  @@map("report_subscriptions")
+}
+
+model ReportUnsubscribeToken {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subscription_id String    @db.Uuid
+  token_hash      String    @unique
+  expires_at      DateTime  @db.Timestamptz(6)
+  used_at         DateTime? @db.Timestamptz(6)
+  attempts        Int       @default(0)
+  last_attempt_at DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([subscription_id])
+  @@map("report_unsubscribe_tokens")
+}
