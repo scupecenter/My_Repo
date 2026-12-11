@@ -1760,6 +1760,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/day/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bulk actions from inside the My Day page
+         * @description 0.15.10561 (C5-14). Session required. Mark the selected mentions or followed changes read, or snooze them until a date, in one call with one audit row. Approve and start stay in their full screens and are refused. Rows the caller cannot see are skipped and counted, never an error. At most bulk_max_items ids per call (ui.features section my_day).
+         */
+        get?: never;
+        put?: never;
+        post: operations["myDayBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks.ics": {
         parameters: {
             query?: never;
@@ -20900,6 +20920,28 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.10561 (C5-14): one bulk action from inside the My Day page (POST /me/day/bulk). */
+        MyDayBulkRequest: {
+            /** @description The box the items come from. */
+            box: "mentions" | "followed";
+            /** @description Approve and start are not actions here. */
+            action: "mark_read" | "snooze";
+            /** @description The notification ids, at most bulk_max_items. */
+            ids: string[];
+            /** @description Snooze until (a datetime, or a plain date = the start of that day in Tripoli time); required for snooze. */
+            until?: string;
+        };
+        /** @description 0.15.10561 (C5-14): the result of one bulk action from inside the My Day page. */
+        MyDayBulkResult: {
+            box: "mentions" | "followed";
+            action: "mark_read" | "snooze";
+            /** @description Ids sent. */
+            requested: number;
+            /** @description Ids the action ran on. */
+            applied: number;
+            /** @description Ids the caller cannot see. */
+            skipped: number;
+        };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
             warranty_end?: boolean;
@@ -20970,6 +21012,8 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+            /** @description Most items in one bulk action from inside the My Day page (0.15.10561, default 50). */
+            bulk_max_items?: number;
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
@@ -38202,6 +38246,32 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    myDayBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDayBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description The bulk result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     myTasksIcs: {

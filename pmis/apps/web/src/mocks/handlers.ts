@@ -133,6 +133,13 @@ export const handlers = [
     return HttpResponse.json({ approvals: approvalsFor().length, my_work: approvalsFor().length });
   }),
 
+  // C5-14 (0.15.10561): bulk actions from inside the My Day page (the mock applies everything it is given).
+  http.post(`${B}/me/day/bulk`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { box: string; action: string; ids: string[] };
+    return HttpResponse.json({ box: b.box, action: b.action, requested: b.ids.length, applied: b.ids.length, skipped: 0 });
+  }),
+
   // 0.15.850 (N-076): the counts of the "My day" strip (ui.features section my_day drives enabled and the change window)
   http.get(`${B}/me/day`, () => {
     const g = guard(); if (g) return g;

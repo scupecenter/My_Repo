@@ -539,6 +539,7 @@ info:
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
 
     - 0.15.865 (2026-11-29): typo-tolerant global search (work item N-090, trigram half; no migration - the GIN indexes of 0099 and 0255 serve it). Additive and read only. When the exact substring match of a search group finds nothing, `GET /search` answers that group with the pg_trgm similarity match (same visibility rules; sites, registers, documents, meetings, people and contractors take part, the unindexed groups keep the exact search only), and the group carries `fuzzy: true` (`SearchGroup.fuzzy`).
+    - 0.15.10561 (2026-12-12, C5-14): bulk actions from inside the My Day page (migration 10561, mirror `db/sql/10561_my_day_bulk.sql`). Additive. `POST /me/day/bulk` (`MyDayBulkRequest`/`MyDayBulkResult`): `{box, action, ids[], until?}` — mark the selected mentions or followed changes read, or snooze them, with one audit row per call; approve and start stay in their full screens and are refused. Late and due-today tasks postpone through the per-item planned-date edit. At most `bulk_max_items` ids per call (`ui.features` section `my_day`, default 50, 1–200; Settings > Screens > Interface).
 
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
@@ -2991,6 +2992,25 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MyDay' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/day/bulk:
+    post:
+      tags: [me]
+      operationId: myDayBulk
+      summary: Bulk actions from inside the My Day page
+      description: '0.15.10561 (C5-14). Session required. Mark the selected mentions or followed changes read, or snooze them until a date, in one call with one audit row. Approve and start stay in their full screens and are refused. Rows the caller cannot see are skipped and counted, never an error. At most bulk_max_items ids per call (ui.features section my_day).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyDayBulkRequest' }
+      responses:
+        '200':
+          description: The bulk result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDayBulkResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /me/tasks.ics:
     get:
       tags: [me]
@@ -31248,6 +31268,25 @@ components:
         awaiting_my_approval: { type: integer, description: The items waiting for my review or approval. }
         followed_changed: { type: integer, description: followed_change notifications of the last change_days days. }
         change_days: { type: integer, description: The window of followed_changed (ui.features section my_day; 1 to 30). }
+    MyDayBulkRequest:
+      type: object
+      description: '0.15.10561 (C5-14): one bulk action from inside the My Day page (POST /me/day/bulk).'
+      required: [box, action, ids]
+      properties:
+        box: { type: string, enum: [mentions, followed], description: The box the items come from. }
+        action: { type: string, enum: [mark_read, snooze], description: Approve and start are not actions here. }
+        ids: { type: array, items: { type: string, format: uuid }, minItems: 1, maxItems: 200, description: The notification ids, at most bulk_max_items. }
+        until: { type: string, description: Snooze until (a datetime, or a plain date = the start of that day in Tripoli time); required for snooze. }
+    MyDayBulkResult:
+      type: object
+      description: '0.15.10561 (C5-14): the result of one bulk action from inside the My Day page.'
+      required: [box, action, requested, applied, skipped]
+      properties:
+        box: { type: string, enum: [mentions, followed] }
+        action: { type: string, enum: [mark_read, snooze] }
+        requested: { type: integer, description: Ids sent. }
+        applied: { type: integer, description: Ids the action ran on. }
+        skipped: { type: integer, description: Ids the caller cannot see. }
     UiDerivedDates:
       type: object
       description: '0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override.'
@@ -31298,6 +31337,7 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+        bulk_max_items: { type: integer, minimum: 1, maximum: 200, description: Most items in one bulk action from inside the My Day page (0.15.10561, default 50). }
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
