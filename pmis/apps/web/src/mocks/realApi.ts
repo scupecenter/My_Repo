@@ -92,6 +92,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/messages/:id/link-previews/hide'],
   ['post', '/messages/actions/:id/forward'],
   ['post', '/messages/actions/:id/pin'],
+  ['post', '/messages/actions/:id/read'],
   ['post', '/messages/actions/:id/reactions'],
   ['post', '/messages/actions/:id/thread'],
   ['post', '/messages/attachments'],

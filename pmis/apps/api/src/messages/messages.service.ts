@@ -248,13 +248,15 @@ export class MessagesService {
 
   async list(auth: AuthContext, q: Query): Promise<{ items: MessageThreadSummaryDto[]; page: { limit: number; next_cursor: string | null }; unread_total: number }> {
     const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 3) ?? decodeCursor(oneParam(q, 'cursor'), 2);
+    const pinsOpen = await this.pinsOpen();
+    // The cursor gains the group flag while pins are on (3 parts); decodeCursor throws on a wrong arity, so the
+    // arity follows the switch instead of trying 3 then 2.
+    const cursor = decodeCursor(oneParam(q, 'cursor'), pinsOpen ? 3 : 2);
     const unreadOnly = boolParam(q, 'unread') === true;
     const me = auth.user.id;
     const unreadSql = Prisma.sql`EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND m.author_id <> ${me}::uuid
       AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at))`;
-    if (cursor && !uuidSchema.safeParse(cursor[1]).success) throw problems.badRequest('The cursor is not valid.');
-    const pinsOpen = await this.pinsOpen();
+    if (cursor && !uuidSchema.safeParse(cursor[cursor.length - 1]).success) throw problems.badRequest('The cursor is not valid.');
     // 8077: the caller's own drafts mark their rows (one LEFT JOIN; the door's RLS already scopes the rows to the caller).
     const draftsOpen = await this.draftsOpen();
     // With pins on the list is two groups (pinned first, each group by latest activity), so the cursor gains the group flag.
@@ -463,6 +465,8 @@ export class MessagesService {
   async get(auth: AuthContext, id: string): Promise<MessageThreadDto> {
     const t = await this.thread(auth, id);
     if (!t) throw problems.notFound();
+    // Opening the thread marks my messages seen for the other side (msg_mark_read only stamps the messages of others).
+    await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
     return t;
   }
 
@@ -601,7 +605,7 @@ export class MessagesService {
   async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const voice = sniffVoice(file.buffer);
-    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname);
+    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname, { allowText: true });
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
@@ -1264,8 +1268,9 @@ export class MessagesService {
   }
 
   /** GET /messages/search?q=: comms search over the messages of my threads (RLS keeps it to them). */
-  /** Settings > Messaging (8056). */
-  async settingsState(): Promise<Record<string, unknown>> {
+  /** Settings > Messaging (8056): the settings screen is admin-only; every signed-in user reads /messages/features instead. */
+  async settingsState(auth: AuthContext): Promise<Record<string, unknown>> {
+    if (!auth.state.isAdmin) throw problems.forbidden();
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
       return rows[0]!.r;
@@ -1331,7 +1336,7 @@ export class MessagesService {
     if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, maxMb * 1048576)) {
       throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${maxMb} MB at most.`, extra: { max_size_mb: maxMb } });
     }
-    const sn = sniff(file.buffer, file.originalname);
+    const sn = sniff(file.buffer, file.originalname, { allowText: true });
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (fx.enabled === true && Array.isArray(fx.allowed_attachment_types) && !fx.allowed_attachment_types.includes(sn.ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });

@@ -108,7 +108,7 @@ function isValidUtf8(data: Buffer): boolean {
   }
 }
 
-function sniffText(data: Buffer): SniffResult {
+function sniffText(data: Buffer, allowText: boolean): SniffResult {
   const head = data.subarray(0, 64 * 1024);
   if (head.includes(0)) return no('unknown_type', 'The file type is not recognised.');
   if (!isValidUtf8(data)) return no('unknown_type', 'The file type is not recognised.');
@@ -125,12 +125,13 @@ function sniffText(data: Buffer): SniffResult {
   }
   const headerLines = trimmed.split(/\r?\n/).slice(0, 40).filter((l) => /^(received|from|to|cc|bcc|subject|date|message-id|mime-version|return-path|delivered-to|content-type|x-[\w-]+|reply-to|in-reply-to|references):/i.test(l));
   if (headerLines.length >= 2 && /^(received|from|to|subject|date|message-id|mime-version|return-path|delivered-to|x-[\w-]+):/i.test(trimmed)) return ok('eml');
-  // NUL-free valid UTF-8 that is not svg, html or eml is plain text (txt; csv content lands here too). Served as an
-  // attachment with nosniff, so it has no execution path.
+  // NUL-free valid UTF-8 that is not svg, html or eml is plain text (txt; csv content lands here too). Chat attachments
+  // take it as txt (the caller opts in with allowText); everywhere else it is an unknown type, as before.
+  if (!allowText) return no('unknown_type', 'The file type is not recognised.');
   return ok('txt');
 }
 
-export function sniff(data: Buffer, fileName = ''): SniffResult {
+export function sniff(data: Buffer, fileName = '', opts: { allowText?: boolean } = {}): SniffResult {
   if (data.length === 0) return no('empty', 'The file is empty.');
   // programs and scripts
   if (startsWith(data, [0x4d, 0x5a]) || startsWith(data, [0x7f, 0x45, 0x4c, 0x46]) || startsWith(data, [0xfe, 0xed, 0xfa, 0xce]) || startsWith(data, [0xfe, 0xed, 0xfa, 0xcf]) ||
@@ -155,7 +156,7 @@ export function sniff(data: Buffer, fileName = ''): SniffResult {
     // Compound files: Outlook messages are accepted; legacy Office files can carry macros and are not.
     return /\.msg$/i.test(fileName) ? ok('msg') : no('macro', 'Old Office files can carry macros and are not accepted.');
   }
-  return sniffText(data);
+  return sniffText(data, opts.allowText === true);
 }
 
 /** The reason a sniffed type is not in the document's format list, or null when it is. */
