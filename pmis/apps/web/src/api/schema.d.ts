@@ -30211,6 +30211,496 @@ export interface components {
         GoalsInput: {
             goals: components["schemas"]["GoalInput"][];
         };
+        PmoPortfolio: {
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            is_default: boolean;
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** @enum {string} */
+            member_level: "admin" | "executive" | "pmo" | "delivery";
+            project_count: number;
+            site_count: number;
+            projects?: {
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                /** @enum {string} */
+                status: "draft" | "active" | "on_hold" | "terminated" | "complete";
+                row_version: number;
+                site_count: number;
+                sites_completed: number;
+            }[];
+        };
+        PmoPortfolioList: {
+            portfolios: components["schemas"]["PmoPortfolio"][];
+        };
+        PmoProject: {
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            /** @enum {string} */
+            status: "draft" | "active" | "on_hold" | "terminated" | "complete";
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            portfolio_id: string | null;
+            portfolio_code: string | null;
+            site_count: number;
+            sites: {
+                site_id: string;
+                site_code: string;
+                name: string | null;
+                region_id: number;
+                /** @enum {string} */
+                overall_status: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled";
+                current_milestone: string | null;
+            }[];
+        };
+        PmoProjectList: {
+            projects: components["schemas"]["PmoProject"][];
+            total: number;
+        };
+        PmoRollup: {
+            portfolio_id: string;
+            /** Format: date */
+            ref_date: string;
+            /** Format: date-time */
+            computed_at: string;
+            projects: {
+                id: string;
+                code: string;
+                name_en: string;
+                status: string;
+                sites: number;
+                sites_completed: number;
+                sites_in_progress: number;
+                sites_not_started: number;
+                sites_on_hold: number;
+                sites_cancelled: number;
+            }[];
+            totals: {
+                projects: number;
+                sites: number;
+                sites_completed: number;
+                sites_in_progress: number;
+                sites_not_started: number;
+                sites_on_hold: number;
+                sites_cancelled: number;
+            };
+            partial: boolean;
+            excluded: {
+                sites: number;
+                regions: number[];
+            };
+        };
+        PmoMemberList: {
+            portfolio_id: string;
+            members: {
+                user_id: string;
+                display_name: string;
+                /** @enum {string} */
+                level: "executive" | "pmo" | "delivery";
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        PmoPortfolioSites: {
+            portfolio_id: string;
+            sites: {
+                site_id: string;
+                site_code: string;
+                project_id: string | null;
+                region_id: number;
+                overall_status: string;
+            }[];
+        };
+        PmoRegionList: {
+            regions: {
+                region_id: number;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                site_count: number;
+                project_site_count: number;
+                unassigned_site_count: number;
+            }[];
+        };
+        PmoRegionSites: {
+            region_id: number;
+            return_to: string;
+            region_code: string;
+            region_name_en: string;
+            region_name_ar: string | null;
+            sites: {
+                site_id: string;
+                site_code: string;
+                name: string | null;
+                region_id: number;
+                overall_status: string;
+                current_milestone: string | null;
+                project_id: string | null;
+                project_code: string | null;
+                project_name_en: string | null;
+            }[];
+            total: number;
+            unassigned: number;
+        };
+        PmoStrategy: {
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            horizon: string | null;
+            /** @enum {string} */
+            status: "draft" | "active" | "archived";
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            goals: {
+                goal_id: string;
+                title_en: string;
+                title_ar: string | null;
+                status: string;
+                period: string | null;
+            }[];
+        };
+        PmoStrategyList: {
+            strategies: components["schemas"]["PmoStrategy"][];
+        };
+        PmoStrategyGoals: {
+            strategy_id: string;
+            goals: {
+                goal_id: string;
+                title_en: string;
+                title_ar: string | null;
+                status: string;
+                period: string | null;
+            }[];
+        };
+        PmoStrategicFit: {
+            project_id: string;
+            weight: number;
+            score: number | null;
+            basis: string;
+            goals: {
+                goal_id: string;
+                title_en: string;
+                status: string;
+                progress: number | null;
+                key_results: number;
+            }[];
+        };
+        PmoTermination: {
+            id: string;
+            project_id: string;
+            decision: string;
+            /** @enum {string} */
+            status: "requested" | "blocked" | "complete";
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            project_code: string;
+            project_name_en: string;
+            steps: {
+                /** @enum {string} */
+                step: "project_status" | "funding_release" | "allocations_release" | "demand_close";
+                /** @enum {string} */
+                status: "pending" | "done" | "blocked";
+                dependency: string | null;
+                carrier_pr: number | null;
+                detail: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
+        PmoRebalanceRun: {
+            id: string;
+            strategy_id: string;
+            /** @enum {string} */
+            status: "decided" | "applied";
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+            items: {
+                project_id: string;
+                project_code: string;
+                /** @enum {string} */
+                action: "increase" | "decrease" | "hold" | "terminate";
+                reason: string;
+            }[];
+        };
+        PmoMetricDefinitionList: {
+            definitions: {
+                key: string;
+                name_en: string;
+                name_ar: string | null;
+                formula: string;
+                /** @enum {string} */
+                unit: "count" | "percent" | "ratio" | "days";
+                /** @enum {string} */
+                scope: "portfolio" | "all";
+                recomputable: boolean;
+                dependency: string | null;
+            }[];
+        };
+        PmoMetricValue: {
+            scope_key: string;
+            metric_key: string;
+            /** Format: date */
+            ref_date: string;
+            value: number;
+            inputs_hash: string;
+            /** Format: date-time */
+            computed_at: string;
+            recomputable: boolean;
+            dependency: string | null;
+        };
+        PmoMetricsComputed: {
+            scope_key: string;
+            /** Format: date */
+            ref_date: string;
+            /** Format: date-time */
+            computed_at: string;
+            inputs_hash: string;
+            metrics: {
+                [key: string]: number;
+            };
+        };
+        PmoReconciliation: {
+            scope_key: string;
+            /** Format: date */
+            ref_date: string;
+            bound: number;
+            /** Format: date-time */
+            computed_at: string;
+            checks: {
+                metric: string;
+                pmo_value: number;
+                site_value: number;
+                deviation: number;
+                within_bound: boolean;
+            }[];
+            reconciled: boolean;
+        };
+        PmoBenefitGoalLinks: {
+            benefit_id: string;
+            links: {
+                id: string;
+                goal_id: string;
+                goal_title_en: string;
+                goal_status: string;
+                measurement_source: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        PmoBenefitReviews: {
+            benefit_id: string;
+            reviews: {
+                id: string;
+                realized_value: number;
+                outcome: string;
+                /** Format: date */
+                next_review_date: string | null;
+                reviewed_by: string | null;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        PmoContractorCheck: {
+            record_id: string;
+            exists: boolean;
+            current: boolean;
+            state: string | null;
+            version_no: number | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            age_days: number | null;
+            freshness_days: number;
+            stale: boolean | null;
+            valid: boolean;
+            detail: string;
+        };
+        PmoAlerts: {
+            portfolio_id: string;
+            /** Format: date-time */
+            computed_at: string;
+            /** @enum {string} */
+            budget: "unavailable";
+            on_hold: {
+                id: string;
+                code: string;
+                name_en: string;
+            }[];
+            stalled: {
+                id: string;
+                code: string;
+                name_en: string;
+            }[];
+            unassigned_sites: number;
+            strip: {
+                [key: string]: unknown;
+            };
+        };
+        PmoMemberProjects: {
+            project_ids: string[];
+        };
+        PmoSettings: {
+            version: number;
+            export: {
+                /** @enum {string} */
+                default_format: "xlsx" | "csv";
+                notify_on_done: boolean;
+                include_audit: boolean;
+            };
+            allocation: {
+                default_weekly_hours: number;
+                allow_overload: boolean;
+            };
+            reports: {
+                default_scope: string;
+                include_unverified: boolean;
+            };
+            rounding: {
+                deviation_bound: number;
+            };
+            reconciliation: {
+                enabled: boolean;
+            };
+            strategy: {
+                fit_weight: number;
+            };
+            contracts: {
+                contractor_freshness_days: number;
+            };
+            metrics: {
+                scope_default: string;
+            };
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: string | null;
+        };
+        PmoPortfolioInput: {
+            reason: string;
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            is_default?: boolean;
+        };
+        PmoProjectInput: {
+            reason: string;
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            /** @enum {string} */
+            status?: "draft" | "active" | "on_hold" | "terminated" | "complete";
+            portfolio_id?: string | null;
+        };
+        PmoPortfolioMemberInput: {
+            reason: string;
+            user_id: string;
+            /** @enum {string} */
+            level: "executive" | "pmo" | "delivery";
+        };
+        PmoPortfolioMemberRemoveInput: {
+            reason: string;
+            user_id: string;
+        };
+        PmoProjectSiteInput: {
+            reason: string;
+            site_id: string;
+        };
+        PmoStrategyInput: {
+            reason: string;
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            horizon?: string | null;
+            /** @enum {string} */
+            status?: "draft" | "active" | "archived";
+        };
+        PmoStrategyGoalInput: {
+            reason: string;
+            goal_id: string;
+        };
+        PmoTerminateInput: {
+            reason: string;
+        };
+        PmoRebalanceRunInput: {
+            reason: string;
+            strategy_id: string;
+            items: {
+                project_id: string;
+                /** @enum {string} */
+                action: "increase" | "decrease" | "hold" | "terminate";
+                reason: string;
+            }[];
+        };
+        PmoMetricsComputeInput: {
+            scope_key: string;
+            /** Format: date */
+            ref_date?: string;
+        };
+        PmoBenefitGoalLinkInput: {
+            reason: string;
+            benefit_id: string;
+            goal_id: string;
+            measurement_source: string;
+        };
+        PmoBenefitReviewInput: {
+            reason: string;
+            benefit_id: string;
+            realized_value: number;
+            outcome: string;
+            /** Format: date */
+            next_review_date?: string | null;
+        };
+        PmoSettingsInput: {
+            reason: string;
+            export?: {
+                /** @enum {string} */
+                default_format?: "xlsx" | "csv";
+                notify_on_done?: boolean;
+                include_audit?: boolean;
+            };
+            allocation?: {
+                default_weekly_hours?: number;
+                allow_overload?: boolean;
+            };
+            reports?: {
+                default_scope?: string;
+                include_unverified?: boolean;
+            };
+            rounding?: {
+                deviation_bound?: number;
+            };
+            reconciliation?: {
+                enabled?: boolean;
+            };
+            strategy?: {
+                fit_weight?: number;
+            };
+            contracts?: {
+                contractor_freshness_days?: number;
+            };
+            metrics?: {
+                scope_default?: string;
+            };
+        };
         Goals: {
             version: number;
             goals: components["schemas"]["GoalInput"][];
@@ -57662,6 +58152,1068 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPortfolios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPortfolioInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolio"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolio"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePmoPortfolio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPortfolioInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolio"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPortfolioProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoProjectList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoPortfolioRollup: {
+        parameters: {
+            query: {
+                ref_date?: string;
+            };
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoPortfolioMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoMemberList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    savePmoPortfolioMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPortfolioMemberInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoMemberList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePmoPortfolioMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPortfolioMemberRemoveInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoMemberList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPortfolioSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioSites"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoProjects: {
+        parameters: {
+            query: {
+                portfolio_id?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoProjectList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProjectInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                content: {
+                    "application/json": components["schemas"]["PmoProject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoProject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePmoProject: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProjectInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoStrategicFit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoStrategicFit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    assignPmoProjectSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProjectSiteInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoProject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unassignPmoProjectSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProjectSiteInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoProject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    terminatePmoProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoTerminateInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoTermination"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoMemberProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoMemberProjects"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoRegions: {
+        parameters: {
+            query: {
+                portfolio_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoRegionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoRegionSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                region_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoRegionSites"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoStrategies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoStrategyList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoStrategy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoStrategyInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                content: {
+                    "application/json": components["schemas"]["PmoStrategy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoStrategy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoStrategy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePmoStrategy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoStrategyInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoStrategy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoStrategyGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoStrategyGoals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkPmoStrategyGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoStrategyGoalInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoStrategyGoals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unlinkPmoStrategyGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoStrategyGoalInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoStrategyGoals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoTermination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                termination_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoTermination"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rerunPmoTermination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                termination_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoTerminateInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoTermination"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createPmoRebalanceRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRebalanceRunInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                content: {
+                    "application/json": components["schemas"]["PmoRebalanceRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoRebalanceRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoRebalanceRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoMetricDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoMetricDefinitionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoMetricValue: {
+        parameters: {
+            query: {
+                scope?: string;
+                ref_date?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoMetricValue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    computePmoMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoMetricsComputeInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoMetricsComputed"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoReconciliation: {
+        parameters: {
+            query: {
+                scope?: string;
+                ref_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoReconciliation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoBenefitGoalLinks: {
+        parameters: {
+            query: {
+                benefit_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoBenefitGoalLinks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    attachPmoBenefitGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBenefitGoalLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                content: {
+                    "application/json": components["schemas"]["PmoBenefitGoalLinks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoBenefitReviews: {
+        parameters: {
+            query: {
+                benefit_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoBenefitReviews"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoBenefitReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBenefitReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                content: {
+                    "application/json": components["schemas"]["PmoBenefitReviews"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoContractorCheck: {
+        parameters: {
+            query: {
+                record_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoContractorCheck"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoAlerts: {
+        parameters: {
+            query: {
+                portfolio_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoAlerts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPmoSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
             422: components["responses"]["Unprocessable"];
         };
     };
