@@ -2833,6 +2833,8 @@ export const settingsHandlers = [
   }),
   // 0.15.102 (migration 0196): the interface features; read by every signed-in user, saved by an admin with a reason and If-Match
   http.get(`${B}/settings/ui-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(UF(), tag(UF().version)); }),
+  // 0.15.10181 (migration 10181): the shipped defaults; the mock holds no changes, so no Changed dot shows in dev
+  http.get(`${B}/settings/defaults`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved has no audit row and does not appear here.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the web maps keys to sections and dots only mapped keys.' } }); }),
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;
