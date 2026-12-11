@@ -248,7 +248,11 @@ describe('hybrid mode list', () => {
       'GET /groups/:id', 'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId', 'GET /departments',
       'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org', 'GET /messages/contacts',
       'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
-      'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id',
+      // m1 open messaging: in REAL_API_AUTH_USERS order (after thread read, before announcements)
+      'POST /messages/threads/:id/read', 'DELETE /messages/:id', 'GET /messages/attachments/:id/download', 'GET /messages/features',
+      'GET /messages/search', 'GET /settings/messaging-features', 'PATCH /messages/:id', 'POST /messages/:id/forward',
+      'POST /messages/:id/read', 'POST /messages/uploads', 'PUT /settings/messaging-features', 'GET /announcements',
+      'POST /announcements', 'GET /announcements/:id',
       'GET /announcements/:id/responses', 'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond', 'GET /me/announcements/pending',
       'GET /regions', 'GET /roles', 'POST /roles', 'GET /roles/:id',
       'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests', 'GET /access-requests/texts',
