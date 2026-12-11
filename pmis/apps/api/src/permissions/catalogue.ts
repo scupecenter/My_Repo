@@ -31,7 +31,9 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: READ_ONLY },
+  // 10000 (R1-1, m-42): the reports unit is no longer read-only — schedule a report, share it, set an alert on it, notify
+  // company contacts about it, or configure Reports settings. Each action is granted only to its own holders (see RIGHT_GRANTS).
+  { key: 'reports', name_en: 'Reports', actions: ['view', 'export', 'schedule', 'share', 'alert', 'notify_contacts', 'configure'] },
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
@@ -148,6 +150,15 @@ export const RIGHT_GRANTS: Record<string, Grant[]> = {
   // P10 (Q117): share saved views with others (sv_share_scope), and manage everyone's shared views (sv_is_manager).
   'views.share': [['views', 'create']],
   'views.manage': [['views', 'administer']],
+  // 10000 (R1-1, m-42): the Report Center actions. Each is its own right: scheduling is held by whoever may read the
+  // report (their own schedules only, checked again at every run); sharing is a named grant, never every reader;
+  // alerts belong to the schedule owner; contact notices need the company-contacts key ON; configure is the System
+  // Admin or a full settings delegate (the reports.config door checks it).
+  'reports.schedule': [['reports', 'schedule']],
+  'reports.share': [['reports', 'share']],
+  'reports.alert': [['reports', 'alert']],
+  'reports.notify_contacts': [['reports', 'notify_contacts']],
+  'reports.configure': [['reports', 'configure']],
 };
 
 export const DELEGABLE_RIGHTS = Object.keys(RIGHT_GRANTS);

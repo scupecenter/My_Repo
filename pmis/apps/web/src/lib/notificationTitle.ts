@@ -82,7 +82,14 @@ const EXACT: Record<string, string> = {
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready",
-  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record",
+  // 10000 (R1-1, m-41): the Report Center kinds — the canonical English titles the producers write.
+  "A scheduled report failed": "t_a_scheduled_report_failed",
+  "A report alert was hit": "t_a_report_alert_was_hit",
+  "A report share was created": "t_a_report_share_was_created",
+  "A report share was opened": "t_a_report_share_was_opened",
+  "A company contact notice failed": "t_a_company_contact_notice_failed",
+  "A report delivery failed": "t_a_report_delivery_failed"
 };
 
 const PATTERNS: [RegExp, string][] = [

@@ -102,6 +102,36 @@ export class SettingsScreensController {
     return this.screens.notificationsModule();
   }
 
+  /** Report Center settings (10000, R1-1): delivery-log retention, snapshot retention, default format and mail language. */
+  @Get('reports-config')
+  async reportsConfig(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.reportsConfig();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('reports-config')
+  async setReportsConfig(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setReportsConfig(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** Company-contact notices (10000, R1-1, #852): OFF by default; notice only, no figures, no file. */
+  @Get('reports-company-contacts')
+  async reportsCompanyContacts(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.reportsCompanyContacts();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('reports-company-contacts')
+  async setReportsCompanyContacts(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setReportsCompanyContacts(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Put('notifications-module')
   async setNotificationsModule(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.screens.setNotificationsModule(auth, ifMatch, body);

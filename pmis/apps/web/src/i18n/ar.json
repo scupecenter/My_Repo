@@ -4189,7 +4189,13 @@
     "p_marketplace": "المتجر: {{x}}",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
-    "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}"
+    "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}",
+    "t_a_scheduled_report_failed": "فشل تقرير مجدول",
+    "t_a_report_alert_was_hit": "تم إطلاق تنبيه تقرير",
+    "t_a_report_share_was_created": "تم إنشاء رابط تقرير",
+    "t_a_report_share_was_opened": "تم فتح رابط تقرير",
+    "t_a_company_contact_notice_failed": "فشل إشعار جهة اتصال شركة",
+    "t_a_report_delivery_failed": "فشل تسليم تقرير"
   },
   "tis": {
     "tab": "الزمن",
