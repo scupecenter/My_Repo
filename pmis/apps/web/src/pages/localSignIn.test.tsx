@@ -499,6 +499,14 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /audit-log/archive', 'POST /audit-log/archive/exports', 'GET /audit-log/archive/exports/:id/download',
+      'GET /settings/masked-fields', 'PUT /settings/masked-fields', 'GET /bi/datasets/:key',
+      'GET /bi/dictionary', 'GET /bi/odata', 'GET /bi/odata/:set',
+      'GET /bi/odata/:set/$count', 'GET /settings/ai', 'PUT /settings/ai',
+      'PUT /settings/ai/key', 'GET /settings/ai/calls', 'POST /ai/draft-text',
+      'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading',
+      'POST /ai/summarize', 'GET /ai/records/:kind/:id', 'GET /bi/odata/:x',
+      'GET /bi/odata/:x/$count',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

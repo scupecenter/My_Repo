@@ -51,13 +51,13 @@ describe('server-side policy validation (mock mirrors the contract)', () => {
 
 describe('retention', () => {
   it('enforces minimums 90 and 365', () => {
-    expect(retentionErrors({ system_log_days: 89, security_log_days: 364 })).toEqual({ '/system_log_days': 'below_minimum', '/security_log_days': 'below_minimum' });
-    expect(retentionErrors({ system_log_days: 90, security_log_days: 365 })).toEqual({});
+    expect(retentionErrors({ system_log_days: 89, security_log_days: 364, audit_log_days: 365 })).toEqual({ '/system_log_days': 'below_minimum', '/security_log_days': 'below_minimum' });
+    expect(retentionErrors({ system_log_days: 90, security_log_days: 365, audit_log_days: 365 })).toEqual({});
   });
   it('detects a reduction', () => {
-    const cur = { system_log_days: 365, security_log_days: 730 };
+    const cur = { system_log_days: 365, security_log_days: 730, audit_log_days: 365 };
     expect(isReduction(cur, { ...cur, security_log_days: 400 })).toBe(true);
-    expect(isReduction(cur, { system_log_days: 400, security_log_days: 730 })).toBe(false);
+    expect(isReduction(cur, { system_log_days: 400, security_log_days: 730, audit_log_days: 365 })).toBe(false);
   });
 });
 

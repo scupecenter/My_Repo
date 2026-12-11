@@ -10,16 +10,17 @@ import { DbService } from '../db/db.service';
 const putBody = z.object({
   enabled: z.boolean(),
   row_cap: z.number().int().min(100).max(5000),
+  daily_calls: z.number().int().min(0).max(100000),
   owner_ids: z.array(uuidSchema).max(20),
   reason: z.string().trim().min(3).max(900),
 }).strict();
 
 export interface BiFeedSettingDto {
-  enabled: boolean; row_cap: number; owner_ids: string[]; owners: { id: string; display_name: string; employee_id: string | null }[];
+  enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: { id: string; display_name: string; employee_id: string | null }[];
   updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;
 }
 
-/** Settings > Data > BI feed (migration 1701): the switch, the owner accounts and the row cap. System Admin only (the database door checks), a reason and a fresh step-up to change. */
+/** Settings > Data > BI feed (migrations 1701, 1821): the switch, the owner accounts, the row cap and the daily call budget. System Admin only (the database door checks), a reason and a fresh step-up to change. */
 @Injectable()
 export class BiSettingsService {
   constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
@@ -33,7 +34,7 @@ export class BiSettingsService {
     const b = parse(putBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    const rows = await this.db.tx.$queryRaw<{ r: BiFeedSettingDto }[]>(Prisma.sql`SELECT admin_set_bi_feed(${b.enabled}::boolean, ${b.row_cap}::int,
+    const rows = await this.db.tx.$queryRaw<{ r: BiFeedSettingDto }[]>(Prisma.sql`SELECT admin_set_bi_feed(${b.enabled}::boolean, ${b.row_cap}::int, ${b.daily_calls}::int,
       ${b.owner_ids}::uuid[], ${b.reason}::text, ${etag}::int) AS r`);
     return rows[0]!.r;
   }

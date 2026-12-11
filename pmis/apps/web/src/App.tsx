@@ -72,6 +72,7 @@ import { Pending } from '@/pages/Pending';
 import { Profile } from '@/pages/Profile';
 import { WhatsNew } from '@/pages/WhatsNew';
 import { Guide } from '@/pages/Guide';
+import { AiPage } from '@/pages/ai/AiPage';
 import { Wiki } from '@/pages/Wiki';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
@@ -152,6 +153,7 @@ function staffRoutes() {
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
+          <Route path="ai" element={<AiPage />} />
         <Route path="guide" element={<Guide />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
