@@ -8757,6 +8757,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/record-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most copies one Duplicate action may make (registers.duplicate)
+         * @description 0.15.972 (migration 0972). Every signed-in user may read it.
+         */
+        get: operations["getRecordDuplicateSettings"];
+        /**
+         * Change the most copies per Duplicate action (reason, If-Match, audited)
+         * @description 0.15.972. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). 1 to 50.
+         */
+        put: operations["setRecordDuplicateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/template-change-notice": {
         parameters: {
             query?: never;
@@ -13457,6 +13481,31 @@ export interface paths {
          * @description Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
          */
         post: operations["submitRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{record_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duplicate a record with options (copies, files, links, another site)
+         * @description 0.15.972 (R3-9, migration 0972). Every copy is made through the normal create path, so the right to create, the locks, the computed fields, the form logic and the audit apply to each copy; each copy starts in entry with its own id. Values the server owns (derived), files and the rows of child lists are not copied as values. `copy_files` re-uploads the current file of each document slot through the normal upload path; a file that is refused is listed in `skipped_files` and does not stop the copy. `copy_links` false leaves empty the fields that point at a person, team, site, warehouse item or a linked register. `target_site_id` makes the copies on another site (ignored by a register that is not site scoped). More than `max_copies` (Settings) is 422 `too_many`.
+         */
+        post: operations["duplicateRegisterRecord"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28153,6 +28202,16 @@ export interface components {
             registers: {
                 [key: string]: "first" | "last";
             };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.972. The setting `registers.duplicate`. */
+        RecordDuplicateSettings: {
+            max_copies: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -51052,6 +51111,65 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getRecordDuplicateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordDuplicateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setRecordDuplicateSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    max_copies: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordDuplicateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getTemplateChangeNotice: {
         parameters: {
             query?: never;
@@ -59314,6 +59432,57 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    duplicateRegisterRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default 1 */
+                    copies?: number;
+                    /** Format: uuid */
+                    target_site_id?: string | null;
+                    /** @default false */
+                    copy_files?: boolean;
+                    /** @default true */
+                    copy_links?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The copies. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RegisterRecord"][];
+                        copied_files: number;
+                        skipped_files: {
+                            /** Format: uuid */
+                            record_id: string;
+                            name: string;
+                            reason: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     reviewRegisterRecord: {

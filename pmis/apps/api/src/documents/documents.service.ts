@@ -594,6 +594,46 @@ export class DocumentsService {
     return this.uploadInto({ ...owner, can_upload: slot.can_upload }, slot, file, body, () => this.recordSlotsFor(auth, r));
   }
 
+  /**
+   * Duplicate record, "copy the files" option: the current file of each slot of the source record is read from storage and uploaded to the same document of the copy through the
+   * normal upload path, so the format, size and who-may-upload rules apply as for any upload. A file that cannot be copied is listed in `skipped`, it never stops the copy.
+   */
+  async copyRecordFiles(auth: AuthContext, key: string, fromId: string, toId: string): Promise<{ copied: number; skipped: { name: string; reason: string }[] }> {
+    const from = await this.recordCtx(key, fromId);
+    const src = await this.recordSlotsFor(auth, from);
+    let copied = 0;
+    const skipped: { name: string; reason: string }[] = [];
+    for (const s of src) {
+      const current = s.files.filter((f) => f.is_current);
+      if (current.length === 0) continue;
+      let found: DocumentSlotDto | undefined;
+      try {
+        const to = await this.recordCtx(key, toId);
+        const have = await this.recordSlotsFor(auth, to);
+        found = have.find((d) => d.doc_code === s.doc_code && (d.candidate_label ?? null) === (s.candidate_label ?? null) && d.files.length === 0) ?? have.find((d) => d.doc_code === s.doc_code && d.files.length === 0);
+        if (!found) found = await this.addRecordSlot(auth, key, toId, { doc_code: s.doc_code, candidate_label: s.candidate_label });
+      } catch (e) {
+        for (const f of current) skipped.push({ name: f.original_name, reason: e instanceof ProblemException ? 'not_allowed' : 'failed' });
+        continue;
+      }
+      if (!found) continue;
+      const dst: DocumentSlotDto = found;
+      for (const f of current) {
+        try {
+          const r = await this.db.tx.$queryRaw<{ storage_key: string }[]>(Prisma.sql`SELECT storage_key FROM document_files WHERE id = ${f.id}::uuid`);
+          if (!r[0]) throw problems.notFound();
+          const chunks: Buffer[] = [];
+          for await (const c of await this.storage.store.get(r[0].storage_key)) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
+          await this.uploadRecord(auth, key, toId, dst.id, { buffer: Buffer.concat(chunks), originalname: f.original_name }, undefined);
+          copied += 1;
+        } catch (e) {
+          skipped.push({ name: f.original_name, reason: e instanceof ProblemException ? 'not_allowed' : 'failed' });
+        }
+      }
+    }
+    return { copied, skipped };
+  }
+
   async withdrawRecord(auth: AuthContext, key: string, recordId: string, slotId: string, fileId: string): Promise<DocumentSlotDto> {
     const { r } = await this.recordSlotOf(auth, key, recordId, slotId);
     if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();

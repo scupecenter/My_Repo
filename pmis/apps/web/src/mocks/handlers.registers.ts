@@ -303,6 +303,25 @@ export const registerHandlers = [
     R().records.unshift(r); save();
     return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
   }),
+  // R3-9: Duplicate with options. Each copy is a new record in entry (the server makes it through the normal create path); files and links follow the two flags.
+  http.post(`${B}/registers/:key/records/:id/duplicate`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const src = R().records.find((x) => x.id === params.id && x.register_key === params.key);
+    if (!src) return problem(404, 'not_found', 'Record not found');
+    const b = ((await request.json().catch(() => ({}))) ?? {}) as { copies?: number; copy_files?: boolean; copy_links?: boolean; target_site_id?: string | null };
+    const n = b.copies ?? 1;
+    if (!Number.isInteger(n) || n < 1 || n > 10) return invalid([{ path: '/copies', code: 'too_many' }]);
+    const items: unknown[] = [];
+    for (let i = 0; i < n; i += 1) {
+      const id = recId(++R().seq);
+      const r: MockRecord = { ...src, id, entity_id: id, version_no: 1, version: 1, state: 'entry', current_level: 1, return_count: 0, data: { ...src.data } };
+      if (b.copy_links === false) delete (r as { external_party?: unknown }).external_party;
+      R().records.unshift(r);
+      items.push(toRecord(r));
+    }
+    save();
+    return HttpResponse.json({ items, skipped_files: [], copied_files: 0 }, { status: 201 });
+  }),
   http.get(`${B}/registers/:key/records/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);

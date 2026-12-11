@@ -8014,6 +8014,26 @@
     "always_note": "A type change or a hide always needs a second person, whatever is chosen here. The notices are in the app; mailing them is chosen in Settings, Alerts, Mail.",
     "readonly": "Only a System Admin, or a holder of the Settings edit right for all regions, changes these rules."
   },
+  "dupRecord": {
+    "title": "Duplicate record",
+    "make": "Make the copies",
+    "copies": "Number of copies (1 to {{max}})",
+    "copies_range": "Enter a whole number from 1 to {{max}}.",
+    "files": "Copy the files too",
+    "links": "Copy the links (people, teams, sites, items, linked records)",
+    "site": "Make the copies on another site (optional)",
+    "site_hint": "Leave empty to keep the same site.",
+    "edit_first": "Edit before saving",
+    "done_one": "{{count}} copy made.",
+    "done_other": "{{count}} copies made.",
+    "skipped_one": "{{count}} file could not be copied.",
+    "skipped_other": "{{count}} files could not be copied.",
+    "skipped_list": "Not copied: {{list}}",
+    "settings_title": "Duplicate: most copies at once",
+    "settings_note": "The most copies one Duplicate action may make. Every copy is created like a new record, so the usual rights, locks and history apply.",
+    "settings_max": "Most copies per action (1 to 50)",
+    "settings_confirm": "Set the most copies per Duplicate action to {{max}}."
+  },
   "dupRows": {
     "title": "Duplicate rows in one file",
     "note": "When the same record is in an upload file twice, the first row wins by default and the later rows are refused. Choose \"last row wins\" to let the later row replace the earlier one. The replaced rows are never lost: the review before approval lists them, and so does the error report.",

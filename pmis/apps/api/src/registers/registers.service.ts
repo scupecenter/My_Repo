@@ -55,6 +55,16 @@ const createSchema = z
     external_party_id: z.guid().nullable().optional(),
   })
   .strict();
+const duplicateSchema = z
+  .object({
+    copies: z.number().int().min(1).max(50).default(1),
+    target_site_id: z.guid().nullable().optional(),
+    copy_files: z.boolean().default(false),
+    copy_links: z.boolean().default(true),
+  })
+  .strict();
+/** Field types that point at another thing (a person, a team, a site, a warehouse item): "copy links" off leaves them empty in the copy. */
+const LINK_FIELD_TYPES = ['user', 'multi_user', 'multi_site', 'external_team', 'warehouse_item'];
 const patchSchema = z
   .object({
     data: z.record(z.string(), z.unknown()).optional(),
@@ -966,6 +976,49 @@ export class RegistersService {
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /**
+   * R3-9 (migration 0972): Duplicate a record with options. Every copy goes through create() (reg_save_record), so the right to create, the locks, the computed fields, the form logic and the
+   * audit apply to each copy, and each copy starts in entry with its own id. Values only the server owns (derived), files and the rows of child lists are not copied as values;
+   * `copy_files` re-uploads the current file of each document slot through the normal upload path (a file that is refused is listed in `skipped_files`, it does not stop the copy);
+   * `copy_links` off leaves the fields that point at a person, team, site, warehouse item or a linked register empty. `target_site_id` makes the copies on another site (a register that is
+   * not site scoped ignores it). The most copies per action is the setting registers.duplicate (Settings).
+   */
+  async duplicate(auth: AuthContext, key: string, id: string, rawBody: unknown): Promise<{ items: Record<string, unknown>[]; skipped_files: { record_id: string; name: string; reason: string }[]; copied_files: number }> {
+    const b = parse(duplicateSchema, rawBody ?? {});
+    const lim = await this.db.tx.$queryRaw<{ m: number }[]>(Prisma.sql`SELECT (reg_duplicate_policy_json() ->> 'max_copies')::int AS m`);
+    const max = lim[0]?.m ?? 10;
+    if (b.copies > max) throw problems.validation([{ path: '/copies', code: 'too_many', message: `At most ${max} copies at a time.` }]);
+    const { row, def } = await this.rowFor(auth, key, id);
+    const { rows: fields } = await this.fieldRows(key);
+    const linked = b.copy_links ? [] : (await this.db.tx.$queryRaw<{ field_code: string }[]>(Prisma.sql`SELECT field_code FROM register_links WHERE register_key = ${key}`)).map((x) => x.field_code);
+    const skip = new Set<string>(linked);
+    for (const f of fields) {
+      if (f.derived || f.field_type === 'file' || f.field_type === 'child_list' || (!b.copy_links && LINK_FIELD_TYPES.includes(f.field_type))) skip.add(f.code);
+    }
+    const data: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row.data ?? {})) if (!skip.has(k)) data[k] = v;
+    const siteId = def.site_scoped ? (b.target_site_id ?? row.site_id ?? undefined) : undefined;
+    const items: Record<string, unknown>[] = [];
+    const skipped: { record_id: string; name: string; reason: string }[] = [];
+    let copied = 0;
+    for (let i = 0; i < b.copies; i += 1) {
+      const made = await this.create(auth, key, {
+        ...(siteId ? { site_id: siteId } : {}),
+        ...(row.record_type ? { record_type: row.record_type } : {}),
+        data,
+        ...(row.custom && Object.keys(row.custom).length ? { custom: row.custom } : {}),
+        ...(b.copy_links && row.external_party_id ? { external_party_id: row.external_party_id } : {}),
+      });
+      if (b.copy_files) {
+        const r = await this.documents.copyRecordFiles(auth, key, id, String(made.id));
+        copied += r.copied;
+        for (const x of r.skipped) skipped.push({ record_id: String(made.id), ...x });
+      }
+      items.push(b.copy_files ? await this.get(auth, key, String(made.id)) : made);
+    }
+    return { items, skipped_files: skipped, copied_files: copied };
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
