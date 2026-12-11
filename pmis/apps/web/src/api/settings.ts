@@ -904,6 +904,37 @@ export const useSlackNotify = () => {
   });
 };
 
+/** Calendar sync (migration 9621): links, push, pull, busy times. */
+export type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
+export type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
+export const useCalendarLinks = () => useQuery({ queryKey: ['calendar-links'], queryFn: () => api.get<{ items: CalendarLink[]; events: CalendarEventRow[] }>('/settings/integrations/external/calendar/links') });
+export const useSaveCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<CalendarLink, ApiError, { entity_type: string; local_id: string; external_event_id?: string; title?: string; start?: string; end?: string; direction?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/calendar/links', { body }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePushCalendarLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ event_id: string; status: string; note: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/settings/integrations/external/calendar/links/${id}/push`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const usePullCalendar = () => {
+  const qc = useQueryClient();
+  return useMutation<{ received: number; applied: number; duplicates: number; conflicts: number; unlinked: number }, ApiError, { time_min?: string; time_max?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/calendar/pull', { body }),
+    onSettled: () => refresh(qc, 'calendar-links'),
+  });
+};
+export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuery({
+  queryKey: ['calendar-freebusy', timeMin, timeMax],
+  queryFn: () => api.get<{ busy: unknown[] }>('/settings/integrations/external/calendar/freebusy', { query: { time_min: timeMin, time_max: timeMax } }),
+  enabled: timeMin !== '' && timeMax !== '',
+});
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

@@ -142,6 +142,7 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
+import { CalendarSettingsController } from './integrations/external-integrations.controller';
 import { SlackSettingsController, SlackEventsController } from './integrations/external-integrations.controller';
 import { TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
@@ -431,6 +432,7 @@ GuestAccessController,
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      CalendarSettingsController, // calendar (own line)
       SlackSettingsController, SlackEventsController, // slack (own line)
       TeamsSettingsController, TeamsWebhookController, // teams (own line)
       ForecastMethodController, // 0.15.474 (own line)

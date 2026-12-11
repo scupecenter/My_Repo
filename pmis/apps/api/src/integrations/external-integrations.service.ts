@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createSign, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -13,7 +13,7 @@ import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -29,6 +29,11 @@ const configSchema = z.object({
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  calendar_provider: z.enum(['google', 'outlook']).optional(),
+  calendar_id: z.string().trim().min(1).max(500).optional(),
+  client_id: z.string().trim().min(1).max(500).optional(),
+  tenant_id: z.string().trim().min(1).max(200).optional(),
+  timezone: z.string().trim().min(1).max(80).optional(),
   workspace_name: z.string().trim().min(1).max(200).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
@@ -95,6 +100,26 @@ const releaseItemBody = z.object({
   status: z.enum(['included', 'done', 'deferred', 'removed']).default('included'),
   reason,
 }).strict();
+
+const calendarLinkBody = z.object({
+  entity_type: z.enum(['task', 'record', 'site']),
+  local_id: z.string().trim().min(1).max(200),
+  external_event_id: z.string().trim().min(1).max(512).optional(),
+  title: z.string().trim().max(300).optional(),
+  start: z.string().trim().max(100).optional(),
+  end: z.string().trim().max(100).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
+  local_version: z.string().max(200).optional(),
+  external_version: z.string().max(200).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  reason,
+}).strict();
+const calendarPullBody = z.object({
+  time_min: z.string().trim().max(100).optional(),
+  time_max: z.string().trim().max(100).optional(),
+  reason,
+}).strict();
+
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const notifyBody = z.object({
   event_type: z.enum(NOTIFY_EVENTS),
@@ -129,6 +154,9 @@ const PUBLIC_LIMIT = 120;
  * Channel chat (migration 9620): channel messages (Block Kit) and inbound channel events, via
  * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
  * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
+ * Calendar sync (migration 9621): task dates to and from an external calendar, plus busy times.
+ * The stored secret is the OAuth client secret or a service-account JSON key; access tokens are
+ * acquired by the service, never hardcoded.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
@@ -254,6 +282,9 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'calendar' && (!b.config.calendar_provider || !b.config.calendar_id)) {
+      throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar provider and calendar id are required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'slack' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
@@ -744,6 +775,240 @@ export class ExternalIntegrationsService {
       payload: body,
     };
     return this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
+  }
+
+  // ---- Calendar sync (migration 9621) ----
+  private calTokenCache = new Map<string, { token: string; exp: number }>();
+
+  /**
+   * Access token for the configured provider, acquired from the stored secret (never hardcoded):
+   * Google takes a service-account JSON key (RS256 JWT exchange); Outlook takes the client-credentials
+   * flow (client_id + tenant_id in config, client_secret in the secret); a plain pasted Bearer token is
+   * used as-is. Tokens are cached in memory until a minute before expiry.
+   */
+  private async calendarAccessToken(provider: string, config: Json, secret: string): Promise<string> {
+    const cacheKey = `${provider}:${(config.calendar_id as string) ?? ''}`;
+    const cached = this.calTokenCache.get(cacheKey);
+    if (cached && cached.exp > Date.now() / 1000 + 60) return cached.token;
+    let token: string | null = null;
+    let exp = 0;
+    if (provider === 'google') {
+      try {
+        const key = JSON.parse(secret) as Json;
+        if (typeof key.client_email === 'string' && typeof key.private_key === 'string') {
+          const now = Math.floor(Date.now() / 1000);
+          const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+          const claims = Buffer.from(JSON.stringify({
+            iss: key.client_email, scope: 'https://www.googleapis.com/auth/calendar',
+            aud: 'https://oauth2.googleapis.com/token', exp: now + 3600, iat: now,
+          })).toString('base64url');
+          const unsigned = `${header}.${claims}`;
+          const sig = createSign('RSA-SHA256').update(unsigned).sign(key.private_key as string, 'base64url');
+          const res = await fetch('https://oauth2.googleapis.com/token', {
+            method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${sig}`)}`,
+            signal: AbortSignal.timeout(10_000), redirect: 'error',
+          });
+          const data = (await res.json().catch(() => ({}))) as Json;
+          if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
+          token = data.access_token; exp = now + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
+        }
+      } catch {
+        token = null;
+      }
+    } else if (provider === 'outlook') {
+      const clientId = config.client_id as string | undefined;
+      const tenant = config.tenant_id as string | undefined;
+      if (clientId && tenant) {
+        try {
+          const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+            method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(secret)}&scope=${encodeURIComponent('https://graph.microsoft.com/.default')}&grant_type=client_credentials`,
+            signal: AbortSignal.timeout(10_000), redirect: 'error',
+          });
+          const data = (await res.json().catch(() => ({}))) as Json;
+          if (!res.ok || typeof data.access_token !== 'string') throw new Error('token exchange failed');
+          token = data.access_token; exp = Math.floor(Date.now() / 1000) + (typeof data.expires_in === 'number' ? data.expires_in : 3600);
+        } catch {
+          token = null;
+        }
+      }
+    }
+    if (!token && /^[A-Za-z0-9._-]{16,}$/.test(secret.trim())) {
+      // Fallback: the secret is a pasted Bearer access token, used as-is.
+      token = secret.trim(); exp = Math.floor(Date.now() / 1000) + 600;
+    }
+    if (!token) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached with the stored credentials.' });
+    this.calTokenCache.set(cacheKey, { token, exp });
+    return token;
+  }
+
+  private async calendarSetting(): Promise<{ provider: string; calendarId: string; config: Json; secret: string }> {
+    const s = await this.setting('calendar');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Calendar sync is off. A System Admin enables it in Settings first.' });
+    }
+    const provider = typeof s.config.calendar_provider === 'string' ? s.config.calendar_provider : '';
+    const calendarId = typeof s.config.calendar_id === 'string' ? s.config.calendar_id : '';
+    if (provider !== 'google' && provider !== 'outlook') {
+      throw problems.validation([{ path: '/config/calendar_provider', code: 'invalid', message: 'A calendar provider is required.' }]);
+    }
+    if (!calendarId) {
+      throw problems.validation([{ path: '/config/calendar_id', code: 'invalid', message: 'A calendar id is required.' }]);
+    }
+    return { provider, calendarId, config: s.config, secret: s.secret };
+  }
+
+  async saveCalendarLink(raw: unknown): Promise<Json> {
+    const b = parse(calendarLinkBody, raw);
+    const { provider, calendarId } = await this.calendarSetting();
+    const payload = { ...b, provider, calendar_id: calendarId };
+    return this.door(Prisma.sql`SELECT calendar_link_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async listCalendarLinks(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT calendar_links_json() AS r`);
+  }
+
+  /** Pushes one link to the provider and records the result; the event log is the audit trail. */
+  async pushCalendarLink(linkId: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), linkId);
+    const b = parse(pushBody, raw);
+    const { provider, calendarId, config, secret } = await this.calendarSetting();
+    const ev = await this.door(Prisma.sql`SELECT calendar_event_outbound(${linkId}::uuid, ${randomUUID()}::text, ${b.reason}::text) AS r`);
+    const token = await this.calendarAccessToken(provider, config, secret);
+    const tz = typeof config.timezone === 'string' ? config.timezone : undefined;
+    const start = typeof ev.start === 'string' ? ev.start : null;
+    const end = typeof ev.end === 'string' ? ev.end : null;
+    let error: string | null = null;
+    let externalId: string | null = typeof ev.external_event_id === 'string' ? ev.external_event_id : null;
+    const googleTime = (v: string | null) => (v ? (/T00:00:00/.test(v) ? { date: v.slice(0, 10) } : { dateTime: v, timeZone: tz }) : undefined);
+    const body = provider === 'google'
+      ? { summary: ev.title, start: googleTime(start), end: googleTime(end),
+          extendedProperties: { private: { sham_entity_type: ev.entity_type, sham_local_id: ev.local_id } } }
+      : { subject: ev.title,
+          start: start ? { dateTime: start, timeZone: tz ?? 'UTC' } : undefined,
+          end: end ? { dateTime: end, timeZone: tz ?? 'UTC' } : undefined };
+    const url = provider === 'google'
+      ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`
+      : `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`;
+    try {
+      const res = await fetch(url, {
+        method: externalId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok) error = `provider answered ${res.status}`;
+      else externalId = typeof data.id === 'string' ? data.id : externalId;
+      if (!error && !externalId) error = 'provider returned no event id';
+    } catch {
+      error = 'provider request failed';
+    }
+    const marked = await this.door(Prisma.sql`SELECT calendar_event_mark(${ev.event_id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text, ${externalId}::text) AS r`);
+    return { ...ev, ...marked };
+  }
+
+  /** Lists the provider events in the window and applies each through calendar_event_inbound. */
+  async pullCalendar(raw: unknown): Promise<Json> {
+    const b = parse(calendarPullBody, raw);
+    const { provider, calendarId, config, secret } = await this.calendarSetting();
+    const token = await this.calendarAccessToken(provider, config, secret);
+    const timeMin = b.time_min ?? new Date().toISOString();
+    const timeMax = b.time_max ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
+    let items: Json[] = [];
+    if (provider === 'google') {
+      const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(15_000), redirect: 'error',
+      });
+      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      items = ((data.items as Json[]) ?? []).map((e) => {
+        const priv = (((e.extendedProperties as Json) ?? {}).private as Json) ?? {};
+        const start = (e.start as Json) ?? {};
+        const end = (e.end as Json) ?? {};
+        return {
+          provider, calendar_id: calendarId, external_event_id: e.id,
+          title: typeof e.summary === 'string' ? e.summary : '',
+          start: typeof start.dateTime === 'string' ? start.dateTime : typeof start.date === 'string' ? start.date : null,
+          end: typeof end.dateTime === 'string' ? end.dateTime : typeof end.date === 'string' ? end.date : null,
+          event_type: 'update',
+          entity_type: typeof priv.sham_entity_type === 'string' ? priv.sham_entity_type : null,
+          local_id: typeof priv.sham_local_id === 'string' ? priv.sham_local_id : null,
+          external_version: typeof e.etag === 'string' ? e.etag : null,
+          payload: e,
+        };
+      });
+    } else {
+      const url = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events?$filter=start/dateTime ge '${encodeURIComponent(timeMin)}' and end/dateTime le '${encodeURIComponent(timeMax)}'&$top=250`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(15_000), redirect: 'error',
+      });
+      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      items = ((data.value as Json[]) ?? []).map((e) => {
+        const start = (e.start as Json) ?? {};
+        const end = (e.end as Json) ?? {};
+        return {
+          provider, calendar_id: calendarId, external_event_id: e.id,
+          title: typeof e.subject === 'string' ? e.subject : '',
+          start: typeof start.dateTime === 'string' ? start.dateTime : null,
+          end: typeof end.dateTime === 'string' ? end.dateTime : null,
+          event_type: 'update',
+          entity_type: null, local_id: null,
+          external_version: typeof e.changeKey === 'string' ? e.changeKey : null,
+          payload: e,
+        };
+      });
+    }
+    let applied = 0; let duplicates = 0; let conflicts = 0; let unlinked = 0;
+    for (const item of items) {
+      const r = await this.door(Prisma.sql`SELECT calendar_event_inbound(${JSON.stringify(item)}::jsonb, ${b.reason}::text) AS r`);
+      if (r.duplicate === true) duplicates++;
+      else if (r.status === 'conflict') conflicts++;
+      else if (typeof r.note === 'string' && r.note.startsWith('unlinked')) unlinked++;
+      else applied++;
+    }
+    return { provider, calendar_id: calendarId, received: items.length, applied, duplicates, conflicts, unlinked };
+  }
+
+  /** Reads busy times from the provider (busy blocks only, never event details). */
+  async calendarFreeBusy(timeMin: string | undefined, timeMax: string | undefined): Promise<Json> {
+    const { provider, calendarId, config, secret } = await this.calendarSetting();
+    const token = await this.calendarAccessToken(provider, config, secret);
+    const min = timeMin ?? new Date().toISOString();
+    const max = timeMax ?? new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
+    if (provider === 'google') {
+      const res = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ timeMin: min, timeMax: max, items: [{ id: calendarId }] }),
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      const cals = (data.calendars as Json) ?? {};
+      const cal = (cals[calendarId] as Json) ?? {};
+      return { provider, calendar_id: calendarId, busy: (cal.busy as unknown[]) ?? [] };
+    }
+    const res = await fetch('https://graph.microsoft.com/v1.0/me/calendar/getSchedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        schedules: [calendarId],
+        startTime: { dateTime: min, timeZone: 'UTC' }, endTime: { dateTime: max, timeZone: 'UTC' },
+        availabilityViewInterval: 60,
+      }),
+      signal: AbortSignal.timeout(10_000), redirect: 'error',
+    });
+    if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+    const data = (await res.json().catch(() => ({}))) as Json;
+    const first = ((data.value as Json[]) ?? [])[0] ?? {};
+    return { provider, calendar_id: calendarId, busy: (first.scheduleItems as unknown[]) ?? [] };
   }
 
   // ---- Release management (FT-43) ----

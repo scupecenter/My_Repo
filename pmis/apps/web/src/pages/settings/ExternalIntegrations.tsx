@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useSlackMessages, useSlackNotify, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -24,6 +24,15 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
+  ],
+  calendar: [
+    { key: 'calendar_provider', label: 'extint.calendar_provider', type: 'select', options: [{ value: 'google', label: 'extint.provider_google' }, { value: 'outlook', label: 'extint.provider_outlook' }] },
+    { key: 'calendar_id', label: 'extint.calendar_id', type: 'text' },
+    { key: 'client_id', label: 'extint.client_id', type: 'text' },
+    { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+    { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'text' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -242,9 +251,139 @@ function SlackActivity({ ar }: { ar: boolean }) {
   );
 }
 
+
+function CalendarActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const links = useCalendarLinks();
+  const saveLink = useSaveCalendarLink();
+  const push = usePushCalendarLink();
+  const pull = usePullCalendar();
+  const [entity, setEntity] = useState('task');
+  const [localId, setLocalId] = useState('');
+  const [extId, setExtId] = useState('');
+  const [title, setTitle] = useState('');
+  const [direction, setDirection] = useState('two_way');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [pushId, setPushId] = useState<string | null>(null);
+  const [pullOpen, setPullOpen] = useState(false);
+  const [timeMin, setTimeMin] = useState('');
+  const [timeMax, setTimeMax] = useState('');
+  const [fbMin, setFbMin] = useState('');
+  const [fbMax, setFbMax] = useState('');
+  const [fbGo, setFbGo] = useState(false);
+  const fb = useCalendarFreeBusy(fbGo ? fbMin : '', fbGo ? fbMax : '');
+  if (!links.data) return <QueryFallback queries={[links]} testid="calendar-links-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-calendar">
+      <h3 className="font-semibold">{t('extint.kind_calendar')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+            <option value="task">{t('extint.ent_task')}</option>
+            <option value="record">{t('extint.ent_record')}</option>
+            <option value="site">{t('extint.ent_site')}</option>
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.external_event_id')}</span>
+          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.title')}</span>
+          <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.direction')}</span>
+          <select className="input w-full" value={direction} onChange={(e) => setDirection(e.target.value)}>
+            <option value="two_way">{t('extint.dir_two_way')}</option>
+            <option value="inbound">{t('extint.dir_inbound')}</option>
+            <option value="outbound">{t('extint.dir_outbound')}</option>
+          </select>
+        </label>
+        <div className="flex items-end justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!localId || saveLink.isPending}>{t('extint.new_link')}</button>
+        </div>
+      </form>
+      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} reasonRequired onSubmit={async (reason) => {
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_event_id: extId || undefined, title: title || undefined, direction, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {links.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.items.map((l) => (
+            <li key={l.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span><span className="font-medium">{l.title || l.local_id}</span><span className="text-mute"> · {l.entity_type} · {l.direction} · {l.status}</span></span>
+              <button className="btn btn-secondary" disabled={push.isPending} onClick={() => setPushId(l.id)}>{t('extint.push')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} reasonRequired onSubmit={async (reason) => {
+        if (pushId) await push.mutateAsync({ id: pushId, reason });
+        toast(t('settings.audited'));
+        setPushId(null);
+      }} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn btn-secondary" onClick={() => setPullOpen(true)}>{t('extint.pull')}</button>
+      </div>
+      <FormDialog open={pullOpen} onClose={() => setPullOpen(false)} title={t('extint.pull')} reasonRequired onSubmit={async (reason) => {
+        await pull.mutateAsync({ time_min: timeMin || undefined, time_max: timeMax || undefined, reason });
+        toast(t('settings.audited'));
+        setPullOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.freebusy')}</h4>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_min')}</span>
+          <input className="input w-full" type="datetime-local" value={fbMin} onChange={(e) => setFbMin(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_max')}</span>
+          <input className="input w-full" type="datetime-local" value={fbMax} onChange={(e) => setFbMax(e.target.value)} />
+        </label>
+        <div className="flex items-end">
+          <button className="btn btn-secondary" disabled={!fbMin || !fbMax} onClick={() => setFbGo(true)}>{t('extint.check')}</button>
+        </div>
+      </div>
+      {fb.data && (
+        <ul className="mt-2 divide-y divide-border">
+          {fb.data.busy.map((b, i) => (
+            <li key={i} className="py-1 text-sm">{JSON.stringify(b)}</li>
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.events')}</h4>
+      {links.data.events.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.events.map((e) => (
+            <li key={e.id} className="py-2 text-sm">
+              <span className="font-medium">{e.event_type}</span>
+              <span className="text-mute"> · {e.direction} · {e.status} · {fmtDateTime(e.received_at, ar)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
+  if (kind === 'calendar') return <CalendarActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }

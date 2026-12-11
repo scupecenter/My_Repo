@@ -930,6 +930,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  // Calendar sync (migration 9621).
+  ['post', '/settings/integrations/external/calendar/links'],
+  ['get', '/settings/integrations/external/calendar/links'],
+  ['post', '/settings/integrations/external/calendar/links/:id/push'],
+  ['post', '/settings/integrations/external/calendar/pull'],
+  ['get', '/settings/integrations/external/calendar/freebusy'],
   // Channel chat (migration 9620).
   ['post', '/settings/integrations/external/slack/notify'],
   ['get', '/settings/integrations/external/slack/messages'],
