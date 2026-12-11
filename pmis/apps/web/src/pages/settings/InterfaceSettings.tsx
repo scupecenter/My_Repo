@@ -123,6 +123,39 @@ export function InterfaceSettings() {
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-grid-menus">
+        <div>
+          <h2 className="font-bold">{t('ui.grid_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.grid_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-grid-totals" checked={v.grid_menus?.totals !== false} onChange={(e) => set('grid_menus', { totals: e.target.checked })} />{t('ui.grid_totals')}</label>
+        <label className="block text-sm font-semibold">{t('ui.grid_paste_max_cells')}
+          <input type="number" min={100} max={100000} step={100} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-grid-paste-max" value={v.grid_menus?.paste_max_cells ?? 5000}
+            onChange={(e) => set('grid_menus', { paste_max_cells: Number(e.target.value) })} />
+          <span className="block text-xs font-normal text-mute">{t('ui.grid_paste_max_cells_hint')}</span>
+          <FieldErr errs={errs} path="/sections/grid_menus/paste_max_cells" />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.grid_fill_pattern')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-grid-fill-pattern" value={v.grid_menus?.fill_pattern ?? 'series'} onChange={(e) => set('grid_menus', { fill_pattern: e.target.value as UiFeatures['grid_menus']['fill_pattern'] })}>
+            {(['series', 'copy'] as const).map((x) => <option key={x} value={x}>{t(`ui.grid_fill_pattern_${x}`)}</option>)}
+          </select>
+          <span className="block text-xs font-normal text-mute">{t('ui.grid_fill_pattern_hint')}</span>
+          <FieldErr errs={errs} path="/sections/grid_menus/fill_pattern" />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.grid_clear_number')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-grid-clear-number" value={v.grid_menus?.clear_number ?? 'null'} onChange={(e) => set('grid_menus', { clear_number: e.target.value as UiFeatures['grid_menus']['clear_number'] })}>
+            {(['null', 'zero'] as const).map((x) => <option key={x} value={x}>{t(`ui.grid_clear_number_${x}`)}</option>)}
+          </select>
+          <FieldErr errs={errs} path="/sections/grid_menus/clear_number" />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.grid_clear_text')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-grid-clear-text" value={v.grid_menus?.clear_text ?? 'empty'} onChange={(e) => set('grid_menus', { clear_text: e.target.value as UiFeatures['grid_menus']['clear_text'] })}>
+            {(['empty', 'null'] as const).map((x) => <option key={x} value={x}>{t(`ui.grid_clear_text_${x}`)}</option>)}
+          </select>
+          <FieldErr errs={errs} path="/sections/grid_menus/clear_text" />
+        </label>
+        <FieldErr errs={errs} path="/sections/grid_menus" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>

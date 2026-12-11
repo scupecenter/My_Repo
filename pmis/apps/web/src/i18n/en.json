@@ -11194,7 +11194,7 @@
     "select_group": "Select all in {{group}}"
   },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
-  "gridEdit": {"done": "Saved {{done}} cells, skipped {{skipped}}", "undo": "Undo", "undo_done": "The bulk operation was undone", "confirm_title": "Write {{count}} cells?", "confirm_body": "{{affected}} cells will be written and {{skipped}} skipped. You can undo after saving.", "confirm": "Write", "over_limit": "The operation is too large: {{attempted}} cells, the limit is {{max}} cells. Split the paste into smaller parts.", "progress": "Saving: {{done}} of {{total}}", "cancel": "Cancel", "skip_frozen_baseline": "Frozen baseline: change through change control only", "skip_workflow_state": "The workflow state does not allow editing", "skip_no_edit_right": "You do not have the edit right for this record", "skip_column_locked": "The column is locked", "skip_computed": "A computed field cannot be written", "skip_empty": "Empty cell", "skip_type_not_pasteable": "This field type does not accept pasting", "skip_not_a_number": "Not a number: {{text}}", "skip_date_not_iso": "The date is not ISO (YYYY-MM-DD): {{text}}", "skip_not_in_list": "Not one of the list options: {{text}}", "skip_version_conflict": "Someone else changed this record meanwhile", "skip_save_failed": "Could not save", "skip_cancelled": "The operation was cancelled"},
+  "gridEdit": {"done": "Saved {{done}} cells, skipped {{skipped}}", "undo": "Undo", "undo_done": "The bulk operation was undone", "confirm_title": "Write {{count}} cells?", "confirm_body": "{{affected}} cells will be written and {{skipped}} skipped. You can undo after saving.", "confirm": "Write", "over_limit": "The operation is too large: {{attempted}} cells, the limit is {{max}} cells. Split the paste into smaller parts.", "progress": "Saving: {{done}} of {{total}}", "cancel": "Cancel", "skip_frozen_baseline": "Frozen baseline: change through change control only", "skip_workflow_state": "The workflow state does not allow editing", "skip_no_edit_right": "You do not have the edit right for this record", "skip_column_locked": "The column is locked", "skip_computed": "A computed field cannot be written", "skip_empty": "Empty cell", "skip_type_not_pasteable": "This field type does not accept pasting", "skip_not_a_number": "Not a number: {{text}}", "skip_date_not_iso": "The date is not ISO (YYYY-MM-DD): {{text}}", "skip_not_in_list": "Not one of the list options: {{text}}", "skip_version_conflict": "Someone else changed this record meanwhile", "skip_save_failed": "Could not save", "skip_cancelled": "The operation was cancelled", "skip_unchanged": "{{count}} already held the value"},
   "ui": {
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
@@ -11359,7 +11359,22 @@
     "panel_width_narrow": "Narrow",
     "panel_width_medium": "Medium",
     "panel_width_wide": "Wide",
-    "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel"
+    "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
+    "grid_title": "Grid menus",
+    "grid_note": "The register grid: totals, paste and fill limits, and what a cut writes.",
+    "grid_totals": "Show totals in the grid",
+    "grid_paste_max_cells": "Paste and fill limit (cells)",
+    "grid_paste_max_cells_hint": "A paste or fill larger than this is refused (100–100,000).",
+    "grid_fill_pattern": "Drag fill",
+    "grid_fill_pattern_hint": "Series infers a sequence from two cells (1, 3 → 5, 7…); Copy repeats the first cell.",
+    "grid_fill_pattern_series": "Series",
+    "grid_fill_pattern_copy": "Copy",
+    "grid_clear_number": "Cut writes into a number",
+    "grid_clear_number_null": "Empty (null)",
+    "grid_clear_number_zero": "Zero (0)",
+    "grid_clear_text": "Cut writes into text",
+    "grid_clear_text_empty": "Empty",
+    "grid_clear_text_null": "Empty (null)"
   },
   "scan": {
     "button": "Scan",
@@ -12852,5 +12867,17 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "range": {
+    "selected": "{{cells}} cells selected ({{rows}} rows × {{cols}} columns)",
+    "fill_down": "Fill down",
+    "fill_series": "Fill series",
+    "fill_anchor": "Fill with anchor",
+    "fill_handle": "Drag to fill",
+    "fill_preview_down": "Fill: {{values}}…",
+    "fill_preview_right": "Copy: {{values}}…",
+    "cut": "Cut",
+    "cut_done": "{{done}} cells cut",
+    "cut_copy_failed": "The copy failed, so nothing was cut."
   }
 }

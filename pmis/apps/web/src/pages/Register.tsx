@@ -63,6 +63,9 @@ import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
+import { RangeSelectionBar } from "@/components/RangeSelectionBar";
+import { useRangeGrid } from "@/lib/useRangeGrid";
+import { useGridMenus } from "@/api/uiFeatures";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
@@ -435,6 +438,23 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   const W = totalWidth(tbl.cols, true);
   const real = items.filter((r) => !r.id.startsWith("tmp-"));
+  // C3-2 — the fill family on the list view: range selection, fill down,
+  // sequential fill, Ctrl+Enter, cut. The grid view (RegisterGrid) gets the
+  // same hook in C3-6; the wide layout keeps its own editing. The hook runs
+  // unconditionally; `enabled` gates it to the list layout with rangeedit on.
+  const gridMenus = useGridMenus();
+  const realIdx = new Map(real.map((x, idx) => [x.id, idx]));
+  const rangeEditableCols = fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only);
+  const range = useRangeGrid({
+    registerKey: key,
+    enabled: tbl.display.rangeedit && view === "vertical" && layout === "list",
+    rows: real,
+    cols: rangeEditableCols,
+    fillPattern: gridMenus.fill_pattern,
+    clear: { clear_text: gridMenus.clear_text, clear_number: gridMenus.clear_number },
+    cellText: (r, f) => showValue(f, r.data[f.code], i18n.language, t),
+    notify: (message, kind) => toast(message, kind),
+  });
   const flip = (id: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -1423,11 +1443,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       </div>
                       {tbl.cols.map((c) => {
                         const p = pin(c, true, tbl.cols);
+                        // C3-2: the range grid addresses a cell by (row in the loaded page, editable field column).
+                        const ri = realIdx.get(r.id) ?? -1;
+                        const ci = range.colIndex(c.id);
+                        const rangeCell = ri >= 0 && ci >= 0;
                         return (
                           <div
                             key={c.id}
                             data-col={c.id}
-                            className={`min-w-0 px-2 ${p.className}`}
+                            data-range-cell={rangeCell ? `${ri}:${ci}` : undefined}
+                            tabIndex={rangeCell ? -1 : undefined}
+                            data-range-selected={rangeCell && range.isSelected(ri, ci) ? true : undefined}
+                            data-range-cut={rangeCell && range.isCutMarked(ri, ci) ? true : undefined}
+                            onClick={(e) => { if (rangeCell) range.onCellClick(e, ri, ci); }}
+                            onKeyDown={(e) => {
+                              if (rangeCell) range.onCellKeyDown(e, ri, ci);
+                              if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && !tmp) {
+                                e.preventDefault();
+                                if (e.key === " ") setPreviewId(r.id);
+                                else setRecord(r.id);
+                              }
+                            }}
+                            className={`relative min-w-0 px-2 ${p.className}${rangeCell && range.isSelected(ri, ci) ? " ring-1 ring-inset ring-[var(--accent)]" : ""}${rangeCell && range.isCutMarked(ri, ci) ? " opacity-60" : ""}`}
                             data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
                             title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
@@ -1436,6 +1473,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                               <span className="group flex min-w-0 items-center gap-1"><span className="min-w-0 flex-1">{cell(c.id, r)}</span>
                                 <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
                             ) : cell(c.id, r)}
+                            {rangeCell && range.isEndCell(ri, ci) && (
+                              <button
+                                type="button"
+                                data-testid="range-fill-handle"
+                                aria-label={t("range.fill_handle")}
+                                title={t("range.fill_handle")}
+                                className="absolute -bottom-1 end-0 z-20 h-3 w-3 cursor-ns-resize rounded-full border border-[var(--accent)] bg-[var(--bg)]"
+                                onPointerDown={(e) => range.startFillDrag(e, ri, ci)}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                              />
+                            )}
                           </div>
                         );
                       })}
@@ -1459,6 +1508,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               </div>
             </div>
           </div>
+          )}
+          {layout === "list" && range.sel && range.rect && (
+            <RangeSelectionBar
+              sel={range.sel}
+              cellCount={(range.rect.r1 - range.rect.r0 + 1) * (range.rect.c1 - range.rect.c0 + 1)}
+              drag={range.drag}
+              note={range.note}
+              pending={range.pending}
+              progress={range.progress}
+              busy={range.busy}
+              canUndo={range.canUndo}
+              onFillDown={() => void range.fillDown()}
+              onFillSeries={() => void range.fillSeries()}
+              onFillAnchor={() => void range.fillAnchor()}
+              onCut={() => void range.cut()}
+              onUndo={() => void range.undo()}
+              onCancel={range.cancel}
+              onClear={range.clearSelection}
+              onConfirmPending={() => range.pending?.run()}
+              onDismissPending={range.dismissPending}
+              onDismissNote={range.dismissNote}
+            />
           )}
           {layout !== "list" && list.isError && (
             <ErrorState onRetry={() => void list.refetch()} />

@@ -58,7 +58,7 @@ const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60
 const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
-const GRID_MENUS_SEED = { totals: true, paste_max_cells: 5000 };
+const GRID_MENUS_SEED = { totals: true, paste_max_cells: 5000, fill_pattern: 'series', clear_number: 'null', clear_text: 'empty' };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
 const CPM_SEED = { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 };
 const TRIAGE_SEED = { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 };
@@ -127,19 +127,19 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(back.status).toBe(200);
   });
 
-  it('the grid_menus section (10010): saved on its own, closed, limits checked, and the other sections keep their value', async () => {
+  it('the grid_menus section (10400): saved on its own, closed, limits checked, and the other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.grid_menus).toEqual(GRID_MENUS_SEED);
-    const bad = await putUiFeatures(admin, { sections: { grid_menus: { totals: 'yes', paste_max_cells: 5, extra: 1 } }, reason: 'Bad grid menus' });
+    const bad = await putUiFeatures(admin, { sections: { grid_menus: { totals: 'yes', paste_max_cells: 5, fill_pattern: 'weird', clear_number: 0, clear_text: 'x', extra: 1 } }, reason: 'Bad grid menus' });
     expect(bad.status).toBe(422);
-    expect(codes(bad)).toEqual(['/sections/grid_menus/extra:unknown_key', '/sections/grid_menus/paste_max_cells:out_of_range', '/sections/grid_menus/totals:invalid']);
+    expect(codes(bad)).toEqual(['/sections/grid_menus/clear_number:invalid', '/sections/grid_menus/clear_text:invalid', '/sections/grid_menus/extra:unknown_key', '/sections/grid_menus/fill_pattern:invalid', '/sections/grid_menus/paste_max_cells:out_of_range', '/sections/grid_menus/totals:invalid']);
     const huge = await putUiFeatures(admin, { sections: { grid_menus: { totals: true, paste_max_cells: 500000 } }, reason: 'Too big' });
     expect(codes(huge)).toEqual(['/sections/grid_menus/paste_max_cells:out_of_range']);
-    const ok = await putUiFeatures(admin, { sections: { grid_menus: { totals: false, paste_max_cells: 1000 } }, reason: 'Totals off, smaller paste limit' });
+    const ok = await putUiFeatures(admin, { sections: { grid_menus: { totals: false, paste_max_cells: 1000, fill_pattern: 'copy', clear_number: 'zero', clear_text: 'null' } }, reason: 'Totals off, smaller paste limit, copy fill' });
     expect(ok.status).toBe(200);
-    expect(ok.body.sections.grid_menus).toEqual({ totals: false, paste_max_cells: 1000 });
+    expect(ok.body.sections.grid_menus).toEqual({ totals: false, paste_max_cells: 1000, fill_pattern: 'copy', clear_number: 'zero', clear_text: 'null' });
     expect(ok.body.sections.avatars).toEqual(cur.body.sections.avatars);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections.grid_menus).toEqual({ totals: false, paste_max_cells: 1000 });
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections.grid_menus).toEqual({ totals: false, paste_max_cells: 1000, fill_pattern: 'copy', clear_number: 'zero', clear_text: 'null' });
     const back = await putUiFeatures(admin, { sections: { grid_menus: GRID_MENUS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });

@@ -22,6 +22,10 @@ import { pastedValue, type PastedField } from './rangePaste';
  *      and are never paste targets.
  *   6. the pasted text itself: empty, not a number, not an ISO date,
  *      not in the list, or a type the grid cannot edit inline.
+ *   7. (C3-2) unchanged: a cell that already holds the value is not written.
+ * A cell may also carry an already-converted `value` (cut, Ctrl+Enter,
+ * sequential fill) instead of text; the guards still apply, only the
+ * parsing is skipped.
  * One PATCH per record carries all of that record's pasted fields, with one
  * shared bulk_action_id (م-4 / P3-3) through every PATCH, so the audit log
  * shows one operation, not N unrelated edits. Writes are sequential with
@@ -50,6 +54,14 @@ export interface WriteCellInput {
   record: WriteRecord;
   field: WriteField;
   text: string;
+  /**
+   * C3-2: an already-converted value to write as-is, skipping pastedValue.
+   * Cut, Ctrl+Enter and sequential fill carry real values (null clears, a
+   * generated number/date is already a value); paste and fill-down carry
+   * display text and leave this unset so the text is parsed. `undefined`
+   * means "parse the text"; null IS a value (clear).
+   */
+  value?: unknown;
 }
 
 export type SkipReason =
@@ -65,6 +77,7 @@ export type SkipReason =
   | 'not_in_list'
   | 'version_conflict'
   | 'save_failed'
+  | 'unchanged'
   | 'cancelled';
 
 export interface SkippedCell {
@@ -163,12 +176,27 @@ export async function writeCells(cells: WriteCellInput[], opts: WriteCellsOption
       skipped.push({ recordId: input.record.id, fieldCode: input.field.code, reason: guard });
       continue;
     }
+    // C3-2: a cell that already holds the value is not written at all —
+    // no wasted PATCH, and the counts stay truthful (done = actually written).
+    const resolve = (value: unknown): void => {
+      const cur = input.record.data[input.field.code] ?? null;
+      const next = value ?? null;
+      if (cur === next) {
+        skipped.push({ recordId: input.record.id, fieldCode: input.field.code, reason: 'unchanged' });
+        return;
+      }
+      writable.push({ input, value });
+    };
+    if (input.value !== undefined) {
+      resolve(input.value);
+      continue;
+    }
     const parsed = pastedValue(input.text, input.field);
     if (!parsed.ok) {
       skipped.push({ recordId: input.record.id, fieldCode: input.field.code, reason: parsed.reason, detail: parsed.detail });
       continue;
     }
-    writable.push({ input, value: parsed.value });
+    resolve(parsed.value);
   }
 
   if (writable.length > confirmThreshold && !opts.confirmed) {

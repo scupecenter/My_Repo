@@ -49,6 +49,23 @@ describe('pastedList', () => {
     expect(pastedList('anything', { code: 'note', field_type: 'list', options: null })).toBe('anything');
     expect(pastedList('x', { code: 'note', field_type: 'list' })).toBe('x');
   });
+  it('C3-2: object options resolve a pasted label to the stored value', () => {
+    const f: PastedField = {
+      code: 'result',
+      field_type: 'list',
+      options: [
+        { value: 'pass', label_en: 'Pass', label_ar: 'ناجح' },
+        { value: 'fail', label_en: 'Fail', label_ar: 'راسب' },
+      ],
+    };
+    expect(pastedList('Pass', f)).toBe('pass');
+    expect(pastedList('ناجح', f)).toBe('pass');
+    expect(pastedList('FAIL', f)).toBe('fail');
+    expect(pastedList('راسب', f)).toBe('fail');
+    expect(pastedList('pass', f)).toBe('pass');
+    expect(pastedList('Maybe', f)).toBeNull();
+    expect(pastedValue('ناجح', f)).toEqual({ ok: true, value: 'pass' });
+  });
 });
 
 describe('pastedValue', () => {
