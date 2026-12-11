@@ -14,13 +14,14 @@ import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
+import { SettingsShortcutsList } from './SettingsShortcuts';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
 const SAMPLE = ['Demo Person A', 'سالم المصراتي', 'Demo Person B', 'خالد الزاوي', 'Demo CW Team'];
 
 /**
- * Administration > Settings > Screens > Interface (migration 0280): the interface features in one place. Now: generated avatars (style, shape, palette, in lists)
+ * Administration > Settings > Screens > Interface (migration 0280): the interface features in one place. C2-4: the keyboard-shortcuts list lives here, and its Save button is marked data-settings-save, so Ctrl+S on this page presses it. Now: generated avatars (style, shape, palette, in lists)
  * and the "New" badge (on or off, how many days). Later features add their own section here. Saved by a System Admin or an all-regions delegate of
  * admin.settings, with a reason, If-Match and an audit row (before and after). The preview draws the choice before it is saved.
  */
@@ -287,13 +288,14 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/charts/tones" />
         </fieldset>
       </section>
+      <SettingsShortcutsList />
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="ui-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="ui-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-settings-save data-testid="ui-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="ui-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}

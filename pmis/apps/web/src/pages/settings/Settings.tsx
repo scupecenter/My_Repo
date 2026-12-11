@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
@@ -132,6 +132,7 @@ import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { useSettingsShortcuts } from '@/lib/settingsShortcuts';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -227,6 +228,9 @@ export function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  // C2-4: the Settings keyboard shortcuts (Ctrl+S to save, Ctrl+, to open Settings) work from every settings page.
+  const navigate = useNavigate();
+  useSettingsShortcuts(navigate);
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
