@@ -33,8 +33,9 @@
 --     the slot stored on the schedule after a run and notifies the schedule owner; the notification kind is the
 --     established `alert_rule` (no dedicated kind exists yet — R1-1's kinds may add one later).
 
--- The one report_alert_hits definition, identical in every alert mode (instant, scheduled, condition):
--- whichever mode lands first creates it, the others find the same table. Mode-specific columns stay
+-- The one report_alert_hits definition for every alert mode (instant, scheduled, condition):
+-- this carrier (#3989, migration 0900) is its sole definition and merges before #3942 and #3927,
+-- which only write/read it. Mode-specific columns stay
 -- nullable; value is jsonb in every mode; delivery is through notify_emit, never a raw insert.
 CREATE TABLE IF NOT EXISTS report_alert_hits (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
