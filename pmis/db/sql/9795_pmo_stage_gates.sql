@@ -26,6 +26,16 @@
 -- controlling when the row is missing or unreadable, so this migration works before and after PMO-13
 -- merges; PMO-13 owns the editor and the pmo_type_get/pmo_type_set doors.
 --
+-- GOVERNANCE LIMITS + EMITTER (architecture P4/P5, 2026-12-12). A 'go' decision whose evidence names
+-- amount/currency/delegation_role, a deviation (cost/schedule/scope/benefit) or risk_exposure/reserve_pct
+-- is checked through the ONE limits doors of #3865 (pmo_delegation_check / pmo_tolerance_check /
+-- pmo_risk_check) when they exist; enforcement is OFF by default there, so nothing changes until an
+-- admin activates it, and kill/hold/recycle are never blocked by a limit (stopping work needs no
+-- delegation). After the decision is recorded it is emitted to the ONE orchestration intake (#3471
+-- automation_emit_event, pmo/gate_decided, canonical occurrence_key 'gate-decision:<id>') when that
+-- door exists; intake OFF makes it a no-op. Both seams are to_regprocedure-guarded: merge-order safe,
+-- no duplicate limit table, queue or dedupe store here.
+--
 -- The four tables are governance config plus a decision audit trail: all 'keep' in data_reset_plan.
 -- Decisions are append-only (trigger, shaped like approval_quorum_votes_immutable in 9120).
 
@@ -489,6 +499,39 @@ BEGIN
     IF array_length(missing, 1) > 0 THEN
       RAISE EXCEPTION 'missing exit evidence: %', array_to_string(missing, ', ') USING ERRCODE = 'check_violation'; END IF;
   END IF;
+  -- P5: governance limits on a 'go' (guarded; OFF by default in #3865, absent door = no check).
+  IF dec = 'go' AND to_regprocedure('public.pmo_delegation_check(text,numeric,text)') IS NOT NULL THEN
+    DECLARE chk jsonb; m text; dev numeric;
+    BEGIN
+      IF (ev ->> 'amount') IS NOT NULL THEN
+        EXECUTE 'SELECT public.pmo_delegation_check($1, $2, $3)' INTO chk
+          USING coalesce(ev ->> 'delegation_role', 'project_manager'), (ev ->> 'amount')::numeric, ev ->> 'currency';
+        IF coalesce((chk ->> 'enforced')::boolean, false) AND NOT coalesce((chk ->> 'allowed')::boolean, false) THEN
+          RAISE EXCEPTION 'delegation limit: % requires %', chk ->> 'reason_code', chk ->> 'required_role'
+            USING ERRCODE = 'check_violation';
+        END IF;
+      END IF;
+      FOREACH m IN ARRAY ARRAY['cost_pct','schedule_days','scope_pct','benefit_pct'] LOOP
+        dev := (ev ->> (CASE m WHEN 'cost_pct' THEN 'cost_deviation_pct' WHEN 'schedule_days' THEN 'schedule_deviation_days'
+                               WHEN 'scope_pct' THEN 'scope_deviation_pct' ELSE 'benefit_deviation_pct' END))::numeric;
+        IF dev IS NOT NULL THEN
+          EXECUTE 'SELECT public.pmo_tolerance_check($1, $2)' INTO chk USING m, dev;
+          IF coalesce((chk ->> 'enforced')::boolean, false) AND NOT coalesce((chk ->> 'within')::boolean, false) THEN
+            RAISE EXCEPTION 'tolerance exception: % deviation % exceeds %; escalate to %', m, dev, chk ->> 'limit', chk ->> 'escalate_to'
+              USING ERRCODE = 'check_violation';
+          END IF;
+        END IF;
+      END LOOP;
+      IF (ev ->> 'risk_exposure') IS NOT NULL AND to_regprocedure('public.pmo_risk_check(numeric,numeric)') IS NOT NULL THEN
+        EXECUTE 'SELECT public.pmo_risk_check($1, $2)' INTO chk
+          USING (ev ->> 'risk_exposure')::numeric, (ev ->> 'reserve_pct')::numeric;
+        IF coalesce((chk ->> 'enforced')::boolean, false) AND NOT coalesce((chk ->> 'allowed')::boolean, false) THEN
+          RAISE EXCEPTION 'risk appetite: exposure above appetite or reserve below the required %', chk ->> 'reserve_pct'
+            USING ERRCODE = 'check_violation';
+        END IF;
+      END IF;
+    END;
+  END IF;
   SELECT coalesce(max(d.round), 0) + 1 INTO round FROM public.pmo_stage_gate_decisions d
     WHERE d.gate_key = k AND d.subject_kind = sk AND d.subject_id = sid;
   IF def.quorum_policy_id IS NOT NULL AND public.advanced_ops_enabled('approval_quorum') THEN
@@ -523,6 +566,16 @@ BEGIN
     PERFORM public.notify_emit(recipients, 'pmo_stage_gate_decided',
       'Stage gate ' || def.name_en || ': ' || dec || ' (round ' || round || ', ' || sk || ' ' || sid::text || ')',
       note, '/settings/workflow/advanced-ops', NULL, NULL, 'pmo_stage_gate', 'title', NULL);
+  END IF;
+  -- P4 emitter: one canonical occurrence into the orchestration intake (guarded, OFF = no-op).
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)'
+      USING 'pmo', 'gate_decided',
+        jsonb_build_object('occurrence_key', 'gate-decision:' || r.id::text, 'decision_id', r.id::text,
+          'gate_key', k, 'decision', dec, 'subject_kind', sk, 'subject_id', sid::text,
+          'project_id', CASE WHEN sk = 'project' THEN sid::text END,
+          'goal_id', gid, 'label', def.name_en),
+        'gate-decision:' || r.id::text;
   END IF;
   RETURN jsonb_build_object('decision', public.pmo_stage_gate_decision_json(r),
     'state', public.pmo_stage_gate_state(sk, sid), 'quorum_evaluation', qeval);

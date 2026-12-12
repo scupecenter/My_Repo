@@ -388,4 +388,47 @@ describe('pmo stage gates (migration 9795)', () => {
       }
     }
   });
+  it('governance limits + emitter seams (P4/P5): guarded, OFF by default, go-only', async () => {
+    const { api } = await adminApi(app, db);
+    const site = await makeSite(db);
+    const ev = { ...EVIDENCE('idea', ['problem_statement', 'sponsor_named', 'idea_screened', 'sponsor_confirmed']),
+      amount: 3000, currency: 'LYD', delegation_role: 'project_manager', cost_deviation_pct: 50 };
+    const hasLimits = (await db.query(
+      `SELECT to_regprocedure('public.pmo_delegation_check(text,numeric,text)') IS NOT NULL AS ok`)).rows[0].ok;
+    if (!hasLimits) {
+      // Merge order: without #3865 the seam is a no-op and the decision stands.
+      const go = await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: site.id, decision: 'go',
+        note: 'limits door absent', evidence: ev,
+      });
+      expect(go.status).toBe(200);
+      return;
+    }
+    const cfg = { version: 0, enabled: true,
+      financial_delegation: { enabled: true, currency: 'LYD',
+        bands: { project_manager: 1000, programme_manager: 5000, pmo: 20000, portfolio_board: 100000 },
+        require_second_approver_above: null },
+      tolerances: { enabled: true, cost_pct: 10, schedule_days: 30, scope_pct: 5, benefit_pct: 10, escalate_to: 'pmo' },
+      risk: { enabled: false, appetite: 'low', max_single_exposure: 0, reserve_pct: 0, reserve_release_requires: 'pmo' } };
+    await db.query(`INSERT INTO public.settings (key, value, description, updated_at)
+      VALUES ('pmo.governance_limits', $1::jsonb, 'P5 gate test', now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(cfg)]);
+    try {
+      const refused = await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: site.id, decision: 'go',
+        note: 'above delegation band', evidence: ev,
+      });
+      expect(refused.status).toBe(422);
+      const within = await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: site.id, decision: 'go',
+        note: 'within band and tolerance',
+        evidence: { ...ev, amount: 500, cost_deviation_pct: 5 },
+      });
+      expect(within.status, JSON.stringify(within.body)).toBe(200);
+    } finally {
+      await db.query(`UPDATE public.settings SET value = value || '{"enabled": false}'::jsonb
+        WHERE key = 'pmo.governance_limits'`);
+    }
+  });
+
 });

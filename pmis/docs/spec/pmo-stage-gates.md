@@ -138,3 +138,7 @@ with PMO-01 and will use the same hooks.
   `useDecideStageGate`, `useStageGateDecisionRights` and `useAssessStageGateMaturity`.
 - `schema.d.ts` is hand-updated in the exact openapi-typescript v7 shape; `gen:api` must confirm
   it in CI (no local build runs in this environment).
+
+## Governance limits + orchestration emitter (P4/P5)
+
+A `go` decision whose evidence names `amount`/`currency`/`delegation_role`, a deviation (`cost_deviation_pct`, `schedule_deviation_days`, `scope_deviation_pct`, `benefit_deviation_pct`) or `risk_exposure`/`reserve_pct` is checked through the #3865 limits doors when present (enforcement OFF by default; kill/hold/recycle never blocked). Recorded decisions emit `pmo/gate_decided` to the #3471 orchestration intake with canonical `occurrence_key` `gate-decision:<id>` when that door exists (intake OFF = no-op). Both seams are merge-order guarded.

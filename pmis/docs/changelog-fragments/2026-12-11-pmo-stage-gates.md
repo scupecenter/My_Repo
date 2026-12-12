@@ -40,3 +40,4 @@ Stage gates for projects and sites, with decision rights and a maturity ladder.
   بهدف قابل للتعديل (الافتراضي 3).
 - صفحة الإعدادات > سير العمل > العمليات المتقدمة تعرض النوع الحالي (للقراءة فقط) وهدف النضج
   والبوابات والسلم.
+- Architecture P4/P5: stage-gate `go` decisions consume the #3865 governance-limit doors (guarded, OFF by default) and emit `gate_decided` to the #3471 orchestration intake with a canonical occurrence key.
