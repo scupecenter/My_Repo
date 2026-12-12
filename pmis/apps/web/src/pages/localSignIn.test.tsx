@@ -406,7 +406,7 @@ describe('hybrid mode list', () => {
       'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms', 'PUT /settings/field-forms', 'POST /sites/:id/field-forms',
       'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature',
       // contract 0.15.97: Settings, Screens, Login page and its public read
-      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits',
+      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/comfort-defaults', 'PUT /settings/comfort-defaults', 'GET /settings/file-limits',
       'PUT /settings/file-limits', 'GET /settings/meeting-carry-over', 'PUT /settings/meeting-carry-over', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group',
       'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block',

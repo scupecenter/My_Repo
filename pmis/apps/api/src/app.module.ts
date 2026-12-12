@@ -224,6 +224,8 @@ import { MeetingCarryController } from './meeting-carry/meeting-carry.controller
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { ComfortDefaultsController } from './ops/comfort-defaults.controller';
+import { ComfortDefaultsService } from './ops/comfort-defaults.service';
 import { EmailInController } from './security/email-in.controller';
 import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
@@ -402,7 +404,7 @@ export function appModuleFor(config: AppConfig) {
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
-OpsLimitsController, 
+OpsLimitsController, ComfortDefaultsController, 
 StartChecklistController,
       JobRegistryController, LinkFillsController,
       WeeklyDraftController, 
@@ -497,7 +499,7 @@ OpsLimitsService,
 StartChecklistService,
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
-LinkTriggersService, 
+LinkTriggersService, ComfortDefaultsService, 
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards

@@ -24,6 +24,7 @@ import { UnifiedFilter } from './UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
+import { getExtra } from '@/lib/uiExtras';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
 

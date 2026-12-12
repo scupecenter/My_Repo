@@ -75,6 +75,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1622 (2026-12-01): admin default of the comfort switches (migration 1622). New GET and PUT /settings/comfort-defaults (System Admin writes, with a reason, a step-up and If-Match; audited comfort_defaults_update). A person's own device choice still wins. Additive; it changes no data, mail or permission.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -16749,6 +16750,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TrainingMode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/comfort-defaults:
+    get:
+      tags: [settings]
+      operationId: getComfortDefaults
+      summary: The admin default of the comfort switches (0.15.1622)
+      description: Every signed-in user may read it (the screens use it when a person has not chosen for their own device). `can_edit` is true for a System Admin only. Every switch is on until an admin turns it off.
+      x-db-path: comfort_defaults_state
+      responses:
+        '200':
+          description: The state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ComfortDefaults'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setComfortDefaults
+      summary: Set the admin default of the comfort switches (System Admin, reason, step-up, If-Match, audited) (0.15.1622)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        `values` holds only the switches to change (copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll, totals_row), each true or false; the others keep their value. 422 for an unknown switch or a value that is not true or false. Saving what is already in force is 409 `invalid_transition`.
+        Audited `comfort_defaults_update` with the value before and after. A person's own choice "On this device" still wins over this default. No data, mail or permission changes.
+      x-step-up: true
+      x-db-path: admin_set_comfort_defaults
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ComfortDefaultsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ComfortDefaults'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -40044,6 +40092,47 @@ components:
             on: { type: boolean }
             text_en: { type: string, maxLength: 200 }
             text_ar: { type: string, maxLength: 200 }
+    ComfortDefaults:
+      type: object
+      description: '0.15.1622. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 1622).'
+      required: [values, version, can_edit]
+      properties:
+        values: { $ref: '#/components/schemas/ComfortSwitches' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    ComfortDefaultsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [values]
+          properties:
+            values: { $ref: '#/components/schemas/ComfortSwitchesPatch' }
+    ComfortSwitches:
+      type: object
+      description: The seven comfort switches; true is on.
+      required: [copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll, totals_row]
+      properties:
+        copy_link: { type: boolean }
+        skip_link: { type: boolean }
+        peek_keys: { type: boolean }
+        filter_folders: { type: boolean }
+        table_options: { type: boolean }
+        remember_scroll: { type: boolean }
+        totals_row: { type: boolean }
+    ComfortSwitchesPatch:
+      type: object
+      description: The switches to change; the others keep their value.
+      additionalProperties: false
+      properties:
+        copy_link: { type: boolean }
+        skip_link: { type: boolean }
+        peek_keys: { type: boolean }
+        filter_folders: { type: boolean }
+        table_options: { type: boolean }
+        remember_scroll: { type: boolean }
+        totals_row: { type: boolean }
     NavLayout:
       type: object
       description: '0.15.1. The shared order of the side menu (setting `nav.layout`).'

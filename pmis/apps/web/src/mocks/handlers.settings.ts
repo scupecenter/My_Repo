@@ -375,6 +375,10 @@ const opsView = () => ({
 /** 0.15.829: the training mode banner, in memory, off by default. */
 const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
+/** 0.15.1622: the admin default of the comfort switches, in memory, all on. */
+const comfort: { values: Record<string, boolean>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { values: { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true, totals_row: true }, version: 1, updated_at: null, updated_by: null };
+const comfortView = () => ({ ...comfort, can_edit: isAdmin() });
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 /** 0.15.3822: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
 const whLots: { enabled: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } = { enabled: false, version: 1, updated_at: null, updated_by: null };
@@ -2271,6 +2275,28 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.312: operational limits
+  http.get(`${B}/settings/comfort-defaults`, () => { const g = guard(); if (g) return g; const j = comfortView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/comfort-defaults`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ values?: Record<string, unknown>; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['values', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (!b.values || typeof b.values !== 'object') errs.push({ path: '/values', code: 'required' });
+    for (const [k, x] of Object.entries(b.values ?? {})) {
+      if (!(k in comfort.values)) errs.push({ path: `/values/${k}`, code: 'unknown_field' });
+      else if (typeof x !== 'boolean') errs.push({ path: `/values/${k}`, code: 'invalid' });
+    }
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, comfort.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const next = { ...comfort.values, ...(b.values as Record<string, boolean>) };
+    if (JSON.stringify(next) === JSON.stringify(comfort.values)) return problem(409, 'invalid_transition', 'These are already the defaults in force.');
+    const v = viewer()!;
+    Object.assign(comfort, { values: next, version: comfort.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = comfortView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/training-mode`, () => { const g = guard(); if (g) return g; const j = trainingView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/training-mode`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

@@ -37,6 +37,7 @@ import { SitesWideBatch } from '@/components/SitesWideBatch';
 import { SitesBoard, SWIMLANES, type Swimlane } from '@/components/SitesBoard';
 import { SitesCalendar } from '@/components/SitesCalendar';
 import { SitesTimeline } from '@/components/SitesTimeline';
+import { getExtra } from '@/lib/uiExtras';
 import { useVirtual } from '@/components/useVirtual';
 import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
 import { fmtDate } from '@/lib/time';
@@ -236,6 +237,7 @@ export function Sites() {
     const el = scroller.current;
     if (!el || restored.current || !nRows) return;
     restored.current = true;
+    if (!getExtra('remember_scroll')) return;
     const y = Number(sessionStorage.getItem(scrollKey) ?? 0);
     if (y) el.scrollTop = y;
   }, [nRows, scrollKey]);
