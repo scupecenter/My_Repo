@@ -587,8 +587,34 @@ export class WarehouseService {
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY i.item_code COLLATE "C" LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    // The Need and Shortfall rows of the stock summary (RG-WH): central stock only. Need = the confirmed need of the sites with open planned tasks inside the
+    // window of the setting warehouse.summary_need_days (default 90); Shortfall = what those sites still lack (their short quantity) beyond the available stock.
+    const needs = new Map<string, { need: number; short: number }>();
+    if (site === undefined && page.length > 0) {
+      const w = await this.db.tx.$queryRaw<{ d: number | null }[]>`SELECT CASE WHEN jsonb_typeof(calc_setting('warehouse.summary_need_days', '90'::jsonb)) = 'number' THEN (calc_setting('warehouse.summary_need_days', '90'::jsonb) #>> '{}')::numeric::int END AS d`;
+      const asked = oneParam(q, "need_days");
+      if (asked !== undefined && (!/^[0-9]{1,3}$/.test(asked) || Number(asked) < 1 || Number(asked) > 365))
+        throw problems.validation([{ path: "/need_days", code: "invalid", message: "need_days is 1 to 365." }]);
+      const win = asked !== undefined ? Number(asked) : w[0]?.d !== null && w[0]?.d !== undefined && w[0].d >= 1 && w[0].d <= 365 ? w[0].d : 90;
+      const { groups } = await this.demandGroups(regs, win);
+      for (const g of groups.values()) {
+        if (!g.item) continue;
+        const cur = needs.get(g.item.item_id) ?? { need: 0, short: 0 };
+        cur.need += g.needed;
+        cur.short += g.short;
+        needs.set(g.item.item_id, cur);
+      }
+    }
     return {
-      items: page.map((r) => ({ ...r, site_id: site ?? null })),
+      items: page.map((r) => {
+        const n = needs.get(r.item_id);
+        return {
+          ...r,
+          site_id: site ?? null,
+          need: site === undefined ? (n?.need ?? 0) : null,
+          shortfall: site === undefined ? Math.max(0, (n?.short ?? 0) - Math.max(0, r.available)) : null,
+        };
+      }),
       page: {
         limit,
         next_cursor:
@@ -686,6 +712,13 @@ export class WarehouseService {
     void auth;
     const days = Number(oneParam(q, "days") ?? "90");
     if (!Number.isInteger(days) || days < 1 || days > 365) throw problems.validation([{ path: "/days", code: "invalid", message: "days is 1 to 365." }]);
+    const { sites, groups } = await this.demandGroups(regs, days);
+    const items = [...groups.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
+    return { days, planned_sites: sites.length, items };
+  }
+
+  /** The need groups of the sites with open planned tasks in the next `days` days (shared by /warehouse/demand and the Need and Shortfall rows of the stock summary). */
+  private async demandGroups(regs: number[] | null, days: number) {
     const sites = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT DISTINCT s.id::text AS id FROM sites s JOIN task_instances t ON t.site_id = s.id
       WHERE s.is_active AND t.state IN ('open', 'entry', 'in_review', 'in_approval') AND t.planned_date IS NOT NULL
@@ -707,8 +740,7 @@ export class WarehouseService {
       if (l.rule_status !== "confirmed" || l.line_status === "pending_configuration") g.pending = true;
       byGroup.set(key, g);
     }
-    const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
-    return { days, planned_sites: sites.length, items };
+    return { sites, groups: byGroup };
   }
 
   async listMovements(

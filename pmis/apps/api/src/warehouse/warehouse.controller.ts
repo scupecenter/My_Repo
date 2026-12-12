@@ -66,6 +66,23 @@ export class WarehouseController {
     return this.cfg.dispatchSite(siteId);
   }
 
+  // Migration 2908 (RG-WH): the window of the Need and Shortfall columns of the stock summary.
+  @Get("summary-settings")
+  summarySettings(@Auth() auth: AuthContext) {
+    return this.cfg.getSummarySettings(auth);
+  }
+
+  @Put("summary-settings")
+  async putSummarySettings(
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.putSummarySettings(ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   @Get("region-vendors")
   regionVendors(@Auth() auth: AuthContext) {
     return this.cfg.listRegionVendors(auth);

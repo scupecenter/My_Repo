@@ -20,6 +20,7 @@ const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
+const SUMMARY = { days: 90, n: 0 };
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
 const stale = (req: Request, v: number) => {
@@ -244,6 +245,20 @@ export const warehouseHandlers = [
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
     W().gaps.regions_without_wl_vendor = b.wl_vendor ? gaps : [...gaps, id].sort();
     return HttpResponse.json({ region_id: id, wl_vendor: b.wl_vendor ?? null, version: (cur?.n ?? 0) + 1 });
+  }),
+  // RG-WH (migration 7611): the window of the Need and Shortfall columns.
+  http.get(`${B}/warehouse/summary-settings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ need_days: SUMMARY.days, version: SUMMARY.n });
+  }),
+  http.put(`${B}/warehouse/summary-settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { need_days?: number; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (!Number.isInteger(b.need_days) || (b.need_days as number) < 1 || (b.need_days as number) > 365) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/need_days', code: 'invalid' }] });
+    SUMMARY.days = b.need_days as number; SUMMARY.n += 1;
+    return HttpResponse.json({ need_days: SUMMARY.days, version: SUMMARY.n });
   }),
   // Contract 0.15.1541: suppliers of an item.
   http.get(`${B}/warehouse/items/:id/suppliers`, ({ params }) => {

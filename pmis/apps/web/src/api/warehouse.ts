@@ -51,6 +51,16 @@ export function useReverseMovement() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }
+/** RG-WH (migration 7611): the window of the Need and Shortfall columns of the stock summary, and its save (the stock list refreshes with it). */
+export type SummarySettings = { need_days: number; version: number };
+export const useSummarySettings = () => useQuery({ queryKey: ['wh-summary-settings'], queryFn: () => api.get<SummarySettings>('/warehouse/summary-settings') });
+export function useSaveSummarySettings() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { need_days: number; version: number; reason: string }>({
+    mutationFn: ({ need_days, version, reason }) => api.put('/warehouse/summary-settings', { body: { need_days, reason }, ...(version > 0 ? { version } : {}) }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-summary-settings'] }); void qc.invalidateQueries({ queryKey: ['wh-stock'] }); },
+  });
+}
 export const useConfigGaps = () => useQuery({ queryKey: ['wh-gaps'], queryFn: () => api.get<WarehouseConfigGaps>('/warehouse/config-gaps') });
 /** D58: the WL vendor of each region (the Setting tblRegionVendor) and its save; the gaps list refreshes with it. */
 export type RegionVendor = { region_id: number; region_name: string; wl_vendor: string | null; version: number };

@@ -60,6 +60,9 @@ const seqPatch = z
 const vendorPut = z
   .object({ wl_vendor: z.string().trim().min(1).max(60).nullable(), reason })
   .strict();
+const summaryPut = z
+  .object({ need_days: z.number().int().min(1).max(365), reason })
+  .strict();
 const limitPut = z
   .object({
     reorder_level: z.number().min(0).max(999_999_999).nullable(),
@@ -171,6 +174,22 @@ export class WarehouseConfigService {
     const { reason: why, ...patch } = b;
     return this.call(
       Prisma.sql`SELECT admin_save_doc_sequence(${key}::text, false, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${version}::int) AS r`,
+    );
+  }
+
+  // ------------------------------------------------------------------ stock summary window (RG-WH, migration 7611)
+  /** The window of the Need and Shortfall columns of the stock summary: need_days (1 to 365, default 90) with its version. */
+  async getSummarySettings(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(Prisma.sql`SELECT wh_summary_need_days_json() AS r`);
+  }
+
+  async putSummarySettings(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown> & { version: number }> {
+    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
+    await this.access.requireAdmin("warehouse_items", "edit");
+    const b = parse(summaryPut, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_save_wh_summary_need_days(${b.need_days}::int, ${b.reason}::text, ${version}::int) AS r`,
     );
   }
 

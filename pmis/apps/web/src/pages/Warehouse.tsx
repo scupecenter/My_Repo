@@ -16,7 +16,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { useListCatalogues } from '@/api/lists';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
-import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
+import { useStockLots, useSaveSummarySettings, useSummarySettings, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
 import { useWarehouseLots } from '@/api/settings';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -451,12 +451,12 @@ function Stock() {
   const lotsOn = !!useWarehouseLots().data?.enabled;
   const list = useStock(q);
   const items = list.data?.items ?? [];
-  const cols = ['on_hand', 'reserved', 'pending_issue', 'pending_return', 'available', 'quarantine'] as const;
+  const cols = ['on_hand', 'reserved', 'pending_issue', 'pending_return', 'available', 'quarantine', 'need', 'shortfall'] as const;
   const stdCols: StdCol<StockLevel>[] = [
     { id: 'code', label: t('wh.code'), w: 260, pinned: true, text: (s) => `${s.item_code} ${s.item_name}`, cell: (s) => <><b className="mono">{s.item_code}</b> {s.item_name}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (s) => s.uom ?? '', cell: (s) => s.uom },
     ...cols.map((c): StdCol<StockLevel> => ({ id: c, label: t(`wh.${c}`), w: 120, multi: c === 'quarantine', text: (s) => String(s[c] ?? 0),
-      cell: (s) => <span data-testid={`wh-stock-${s.item_code}-${c}`} className={c === 'quarantine' && (s[c] ?? 0) > 0 ? 'text-lateInk' : ''} title={c === 'quarantine' ? t('wh.quarantine_hint') : undefined}>
+      cell: (s) => <span data-testid={`wh-stock-${s.item_code}-${c}`} className={(c === 'quarantine' || c === 'shortfall') && (s[c] ?? 0) > 0 ? 'text-lateInk' : ''} title={c === 'quarantine' ? t('wh.quarantine_hint') : c === 'shortfall' ? t('wh.shortfall_hint') : undefined}>
         {(s[c] ?? 0).toLocaleString(i18n.language)}
         {c === 'quarantine' && (s.quarantine_pending ?? 0) > 0 && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-stock-${s.item_code}-qx-pending`}>{t('wh.qx_pending_n', { count: s.quarantine_pending })}</span>}
       </span> })),
@@ -581,6 +581,33 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
   );
 }
 
+/** RG-WH: the window (days) of the Need and Shortfall columns of the stock summary; the server decides who may change it (admin right on the item master), with a reason, version and audit. */
+function SummaryWindow() {
+  const { t } = useTranslation();
+  const q = useSummarySettings();
+  const save = useSaveSummarySettings();
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState('90');
+  const cur = q.data;
+  const n = Number(days);
+  const bad = !Number.isInteger(n) || n < 1 || n > 365;
+  return (
+    <section className="card p-3 md:col-span-2" data-testid="wh-summary-window">
+      <h2 className="mb-2 font-semibold">{t('wh.summary_window')}</h2>
+      <p className="text-sm">{t('wh.summary_window_days', { count: cur?.need_days ?? 90 })} <button className="btn ms-2" data-testid="wh-summary-edit" onClick={() => { setDays(String(cur?.need_days ?? 90)); setOpen(true); }}>{t('common.edit')}</button></p>
+      {open && (
+        <div className="mt-3">
+          <InlinePanel testid="wh-summary-panel" title={t('wh.summary_window')} onClose={() => setOpen(false)} busy={save.isPending} disabled={bad}
+            error={save.isError ? registerErrorMessage(t, save.error) : null}
+            onSubmit={(reason) => save.mutate({ need_days: n, version: cur?.version ?? 0, reason }, { onSuccess: () => setOpen(false) })}>
+            <input className="input w-28" type="number" min={1} max={365} aria-label={t('wh.summary_window')} data-testid="wh-summary-input" value={days} onChange={(e) => setDays(e.target.value)} />
+          </InlinePanel>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Q107: the owner data that is still missing (need quantities, manufacturer codes, region WL vendor, numbering of the other regions). */
 function Gaps() {
   const { t, i18n } = useTranslation();
@@ -596,6 +623,7 @@ function Gaps() {
       <GapBox k="pending" rows={g.pending_need_rules.map((r) => `${r.item_code} · ${r.need_unit}`)} />
       <GapBox k="codes" rows={g.provisional_codes.map((r) => `${r.item_code} · ${r.item_name}`)} />
       {admin ? <RegionVendors rn={rn} /> : <GapBox k="vendor" rows={g.regions_without_wl_vendor.map(rn)} />}
+      {admin && <SummaryWindow />}
       <GapBox k="sequence" rows={g.regions_without_sequence.map((r) => `${rn(r.region_id ?? 0)}: ${(r.record_types ?? []).map((x) => x.toUpperCase()).join(', ')}`)} />
     </div>
   );

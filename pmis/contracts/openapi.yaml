@@ -75,6 +75,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.7611 (2026-12-09, RG-WH): the Need and Shortfall columns of the stock summary (migration 7611, mirror `db/sql/7611_wh_summary_need_days.sql`). Additive. New `GET`/`PUT /warehouse/summary-settings` (`getWarehouseSummarySettings`, `putWarehouseSummarySettings`: the planning window `need_days` 1 to 365, default 90, with ETag, If-Match optional and a required reason). `GET` of the stock summary takes the query `need_days`, and `StockLevel` gains the nullable `need` and `shortfall` (central rows only).
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -23401,6 +23402,69 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/summary-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseSummarySettings
+      summary: The window of the Need and Shortfall columns of the stock summary (RG-WH, migration 7611)
+      responses:
+        '200':
+          description: The window in days (1 to 365, default 90) with its version (seconds of the last change, 0 when never changed).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [need_days, version]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: putWarehouseSummarySettings
+      summary: Set the window of the Need and Shortfall columns (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: '`If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`wh_summary_need_days_update`) with before and after.'
+      x-db-path: admin_save_wh_summary_need_days
+      parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [need_days]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [need_days, version]
+                properties:
+                  need_days: {type: integer, minimum: 1, maximum: 365}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/reorder-limits:
     get:
       tags: [warehouse]
@@ -24611,6 +24675,10 @@ paths:
         in: query
         schema: {type: string, format: uuid}
         description: Net quantity on a site (DN minus RN).
+      - name: need_days
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 365}
+        description: 'RG-WH summary: the planning window, in days, of `StockLevel.need` and `shortfall` (central rows only). Default: the setting `warehouse.summary_need_days`, 90 when absent. 422 `invalid` on /need_days outside 1 to 365.'
       - name: q
         in: query
         schema: {type: string}
@@ -42188,6 +42256,8 @@ components:
         available: { type: number, description: 'on_hand minus reserved.' }
         quarantine: { type: number, description: 'Q105: returned Faulty or Damaged, held outside on_hand and available. 0.13.1 (Q270): what is still in quarantine, after the posted quarantine exits. Always 0 for a site.' }
         quarantine_pending: { type: number, description: '0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site.' }
+        need: { type: [number, 'null'], description: 'RG-WH summary: the confirmed material need of the sites with open planned tasks inside the window of the setting `warehouse.summary_need_days` (default 90 days), for this item. null for a site row.' }
+        shortfall: { type: [number, 'null'], description: 'RG-WH summary: what those sites still lack (their short quantity) beyond `available`, never below 0. null for a site row.' }
     DispatchNeedStatus:
       type: string
       enum: [complete, short, pending_configuration, not_applicable]
