@@ -71,6 +71,11 @@ const TEMPLATES = [
   { id: 'wiki-verification-due', kind: 'wiki_verification_due', params: { days_before: 14 }, audience: { type: 'system_admin' }, link: '/wiki',
     title_en: 'Wiki page due for re-verification: {{page}}', title_ar: 'صفحة ويكي تحتاج إعادة تحقق: {{page}}',
     body_en: '{{page}} is due for re-verification on {{due}} ({{days}} days left).', body_ar: '{{page}} تحتاج إعادة تحقق في {{due}} (متبقي {{days}} يوم).' },
+  // D52 (HLC / tblFiber): Fiber Status = No Fiber or Through MW Link on a site whose scope says HLC Fiber = Yes is a scope conflict. The register refuses a row for a
+  // site with HLC Fiber = N/A (DQ07), so every saved row is on an AD = Yes site and the status alone decides. One notice per row, once.
+  { id: 'hlc-fiber-conflict', kind: 'result_failed', params: { register_key: 'hlc', field_code: 'fiber_status', fail_values: ['No Fiber', 'Through MW Link'] }, audience: { type: 'system_admin' }, link: '/registers/hlc',
+    title_en: 'Fiber scope conflict: {{record}}', title_ar: 'تعارض نطاق الفايبر: {{record}}',
+    body_en: '{{record}} is marked {{result}} but the site scope still asks for HLC fiber (D52). Fix the status or change the site scope.', body_ar: '{{record}} حالته {{result}} بينما نطاق الموقع يطلب ألياف HLC (D52). صحّح الحالة أو غيّر نطاق الموقع.' },
 ] as const;
 
 @Injectable()
