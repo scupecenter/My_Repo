@@ -32,7 +32,7 @@ export class AiAskService {
     private readonly db: DbService,
   ) {}
 
-  async ask(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
+  async ask(body: unknown): Promise<{ id: string; text: string; sources: AiSource[]; caps: { ask: number; effective: number } }> {
     const b = parse(askBody, body);
     const cfg = await this.ai.askSettings();
     if (b.question.length > cfg.max_question_chars) {
@@ -53,8 +53,9 @@ export class AiAskService {
         [{ path: "/records", code: "too_long", message: `At most ${cfg.max_records} records per call.` }],
         `One call reads at most ${cfg.max_records} records.`);
     }
-    const read = await this.reader.askRecords(anchors, b.question);
-    const records = cfg.max_records > 0 ? read.records.slice(0, cfg.max_records) : read.records;
+    const read = await this.reader.askRecords(anchors, b.question, cfg.max_records);
+    const records = read.records;
+    const caps = { ask: cfg.max_records, effective: read.max_records };
     const lines = [
       "You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.",
     ];
@@ -72,13 +73,13 @@ export class AiAskService {
     // Tier 0 (one AI engine): explicit count/check/KPI/view/report intents are answered
     // deterministically from the records read — no provider call, no key needed.
     const tier0 = deterministicAnswer(resolveAsk(b.question), records, {
-      capped: cfg.max_records > 0 && read.records.length > cfg.max_records,
+      capped: records.length >= caps.effective,
       lang: cfg.answer_language === "ar" ? "ar" : "en",
     });
-    if (tier0 !== null) return { id: "tier0", text: tier0.slice(0, cfg.max_answer_chars), sources };
+    if (tier0 !== null) return { id: "tier0", text: tier0.slice(0, cfg.max_answer_chars), sources, caps };
     const r = await this.ai.runFeature("ask", lines.join("\n"));
     const verified = cfg.require_citations ? verifyCitations(r.text, sources).text : r.text;
-    return { id: r.id, text: verified.slice(0, cfg.max_answer_chars), sources };
+    return { id: r.id, text: verified.slice(0, cfg.max_answer_chars), sources, caps };
   }
 
   /**
