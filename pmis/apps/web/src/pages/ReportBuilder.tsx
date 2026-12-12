@@ -91,7 +91,8 @@ export function ReportBuilderPage() {
             </select>
           </label>
           <div className="flex items-center gap-2"><h2 className="text-sm font-bold">{t('reports.saved_title')}</h2>
-            <button type="button" className="btn ms-auto px-2" onClick={() => reset(all.slice(0, 8).map((c) => c.code))} data-testid="reports-new"><Plus size={14} aria-hidden /> {t('reports.new')}</button></div>
+            <Link to="/reports/library" className="ms-auto text-xs text-link hover:underline" data-testid="reports-library-link">{t('reports.library')}</Link>
+            <button type="button" className="btn px-2" onClick={() => reset(all.slice(0, 8).map((c) => c.code))} data-testid="reports-new"><Plus size={14} aria-hidden /> {t('reports.new')}</button></div>
           {saved.data?.items.length ? (
             <ul className="space-y-1" data-testid="reports-list">
               {saved.data.items.map((v) => (
