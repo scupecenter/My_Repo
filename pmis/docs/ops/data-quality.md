@@ -2,7 +2,7 @@
 
 Settings > Data > Quality shows a read-only report of data that looks wrong and the setting that switches its checks on.
 
-- The report writes nothing. It reads sites, tasks and document slots with the regions of the person (the `sites` view), and a region filter can narrow it further.
+- The report reads sites, tasks and document slots with the regions of the person (the `sites` view), and a region filter can narrow it further.
 - Rows name the site and what is wrong. They never show the value of a field.
 - Checks (each is switched on in the setting `data_quality.report`):
   - `site_required_empty`: active sites where a chosen site field is empty. The fields come from a closed list in the setting.
@@ -12,3 +12,31 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
   - `missing_photos`: slots whose type has `photo_rules.min_count` (D6) and fewer current image files than that minimum.
 - Setting: `GET`/`PUT /settings/data-quality`, System Admin or an all-regions delegate of settings edit, a reason, a step-up and If-Match, one audit row `data_quality_update`.
 - No new table, so nothing is added to the data reset plan. Nothing is public, no permission is widened, nothing is deleted or hidden.
+
+## Trends, thresholds and freshness (C5-8, migration 10521)
+
+- After each board run the service writes one idempotent snapshot row per check per day (and one per register for the freshness check) and evaluates
+  the thresholds. That is the only write the report makes, and only when the caller sees all regions: a region-scoped caller still sees live
+  counts, but a partial count never becomes a global snapshot or alert.
+- Freshness check `register_stale`: current register records whose `updated_at` is older than X days, X per register from the setting
+  `data_quality.trends` (default 30). Same report gate and region scope. Each row shows the register, the record and the age in days
+  (`age_days`, the oldest record age) and links to `/registers/:key/records/:id`. One index on `(register_key, updated_at) WHERE is_current`
+  keeps the scan bounded.
+- Thresholds: an admin sets one threshold per check in `data_quality.trends` (empty means no alert). Warning at `threshold_warn_pct`% of the
+  threshold (default 80), critical at the breach; at most one alert row per check, scope and register per severity per day. When
+  `threshold_notify` is on, the breach is notified once per alert row through the unified notifications (in-app to System Admins, off by
+  default), with a link to the board. A change to a threshold is audited (reason + If-Match). `maintenance_mute_until` mutes the notices
+  during a known bulk import: the alert is recorded, marked muted, and not sent. The periodic summary (daily or weekly) follows
+  `summary_frequency`.
+- Snapshots: `GET /reports/data-quality/trend` returns the daily series of one check (oldest first, with the day-over-day delta of the last two
+  days; at most 400 days); `GET /reports/data-quality/trend.csv` is the same series as `check,date,count` rows. The board shows a sparkline
+  and the change since yesterday per check. Retention is `snapshot_retention_days` (default 365); snapshots older than 90 days are rolled up
+  to one row per check, scope and register per ISO week (the latest day), and anything older than the retention is deleted, by
+  `POST /reports/data-quality/snapshots/prune` (a System Admin or an all-regions delegate of settings edit, with a step-up).
+- PMO: the registers listed in `pmo_register_keys` have their freshness tracked with scope `pmo` and are shown in the PMO section of the
+  board; the trend API filters by `register_key` for the per-register breakdown. The PMO checks of M5-5 (required-empty in risk/benefit/
+  contract registers, the stuck request queue, PMO freshness) are not on main yet: until they land, the PMO trend covers the freshness of
+  the configured PMO registers, and the same snapshot mechanism will carry their counts when they arrive.
+- Setting: `GET`/`PUT /settings/data-quality/trends`, System Admin or an all-regions delegate of settings edit, a reason, a step-up and
+  If-Match, one audit row `data_quality_trends_update`. Two new tables, `data_quality_snapshots` and `data_quality_alerts` (RLS enabled, no
+  policy, doors only). Snapshots are derived data: the next board run rebuilds them, and the prune endpoint deletes what is past the retention.

@@ -8,6 +8,12 @@ export type DataQualityReport = S['DataQualityReport'];
 export type DataQualityInput = Omit<S['DataQualitySettingsInput'], 'reason'> & { reason: string };
 
 export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos'] as const;
+/** Every check the trend series knows, including the freshness check (C5-8, migration 10521). */
+export const DQ_ALL_CHECKS = [...DQ_CHECKS, 'register_stale'] as const;
+export type DataQualityTrendsSettings = S['DataQualityTrendsSettings'];
+export type DataQualityTrendSeries = S['DataQualityTrendSeries'];
+export type DataQualityAlerts = S['DataQualityAlerts'];
+export type DataQualityTrendsInput = Omit<S['DataQualityTrendsSettingsInput'], 'reason'> & { reason: string };
 export const DQ_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
 
 export const useDataQualitySettings = () => useQuery({ queryKey: ['dq-settings'], queryFn: () => api.get<DataQualitySettings>('/settings/data-quality') });
@@ -16,6 +22,33 @@ export const useSetDataQualitySettings = () => {
   return useMutation<DataQualitySettings, ApiError, { version: number } & DataQualityInput>({
     mutationFn: ({ version, ...body }) => api.put('/settings/data-quality', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['dq-settings'] }); void qc.invalidateQueries({ queryKey: ['dq-report'] }); },
+  });
+};
+/** C5-8: GET/PUT /settings/data-quality/trends (the freshness, threshold and snapshot settings). */
+export const useDataQualityTrendsSettings = () => useQuery({ queryKey: ['dq-trends-settings'], queryFn: () => api.get<DataQualityTrendsSettings>('/settings/data-quality/trends') });
+export const useSetDataQualityTrendsSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<DataQualityTrendsSettings, ApiError, { version: number } & DataQualityTrendsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/data-quality/trends', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['dq-trends-settings'] }); void qc.invalidateQueries({ queryKey: ['dq-report'] }); },
+  });
+};
+/** C5-8: GET /reports/data-quality/trend (the daily series of one check, with the day-over-day delta). */
+export const useDataQualityTrend = (check: string, scope: string, registerKey: string, enabled: boolean) => useQuery({
+  queryKey: ['dq-trend', check, scope, registerKey], enabled,
+  queryFn: () => api.get<DataQualityTrendSeries>('/reports/data-quality/trend', { query: { check, scope, ...(registerKey ? { register_key: registerKey } : {}) } }),
+});
+/** C5-8: GET /reports/data-quality/alerts (a settings viewer only). */
+export const useDataQualityAlerts = (check: string, enabled: boolean) => useQuery({
+  queryKey: ['dq-alerts', check], enabled,
+  queryFn: () => api.get<DataQualityAlerts>('/reports/data-quality/alerts', { query: { ...(check ? { check } : {}), limit: 10 } }),
+});
+/** C5-8: POST /reports/data-quality/snapshots/prune (weekly rollup after 90 days, retention delete). */
+export const usePruneDataQualitySnapshots = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: number; rolled_up: number }, ApiError, void>({
+    mutationFn: () => api.post('/reports/data-quality/snapshots/prune', {}),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['dq-trend'] }); },
   });
 };
 /** Read-only: GET /reports/data-quality (contract 0.15.538). `check` and `region` narrow it. */
