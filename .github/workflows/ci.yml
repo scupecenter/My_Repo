@@ -133,6 +133,9 @@ jobs:
       # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as sham_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
+      # settings-data-reset runs on its own after the suite too: its runs put the
+      # process into maintenance mode, and under the parallel load of the full run
+      # the tests that post after a run meet 503 instead of their expected status.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
       # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
       - name: Migrations apply on an empty database
@@ -144,12 +147,12 @@ jobs:
             f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
-      - name: Test (suite, dashboard-perf excluded)
+      - name: Test (suite, dashboard-perf and data-reset excluded)
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
-        run: npx vitest run --exclude test/dashboard-perf.test.ts
+        run: npx vitest run --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
       - name: Test (dashboard perf, serial)
         if: github.event_name == 'push'
         working-directory: pmis/apps/api
@@ -157,6 +160,13 @@ jobs:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
         run: npm run test:perf
+      - name: Test (data reset, serial)
+        if: github.event_name == 'push'
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+        run: npm run test:reset
 
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
