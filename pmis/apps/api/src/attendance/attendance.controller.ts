@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader, parseIfMatch } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { AttendanceService } from './attendance.service';
 
 type Json = Record<string, unknown>;
@@ -68,9 +69,13 @@ export class AttendanceController {
   @Get('admin/attendance/payroll.csv')
   async payrollCsv(@Query('month') month: string | undefined, @Res({ passthrough: true }) res: Response) {
     const csv = await this.svc.payrollCsv(month);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="attendance-${String(month)}.csv"`);
+    downloadHeaders(res, { name: `attendance-${String(month)}.csv`, contentType: 'text/csv; charset=utf-8' });
     return csv;
+  }
+
+  @Get('admin/attendance/approvals')
+  approvals() {
+    return this.svc.approvals();
   }
 
   @Post('admin/attendance/entries/:id/decide')

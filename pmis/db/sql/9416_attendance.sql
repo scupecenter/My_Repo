@@ -9,12 +9,18 @@
 -- NO EDITS. The raw punch columns can never change (trigger). Only an admin adjustment (reason, audited, kept in attendance_adjustments) moves the effective times.
 -- PERMISSION: one new key, attendance.read (module attendance, action view; approved by the owner 2026-12-02): reads the daily report and payroll figures of the regions of the grant.
 --   Settings, off-site decisions and adjustments stay admin.settings. No role, no table grant to pmis_app. Every door is a SECURITY DEFINER function.
--- SETTING `attendance.config` (guarded by the same door as every setting): enabled (default false), radius_m, site_radius {site_id: m}, beyond_radius refuse|mark_off_site,
---   off_site_approval, accuracy_floor_m, shifts [{code,start,end,grace_min}].
+-- SETTING `attendance.config` (guarded by the same door as every setting): enabled (default false), clock_in_enabled, clock_out_enabled, radius_m,
+--   site_radius {site_id: m}, beyond_radius refuse|mark_off_site, off_site_approval, off_site_reason_required, accuracy_floor_m,
+--   offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site,
+--   notify_employee_on_decision (central notifications unit: approval_due to approvers, system to the person), audit_enabled (always on; cannot be
+--   weakened), shifts [{code,start,end,grace_min}]. An admin activates and tunes everything from Settings; no coding is needed.
+-- PUNCH BODY: latitude, longitude, accuracy_m, optional reason (required off-site when off_site_reason_required), optional captured_at (the device
+--   time of the reading; the effective punch time for an offline-queued punch, bounded by the offline settings) and optional client_action_id
+--   (idempotency key: a replay by the same person returns the first punch, never a second one).
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('attendance.config',
-        '{"version": 0, "enabled": false, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_approval": false, "accuracy_floor_m": 100, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb,
+        '{"version": 0, "enabled": false, "clock_in_enabled": true, "clock_out_enabled": true, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_approval": false, "off_site_reason_required": true, "accuracy_floor_m": 100, "offline_queue_enabled": true, "offline_max_age_hours": 72, "captured_at_future_tolerance_min": 5, "notifications_enabled": true, "notify_approver_on_off_site": true, "notify_employee_on_decision": true, "audit_enabled": true, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb,
         'M4 Attendance: clock-in and clock-out with GPS. Off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -32,12 +38,18 @@ CREATE TABLE IF NOT EXISTS public.attendance_entries (
   in_distance_m   integer NOT NULL CHECK (in_distance_m >= 0),
   in_radius_m     integer NOT NULL CHECK (in_radius_m > 0),
   in_on_site      boolean NOT NULL,
+  in_reason       text CHECK (in_reason IS NULL OR char_length(btrim(in_reason)) BETWEEN 3 AND 500),
+  in_captured_at  timestamptz,
+  in_client_action_id text CHECK (in_client_action_id IS NULL OR in_client_action_id ~ '^[A-Za-z0-9._:-]{8,128}$'),
   out_at          timestamptz,
   out_lat         numeric(9, 6) CHECK (out_lat BETWEEN -90 AND 90),
   out_lon         numeric(9, 6) CHECK (out_lon BETWEEN -180 AND 180),
   out_accuracy_m  numeric(8, 1) CHECK (out_accuracy_m >= 0),
   out_distance_m  integer CHECK (out_distance_m >= 0),
   out_on_site     boolean,
+  out_reason      text CHECK (out_reason IS NULL OR char_length(btrim(out_reason)) BETWEEN 3 AND 500),
+  out_captured_at timestamptz,
+  out_client_action_id text CHECK (out_client_action_id IS NULL OR out_client_action_id ~ '^[A-Za-z0-9._:-]{8,128}$'),
   approval        text NOT NULL DEFAULT 'none' CHECK (approval IN ('none', 'pending', 'approved', 'rejected')),
   decided_by      uuid REFERENCES public.users (id),
   decided_at      timestamptz,
@@ -50,6 +62,8 @@ CREATE TABLE IF NOT EXISTS public.attendance_entries (
   CONSTRAINT attendance_out_all_or_none CHECK ((out_at IS NULL) = (out_lat IS NULL) AND (out_at IS NULL) = (out_lon IS NULL) AND (out_at IS NULL) = (out_distance_m IS NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS attendance_one_open_per_user ON public.attendance_entries (user_id) WHERE out_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS attendance_in_client_action ON public.attendance_entries (user_id, in_client_action_id) WHERE in_client_action_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS attendance_out_client_action ON public.attendance_entries (user_id, out_client_action_id) WHERE out_client_action_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS attendance_entries_day ON public.attendance_entries (local_date, site_id);
 CREATE INDEX IF NOT EXISTS attendance_entries_user_day ON public.attendance_entries (user_id, local_date);
 
@@ -75,12 +89,12 @@ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF TG_OP = 'DELETE' AND current_user = 'pmis_reset_owner' AND public.data_reset_deleting() THEN RETURN OLD; END IF;
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'attendance entries cannot be deleted' USING ERRCODE = 'check_violation'; END IF;
-  IF (NEW.user_id, NEW.site_id, NEW.task_id, NEW.shift_code, NEW.local_date, NEW.in_at, NEW.in_lat, NEW.in_lon, NEW.in_accuracy_m, NEW.in_distance_m, NEW.in_radius_m, NEW.in_on_site, NEW.created_at)
-     IS DISTINCT FROM (OLD.user_id, OLD.site_id, OLD.task_id, OLD.shift_code, OLD.local_date, OLD.in_at, OLD.in_lat, OLD.in_lon, OLD.in_accuracy_m, OLD.in_distance_m, OLD.in_radius_m, OLD.in_on_site, OLD.created_at) THEN
+  IF (NEW.user_id, NEW.site_id, NEW.task_id, NEW.shift_code, NEW.local_date, NEW.in_at, NEW.in_lat, NEW.in_lon, NEW.in_accuracy_m, NEW.in_distance_m, NEW.in_radius_m, NEW.in_on_site, NEW.in_reason, NEW.in_captured_at, NEW.in_client_action_id, NEW.created_at)
+     IS DISTINCT FROM (OLD.user_id, OLD.site_id, OLD.task_id, OLD.shift_code, OLD.local_date, OLD.in_at, OLD.in_lat, OLD.in_lon, OLD.in_accuracy_m, OLD.in_distance_m, OLD.in_radius_m, OLD.in_on_site, OLD.in_reason, OLD.in_captured_at, OLD.in_client_action_id, OLD.created_at) THEN
     RAISE EXCEPTION 'a clock-in cannot be edited' USING ERRCODE = 'check_violation';
   END IF;
-  IF OLD.out_at IS NOT NULL AND (NEW.out_at, NEW.out_lat, NEW.out_lon, NEW.out_accuracy_m, NEW.out_distance_m, NEW.out_on_site)
-     IS DISTINCT FROM (OLD.out_at, OLD.out_lat, OLD.out_lon, OLD.out_accuracy_m, OLD.out_distance_m, OLD.out_on_site) THEN
+  IF OLD.out_at IS NOT NULL AND (NEW.out_at, NEW.out_lat, NEW.out_lon, NEW.out_accuracy_m, NEW.out_distance_m, NEW.out_on_site, NEW.out_reason, NEW.out_captured_at, NEW.out_client_action_id)
+     IS DISTINCT FROM (OLD.out_at, OLD.out_lat, OLD.out_lon, OLD.out_accuracy_m, OLD.out_distance_m, OLD.out_on_site, OLD.out_reason, OLD.out_captured_at, OLD.out_client_action_id) THEN
     RAISE EXCEPTION 'a clock-out cannot be edited' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
@@ -103,8 +117,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
 -- The setting with its defaults filled in.
 CREATE OR REPLACE FUNCTION attendance_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT '{"version": 0, "enabled": false, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_approval": false, "accuracy_floor_m": 100,
-           "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb
+  SELECT '{"version": 0, "enabled": false, "clock_in_enabled": true, "clock_out_enabled": true, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_approval": false, "off_site_reason_required": true, "accuracy_floor_m": 100, "offline_queue_enabled": true, "offline_max_age_hours": 72, "captured_at_future_tolerance_min": 5, "notifications_enabled": true, "notify_approver_on_off_site": true, "notify_employee_on_decision": true, "audit_enabled": true, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb
          || coalesce((SELECT value FROM public.settings WHERE key = 'attendance.config'), '{}'::jsonb) $$;
 
 CREATE OR REPLACE FUNCTION attendance_site_radius(p_site uuid) RETURNS integer
@@ -139,6 +152,25 @@ BEGIN
   IF p_cfg ? 'off_site_approval' THEN
     IF jsonb_typeof(p_cfg -> 'off_site_approval') <> 'boolean' THEN RAISE EXCEPTION 'off_site_approval is true or false' USING ERRCODE = 'check_violation'; END IF;
     c := c || jsonb_build_object('off_site_approval', p_cfg -> 'off_site_approval');
+  END IF;
+  FOREACH k IN ARRAY ARRAY['clock_in_enabled', 'clock_out_enabled', 'off_site_reason_required', 'offline_queue_enabled', 'notifications_enabled', 'notify_approver_on_off_site', 'notify_employee_on_decision'] LOOP
+    IF p_cfg ? k THEN
+      IF jsonb_typeof(p_cfg -> k) <> 'boolean' THEN RAISE EXCEPTION '% is true or false', k USING ERRCODE = 'check_violation'; END IF;
+      c := c || jsonb_build_object(k, p_cfg -> k);
+    END IF;
+  END LOOP;
+  IF p_cfg ? 'audit_enabled' AND (p_cfg -> 'audit_enabled') IS DISTINCT FROM 'true'::jsonb THEN
+    RAISE EXCEPTION 'audit_enabled stays on' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_cfg ? 'offline_max_age_hours' THEN
+    n := CASE WHEN (p_cfg ->> 'offline_max_age_hours') ~ '^[0-9]{1,3}$' THEN (p_cfg ->> 'offline_max_age_hours')::integer END;
+    IF n IS NULL OR n NOT BETWEEN 1 AND 168 THEN RAISE EXCEPTION 'offline_max_age_hours is 1 to 168' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('offline_max_age_hours', n);
+  END IF;
+  IF p_cfg ? 'captured_at_future_tolerance_min' THEN
+    n := CASE WHEN (p_cfg ->> 'captured_at_future_tolerance_min') ~ '^[0-9]{1,2}$' THEN (p_cfg ->> 'captured_at_future_tolerance_min')::integer END;
+    IF n IS NULL OR n NOT BETWEEN 0 AND 60 THEN RAISE EXCEPTION 'captured_at_future_tolerance_min is 0 to 60' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('captured_at_future_tolerance_min', n);
   END IF;
   IF p_cfg ? 'radius_m' THEN
     n := CASE WHEN (p_cfg ->> 'radius_m') ~ '^[0-9]{1,4}$' THEN (p_cfg ->> 'radius_m')::integer END;
@@ -217,15 +249,65 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'in_at', coalesce(p.adj_in_at, p.in_at), 'out_at', coalesce(p.adj_out_at, p.out_at), 'raw_in_at', p.in_at, 'raw_out_at', p.out_at,
     'in_distance_m', p.in_distance_m, 'in_radius_m', p.in_radius_m, 'in_on_site', p.in_on_site, 'in_accuracy_m', p.in_accuracy_m,
     'out_distance_m', p.out_distance_m, 'out_on_site', p.out_on_site, 'out_accuracy_m', p.out_accuracy_m,
+    'in_reason', p.in_reason, 'in_captured_at', p.in_captured_at, 'in_client_action_id', p.in_client_action_id,
+    'out_reason', p.out_reason, 'out_captured_at', p.out_captured_at, 'out_client_action_id', p.out_client_action_id,
+    'decided_by', p.decided_by, 'decided_at', p.decided_at, 'decision_note', p.decision_note,
     'approval', p.approval, 'adjusted', p.adjusted, 'open', p.out_at IS NULL) $$;
 
-CREATE OR REPLACE FUNCTION attendance_clock_in(p_site uuid, p_lat numeric, p_lon numeric, p_accuracy_m numeric) RETURNS jsonb
+
+-- Validate the optional punch extras (reason / captured_at / client_action_id) and return the effective punch time.
+CREATE OR REPLACE FUNCTION attendance_punch_time(p_cfg jsonb, p_captured_at timestamptz, p_client_action_id text, p_reason text) RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE eff timestamptz := coalesce(p_captured_at, now()); max_age interval;
+BEGIN
+  IF p_client_action_id IS NOT NULL AND p_client_action_id !~ '^[A-Za-z0-9._:-]{8,128}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The client action id is not valid.', 'errors', jsonb_build_array(jsonb_build_object('path', '/client_action_id', 'code', 'invalid', 'message', 'Use 8 to 128 letters, digits, dot, underscore, colon or hyphen.'))));
+  END IF;
+  IF p_reason IS NOT NULL AND char_length(btrim(p_reason)) NOT BETWEEN 3 AND 500 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The reason is not valid.', 'errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'invalid', 'message', 'A reason is 3 to 500 characters.'))));
+  END IF;
+  IF p_captured_at IS NOT NULL THEN
+    IF p_captured_at > now() + make_interval(mins => coalesce((p_cfg ->> 'captured_at_future_tolerance_min')::integer, 5)) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The captured time is in the future.', 'errors', jsonb_build_array(jsonb_build_object('path', '/captured_at', 'code', 'captured_in_future', 'message', 'Check the device clock and try again.'))));
+    END IF;
+    max_age := CASE WHEN coalesce((p_cfg ->> 'offline_queue_enabled')::boolean, true)
+                    THEN make_interval(hours => coalesce((p_cfg ->> 'offline_max_age_hours')::integer, 72))
+                    ELSE interval '15 minutes' END;
+    IF p_captured_at < now() - max_age THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The captured time is too old.', 'errors', jsonb_build_array(jsonb_build_object('path', '/captured_at', 'code', 'captured_too_old', 'message', 'This punch waited too long to sync. Ask an admin to adjust it.'))));
+    END IF;
+  END IF;
+  RETURN eff;
+END $$;
+
+-- Central notifications unit only (approval_due to approvers, system to the person); a notification failure never blocks a punch or a decision.
+CREATE OR REPLACE FUNCTION attendance_notify(p_cfg jsonb, p_event text, p_entry uuid, p_recipients uuid[], p_title text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT coalesce((p_cfg ->> 'notifications_enabled')::boolean, true) OR p_recipients IS NULL OR cardinality(p_recipients) = 0 THEN RETURN; END IF;
+  BEGIN
+    PERFORM public.notify(p_event, 'attendance_entry', p_entry, p_recipients, p_title, NULL, '/attendance');
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+END $$;
+
+CREATE OR REPLACE FUNCTION attendance_clock_in(p_site uuid, p_lat numeric, p_lon numeric, p_accuracy_m numeric, p_reason text DEFAULT NULL, p_captured_at timestamptz DEFAULT NULL, p_client_action_id text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE me uuid := public.app_actor(); cfg jsonb := public.attendance_cfg(); st record; rad integer; dist integer; ons boolean; task uuid; sh jsonb; best text; bestd integer := 100000; d integer;
-        lt time; rec public.attendance_entries;
+        lt time; rec public.attendance_entries; eff timestamptz; eff_date date; rsn text := nullif(btrim(coalesce(p_reason, '')), '');
 BEGIN
   IF me IS NULL THEN PERFORM public.wf_err('action_forbidden', '{}'::jsonb); END IF;
-  IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Attendance is switched off.')); END IF;
+  -- Idempotent replay (offline queue retry after a lost answer): return the first punch, never create a second one.
+  IF p_client_action_id IS NOT NULL THEN
+    SELECT * INTO rec FROM public.attendance_entries e WHERE e.user_id = me AND e.in_client_action_id = p_client_action_id;
+    IF FOUND THEN
+      IF rec.site_id IS DISTINCT FROM p_site THEN PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'This client action id was already used for another site.')); END IF;
+      RETURN public.attendance_entry_json(rec);
+    END IF;
+  END IF;
+  IF NOT coalesce((cfg ->> 'enabled')::boolean, false) OR NOT coalesce((cfg ->> 'clock_in_enabled')::boolean, true) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Attendance is switched off.')); END IF;
+  eff := public.attendance_punch_time(cfg, p_captured_at, p_client_action_id, rsn);
+  eff_date := (eff AT TIME ZONE public.attendance_tz())::date;
   IF p_lat IS NULL OR p_lon IS NULL OR p_lat NOT BETWEEN -90 AND 90 OR p_lon NOT BETWEEN -180 AND 180 OR p_accuracy_m IS NULL OR p_accuracy_m < 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The position is not valid.', 'errors', jsonb_build_array(jsonb_build_object('path', '/latitude', 'code', 'invalid', 'message', 'A latitude, longitude and accuracy are needed.'))));
   END IF;
@@ -236,7 +318,7 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The site does not exist.')); END IF;
   SELECT t.id INTO task FROM public.task_instances t
    WHERE t.site_id = p_site AND t.state IN ('open', 'entry', 'in_review', 'in_approval')
-     AND t.planned_start <= public.cal_today() AND t.planned_date >= public.cal_today()
+     AND t.planned_start <= eff_date AND t.planned_date >= eff_date
      AND (t.ball_in_court_user_id = me
           OR EXISTS (SELECT 1 FROM public.task_level_voters v WHERE v.task_id = t.id AND v.level = t.current_level AND v.round = t.level_round AND v.user_id = me AND v.voted_at IS NULL))
    ORDER BY t.due_date NULLS LAST, t.id LIMIT 1;
@@ -253,26 +335,49 @@ BEGIN
   rad := public.attendance_site_radius(p_site);
   dist := public.attendance_distance_m(st.latitude, st.longitude, p_lat, p_lon);
   ons := dist <= rad;
+  IF NOT ons AND coalesce((cfg ->> 'off_site_reason_required')::boolean, true) AND rsn IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A reason is required to clock away from the site.', 'errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'reason_required', 'message', 'Say why you are clocking away from the site.'))));
+  END IF;
   IF NOT ons AND (cfg ->> 'beyond_radius') = 'refuse' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Out of range.', 'errors', jsonb_build_array(jsonb_build_object('path', '/latitude', 'code', 'outside_radius', 'message', 'Out of range: ' || dist || ' m from the site. Allowed: ' || rad || ' m.'))));
   END IF;
-  lt := (now() AT TIME ZONE public.attendance_tz())::time;
+  lt := (eff AT TIME ZONE public.attendance_tz())::time;
   FOR sh IN SELECT x FROM jsonb_array_elements(cfg -> 'shifts') x LOOP
     d := abs(extract(hour FROM (sh ->> 'start')::time)::integer * 60 + extract(minute FROM (sh ->> 'start')::time)::integer - (extract(hour FROM lt)::integer * 60 + extract(minute FROM lt)::integer));
     IF d < bestd THEN bestd := d; best := sh ->> 'code'; END IF;
   END LOOP;
-  INSERT INTO public.attendance_entries (user_id, site_id, task_id, shift_code, local_date, in_lat, in_lon, in_accuracy_m, in_distance_m, in_radius_m, in_on_site, approval)
-  VALUES (me, p_site, task, best, (now() AT TIME ZONE public.attendance_tz())::date, p_lat, p_lon, p_accuracy_m, dist, rad, ons,
-          CASE WHEN ons THEN 'none' WHEN coalesce((cfg ->> 'off_site_approval')::boolean, false) THEN 'pending' ELSE 'none' END)
-  RETURNING * INTO rec;
+  BEGIN
+    INSERT INTO public.attendance_entries (user_id, site_id, task_id, shift_code, local_date, in_at, in_lat, in_lon, in_accuracy_m, in_distance_m, in_radius_m, in_on_site, in_reason, in_captured_at, in_client_action_id, approval)
+    VALUES (me, p_site, task, best, eff_date, eff, p_lat, p_lon, p_accuracy_m, dist, rad, ons, rsn, p_captured_at, p_client_action_id,
+            CASE WHEN ons THEN 'none' WHEN coalesce((cfg ->> 'off_site_approval')::boolean, false) THEN 'pending' ELSE 'none' END)
+    RETURNING * INTO rec;
+  EXCEPTION WHEN unique_violation THEN
+    -- A concurrent replay of the same client action wins the race; return its punch.
+    IF p_client_action_id IS NOT NULL THEN
+      SELECT * INTO rec FROM public.attendance_entries e WHERE e.user_id = me AND e.in_client_action_id = p_client_action_id;
+      IF FOUND THEN RETURN public.attendance_entry_json(rec); END IF;
+    END IF;
+    PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'You are clocked in already. Clock out first.'));
+  END;
+  PERFORM public.log_audit_write('attendance_clock_in', 'attendance_entry', rec.id::text, '{}'::jsonb, public.attendance_entry_json(rec), coalesce(rsn, 'GPS clock-in'));
+  IF rec.approval = 'pending' AND coalesce((cfg ->> 'notify_approver_on_off_site')::boolean, true) THEN
+    PERFORM public.attendance_notify(cfg, 'approval_due', rec.id, ARRAY(SELECT public.notify_admin_ids()), 'Off-site attendance punch waiting for approval');
+  END IF;
   RETURN public.attendance_entry_json(rec);
 END $$;
 
-CREATE OR REPLACE FUNCTION attendance_clock_out(p_lat numeric, p_lon numeric, p_accuracy_m numeric) RETURNS jsonb
+CREATE OR REPLACE FUNCTION attendance_clock_out(p_lat numeric, p_lon numeric, p_accuracy_m numeric, p_reason text DEFAULT NULL, p_captured_at timestamptz DEFAULT NULL, p_client_action_id text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE me uuid := public.app_actor(); cfg jsonb := public.attendance_cfg(); e public.attendance_entries; st record; dist integer; ons boolean;
+        eff timestamptz; rsn text := nullif(btrim(coalesce(p_reason, '')), '');
 BEGIN
   IF me IS NULL THEN PERFORM public.wf_err('action_forbidden', '{}'::jsonb); END IF;
+  IF p_client_action_id IS NOT NULL THEN
+    SELECT * INTO e FROM public.attendance_entries x WHERE x.user_id = me AND x.out_client_action_id = p_client_action_id;
+    IF FOUND THEN RETURN public.attendance_entry_json(e); END IF;
+  END IF;
+  IF NOT coalesce((cfg ->> 'clock_out_enabled')::boolean, true) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Clock-out is switched off.')); END IF;
+  eff := public.attendance_punch_time(cfg, p_captured_at, p_client_action_id, rsn);
   IF p_lat IS NULL OR p_lon IS NULL OR p_lat NOT BETWEEN -90 AND 90 OR p_lon NOT BETWEEN -180 AND 180 OR p_accuracy_m IS NULL OR p_accuracy_m < 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The position is not valid.', 'errors', jsonb_build_array(jsonb_build_object('path', '/latitude', 'code', 'invalid', 'message', 'A latitude, longitude and accuracy are needed.'))));
   END IF;
@@ -282,7 +387,20 @@ BEGIN
   dist := public.attendance_distance_m(st.latitude, st.longitude, p_lat, p_lon);
   -- never trapped: a clock-out is always recorded. The flag is NULL when the reading is worse than the floor.
   ons := CASE WHEN p_accuracy_m > (cfg ->> 'accuracy_floor_m')::numeric THEN NULL ELSE dist <= e.in_radius_m END;
-  UPDATE public.attendance_entries SET out_at = now(), out_lat = p_lat, out_lon = p_lon, out_accuracy_m = p_accuracy_m, out_distance_m = dist, out_on_site = ons WHERE id = e.id RETURNING * INTO e;
+  IF eff < e.in_at THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The clock-out is before the clock-in.', 'errors', jsonb_build_array(jsonb_build_object('path', '/captured_at', 'code', 'out_before_in', 'message', 'Check the device clock and try again.'))));
+  END IF;
+  BEGIN
+    UPDATE public.attendance_entries SET out_at = eff, out_lat = p_lat, out_lon = p_lon, out_accuracy_m = p_accuracy_m, out_distance_m = dist, out_on_site = ons,
+      out_reason = rsn, out_captured_at = p_captured_at, out_client_action_id = p_client_action_id WHERE id = e.id RETURNING * INTO e;
+  EXCEPTION WHEN unique_violation THEN
+    IF p_client_action_id IS NOT NULL THEN
+      SELECT * INTO e FROM public.attendance_entries x WHERE x.user_id = me AND x.out_client_action_id = p_client_action_id;
+      IF FOUND THEN RETURN public.attendance_entry_json(e); END IF;
+    END IF;
+    RAISE;
+  END;
+  PERFORM public.log_audit_write('attendance_clock_out', 'attendance_entry', e.id::text, '{}'::jsonb, public.attendance_entry_json(e), coalesce(rsn, 'GPS clock-out'));
   RETURN public.attendance_entry_json(e);
 END $$;
 
@@ -310,6 +428,10 @@ BEGIN
   bef := public.attendance_entry_json(e);
   UPDATE public.attendance_entries SET approval = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END, decided_by = public.app_actor(), decided_at = now(), decision_note = p_note WHERE id = e.id RETURNING * INTO e;
   PERFORM public.log_audit_write('attendance_off_site_decided', 'attendance_entry', e.id::text, bef, public.attendance_entry_json(e), p_note);
+  IF coalesce((public.attendance_cfg() ->> 'notify_employee_on_decision')::boolean, true) THEN
+    PERFORM public.attendance_notify(public.attendance_cfg(), 'system', e.id, ARRAY[e.user_id],
+      CASE WHEN p_approve THEN 'Your off-site attendance punch was approved' ELSE 'Your off-site attendance punch was rejected' END);
+  END IF;
   RETURN public.attendance_entry_json(e);
 END $$;
 
@@ -349,6 +471,19 @@ BEGIN
   regs := public.wf_actor_regions('attendance', 'view');
   IF regs IS NOT NULL AND cardinality(regs) = 0 THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need attendance.read.')); END IF;
   RETURN regs;
+END $$;
+
+
+-- The off-site approval queue (admin.settings, or attendance.read for the regions of the grant): pending punches, oldest first, with the reason.
+CREATE OR REPLACE FUNCTION attendance_approvals() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE regs integer[];
+BEGIN
+  regs := public.attendance_read_scope();
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(public.attendance_entry_json(e) || jsonb_build_object('display_name', u.display_name) ORDER BY e.in_at)
+    FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+    WHERE e.approval = 'pending' AND (regs IS NULL OR st.region_id = ANY (regs))), '[]'::jsonb));
 END $$;
 
 -- The daily report (admin.settings or attendance.read). Late minutes = after the shift start plus its grace, in the business time zone. Holiday and workday from the default work calendar.
@@ -462,15 +597,16 @@ BEGIN
   GRANT SELECT ON settings, sites, users, task_instances, task_level_voters, holidays, absences TO pmis_definer;
   GRANT SELECT, DELETE ON public.attendance_entries, public.attendance_adjustments TO pmis_reset_owner;
   FOREACH f IN ARRAY ARRAY['attendance_cfg()', 'attendance_site_radius(uuid)', 'attendance_config_get()', 'attendance_config_set(jsonb,integer,text)', 'attendance_my_sites()',
-                           'attendance_entry_json(public.attendance_entries)', 'attendance_clock_in(uuid,numeric,numeric,numeric)', 'attendance_clock_out(numeric,numeric,numeric)',
+                           'attendance_entry_json(public.attendance_entries)', 'attendance_punch_time(jsonb,timestamptz,text,text)', 'attendance_notify(jsonb,text,uuid,uuid[],text)', 'attendance_clock_in(uuid,numeric,numeric,numeric,text,timestamptz,text)', 'attendance_clock_out(numeric,numeric,numeric,text,timestamptz,text)', 'attendance_approvals()',
                            'attendance_today()', 'attendance_read_scope()', 'attendance_decide(uuid,boolean,text)', 'attendance_adjust(uuid,timestamptz,timestamptz,text)', 'attendance_daily(date,uuid)', 'attendance_exceptions(date,date)', 'attendance_payroll(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION attendance_config_get(), attendance_config_set(jsonb, integer, text), attendance_my_sites(), attendance_clock_in(uuid, numeric, numeric, numeric),
-      attendance_clock_out(numeric, numeric, numeric), attendance_today(), attendance_decide(uuid, boolean, text), attendance_adjust(uuid, timestamptz, timestamptz, text),
+    GRANT EXECUTE ON FUNCTION attendance_config_get(), attendance_config_set(jsonb, integer, text), attendance_my_sites(),
+      attendance_clock_in(uuid, numeric, numeric, numeric, text, timestamptz, text),
+      attendance_clock_out(numeric, numeric, numeric, text, timestamptz, text), attendance_today(), attendance_approvals(), attendance_decide(uuid, boolean, text), attendance_adjust(uuid, timestamptz, timestamptz, text),
       attendance_daily(date, uuid), attendance_exceptions(date, date), attendance_payroll(text) TO pmis_app;
   END IF;
 END $$;

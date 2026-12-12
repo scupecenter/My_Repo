@@ -9,14 +9,21 @@ import { payrollCsv, type PayrollRow } from './attendance.csv';
 
 type Json = Record<string, unknown>;
 
-const position = z
+export const attendancePunchSchema = z
   .object({
     site_id: z.string().uuid().optional(),
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     accuracy_m: z.number().min(0).max(100000),
+    // Off-site reason (required by the database when the punch is beyond the radius and the setting says so).
+    reason: z.string().trim().min(3).max(500).optional(),
+    // Device time of the reading; the effective punch time for an offline-queued punch (bounded by the offline settings).
+    captured_at: z.string().datetime({ offset: true }).optional(),
+    // Idempotency key: a replay by the same person returns the first punch.
+    client_action_id: z.string().regex(/^[A-Za-z0-9._:-]{8,128}$/).optional(),
   })
   .strict();
+const position = attendancePunchSchema;
 const clockIn = position.extend({ site_id: z.string().uuid() }).strict();
 const shift = z
   .object({
@@ -26,14 +33,24 @@ const shift = z
     grace_min: z.number().int().min(0).max(120).optional(),
   })
   .strict();
-const configSchema = z
+export const attendanceConfigSchema = z
   .object({
     enabled: z.boolean().optional(),
     radius_m: z.number().int().min(5).max(5000).optional(),
     site_radius: z.record(z.string().uuid(), z.number().int().min(5).max(5000)).optional(),
     beyond_radius: z.enum(['refuse', 'mark_off_site']).optional(),
+    clock_in_enabled: z.boolean().optional(),
+    clock_out_enabled: z.boolean().optional(),
     off_site_approval: z.boolean().optional(),
+    off_site_reason_required: z.boolean().optional(),
     accuracy_floor_m: z.number().int().min(5).max(1000).optional(),
+    offline_queue_enabled: z.boolean().optional(),
+    offline_max_age_hours: z.number().int().min(1).max(168).optional(),
+    captured_at_future_tolerance_min: z.number().int().min(0).max(60).optional(),
+    notifications_enabled: z.boolean().optional(),
+    notify_approver_on_off_site: z.boolean().optional(),
+    notify_employee_on_decision: z.boolean().optional(),
+    audit_enabled: z.literal(true).optional(),
     shifts: z.array(shift).min(1).max(6).optional(),
     reason: z.string().min(3).max(500),
   })
@@ -74,12 +91,12 @@ export class AttendanceService {
 
   clockIn(raw: unknown): Promise<Json> {
     const b = parse(clockIn, raw);
-    return this.run<Json>(Prisma.sql`SELECT attendance_clock_in(${b.site_id}::uuid, ${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric) AS r`);
+    return this.run<Json>(Prisma.sql`SELECT attendance_clock_in(${b.site_id}::uuid, ${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric, ${b.reason ?? null}::text, ${b.captured_at ?? null}::timestamptz, ${b.client_action_id ?? null}::text) AS r`);
   }
 
   clockOut(raw: unknown): Promise<Json> {
     const b = parse(position, raw);
-    return this.run<Json>(Prisma.sql`SELECT attendance_clock_out(${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric) AS r`);
+    return this.run<Json>(Prisma.sql`SELECT attendance_clock_out(${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric, ${b.reason ?? null}::text, ${b.captured_at ?? null}::timestamptz, ${b.client_action_id ?? null}::text) AS r`);
   }
 
   config(): Promise<Json> {
@@ -87,8 +104,12 @@ export class AttendanceService {
   }
 
   saveConfig(version: number | null, raw: unknown): Promise<Json> {
-    const { reason, ...cfg } = parse(configSchema, raw);
+    const { reason, ...cfg } = parse(attendanceConfigSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT attendance_config_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
+  approvals(): Promise<Json> {
+    return this.run<Json>(Prisma.sql`SELECT attendance_approvals() AS r`);
   }
 
   decide(id: string, raw: unknown): Promise<Json> {

@@ -5,7 +5,10 @@ import type { AttendanceConfig, AttendanceEntry } from '@/api/attendance';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
-const DEFAULT: AttendanceConfig = { version: 0, enabled: false, radius_m: 50, site_radius: {}, beyond_radius: 'refuse', off_site_approval: false, accuracy_floor_m: 100, shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
+const DEFAULT: AttendanceConfig = { version: 0, enabled: false, clock_in_enabled: true, clock_out_enabled: true, radius_m: 50, site_radius: {}, beyond_radius: 'refuse',
+  off_site_approval: false, off_site_reason_required: true, accuracy_floor_m: 100, offline_queue_enabled: true, offline_max_age_hours: 72,
+  captured_at_future_tolerance_min: 5, notifications_enabled: true, notify_approver_on_off_site: true, notify_employee_on_decision: true,
+  audit_enabled: true, shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
 let cfg: AttendanceConfig = { ...DEFAULT };
 let entries: AttendanceEntry[] = [];
 let n = 0;
@@ -30,8 +33,10 @@ export const attendanceHandlers = [
   }),
   http.post(`${B}/me/attendance/clock-in`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { site_id: string; latitude: number; longitude: number; accuracy_m: number };
-    if (!cfg.enabled) return problem(403, 'action_forbidden', 'Attendance is switched off.');
+    const b = (await request.json()) as { site_id: string; latitude: number; longitude: number; accuracy_m: number; reason?: string; captured_at?: string; client_action_id?: string };
+    const replay = b.client_action_id ? entries.find((e) => e.in_client_action_id === b.client_action_id) : undefined;
+    if (replay) return HttpResponse.json(replay, { status: 201 });
+    if (!cfg.enabled || !cfg.clock_in_enabled) return problem(403, 'action_forbidden', 'Attendance is switched off.');
     if (entries.some((e) => e.open)) return problem(409, 'duplicate', 'You are clocked in already. Clock out first.');
     if (b.site_id !== MOCK_ATT_SITE.site_id) return problem(403, 'action_forbidden', 'You can clock in only at a site where you have an open task.');
     if (!plan.inside) return bad('outside_plan', 'No open task of yours at this site is planned for today.');
@@ -39,22 +44,29 @@ export const attendanceHandlers = [
     const radius = cfg.site_radius[b.site_id] ?? cfg.radius_m;
     const d = dist(MOCK_ATT_SITE.latitude, MOCK_ATT_SITE.longitude, b.latitude, b.longitude);
     const on = d <= radius;
+    if (!on && cfg.off_site_reason_required && (!b.reason || b.reason.trim().length < 3)) return bad('reason_required', 'A reason is required to clock away from the site.');
     if (!on && cfg.beyond_radius === 'refuse') return bad('outside_radius', `Out of range: ${d} m from the site. Allowed: ${radius} m.`);
-    const now = new Date().toISOString();
+    const now = b.captured_at ?? new Date().toISOString();
     const e: AttendanceEntry = { id: `00000000-0000-4000-8000-00000000b${String((n += 1)).padStart(3, '0')}`, user_id: 'u', display_name: 'Mock engineer', site_id: b.site_id, site_code: MOCK_ATT_SITE.site_code, task_id: null, shift_code: 'day',
       local_date: now.slice(0, 10), in_at: now, out_at: null, raw_in_at: now, raw_out_at: null, in_distance_m: d, in_radius_m: radius, in_on_site: on, in_accuracy_m: b.accuracy_m,
-      out_distance_m: null, out_on_site: null, out_accuracy_m: null, approval: !on && cfg.off_site_approval ? 'pending' : 'none', adjusted: false, open: true };
+      out_distance_m: null, out_on_site: null, out_accuracy_m: null, in_reason: b.reason?.trim() ?? null, in_captured_at: b.captured_at ?? null,
+      in_client_action_id: b.client_action_id ?? null, out_reason: null, out_captured_at: null, out_client_action_id: null,
+      approval: !on && cfg.off_site_approval ? 'pending' : 'none', adjusted: false, open: true };
     entries.push(e);
     return HttpResponse.json(e, { status: 201 });
   }),
   http.post(`${B}/me/attendance/clock-out`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { latitude: number; longitude: number; accuracy_m: number };
+    const b = (await request.json()) as { latitude: number; longitude: number; accuracy_m: number; reason?: string; captured_at?: string; client_action_id?: string };
+    const replay = b.client_action_id ? entries.find((x) => x.out_client_action_id === b.client_action_id) : undefined;
+    if (replay) return HttpResponse.json(replay);
     const e = entries.find((x) => x.open);
     if (!e) return problem(404, 'not_found', 'You are not clocked in.');
     const d = dist(MOCK_ATT_SITE.latitude, MOCK_ATT_SITE.longitude, b.latitude, b.longitude);
-    const now = new Date().toISOString();
-    Object.assign(e, { open: false, out_at: now, raw_out_at: now, out_distance_m: d, out_accuracy_m: b.accuracy_m, out_on_site: b.accuracy_m > cfg.accuracy_floor_m ? null : d <= e.in_radius_m });
+    const now = b.captured_at ?? new Date().toISOString();
+    Object.assign(e, { open: false, out_at: now, raw_out_at: now, out_distance_m: d, out_accuracy_m: b.accuracy_m,
+      out_reason: b.reason?.trim() ?? null, out_captured_at: b.captured_at ?? null, out_client_action_id: b.client_action_id ?? null,
+      out_on_site: b.accuracy_m > cfg.accuracy_floor_m ? null : d <= e.in_radius_m });
     return HttpResponse.json(e);
   }),
   http.get(`${B}/admin/attendance/config`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cfg, { headers: { ETag: `"${cfg.version}"` } }); }),
@@ -80,6 +92,7 @@ export const attendanceHandlers = [
   }),
   http.get(`${B}/admin/attendance/payroll`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ month: new URL(request.url).searchParams.get('month'), rows: [] }); }),
   http.get(`${B}/admin/attendance/payroll.csv`, () => { const g = guard(); if (g) return g; return new HttpResponse('\uFEFFuser_id\r\n', { headers: { 'Content-Type': 'text/csv' } }); }),
+  http.get(`${B}/admin/attendance/approvals`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entries.filter((e) => e.approval === 'pending') }); }),
   http.post(`${B}/admin/attendance/entries/:id/decide`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { approve: boolean };

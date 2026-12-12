@@ -7,18 +7,25 @@ export interface AttendanceEntry {
   in_at: string; out_at: string | null; raw_in_at: string; raw_out_at: string | null;
   in_distance_m: number; in_radius_m: number; in_on_site: boolean; in_accuracy_m: number;
   out_distance_m: number | null; out_on_site: boolean | null; out_accuracy_m: number | null;
+  in_reason?: string | null; in_captured_at?: string | null; in_client_action_id?: string | null;
+  out_reason?: string | null; out_captured_at?: string | null; out_client_action_id?: string | null;
+  decided_by?: string | null; decided_at?: string | null; decision_note?: string | null;
   approval: 'none' | 'pending' | 'approved' | 'rejected'; adjusted: boolean; open: boolean; minutes?: number | null; late_min?: number;
 }
 export interface AttendanceToday { enabled: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
 export interface AttendanceSite { site_id: string; site_code: string; latitude: number | null; longitude: number | null; has_coords: boolean; radius_m: number; open_tasks: number; can_clock: boolean; reason?: 'no_plan' | 'outside_dates' | null; plan_start?: string | null; plan_end?: string | null }
 export interface AttendanceShift { code: string; start: string; end: string; grace_min?: number }
 export interface AttendanceConfig {
-  version: number; enabled: boolean; radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site'; off_site_approval: boolean;
-  accuracy_floor_m: number; shifts: AttendanceShift[];
+  version: number; enabled: boolean; clock_in_enabled: boolean; clock_out_enabled: boolean;
+  radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site';
+  off_site_approval: boolean; off_site_reason_required: boolean; accuracy_floor_m: number;
+  offline_queue_enabled: boolean; offline_max_age_hours: number; captured_at_future_tolerance_min: number;
+  notifications_enabled: boolean; notify_approver_on_off_site: boolean; notify_employee_on_decision: boolean;
+  audit_enabled: true; shifts: AttendanceShift[];
 }
 export type AttendanceConfigInput = Partial<Omit<AttendanceConfig, 'version'>>;
 export interface AttendanceDaily { date: string; is_workday: boolean; holiday: string | null; rows: AttendanceEntry[] }
-export interface AttendancePosition { site_id?: string; latitude: number; longitude: number; accuracy_m: number }
+export interface AttendancePosition { site_id?: string; latitude: number; longitude: number; accuracy_m: number; reason?: string; captured_at?: string; client_action_id?: string }
 
 export const useAttendanceToday = () => useQuery({ queryKey: ['attendance', 'today'], queryFn: () => api.get<AttendanceToday>('/me/attendance') });
 export const useAttendanceSites = (enabled: boolean) => useQuery({ queryKey: ['attendance', 'sites'], enabled, queryFn: () => api.get<{ items: AttendanceSite[] }>('/me/attendance/sites') });
@@ -38,6 +45,7 @@ export const useSaveAttendanceConfig = () => {
     onSettled: inv,
   });
 };
+export const useAttendanceApprovals = () => useQuery({ queryKey: ['attendance', 'approvals'], queryFn: () => api.get<{ items: AttendanceEntry[] }>('/admin/attendance/approvals') });
 export const useDecideAttendance = () => {
   const inv = useInvalidate();
   return useMutation<AttendanceEntry, ApiError, { id: string; approve: boolean; note: string }>({

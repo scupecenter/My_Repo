@@ -903,7 +903,7 @@ paths:
       tags: [attendance]
       operationId: attendanceClockIn
       summary: Clock in at a site
-      description: 0.15.2150. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
+      description: 0.15.2150. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.
       requestBody:
         required: true
         content:
@@ -924,7 +924,7 @@ paths:
       tags: [attendance]
       operationId: attendanceClockOut
       summary: Clock out
-      description: 0.15.2150. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
+      description: 0.15.2150. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor. Accepts `reason`, `captured_at` and `client_action_id` like clock-in; a replay returns the closed punch.
       requestBody:
         required: true
         content:
@@ -1039,6 +1039,20 @@ paths:
           content:
             text/csv:
               schema: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/attendance/approvals:
+    get:
+      tags: [attendance]
+      operationId: listAttendanceApprovals
+      summary: Off-site punches waiting for a decision
+      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Oldest first, with the off-site reason.
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/AttendanceEntry'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /admin/attendance/entries/{id}/decide:
@@ -29480,6 +29494,9 @@ components:
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
         accuracy_m: { type: number, minimum: 0 }
+        reason: { type: string, minLength: 3, maxLength: 500, description: 'Required for an off-site punch when off_site_reason_required is on.' }
+        captured_at: { type: string, format: date-time, description: 'Device time of the reading; effective punch time for an offline-queued punch.' }
+        client_action_id: { type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$', description: 'Idempotency key; a replay returns the first punch.' }
     AttendanceSite:
       type: object
       required: [site_id, site_code, has_coords, radius_m, open_tasks, can_clock]
@@ -29518,6 +29535,15 @@ components:
         out_distance_m: { type: [integer, 'null'] }
         out_on_site: { type: [boolean, 'null'] }
         out_accuracy_m: { type: [number, 'null'] }
+        in_reason: { type: [string, 'null'] }
+        in_captured_at: { type: [string, 'null'], format: date-time }
+        in_client_action_id: { type: [string, 'null'] }
+        out_reason: { type: [string, 'null'] }
+        out_captured_at: { type: [string, 'null'], format: date-time }
+        out_client_action_id: { type: [string, 'null'] }
+        decided_by: { type: [string, 'null'], format: uuid }
+        decided_at: { type: [string, 'null'], format: date-time }
+        decision_note: { type: [string, 'null'] }
         approval: { type: string, enum: [none, pending, approved, rejected] }
         adjusted: { type: boolean }
         open: { type: boolean }
@@ -29541,7 +29567,7 @@ components:
         grace_min: { type: integer, minimum: 0, maximum: 120 }
     AttendanceConfig:
       type: object
-      required: [version, enabled, radius_m, site_radius, beyond_radius, off_site_approval, accuracy_floor_m, shifts]
+      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts]
       properties:
         version: { type: integer }
         enabled: { type: boolean, description: 'Default false.' }
@@ -29550,6 +29576,16 @@ components:
         beyond_radius: { type: string, enum: [refuse, mark_off_site] }
         off_site_approval: { type: boolean }
         accuracy_floor_m: { type: integer, minimum: 5, maximum: 1000 }
+        clock_in_enabled: { type: boolean }
+        clock_out_enabled: { type: boolean }
+        off_site_reason_required: { type: boolean, description: 'Default true.' }
+        offline_queue_enabled: { type: boolean, description: 'Default true.' }
+        offline_max_age_hours: { type: integer, minimum: 1, maximum: 168, description: 'Default 72.' }
+        captured_at_future_tolerance_min: { type: integer, minimum: 0, maximum: 60, description: 'Default 5.' }
+        notifications_enabled: { type: boolean, description: 'Central notifications unit.' }
+        notify_approver_on_off_site: { type: boolean }
+        notify_employee_on_decision: { type: boolean }
+        audit_enabled: { type: boolean, enum: [true], description: 'Always on; cannot be weakened.' }
         shifts: { type: array, items: {$ref: '#/components/schemas/AttendanceShift'} }
     AttendanceConfigInput:
       type: object
@@ -29562,6 +29598,16 @@ components:
         beyond_radius: { type: string, enum: [refuse, mark_off_site] }
         off_site_approval: { type: boolean }
         accuracy_floor_m: { type: integer, minimum: 5, maximum: 1000 }
+        clock_in_enabled: { type: boolean }
+        clock_out_enabled: { type: boolean }
+        off_site_reason_required: { type: boolean, description: 'Default true.' }
+        offline_queue_enabled: { type: boolean, description: 'Default true.' }
+        offline_max_age_hours: { type: integer, minimum: 1, maximum: 168, description: 'Default 72.' }
+        captured_at_future_tolerance_min: { type: integer, minimum: 0, maximum: 60, description: 'Default 5.' }
+        notifications_enabled: { type: boolean, description: 'Central notifications unit.' }
+        notify_approver_on_off_site: { type: boolean }
+        notify_employee_on_decision: { type: boolean }
+        audit_enabled: { type: boolean, enum: [true], description: 'Always on; cannot be weakened.' }
         shifts: { type: array, minItems: 1, maxItems: 6, items: {$ref: '#/components/schemas/AttendanceShift'} }
         reason: { type: string, minLength: 3, maxLength: 500 }
     AttendanceDaily:

@@ -9,7 +9,8 @@ export function readPosition(): Promise<Omit<AttendancePosition, 'site_id'>> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) { reject(new Error('unsupported')); return; }
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy_m: p.coords.accuracy }),
+      (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy_m: p.coords.accuracy,
+        captured_at: new Date(p.timestamp || Date.now()).toISOString(), client_action_id: crypto.randomUUID() }),
       (e) => reject(new Error(e.code === 1 ? 'denied' : 'failed')),
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
@@ -45,6 +46,7 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
   const [site, setSite] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
   if (!enabled) return null;
   const open = today.data?.open ?? null;
   const all = (sites.data?.items ?? []).filter((s) => !siteId || s.site_id === siteId);
@@ -59,8 +61,9 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
     setMsg(null); setBusy(true);
     try {
       const pos = await readPosition();
-      if (kind === 'in') await inM.mutateAsync({ ...pos, site_id: chosen });
-      else await outM.mutateAsync(pos);
+      const extra = reason.trim().length >= 3 ? { reason: reason.trim() } : {};
+      if (kind === 'in') await inM.mutateAsync({ ...pos, ...extra, site_id: chosen });
+      else await outM.mutateAsync({ ...pos, ...extra });
     } catch (e) {
       setMsg(e instanceof Error && ['unsupported', 'denied', 'failed'].includes(e.message) ? t(`att.geo_${e.message}`) : errText(e, t));
     } finally { setBusy(false); }
@@ -86,6 +89,9 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
             </label>
           )}
           {radius !== undefined && <p className="text-sm text-mute" data-testid="att-range">{t('att.range_note', { m: radius })}</p>}
+          <label className="block text-start text-sm">{t('att.off_site_reason')}
+            <input className="input mt-1 block w-full" data-testid="att-reason-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('att.off_site_reason_hint')} />
+          </label>
           <button type="button" className="btn btn-accent w-full py-5 text-xl" data-testid="att-in" disabled={busy || !chosen} onClick={() => void press('in')}>{busy ? t('att.locating') : t('att.clock_in')}</button>
         </>
       )}

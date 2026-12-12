@@ -203,7 +203,9 @@
     "approval_pending": "Waiting for approval",
     "approval_approved": "Approved",
     "approval_rejected": "Rejected",
-    "adjusted": "adjusted"
+    "adjusted": "adjusted",
+    "off_site_reason": "Reason (required when clocking away from the site)",
+    "off_site_reason_hint": "Why are you away from the site?"
   },
   "atts": {
     "title": "Attendance",
@@ -242,7 +244,18 @@
     "reject": "Reject",
     "payroll": "Monthly payroll file",
     "payroll_note": "Closed punches that are not waiting for or refused by an off-site decision, in hours per person.",
-    "download": "Download CSV"
+    "download": "Download CSV",
+    "clock_in_enabled": "Clock-in is on",
+    "clock_out_enabled": "Clock-out is on",
+    "reason_required": "An off-site punch needs a reason",
+    "offline_queue": "Offline queue (punches sync when the connection returns)",
+    "offline_age": "Offline queue: oldest punch accepted (hours)",
+    "future_tol": "Device clock tolerance (minutes)",
+    "notifications": "Notifications are on",
+    "notify_approver": "Notify approvers of an off-site punch waiting for a decision",
+    "notify_employee": "Notify the person of the decision",
+    "notifications_note": "Notifications go through the central notifications unit; topics and methods are set there.",
+    "audit": "Audit trail is always on"
   },
   "maps": {
     "title": "Map",

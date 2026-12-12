@@ -70,6 +70,7 @@ describe('M4 Attendance', () => {
     await enable({ beyond: 'mark_off_site' });
     third.unmount();
     renderApp(<App />, { route: '/attendance' });
+    await u.type(await screen.findByTestId('att-reason-input'), 'client site visit');
     await u.click(await screen.findByTestId('att-in'));
     expect(await screen.findByTestId('att-since')).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/Out of range, \d+ m/)).toBeTruthy());
