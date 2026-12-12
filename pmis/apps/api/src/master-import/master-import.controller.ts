@@ -131,6 +131,19 @@ export class TemplateMappingController {
     return this.mapping.intakeStage(auth, body);
   }
 
+  @Get('import-intake/inbox/log')
+  inboxLog(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.mapping.inboxLog(auth, q);
+  }
+
+  @ExportAction()
+  @Get('import-intake/inbox/log/export')
+  async inboxLogExport(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
+    const { filename, csv } = await this.mapping.inboxLogExport(auth, q);
+    downloadHeaders(res, { name: filename, contentType: 'text/csv' });
+    return new StreamableFile(Buffer.from(csv, 'utf-8'));
+  }
+
   @Post('import-intake/decide')
   @HttpCode(200)
   intakeDecide(@Auth() auth: AuthContext, @Body() body: unknown) {

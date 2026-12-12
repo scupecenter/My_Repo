@@ -49,6 +49,7 @@ const stageBody = z
     kind: z.enum(['site', 'contractor', 'user']),
     values: z.array(z.union([z.string().max(200), z.object({ value: z.string().max(200), source: z.string().max(200).optional() }).strict()])).min(1).max(500),
     batch: z.string().trim().max(80).optional(),
+    file_name: z.string().trim().min(1).max(200).optional(),
   })
   .strict();
 
@@ -205,7 +206,36 @@ export class MappingService {
     await this.access.requireModuleView(auth, 'templates');
     const b = parse(stageBody, raw);
     return this.call<Record<string, unknown>>(Prisma.sql`
-      SELECT intake_stage(${b.kind}::text, ${JSON.stringify(b.values)}::jsonb, ${b.batch ?? null}::text) AS r`);
+      SELECT intake_stage(${b.kind}::text, ${JSON.stringify(b.values)}::jsonb, ${b.batch ?? null}::text, ${b.file_name ?? null}::text) AS r`);
+  }
+
+  /** GET /import-intake/inbox/log : the inbox log (C5-6), with sender/date/kind/status filters. */
+  async inboxLog(auth: AuthContext, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    for (const k of ['from', 'to']) {
+      const v = oneParam(q, k);
+      if (v !== null && v !== undefined && Number.isNaN(Date.parse(v))) {
+        throw problems.validation([{ path: `/${k}`, code: 'invalid', message: `${k} is a date.` }]);
+      }
+    }
+    const limit = Number(oneParam(q, 'limit') ?? 100);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT inbox_log_list(${oneParam(q, 'sender') ?? null}::text, ${oneParam(q, 'from') ?? null}::timestamptz, ${oneParam(q, 'to') ?? null}::timestamptz,
+        ${oneParam(q, 'kind') ?? null}::text, ${oneParam(q, 'status') ?? null}::text, ${Number.isFinite(limit) ? Math.trunc(limit) : 100}::int) AS r`);
+  }
+
+  /** GET /import-intake/inbox/log/export : the same log as CSV (C5-6). */
+  async inboxLogExport(auth: AuthContext, q: Record<string, unknown>): Promise<{ filename: string; csv: string }> {
+    const log = await this.inboxLog(auth, { ...q, limit: 500 });
+    const items = ((log.items ?? []) as Record<string, unknown>[]);
+    const cols = ['batch', 'file_name', 'kind', 'sender_name', 'sender_email', 'staged', 'already_known', 'already_waiting', 'skipped', 'matched', 'status', 'created_at'];
+    const cell = (v: unknown): string => {
+      if (v === null || v === undefined) return '';
+      const s = String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [cols.join(','), ...items.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n') + '\n';
+    return { filename: `inbox-log-${new Date().toISOString().slice(0, 10)}.csv`, csv };
   }
 
   /** POST /import-intake/decide : accept (an entity alias and the decision, nothing else) or reject rows; no ids means every pre-selected row. */
