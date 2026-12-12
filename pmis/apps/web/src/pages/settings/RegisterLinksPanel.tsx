@@ -38,7 +38,7 @@ export function RegisterLinksPanel() {
     const res = await Promise.allSettled(links.map((l) => checkRegisterLink(l.from_register, l.field)));
     setChecks((c) => { const n = { ...c }; res.forEach((r, i) => { if (r.status === 'fulfilled') n[`${links[i]!.from_register}.${links[i]!.field}`] = r.value; }); return n; });
   };
-  if (q.isError) return null;
+  if (q.isError || !q.data) return <QueryFallback queries={[q]} testid="links-loading" />;
   return (
     <div className="card space-y-3 p-4" data-testid="register-links-panel">
       <div className="flex flex-wrap items-center gap-2">

@@ -142,7 +142,7 @@ describe('entry rights per scope (the database decides)', () => {
     const ok = await post(hlc.approve.api, 'procurement', rec.id, 'approve', sub.body.version);
     expect(ok.body.state).toBe('approved');
     const typed = await q<{ scope: string; pr_no: string; hlc_approval_date: string }>(db,
-      `SELECT scope, pr_no, hlc_approval_date::text AS hlc_approval_date FROM procurement_records WHERE id = $1`, [rec.entity_id]);
+      `SELECT data ->> 'scope' AS scope, data ->> 'pr_no' AS pr_no, data ->> 'hlc_approval_date' AS hlc_approval_date FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current`, [rec.entity_id]);
     expect(typed[0]).toEqual({ scope: 'HLC', pr_no: 'HPR-1', hlc_approval_date: '2026-01-12' });
 
     // a new version: only the HLC team
@@ -260,8 +260,8 @@ describe('the HLC register: execution only, linked to the HLC request; C4 on the
     expect(warnOf(fine.body)).toEqual([]);
     const done = await pass('hlc', fiber.entry, fiber.approve, rec.id, fine.body.version);
     expect(done.state).toBe('approved');
-    const typed = await q(db, `SELECT link_received_date::text AS l, installation_date::text AS i, tx_link_tested_date::text AS t, in_service_date::text AS s,
-      procurement_record_id::text AS p FROM hlc_records WHERE id = $1`, [rec.entity_id]);
+    const typed = await q(db, `SELECT data ->> 'link_received_date' AS l, data ->> 'installation_date' AS i, data ->> 'tx_link_tested_date' AS t, data ->> 'in_service_date' AS s,
+      data ->> 'procurement_record_id' AS p FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current`, [rec.entity_id]);
     expect(typed[0]).toEqual({ l: '2026-01-13', i: '2026-01-14', t: '2026-01-16', s: '2026-01-18', p: pr.id });
   });
 
@@ -303,7 +303,6 @@ describe('the HLC register: execution only, linked to the HLC request; C4 on the
     const rec = await pass('hlc', fiber.entry, fiber.approve, (await createRec(fiber, HLC)).id, 1);
     // what a record of before the migration holds (written as the migration role)
     await db.query(`UPDATE register_records SET data = data || '{"request_no": "HR-OLD", "request_date": "2025-12-20"}'::jsonb WHERE id = $1`, [rec.id]);
-    await db.query(`UPDATE hlc_records SET request_no = 'HR-OLD', request_date = DATE '2025-12-20' WHERE id = $1`, [rec.entity_id]);
     expect((await fiber.entry.api.call('get', recPath('hlc', rec.id))).body.data).toMatchObject({ request_no: 'HR-OLD', request_date: '2025-12-20' });
     const prs = async () => (await q<{ k: string; n: string }>(db, `SELECT register_key AS k, request_no AS n FROM v_purchase_requests WHERE site_id = $1 ORDER BY register_key`, [fiber.site.id]));
     expect(await prs()).toEqual([{ k: 'hlc', n: 'HR-OLD' }]);
@@ -314,7 +313,7 @@ describe('the HLC register: execution only, linked to the HLC request; C4 on the
     // (0063, Q148: an execution date would need the approved HLC request first, so the new version records the handover from HLC)
     const v2b = await patch(fiber.entry.api, 'hlc', v2.body.id, v2.body.version, { data: { link_received_date: '2026-01-20' } });
     await pass('hlc', fiber.entry, fiber.approve, v2.body.id, v2b.body.version);
-    expect((await q(db, `SELECT request_no, link_received_date::text AS l FROM hlc_records WHERE id = $1`, [rec.entity_id]))[0]).toEqual({ request_no: 'HR-OLD', l: '2026-01-20' });
+    expect((await q(db, `SELECT data ->> 'request_no' AS request_no, data ->> 'link_received_date' AS l FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current`, [rec.entity_id]))[0]).toEqual({ request_no: 'HR-OLD', l: '2026-01-20' });
     // once the HLC team has entered the request in Procurement, it is counted there only
     await pass('procurement', hlc.entry, hlc.approve, (await createRec(hlc, HLC_PR)).id, 1);
     expect(await prs()).toEqual([{ k: 'procurement', n: 'HPR-1' }]);
