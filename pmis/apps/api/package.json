@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Sham PMIS API (NestJS, Prisma, PostgreSQL 16): local sign-in and user/group admin",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "postinstall": "prisma generate",
@@ -21,9 +21,9 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1161.0",
-    "@nestjs/common": "^11.2.8",
-    "@nestjs/core": "^11.2.8",
-    "@nestjs/platform-express": "^11.2.8",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@simplewebauthn/server": "14.1.0",
