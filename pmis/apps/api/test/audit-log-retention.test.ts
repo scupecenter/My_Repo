@@ -63,6 +63,9 @@ describe('migration 1844: audit_log retention', () => {
     // already purged (as a log that has run past its retention would be) before the expired row is sealed.
     await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
     const oldId = await oldRow(400, 'retention_old');
+    // A young row sealed between the mark above and the expired row would sit ahead of it in the chain and block the prefix
+    // purge for good; anchor purged_through to just before the expired row so the prefix starts at it.
+    await db.query(`UPDATE log_chain_heads SET purged_through = (SELECT seq - 1 FROM audit_log_chain WHERE audit_id = $1) WHERE log = 'audit'`, [oldId]);
     const newId = await oldRow(10, 'retention_new');
 
     // The purge runs only as the signed log_purge job (migration 1844 door); the direct SQL call is refused.
@@ -96,7 +99,8 @@ describe('migration 1844: audit_log retention', () => {
 
   it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845)', async () => {
     await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
-    await oldRow(390, 'retention_export_old');
+    const exportOldId = await oldRow(390, 'retention_export_old');
+    await db.query(`UPDATE log_chain_heads SET purged_through = (SELECT seq - 1 FROM audit_log_chain WHERE audit_id = $1) WHERE log = 'audit'`, [exportOldId]);
     await app.get(JobRunsService).purge();
 
     const adm = await plainAdmin(app, db);
@@ -160,6 +164,7 @@ describe('migration 1844: audit_log retention', () => {
 
     await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
     const oldId = await oldRow(400, 'legal_hold_old');
+    await db.query(`UPDATE log_chain_heads SET purged_through = (SELECT seq - 1 FROM audit_log_chain WHERE audit_id = $1) WHERE log = 'audit'`, [oldId]);
     // expired rows behind the other two purge doors: system (365-day retention) and security
     // (730-day retention, chain prefix marked purged first, as in the audit case above)
     const sysId = Number((await db.query(
@@ -167,7 +172,8 @@ describe('migration 1844: audit_log retention', () => {
     await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'security'`);
     const secId = Number((await db.query(
       `INSERT INTO security_log (event, outcome, at, detail) VALUES ('sign_in_succeeded', 'success', now() - interval '800 days', '{"legal_hold_probe": true}'::jsonb) RETURNING id`)).rows[0].id);
-    await app.get(JobRunsService).purge();
+    await db.query(`UPDATE log_chain_heads SET purged_through = (SELECT seq - 1 FROM security_log_chain WHERE security_id = $1) WHERE log = 'security'`, [secId]);
+    expect(await app.get(JobRunsService).purge()).not.toBeNull();
     expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(1);
     expect((await db.query('SELECT 1 FROM system_log WHERE id = $1', [sysId])).rowCount).toBe(1);
     expect((await db.query('SELECT 1 FROM security_log WHERE id = $1', [secId])).rowCount).toBe(1);
@@ -175,7 +181,7 @@ describe('migration 1844: audit_log retention', () => {
 
     const released = await setHold({ enabled: false, scope: ['audit_log', 'security_log', 'system_log'], matter: 'Case 1844 hold', hold_until: null, notify_on_release: true }, 'case closed');
     expect(released).toMatchObject({ enabled: false, active: false });
-    await app.get(JobRunsService).purge();
+    expect(await app.get(JobRunsService).purge()).not.toBeNull();
     expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(0);
     expect((await db.query('SELECT 1 FROM audit_log_archive WHERE id = $1', [oldId])).rowCount).toBe(1);
     expect((await db.query('SELECT 1 FROM system_log WHERE id = $1', [sysId])).rowCount).toBe(0);
