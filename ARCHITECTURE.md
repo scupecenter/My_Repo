@@ -9,20 +9,19 @@ flowchart LR
   U[Browser<br/>staff of the company] -->|HTTPS, internal| P[proxy<br/>TLS]
   P --> W[web<br/>React static files]
   P --> A[api<br/>NestJS]
-  A --> DB[(PostgreSQL 16<br/>row-level security, audit)]
-  A --> R[(Redis 7<br/>sessions, queues)]
+  A --> DB[(PostgreSQL 16<br/>row-level security, audit, sessions)]
   A --> M[(MinIO or local disk<br/>documents and photos)]
-  WK[worker<br/>BullMQ jobs] --> DB
-  WK --> M
-  WK --> R
-  WK --> SMTP[mail relay<br/>SMTP]
+  A -->|timers inside the API process| J[jobs<br/>mail, push, webhooks, daily and hourly runs]
+  J --> DB
+  J --> M
+  J --> SMTP[mail relay<br/>SMTP]
   A -->|OIDC| E[Microsoft Entra ID<br/>sign-in]
-  DB -. WAL stream .-> SB[(standby server)]
-  M -. replication .-> SB
+  DB -. planned: WAL stream .-> SB[(standby server)]
+  M -. planned: replication .-> SB
   DB -. encrypted nightly copy .-> OB[(copy in another building)]
 ```
 
-Dotted lines are backup and replication. The deployment details are in [`pmis/docs/customer/03-architecture-and-data.md`](pmis/docs/customer/03-architecture-and-data.md) (Arabic and English) and the install and update steps in [`pmis/docs/ops/deploy-and-migrations.md`](pmis/docs/ops/deploy-and-migrations.md).
+Dotted lines are backup and replication. The standby server and the replication to it are planned: the installer and the runbook set up the nightly backup only. There is no Redis and no separate worker process yet: sessions are rows in PostgreSQL and the jobs are timers inside the API process (`pmis/apps/api/src/jobs/jobs.service.ts`). ADR [0001](pmis/docs/adr/0001-stack-and-monorepo.md) names Redis and BullMQ as the target. The deployment details are in [`pmis/docs/customer/03-architecture-and-data.md`](pmis/docs/customer/03-architecture-and-data.md) (Arabic and English) and the install and update steps in [`pmis/docs/ops/deploy-and-migrations.md`](pmis/docs/ops/deploy-and-migrations.md).
 
 ## 2. Layers and where each rule lives
 
@@ -32,7 +31,7 @@ Dotted lines are backup and replication. The deployment details are in [`pmis/do
 | Web | `pmis/apps/web` | React, TypeScript, Vite, Tailwind. Types are generated from the contract (`npm run gen:api`). English and Arabic with right-to-left layout. | It never decides who may do what; it shows what the API allows. |
 | API | `pmis/apps/api` | NestJS and Prisma. One module per area (section 4). Validation, orchestration, files, jobs, mail. | It does not hold permission rules; it asks the database. |
 | Database | `pmis/db/sql`, `pmis/apps/api/prisma` | PostgreSQL 16. Row-level security by region and role, definer functions for writes, audit rows, the workflow and date calculations. | Nothing is deleted. Records are withdrawn, deactivated or superseded. |
-| Jobs | `pmis/apps/api/src/jobs` and per-module processors | Queues on Redis: mail, exports, thumbnails, scans, schedules. | A job never runs with more rights than the user that caused it. |
+| Jobs | `pmis/apps/api/src/jobs` and per-module processors | Timers inside the API process (Redis and BullMQ are the target, not installed yet): mail, push, outbound webhooks, the daily job at 02:00 and the hourly policy tick. | A job never runs with more rights than the user that caused it. |
 | Operations | `pmis/infra`, `pmis/tools/install` | CI notes, backups, restore drills, installer and update scripts. | Nobody deploys without the owner's permission. |
 
 Design principles: contract first, authorization enforced in the database, immutable history, configuration over code, additive migrations only, nothing deleted. The binding rules are in [`pmis/docs/spec/owner-answers-2026-11-04.md`](pmis/docs/spec/owner-answers-2026-11-04.md); a decision there changes only through an ADR in [`pmis/docs/adr`](pmis/docs/adr).
