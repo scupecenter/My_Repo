@@ -7735,6 +7735,7 @@
     "event_approval_due": "Approval due",
     "event_record_rejected": "Record rejected",
     "event_gate_passed": "Gate passed",
+    "event_message_sent": "Message sent (ids only, off unless listed)",
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
