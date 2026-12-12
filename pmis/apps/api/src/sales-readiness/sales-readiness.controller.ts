@@ -138,4 +138,22 @@ export class SalesReadinessController {
   setCaseStatus(@Param("id") id: string, @Body() body: unknown) {
     return this.svc.setCaseStatus(id, body);
   }
+
+  // --- License entitlements, vendor support, offline packages (9927) ---
+  @Get("entitlements/settings")
+  entitlementsSettings() { return this.svc.entitlementsSettings(); }
+
+  @Put("entitlements/settings")
+  saveEntitlementsSettings(@Body() body: unknown) { return this.svc.saveEntitlementsSettings(body); }
+
+  @Get("entitlements")
+  entitlements() { return this.svc.entitlements(); }
+
+  @Post("entitlements/:kind")
+  @HttpCode(200)
+  saveEntitlements(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEntitlements(kind, body); }
+
+  @Get("entitlements/module/:module")
+  moduleAllowed(@Param("module") module: string) { return this.svc.moduleAllowed(module); }
+
 }

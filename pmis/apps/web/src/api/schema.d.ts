@@ -4,18 +4,33 @@
  */
 
 export interface paths {
-    "/sales-readiness/status": {
+    "/sales-readiness/entitlements/settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * The sales-readiness status of this installation
-         * @description 0.15.9661. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings.
-         */
-        get: operations["getSalesReadinessStatus"];
+        /** Entitlement settings */
+        get: operations["salesEntitlementsSettings"];
+        /** Save entitlement settings (audited) */
+        put: operations["salesEntitlementsSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seat/module/expiry entitlements, support contracts and offline packages */
+        get: operations["licenseEntitlements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24,392 +39,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sales-readiness/installation/runs": {
+    "/sales-readiness/entitlements/{kind}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * The recorded installer runs
-         * @description 0.15.9661. The journal of upgrades and rollbacks recorded for this installation, newest first.
-         */
-        get: operations["listInstallerRuns"];
+        get?: never;
         put?: never;
-        /**
-         * Record an installer run
-         * @description 0.15.9661. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`).
-         */
-        post: operations["recordInstallerRun"];
+        /** Save entitlements, a support contract, a diagnostics or offline package (audited) */
+        post: operations["salesEntitlementsSave"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/sales-readiness/license": {
+    "/sales-readiness/entitlements/module/{module}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * The license of this installation
-         * @description 0.15.9662. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller.
-         */
-        get: operations["getSalesLicense"];
+        /** Whether a module is licensed */
+        get: operations["licenseModuleAllowed"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/license/activate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Activate the license key
-         * @description 0.15.9662. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored.
-         */
-        post: operations["activateSalesLicense"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/license/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke the license
-         * @description 0.15.9662. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise).
-         */
-        post: operations["revokeSalesLicense"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The setup wizard state
-         * @description 0.15.9663. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit.
-         */
-        get: operations["getSalesSetup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/setup/step": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record one setup step
-         * @description 0.15.9663. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made; a detail; reason 3 to 500 characters, audited `setup_step_record`).
-         */
-        post: operations["recordSalesSetupStep"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/setup/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Complete the setup wizard
-         * @description 0.15.9663. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps.
-         */
-        post: operations["completeSalesSetup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The backup and restore journal
-         * @description 0.15.9664. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page).
-         */
-        get: operations["getSalesBackups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups/record": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record a backup run
-         * @description 0.15.9664. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`).
-         */
-        post: operations["recordSalesBackup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups/{id}/drill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record a restore drill
-         * @description 0.15.9664. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data.
-         */
-        post: operations["recordSalesBackupDrill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/backups/{id}/restore-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Request a restore
-         * @description 0.15.9664. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script.
-         */
-        post: operations["requestSalesBackupRestore"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/exports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The sealed audit exports and seals
-         * @description 0.15.9665. The journal of sealed audit exports and seals for this installation, newest first.
-         */
-        get: operations["listSalesAuditExports"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Export a sealed slice of the audit log
-         * @description 0.15.9665. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export.
-         */
-        post: operations["exportSalesAudit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/exports/{id}/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Verify a sealed audit export
-         * @description 0.15.9665. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated.
-         */
-        post: operations["verifySalesAuditExport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/audit/seal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Seal the audit log since the previous seal
-         * @description 0.15.9665. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page.
-         */
-        post: operations["sealSalesAudit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/sla": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The support SLA plans
-         * @description 0.15.9666. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases.
-         */
-        get: operations["getSalesSla"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/sla/{plan}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save one SLA plan
-         * @description 0.15.9666. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`).
-         */
-        put: operations["saveSalesSla"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/cases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The support cases
-         * @description 0.15.9666. The support cases of this installation, newest first.
-         */
-        get: operations["listSalesCases"];
-        put?: never;
-        /**
-         * Open a support case
-         * @description 0.15.9666. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan.
-         */
-        post: operations["openSalesCase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sales-readiness/support/cases/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Move a support case
-         * @description 0.15.9666. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`).
-         */
-        patch: operations["setSalesCaseStatus"];
         trace?: never;
     };
     "/settings/integrations/external": {
@@ -6781,7 +6442,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6866,6 +6527,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6876,8 +6577,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (creates an import batch)
-         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+         * Upload the TPL-STAFF template (preview, then apply)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -12344,6 +12045,424 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sales-readiness status of this installation (0.15.9661)
+         * @description 0.15.9661-0.15.9666. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings (license reminder days, show wizard, backup retention, require a fresh backup before restore, audit export retention, seal interval). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesReadinessStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/installation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recorded installer runs (0.15.9661)
+         * @description 0.15.9661. The journal of upgrades and rollbacks recorded for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listInstallerRuns"];
+        put?: never;
+        /**
+         * Record an installer run (0.15.9661)
+         * @description 0.15.9661. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`). A successful upgrade moves the installed version to the new version; a successful rollback moves it back; a failed run moves nothing. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordInstallerRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The license of this installation (0.15.9662)
+         * @description 0.15.9662. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesLicense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate the license key (0.15.9662)
+         * @description 0.15.9662. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["activateSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the license (0.15.9662)
+         * @description 0.15.9662. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["revokeSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The setup wizard state (0.15.9663)
+         * @description 0.15.9663. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record one setup step (0.15.9663)
+         * @description 0.15.9663. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made, for example the identity provider or the MFA mode; a detail; reason 3 to 500 characters, audited `setup_step_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesSetupStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete the setup wizard (0.15.9663)
+         * @description 0.15.9663. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps. Needs `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["completeSalesSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The backup and restore journal (0.15.9664)
+         * @description 0.15.9664. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a backup run (0.15.9664)
+         * @description 0.15.9664. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a restore drill (0.15.9664)
+         * @description 0.15.9664. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup; field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesBackupDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/restore-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a restore (0.15.9664)
+         * @description 0.15.9664. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup.
+         */
+        post: operations["requestSalesBackupRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sealed audit exports and seals (0.15.9665)
+         * @description 0.15.9665. The journal of sealed audit exports and seals for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listSalesAuditExports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a sealed slice of the audit log (0.15.9665)
+         * @description 0.15.9665. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export. Returns the rows with a SHA-256 checksum over the row range; the export's own audit row is written after the hash, so it is not part of the hashed range. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["exportSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a sealed audit export (0.15.9665)
+         * @description 0.15.9665. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown export.
+         */
+        post: operations["verifySalesAuditExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seal the audit log since the previous seal (0.15.9665)
+         * @description 0.15.9665. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page. Needs `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["sealSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support SLA plans (0.15.9666)
+         * @description 0.15.9666. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesSla"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: "standard" | "premium";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one SLA plan (0.15.9666)
+         * @description 0.15.9666. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        put: operations["saveSalesSla"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support cases (0.15.9666)
+         * @description 0.15.9666. The support cases of this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listSalesCases"];
+        put?: never;
+        /**
+         * Open a support case (0.15.9666)
+         * @description 0.15.9666. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["openSalesCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a support case (0.15.9666)
+         * @description 0.15.9666. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`). Resolving stamps the resolution time and whether the resolution breached its due time. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown case; field errors (422 `validation_failed`).
+         */
+        patch: operations["setSalesCaseStatus"];
         trace?: never;
     };
     "/settings/system-values/{group}": {
@@ -24728,6 +24847,53 @@ export interface components {
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
         };
+        StaffBulkResult: {
+            /** Format: uuid */
+            bulk_action_id?: string;
+            summary?: {
+                requested?: number;
+                done?: number;
+                skipped?: number;
+                failed?: number;
+            };
+            done?: {
+                employee_id?: string;
+                version?: number;
+                already_inactive?: boolean;
+                sessions_revoked?: number;
+            }[];
+            skipped?: components["schemas"]["StaffBulkIssues"];
+            failed?: components["schemas"]["StaffBulkIssues"];
+        };
+        StaffBulkIssues: {
+            employee_id?: string;
+            code?: string;
+            message?: string;
+        }[];
+        StaffImportResult: {
+            /** Format: uuid */
+            batch_id?: string | null;
+            applied?: boolean;
+            template_id?: string;
+            template_version?: number;
+            summary?: {
+                new?: number;
+                changed?: number;
+                unchanged?: number;
+                error?: number;
+            };
+            rows?: {
+                row_no?: number;
+                employee_id?: string;
+                /** @enum {string} */
+                action?: "new" | "changed" | "unchanged" | "error";
+                errors?: {
+                    field?: string;
+                    code?: string;
+                    message?: string;
+                }[];
+            }[];
+        };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
@@ -31203,7 +31369,7 @@ export interface components {
             license: components["schemas"]["SalesReadinessLicense"];
             setup: components["schemas"]["SalesReadinessSetup"];
             /** Format: date-time */
-            last_successful_backup?: string | null;
+            last_successful_backup: string | null;
             audit_exports: number;
             audit_seals: number;
             /** @enum {string} */
@@ -31276,7 +31442,7 @@ export interface components {
             choice?: string | null;
             detail?: string | null;
             /** Format: date-time */
-            updated_at: string;
+            updated_at?: string;
         };
         SalesReadinessSetupStepInput: {
             /** @enum {string} */
@@ -31289,7 +31455,7 @@ export interface components {
         /** @description 0.15.9664. The backup and restore journal of one installation. */
         SalesReadinessBackups: {
             /** Format: date-time */
-            last_successful_backup?: string | null;
+            last_successful_backup: string | null;
             runs: components["schemas"]["SalesReadinessBackup"][];
             drills: components["schemas"]["SalesReadinessRestore"][];
             restores: components["schemas"]["SalesReadinessRestore"][];
@@ -31367,9 +31533,7 @@ export interface components {
         };
         /** @description 0.15.9665. A sealed audit export with its rows. */
         SalesReadinessAuditExportResult: components["schemas"]["SalesReadinessAuditExport"] & {
-            rows: {
-                [key: string]: unknown;
-            }[];
+            rows: Record<string, never>[];
         };
         SalesReadinessAuditExportVerify: {
             /** Format: uuid */
@@ -32650,7 +32814,7 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
-            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp. */
             stamp?: {
                 [key: string]: unknown;
             } | null;
@@ -36141,6 +36305,152 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    salesEntitlementsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesEntitlementsSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    licenseEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesEntitlementsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "license_entitlements" | "support_contract" | "diagnostics_package" | "offline_package" | "support_case_vendor";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    licenseModuleAllowed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;
@@ -47343,12 +47653,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    bulkDeactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    employee_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, skipped and failed rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadStaffTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The TPL-STAFF workbook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -47357,22 +47718,23 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /**
+                     * @default preview
+                     * @enum {string}
+                     */
+                    mode?: "preview" | "apply";
+                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description Batch accepted; parsing runs as a job. */
-            202: {
+            /** @description The preview diff, or the applied batch with its counts. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"] & {
-                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
-                        parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
-                        warnings?: components["schemas"]["UploadWarning"][];
-                    };
+                    "application/json": components["schemas"]["StaffImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57201,68 +57563,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getSystemValues: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                group: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The group. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemValues"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    setSystemValues: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                group: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SystemValuesInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemValues"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getSalesReadinessStatus: {
         parameters: {
             query?: never;
@@ -57539,7 +57839,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -57567,7 +57869,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -57644,7 +57948,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -57721,7 +58027,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                plan: "standard" | "premium";
+            };
             cookie?: never;
         };
         requestBody: {
@@ -57797,7 +58105,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -57819,6 +58129,68 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSystemValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSystemValues: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SystemValuesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getWeatherConfig: {

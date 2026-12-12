@@ -1,0 +1,304 @@
+-- 9927_license_entitlements_support: seat/module/expiry/offline-activation licensing, vendor support
+-- contract and diagnostics, and signed offline install/upgrade packages with a compatibility matrix.
+-- Mirror: db/sql/9927_license_entitlements_support.sql (byte-identical). Additive only, stacked on 9661-9666.
+-- The 9662 license stays proof of purchase, not a kill-switch: entitlements are reported and, only when the
+-- admin switches enforcement on in the settings (default off), seat/module limits refuse new use. The key and
+-- any signing private key never reach the database: only SHA-256 fingerprints are stored.
+SELECT set_config('app.region_ids', '*', true);
+
+ALTER TABLE public.installation_licenses
+  ADD COLUMN IF NOT EXISTS seat_limit integer CHECK (seat_limit IS NULL OR seat_limit >= 0),
+  ADD COLUMN IF NOT EXISTS modules jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS edition text CHECK (edition IS NULL OR edition IN ('standard', 'professional', 'enterprise')),
+  ADD COLUMN IF NOT EXISTS activation_mode text NOT NULL DEFAULT 'online'
+    CHECK (activation_mode IN ('online', 'offline')),
+  ADD COLUMN IF NOT EXISTS offline_request_fingerprint char(64),
+  ADD COLUMN IF NOT EXISTS offline_response_fingerprint char(64),
+  ADD COLUMN IF NOT EXISTS grace_days integer NOT NULL DEFAULT 30 CHECK (grace_days BETWEEN 0 AND 365);
+
+ALTER TABLE public.support_cases
+  ADD COLUMN IF NOT EXISTS vendor_ticket_ref text,
+  ADD COLUMN IF NOT EXISTS escalated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS diagnostics_ref text;
+
+CREATE TABLE public.vendor_support_contracts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  contract_ref text NOT NULL CHECK (char_length(btrim(contract_ref)) BETWEEN 1 AND 80),
+  vendor_name text NOT NULL CHECK (char_length(btrim(vendor_name)) BETWEEN 1 AND 120),
+  plan text NOT NULL DEFAULT 'standard' CHECK (plan IN ('standard', 'premium')),
+  support_email text, support_phone text, support_hours text,
+  starts_at date, expires_at date,
+  included_modules jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired', 'terminated')),
+  version integer NOT NULL DEFAULT 1,
+  created_by uuid NOT NULL REFERENCES public.users(id), created_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid NOT NULL REFERENCES public.users(id), updated_at timestamptz NOT NULL DEFAULT now(),
+  removed_at timestamptz,
+  CHECK (expires_at IS NULL OR starts_at IS NULL OR expires_at >= starts_at)
+);
+CREATE UNIQUE INDEX vendor_support_contracts_ref_live_idx ON public.vendor_support_contracts (contract_ref) WHERE removed_at IS NULL;
+
+CREATE TABLE public.diagnostics_packages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  package_ref text NOT NULL CHECK (char_length(btrim(package_ref)) BETWEEN 1 AND 80),
+  manifest jsonb NOT NULL DEFAULT '{}'::jsonb,
+  manifest_fingerprint char(64) NOT NULL CHECK (manifest_fingerprint ~ '^[0-9a-f]{64}$'),
+  includes jsonb NOT NULL DEFAULT '[]'::jsonb,
+  support_case_id uuid REFERENCES public.support_cases(id),
+  created_by uuid NOT NULL REFERENCES public.users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX diagnostics_packages_ref_idx ON public.diagnostics_packages (package_ref);
+
+CREATE TABLE public.offline_packages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  package_ref text NOT NULL CHECK (char_length(btrim(package_ref)) BETWEEN 1 AND 80),
+  kind text NOT NULL CHECK (kind IN ('install', 'upgrade', 'patch')),
+  from_version text, to_version text NOT NULL,
+  manifest jsonb NOT NULL DEFAULT '{}'::jsonb,
+  manifest_fingerprint char(64) NOT NULL CHECK (manifest_fingerprint ~ '^[0-9a-f]{64}$'),
+  signature_fingerprint char(64) CHECK (signature_fingerprint IS NULL OR signature_fingerprint ~ '^[0-9a-f]{64}$'),
+  signing_key_fingerprint char(64) CHECK (signing_key_fingerprint IS NULL OR signing_key_fingerprint ~ '^[0-9a-f]{64}$'),
+  compatibility jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'recorded' CHECK (status IN ('recorded', 'verified', 'applied', 'rejected', 'rolled_back')),
+  verified_at timestamptz, applied_at timestamptz,
+  version integer NOT NULL DEFAULT 1,
+  created_by uuid NOT NULL REFERENCES public.users(id), created_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid NOT NULL REFERENCES public.users(id), updated_at timestamptz NOT NULL DEFAULT now(),
+  removed_at timestamptz
+);
+CREATE UNIQUE INDEX offline_packages_ref_live_idx ON public.offline_packages (package_ref) WHERE removed_at IS NULL;
+
+ALTER TABLE public.vendor_support_contracts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.vendor_support_contracts FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON public.vendor_support_contracts FOR SELECT USING (true);
+CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.vendor_support_contracts FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
+
+ALTER TABLE public.diagnostics_packages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.diagnostics_packages FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON public.diagnostics_packages FOR SELECT USING (true);
+CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.diagnostics_packages FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
+
+ALTER TABLE public.offline_packages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.offline_packages FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON public.offline_packages FOR SELECT USING (true);
+CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.offline_packages FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
+
+
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('sales.entitlements', '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb, 'License entitlements, vendor support and offline packages. Off by default; changed only through admin_set_sales_entitlements_settings.', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.sales_entitlements_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb; d jsonb := '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb;
+BEGIN
+  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'sales.entitlements';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
+  RETURN d || v;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.sales_entitlements_settings_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('settings', public.sales_entitlements_settings(),
+    'version', public.settings_etag('sales.entitlements'),
+    'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'sales.entitlements'));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_sales_entitlements_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; nxt jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys('{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb)))
+     OR jsonb_typeof(p_body -> 'enabled') <> 'boolean' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/settings', 'invalid', 'The settings object carries only the known keys and an enabled flag.')));
+  END IF;
+  nxt := ('{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb) || p_body;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('sales.entitlements', '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb, 'License entitlements, vendor support and offline packages. Off by default; changed only through admin_set_sales_entitlements_settings.', now()) ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'sales.entitlements' FOR UPDATE;
+  cur := public.sales_entitlements_settings();
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('sales.entitlements') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF cur = nxt THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.')); END IF;
+  UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'sales.entitlements';
+  PERFORM public.log_audit_write('sales_entitlements_settings_update', 'setting', 'sales.entitlements', cur, nxt, btrim(p_reason));
+  RETURN public.sales_entitlements_settings_state();
+END $$;
+
+
+CREATE OR REPLACE FUNCTION public.sales_entitlements_gate() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT coalesce((public.sales_entitlements_settings() ->> 'enabled')::boolean, false) THEN PERFORM public.wf_err('not_found'); END IF;
+END $$;
+
+-- The entitlement state: seats used against the seat limit, licensed modules, expiry and grace, and the
+-- offline activation state. Enforcement flags come from the settings and default off.
+CREATE OR REPLACE FUNCTION public.license_entitlements_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_entitlements_settings(); lic public.installation_licenses%ROWTYPE; seats int;
+BEGIN
+  PERFORM public.sales_entitlements_gate();
+  SELECT * INTO lic FROM public.installation_licenses ORDER BY activated_at DESC, id DESC LIMIT 1;
+  SELECT count(*) INTO seats FROM public.users WHERE deleted_at IS NULL AND status::text <> 'disabled';
+  RETURN jsonb_build_object(
+    'settings', st,
+    'license', public.license_status(),
+    'edition', lic.edition,
+    'seat_limit', lic.seat_limit, 'seats_used', seats,
+    'seats_remaining', CASE WHEN lic.seat_limit IS NULL THEN NULL ELSE greatest(lic.seat_limit - seats, 0) END,
+    'seat_limit_exceeded', lic.seat_limit IS NOT NULL AND seats > lic.seat_limit,
+    'enforce_seats', coalesce((st ->> 'enforce_seats')::boolean, false),
+    'modules', coalesce(lic.modules, '[]'::jsonb),
+    'enforce_modules', coalesce((st ->> 'enforce_modules')::boolean, false),
+    'activation_mode', coalesce(lic.activation_mode, 'online'),
+    'offline_activation_enabled', coalesce((st ->> 'offline_activation')::boolean, true),
+    'offline_request_fingerprint_prefix', left(lic.offline_request_fingerprint, 8),
+    'offline_response_fingerprint_prefix', left(lic.offline_response_fingerprint, 8),
+    'expires_at', lic.expires_at,
+    'grace_days', coalesce(lic.grace_days, (st ->> 'grace_days')::int, 30),
+    'in_grace', lic.expires_at IS NOT NULL AND lic.expires_at < now()
+                AND lic.expires_at + make_interval(days => coalesce(lic.grace_days, 30)) >= now(),
+    'support_contracts', coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.expires_at NULLS LAST) FROM (
+        SELECT id, contract_ref, vendor_name, plan, support_email, support_phone, support_hours,
+               starts_at, expires_at, included_modules, status, version
+          FROM public.vendor_support_contracts WHERE removed_at IS NULL) c), '[]'::jsonb),
+    'diagnostics_packages', coalesce((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.created_at DESC) FROM (
+        SELECT id, package_ref, manifest_fingerprint, includes, support_case_id, created_by, created_at
+          FROM public.diagnostics_packages ORDER BY created_at DESC LIMIT 50) d), '[]'::jsonb),
+    'offline_packages', coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC) FROM (
+        SELECT id, package_ref, kind, from_version, to_version, manifest_fingerprint, signature_fingerprint,
+               signing_key_fingerprint, compatibility, status, verified_at, applied_at, version
+          FROM public.offline_packages WHERE removed_at IS NULL) p), '[]'::jsonb));
+END $$;
+
+-- Is a module licensed? An empty module list licenses every module (the one-off on-prem sale); a named
+-- list licenses exactly those modules. Enforcement is the settings flag, off by default.
+CREATE OR REPLACE FUNCTION public.license_module_allowed(p_module text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_entitlements_settings(); lic public.installation_licenses%ROWTYPE; listed boolean;
+BEGIN
+  PERFORM public.sales_entitlements_gate();
+  SELECT * INTO lic FROM public.installation_licenses ORDER BY activated_at DESC, id DESC LIMIT 1;
+  listed := coalesce(jsonb_array_length(lic.modules), 0) = 0 OR lic.modules ? p_module;
+  RETURN jsonb_build_object('module', p_module, 'licensed', listed,
+    'enforce_modules', coalesce((st ->> 'enforce_modules')::boolean, false),
+    'allowed', listed OR NOT coalesce((st ->> 'enforce_modules')::boolean, false));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.sales_entitlements_save(p_kind text, p_body jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE actor uuid := public.app_actor(); nid uuid; ver int;
+BEGIN
+  PERFORM public.sales_entitlements_gate();
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_kind = 'license_entitlements' THEN
+    -- Seats, modules, edition, expiry and offline activation on the active license row. Only fingerprints
+    -- of the offline request/response arrive here; the key itself never reaches the database.
+    UPDATE public.installation_licenses SET
+        seat_limit = nullif(p_body ->> 'seat_limit', '')::int,
+        modules = coalesce(p_body -> 'modules', modules),
+        edition = nullif(p_body ->> 'edition', ''),
+        activation_mode = coalesce(p_body ->> 'activation_mode', activation_mode),
+        offline_request_fingerprint = nullif(p_body ->> 'offline_request_fingerprint', ''),
+        offline_response_fingerprint = nullif(p_body ->> 'offline_response_fingerprint', ''),
+        grace_days = coalesce(nullif(p_body ->> 'grace_days', '')::int, grace_days),
+        expires_at = CASE WHEN p_body ? 'expires_at' THEN nullif(p_body ->> 'expires_at', '')::timestamptz ELSE expires_at END
+     WHERE id = (SELECT id FROM public.installation_licenses WHERE status = 'active'
+                  ORDER BY activated_at DESC, id DESC LIMIT 1)
+     RETURNING id INTO nid;
+    IF nid IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+    ver := 1;
+  ELSIF p_kind = 'support_contract' THEN
+    INSERT INTO public.vendor_support_contracts (contract_ref, vendor_name, plan, support_email, support_phone,
+        support_hours, starts_at, expires_at, included_modules, status, created_by, updated_by)
+    VALUES (p_body ->> 'contract_ref', p_body ->> 'vendor_name', coalesce(p_body ->> 'plan', 'standard'),
+        nullif(p_body ->> 'support_email', ''), nullif(p_body ->> 'support_phone', ''),
+        nullif(p_body ->> 'support_hours', ''), nullif(p_body ->> 'starts_at', '')::date,
+        nullif(p_body ->> 'expires_at', '')::date, coalesce(p_body -> 'included_modules', '[]'::jsonb),
+        coalesce(p_body ->> 'status', 'active'), actor, actor)
+    ON CONFLICT (contract_ref) WHERE removed_at IS NULL DO UPDATE SET
+        vendor_name = EXCLUDED.vendor_name, plan = EXCLUDED.plan, support_email = EXCLUDED.support_email,
+        support_phone = EXCLUDED.support_phone, support_hours = EXCLUDED.support_hours,
+        starts_at = EXCLUDED.starts_at, expires_at = EXCLUDED.expires_at,
+        included_modules = EXCLUDED.included_modules, status = EXCLUDED.status,
+        version = public.vendor_support_contracts.version + 1, updated_by = actor, updated_at = now()
+    RETURNING id, version INTO nid, ver;
+  ELSIF p_kind = 'diagnostics_package' THEN
+    INSERT INTO public.diagnostics_packages (package_ref, manifest, manifest_fingerprint, includes,
+        support_case_id, created_by)
+    VALUES (p_body ->> 'package_ref', coalesce(p_body -> 'manifest', '{}'::jsonb),
+        p_body ->> 'manifest_fingerprint', coalesce(p_body -> 'includes', '[]'::jsonb),
+        nullif(p_body ->> 'support_case_id', '')::uuid, actor)
+    RETURNING id INTO nid;
+    ver := 1;
+    IF nullif(p_body ->> 'support_case_id', '') IS NOT NULL THEN
+      UPDATE public.support_cases SET diagnostics_ref = p_body ->> 'package_ref'
+       WHERE id = (p_body ->> 'support_case_id')::uuid;
+    END IF;
+  ELSIF p_kind = 'offline_package' THEN
+    INSERT INTO public.offline_packages (package_ref, kind, from_version, to_version, manifest,
+        manifest_fingerprint, signature_fingerprint, signing_key_fingerprint, compatibility, status,
+        created_by, updated_by)
+    VALUES (p_body ->> 'package_ref', p_body ->> 'kind', nullif(p_body ->> 'from_version', ''),
+        p_body ->> 'to_version', coalesce(p_body -> 'manifest', '{}'::jsonb),
+        p_body ->> 'manifest_fingerprint', nullif(p_body ->> 'signature_fingerprint', ''),
+        nullif(p_body ->> 'signing_key_fingerprint', ''), coalesce(p_body -> 'compatibility', '{}'::jsonb),
+        coalesce(p_body ->> 'status', 'recorded'), actor, actor)
+    ON CONFLICT (package_ref) WHERE removed_at IS NULL DO UPDATE SET
+        kind = EXCLUDED.kind, from_version = EXCLUDED.from_version, to_version = EXCLUDED.to_version,
+        manifest = EXCLUDED.manifest, manifest_fingerprint = EXCLUDED.manifest_fingerprint,
+        signature_fingerprint = EXCLUDED.signature_fingerprint,
+        signing_key_fingerprint = EXCLUDED.signing_key_fingerprint, compatibility = EXCLUDED.compatibility,
+        status = EXCLUDED.status,
+        verified_at = CASE WHEN EXCLUDED.status = 'verified' THEN now() ELSE public.offline_packages.verified_at END,
+        applied_at = CASE WHEN EXCLUDED.status = 'applied' THEN now() ELSE public.offline_packages.applied_at END,
+        version = public.offline_packages.version + 1, updated_by = actor, updated_at = now()
+    RETURNING id, version INTO nid, ver;
+  ELSIF p_kind = 'support_case_vendor' THEN
+    UPDATE public.support_cases SET
+        vendor_ticket_ref = nullif(p_body ->> 'vendor_ticket_ref', ''),
+        escalated_at = CASE WHEN coalesce((p_body ->> 'escalate')::boolean, false) THEN now() ELSE escalated_at END
+     WHERE id = (p_body ->> 'support_case_id')::uuid RETURNING id INTO nid;
+    IF nid IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+    ver := 1;
+  ELSE
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/kind', 'invalid',
+        'license_entitlements, support_contract, diagnostics_package, offline_package or support_case_vendor.')));
+  END IF;
+  PERFORM public.log_audit_write('sales_entitlements_' || p_kind || '_save', 'sales_entitlements', nid::text, NULL,
+    jsonb_build_object('kind', p_kind, 'version', ver), btrim(p_reason));
+  RETURN jsonb_build_object('id', nid, 'version', ver);
+END $$;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.vendor_support_contracts, public.diagnostics_packages, public.offline_packages TO pmis_definer;
+GRANT SELECT, DELETE ON public.vendor_support_contracts, public.diagnostics_packages, public.offline_packages TO pmis_reset_owner;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['sales_entitlements_settings()', 'sales_entitlements_settings_state()', 'admin_set_sales_entitlements_settings(jsonb,text,integer)', 'sales_entitlements_gate()', 'license_entitlements_json()', 'license_module_allowed(text)', 'sales_entitlements_save(text,jsonb,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.sales_entitlements_settings_state(), public.admin_set_sales_entitlements_settings(jsonb,text,integer), public.license_entitlements_json(), public.license_module_allowed(text), public.sales_entitlements_save(text,jsonb,text) TO pmis_app;
+    REVOKE ALL ON public.vendor_support_contracts, public.diagnostics_packages, public.offline_packages FROM pmis_app;
+  END IF;
+END $$;
+
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('license_entitlements_support_applied', 'workflow', NULL, jsonb_build_object('migration', 9927, 'note', 'Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.'),
+        'Global-comparison gaps (migration 9927): Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.');
+

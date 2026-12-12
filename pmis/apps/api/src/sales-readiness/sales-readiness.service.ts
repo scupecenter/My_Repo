@@ -313,4 +313,31 @@ export class SalesReadinessService {
     );
     return parse(supportCaseSchema, j);
   }
+
+  // --- License entitlements, vendor support, offline packages (9927) ---
+  async entitlementsSettings() {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.call(Prisma.sql`SELECT sales_entitlements_settings_state() AS j`);
+  }
+  async saveEntitlementsSettings(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(z.object({ settings: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000), version: z.number().int().optional() }).strict(), raw ?? {});
+    return this.call(Prisma.sql`SELECT admin_set_sales_entitlements_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+  }
+  async entitlements() {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.call(Prisma.sql`SELECT license_entitlements_json() AS j`);
+  }
+  async saveEntitlements(kind: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(z.object({ record: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw ?? {});
+    return this.call(Prisma.sql`SELECT sales_entitlements_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async moduleAllowed(module: string) {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.call(Prisma.sql`SELECT license_module_allowed(${module}::text) AS j`);
+  }
+
 }
