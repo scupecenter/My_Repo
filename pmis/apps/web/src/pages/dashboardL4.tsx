@@ -4,16 +4,12 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 
 function Loading({ id }: { id: string }) {
-  const { t } = useTranslation();
-  return (
-    <p className="text-mute" role="status" data-testid={id}>
-      {t("common.loading")}
-    </p>
-  );
+  return <LoadingSkeleton rows={3} testid={id} />;
 }
 
 /** L4 (contract 0.15.563): the open invoices, their ages, due dates and the overdue. Read only, counts and ages, no amounts. */

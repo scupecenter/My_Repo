@@ -5,6 +5,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Migration 0409 (D60, phase 1): the generic link declaration. register_links declares a link field; record_related() reads it, register_link_options() is
@@ -247,15 +248,13 @@ describe('save warnings (migration 1626, L7)', () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const site = await makeSite(db, REGION, { prefix: `${PREFIX}W`.toUpperCase() });
-    await db.query(
-      `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, $2, $3, 'Approved', '2020-01-01', '2020-12-31', true)`,
-      [site.id, REGION, `${PREFIX}-PT`]);
-    const before = (await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c;
+    await regRow(db, 'permits_hse', site.id, REGION, { permit_type: `${PREFIX}-PT`, status: 'Approved', valid_from: '2020-01-01', valid_to: '2020-12-31', has_expiry: true });
+    const before = (await db.query(`SELECT count(*)::int AS c FROM register_records WHERE register_key = 'permits_hse'`)).rows[0].c;
     const w = (await db.query(`SELECT register_save_warnings('procurement', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: { kind: string; permit_type?: string }[] };
     expect(w.warnings.some((x) => x.kind === 'permit_expired' && x.permit_type === `${PREFIX}-PT`)).toBe(true);
     const other = (await db.query(`SELECT register_save_warnings('invoices', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: unknown[] };
     expect(other.warnings).toEqual([]);
-    expect((await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c).toBe(before);
+    expect((await db.query(`SELECT count(*)::int AS c FROM register_records WHERE register_key = 'permits_hse'`)).rows[0].c).toBe(before);
     await db.query('ROLLBACK');
   });
 });
