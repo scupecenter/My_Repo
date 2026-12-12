@@ -10,7 +10,8 @@ import { pipeline } from 'node:stream/promises';
 import { APP_CONFIG, AppConfig, ScanConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
-import { DbService } from '../db/db.service';
+import { DbService, type Tx } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from './file-crypto';
 
@@ -168,6 +169,14 @@ export interface StorageEvents {
 export class DbMetaStore implements MetaStore {
   constructor(private readonly db: DbService) {}
 
+  /** The metadata doors (migration 9460) need a signed job context: each call runs in its own short transaction on the plain client that opens it. */
+  private door<T>(name: 'storage_object' | 'storage_maintenance', fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(name));
+      return fn(tx);
+    });
+  }
+
   private toEnvelope(r: Record<string, unknown>): Envelope {
     return {
       storage_key: String(r.storage_key), driver: r.driver as 'local' | 's3', key_id: String(r.key_id),
@@ -177,49 +186,49 @@ export class DbMetaStore implements MetaStore {
   }
 
   async put(row: Envelope, replace: boolean): Promise<void> {
-    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_meta_put(${row.storage_key}::text, ${row.driver}::text, ${row.key_id}::text,
+    await this.door('storage_object', (tx) => tx.$executeRaw(Prisma.sql`SELECT storage_meta_put(${row.storage_key}::text, ${row.driver}::text, ${row.key_id}::text,
       ${row.wrapped_key}::bytea, ${row.nonce}::bytea, ${row.tag}::bytea, ${row.plain_sha256}::text, ${row.size_bytes}::bigint,
-      ${row.scan_status}::text, ${replace}::boolean)`);
+      ${row.scan_status}::text, ${replace}::boolean)`));
   }
   async get(key: string): Promise<Envelope | null> {
-    const rows = await this.db.client.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM storage_meta_get(${key}::text)`);
+    const rows = await this.door('storage_object', (tx) => tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM storage_meta_get(${key}::text)`));
     return rows[0] ? this.toEnvelope(rows[0]) : null;
   }
   async setScan(key: string, status: 'clean' | 'infected' | 'pending_rescan'): Promise<void> {
-    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_meta_set_scan(${key}::text, ${status}::text)`);
+    await this.door('storage_object', (tx) => tx.$executeRaw(Prisma.sql`SELECT storage_meta_set_scan(${key}::text, ${status}::text)`));
   }
   async pending(limit: number): Promise<string[]> {
-    const rows = await this.db.client.$queryRaw<{ storage_meta_pending: string }[]>(Prisma.sql`SELECT storage_meta_pending(${limit}::int)`);
+    const rows = await this.door('storage_maintenance', (tx) => tx.$queryRaw<{ storage_meta_pending: string }[]>(Prisma.sql`SELECT storage_meta_pending(${limit}::int)`));
     return rows.map((r) => r.storage_meta_pending);
   }
   async delete(key: string): Promise<void> {
-    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_meta_delete(${key}::text)`);
+    await this.door('storage_object', (tx) => tx.$executeRaw(Prisma.sql`SELECT storage_meta_delete(${key}::text)`));
   }
   async list(after: string | null, limit: number): Promise<Envelope[]> {
-    const rows = await this.db.client.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM storage_meta_list(${after}::text, ${limit}::int)`);
+    const rows = await this.door('storage_maintenance', (tx) => tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM storage_meta_list(${after}::text, ${limit}::int)`));
     return rows.map((r) => this.toEnvelope(r));
   }
   async rotationBatch(activeKeyId: string, limit: number): Promise<Envelope[]> {
-    const rows = await this.db.client.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM storage_meta_rotation_batch(${activeKeyId}::text, ${limit}::int)`);
+    const rows = await this.door('storage_maintenance', (tx) => tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM storage_meta_rotation_batch(${activeKeyId}::text, ${limit}::int)`));
     return rows.map((r) => this.toEnvelope(r));
   }
   async rewrap(key: string, fromKeyId: string, keyId: string, wrapped: Buffer): Promise<boolean> {
-    const rows = await this.db.client.$queryRaw<{ storage_meta_rewrap: boolean }[]>(Prisma.sql`SELECT storage_meta_rewrap(${key}::text, ${fromKeyId}::text, ${keyId}::text, ${wrapped}::bytea)`);
+    const rows = await this.door('storage_maintenance', (tx) => tx.$queryRaw<{ storage_meta_rewrap: boolean }[]>(Prisma.sql`SELECT storage_meta_rewrap(${key}::text, ${fromKeyId}::text, ${keyId}::text, ${wrapped}::bytea)`));
     return rows[0]?.storage_meta_rewrap === true;
   }
   async legacyCandidates(limit: number): Promise<{ storage_key: string; expected_sha256: string | null; size_bytes: number; source: string }[]> {
-    const rows = await this.db.client.$queryRaw<{ storage_key: string; expected_sha256: string | null; size_bytes: bigint; source: string }[]>(
-      Prisma.sql`SELECT * FROM storage_legacy_candidates(${limit}::int)`);
+    const rows = await this.door('storage_maintenance', (tx) => tx.$queryRaw<{ storage_key: string; expected_sha256: string | null; size_bytes: bigint; source: string }[]>(
+      Prisma.sql`SELECT * FROM storage_legacy_candidates(${limit}::int)`));
     return rows.map((r) => ({ ...r, size_bytes: Number(r.size_bytes) }));
   }
   async expiredExports(limit: number): Promise<{ export_id: string; storage_key: string; expires_at: Date }[]> {
-    return this.db.client.$queryRaw(Prisma.sql`SELECT export_id::text, storage_key, expires_at FROM storage_expired_exports(${limit}::int)`);
+    return this.door('storage_maintenance', (tx) => tx.$queryRaw<{ export_id: string; storage_key: string; expires_at: Date }[]>(Prisma.sql`SELECT export_id::text, storage_key, expires_at FROM storage_expired_exports(${limit}::int)`));
   }
   async exportPurged(exportId: string): Promise<void> {
-    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_export_purged(${exportId}::uuid)`);
+    await this.door('storage_maintenance', (tx) => tx.$executeRaw(Prisma.sql`SELECT storage_export_purged(${exportId}::uuid)`));
   }
   async malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void> {
-    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`);
+    await this.door('storage_object', (tx) => tx.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`));
   }
   async scanStates(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>> {
     const out = new Map<string, Envelope['scan_status'] | 'legacy'>();
