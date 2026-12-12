@@ -30,8 +30,8 @@ describe('W8 three-level headers', () => {
     expect(screen.getByTestId('wide-col-num')).toHaveAttribute('aria-rowspan', '3');
     const groups = screen.getAllByTestId('wide-subgroup');
     const ident = groups.find((g) => g.textContent === 'Identification')!;
-    // Site Name and Region share Identification under RF & DESIGN: one merged cell (Site ID is frozen on its own)
-    expect(ident).toHaveAttribute('aria-colspan', '2');
+    // Site Name, Region and Coordinates share Identification under RF & DESIGN: one merged cell (Site ID is frozen on its own)
+    expect(ident).toHaveAttribute('aria-colspan', '3');
     expect(screen.getByTestId('wide-col-180')).toHaveAttribute('aria-rowspan', '2');
     expect(screen.getByTestId('wide-col-180')).toHaveTextContent('Current Milestone');
     expect(screen.getByTestId('wide-col-5')).toHaveTextContent(/^Region$/);

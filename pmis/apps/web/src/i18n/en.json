@@ -68,6 +68,13 @@
       "settlement": "Settlement"
     }
   },
+  "sitesWide": {
+    "coords_edit": "Edit the coordinates (a proposal for L2)",
+    "coords_invalid": "Enter both the latitude and the longitude as numbers.",
+    "coords_lat": "Latitude",
+    "coords_lon": "Longitude",
+    "coords_outside": "These coordinates fall outside the country bounds (the same rule as the site map)."
+  },
   "taskSrc": {
     "title": "Task source rules",
     "note": "Which register record gives a task its date. A rule says: a record of this register that matches the condition (for example Order Status is Delivered) is the source of this task and gives it the date of the chosen field. The workflow is unchanged: a record is linked to the task when it is submitted, only while the task is open, and its final approval gives the task the date and approves it. An approved task is never reopened or re-dated. A rule is hidden, never deleted. Nothing new happens until you add a rule here.",
