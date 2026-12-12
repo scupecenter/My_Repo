@@ -22,8 +22,14 @@ the Android TWA wrapper in `twa/` and the iOS shell in `ios/`) is prepared
 behind the `mobile.features` switch, off by default; publishing happens from
 the store accounts.
 
-Next slices, in dependency order: bearer scope (ADR 0002 item 8, separate
-scope, same MFA/step-up rules), native shell auth/device registration,
+The Capacitor native wrapper lives with the web app it packages
+(`apps/web/capacitor.config.ts`, `apps/web/android/`, `apps/web/ios/`,
+capability wrapper `apps/web/src/lib/mobile.ts`: camera, geolocation,
+preferences, push registration), under the same bundle id and marketplace
+cards. The shell, offline briefcase, push and bearer-token scope contracts
+are in `src/shell.ts`, `src/offline.ts`, `src/push.ts` and `src/bearer.ts`
+(bearer write scope off by default, ADR 0002 item 8).
+
+Next slices, in dependency order: native shell auth/device registration,
 offline briefcase on encrypted SQLite, Connect surfaces on the single chosen
-server carriers, push (APNs/FCM) and realtime transport, store/MDM
-distribution.
+server carriers, push (APNs/FCM) server transport, store/MDM distribution.

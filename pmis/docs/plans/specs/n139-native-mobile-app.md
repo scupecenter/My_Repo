@@ -1,6 +1,6 @@
 # N-139: native mobile app, spec and decision options
 
-Status: spec and plan only. Docs only; no code, no migration, no table, no permission or setting change. The build of the app itself stays held (HOLD-MOBILE-APP, end-deferred). Gap study feature 14 of 15, row N-139.
+Status: decisions 1 and 6 made (owner, 2026-12-11); the Capacitor setup is built (native Android + iOS projects, Marketplace listing). Decisions 2-5, 7, 8 remain open. Gap study feature 14 of 15, row N-139.
 
 ## Problem
 
@@ -22,6 +22,13 @@ The gap study asks for a mobile app. Today there is no recorded decision on what
 **B. A separate native app.** MSAL public client per ADR 0002 item 8, the `bearerAuth` scope enabled, native camera for the MB-04 signature, background upload of the outbox. Highest cost: a second codebase, a release channel, device management; hosting is on-premises, so store distribution needs its own answer.
 
 **C. Staged: PWA now, native later only if a recorded need forces it.** The MB-02/03/04 chain and the field PWA are already built for this path; `qc.require_in_app_camera` stays OFF (false) until the app is live. Risk: the flip to camera-only enforcement waits on the native app, so proof-photo strictness waits too.
+
+## Decisions made (owner, 2026-12-11)
+
+1. **Approach: Capacitor (a PWA grown into native).** The existing React web app / PWA code is reused as-is (no rewrite); one codebase produces two native apps: Android (APK/AAB) and iOS (IPA). This settles decision 1 as the Capacitor path (option A grown into native).
+6. **Distribution: public stores + direct APK + App Marketplace.** Android installs from the APK file directly; iOS installs from the App Store (an APK does not work on iPhone). Both app files are listed in the in-system App Marketplace (Marketplace release records, card keys `mobile:connect-mobile-android` and `mobile:connect-mobile-ios`).
+
+Decisions 2-5, 7, 8 remain open and are not changed by the Capacitor setup: no `bearerAuth` enablement, no `qc.require_in_app_camera` flip, no push-event changes, no HSE / clock-in scope change.
 
 ## Decisions needed (owner)
 

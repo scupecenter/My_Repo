@@ -122,6 +122,10 @@ export interface ConnectMobileSettings {
     forcedUpgrade: boolean;
     maintenanceMode: boolean;
   };
+  bearer: {
+    /** The bearer-token write scope (ADR 0002 item 8): briefcase and push endpoints only. OFF by default. */
+    writeScopeEnabled: boolean;
+  };
 }
 
 export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
@@ -225,6 +229,9 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     forcedUpgrade: false,
     maintenanceMode: false,
   },
+  bearer: {
+    writeScopeEnabled: false,
+  },
 };
 
 const clamp = (value: number, min: number, max: number, fallback: number): number =>
@@ -252,6 +259,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const location = section('location');
   const accessibility = section('accessibility');
   const lifecycle = section('lifecycle');
+  const bearer = section('bearer');
   const androidPackages = Array.isArray(distribution.androidPackageTypes)
     ? distribution.androidPackageTypes.filter((p): p is 'apk' | 'aab' => p === 'apk' || p === 'aab')
     : [];
@@ -372,6 +380,9 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       minAppVersion: text(lifecycle.minAppVersion, d.lifecycle.minAppVersion),
       forcedUpgrade: bool(lifecycle.forcedUpgrade, d.lifecycle.forcedUpgrade),
       maintenanceMode: bool(lifecycle.maintenanceMode, d.lifecycle.maintenanceMode),
+    },
+    bearer: {
+      writeScopeEnabled: bool(bearer.writeScopeEnabled, d.bearer.writeScopeEnabled),
     },
   };
 }

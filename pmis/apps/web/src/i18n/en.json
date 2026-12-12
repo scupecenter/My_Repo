@@ -1920,7 +1920,7 @@
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
     "section_registers_meeting-carry": "Carry open actions"
-  },
+  , "p_title": "Mobile app", "p_intro": "The Connect Mobile native apps (Android and iOS). The two app files are published as Marketplace releases; download them below once a release is recorded.", "p_note": "Android installs from the APK file directly; iOS installs from the App Store (an APK does not work on iPhone).", "p_android": "Android app (APK / AAB)", "p_ios": "iOS app (IPA)", "p_download": "Download", "p_appstore": "App Store", "p_not_published": "Not published yet — no Marketplace release recorded for this app.", "p_version": "Version", "p_status": "Status", "p_open_marketplace": "Open Marketplace approvals"},
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
     "note": "A Procurement order that names a team is accepted only when one of the team's specializations is ticked for the order scope, or belongs to a functional group (CW, TE) ticked for it, and the team's company holds an active contract for the scope. Exempt means the order needs no team; a named team is still checked. A scope that is not listed, and a team without a specialization, are refused.",

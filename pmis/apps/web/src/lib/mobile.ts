@@ -1,0 +1,121 @@
+import { Capacitor } from '@capacitor/core';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import { Geolocation } from '@capacitor/geolocation';
+import { Preferences } from '@capacitor/preferences';
+import { PushNotifications } from '@capacitor/push-notifications';
+
+/**
+ * Native-capability wrapper for the Connect Mobile mobile apps (Capacitor).
+ * Web fallback: every capability that needs the native shell reports
+ * `supported: false` on the web, so the existing web/PWA flow keeps
+ * working unchanged. Nothing in this module changes web behaviour.
+ *
+ * Built on the shell/offline/push contracts in
+ * `apps/connectmobile/src/shell.ts`, `offline.ts` and `push.ts` describe
+ * the same capabilities at the settings level; this module is the
+ * Capacitor implementation of them for the native apps.
+ */
+
+export type MobilePlatform = 'web' | 'ios' | 'android';
+
+export const isNative = (): boolean => Capacitor.isNativePlatform();
+
+export const getPlatform = (): MobilePlatform =>
+  Capacitor.getPlatform() as MobilePlatform;
+
+export type NotSupported = { supported: false; reason: string };
+const notSupported = (reason: string): NotSupported => ({ supported: false, reason });
+
+export type PhotoResult =
+  | { supported: true; dataUrl: string }
+  | NotSupported;
+
+/**
+ * Take a photo with the in-app camera (native only). This is the camera
+ * the `qc.require_in_app_camera` switch (MB-04) requires: a photo taken
+ * with the in-app camera, not picked from the gallery. On the web the
+ * existing file-upload flow handles photos instead.
+ */
+export async function takePhoto(): Promise<PhotoResult> {
+  if (!isNative()) return notSupported('web');
+  const photo = await Camera.getPhoto({
+    quality: 85,
+    allowEditing: false,
+    resultType: CameraResultType.DataUrl,
+    source: CameraSource.Camera,
+  });
+  if (!photo.dataUrl) return notSupported('no-data');
+  return { supported: true, dataUrl: photo.dataUrl };
+}
+
+export type LocationResult =
+  | { supported: true; latitude: number; longitude: number; accuracy: number }
+  | NotSupported;
+
+/**
+ * Current device location (native and web). Used for the photo geofence
+ * (MB-03). On the web it uses the browser geolocation when available;
+ * when the browser has no geolocation it reports not supported.
+ */
+export async function getLocation(): Promise<LocationResult> {
+  if (isNative()) {
+    const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
+    return {
+      supported: true,
+      latitude: pos.coords.latitude,
+      longitude: pos.coords.longitude,
+      accuracy: pos.coords.accuracy,
+    };
+  }
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return notSupported('no-geolocation');
+  }
+  return new Promise<LocationResult>((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({
+          supported: true,
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        }),
+      () => resolve(notSupported('denied')),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  });
+}
+
+/**
+ * Offline key/value storage. On native this is the Capacitor Preferences
+ * store; on the web it falls back to localStorage (the same store the
+ * Preferences web implementation uses), so values survive a reload.
+ */
+export async function storeValue(key: string, value: string): Promise<void> {
+  try {
+    await Preferences.set({ key, value });
+  } catch {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+  }
+}
+
+export async function readValue(key: string): Promise<string | null> {
+  try {
+    const { value } = await Preferences.get({ key });
+    if (value !== null) return value;
+  } catch {
+    // fall through to localStorage
+  }
+  if (typeof localStorage !== 'undefined') return localStorage.getItem(key);
+  return null;
+}
+
+/** Push-notification registration (native only). On the web the existing
+ *  Web Push flow (VAPID) is used instead; see `src/api/push.ts`. */
+export type PushResult = { supported: true } | NotSupported;
+export async function registerPush(): Promise<PushResult> {
+  if (!isNative()) return notSupported('web');
+  const perm = await PushNotifications.requestPermissions();
+  if (perm.receive !== 'granted') return notSupported('denied');
+  await PushNotifications.register();
+  return { supported: true };
+}
