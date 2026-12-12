@@ -134,7 +134,10 @@ export class AskService {
     this.checkQuestionCap(f, question);
     await this.checkDailyCap(f);
     // Anchored ("Ask about this record") and surface questions take the one answer path below.
-    if (records?.length) return this.answerQuestion(auth, { question, records }, f);
+    if (records?.length) {
+      const a = await this.answerQuestion(auth, { question, records }, f);
+      return { engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false, text: a.text, sources: a.sources, citations: a.citations, caps: a.caps, id: a.id };
+    }
     const intent = resolveAsk(question);
     // 3220: with the local-model tier on, an unrecognised question (and any `confirmed` echo) takes the model path.
     if (f.tier === 'local_model' && (confirmed !== undefined || intent.engine === 'none')) {
