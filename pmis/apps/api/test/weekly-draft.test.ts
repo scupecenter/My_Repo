@@ -19,7 +19,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   await db.query('SET session_replication_role = replica');
-  await db.query(`DELETE FROM issues WHERE site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
+  await db.query(`DELETE FROM register_records WHERE register_key = 'issues' AND site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
   await db.query(`DELETE FROM task_instances WHERE site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
   await db.query(`DELETE FROM sites WHERE site_code = 'WD-1'`);
   const wf = (await db.query(`SELECT id::text AS id FROM workflow_definitions WHERE version = 1`)).rows[0]!.id as string;
@@ -37,15 +37,15 @@ beforeAll(async () => {
     [siteId, A, wf],
   );
   await db.query(
-    `INSERT INTO issues (site_id, region_id, title, owner_text, raised_date, status, closed_date)
-     VALUES ($1, $2, 'Access blocked', 'Landlord', cal_today() - 5, 'open', NULL),
-            ($1, $2, 'Old fixed issue', NULL, cal_today() - 40, 'closed', cal_today() - 30)`,
+    `INSERT INTO register_records (entity_id, version_no, is_current, register_key, site_id, region_id, state, data)
+     VALUES (gen_random_uuid(), 1, true, 'issues', $1, $2, 'approved', jsonb_build_object('pending_issue', 'Access blocked', 'owner_text', 'Landlord', 'raised_date', to_char(cal_today() - 5, 'YYYY-MM-DD'), 'issue_status', 'Open')),
+            (gen_random_uuid(), 1, true, 'issues', $1, $2, 'approved', jsonb_build_object('pending_issue', 'Old fixed issue', 'raised_date', to_char(cal_today() - 40, 'YYYY-MM-DD'), 'issue_status', 'Closed', 'resolution_date', to_char(cal_today() - 30, 'YYYY-MM-DD')))`,
     [siteId, A],
   );
 });
 
 afterAll(async () => {
-  await db.query(`DELETE FROM issues WHERE site_id = $1`, [siteId]);
+  await db.query(`DELETE FROM register_records WHERE register_key = 'issues' AND site_id = $1`, [siteId]);
   await db.query(`DELETE FROM task_instances WHERE site_id = $1`, [siteId]);
   await db.query(`DELETE FROM sites WHERE id = $1`, [siteId]);
   await db.end();
