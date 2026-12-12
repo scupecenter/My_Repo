@@ -23,7 +23,7 @@ The system models the standard telecom site-delivery pipeline:
 
 ## Key Features
 
-- **Workflow engine** with a three-level approval chain on every task, SLA calendars, deadline gates, and escalation.
+- **Workflow engine** with a two-level approval chain (L1 Data Entry, L2 Reviewer and Approver) on every task, SLA calendars, deadline gates, and escalation.
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
