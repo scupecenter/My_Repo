@@ -32,7 +32,10 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
-import { useSelectAllMax } from "@/api/display";
+import { usePasteSettings, useSelectAllMax } from "@/api/display";
+import { useHeaderAliases } from "@/api/headerAliases";
+import { usePasteMapping, useRecordBulkOperation, useSavePasteMapping } from "@/api/pasteMappings";
+import type { PastePlanCell } from "@/lib/pasteHeaders";
 import {
   downloadTemplate,
   useColumnLock,
@@ -294,6 +297,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
+  // C3-3: paste settings, the saved column mapping and the organisation synonyms for header matching
+  const pasteSettings = usePasteSettings();
+  const pasteMapping = usePasteMapping(key);
+  const savePasteMapping = useSavePasteMapping(key);
+  const recordBulkOperation = useRecordBulkOperation(key);
+  const headerAliases = useHeaderAliases();
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
@@ -589,6 +598,54 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulkSet(false);
     setBulkLink(false);
+  };
+  // C3-3: a confirmed paste, fill down or cut writes its planned cells record by record through the normal
+  // edit path (If-Match, locks, field rules — the server is the final judge), then records the whole operation
+  // under one bulk_action_id. One undo restores every before value; it never deletes a record.
+  const writeRangeCells = async (cells: PastePlanCell[], kind: "paste_headers" | "fill_down" | "cut", plannedSkipped: number) => {
+    const byRecord = new Map<string, PastePlanCell[]>();
+    for (const c of cells) byRecord.set(c.recordId, [...(byRecord.get(c.recordId) ?? []), c]);
+    let done = 0;
+    let skipped = plannedSkipped;
+    const before: { record: RegisterRecord; data: Record<string, unknown> }[] = [];
+    for (const [recordId, recordCells] of byRecord) {
+      const record = real.find((x) => x.id === recordId);
+      if (!record) { skipped += recordCells.length; continue; }
+      const data = Object.fromEntries(recordCells.map((c) => [c.code, c.value]));
+      try {
+        const saved = await save.mutateAsync({ record, patch: { data } });
+        before.push({ record: saved, data: Object.fromEntries(recordCells.map((c) => [c.code, record.data[c.code] ?? null])) });
+        done += recordCells.length;
+      } catch {
+        skipped += recordCells.length;
+      }
+    }
+    try {
+      await recordBulkOperation.mutateAsync({
+        bulk_action_id: crypto.randomUUID(), kind,
+        rows_created: done, rows_rejected: skipped,
+        status: done === 0 ? "failed" : skipped > 0 ? "partial" : "done",
+      });
+    } catch { /* the cell writes and their audit rows stand; the operation row is retried by the next paste */ }
+    if (done > 0 && before.length) {
+      const now = undoDeadline(0);
+      const entry: UndoEntry = { id: now, text: t("paste.done", { done, skipped }), at: now, used: false, until: undoDeadline(), run: () => undefined };
+      entry.run = () => {
+        if (entry.used) return;
+        entry.used = true;
+        setHistory((h) => h.map((x) => (x.id === entry.id ? { ...x, used: true } : x)));
+        void (async () => {
+          for (const b of before) {
+            try { await save.mutateAsync({ record: b.record, patch: { data: b.data } }); } catch { /* a refused restore is named by the record history */ }
+          }
+          toast(t("registers.inline_undone"));
+        })();
+      };
+      lastUndo.current = entry;
+      setHistory((h) => [entry, ...h].slice(0, 10));
+      toast(t("paste.done", { done, skipped }), "ok", { ms: 8000, action: { label: t("common.undo"), onClick: entry.run } });
+    }
+    return { done, skipped };
   };
   // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
   const exportPicked = () => {
@@ -1235,6 +1292,25 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               />
             );
           }}
+          rangeTools={tbl.display.rangeedit ? {
+            fields: fieldCols,
+            fieldLabel: (code) => { const f = def.fields.find((x) => x.code === code); return f ? fieldLabel(f, i18n.language) : code; },
+            cellText: (cid, r) => {
+              const fc = inlineField(cid);
+              if (!fc) return cid === "site" ? (r.site_code ?? "") : cid === "state" ? t(`regState.${r.state}`) : "";
+              const v = r.data[fc.code];
+              if (v === null || v === undefined) return "";
+              if (fc.type === "number" || fc.type === "percentage" || fc.type === "date") return String(v);
+              const shown = showValue(fc, v, i18n.language, t);
+              return shown === "-" ? "" : shown;
+            },
+            canEditRecord: (r) => !!r.allowed_actions?.includes("edit"),
+            onWriteCells: writeRangeCells,
+            savedMapping: pasteMapping.data,
+            aliases: (headerAliases.data?.items ?? []).filter((a) => a.register === key).map((a) => ({ alias: a.label, template_header: a.template_header, is_active: a.is_active })),
+            settings: pasteSettings,
+            onSaveMapping: (mapping) => { savePasteMapping.mutate({ source: "", mapping }); },
+          } : undefined}
         />
       )}
       {view === "vertical" && (
