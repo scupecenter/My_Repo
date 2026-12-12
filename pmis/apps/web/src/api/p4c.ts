@@ -172,7 +172,7 @@ export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
 /** D60 phase 3: GET /registers/site-linked/{site_id}: the records of a site per register with the records they point to. */
-export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
+export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register?: string; entity_id?: string; label?: string; state?: string; merged_from_entity_id?: string }[] };
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });

@@ -1107,6 +1107,8 @@
     "linked_denied": "You do not have access to the registers of this site.",
     "linked_failed": "The linked records could not be loaded.",
     "linked_no_links": "No link declared",
+    "linked_no_access": "Linked record not available to you",
+    "linked_merged": "Merged duplicate, showing the surviving record",
     "relations_title": "Relations map",
     "relations_hint": "The declared links between the registers of this site, with how many records hold a link and how many of those are broken. Read only.",
     "relations_none": "No declared link has records at this site.",

@@ -37,12 +37,16 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
               <li key={i.entity_id} data-testid={`site-linked-row-${r.register_key}`}>
                 <Link className="font-semibold text-accentText underline" to={`/registers/${r.register_key}?record=${i.record_id ?? i.entity_id}`}>{i.title ?? i.entity_id.slice(0, 8)}</Link>
                 {i.state && <span className="ms-2 text-mute">{t(`regState.${i.state}`, { defaultValue: i.state })}</span>}
-                {i.links.map((l) => (
+                {i.links.map((l, k) => (l.state === 'no_access' || !l.entity_id || !l.target_register ? (
+                  <span key={`${l.field}-${k}`} className="ms-2 text-mute" data-testid="site-linked-link-noaccess">
+                    <span className="chip bg-bg text-mute">{t('site.linked_no_access', { defaultValue: 'Linked record not available to you' })}</span>
+                  </span>
+                ) : (
                   <span key={`${l.field}-${l.entity_id}`} className="ms-2 text-mute" data-testid="site-linked-link">
                     → {nameOf(l.target_register)}: <Link className="text-accentText underline" to={`/registers/${l.target_register}?record=${l.entity_id}`}>{l.label}</Link>
-                    {l.state && <span className="chip ms-1 bg-bg text-mute" data-testid="site-linked-link-state">{t(`regState.${l.state}`, { defaultValue: l.state })}</span>}
+                    {l.state && <span className="chip ms-1 bg-bg text-mute" data-testid="site-linked-link-state">{l.state === 'merged' ? t('site.linked_merged', { defaultValue: 'Merged duplicate, showing the surviving record' }) : t(`regState.${l.state}`, { defaultValue: l.state })}</span>}
                   </span>
-                ))}
+                )))}
               </li>
             ))}
           </ul>

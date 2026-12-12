@@ -25,6 +25,22 @@ describe('SiteLinkedRecords (D60 phase 3)', () => {
     expect(screen.queryByTestId('site-linked-orphan-invoices')).not.toBeInTheDocument();
   });
 
+  it('shows a merged survivor chip and one generic entry for a link the caller cannot read', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/registers/site-linked/s3`, () => HttpResponse.json({ items: [
+      { register_key: 'invoices', name_en: 'Invoices', name_ar: null, count: 1, linked: true, items: [
+        { entity_id: 'e1', record_id: 'r1', state: 'entry', title: 'INV-1', links: [
+          { field: 'procurement_record_id', target_register: 'procurement', entity_id: 'p2', label: 'PO-8', state: 'merged', merged_from_entity_id: 'p1' },
+          { field: 'advance_id', state: 'no_access' },
+        ] },
+      ] },
+    ] })));
+    renderApp(<SiteLinkedRecords siteId="s3" />);
+    expect(await screen.findByTestId('site-linked-link-state')).toHaveTextContent('Merged duplicate');
+    expect(screen.getByTestId('site-linked-link-noaccess')).toHaveTextContent('not available');
+    expect(screen.getByTestId('site-linked-link-noaccess')).not.toHaveTextContent('p1');
+  });
+
   it('says so when the caller may see no register of the site', async () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/registers/site-linked/s2`, () => HttpResponse.json({ items: [] })));

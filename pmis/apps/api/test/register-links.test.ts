@@ -102,6 +102,7 @@ describe('register links (migration 0409)', () => {
     expect(Array.isArray(regs)).toBe(true);
     expect(regs.find((x) => x.register_key === 'procurement')?.count).toBe(1);
     const def = await db.query(`SELECT pg_get_functiondef('public.site_linked_records(uuid)'::regprocedure) AS d`);
+    expect(String(def.rows[0].d)).toContain("'merged_from_entity_id'");
     expect(String(def.rows[0].d)).toContain("'state', t.state");
     await db.query('ROLLBACK');
   });
@@ -268,6 +269,47 @@ describe('site chain links (migration 1081)', () => {
     const r = await db.query(`SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links WHERE sort_order BETWEEN 1210 AND 1250 ORDER BY sort_order`);
     expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['acquisition.permit_id', 'acquisition.rf_design_id', 'rf_design.acquisition_id', 'readiness_handover.as_built_id', 'readiness_handover.snag_record_id']);
     expect(r.rows.every((x: { same_site: boolean; enforce: boolean }) => x.same_site && !x.enforce)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('merged links resolve at read time (migration 1001)', () => {
+  const voided = (key: string, siteId: string, dupOf: string | null, data: Record<string, unknown>, entity?: string) => db.query(
+    `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data, triage_duplicate_of)
+     VALUES (coalesce($6::uuid, gen_random_uuid()), $1, $2, $3, false, true, 'voided', 1, 3, 0, $4, $5::jsonb, $7::uuid) RETURNING id, entity_id`,
+    [key, siteId, REGION, adminId, JSON.stringify(data), entity ?? null, dupOf]);
+  const linksOf = async (siteId: string) => {
+    const r = await db.query(`SELECT site_linked_records($1::uuid) AS j`, [siteId]);
+    const regs = r.rows[0].j as { register_key: string; items: { links: { field: string; entity_id?: string; state: string; label?: string; merged_from_entity_id?: string }[] }[] }[];
+    return regs.find((x) => x.register_key === 'issues')?.items.flatMap((i) => i.links) ?? [];
+  };
+
+  it('shows the live survivor as merged, and one generic no-access entry for a cycle, a missing target and a chain over the cap', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}S`.toUpperCase() });
+    const live = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SURV`, order_status: 'Active' });
+    const dup = await voided('procurement', site.id, live.rows[0].entity_id, { po_wo_no: `${PREFIX}-DUP` });
+    await insert('issues', site.id, 'approved', { procurement_order_id: dup.rows[0].entity_id });
+    let l = await linksOf(site.id);
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatchObject({ entity_id: live.rows[0].entity_id, state: 'merged', merged_from_entity_id: dup.rows[0].entity_id });
+    await db.query('ROLLBACK');
+
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const s2 = await makeSite(db, REGION, { prefix: `${PREFIX}T`.toUpperCase() });
+    const a = await voided('procurement', s2.id, null, { po_wo_no: `${PREFIX}-CA` });
+    const b = await voided('procurement', s2.id, a.rows[0].entity_id, { po_wo_no: `${PREFIX}-CB` });
+    await db.query(`UPDATE register_records SET triage_duplicate_of = $1::uuid WHERE id = $2`, [b.rows[0].entity_id, a.rows[0].id]);
+    await insert('issues', s2.id, 'approved', { procurement_order_id: a.rows[0].entity_id });
+    await insert('issues', s2.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000002' });
+    let prev = (await insert('procurement', s2.id, 'approved', { po_wo_no: `${PREFIX}-END` })).rows[0].entity_id as string;
+    for (let i = 0; i < 7; i++) prev = (await voided('procurement', s2.id, prev, { po_wo_no: `${PREFIX}-H${i}` })).rows[0].entity_id as string;
+    await insert('issues', s2.id, 'approved', { procurement_order_id: prev });
+    l = await linksOf(s2.id);
+    expect(l).toHaveLength(3);
+    for (const x of l) expect(x).toEqual({ field: 'procurement_order_id', state: 'no_access' });
     await db.query('ROLLBACK');
   });
 });
