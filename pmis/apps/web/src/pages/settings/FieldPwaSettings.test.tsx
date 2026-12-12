@@ -39,6 +39,21 @@ describe('Settings > Screens > Field mode', () => {
     await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
     expect((screen.getByTestId('fps-show-distance') as HTMLInputElement).checked).toBe(false);
   });
+
+  it('the checklist queue switch is off by default and saves on (WH-5)', async () => {
+    await signIn('pm');
+    renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
+    const sw = (await screen.findByTestId('fps-checklist-outbox')) as HTMLInputElement;
+    expect(sw.checked).toBe(false);
+    const u = userEvent.setup();
+    await u.click(sw);
+    await u.click(screen.getByTestId('fps-save'));
+    await u.type(await screen.findByTestId('fps-dialog-reason'), 'checklists from site');
+    await u.click(screen.getByTestId('fps-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
+    expect((screen.getByTestId('fps-checklist-outbox') as HTMLInputElement).checked).toBe(true);
+  });
+
   it('is read only for a user who cannot edit display defaults', async () => {
     await signIn('reviewer');
     renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
