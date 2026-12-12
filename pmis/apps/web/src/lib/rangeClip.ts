@@ -29,3 +29,10 @@ export function parseTsv(text: string): string[][] {
   if (cell !== '' || row.length > 0) { row.push(cell); rows.push(row); }
   return rows;
 }
+
+/** G3-1: the cells of a rectangle (rows r0..r1, columns c0..c1, in reading order) — the target list writeCells walks. */
+export function rectCells(r0: number, r1: number, c0: number, c1: number): Array<{ r: number; c: number }> {
+  const out: Array<{ r: number; c: number }> = [];
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push({ r, c });
+  return out;
+}

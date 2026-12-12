@@ -60,9 +60,11 @@ const patchSchema = z
     data: z.record(z.string(), z.unknown()).optional(),
     custom: z.record(z.string(), z.unknown()).optional(),
     external_party_id: z.guid().nullable().optional(),
+    /** 10010 (G3-1): one bulk operation shares one id in the audit log (ADR 0006). The id is metadata only — it never changes what is saved. */
+    bulk_action_id: uuidSchema.optional(),
   })
   .strict()
-  .refine((v) => Object.keys(v).length > 0, 'send at least one field');
+  .refine((v) => Object.keys(v).some((k) => k !== 'bulk_action_id'), 'send at least one field');
 const noteSchema = z
   .object({
     note: z.string().max(2000).optional(),
@@ -972,6 +974,10 @@ export class RegistersService {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);
     await this.rowFor(auth, key, id);
+    // 10010 (G3-1): the bulk id travels as a transaction-local setting, not a reg_save_record argument — the NULL::uuid / NULL::text in
+    // the call below are the site id and the record type, not bulk slots (verified against the function definition). reg_audit reads the
+    // setting and writes audit_log.bulk_action_id; the setting is cleared when no id is sent, so one call can never inherit another's id.
+    await this.db.tx.$executeRaw`SELECT set_config('app.bulk_action_id', ${body.bulk_action_id ?? ''}, true)`;
     await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
