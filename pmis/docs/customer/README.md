@@ -64,6 +64,7 @@
 | [inbox-triage.md](inbox-triage.md) | Clear the Inbox fast: Done, Later, grouping, bulk actions and keys |
 | [my-work-bulk.md](my-work-bulk.md) | Change several tasks at once on My Work |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
+| [time-tracking.md](time-tracking.md) | Turn on time tracking and use the weekly timesheet |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
 | [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |
