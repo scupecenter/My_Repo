@@ -72,7 +72,7 @@ CREATE TABLE report_embeds (
   password_salt   text CHECK (password_salt IS NULL OR length(password_salt) = 32),
   failed_attempts integer NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
   locked_until    timestamptz,
-  CONSTRAINT report_embeds_password_pair CHECK ((password_hash IS NULL) = (password_salt IS NULL))
+  CONSTRAINT report_embeds_password_pair CHECK ((password_hash IS NULL) = (password_salt IS NULL)),
   CONSTRAINT report_embeds_revoked_stamp CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL)),
   CONSTRAINT report_embeds_expiry CHECK (expires_at > created_at)
 );
