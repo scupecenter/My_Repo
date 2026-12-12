@@ -4169,6 +4169,7 @@
     "t_your_structure_proposal_was_applied": "Your structure proposal was applied",
     "t_approval_reminder": "Approval reminder",
     "t_approval_escalated": "Approval escalated",
+    "t_approval_waiting": "Approval waiting",
     "t_task_idle": "Task idle",
     "t_due_date": "Due date",
     "t_overdue": "Overdue",

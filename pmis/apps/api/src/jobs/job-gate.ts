@@ -17,6 +17,7 @@ export const JOB_REGISTRY_CODES = [
   'template_change_notice', 'security_alerts', 'backup_check', 'historical_waiver_expire', 'daily_plan', 'log_purge',
   'integrity_chain', 'storage_purge', 'malware_rescan', 'mail_send', 'web_push', 'outbound_send', 'document_text_index',
   'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff',
+  'task_due', 'pmo_ticks', 'client_setup_overdue', 'pmo_report_schedules', 'ext_sync', 'jira_sync', 'approval_escalation',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 

@@ -25,6 +25,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/incident-investigations/capa'],
   ['post', '/incident-investigations/close'],
   ['get', '/incident-investigations/indicators'],
+  // Engine F (migration 9920): approval engine state, decisions, inbox, escalation tick.
+  ['get', '/approval-engine'],
+  ['put', '/approval-engine'],
+  ['get', '/approval-engine/decisions'],
+  ['get', '/approval-engine/inbox'],
+  ['post', '/approval-engine/escalation-tick'],
   ['post', '/auth/local/login'],
   ['post', '/auth/local/password'],
   ['post', '/auth/local/password-reset/request'],

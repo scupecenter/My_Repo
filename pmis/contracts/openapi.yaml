@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9920 (2026-12-12): engine F state/approval + time/scheduler/calendar/locks (migration 9920, mirror `db/sql/9920_engine_f_state_time_locks.sql`). Additive, off by default: `GET`/`PUT /approval-engine`, `GET /approval-engine/decisions`, `GET /approval-engine/inbox`, `POST /approval-engine/escalation-tick`; scheduler codes task_due/pmo_ticks/client_setup_overdue/pmo_report_schedules/ext_sync/jira_sync/approval_escalation registered once.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
@@ -29425,6 +29426,85 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /approval-engine:
+    get:
+      tags: [approvals]
+      summary: Approval engine state (switch, areas, stages, version)
+      operationId: getApprovalEngine
+      responses:
+        '200':
+          description: Engine state; ETag carries the quoted integer version
+          headers:
+            ETag: {description: Quoted integer version, schema: {type: string}}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {description: Not signed in}
+    put:
+      tags: [approvals]
+      summary: Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
+      operationId: putApprovalEngine
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, stages, reason]
+              properties:
+                enabled: {type: boolean}
+                stages: {type: array, maxItems: 200, items: {type: object, additionalProperties: true}}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Updated state, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Not an all-regions settings admin}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+  /approval-engine/decisions:
+    get:
+      tags: [approvals]
+      summary: One decision record, newest first (approvals view, region-filtered)
+      operationId: getApprovalDecisions
+      parameters:
+        - {name: area, in: query, schema: {type: string}}
+        - {name: register_key, in: query, schema: {type: string}}
+        - {name: subject_id, in: query, schema: {type: string}}
+        - {name: before, in: query, schema: {type: string, format: date-time}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: Decision rows, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {description: Not signed in}
+        '403': {description: No approvals view}
+  /approval-engine/inbox:
+    get:
+      tags: [approvals]
+      summary: One approvals inbox (workflow tasks and quorum subjects waiting on the caller)
+      operationId: getApprovalInbox
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: Inbox items, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {description: Not signed in}
+  /approval-engine/escalation-tick:
+    post:
+      tags: [approvals]
+      summary: Run the approval escalation tick now (settings admin, step-up)
+      operationId: postApprovalEscalationTick
+      responses:
+        '200':
+          description: Notices written
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notified]
+                properties:
+                  notified: {type: integer}
+        '401': {description: Not signed in}
+        '403': {description: Not a settings admin}
 components:
   securitySchemes:
     cookieAuth:
