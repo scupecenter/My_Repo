@@ -1,0 +1,146 @@
+import { useMemo, useState } from 'react';
+import { Download, Eye } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { useReportLibrary, useRunReport, type ReportJoin, type ReportRun } from '@/api/reports';
+import { PrintButton, PrintSheet } from '@/components/PrintSheet';
+import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
+import { ReportJoinPanel } from '@/components/ReportJoinPanel';
+import { Tip } from '@/components/Tip';
+import { useDownloadGate } from '@/lib/downloadGate';
+
+type View = 'table' | 'cards' | 'grouped' | 'chart';
+const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
+const GROUP_BY = ['state', 'region', 'record_type', 'site_code'] as const;
+
+const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+/** The CSV of the rows on screen. It carries the as-of stamp on its first line so a saved file says when its figures were read. */
+export function reportCsv(run: ReportRun, lang: string): string {
+  const head = run.columns.map((c) => csvCell(lang === 'ar' ? c.label_ar : c.label_en)).join(',');
+  const lines = run.rows.map((r) => run.columns.map((c) => csvCell(r[c.code])).join(','));
+  return `\uFEFF${csvCell(`as of ${run.as_of}`)}\n${[head, ...lines].join('\n')}\n`;
+}
+
+/**
+ * Report Center (spec docs/plans/2026-11-28-report-center.md, step 2): the ready report library. Pick a report, set the region, period and grouping, and view it
+ * as a table, cards, groups with totals or a chart. View, download (CSV) and print use what is on screen; every run shows its as-of stamp. Download and print
+ * honour the admin export lock. Send by email arrives with the delivery log (step 4).
+ */
+export function ReportCenter() {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const lib = useReportLibrary();
+  const run = useRunReport();
+  const gate = useDownloadGate();
+  const [picked, setPicked] = useState('');
+  const [pickedView, setPickedView] = useState<View | ''>('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [by, setBy] = useState('');
+  const [join, setJoin] = useState<ReportJoin | undefined>(undefined);
+  const items = lib.data?.items ?? [];
+  const key = picked || items[0]?.key || '';
+  const current = items.find((i) => i.key === key);
+  const view: View = pickedView || current?.default_view || 'grouped';
+  const setView = (v: View) => setPickedView(v);
+  const result = run.data && run.data.key === key ? run.data : undefined;
+  const title = result ? (ar ? result.title_ar : result.title_en) : '';
+  const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
+  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}) } });
+  const download = () => {
+    if (!result) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([reportCsv(result, i18n.language)], { type: 'text/csv;charset=utf-8' }));
+    a.download = `${result.key}-${result.as_of.slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
+  const numeric = result?.columns.filter((c) => c.kind === 'number') ?? [];
+
+  return (
+    <div className="space-y-4" data-testid="page-report-center">
+      <h1 className="text-2xl font-bold">{t('reportCenter.title')}</h1>
+      <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">
+        {lib.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+        {lib.data && !items.length && <p data-testid="rc-empty">{t('reportCenter.none')}</p>}
+        {!!items.length && (
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">{t('reportCenter.report')}
+              <select className="input block" data-testid="rc-report" value={key} onChange={(e) => { setPicked(e.target.value); setPickedView(''); setJoin(undefined); }}>
+                {lib.data!.groups.map((g) => {
+                  const own = items.filter((i) => i.group === g.key);
+                  return own.length ? <optgroup key={g.key} label={ar ? g.label_ar : g.label_en}>{own.map((i) => <option key={i.key} value={i.key}>{ar ? i.title_ar : i.title_en}</option>)}</optgroup> : null;
+                })}
+              </select>
+            </label>
+            <label className="text-sm">{t('reportCenter.from')}<input type="date" className="input block" data-testid="rc-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label className="text-sm">{t('reportCenter.to')}<input type="date" className="input block" data-testid="rc-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="text-sm">{t('reportCenter.group_by')}
+              <select className="input block" data-testid="rc-by" value={by} onChange={(e) => setBy(e.target.value)}>
+                <option value="">{t('reportCenter.by_default')}</option>
+                {GROUP_BY.map((g) => <option key={g} value={g}>{t(`reportCenter.by.${g}`)}</option>)}
+              </select>
+            </label>
+            <Tip text={t('reportCenter.view_hint')}>
+              <button type="button" className="btn btn-primary" data-testid="rc-view" aria-label={t('reportCenter.view')} disabled={!key || run.isPending} onClick={doRun}><Eye size={16} />{t('reportCenter.view')}</button>
+            </Tip>
+          </div>
+        )}
+        {current && <p className="text-xs text-mute">{ar ? current.title_ar : current.title_en}</p>}
+        {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
+      </section>
+
+      {!!items.length && (
+        <ReportJoinPanel
+          sources={items.filter((i) => i.key !== key && i.key !== 'contractor_ranking').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
+          columns={result ? result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en })) : [{ code: 'site_code', label: ar ? 'رقم الموقع' : 'Site ID' }, { code: 'state', label: ar ? 'الحالة' : 'State' }, { code: 'region', label: ar ? 'المنطقة' : 'Region' }]}
+          join={join} onChange={setJoin} />
+      )}
+      <ReportDesignsPanel reportKey={key}
+        current={() => ({ view, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}) })}
+        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setJoin(o.join); }} />
+
+      {result && (
+        <PrintSheet title={title} filters={filters} orientation="landscape" testId="rc-sheet">
+          <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="rc-actions">
+            <div role="group" aria-label={t('reportCenter.display')} className="flex gap-1">
+              {VIEWS.map((v) => <button key={v} type="button" className={`btn ${view === v ? 'btn-primary' : ''}`} aria-pressed={view === v} data-testid={`rc-mode-${v}`} onClick={() => setView(v)}>{t(`reportCenter.mode.${v}`)}</button>)}
+            </div>
+            <span className="ms-auto flex gap-2">
+              <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.download_hint')}>
+                <button type="button" className="btn" data-testid="rc-download" aria-label={t('reportCenter.download')} disabled={gate.exportLocked} onClick={download}><Download size={16} />{t('reportCenter.download')}</button>
+              </Tip>
+              <PrintButton testId="rc-print" />
+            </span>
+          </div>
+          <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}</p>
+
+          {view === 'table' && (
+            <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
+              <thead className="text-mute"><tr>{result.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
+              <tbody>{result.rows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
+            </table></div>
+          )}
+          {view === 'cards' && (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="rc-cards">
+              {result.rows.map((r, i) => <div key={i} className="card p-3 text-sm">{result.columns.slice(0, 6).map((c) => <div key={c.code}><span className="text-mute">{ar ? c.label_ar : c.label_en}: </span>{String(r[c.code] ?? '')}</div>)}</div>)}
+            </div>
+          )}
+          {view === 'grouped' && (
+            <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-groups">
+              <thead className="text-mute"><tr><th className="p-2 text-start">{t('reportCenter.group')}</th><th className="p-2 text-start">{t('reportCenter.count')}</th>{numeric.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
+              <tbody>{result.groups.map((g) => <tr key={g.key} className="border-t border-line"><td className="p-2">{g.label}</td><td className="p-2">{g.count}</td>{numeric.map((c) => <td key={c.code} className="p-2">{g.sums[c.code] ?? 0}</td>)}</tr>)}</tbody>
+              <tfoot><tr className="border-t border-line font-bold" data-testid="rc-total"><td className="p-2">{t('reportCenter.total')}</td><td className="p-2">{result.totals.count}</td>{numeric.map((c) => <td key={c.code} className="p-2">{result.totals.sums[c.code] ?? 0}</td>)}</tr></tfoot>
+            </table></div>
+          )}
+          {view === 'chart' && (
+            <ul className="space-y-1" data-testid="rc-chart" aria-label={t('reportCenter.mode.chart')}>
+              {result.chart.series.map((s) => <li key={s.label} className="flex items-center gap-2 text-sm"><span className="w-32 truncate">{s.label || '-'}</span><span className="h-4 rounded bg-accentSoft border border-line" style={{ width: `${Math.max(2, (s.value / max) * 100)}%` }} /><span>{s.value}</span></li>)}
+            </ul>
+          )}
+        </PrintSheet>
+      )}
+    </div>
+  );
+}
