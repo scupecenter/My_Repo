@@ -85,7 +85,18 @@ the engine beneath them; whatever can be unified is unified.
   stay behind their own admin doors (RLS) — the registry links, it does
   not bypass. Remaining: emitters wired per engine at consumer merge,
   duplicate automation carriers (#3405/#3169/#3175) killed at merge order
-  in favour of #3471, and an admin screen over this read door.
+  in favour of #3471.
+- Admin screen over this read door: Settings > Alerts > Orchestration
+  (`Orchestration.tsx` + `api/engines.ts`) lists every engine with layer,
+  triggers, links, settings door, scheduler codes and live health, links
+  the driving doors (event intake, flows, scheduler run history, PMO
+  ticks, state/time ticks) and each engine's existing settings door, and
+  shows reconciling counts (layers and health sum to the engine count).
+  Gated on `view` on `admin.settings` (the server omits the section
+  without it; the screen mirrors the gate), ar/en, real-API pass-through
+  for `GET /engines/catalogue`. Read-only: no activation control on the
+  screen — activation stays in each engine's own full settings (OFF
+  defaults, admin only chooses/activates/adds data) and `job_registry`.
 
 ## 5. Verification
 Pure engine tests (`engines-graph.test.ts`, incl. orchestration registry integrity + health), formula parity tests (#3995),
