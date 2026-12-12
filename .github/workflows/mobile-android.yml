@@ -105,6 +105,7 @@ jobs:
           CONNECT_KEY_PASSWORD: ${{ secrets.CONNECT_KEY_PASSWORD }}
         run: |
           if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
+            [ -n "$CONNECT_STORE_PASSWORD" ] && [ -n "$CONNECT_KEY_ALIAS" ] && [ -n "$CONNECT_KEY_PASSWORD" ] || { echo "release signing: CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD must be sealed with the keystore"; exit 1; }
             ./gradlew assembleRelease bundleRelease --stacktrace
           else
             ./gradlew assembleDebug bundleDebug --stacktrace
