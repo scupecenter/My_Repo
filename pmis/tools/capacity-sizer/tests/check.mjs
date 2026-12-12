@@ -82,13 +82,12 @@ const sj = JSON.parse(saved);
 ok(sj.tool === 'sham-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.header.org === 'Sham IT', 'exported JSON has tool, version, inputs, header');
 await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: 10 } })));
 ok(await page.inputValue('#in-S') === '10', 'import changes state');
-await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 20 } })));
-ok(await page.inputValue('#in-S') === '20', 'import of a file with the gsdn-pmis-sizing tool id still works');
 const good = await page.evaluate(t => window.importScenarioText(t), saved);
 ok(good && await page.inputValue('#in-S') === '1500' && await page.inputValue('#in-C') === '150' && await page.inputValue('#h-org') === 'Sham IT', 'JSON round-trip restores inputs and header');
 const rej = await page.evaluate(() => [
   'not json', '[]', '{}',
   JSON.stringify({ tool: 'sham-sizing', version: 2, inputs: {} }),
+  JSON.stringify({ tool: 'other-sizing', version: 1, inputs: { S: 20 } }),
   JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { bogus: 1 } }),
   JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: 'abc' } }),
   JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: -5 } }),

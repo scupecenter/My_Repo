@@ -226,7 +226,6 @@ nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPD
 - `update.sh` and `install-ubuntu.sh` run `migrate-layout.sh` first. It stops the services, updates the users, relocates (does not copy) every folder to its current path, updates the settings file to `sham.env`, writes the units again, moves the nginx site and the certbot hook, and restarts what was running. A link is left at each relocated path for this release only. A second run changes nothing; a server with two real folders for the same location is refused before any change.
 - The database name of an existing installation is kept (`install.conf`); only a new installation proposes `sham`.
 - The pgBackRest stanza of an existing server keeps its name (changing a stanza needs a new full backup). New installations use the stanza `sham`.
-- The variables `GSDN_DEMO`, `GSDN_SKIP_PRE_UPDATE_BACKUP`, `GSDN_UNATTENDED`, `PMIS_DB_PORT` and `PMIS_DB_NAME` are also accepted as fallback when the corresponding `SHAM_*` variable is not set, with a warning. The installer writes only `SHAM_*` names.
 - Test of the layout update on a fake root (no root needed): `tools/install/test-migrate-layout.sh`.
 - Before updating a live server: full backup first (the installer already takes the pre-update database copy), then run the update on a copy of the server
   (dry run), then `health-gate.sh` and a backup and restore drill after the real update.

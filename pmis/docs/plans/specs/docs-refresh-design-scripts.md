@@ -8,7 +8,7 @@ No code, setting, migration, grant or test changes.
 
 - New `design/README.md`: what each path in `design/` is, and how the prototype is built (`src/build.py`).
 - New `scripts/README.md`: what `scripts/trigger-inventory.mjs` does.
-- `design/forms/README.md`: the template count was stale; `GSDN_CW_SNAG.tpl.html` exists but `build/make_templates.py` does not write it.
+- `design/forms/README.md`: the template count was stale; `PMIS_CW_SNAG.tpl.html` exists but `build/make_templates.py` does not write it.
 
 ## Checked and left as is
 

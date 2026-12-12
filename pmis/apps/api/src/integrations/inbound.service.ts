@@ -160,11 +160,10 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    // The `x-sham-*` headers are read first; when one is missing, the alternate header of the same name is read.
-    const keyId = h("x-sham-key") ?? h("x-gsdn-key");
-    const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
-    const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
-    const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
+    const keyId = h("x-sham-key");
+    const ts = h("x-sham-timestamp");
+    const nonce = h("x-sham-nonce");
+    const sig = h("x-sham-signature");
     const src = await this.lookup(code);
     if (!src || !src.enabled) return unauthorised;
     if (!(await this.ipAllowed(src.ip_allowlist, ip))) {

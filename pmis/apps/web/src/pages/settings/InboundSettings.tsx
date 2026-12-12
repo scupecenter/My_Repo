@@ -68,7 +68,7 @@ export function InboundSettings() {
         <legend className="px-1 text-sm font-semibold">{t("inbound.title")}</legend>
         <p className="text-xs text-mute">{t("inbound.note")}</p>
         <p className="mono text-xs" dir="ltr">POST /api/v1/inbound/&lt;code&gt;</p>
-        <p className="mono text-xs" dir="ltr">X-GSDN-Key · X-GSDN-Timestamp · X-GSDN-Nonce · X-GSDN-Signature = sha256=HMAC(secret, timestamp.nonce.body)</p>
+        <p className="mono text-xs" dir="ltr">X-SHAM-Key · X-SHAM-Timestamp · X-SHAM-Nonce · X-SHAM-Signature = sha256=HMAC(secret, timestamp.nonce.body)</p>
         <button className="btn btn-accent" data-testid="inbound-add" onClick={() => openSource(null)}>{t("inbound.add")}</button>
         {sources.length === 0 && <p className="text-sm text-mute">{t("inbound.none")}</p>}
       </fieldset>

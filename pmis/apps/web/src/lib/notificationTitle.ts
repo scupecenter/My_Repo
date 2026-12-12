@@ -62,7 +62,8 @@ const EXACT: Record<string, string> = {
   "Phone change to approve": "t_phone_change_to_approve",
   "Notification policy: a protected setting changed": "t_notification_policy_a_protected_setting_changed",
   "Tomorrow Plan is empty": "t_tomorrow_plan_is_empty",
-  "You are exempt from the GSDN Workspace MFA requirement": "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement",
+  // The key is the identifier the language bundles use; it stays unchanged.
+  "You are exempt from the Sham MFA requirement": "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement",
   "Your MFA exemption was revoked": "t_your_mfa_exemption_was_revoked",
   "New-device code not sent": "t_new_device_code_not_sent",
   "Your upload was approved by a System Admin": "t_your_upload_was_approved_by_a_system_admin",

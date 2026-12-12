@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, ra
 export const TOTP_PERIOD_S = 30;
 export const TOTP_DIGITS = 6;
 export const TOTP_WINDOW = 1;
-export const TOTP_ISSUER = 'GSDN Workspace';
+/** The issuer shown in the authenticator app is the workspace display name (ui.product_name); see settings/product-name.ts. */
 export const RECOVERY_CODE_COUNT = 10;
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -80,9 +80,9 @@ export function matchStep(secret: Buffer, code: string, nowMs: number): number |
 
 export const generateSecret = (): Buffer => randomBytes(20);
 
-export function otpauthUri(secretBase32: string, account: string): string {
-  const label = `${encodeURIComponent(TOTP_ISSUER)}:${encodeURIComponent(account)}`;
-  const q = new URLSearchParams({ secret: secretBase32, issuer: TOTP_ISSUER, algorithm: 'SHA1', digits: String(TOTP_DIGITS), period: String(TOTP_PERIOD_S) });
+export function otpauthUri(secretBase32: string, account: string, issuer: string): string {
+  const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`;
+  const q = new URLSearchParams({ secret: secretBase32, issuer, algorithm: 'SHA1', digits: String(TOTP_DIGITS), period: String(TOTP_PERIOD_S) });
   return `otpauth://totp/${label}?${q.toString().replace(/\+/g, '%20')}`;
 }
 
