@@ -98,28 +98,39 @@ DROP POLICY IF EXISTS rls_seed_write ON report_delivery_contacts;
 CREATE POLICY rls_seed_write ON report_delivery_contacts FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 4. Alert hit log (#834) ----------------------------------------------------------------------------------------
--- The ONE alert-hit log for every alert mode: schedule-slot checks write
--- (schedule_id, report_key, metric, operator, threshold, hit, channel);
--- alert-rules modes write (rule, target, fired_at, channels). One table,
--- one recipients shape (jsonb), so no second definition can collide.
+-- The ONE alert-hit log for every alert mode (canonical shape shared with the
+-- alert-rules modes): mode/alert_key/report_key/rule/target/condition_id,
+-- value jsonb, matched, status, channels/channel, recipients jsonb,
+-- evaluated_at/fired_at. Schedule-slot checks also fill schedule_id, metric,
+-- operator, threshold, hit and checked_at. One table, one recipients shape.
 CREATE TABLE IF NOT EXISTS report_alert_hits (
-  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  schedule_id  uuid,
-  rule         uuid,
-  target       text CHECK (target IS NULL OR char_length(btrim(target)) BETWEEN 1 AND 200),
-  report_key   text CHECK (report_key ~ '^[a-z][a-z0-9_.-]{0,79}$'),
-  metric       text CHECK (char_length(btrim(metric)) BETWEEN 1 AND 40),
-  operator     text CHECK (operator IN ('gt', 'gte', 'lt', 'lte')),
-  threshold    numeric,
-  value        numeric,
-  hit          boolean,
-  channel      text CHECK (channel IN ('in_app', 'email', 'both')),
-  channels     text CHECK (channels IN ('in_app', 'mail', 'both')),
-  recipients   jsonb NOT NULL DEFAULT '[]'::jsonb,
-  fired_at     timestamptz NOT NULL DEFAULT now(),
-  checked_at   timestamptz NOT NULL DEFAULT now(),
-  created_at   timestamptz NOT NULL DEFAULT now(),
-  CHECK (report_key IS NOT NULL OR rule IS NOT NULL)
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mode           text NOT NULL DEFAULT 'scheduled' CHECK (mode IN ('instant', 'scheduled', 'condition')),
+  alert_key      text,
+  report_key     text CHECK (report_key ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  rule           uuid,
+  target         text CHECK (target IS NULL OR char_length(btrim(target)) BETWEEN 1 AND 200),
+  condition_id   uuid,
+  schedule_id    uuid,
+  metric         text CHECK (char_length(btrim(metric)) BETWEEN 1 AND 40),
+  operator       text CHECK (operator IN ('gt', 'gte', 'lt', 'lte')),
+  threshold      numeric,
+  value          jsonb NOT NULL DEFAULT '{}'::jsonb,
+  previous_value numeric,
+  pct_change     numeric,
+  matched        jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status         text NOT NULL DEFAULT 'fired' CHECK (status IN ('active', 'pending', 'muted', 'throttled', 'rate_limited', 'fired')),
+  hit            boolean,
+  channels       text CHECK (channels IN ('in_app', 'mail', 'both')),
+  channel        text CHECK (channel IN ('in_app', 'email', 'both')),
+  recipients     jsonb NOT NULL DEFAULT '[]'::jsonb,
+  evaluated_at   timestamptz NOT NULL DEFAULT clock_timestamp(),
+  fired_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
+  checked_at     timestamptz NOT NULL DEFAULT now(),
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  muted_until    timestamptz,
+  note           text,
+  CHECK (report_key IS NOT NULL OR rule IS NOT NULL OR alert_key IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS report_alert_hits_rule_idx ON report_alert_hits (rule, target, fired_at DESC) WHERE rule IS NOT NULL;
 COMMENT ON TABLE report_alert_hits IS '10000 (R1-1, #834): the alert hit log — when checked, the checked value against its threshold, and who received it. Evaluated on the schedule cadence on the general alert-rules engine.';
@@ -418,8 +429,10 @@ BEGIN
   IF p_recipients IS NOT NULL AND (jsonb_typeof(p_recipients) <> 'array' OR jsonb_array_length(p_recipients) > 20) THEN
     RAISE EXCEPTION 'alert hit: at most 20 recipients' USING ERRCODE = 'check_violation';
   END IF;
-  INSERT INTO public.report_alert_hits (schedule_id, report_key, metric, operator, threshold, value, hit, channel, recipients)
-  VALUES (p_schedule_id, p_report_key, p_metric, p_operator, p_threshold, p_value, p_hit, p_channel, coalesce(p_recipients, '[]'::jsonb))
+  INSERT INTO public.report_alert_hits (mode, schedule_id, report_key, metric, operator, threshold, value, hit, channel, channels, recipients, status)
+  VALUES ('scheduled', p_schedule_id, p_report_key, p_metric, p_operator, p_threshold, to_jsonb(p_value), p_hit, p_channel,
+          CASE p_channel WHEN 'email' THEN 'mail' ELSE p_channel END, coalesce(p_recipients, '[]'::jsonb),
+          CASE WHEN p_hit THEN 'fired' ELSE 'active' END)
   RETURNING id INTO h;
   PERFORM public.log_audit_write('report_alert_hit', 'report_alert_hit', h::text, NULL,
     jsonb_build_object('schedule_id', p_schedule_id, 'report_key', p_report_key, 'metric', p_metric, 'operator', p_operator,
