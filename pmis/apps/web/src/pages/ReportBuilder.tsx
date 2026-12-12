@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, CalendarClock, Download, Plus, Save } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useStartExport } from '@/api/admin';
 import { useSaveExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
+import { useDeleteReportLayout, useReportLayout, useSaveReportLayout, type ReportLayout } from '@/api/reportViews';
 import { decodeFilter, encodeFilter, useFilterFields, useSavedViewOps, useSavedViews, type FilterTree, type SavedView } from '@/api/views';
 import { api } from '@/api/client';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import { exportError } from '@/components/ExportDialog';
 import { FilterTreeEditor } from '@/components/FilterBuilder';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { ReportLayoutPanel } from '@/components/ReportLayoutPanel';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -48,13 +50,24 @@ export function ReportBuilderPage() {
   const [name, setName] = useState('');
   const [tree, setTree] = useState<FilterTree>(EMPTY_TREE);
   const [cols, setCols] = useState<string[]>([]);
+  // R1-4: the per-user layout (m-33..m-36) — widths on screen, and a separate print layout when asked for.
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const [printSeparate, setPrintSeparate] = useState(false);
+  const [printCols, setPrintCols] = useState<string[]>([]);
+  const [printWidths, setPrintWidths] = useState<Record<string, number>>({});
+  const [layoutErr, setLayoutErr] = useState<string | null>(null);
+  const reportKey = open ? `view:${screen}:${open.id}` : `view:${screen}:draft`;
+  const layoutQ = useReportLayout(screen ? reportKey : '');
+  const saveLayout = useSaveReportLayout();
+  const deleteLayout = useDeleteReportLayout();
+  const appliedKey = useRef('');
   const [cad, setCad] = useState<ExportScheduleInput['cadence']>('weekly');
   const [mail, setMail] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const label = (c: Col) => (ar && c.label_ar ? c.label_ar : c.label_en);
   const all = part?.columns ?? [];
   const byCode = new Map(all.map((c) => [c.code, c]));
-  const reset = (cs: string[] = all.filter(() => false).map((c) => c.code)) => { setOpen(null); setName(''); setTree(EMPTY_TREE); setCols(cs); setErr(null); };
+  const reset = (cs: string[] = all.filter(() => false).map((c) => c.code)) => { setOpen(null); setName(''); setTree(EMPTY_TREE); setCols(cs); setErr(null); setWidths({}); setPrintSeparate(false); setPrintCols([]); setPrintWidths({}); setLayoutErr(null); };
   // a new source starts with the columns the screen shows by default (all of them are offered; none is hidden by the builder)
   const [seeded, setSeeded] = useState('');
   const seedKey = `${source}|${all.length}`;
@@ -63,6 +76,30 @@ export function ReportBuilderPage() {
     setOpen(v); setName(v.name); setErr(null);
     setTree(decodeFilter(typeof (v.filters as { filter?: unknown })?.filter === 'string' ? (v.filters as { filter: string }).filter : null) ?? ((v.filters as { advanced?: FilterTree })?.advanced ?? EMPTY_TREE));
     setCols((v.columns?.order ?? []).filter((c) => byCode.has(c) && !(v.columns?.hidden ?? []).includes(c)));
+  };
+  // R1-4: when the saved layout for this report arrives, it refines what the view opened (order and widths, plus the
+  // print layout). It applies once per report key, so editing afterwards is never clobbered by a refetch.
+  useEffect(() => {
+    if (!screen || appliedKey.current === reportKey || layoutQ.isPending) return;
+    appliedKey.current = reportKey;
+    const l = layoutQ.data;
+    if (!l) { setWidths({}); setPrintSeparate(false); setPrintCols([]); setPrintWidths({}); return; }
+    const ordered = l.columns.map((c) => c.code).filter((c) => byCode.has(c));
+    if (ordered.length) setCols(ordered);
+    setWidths(Object.fromEntries(l.columns.map((c) => [c.code, c.width])));
+    setPrintSeparate(l.print_columns !== null);
+    setPrintCols((l.print_columns ?? []).map((c) => c.code).filter((c) => byCode.has(c)));
+    setPrintWidths(Object.fromEntries((l.print_columns ?? []).map((c) => [c.code, c.width])));
+  }, [layoutQ.data, layoutQ.isPending, reportKey, screen]);
+  const movePrint = (i: number, d: -1 | 1) => setPrintCols((c) => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return c; [n[i], n[j]] = [n[j]!, n[i]!]; return n; });
+  const saveLayoutNow = () => {
+    setLayoutErr(null);
+    const layout: ReportLayout = { columns: cols.map((code) => ({ code, width: widths[code] ?? 120 })), print_columns: printSeparate ? printCols.map((code) => ({ code, width: printWidths[code] ?? 120 })) : null };
+    saveLayout.mutate({ key: reportKey, layout }, { onSuccess: () => toast(t('reports.layout_saved')), onError: (e) => setLayoutErr(errText(e, t)) });
+  };
+  const resetLayoutNow = () => {
+    setLayoutErr(null);
+    deleteLayout.mutate(reportKey, { onSuccess: () => { setWidths({}); setPrintSeparate(false); setPrintCols([]); setPrintWidths({}); toast(t('reports.layout_reset_done')); }, onError: (e) => setLayoutErr(errText(e, t)) });
   };
   const move = (i: number, d: -1 | 1) => setCols((c) => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return c; [n[i], n[j]] = [n[j]!, n[i]!]; return n; });
   const toggle = (code: string) => setCols((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code]));
@@ -129,6 +166,12 @@ export function ReportBuilderPage() {
               </ol>
             </div>
           </div>
+          <ReportLayoutPanel columns={all.map((c) => ({ code: c.code, label: label(c) }))} order={cols} widths={widths}
+            printSeparate={printSeparate} printOrder={printCols} printWidths={printWidths}
+            onMove={move} onWidth={(code, w) => setWidths((m) => ({ ...m, [code]: w }))}
+            onPrintSeparate={(v) => { setPrintSeparate(v); if (v && !printCols.length) setPrintCols(cols); }}
+            onPrintMove={movePrint} onPrintWidth={(code, w) => setPrintWidths((m) => ({ ...m, [code]: w }))}
+            onSave={saveLayoutNow} onReset={resetLayoutNow} saving={saveLayout.isPending || deleteLayout.isPending} error={layoutErr} />
           {err && <p className="text-sm text-bad" role="alert" data-testid="reports-error">{err}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
             <button type="button" className="btn" disabled={!ready || !name.trim() || ops.create.isPending || ops.update.isPending} onClick={save} data-testid="reports-save"><Save size={16} aria-hidden /> {open ? t('reports.save_changes') : t('reports.save')}</button>
