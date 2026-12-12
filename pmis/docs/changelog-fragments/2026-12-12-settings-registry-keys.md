@@ -1,4 +1,4 @@
-# 0.15.9643 — Settings registry: remaining seeded keys
+# 0.15.9653 — Settings registry: remaining seeded keys
 
 The twelve live seeded keys the completeness check still flagged (`calc.baseline_include_d1`,
 `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate`, `calendar.holiday_import_existing`,

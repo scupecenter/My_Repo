@@ -1,5 +1,5 @@
 /**
- * Migration 9643: the remaining seeded settings keys registered in the central registry. Proves the
+ * Migration 9653: the remaining seeded settings keys registered in the central registry. Proves the
  * mirror is identical, the twelve live keys are declared once with their verified default, validation,
  * global scope, editor labels (ar + en), owner door, screen and consumers, the two dead names
  * (calc.ptw_hse_check_keys, removed in 0018/Q78; dashboard.snapshot_every_days, unused since 0046/Q127)
@@ -15,8 +15,8 @@ import { startApp, superDb } from './helpers';
 import { plainAdmin, type Actor } from './wf-helpers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9643_settings_registry_keys', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '9643_settings_registry_keys.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9653_settings_registry_keys', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '9653_settings_registry_keys.sql'), 'utf8');
 
 const LIVE: Record<string, Record<string, unknown>> = {
   'calc.baseline_include_d1': { group: 'calc', kind: 'bool', default: true, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
@@ -63,7 +63,7 @@ type RegItem = Record<string, unknown> & {
   editor: { label_en?: string; label_ar?: string; section?: string; control?: string };
 };
 
-describe('settings registry keys (9643)', () => {
+describe('settings registry keys (9653)', () => {
   let app: NestExpressApplication;
   let db: PgClient;
   let admin: Actor;

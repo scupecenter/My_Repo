@@ -1,5 +1,5 @@
 /**
- * Migration 9644: the last unregistered settings keys registered in the central registry. A full
+ * Migration 9654: the last unregistered settings keys registered in the central registry. A full
  * corpus re-scan (seeds, calc/log readers, direct SQL/TypeScript settings reads, guarded triggers,
  * system-values catalogue, dynamic prefixes) found eleven live keys still missing; this proves the mirror
  * is identical, the eleven are declared once with their verified default, validation, global scope, editor
@@ -16,8 +16,8 @@ import { startApp, superDb } from './helpers';
 import { plainAdmin, type Actor } from './wf-helpers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9644_settings_registry_remaining_keys', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '9644_settings_registry_remaining_keys.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9654_settings_registry_remaining_keys', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '9654_settings_registry_remaining_keys.sql'), 'utf8');
 
 const LIVE: Record<string, Record<string, unknown>> = {
   'calc.rfi_not_before_gate': { group: 'calc', kind: 'bool', default: true, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
@@ -60,7 +60,7 @@ type RegItem = Record<string, unknown> & {
   editor: { label_en?: string; label_ar?: string; section?: string; control?: string };
 };
 
-describe('settings registry remaining keys (9644)', () => {
+describe('settings registry remaining keys (9654)', () => {
   let app: NestExpressApplication;
   let db: PgClient;
   let admin: Actor;
@@ -142,7 +142,7 @@ describe('settings registry remaining keys (9644)', () => {
       { key: 'system.contract_version', scope: 'global', value: 'latest', reason: 'registry remaining keys test' });
     expect(badPattern.status).toBe(422);
     const goodPattern = await admin.api.call('put', '/settings/engine/value',
-      { key: 'system.contract_version', scope: 'global', value: '0.15.9644', reason: 'registry remaining keys test' });
+      { key: 'system.contract_version', scope: 'global', value: '0.15.9654', reason: 'registry remaining keys test' });
     expect(goodPattern.status).toBe(200);
     const del = await admin.api.call('delete', '/settings/engine/value',
       { key: 'system.contract_version', scope: 'global', reason: 'registry remaining keys test' });
