@@ -9,12 +9,19 @@ let config = {
   incident_investigation: { enabled: false, require_capa_verification: true, external_notify: false },
 };
 let version = 1;
-const body = () => ({ config, version, can_edit: true, updated_at: null });
+let policies: Record<string, unknown>[] = [];
+const body = () => ({ config, version, can_edit: true, updated_at: null, policies });
 
 let stampSeq = 0;
 const stamps: Record<string, unknown>[] = [];
 
 export const advancedOpsHandlers = [
+  http.post(`${B}/approval-quorum/policies`, async ({ request }) => {
+    const b = (await request.json()) as Record<string, unknown>;
+    const row = { ...b, id: (b.id as string) ?? `pol-${policies.length + 1}`, branch_key: 'main', currency: null };
+    policies = [...policies.filter((p) => p.id !== row.id), row];
+    return HttpResponse.json(row);
+  }),
   http.post(`${B}/document-review/compare`, async ({ request }) => {
     const b = (await request.json()) as { file_id: string; compare_file_id: string };
     return HttpResponse.json({

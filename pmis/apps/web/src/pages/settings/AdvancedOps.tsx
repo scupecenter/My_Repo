@@ -3,6 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAdvancedOps, useSaveAdvancedOps, type AdvancedOpsSettings } from '@/api/advancedOps';
 import { QueryFallback } from '@/components/States';
+import { QuorumPolicies } from './QuorumPolicies';
 
 const AREAS = ['approval_quorum', 'vendor_sla', 'document_review', 'incident_investigation'] as const;
 
@@ -55,6 +56,7 @@ export function AdvancedOpsScreen() {
           </li>
         ))}
       </ul>
+      {d.config.approval_quorum?.enabled && <QuorumPolicies policies={d.policies ?? []} canEdit={d.can_edit} />}
       {save.isError && <p className="text-sm" data-testid="advanced-ops-error">{t('advancedOps.save_failed')}</p>}
     </section>
   );
