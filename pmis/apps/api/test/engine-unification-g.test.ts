@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inboxToStagedRows, parsePastedRows, runStagedImport, stagedCounts, IMPORT_PROFILES, type StagingImportProfile } from '../src/imports/import-runner';
+import { guardedWorkbookSource, inboxToStagedRows, parsePastedRows, runStagedImport, stagedCounts, IMPORT_PROFILES, type StagingImportProfile } from '../src/imports/import-runner';
 import { doorKindOf, EXPORT_KINDS, ExportKindRegistry } from '../src/exports/kinds';
 import { columnToFieldDef, placeholderErrors, placeholdersIn, renderTemplate, sanitizeHtml, validateAnswers, TEMPLATE_KINDS } from '../src/template-engine/template-engine';
 import { checkAnswers, type FieldForm } from '../src/field-forms/field-forms.service';
@@ -108,5 +108,27 @@ describe('template/form engine', () => {
 
   it('registry covers library, field forms, intake, record templates, custom fields, registers and mail', () => {
     expect(TEMPLATE_KINDS.map((k) => k.key)).toEqual(['library', 'field_form', 'intake', 'record_template', 'custom_field', 'register', 'mail']);
+  });
+});
+
+describe('remaining consumers migrated in the open carrier', () => {
+  it('every import profile and template kind is migrated except the Report Center export kind', () => {
+    expect(IMPORT_PROFILES.filter((p) => p.status === 'remaining')).toEqual([]);
+    expect(TEMPLATE_KINDS.filter((k) => k.status === 'remaining')).toEqual([]);
+    expect(EXPORT_KINDS.filter((k) => k.status === 'remaining').map((k) => k.key)).toEqual(['report']);
+  });
+
+  it('guardedWorkbookSource refuses a non-xlsx file through the caller door', async () => {
+    const reject = vi.fn(async (code: string, detail: string) => { throw new Error(`${code}:${detail}`); });
+    await expect(guardedWorkbookSource(
+      { originalname: 'x.xlsx', buffer: Buffer.from('not a zip') },
+      reject as never,
+      { guardFallback: 'The file is not accepted.', repack: () => null },
+    )).rejects.toThrow(/not_xlsx|macros_not_allowed/);
+    expect(reject).toHaveBeenCalledOnce();
+  });
+
+  it('mail placeholders render through the engine and unknown ones stay', () => {
+    expect(renderTemplate('Open {{app_url}} {{later}}', { app_url: 'https://x' }, { missing: 'keep' })).toBe('Open https://x {{later}}');
   });
 });

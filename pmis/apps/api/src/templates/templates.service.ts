@@ -11,6 +11,7 @@ import { DbService } from '../db/db.service';
 import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
 import { limit } from '../ops/ops-limits';
+import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
 export interface TplColumn {
@@ -223,8 +224,13 @@ export class TemplatesService {
     const cols = (x?: { columns: { code: string; label: string }[] }) => (Array.isArray(x?.columns) ? x!.columns : []);
     const prev = new Map(cols(a).map((c) => [c.code, c.label]));
     const next = new Map(cols(b).map((c) => [c.code, c.label]));
+    // One template/form engine (10900): the current columns also read as the library template definition.
+    const template_def: TemplateDef = {
+      kind: 'library', code: templateId, name_en: t.name, name_ar: t.name_ar ?? '', enabled: t.is_active,
+      fields: cols(b).map((c) => columnToFieldDef({ code: c.code, label_en: c.label })),
+    };
     return {
-      template_id: templateId, from: a?.version ?? null, to, issued_at: b.published_at, reason: b.reason,
+      template_id: templateId, template_def, from: a?.version ?? null, to, issued_at: b.published_at, reason: b.reason,
       added: a ? [...next].filter(([c]) => !prev.has(c)).map(([code, label]) => ({ code, label })) : [],
       removed: a ? [...prev].filter(([c]) => !next.has(c)).map(([code, label]) => ({ code, label })) : [],
       renamed: a ? [...next].filter(([c, l]) => prev.has(c) && prev.get(c) !== l).map(([code, l]) => ({ code, from_label: prev.get(code)!, to_label: l })) : [],

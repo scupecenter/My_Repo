@@ -22,7 +22,8 @@ import { ImportJobsService } from '../templates/import-jobs.service';
 import { UPLOAD_ASYNC_FACTOR } from '../templates/import.service';
 import { TPL_SHEET } from '../templates/templates.service';
 import type { UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { guardedWorkbookSource } from '../imports/import-runner';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
 import { limit } from '../ops/ops-limits';
@@ -128,12 +129,11 @@ export class MasterImportService {
     if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
     const sha = sha256(file.buffer);
     const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha };
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return this.reject(auth, requestId, guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.', ctx);
-
-    // a file with prefixed SpreadsheetML is rewritten to the plain form, and the rewrite passes the same guard before it is read
-    const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-    const source = repacked && guardXlsx(file.originalname, repacked).ok ? repacked : file.buffer;
+    // One import runner (10900): the shared guarded source (guard, then the prefixed-SpreadsheetML rewrite
+    // through the same guard); the Master keeps its own OOXML reader and refusal door.
+    const source = await guardedWorkbookSource(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
+      guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
+    });
     let wb: OoxmlWorkbook;
     try {
       wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
@@ -455,10 +455,9 @@ export class MasterImportService {
       await this.syslog.write('warn', 'legacy Master import: the stored file does not match its run', { run_id: id }, auth.user.id, undefined, 'master-import');
       throw new ProblemException(409, 'invalid_transition', { detail: 'The stored file does not match this run: upload the Master again.' });
     }
-    const guard = guardXlsx(fileName, buf);
-    if (!guard.ok) throw new ProblemException(422, 'template_rejected', { detail: guard.detail ?? 'The file is not accepted.', extra: { reason: guard.reason ?? 'not_xlsx' } });
-    const repacked = normalizeSpreadsheetPrefixes(buf);
-    const source = repacked && guardXlsx(fileName, repacked).ok ? repacked : buf;
+    const source = await guardedWorkbookSource({ originalname: fileName, buffer: buf }, async (code, detail) => {
+      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code } });
+    }, { guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes });
     const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
       SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
     const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);

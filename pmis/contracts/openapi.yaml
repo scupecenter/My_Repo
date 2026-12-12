@@ -769,6 +769,26 @@ paths:
       summary: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
       responses:
         '200': { description: The registry. }
+
+  /engines/import/paste-preview:
+    post:
+      operationId: previewPastedImport
+      summary: Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, fields]
+              properties:
+                text: { type: string, maxLength: 2000000 }
+                fields: { type: array, items: { type: string }, minItems: 1, maxItems: 100 }
+                delimiter: { type: string, enum: ["\t", ",", ";"] }
+                header: { type: boolean }
+      responses:
+        '200': { description: Staged rows, unknown columns and errors. }
+        '403': { description: The import engine is switched off in the engines settings. }
   /engines/templates/kinds:
     get:
       operationId: listTemplateKinds

@@ -23,13 +23,13 @@ export interface TemplateKind {
 }
 
 export const TEMPLATE_KINDS: readonly TemplateKind[] = [
-  { key: 'library', label_en: 'Template library', label_ar: 'مكتبة القوالب', module: 'templates', status: 'remaining', placeholders: ['*'] },
+  { key: 'library', label_en: 'Template library', label_ar: 'مكتبة القوالب', module: 'templates', status: 'migrated', placeholders: ['*'] },
   { key: 'field_form', label_en: 'Field forms', label_ar: 'نماذج الميدان', module: 'field_forms', status: 'migrated', placeholders: ['site_code', 'site_name', 'form_code', 'submitted_at'] },
-  { key: 'intake', label_en: 'Public intake forms', label_ar: 'نماذج الاستقبال العامة', module: 'intake', status: 'remaining', placeholders: ['form_code', 'submitted_at'] },
-  { key: 'record_template', label_en: 'Record templates', label_ar: 'قوالب السجلات', module: 'record_templates', status: 'remaining', placeholders: ['*'] },
-  { key: 'custom_field', label_en: 'Custom fields', label_ar: 'الحقول المخصصة', module: 'custom_fields', status: 'remaining', placeholders: ['*'] },
-  { key: 'register', label_en: 'Register columns', label_ar: 'أعمدة السجلات', module: 'registers', status: 'remaining', placeholders: ['*'] },
-  { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'remaining', placeholders: ['recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
+  { key: 'intake', label_en: 'Public intake forms', label_ar: 'نماذج الاستقبال العامة', module: 'intake', status: 'migrated', placeholders: ['form_code', 'submitted_at'] },
+  { key: 'record_template', label_en: 'Record templates', label_ar: 'قوالب السجلات', module: 'record_templates', status: 'migrated', placeholders: ['*'] },
+  { key: 'custom_field', label_en: 'Custom fields', label_ar: 'الحقول المخصصة', module: 'custom_fields', status: 'migrated', placeholders: ['*'] },
+  { key: 'register', label_en: 'Register columns', label_ar: 'أعمدة السجلات', module: 'registers', status: 'migrated', placeholders: ['*'] },
+  { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'migrated', placeholders: ['app_url', 'recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
 ];
 
 export const TEMPLATE_KIND_MAP: ReadonlyMap<string, TemplateKind> = new Map(TEMPLATE_KINDS.map((k) => [k.key, k]));
