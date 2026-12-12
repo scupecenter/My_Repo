@@ -148,7 +148,7 @@ The panel's test dialog takes the target number and the reason.
   the `ChannelConfig` / `ProviderAdapter` / `renderMessage` imports with
   `channel-registry.ts`, and keep one adapter set: #2819's
   `whatsappAdapter(fetchFn)` delegates to `WhatsappAdapter`, and one `classify`
-  mapping is used in both places (see the 408 note above).
+  
 - **Rebase points (trivial):** `OutboundSettings.tsx` (this PR mounts the panel
   after the channels section, which #2819 replaces with the generic card — keep
   both), `HANDOVER.md` (append at end), `en.json` / `ar.json` (a new top-level
