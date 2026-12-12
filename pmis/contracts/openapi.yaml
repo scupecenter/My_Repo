@@ -595,7 +595,6 @@ security:
 tags:
   - name: engines
     description: "Engine package H (0.15.10710-0.15.10714): search, scoring, validation/contract, labels and attachments behind one door."
-tags:
   - name: time
     description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages

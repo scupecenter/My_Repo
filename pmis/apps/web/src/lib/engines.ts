@@ -18,7 +18,7 @@ export {
   normalizeSearchText,
   resolveLabel,
   validateContract,
-} from '../../../packages/contracts/src/index';
+} from '../../../../packages/contracts/src/index';
 export type {
   AttachmentProfileDef,
   AttachmentStatus,
@@ -32,4 +32,4 @@ export type {
   ScoreFactorDef,
   ScoreInput,
   SearchScopeKind,
-} from '../../../packages/contracts/src/index';
+} from '../../../../packages/contracts/src/index';

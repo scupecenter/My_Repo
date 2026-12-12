@@ -15,11 +15,13 @@ export class EnginesController {
 
   @Get('status')
   status(@Auth() _auth: AuthContext) {
+    void _auth;
     return this.engines.status();
   }
 
   @Get('search/corpora')
   searchCorpora(@Auth() _auth: AuthContext) {
+    void _auth;
     return this.engines.searchCorpora();
   }
 
@@ -48,6 +50,7 @@ export class EnginesController {
 
   @Get('scoring/profiles')
   scoreProfiles(@Auth() _auth: AuthContext) {
+    void _auth;
     return this.engines.scoreProfiles();
   }
 
@@ -70,6 +73,7 @@ export class EnginesController {
 
   @Get('contracts/schemas')
   contractSchemas(@Auth() _auth: AuthContext) {
+    void _auth;
     return this.engines.contractSchemas();
   }
 
@@ -109,6 +113,7 @@ export class EnginesController {
 
   @Get('attachments/profiles')
   attachmentProfiles(@Auth() _auth: AuthContext) {
+    void _auth;
     return this.engines.attachmentProfiles();
   }
 
