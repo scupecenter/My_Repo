@@ -17,6 +17,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { assertListParents } from './list-parent';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TaskViewService, UserRefDto } from './task-view.service';
+import { assertSeparationOfDuties } from '../approvals-engine/sod';
 
 export type TransitionAction = 'submit' | 'review' | 'approve';
 
@@ -36,7 +37,7 @@ const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'not a calendar date');
-const noteSchema = z.object({ note: z.string().max(2000).optional(), via: viaSchema.optional() }).strict();
+const noteSchema = z.object({ note: z.string().max(2000).optional(), via: viaSchema.optional(), break_glass_reason: z.string().trim().min(10).max(1000).optional() }).strict();
 const startSchema = z.object({ actual_start: dateSchema.optional(), via: viaSchema.optional() }).strict();
 const rejectSchema = z
   .object({
@@ -167,7 +168,7 @@ export class WorkflowService {
     await this.visible(auth, taskId);
     if (action === 'approve') await this.stepUp.require(auth);
     await setVia(this.db.tx, body.via);
-    const r = await this.transitionRaw(auth, taskId, action, version, body.note ?? null);
+    const r = await this.transitionRaw(auth, taskId, action, version, body.note ?? null, body.break_glass_reason);
     return this.result(auth, taskId, r);
   }
 
@@ -182,12 +183,19 @@ export class WorkflowService {
   }
 
   /** The database call alone (also used one by one by the bulk endpoint). */
-  async transitionRaw(auth: AuthContext, taskId: string, action: TransitionAction, version: number | null, note: string | null): Promise<WfResult> {
+  async transitionRaw(auth: AuthContext, taskId: string, action: TransitionAction, version: number | null, note: string | null, breakGlassReason?: string): Promise<WfResult> {
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     // conditional documents that apply now are slots before the engine counts the missing ones; Q226: before a review or an approval the
     // "pending determination" flag of a rule is refreshed too (an approved Procurement order may have decided it since)
     await this.documents.syncTaskById(taskId);
     if (action === 'submit') await this.requirePhotos(taskId);
+    if (action === 'review' || action === 'approve') {
+      // Separation of duties: the latest submitter may not review/approve their own task (wf_review/wf_approve).
+      const sub = await this.db.tx.$queryRaw<{ acted_by: string | null }[]>(Prisma.sql`
+        SELECT acted_by::text AS acted_by FROM workflow_steps
+        WHERE task_id = ${taskId}::uuid AND action::text = 'submit' ORDER BY created_at DESC, id DESC LIMIT 1`);
+      note = await assertSeparationOfDuties(this.db, auth, 'workflow_tasks', sub[0]?.acted_by ?? null, breakGlassReason, stepOk, note);
+    }
     const fn = action === 'submit' ? Prisma.sql`wf_submit` : action === 'review' ? Prisma.sql`wf_review` : Prisma.sql`wf_approve`;
     return this.call(auth, Prisma.sql`SELECT ${fn}(${taskId}::uuid, ${version}::int, ${note}::text, ${stepOk}::boolean) AS r`);
   }

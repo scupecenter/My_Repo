@@ -19,8 +19,8 @@ ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('approvals.separation_of_duties',
-        '{"enabled": true, "registers": ["invoices", "financial_advances", "warranty_dlp", "contract_boq"], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb,
-        'Separation of duties {enabled, registers (empty = every register), apply_to_admins, break_glass_allowed}: creator cannot review/approve own record; finance/closure registers on by default, break-glass needs reason + step-up and is noted in history. Changed only through admin_set_approval_engine.',
+        '{"enabled": true, "registers": ["invoices", "financial_advances", "warranty_dlp", "contract_boq", "workflow_tasks", "site_creation"], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb,
+        'Separation of duties {enabled, registers (empty = every register), apply_to_admins, break_glass_allowed}: creator cannot review/approve own record; finance/closure registers, workflow tasks and site-creation drafts on by default, break-glass needs reason + step-up and is noted in history. Changed only through admin_set_approval_engine.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -185,7 +185,7 @@ BEGIN
   SELECT * INTO s FROM public.settings WHERE key = 'approvals.engine';
   RETURN public.approval_engine_cfg() || jsonb_build_object(
     'separation_of_duties', coalesce((SELECT value FROM public.settings WHERE key = 'approvals.separation_of_duties'),
-      '{"enabled": true, "registers": ["invoices", "financial_advances", "warranty_dlp", "contract_boq"], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb),
+      '{"enabled": true, "registers": ["invoices", "financial_advances", "warranty_dlp", "contract_boq", "workflow_tasks", "site_creation"], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb),
     'areas', public.approval_areas(),
     'stages', coalesce((SELECT jsonb_agg(jsonb_build_object('area', d.area, 'register_key', nullif(d.register_key, ''), 'seq', d.seq, 'name_en', d.name_en, 'name_ar', d.name_ar,
                                                              'rule', d.rule, 'is_active', d.is_active) ORDER BY d.area, d.register_key, d.seq) FROM public.approval_stage_defs d), '[]'::jsonb),

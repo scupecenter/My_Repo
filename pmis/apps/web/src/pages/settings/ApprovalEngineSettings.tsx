@@ -7,7 +7,8 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 interface Stage { area: string; register_key: string | null; seq: number; name_en: string; name_ar: string; rule: 'any_one' | 'all_members' | 'quorum'; is_active: boolean }
-interface State { enabled: boolean; areas: { key: string; name_en: string; name_ar: string }[]; stages: Stage[]; version: number; can_edit: boolean }
+interface Sod { enabled: boolean; registers: string[]; apply_to_admins: boolean; break_glass_allowed: boolean }
+interface State { enabled: boolean; separation_of_duties: Sod; areas: { key: string; name_en: string; name_ar: string }[]; stages: Stage[]; version: number; can_edit: boolean }
 
 /**
  * Settings > Alerts > Approval engine: the complete state/approval engine settings in one clear
@@ -20,15 +21,15 @@ export function ApprovalEngineSettings() {
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['approval-engine-settings'], queryFn: () => api.get<State>('/approval-engine') });
-  const save = useMutation<State, ApiError, { version: number; reason: string; enabled: boolean; stages: Stage[] }>({
-    mutationFn: ({ version, reason, enabled, stages }) => api.put('/approval-engine', { version, body: { enabled, stages, reason } }),
+  const save = useMutation<State, ApiError, { version: number; reason: string; enabled: boolean; stages: Stage[]; separation_of_duties: Sod }>({
+    mutationFn: ({ version, reason, enabled, stages, separation_of_duties }) => api.put('/approval-engine', { version, body: { enabled, stages, separation_of_duties, reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['approval-engine-settings'] }),
   });
-  const [draft, setDraft] = useState<{ enabled: boolean; stages: Stage[] } | null>(null);
+  const [draft, setDraft] = useState<{ enabled: boolean; stages: Stage[]; sod: Sod } | null>(null);
   const [open, setOpen] = useState(false);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="approval-engine-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="approval-engine-loading" />;
-  const v = draft ?? { enabled: q.data.enabled, stages: q.data.stages };
+  const v = draft ?? { enabled: q.data.enabled, stages: q.data.stages, sod: q.data.separation_of_duties };
   const setStage = (i: number, patch: Partial<Stage>) => setDraft({ ...v, stages: v.stages.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const ar = i18n.language.startsWith('ar');
   return (
@@ -46,6 +47,28 @@ export function ApprovalEngineSettings() {
       <p className="text-sm" data-testid="approval-engine-areas">
         {t('approvalEngineSet.areas')}: {q.data.areas.map((a) => (ar && a.name_ar ? a.name_ar : a.name_en)).join(' · ') || '—'}
       </p>
+      <div className="space-y-2 rounded border border-line p-3" data-testid="approval-engine-sod">
+        <h3 className="font-semibold">{t('approvalEngineSet.sod_title')}</h3>
+        <p className="text-sm text-mute">{t('approvalEngineSet.sod_note')}</p>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" disabled={!q.data.can_edit} data-testid="sod-enabled" checked={v.sod.enabled}
+            onChange={(e) => setDraft({ ...v, sod: { ...v.sod, enabled: e.target.checked } })} />
+          {t('approvalEngineSet.sod_enabled')}
+        </label>
+        <label className="block text-sm">{t('approvalEngineSet.sod_registers')}
+          <input className="input mt-1 w-full" dir="ltr" disabled={!q.data.can_edit} data-testid="sod-registers"
+            value={v.sod.registers.join(', ')}
+            onChange={(e) => setDraft({ ...v, sod: { ...v.sod, registers: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) } })} />
+          <span className="mt-1 block text-xs text-mute">{t('approvalEngineSet.sod_registers_note')}</span></label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!q.data.can_edit} data-testid="sod-apply-admins" checked={v.sod.apply_to_admins}
+            onChange={(e) => setDraft({ ...v, sod: { ...v.sod, apply_to_admins: e.target.checked } })} />
+          {t('approvalEngineSet.sod_apply_admins')}</label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!q.data.can_edit} data-testid="sod-break-glass" checked={v.sod.break_glass_allowed}
+            onChange={(e) => setDraft({ ...v, sod: { ...v.sod, break_glass_allowed: e.target.checked } })} />
+          {t('approvalEngineSet.sod_break_glass')}</label>
+      </div>
       <div className="space-y-2">
         <h3 className="font-semibold">{t('approvalEngineSet.stages')}</h3>
         {v.stages.length === 0 && <p className="text-sm text-mute" data-testid="approval-engine-no-stages">{t('approvalEngineSet.no_stages')}</p>}
@@ -86,7 +109,7 @@ export function ApprovalEngineSettings() {
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="approval-engine-dialog" title={t('approvalEngineSet.title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: q.data.version, reason, enabled: v.enabled, stages: v.stages }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
+          onSubmit={(reason) => save.mutate({ version: q.data.version, reason, enabled: v.enabled, stages: v.stages, separation_of_duties: v.sod }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
       )}
     </section>
   );

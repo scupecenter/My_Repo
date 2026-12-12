@@ -12934,5 +12934,5 @@
     "is_active": "Active",
     "remove": "Remove",
     "add_stage": "Add stage"
-  }
+  , "sod_title": "Separation of duties", "sod_note": "The person who created or submitted a record cannot review or approve it. Covers the listed registers, workflow tasks and site-creation drafts.", "sod_enabled": "Turn on separation of duties", "sod_registers": "Covered scopes (comma-separated)", "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.", "sod_apply_admins": "Apply to System Admins too", "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"}
 }

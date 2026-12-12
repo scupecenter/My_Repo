@@ -19449,6 +19449,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. */
+        SeparationOfDuties: {
+            enabled: boolean;
+            registers: string[];
+            apply_to_admins: boolean;
+            /** @description Break-glass self-approval needs a reason and step-up and is noted in history. */
+            break_glass_allowed: boolean;
+        };
+        ApprovalEngineState: {
+            enabled: boolean;
+            separation_of_duties: components["schemas"]["SeparationOfDuties"];
+            areas: {
+                [key: string]: unknown;
+            }[];
+            stages: {
+                [key: string]: unknown;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
         MailModule: {
             enabled: boolean;
             version: number;

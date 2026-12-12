@@ -11,6 +11,8 @@ import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TaskViewService } from '../workflow/task-view.service';
+import { StepUpService } from '../auth/step-up.service';
+import { assertSeparationOfDuties } from '../approvals-engine/sod';
 
 const DRAFT_STATUSES = ['entry', 'in_approval', 'approved', 'rejected', 'discarded'];
 
@@ -19,7 +21,7 @@ const DRAFT_STATUSES = ['entry', 'in_approval', 'approved', 'rejected', 'discard
  * (site_new_clean): an unknown field (a landlord, a phone, an e-mail) is refused there with 422 `unknown_field`, because those data are not loaded (Q469).
  */
 const draftBody = z.record(z.string(), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()])).refine((v) => Object.keys(v).length <= 40, 'too many fields');
-const decisionBody = z.object({ action: z.enum(['approve', 'reject']), note: z.string().trim().max(2000).optional() }).strict();
+const decisionBody = z.object({ action: z.enum(['approve', 'reject']), note: z.string().trim().max(2000).optional(), break_glass_reason: z.string().trim().min(10).max(1000).optional() }).strict();
 
 interface DraftRow {
   id: string;
@@ -50,6 +52,7 @@ export class SiteDraftsService {
     private readonly db: DbService,
     private readonly access: AccessService,
     private readonly view: TaskViewService,
+    private readonly stepUp: StepUpService,
   ) {}
 
   /** A savepoint around a database function: its refusals become problems and the request transaction stays usable. */
@@ -191,7 +194,15 @@ export class SiteDraftsService {
     const version = parseIfMatch(ifMatch);
     const body = parse(decisionBody, raw);
     await this.one(auth, id, false);
-    const r = await this.call(Prisma.sql`SELECT site_draft_decide(${id}::uuid, ${version}::int, ${body.action}::text, ${body.note ?? null}::text) AS r`);
+    let note: string | null = body.note ?? null;
+    if (body.action === 'approve') {
+      // Separation of duties: the draft creator may not approve their own site-creation draft.
+      const rows = await this.db.tx.$queryRaw<{ created_by: string }[]>(
+        Prisma.sql`SELECT created_by::text AS created_by FROM site_drafts WHERE id = ${id}::uuid`);
+      const stepOk = Boolean(await this.stepUp.validUntil(auth));
+      note = await assertSeparationOfDuties(this.db, auth, 'site_creation', rows[0]?.created_by ?? null, body.break_glass_reason, stepOk, note);
+    }
+    const r = await this.call(Prisma.sql`SELECT site_draft_decide(${id}::uuid, ${version}::int, ${body.action}::text, ${note}::text) AS r`);
     return this.withWarnings(auth, r);
   }
 

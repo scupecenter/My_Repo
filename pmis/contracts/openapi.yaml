@@ -5062,6 +5062,27 @@ paths:
               required: [Operations]
               properties:
                 schemas:
+    SeparationOfDuties:
+      type: object
+      description: 'Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. Finance/closure registers, workflow tasks and site-creation drafts are on by default.'
+      required: [enabled, registers, apply_to_admins, break_glass_allowed]
+      properties:
+        enabled: {type: boolean}
+        registers: {type: array, maxItems: 200, items: {type: string, maxLength: 60}}
+        apply_to_admins: {type: boolean}
+        break_glass_allowed: {type: boolean, description: 'Break-glass self-approval needs a reason and step-up and is noted in history.'}
+    ApprovalEngineState:
+      type: object
+      required: [enabled, separation_of_duties, areas, stages, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
+        areas: {type: array, items: {type: object, additionalProperties: true}}
+        stages: {type: array, items: {type: object, additionalProperties: true}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], additionalProperties: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
                   type: array
                   items: { type: string }
                   examples: [['urn:ietf:params:scim:api:messages:2.0:PatchOp']]
@@ -29429,7 +29450,7 @@ paths:
   /approval-engine:
     get:
       tags: [approvals]
-      summary: Approval engine state (switch, areas, stages, version)
+      summary: Approval engine state (switch, areas, stages, separation of duties, version)
       operationId: getApprovalEngine
       responses:
         '200':
@@ -29438,7 +29459,7 @@ paths:
             ETag: {description: Quoted integer version, schema: {type: string}}
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/ApprovalEngineState'}
         '401': {description: Not signed in}
     put:
       tags: [approvals]
@@ -29456,9 +29477,10 @@ paths:
               properties:
                 enabled: {type: boolean}
                 stages: {type: array, maxItems: 200, items: {type: object, additionalProperties: true}}
+                separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
-        '200': {description: Updated state, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: Updated state, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalEngineState'}}}}
         '403': {description: Not an all-regions settings admin}
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
