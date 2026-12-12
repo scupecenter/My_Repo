@@ -113,8 +113,14 @@ export class AlertRulesService {
        WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
     const kpis = (await this.db.tx.$queryRaw<{ k: { code: string; label_en: string; label_ar: string; unit: string; direction: string }[] }[]>(Prisma.sql`
       SELECT dashboard_settings_catalogue() -> 'kpis' AS k`))[0]!.k;
+    // ISO-DEEP-E-PROB-03: per-kind source state, so a PMO rule waiting for its dictionary is visible.
+    const source_states = await this.db.tx.$queryRaw<{ kind: string; state: string }[]>(Prisma.sql`
+      SELECT k AS kind, report_alert_source_state(k) AS state FROM unnest(ARRAY[
+        'report_threshold','pmo_evm_variance','pmo_risk_threshold','pmo_gate_due',
+        'pmo_benefits_review_due','pmo_budget_overrun','pmo_capacity_crisis']) AS k`);
     return {
       rules,
+      source_states,
       catalogue: {
         kinds: [
           { kind: 'weekly_status_missing', params: [] },
