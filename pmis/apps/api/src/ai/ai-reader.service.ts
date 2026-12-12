@@ -142,9 +142,11 @@ export class AiReaderService {
   }
 
   /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */
-  async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined): Promise<{ records: AiRecordView[]; max_records: number }> {
+  async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined, capOverride?: number): Promise<{ records: AiRecordView[]; max_records: number }> {
     await this.gate();
-    const cap = await this.maxRecords();
+    // ISO-DEEP-E-PROB-11: one effective cap (the smaller of reader and ask caps), computed once by the caller.
+    const readerCap = await this.maxRecords();
+    const cap = capOverride && capOverride > 0 ? Math.min(readerCap, capOverride) : readerCap;
     if (anchors && anchors.length) {
       if (anchors.length > cap) {
         throw problems.validation([{ path: "/records", code: "too_long", message: `At most ${cap} records per call.` }], `One call reads at most ${cap} records.`);
