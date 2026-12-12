@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isIP } from 'node:net';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
@@ -186,7 +187,8 @@ export class AuthService {
     const row = rows[0];
     const locked = !!row?.locked_until && row.locked_until.getTime() > Date.now();
     const statusOk = row?.status === 'active' || row?.status === 'pending_assignment';
-    const eligible = !!row && !locked && statusOk;
+    // The real password is checked even while locked (see the known-address rule below); a dummy verify still covers no-match/status.
+    const eligible = !!row && statusOk;
 
     let ok = false;
     if (eligible && row) ok = await this.passwords.verify(row.password_hash, password);
@@ -200,9 +202,27 @@ export class AuthService {
     }
     if (!eligible) {
       await failed();
-      await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: locked ? 'locked' : 'status', ip }, row.user_id, requestId);
-      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: locked ? 'locked' : 'status' } });
+      await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'status', ip }, row.user_id, requestId);
+      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'status' } });
       throw problems.invalidCredentials();
+    }
+    // Lockout must not be a denial-of-service lever: anyone who knows an identifier could otherwise keep the account locked
+    // forever with lockout.failures wrong passwords per lockout.minutes. While locked, the correct password is accepted only
+    // from an address this account has signed in from within lockout.known_ip_days (0 turns the rule off); every other locked
+    // attempt gets the same 401 whether the password was right or wrong, counts for the per-address/per-identifier limiters,
+    // and neither extends the lock nor resets the failure count, so guessing gains no oracle and no extra rewarded attempts.
+    if (locked) {
+      const days = limit('lockout.known_ip_days');
+      const known = ok && days > 0 && !!ip && isIP(ip) !== 0 && (await this.db.client.$queryRaw<{ known: boolean }[]>(Prisma.sql`
+        SELECT EXISTS (SELECT 1 FROM user_sessions
+          WHERE user_id = ${row.user_id}::uuid AND ip = ${ip}::inet
+            AND created_at > now() - make_interval(days => ${days}::int)) AS known`))[0]?.known === true;
+      if (!known) {
+        await failed();
+        await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'locked', ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'locked' } });
+        throw problems.invalidCredentials();
+      }
     }
 
     // 0904 (N-108, block part): the explicit sign-in block. Checked only after the password passed, so a wrong-password
