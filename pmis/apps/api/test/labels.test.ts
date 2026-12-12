@@ -50,7 +50,7 @@ describe('personal labels', () => {
     // ENG-9a: tasks and document slots take labels too, and only the owner reads them
     const lab2 = (await ann.api.call('post', '/labels', { name: `Docs ${TAG}`, colour: 'blue' })).body.id as string;
     const tk = '5f0d2e0e-7d7e-4c0e-9a77-333333333333';
-    for (const kind of ['task', 'document']) {
+    for (const kind of ['task', 'document', 'snag', 'company', 'warehouse_item']) {
       expect((await ann.api.call('post', `/labels/${lab2}/assign`, { kind, ref_id: tk })).body).toMatchObject({ on: true, kind });
       expect((await ann.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([{ ref_id: tk, context: null, label_ids: [lab2] }]);
       expect((await ben.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([]);

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
+import { useLabelLinks, useLabels, type LabelKind } from '@/api/labels';
+import { LabelChip } from './LabelPicker';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
@@ -31,10 +33,12 @@ export type StdCol<T> = {
   multi?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols: baseCols, labelKind, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
+  /** item 26: the kind of the rows' ids in the person's own labels; adds a label column and a "my label" filter (the person's own labels only) */
+  labelKind?: LabelKind;
   rows: T[];
   rowId: (r: T) => string;
   rowTestId?: (r: T) => string;
@@ -73,6 +77,16 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
 }) {
   const { t } = useTranslation();
   const [own, setOwn] = useState('');
+  const lbls = useLabels(!!labelKind);
+  const links = useLabelLinks(labelKind ?? 'site', !!labelKind);
+  const [labelId, setLabelId] = useState('');
+  const linkMap = useMemo(() => new Map((links.data ?? []).map((l) => [l.ref_id, l.label_ids])), [links.data]);
+  const cols = useMemo<StdCol<T>[]>(() => {
+    if (!labelKind || !(lbls.data ?? []).length) return baseCols;
+    const named = (r: T) => (linkMap.get(rowId(r)) ?? []).map((id) => (lbls.data ?? []).find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => !!l);
+    return [...baseCols, { id: 'my_labels', label: t('labels.column'), w: 160, min: 90, multi: true, cell: (r: T) => <span className="flex flex-wrap gap-1">{named(r).map((l) => <LabelChip key={l.id} l={l} />)}</span>, text: (r: T) => named(r).map((l) => l.name).join(', ') }];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseCols, labelKind, lbls.data, linkMap, t]);
   const server = onQuery !== undefined;
   const q = server ? query ?? '' : own;
   const setQ = server ? onQuery : setOwn;
@@ -80,7 +94,11 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const tbl = useTablePrefs(screen, defs);
   const byId = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
   const needle = server ? '' : q.trim().toLowerCase();
-  const shown = useMemo(() => (needle ? rows.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows), [rows, cols, needle]);
+  const shown = useMemo(() => {
+    const byLabel = labelKind && labelId ? rows.filter((r) => (linkMap.get(rowId(r)) ?? []).includes(labelId)) : rows;
+    return needle ? byLabel.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : byLabel;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, cols, needle, labelKind, labelId, linkMap]);
   const label = (id: string) => byId.get(id)?.label ?? id;
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
@@ -88,8 +106,13 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       views={views}
       filter={filter}
       search={<SearchBox value={q} onChange={setQ} testid={searchTestId ?? `${testid}-search`} placeholder={t('tstd.search_table')} />}
-      extra={extra}
-      count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
+      extra={<>{extra}{labelKind && !!(lbls.data ?? []).length && (
+        <select className="input w-auto py-1 text-sm" value={labelId} data-testid={`${testid}-label-filter`} aria-label={t('labels.filter_mine')} title={t('labels.filter_mine_hint')} onChange={(e) => setLabelId(e.target.value)}>
+          <option value="">{t('labels.filter_mine')}</option>
+          {(lbls.data ?? []).filter((l) => l.is_active !== false).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </select>
+      )}</>}
+      count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle || labelId ? shown.length : total ?? rows.length} active={!!q.trim() || !!labelId} onClear={() => { setQ(''); setLabelId(''); }} />}
       primary={primary}
       layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}

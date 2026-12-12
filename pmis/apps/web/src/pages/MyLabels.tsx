@@ -34,6 +34,9 @@ export function MyLabels() {
   const regs = useLabelLinks('register_record');
   const tasks = useLabelLinks('task');
   const docs = useLabelLinks('document');
+  const snags = useLabelLinks('snag');
+  const cos = useLabelLinks('company');
+  const whs = useLabelLinks('warehouse_item');
   const ops = useLabelOps();
   const [only, setOnly] = useState('');
   const [name, setName] = useState('');
@@ -78,7 +81,10 @@ export function MyLabels() {
         const r = (regs.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const k = (tasks.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const d = (docs.data ?? []).filter((x) => x.label_ids.includes(l.id));
-        const total = s.length + r.length + k.length + d.length;
+        const sn = (snags.data ?? []).filter((x) => x.label_ids.includes(l.id));
+        const co = (cos.data ?? []).filter((x) => x.label_ids.includes(l.id));
+        const wi = (whs.data ?? []).filter((x) => x.label_ids.includes(l.id));
+        const total = s.length + r.length + k.length + d.length + sn.length + co.length + wi.length;
         const editing = renaming === l.id;
         return (
           <div key={l.id} className="card space-y-2 p-3" data-testid={`labels-group-${l.name}`}>
@@ -101,8 +107,11 @@ export function MyLabels() {
               {r.slice(0, MAX).map((x) => <li key={x.ref_id}>{x.context ? <Link className="text-accentText underline" to={`/registers/${x.context}?record=${x.ref_id}`}>{t('labels.record_in', { register: x.context })}</Link> : x.ref_id}</li>)}
               {k.slice(0, MAX).map((x) => <li key={x.ref_id}><TaskLink id={x.ref_id} /></li>)}
               {d.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-doc-${x.ref_id}`}>{t('labels.document_item')} {x.ref_id.slice(0, 8)}</li>)}
+              {sn.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-snag-${x.ref_id}`}>{t('labels.snag_item')} {x.ref_id.slice(0, 8)}</li>)}
+              {co.slice(0, MAX).map((x) => <li key={x.ref_id}><Link className="text-accentText underline" to={`/companies?company=${x.ref_id}`} data-testid={`labels-company-${x.ref_id}`}>{t('labels.company_item')} {x.ref_id.slice(0, 8)}</Link></li>)}
+              {wi.slice(0, MAX).map((x) => <li key={x.ref_id} className="text-mute" data-testid={`labels-whitem-${x.ref_id}`}>{t('labels.warehouse_item_item')} {x.ref_id.slice(0, 8)}</li>)}
               {total === 0 && <li className="text-mute">{t('labels.empty_label')}</li>}
-              {(s.length > MAX || r.length > MAX || k.length > MAX || d.length > MAX) && <li className="text-mute">{t('labels.more', { count: MAX })}</li>}
+              {(s.length > MAX || r.length > MAX || k.length > MAX || d.length > MAX || sn.length > MAX || co.length > MAX || wi.length > MAX) && <li className="text-mute">{t('labels.more', { count: MAX })}</li>}
             </ul>
           </div>
         );
