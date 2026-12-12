@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
 import { mediaLinkTo, useMediaOriginal, useMediaThumb, type MediaItem, type MediaSite } from '@/api/media';
 import { MediaGeoMap } from './MediaGeoMap';
+import { MediaProofing } from './MediaProofing';
 import { PanoramaView } from './PanoramaView';
 import { Tip } from './Tip';
 import { LoadingSkeleton } from './States';
@@ -77,6 +78,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
               </div>
             </div>
           </div>
+          {!video && <MediaProofing kind={it.kind} mediaId={it.id} imageSrc={it.mime_type.startsWith('image/') && !pano ? src : null} isPdf={it.mime_type === 'application/pdf'} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

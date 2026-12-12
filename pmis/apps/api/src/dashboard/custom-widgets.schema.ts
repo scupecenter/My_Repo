@@ -12,7 +12,7 @@ export const customWidgetSchema = z
     measure: z.enum(["count", "share", "avg_days"]),
     date_from: z.string().max(80).nullish(),
     date_to: z.string().max(80).nullish(),
-    chart: z.enum(["none", "bar", "donut"]).default("none"),
+    chart: z.enum(["none", "bar", "donut", "list"]).default("none"),
   })
   .strict();
 

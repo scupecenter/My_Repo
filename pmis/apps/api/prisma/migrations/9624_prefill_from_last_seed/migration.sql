@@ -1,0 +1,15 @@
+-- 9624_prefill_from_last_seed (C3-09): seed prefill_from_last on the reference-like columns.
+-- Mirror: db/sql/9624_prefill_from_last_seed.sql (kept identical to prisma/migrations/9624_prefill_from_last_seed/migration.sql).
+--
+--   Additive, data-only: no table, function, grant or permission changes. The flag was added by 0776 (B3)
+--   and seeded on the team columns (external_team) only. This seeds it on the other reference-like
+--   columns, per the decision table in docs/specs/c3-09-prefill-from-last-seeding.md: list, list_code,
+--   multi_site and warehouse_item. Text (which stores long_text, email, phone, link, datetime,
+--   auto_number and scan as formats), number (which stores currency, percentage and computed),
+--   date, yes_no, user, multi_user, file and child_list stay off: their values are per-record,
+--   personal, derived or unique and must never carry over. The admin door
+--   admin_reg_field_prefill_set (0776) is unchanged and stays the override: an admin flags or
+--   unflags any column in Settings > Register columns.
+--   Runs once, at migration time: a column added later defaults to off until an admin flags it.
+--   Idempotent: setting a flag that is already on changes nothing for that row.
+UPDATE register_fields SET prefill_from_last = true WHERE field_type IN ('list', 'list_code', 'multi_site', 'warehouse_item');

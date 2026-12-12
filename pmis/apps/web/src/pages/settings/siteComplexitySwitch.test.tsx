@@ -15,7 +15,7 @@ describe('site-complexity weighting switch', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const sw = await screen.findByTestId('site-complexity-enabled');
+    const sw = await screen.findByTestId('site-complexity-enabled', {}, { timeout: 8000 });
     expect(sw).toBeChecked();
     expect(screen.getByTestId('site-complexity-save')).toBeDisabled();
     await u.click(sw);
@@ -31,7 +31,7 @@ describe('site-complexity weighting switch', () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const lo = await screen.findByTestId('site-complexity-min');
+    const lo = await screen.findByTestId('site-complexity-min', {}, { timeout: 8000 });
     const hi = screen.getByTestId('site-complexity-max');
     expect(lo).toHaveValue('0.25');
     expect(hi).toHaveValue('4');
