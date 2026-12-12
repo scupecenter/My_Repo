@@ -1,6 +1,6 @@
 # Plan: ENG-28 shared calendar engine
 
-Spec: `docs/specs/eng-28-calendar-engine.md`.
+Spec: `docs/spec/eng-28-calendar-engine.md`.
 
 1. Read-only audit of every working-day implementation (in the spec).
 2. Migration 3150 and its mirror: guarded setting, write door, `notif_escalation_wd`, `notif_policy_tick` and `dash_build_cal` on the engine.

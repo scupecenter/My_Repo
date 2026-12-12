@@ -1,6 +1,6 @@
 # Plan: assignment module keys (gap 33)
 
-Spec: `docs/specs/g33-assignment-module-keys.md`. No migration.
+Spec: `docs/spec/g33-assignment-module-keys.md`. No migration.
 
 1. `unknownModuleKeys()` beside `customModuleKeys()` in `permissions/custom-modules.ts`.
 2. Guard in `tryAssign` and `tryUpdate`; `unknownModules()` read in the assignments service and controller.
