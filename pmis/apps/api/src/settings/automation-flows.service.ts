@@ -122,7 +122,12 @@ export class AutomationFlowsService {
     await this.requireAdmin();
     const schema = z.object({
       enabled: z.boolean(), assign: z.boolean(), transition: z.boolean(), create: z.boolean(), fill: z.boolean(),
-      comment: z.boolean(), escalate: z.boolean(), email: z.boolean(), webhook: z.boolean(), event_intake: z.boolean(), reason,
+      comment: z.boolean(), escalate: z.boolean(), email: z.boolean(), webhook: z.boolean(), event_intake: z.boolean(),
+      outbox: z.boolean().default(false),
+      outbox_max_attempts: z.number().int().min(1).max(20).default(5),
+      outbox_retry_minutes: z.number().int().min(1).max(1440).default(15),
+      outbox_batch: z.number().int().min(1).max(500).default(100),
+      reason,
     }).strict();
     const b = parse(schema, raw);
     const { reason: r, ...cfg } = b;
@@ -243,8 +248,10 @@ export class AutomationFlowsService {
    * Runs inside the job's transaction (tx); the condition compile reads configuration on the plain client, as the KPI values of alertRules do.
    */
   async runDaily(tx: Tx): Promise<number> {
+    // P4: drain due transactional-outbox events first (no-op while the outbox switch is OFF).
+    const drained = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_outbox_drain() AS j`;
     const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
-    let total = 0;
+    let total = Number(drained[0]?.j?.done ?? 0);
     const gov = await tx.$queryRaw<{ j: { total?: number } }[]>`SELECT governance_automation_run() AS j`;
     total += Number(gov[0]?.j?.total ?? 0);
     const byRule = new Map<string, PendingRow[]>();

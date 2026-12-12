@@ -202,7 +202,7 @@ describe('automation-flows routes (4297)', () => {
   it('orchestration: settings OFF by default, PMO event intake fires once and only when enabled', async () => {
     const list = await admin.api.call('get', PATH);
     expect(list.status).toBe(200);
-    expect(list.body.orchestration).toMatchObject({ enabled: false, event_intake: false, assign: false });
+    expect(list.body.orchestration).toMatchObject({ enabled: false, event_intake: false, assign: false, outbox: false, outbox_max_attempts: 5 });
     expect(list.body.catalogue.triggers.map((x: { kind: string }) => x.kind)).toContain('pmo_event');
     expect(list.body.catalogue.action_types).toContain('assign');
 
@@ -226,7 +226,8 @@ describe('automation-flows routes (4297)', () => {
 
     const put = await admin.api.call('put', `${PATH}/orchestration-settings`, {
       enabled: true, assign: false, transition: false, create: false, fill: false, comment: false,
-      escalate: false, email: false, webhook: false, event_intake: true, reason: 'Enable orchestration intake',
+      escalate: false, email: false, webhook: false, event_intake: true, outbox: true,
+      outbox_max_attempts: 3, outbox_retry_minutes: 5, outbox_batch: 50, reason: 'Enable orchestration intake',
     });
     expect(put.status, JSON.stringify(put.body)).toBe(200);
     expect(put.body).toMatchObject({ enabled: true, event_intake: true });
@@ -239,13 +240,28 @@ describe('automation-flows routes (4297)', () => {
       second = await db.query('SELECT automation_emit_event($1, $2, $3::jsonb, $4) AS j', ['pmo', 'gate_decided', subject, `${PREFIX}-dec-1`]);
       await db.query('COMMIT');
     } catch (e) { await db.query('ROLLBACK'); throw e; }
-    expect(first.rows[0].j.fired).toBe(1);
-    expect(second.rows[0].j.fired).toBe(0);
+    // Outbox ON: first emit queues + drains (fires once), the repeat is a canonical duplicate.
+    expect(first.rows[0].j.status).toBe('queued');
+    expect(first.rows[0].j.outbox.done).toBe(1);
+    expect(second.rows[0].j.status).toBe('duplicate');
+    // Cross-layer dedupe: the same occurrence under other source/event words fires nothing again.
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id, {});
+      const cross = await db.query('SELECT automation_emit_event($1, $2, $3::jsonb, $4) AS j',
+        ['approval', 'gate_decided', JSON.stringify({ decision_id: 'dec-1', occurrence_key: `${PREFIX}-dec-1` }), 'other-layer-key']);
+      expect(cross.rows[0].j.status).toBe('duplicate');
+      const rows = await db.query('SELECT status, attempts FROM automation_event_outbox WHERE dedupe_key = $1', [`${PREFIX}-dec-1`]);
+      expect(rows.rows).toHaveLength(1);
+      expect(rows.rows[0]).toMatchObject({ status: 'done', attempts: 1 });
+      await db.query('COMMIT');
+    } catch (e) { await db.query('ROLLBACK'); throw e; }
 
     // Restore OFF so other suites see the default.
     const restore = await admin.api.call('put', `${PATH}/orchestration-settings`, {
       enabled: false, assign: false, transition: false, create: false, fill: false, comment: false,
-      escalate: false, email: false, webhook: false, event_intake: false, reason: 'Restore orchestration OFF',
+      escalate: false, email: false, webhook: false, event_intake: false, outbox: false,
+      outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, reason: 'Restore orchestration OFF',
     });
     expect(restore.status).toBe(200);
   });

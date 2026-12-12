@@ -401,6 +401,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
+| automation_event_outbox | LOG | Transactional event outbox (4297, P4): one row per canonical occurrence across layers, with attempts/backoff/dead state; drained by the automation job. |
 | automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
 | governance_automation_runs | LOG | Governance automation journal: one claim per kind, target and period (10930); settings stay in `settings`. |
 | work_calendars | KEEP | Calendar (weekend). |

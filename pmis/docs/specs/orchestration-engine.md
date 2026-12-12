@@ -12,6 +12,14 @@ activates and adds data on Settings > Alerts > Automations; no coding is ever ne
   Idempotent: the fire claim is `(rule, period_key, target)`; a repeat emit fires nothing.
   A failing flow releases its claim for retry and never fails the emitting engine.
 - Daily pending scan (job_registry-gated `automation_flows` step): state/date/idle/weekly/scheduled.
+- Transactional outbox + cross-layer dedupe (P4): the occurrence identity is canonical and layer-free
+  (`subject.occurrence_key`, else the dedupe argument; never source/event), so the same occurrence
+  emitted by PMO and by a PMIS engine fires once. `automation_event_outbox` (UNIQUE dedupe_key) is
+  enqueued in the emitter's transaction when the `outbox` switch is ON, drained immediately and by the
+  daily job (`automation_outbox_drain`), with admin settings for max attempts, retry minutes and batch;
+  exhausted rows are `dead` with `last_error` kept. All switches OFF by default.
+- Emitters wired in their carriers (guarded, merge-order safe, no-op while intake OFF): stage-gate
+  decisions #3871 (`pmo/gate_decided`), programme/project membership #3915, portfolio/project #3913.
 
 ## Triggers (closed, all selectable on the admin screen)
 `state_changed`, `date_reached`, `record_idle`, `weekly_status_missing`,
@@ -30,7 +38,8 @@ Each executed new action is audited `automation_action`; emits are audited `auto
 
 ## Settings (complete, OFF by default)
 `automation.orchestration`: master `enabled` + `assign`/`transition`/`create`/`fill`/`comment`/
-`escalate`/`email`/`webhook`/`event_intake`, each a switch on the admin screen, saved with a reason
+`escalate`/`email`/`webhook`/`event_intake`/`outbox`, each a switch on the admin screen, plus
+`outbox_max_attempts` (1–20), `outbox_retry_minutes` (1–1440) and `outbox_batch` (1–500), saved with a reason
 and audited. Rules themselves start OFF; preview (dry run) and fire log per rule.
 Scheduling is the existing `job_registry` (the `automation_flows` loop is gated like every loop).
 

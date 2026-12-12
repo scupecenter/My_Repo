@@ -335,13 +335,19 @@ export function AutomationFlows() {
   const setOrch = useSetOrchestrationSettings();
   const [orch, setOrchState] = useState<Record<string, boolean> | null>(null);
   const [askOrchReason, setAskOrchReason] = useState(false);
+  const [orchNums, setOrchNums] = useState<Record<string, number> | null>(null);
   const update = useUpdateAutomationFlow();
   const [f, setF] = useState<Form | null>(null);
   const [askReason, setAskReason] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-automation-flows"><QueryFallback queries={[q]} testid="am-loading" /></section>;
 
   const { rules, alert_rules, link_triggers, catalogue, orchestration, governance } = q.data;
-  const orchVal = orch ?? Object.fromEntries(Object.entries(orchestration).filter(([k]) => k !== 'version').map(([k, val]) => [k, val === true]));
+  const orchVal = orch ?? Object.fromEntries(Object.entries(orchestration).filter(([k, val]) => k !== 'version' && typeof val === 'boolean').map(([k, val]) => [k, val === true]));
+  const orchNumVal = orchNums ?? {
+    outbox_max_attempts: Number((orchestration as Record<string, unknown>).outbox_max_attempts ?? 5),
+    outbox_retry_minutes: Number((orchestration as Record<string, unknown>).outbox_retry_minutes ?? 15),
+    outbox_batch: Number((orchestration as Record<string, unknown>).outbox_batch ?? 100),
+  };
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
   const v = f;
@@ -402,6 +408,16 @@ export function AutomationFlows() {
               <input type="checkbox" data-testid={`am-orch-${k}`} checked={orchVal[k] === true}
                 onChange={(e) => setOrchState({ ...orchVal, [k]: e.target.checked })} />
               {t(`automationFlows.orch_${k}`, { defaultValue: k })}
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {(['outbox_max_attempts', 'outbox_retry_minutes', 'outbox_batch'] as const).map((k) => (
+            <label key={k} className="inline-flex items-center gap-1 text-sm">
+              {t(`automationFlows.orch_${k}`, { defaultValue: k })}
+              <input type="number" className="input w-24" data-testid={`am-orch-${k}`} value={orchNumVal[k]}
+                min={1} max={k === 'outbox_max_attempts' ? 20 : k === 'outbox_retry_minutes' ? 1440 : 500}
+                onChange={(e) => setOrchNums({ ...orchNumVal, [k]: Number(e.target.value) })} />
             </label>
           ))}
         </div>
@@ -682,7 +698,9 @@ export function AutomationFlows() {
       {askOrchReason && (
         <FormDialog open onClose={() => setAskOrchReason(false)} testid="am-orch-dialog" title={t('automationFlows.orch_title')} busy={setOrch.isPending}
           error={setOrch.isError ? errText(setOrch.error!, t) : null}
-          onSubmit={(reason) => setOrch.mutate({ enabled: orchVal.enabled === true, assign: orchVal.assign === true, transition: orchVal.transition === true, create: orchVal.create === true, fill: orchVal.fill === true, comment: orchVal.comment === true, escalate: orchVal.escalate === true, email: orchVal.email === true, webhook: orchVal.webhook === true, event_intake: orchVal.event_intake === true, reason },
+          onSubmit={(reason) => setOrch.mutate({ enabled: orchVal.enabled === true, assign: orchVal.assign === true, transition: orchVal.transition === true, create: orchVal.create === true, fill: orchVal.fill === true, comment: orchVal.comment === true, escalate: orchVal.escalate === true, email: orchVal.email === true, webhook: orchVal.webhook === true, event_intake: orchVal.event_intake === true, outbox: orchVal.outbox === true,
+            outbox_max_attempts: orchNumVal.outbox_max_attempts, outbox_retry_minutes: orchNumVal.outbox_retry_minutes,
+            outbox_batch: orchNumVal.outbox_batch, reason },
             { onSuccess: () => { toast(t('settings.audited')); setAskOrchReason(false); setOrchState(null); }, onError: () => setAskOrchReason(false) })} />
       )}
       {askReason && (

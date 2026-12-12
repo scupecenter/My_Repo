@@ -73,6 +73,21 @@
 -- each enabled matching flow once (fire claim = idempotency, a repeat emit fires nothing) and returns counts.
 -- A failing flow never fails the emitting engine: its fire claim is released for a later retry and the error
 -- is reported in the result.
+--
+-- OUTBOX + CROSS-LAYER DEDUPE (architecture P4, 2026-12-12). The occurrence identity is canonical and
+-- layer-free: subject.occurrence_key when the emitter names one, else the dedupe argument -- never
+-- source/event. The same real occurrence emitted by the PMO layer and again by a PMIS engine (different
+-- source/event words, same occurrence_key) is ONE occurrence: automation_event_outbox.dedupe_key is
+-- UNIQUE on that canonical key and the fire period_key is 'event:' || dedupe_key, so no flow fires twice
+-- across layers. With the outbox switch ON (OFF by default, like every orchestration switch) an emit is
+-- first durably enqueued in the caller's transaction (transactional outbox: the event exists iff the
+-- emitting write commits), then drained immediately; a flow failure leaves the row pending with attempts,
+-- last_error and available_at backoff, and the daily automation_flows job drains due rows
+-- (automation_outbox_drain, batch/max-attempts/retry-minutes are admin settings) until done or dead.
+-- With the outbox switch OFF the intake keeps its synchronous behaviour, still on the canonical key.
+-- Emitters wired in their own carriers call this one door guarded by to_regprocedure (merge-order safe,
+-- no-op while intake is OFF): stage-gate decisions (#3871, pmo/gate_decided), programme save/project
+-- membership (#3915), portfolio/project save (#3913). No emitter writes its own queue or dedupe store.
 
 CREATE TABLE IF NOT EXISTS public.automation_flows (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -99,6 +114,26 @@ CREATE TABLE IF NOT EXISTS public.automation_flow_fires (
 ALTER TABLE public.automation_flows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_flows FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'automation_flows' AND policyname = 'rls_seed_write') THEN CREATE POLICY rls_seed_write ON public.automation_flows FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding()); END IF; END $$;
+-- Transactional outbox for engine events (P4): one row per canonical occurrence, whatever layer emitted it.
+CREATE TABLE IF NOT EXISTS public.automation_event_outbox (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  dedupe_key text NOT NULL UNIQUE CHECK (char_length(btrim(dedupe_key)) BETWEEN 1 AND 240),
+  source text NOT NULL,
+  event text NOT NULL,
+  subject jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'dead')),
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  available_at timestamptz NOT NULL DEFAULT now(),
+  last_error text,
+  result jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  processed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS automation_event_outbox_due ON public.automation_event_outbox (status, available_at, created_at);
+ALTER TABLE public.automation_event_outbox ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.automation_event_outbox FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'automation_event_outbox' AND policyname = 'rls_seed_write') THEN CREATE POLICY rls_seed_write ON public.automation_event_outbox FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding()); END IF; END $$;
 ALTER TABLE public.automation_flow_fires ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_flow_fires FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'automation_flow_fires' AND policyname = 'rls_seed_write') THEN CREATE POLICY rls_seed_write ON public.automation_flow_fires FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding()); END IF; END $$;
@@ -106,7 +141,7 @@ DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
 -- Orchestration settings: master + per-action + event intake, ALL OFF by default. A flow with a new action
 -- while its switch is off simply skips that action; notify/link_proposal/pm_draft are unchanged.
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
-  ('automation.orchestration', '{"enabled": false, "assign": false, "transition": false, "create": false, "fill": false, "comment": false, "escalate": false, "email": false, "webhook": false, "event_intake": false, "version": 0}'::jsonb,
+  ('automation.orchestration', '{"enabled": false, "assign": false, "transition": false, "create": false, "fill": false, "comment": false, "escalate": false, "email": false, "webhook": false, "event_intake": false, "outbox": false, "outbox_max_attempts": 5, "outbox_retry_minutes": 15, "outbox_batch": 100, "version": 0}'::jsonb,
    'Orchestration engine: master and per-type switches for automation flow actions and event intake. All OFF by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -124,8 +159,8 @@ CREATE OR REPLACE FUNCTION automation_orchestration_settings_json() RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
-  RETURN coalesce((SELECT value FROM public.settings WHERE key = 'automation.orchestration'),
-    '{"enabled": false, "assign": false, "transition": false, "create": false, "fill": false, "comment": false, "escalate": false, "email": false, "webhook": false, "event_intake": false, "version": 0}'::jsonb);
+  RETURN '{"enabled": false, "assign": false, "transition": false, "create": false, "fill": false, "comment": false, "escalate": false, "email": false, "webhook": false, "event_intake": false, "outbox": false, "outbox_max_attempts": 5, "outbox_retry_minutes": 15, "outbox_batch": 100, "version": 0}'::jsonb
+    || coalesce((SELECT value FROM public.settings WHERE key = 'automation.orchestration'), '{}'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_automation_orchestration_settings(p_cfg jsonb, p_reason text) RETURNS jsonb
@@ -138,16 +173,26 @@ BEGIN
   IF p_cfg IS NULL OR jsonb_typeof(p_cfg) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'Orchestration settings is an object.'))));
   END IF;
-  FOREACH k IN ARRAY ARRAY['enabled','assign','transition','create','fill','comment','escalate','email','webhook','event_intake'] LOOP
+  FOREACH k IN ARRAY ARRAY['enabled','assign','transition','create','fill','comment','escalate','email','webhook','event_intake','outbox'] LOOP
     IF jsonb_typeof(p_cfg -> k) IS DISTINCT FROM 'boolean' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/' || k, 'code', 'invalid', 'message', k || ' is true or false.'))));
     END IF;
   END LOOP;
-  IF p_cfg - 'enabled' - 'assign' - 'transition' - 'create' - 'fill' - 'comment' - 'escalate' - 'email' - 'webhook' - 'event_intake' <> '{}'::jsonb THEN
+  IF (p_cfg ->> 'outbox_max_attempts') IS NOT NULL AND ((p_cfg ->> 'outbox_max_attempts')::numeric < 1 OR (p_cfg ->> 'outbox_max_attempts')::numeric > 20) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/outbox_max_attempts', 'code', 'invalid', 'message', '1 to 20 attempts.'))));
+  END IF;
+  IF (p_cfg ->> 'outbox_retry_minutes') IS NOT NULL AND ((p_cfg ->> 'outbox_retry_minutes')::numeric < 1 OR (p_cfg ->> 'outbox_retry_minutes')::numeric > 1440) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/outbox_retry_minutes', 'code', 'invalid', 'message', '1 to 1440 minutes.'))));
+  END IF;
+  IF (p_cfg ->> 'outbox_batch') IS NOT NULL AND ((p_cfg ->> 'outbox_batch')::numeric < 1 OR (p_cfg ->> 'outbox_batch')::numeric > 500) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/outbox_batch', 'code', 'invalid', 'message', '1 to 500 rows per drain.'))));
+  END IF;
+  IF p_cfg - 'enabled' - 'assign' - 'transition' - 'create' - 'fill' - 'comment' - 'escalate' - 'email' - 'webhook' - 'event_intake' - 'outbox' - 'outbox_max_attempts' - 'outbox_retry_minutes' - 'outbox_batch' <> '{}'::jsonb THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'unknown_key', 'message', 'Unknown orchestration setting.'))));
   END IF;
   SELECT value INTO before FROM public.settings WHERE key = 'automation.orchestration' FOR UPDATE;
-  after := p_cfg || jsonb_build_object('version', coalesce((before ->> 'version')::int, 0) + 1);
+  after := '{"outbox": false, "outbox_max_attempts": 5, "outbox_retry_minutes": 15, "outbox_batch": 100}'::jsonb || p_cfg
+    || jsonb_build_object('version', coalesce((before ->> 'version')::int, 0) + 1);
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('automation.orchestration', after, 'Orchestration engine: master and per-type switches for automation flow actions and event intake. All OFF by default.', now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
@@ -801,7 +846,7 @@ END $$;
 -- dedupe the idempotency key of this occurrence. Matching enabled flows fire once; a repeat emit with the
 -- same dedupe fires nothing. OFF unless automation.orchestration event_intake is on. A failing flow releases
 -- its claim for a later retry and never fails the emitting engine.
-CREATE OR REPLACE FUNCTION automation_emit_event(p_source text, p_event text, p_subject jsonb, p_dedupe text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION automation_emit_dispatch(p_source text, p_event text, p_subject jsonb, p_dedupe text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   f public.automation_flows; subj jsonb := coalesce(p_subject, '{}'::jsonb);
@@ -822,7 +867,8 @@ BEGIN
   PERFORM set_config('app.automation_emit', '1', true);
   target := coalesce(nullif(subj ->> 'record_id', ''), nullif(subj ->> 'decision_id', ''), nullif(subj ->> 'demand_id', ''),
                      nullif(subj ->> 'project_id', ''), nullif(subj ->> 'subject_id', ''), nullif(subj ->> 'target', ''), p_dedupe);
-  period_key := 'event:' || p_source || ':' || p_event || ':' || btrim(p_dedupe);
+  -- Canonical, layer-free occurrence identity (P4): occurrence_key wins; source/event never split it.
+  period_key := 'event:' || coalesce(nullif(btrim(subj ->> 'occurrence_key'), ''), btrim(p_dedupe));
   FOR f IN SELECT * FROM public.automation_flows x WHERE x.enabled AND (
       (x.trigger ->> 'kind' = 'pmo_event' AND p_source = 'pmo' AND x.trigger ->> 'event' = p_event
         AND (NOT (x.trigger ? 'project_id') OR x.trigger ->> 'project_id' = subj ->> 'project_id')
@@ -849,6 +895,84 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('status', 'ok', 'source', p_source, 'event', p_event, 'target', target,
                             'flows', flows_n, 'fired', fired_n, 'actions', actions_n, 'errors', errs);
+END $$;
+
+
+-- Drain due outbox rows (P4): the daily automation_flows job calls this; each row is dispatched once
+-- per attempt, failures back off by the admin retry setting and die after the admin max attempts.
+-- Returns counts. OFF (master/event_intake/outbox) drains nothing and loses nothing.
+CREATE OR REPLACE FUNCTION automation_outbox_drain(p_limit integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  cfg jsonb; lim int; max_att int; retry_min int;
+  o public.automation_event_outbox; res jsonb;
+  seen int := 0; done_n int := 0; retry_n int := 0; dead_n int := 0;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows'
+     AND coalesce(current_setting('app.automation_emit', true), '') <> '1'
+     AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job, the event intake or a System Admin required', 'automation_outbox_drain' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT public.automation_orchestration_enabled('event_intake')
+     OR NOT public.automation_orchestration_enabled('outbox') THEN
+    RETURN jsonb_build_object('status', 'off', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0);
+  END IF;
+  SELECT value INTO cfg FROM public.settings WHERE key = 'automation.orchestration';
+  lim := least(greatest(coalesce(p_limit, (cfg ->> 'outbox_batch')::int, 100), 1), 500);
+  max_att := least(greatest(coalesce((cfg ->> 'outbox_max_attempts')::int, 5), 1), 20);
+  retry_min := least(greatest(coalesce((cfg ->> 'outbox_retry_minutes')::int, 15), 1), 1440);
+  FOR o IN SELECT * FROM public.automation_event_outbox x
+           WHERE x.status = 'pending' AND x.available_at <= now()
+           ORDER BY x.created_at LIMIT lim FOR UPDATE SKIP LOCKED LOOP
+    seen := seen + 1;
+    res := public.automation_emit_dispatch(o.source, o.event, o.subject, o.dedupe_key);
+    IF coalesce(jsonb_array_length(res -> 'errors'), 0) = 0 THEN
+      UPDATE public.automation_event_outbox SET status = 'done', attempts = attempts + 1,
+        result = res, last_error = NULL, processed_at = now(), updated_at = now() WHERE id = o.id;
+      done_n := done_n + 1;
+    ELSIF o.attempts + 1 >= max_att THEN
+      UPDATE public.automation_event_outbox SET status = 'dead', attempts = attempts + 1,
+        result = res, last_error = left(res -> 'errors' -> 0 ->> 'error', 500),
+        processed_at = now(), updated_at = now() WHERE id = o.id;
+      dead_n := dead_n + 1;
+    ELSE
+      UPDATE public.automation_event_outbox SET attempts = attempts + 1, result = res,
+        last_error = left(res -> 'errors' -> 0 ->> 'error', 500),
+        available_at = now() + make_interval(mins => retry_min), updated_at = now() WHERE id = o.id;
+      retry_n := retry_n + 1;
+    END IF;
+  END LOOP;
+  RETURN jsonb_build_object('status', 'ok', 'seen', seen, 'done', done_n, 'retry', retry_n, 'dead', dead_n);
+END $$;
+
+-- THE INTAKE door (P4): canonical dedupe + transactional outbox. Same signature every emitter calls.
+-- Outbox ON: enqueue in the caller's transaction (a repeat occurrence from any layer inserts nothing),
+-- then drain due rows now; the row, not the emitter, owns retry. Outbox OFF: synchronous dispatch.
+CREATE OR REPLACE FUNCTION automation_emit_event(p_source text, p_event text, p_subject jsonb, p_dedupe text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  subj jsonb := coalesce(p_subject, '{}'::jsonb); key text; inserted boolean; drain jsonb;
+BEGIN
+  IF NOT public.automation_orchestration_enabled('event_intake')
+     OR NOT public.automation_orchestration_enabled('outbox') THEN
+    RETURN public.automation_emit_dispatch(p_source, p_event, p_subject, p_dedupe);
+  END IF;
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'automation emit: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF coalesce(p_source, '') !~ '^[a-z][a-z0-9_]{1,60}$' OR coalesce(p_event, '') !~ '^[a-z][a-z0-9_]{1,60}$'
+     OR length(btrim(coalesce(p_dedupe, ''))) NOT BETWEEN 1 AND 200 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/event', 'code', 'invalid', 'message', 'source and event are codes; dedupe is 1 to 200 chars.'))));
+  END IF;
+  key := coalesce(nullif(btrim(subj ->> 'occurrence_key'), ''), btrim(p_dedupe));
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject)
+  VALUES (key, p_source, p_event, subj) ON CONFLICT (dedupe_key) DO NOTHING;
+  inserted := FOUND;
+  PERFORM set_config('app.automation_emit', '1', true);
+  drain := public.automation_outbox_drain();
+  RETURN jsonb_build_object('status', CASE WHEN inserted THEN 'queued' ELSE 'duplicate' END,
+    'source', p_source, 'event', p_event, 'dedupe_key', key, 'outbox', drain);
 END $$;
 
 -- One PM draft from a schedule of a rule that fired: claimed once per rule, schedule and due date, so a second run (or a second target) adds
@@ -965,19 +1089,21 @@ BEGIN
     automation_orchestration_enabled(text), automation_orchestration_settings_json(), admin_set_automation_orchestration_settings(jsonb, text),
     automation_flow_recipients(jsonb, integer, uuid, jsonb),
     automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid, jsonb), automation_flow_fire(uuid, text, text, jsonb),
-    automation_emit_event(text, text, jsonb, text),
+    automation_emit_event(text, text, jsonb, text), automation_emit_dispatch(text, text, jsonb, text),
+    automation_outbox_drain(integer),
     automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION automation_flow_live_record(text), automation_flow_trigger_errs(jsonb), automation_flow_action_errs(jsonb, jsonb), automation_flows_json(),
     admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date), automation_flows_pending(date),
     automation_orchestration_enabled(text), automation_orchestration_settings_json(), admin_set_automation_orchestration_settings(jsonb, text),
     automation_flow_recipients(jsonb, integer, uuid, jsonb),
     automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid, jsonb), automation_flow_fire(uuid, text, text, jsonb),
-    automation_emit_event(text, text, jsonb, text),
+    automation_emit_event(text, text, jsonb, text), automation_emit_dispatch(text, text, jsonb, text),
+    automation_outbox_drain(integer),
     automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION automation_flows_json(), admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date),
       automation_flows_pending(date), automation_flow_fire(uuid, text, text, jsonb), automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer),
       automation_orchestration_settings_json(), admin_set_automation_orchestration_settings(jsonb, text),
-      automation_emit_event(text, text, jsonb, text) TO pmis_app;
+      automation_emit_event(text, text, jsonb, text), automation_outbox_drain(integer) TO pmis_app;
   END IF;
 END $$;

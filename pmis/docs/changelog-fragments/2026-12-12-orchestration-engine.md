@@ -1,1 +1,2 @@
 - Orchestration engine completed in the one automation registry (4297): PMO/engine/record event intake, scheduled trigger, assign/transition/create/fill/comment/escalate/email/webhook actions, complete OFF-by-default settings on the admin screen, job-registry-gated daily step.
+- Architecture P4: transactional event outbox with retry/dead-letter and canonical cross-layer occurrence dedupe in the orchestration intake (4297); outbox switch and attempt/retry/batch settings, all OFF by default, ar/en admin screen.

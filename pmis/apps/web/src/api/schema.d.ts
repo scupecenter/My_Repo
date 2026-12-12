@@ -26646,6 +26646,11 @@ export interface components {
             webhook: boolean;
             /** @description automation_emit_event intake from every engine. */
             event_intake: boolean;
+            /** @description Transactional event outbox with retry (OFF by default). Canonical occurrence dedupe applies either way. */
+            outbox: boolean;
+            outbox_max_attempts: number;
+            outbox_retry_minutes: number;
+            outbox_batch: number;
             version: number;
         };
         GovernanceAutomationSettings: {

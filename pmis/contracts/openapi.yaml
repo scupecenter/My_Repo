@@ -36968,7 +36968,7 @@ components:
                   name_en: { type: string }
     OrchestrationSettings:
       type: object
-      required: [enabled, assign, transition, create, fill, comment, escalate, email, webhook, event_intake, version]
+      required: [enabled, assign, transition, create, fill, comment, escalate, email, webhook, event_intake, outbox, outbox_max_attempts, outbox_retry_minutes, outbox_batch, version]
       properties:
         enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
         assign: { type: boolean }
@@ -36980,6 +36980,10 @@ components:
         email: { type: boolean }
         webhook: { type: boolean }
         event_intake: { type: boolean, description: 'automation_emit_event intake from every engine.' }
+        outbox: { type: boolean, description: 'Transactional event outbox with retry (OFF by default). Canonical occurrence dedupe applies either way.' }
+        outbox_max_attempts: { type: integer, minimum: 1, maximum: 20 }
+        outbox_retry_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        outbox_batch: { type: integer, minimum: 1, maximum: 500 }
         version: { type: integer }
     GovernanceAutomationSettings:
       type: object
