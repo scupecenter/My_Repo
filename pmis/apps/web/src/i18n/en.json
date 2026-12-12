@@ -9382,6 +9382,20 @@
     "more_other": "{{count}} more not shown."
   },
   "pm": {
+    "auto_title": "Create drafts by the hourly timer",
+    "auto_note": "Off by default. When on, each due schedule that has an owner gets one draft per run, created as that owner. Drafts only; nothing is approved.",
+    "auto_hint": "When on, an hourly job creates the draft of a due schedule as its owner, through the register's own rules. If the owner may no longer create in that register, nothing is created and the schedule shows the skipped run.",
+    "owner": "Timer owner",
+    "site_merged": "This site was merged into another site",
+    "site_merged_hint": "Pick the kept site. A schedule on a merged-away site should not make new drafts.",
+    "notify_title": "Notify about skipped and created drafts",
+    "notify_note": "Off by default. When on, a skipped timer run tells the owner and the System Admins, and a draft the timer created tells its owner.",
+    "notify_hint": "When on, the hourly timer sends an in-app notice: to the schedule owner and every System Admin when a run is skipped because the owner may not create in the register, and to the owner when a draft is created. Nothing is sent when this is off.",
+    "after": "Due days after the previous one is closed",
+    "after_hint": "Optional. Empty keeps the fixed interval. With a number, a new draft is due this many days after the previous draft was approved or voided, and the schedule waits while that draft is still open.",
+    "after_waiting": "Waiting for the previous draft to close. {{date}}",
+    "owner_hint": "The person the hourly timer creates the draft as. Leave empty to keep this schedule button-only. The owner must be allowed to create records in the register; if not, the run is skipped.",
+    "skipped": "Timer skipped at {{at}}: the owner may not create in this register.",
     "due_title": "Maintenance due",
     "manage": "Manage schedules",
     "create_draft": "Create draft",
@@ -9961,6 +9975,9 @@
     "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
   },
   "dailyPlan": {
+    "copy_prev": "Copy previous day",
+    "copy_prev_hint": "Adds the sites of the previous working day's plan to this day as a draft, with their Reason and Remark. Sites already here are skipped. You review, change or remove each row.",
+    "copy_prev_done": "Copied from the previous working day. Review the rows.",
     "template": "Download template (this day)",
     "import": "Import from template",
     "import_apply": "Apply file",
@@ -10051,6 +10068,11 @@
     "open_problems": "Open problems",
     "no_candidates": "No site needs action today.",
     "company_unavailable": "The companies list needs the Procurement, GECOL or HLC view."
+  },
+  "dailyPlanCopy": {
+    "title": "Copy the previous day's plan",
+    "note": "Shows a Copy previous day button on the Daily Plan. It adds the sites of the previous working day to the day as a draft (with Reason and Remark), never locks and never sends anything. Off by default. Own save, reason and audit row.",
+    "hint": "When on, the people who can add sites to a plan get a button that copies the previous working day's sites into the day for review."
   },
   "dailyPlanSettings": {
     "title": "Daily Plan",

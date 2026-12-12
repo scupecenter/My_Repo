@@ -88,6 +88,9 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1472 (2026-12-01): ENG-4 follow-up, timer notices (migration 1472, mirror `db/sql/1472_pm_auto_notify.sql`). Additive, off by default. Setting `pm.auto_notify`; `PUT /settings/pm-schedules/auto-notify` (`setPmAutoNotify`, db function `admin_save_pm_auto_notify`); `PmAuto` gains `notify` and `notify_version`. When on, a skipped timer run notifies the owner and the System Admins and a created draft notifies the owner (notifications, kinds `pm_skipped`, `pm_draft`). No new table.
+    - 0.15.1474 (2026-12-01): ENG-4 follow-up, optional `after_close_days` per schedule (migration 1474, mirror `db/sql/1474_pm_after_close.sql`). Additive, empty by default. A schedule with it is due that many days after its previous draft was closed; the list gains `waiting`, `due_from`, `due_now` for it. Settings reader `pm_schedule_gates_json` (db). No new table or column.
+    - 0.15.1455 (2026-12-01): ENG-4, optional hourly timer for recurring schedules (migration 1455, mirror `db/sql/1455_pm_auto_generate.sql`). Additive, off by default. Setting `pm.auto`; `GET` and `PUT /settings/pm-schedules/auto` (`getPmAuto`, `setPmAuto`, db function `admin_save_pm_auto`). A schedule gains an optional `owner_id`; the timer creates its draft as that person through the register's own save path, or skips and records `last_skipped_at`. Drafts only. No change to roles, grants or row level security.
     - 0.15.1601 (2026-12-01): R7 add-on (migration 1601, mirror `db/sql/1601_outbound_more_kinds_2.sql`). Additive. A webhook or email destination may also list the notification kinds team_safety_cert, alert_rule, snag_raised, snag_closed, risk_raised, risk_changed. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1575 (2026-12-01): R7 outbound event kinds (migration 1575, mirror `db/sql/1575_outbound_more_kinds.sql`). Additive. A webhook or email destination may also list the notification kinds sla_not_started, sla_missing_attachment, sla_escalation, sla_near_max, sla_exceeded, sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue, due_date, expiry_radar. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
@@ -106,10 +109,8 @@ info:
 
 
     - 0.15.813 (2026-11-29): no endpoint or field change (N-067, web only, no migration). The Form templates screen can build the HTML file of a checklist from a list of items; the upload, versions, approval and the task code that triggers the form are unchanged.
-    - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
-    - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
     - 0.15.4682 (2026-12-03): the Settings switch of the site-complexity weighting (DAY1-16; migration 4682, mirror `db/sql/4682_dash_site_complexity_switch.sql`). Additive. The setting `dashboard.site_complexity_weighting` exists since 0.15.593 (default true; false pins every derived site coefficient to 1, exactly the previous behaviour) but only SQL could write it. `GET /settings/dashboard/site-complexity-weighting` (`getSiteComplexityWeighting`, needs `dashboard.view`) and `PUT /settings/dashboard/site-complexity-weighting` (`setSiteComplexityWeighting`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_site_complexity_weighting_update`) read and set it. The calculation itself is unchanged. No new key, no table.
 
@@ -304,6 +305,7 @@ info:
     - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1235_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
     - 0.15.1073 (2026-11-30): the dashboard shows a loading skeleton while the first answer arrives (FINAL-D5, part). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
+    - 0.15.1473 (2026-12-01): ENG-4, copy the previous working day's plan into a day as a reviewable draft (migration 1473, mirror `db/sql/1473_dp_copy_previous.sql`). Additive, off by default. Setting `daily_plan.copy_previous`; `GET` and `PUT /settings/daily-plan/copy-previous` (`getDailyPlanCopy`, `setDailyPlanCopy`; the read is open to any signed-in person, the save is System Admin or an `admin.settings` delegate with a reason and If-Match, audit `dp_copy_update`); `POST /daily-plans/{date}/regions/{region_id}/copy-previous` (`copyPreviousDailyPlan`, db function `dp_copy_previous`, the same L1 right that adds a site, 409 `invalid_transition` while the option is off). No change to roles, grants or row level security.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1371 (2026-12-01): the alerts strip (FINAL-D3) also shows on the Project Status manual items page. Web only: no path, no schema, no migration, read only.
     - 0.15.1366 (2026-12-01): the Settings table of default warranty months by contractor and scope (GR-4 follow-up, decision 4; migration 1366, mirror `db/sql/1366_warranty_default_months.sql`). New `GET/PUT /settings/warranty-default-months` and `GET /warranty-dlp/default-months`. Additive: empty by default, nothing is prefilled until an admin adds a row.
@@ -11404,6 +11406,75 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /daily-plans/{date}/regions/{region_id}/copy-previous:
+    post:
+      tags: [daily-plan]
+      operationId: copyPreviousDailyPlan
+      summary: Copy the previous working day's plan into this day as a draft (0.15.1473)
+      description: |
+        0.15.1473. Needs the Settings option on (409 `invalid_transition` while off, the default) and the same L1 right that adds a site, on an unlocked day. Adds the sites of the previous working day of the region (its frozen rows when that day is locked) as rows added by hand, with their Reason and Remark. The manual column values are not copied. Sites already in the day, a site removed from this day, and sites no longer active or in another region are skipped. Nothing is locked or sent. Audited `daily_plan.copied_previous` with the counts.
+      x-db-path: dp_copy_previous
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The plan of the region after the copy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/daily-plan/copy-previous:
+    get:
+      tags: [settings, daily-plan]
+      operationId: getDailyPlanCopy
+      summary: The copy-previous-day option, on or off (0.15.1473)
+      description: |
+        0.15.1473. The setting `daily_plan.copy_previous` (default off). Any signed-in person may read it (the Daily Plan screen shows the button from it). `version` is 0 until the first save (the ETag).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCopy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings, daily-plan]
+      operationId: setDailyPlanCopy
+      summary: Save the copy-previous-day option (reason, If-Match, audited)
+      description: |
+        0.15.1473. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `dp_copy_update` with before and after values and the reason.
+      x-db-path: admin_save_dp_copy
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DailyPlanCopyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanCopy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/daily-plan:
     get:
       tags: [settings, daily-plan]
@@ -14115,6 +14186,77 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pm-schedules/auto:
+    get:
+      tags: [settings]
+      operationId: getPmAuto
+      summary: The system switch of the hourly timer for recurring schedules (0.15.1455)
+      description: |
+        0.15.1455. The setting `pm.auto` (default off). Any signed-in person may read it. `version` is 0 until the first save (the ETag).
+      responses:
+        '200':
+          description: The switch.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmAuto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setPmAuto
+      summary: Switch the timer on or off (reason, If-Match, audited)
+      description: |
+        0.15.1455. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). While ON, an hourly job creates one draft for each due, active schedule that has an owner, as that owner (the register's own rights, region rules and field rules apply to the owner; when the owner may not create there, nothing is created and the schedule records `last_skipped_at`). Drafts only; one audit row `pm_auto_update`.
+      x-db-path: admin_save_pm_auto
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DailyPlanCopyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmAuto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/pm-schedules/auto-notify:
+    put:
+      tags: [settings]
+      operationId: setPmAutoNotify
+      summary: Switch the timer notices on or off (reason, If-Match on notify_version, audited)
+      description: |
+        0.15.1472. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). While ON, a skipped run of the hourly timer notifies the schedule owner and the System Admins and a created draft notifies the owner. Default off.
+      x-db-path: admin_save_pm_auto_notify
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DailyPlanCopyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmAuto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
   /settings/pm-schedules:
     get:
       tags: [settings]
@@ -30497,6 +30639,17 @@ components:
         name: { type: string }
         email: { type: string }
         via: { oneOf: [{ type: string }, { type: array, items: { type: string } }] }
+    PmAuto:
+      description: '0.15.1455. The setting pm.auto (default off).'
+      type: object
+      required: [version, enabled]
+      properties:
+        version: { type: integer, minimum: 0 }
+        enabled: { type: boolean }
+        notify: { type: boolean, description: '0.15.1472. The setting pm.auto_notify (default off).' }
+        notify_version: { type: integer, minimum: 0, description: '0.15.1472. Version of pm.auto_notify (the If-Match of PUT auto-notify).' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     PmScheduleInput:
       type: object
       required: [id, name_en, register_key, data, every, unit, next_due]
@@ -30513,6 +30666,8 @@ components:
         unit: { type: string, enum: [week, month] }
         next_due: { type: string, format: date }
         active: { type: boolean }
+        owner_id: { type: [string, 'null'], format: uuid, description: '0.15.1455. The person the optional hourly timer creates the draft as (an active person). Empty: the timer never runs this schedule.' }
+        after_close_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: '0.15.1474. Optional: the schedule is due this many days after the previous draft was closed (approved or voided), not on a fixed date. While that draft is open the schedule waits. Empty: the fixed interval.' }
     PmSchedulesInput:
       type: object
       required: [schedules]
@@ -30529,6 +30684,12 @@ components:
         properties:
           last_generated_at: { type: string, format: date-time }
           last_record_id: { type: string, format: uuid }
+          last_skipped_at: { type: string, format: date-time, description: '0.15.1455. The last timer run that created nothing because the owner may not create in the register.' }
+          owner_name: { type: [string, 'null'], description: '0.15.1455. Display name of owner_id.' }
+          waiting: { type: boolean, description: '0.15.1474. With after_close_days: true while the previous draft is open or the wait is not over.' }
+          due_from: { type: [string, 'null'], format: date, description: '0.15.1474. With after_close_days: the first day it is due again; null while the previous draft is open.' }
+          due_now: { type: boolean, description: '0.15.1474. With after_close_days: true when due today (replaces next_due for this schedule).' }
+          site_merged: { type: boolean, description: '0.15.1455. True when site_id points at a site that was merged into another site; the schedule should be moved to the kept site.' }
     PmSchedules:
       type: object
       required: [version, schedules, today, catalogue, updated_at, updated_by]
@@ -37098,6 +37259,22 @@ components:
         plan_type_other: {type: [string, 'null'], maxLength: 300, description: 'The free text of plan_type "other" (0826).'}
         assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0826).'}
         company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company (external party) of the row (0826).'}
+    DailyPlanCopy:
+      description: '0.15.1473. The setting daily_plan.copy_previous (default off).'
+      allOf:
+      - $ref: '#/components/schemas/DailyPlanCopyInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    DailyPlanCopyInput:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean, description: 'Show the Copy previous day button on the Daily Plan.' }
     DailyPlanSettingsInput:
       type: object
       required: [columns, default_region_scope, auto_lock_time, reminder_hour, discipline_view]

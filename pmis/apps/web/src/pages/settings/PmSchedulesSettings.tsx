@@ -3,6 +3,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import type { UserPickerItem } from "@/api/types";
 import { useRegisterDefs } from "@/api/registers";
 import { useSite } from "@/api/sites";
 import { dueSchedules, scheduleId, useGeneratePmDraft, usePmSchedules, useSetPmSchedules, type PmScheduleInput } from "@/api/pmSchedules";
@@ -11,6 +12,8 @@ import { fieldLabel, SitePicker } from "@/components/RegisterFields";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
+import { PeoplePicker } from "@/components/PeoplePicker";
+import { PmAutoOption } from "./PmAutoOption";
 
 const UNITS = ["week", "month"] as const;
 /** Field types a schedule can pre-fill as plain text. */
@@ -38,7 +41,7 @@ export function PmSchedulesSettings() {
   const [open, setOpen] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
   const s = q.data;
-  const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }));
+  const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, owner_id, after_close_days }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, owner_id, after_close_days }));
   const ar = i18n.language.startsWith("ar");
   const regName = (k: string) => { const r = s.catalogue.registers.find((x) => x.key === k); return r ? ((ar && r.name_ar) || r.name_en) : k; };
   const change = (i: number, patch: Partial<PmScheduleInput>) => setDraft(rows.map((g, j) => (j === i ? { ...g, ...patch } : g)));
@@ -79,7 +82,7 @@ export function PmSchedulesSettings() {
                     {s.catalogue.registers.map((r) => <option key={r.key} value={r.key}>{(ar && r.name_ar) || r.name_en}</option>)}
                   </select></label>
                 <div className="block space-y-1 md:col-span-1"><span className="text-xs font-semibold text-mute">{t("pm.site")}{siteScoped ? " *" : ""}</span>
-                  <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} /></div>
+                  <SiteCell id={g.site_id} onChange={(x) => change(i, { site_id: x?.id ?? null })} />{s.schedules.find((x) => x.id === g.id)?.site_merged && g.site_id ? <span className="chip border border-waitInk text-waitInk" title={t("pm.site_merged_hint")} data-testid="pm-site-merged">{t("pm.site_merged")}</span> : null}</div>
                 <div className="flex items-end gap-2">
                   <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.every")}</span>
                     <input type="number" min={1} max={52} className="input w-20" data-testid={`pm-every-${g.id}`} value={Number.isFinite(g.every) ? g.every : ""} onChange={(e) => change(i, { every: e.target.value === "" ? NaN : Number(e.target.value) })} /></label>
@@ -107,6 +110,25 @@ export function PmSchedulesSettings() {
                   <Plus size={14} aria-hidden="true" /> {t("pm.add_field")}
                 </button>
               </div>
+              <div className="space-y-1" data-testid={`pm-owner-${g.id}`} title={t("pm.owner_hint")}>
+                <div className="text-xs font-semibold text-mute">{t("pm.owner")}</div>
+                <PeoplePicker single id={`pm-owner-pick-${g.id}`}
+                  value={g.owner_id ? [{ id: g.owner_id, display_name: s.schedules.find((x) => x.id === g.id)?.owner_name || g.owner_id, employee_id: "" } as UserPickerItem] : []}
+                  onChange={(v) => change(i, { owner_id: v[0]?.id ?? null })} />
+                <p className="text-xs text-mute">{t("pm.owner_hint")}</p>
+                {!draft && s.schedules.find((x) => x.id === g.id)?.last_skipped_at && (
+                  <p className="text-xs text-warn" data-testid={`pm-skipped-${g.id}`}>{t("pm.skipped", { at: s.schedules.find((x) => x.id === g.id)?.last_skipped_at?.slice(0, 16).replace("T", " ") })}</p>
+                )}
+              </div>
+              <label className="block space-y-1" data-testid={`pm-after-${g.id}`} title={t("pm.after_hint")}>
+                <span className="text-xs font-semibold text-mute">{t("pm.after")}</span>
+                <input type="number" min={1} max={365} className="input w-28" data-testid={`pm-after-input-${g.id}`} value={g.after_close_days ?? ""}
+                  onChange={(e) => change(i, { after_close_days: e.target.value === "" ? null : Math.max(1, Math.min(365, Math.round(Number(e.target.value)))) })} />
+                <span className="block text-xs text-mute">{t("pm.after_hint")}</span>
+                {!draft && s.schedules.find((x) => x.id === g.id)?.waiting && (
+                  <span className="block text-xs text-warn" data-testid={`pm-waiting-${g.id}`}>{t("pm.after_waiting", { date: s.schedules.find((x) => x.id === g.id)?.due_from ?? "" })}</span>
+                )}
+              </label>
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />{t("pm.active")}</label>
                 <span className="text-mute">{regName(g.register_key)}</span>
@@ -123,6 +145,7 @@ export function PmSchedulesSettings() {
         <button className="btn btn-accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>
         {draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
       </div>
+      <PmAutoOption />
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       <FormDialog inline open={open} onClose={() => setOpen(false)} title={t("pm.save_title")} testid="pm-save-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
         onSubmit={(reason) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } },

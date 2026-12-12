@@ -123,6 +123,12 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT dp_remove_site(${region(r)}::integer, ${date(d)}::date, ${site}::uuid, ${version}::integer) AS j`);
   }
 
+  /** POST /daily-plans/{date}/regions/{region_id}/copy-previous (0.15.1473, migration 1473): the sites of the previous working day's plan as a draft; needs the Settings option on. */
+  copyPrevious(d: string, r: string, ifMatch: string | undefined): Promise<J> {
+    const version = parseIfMatch(ifMatch);
+    return this.one(Prisma.sql`SELECT dp_copy_previous(${region(r)}::integer, ${date(d)}::date, ${version}::integer) AS j`);
+  }
+
   /** POST /daily-plans/{date}/regions/{region_id}/lock */
   lock(d: string, r: string, ifMatch: string | undefined): Promise<J> {
     const version = parseIfMatch(ifMatch);

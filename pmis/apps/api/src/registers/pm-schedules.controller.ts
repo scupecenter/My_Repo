@@ -24,6 +24,27 @@ export class PmSchedulesController {
     return r;
   }
 
+  @Get("settings/pm-schedules/auto")
+  async autoGet(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.autoGet();
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("settings/pm-schedules/auto")
+  async autoPut(@Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.autoPut(ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("settings/pm-schedules/auto-notify")
+  async autoNotifyPut(@Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.autoNotifyPut(ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.notify_version));
+    return r;
+  }
+
   @Post("pm-schedules/:id/generate")
   generate(@Auth() auth: AuthContext, @Param("id") id: string) {
     return this.svc.generate(auth, id);
