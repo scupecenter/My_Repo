@@ -97,7 +97,7 @@ export function SettingsRegistryScreen() {
     return (q.data?.items ?? []).filter((i) => {
       if (scope && !i.scopes.includes(scope)) return false;
       if (!needle) return true;
-      const hay = [i.key, i.group, i.description ?? '', i.editor.label_en ?? '', i.editor.label_ar ?? '',
+      const hay = [i.key, i.group, i.description ?? '', i.editor?.label_en ?? '', i.editor?.label_ar ?? '',
         i.owner_door ?? '', i.screen ?? '', ...i.consumers.flatMap((c) => [c.surface, c.en ?? '', c.ar ?? ''])]
         .join(' ').toLowerCase();
       return hay.includes(needle);
@@ -176,7 +176,7 @@ export function SettingsRegistryScreen() {
         <article key={i.key} className="card space-y-2 p-4" data-testid={`settings-registry-row-${i.key}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="font-semibold">{(ar ? i.editor.label_ar : i.editor.label_en) || i.key}</h3>
+              <h3 className="font-semibold">{(ar ? i.editor?.label_ar : i.editor?.label_en) || i.key}</h3>
               <p className="font-mono text-xs text-mute" dir="ltr">{i.key}</p>
             </div>
             <button className="btn" data-testid={`settings-registry-edit-${i.key}`} onClick={() => openEdit(i)}>{t('settingsRegistry.edit')}</button>
