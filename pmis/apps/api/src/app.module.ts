@@ -365,6 +365,7 @@ import { ExportDoorController } from './exports/export-door.controller'; // 0.15
 import { ExportDoorService } from './exports/export-door.service'; // 0.15.10900
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController } from './template-engine/engines.controller'; // 0.15.10900
+import { ImportProfileRegistry } from './imports/import-runner'; // 0.15.10900
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
 import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/daily-plan.controller';
@@ -559,7 +560,7 @@ GuestAccessService,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, ExportKindRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, ExportKindRegistry, ImportProfileRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       PmoExportsService, PmoExportKinds, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)

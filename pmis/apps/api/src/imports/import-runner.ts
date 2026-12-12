@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import type { SyslogService } from '../auth/syslog.service';
@@ -109,6 +110,12 @@ export async function openWorkbook(
 
 /** Runs one importer over one uploaded file. Throws a 422 `template_rejected` (or a validation problem) on any refusal. */
 export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportRunDeps, profile: ImportProfile<Row, Out, Ctx>, input: ImportRunInput<Ctx>): Promise<ImportRunResult<Out>> {
+  // Engine unification G (10900): the engines setting is the one switch for template imports too, not only the
+  // paste preview. `engines_cfg()` needs no actor, so background and gateway callers read the same value.
+  const cfg = await deps.db.tx.$queryRaw<{ j: { import?: { enabled?: boolean } } }[]>(Prisma.sql`SELECT engines_cfg() AS j`);
+  if (cfg[0]?.j?.import?.enabled === false) {
+    throw new ProblemException(403, 'action_forbidden', { detail: 'The import engine is switched off by a System Admin (Settings > Engines).' });
+  }
   const { file } = input;
   if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: profile.messages.fileRequired }]);
   const fileName = (file.originalname ?? '').slice(0, 200);
@@ -213,6 +220,23 @@ export const IMPORT_PROFILES: readonly ImportProfileDescriptor[] = [
   { key: 'email_in', source_kind: 'inbox', label_en: 'Email-in', label_ar: 'البريد الوارد', module: 'security', staged: true, undo: false, status: 'migrated' },
   { key: 'paste_bulk', source_kind: 'paste', label_en: 'Paste and fill', label_ar: 'اللصق والتعبئة', module: 'registers', staged: true, undo: false, status: 'migrated' },
 ];
+
+/** Runtime registry: built-in profiles are listed above; a carrier registers its profile at module init and the
+ * registry read then marks it `migrated` (the client-setup migration import is the first carrier), exactly as
+ * carrier export kinds register in `ExportKindRegistry`. */
+@Injectable()
+export class ImportProfileRegistry {
+  private readonly registered = new Map<string, ImportProfileDescriptor>();
+
+  register(descriptor: ImportProfileDescriptor): void {
+    this.registered.set(descriptor.key, { ...descriptor, status: 'migrated' });
+  }
+
+  profiles(): ImportProfileDescriptor[] {
+    return IMPORT_PROFILES.map((p) => this.registered.get(p.key) ?? p)
+      .concat([...this.registered.values()].filter((p) => !IMPORT_PROFILES.some((b) => b.key === p.key)));
+  }
+}
 
 export interface StagedRow<Row> {
   row_no: number;

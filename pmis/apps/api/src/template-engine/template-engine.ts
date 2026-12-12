@@ -231,8 +231,14 @@ const ALLOWED_ATTRS: Record<string, ReadonlySet<string>> = {
  * attribute dropped, href/src limited to http(s), mailto, tel and data:image. Anything not listed does not pass.
  */
 export function sanitizeHtml(html: string): string {
-  const withoutBlocks = html.replace(/<(script|style|iframe|object|embed|form|link|meta|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<(script|style|iframe|object|embed|form|link|meta|title)\b[^>]*\/?>/gi, '');
+  // Repeat the block removal until stable so a nested spelling (<scr<script>ipt>) cannot reassemble a tag.
+  let withoutBlocks = html;
+  for (let i = 0; i < 5; i++) {
+    const next = withoutBlocks.replace(/<(script|style|iframe|object|embed|form|link|meta|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+      .replace(/<(script|style|iframe|object|embed|form|link|meta|title)\b[^>]*\/?>/gi, '');
+    if (next === withoutBlocks) break;
+    withoutBlocks = next;
+  }
   return withoutBlocks.replace(/<\/?([A-Za-z][A-Za-z0-9]*)\b([^>]*)>/g, (raw, tagRaw: string, attrs: string) => {
     const tag = tagRaw.toLowerCase();
     if (!ALLOWED_TAGS.has(tag)) return '';
@@ -244,7 +250,7 @@ export function sanitizeHtml(html: string): string {
         const name = m[1]!.toLowerCase();
         if (!allowed.has(name)) continue;
         const value = m[2]!.replace(/^["']|["']$/g, '');
-        if ((name === 'href' || name === 'src') && !/^(https?:\/\/|mailto:|tel:|data:image\/)/i.test(value)) continue;
+        if ((name === 'href' || name === 'src') && !/^(https?:\/\/|mailto:|tel:|data:image\/(?:png|jpeg|gif|webp)[;,])/i.test(value.trim())) continue;
         kept.push(`${name}="${escapeHtml(value)}"`);
       }
     }

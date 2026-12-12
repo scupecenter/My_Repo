@@ -10,7 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { Prisma } from '../generated/prisma/client';
-import { IMPORT_PROFILES, parsePastedRows } from '../imports/import-runner';
+import { ImportProfileRegistry, parsePastedRows } from '../imports/import-runner';
 import { placeholderErrors, renderTemplate, TEMPLATE_KINDS, type TemplateKindKey } from './template-engine';
 
 const renderBody = z.object({
@@ -51,11 +51,11 @@ interface EnginesSettings {
  */
 @Controller('engines')
 export class EnginesController {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly importProfilesRegistry: ImportProfileRegistry) {}
 
   @Get('import/profiles')
   importProfiles() {
-    return { items: IMPORT_PROFILES };
+    return { items: this.importProfilesRegistry.profiles() };
   }
 
   /** Paste alignment preview: pasted TSV/CSV becomes staged rows through the one import runner; stores nothing. */
@@ -83,8 +83,12 @@ export class EnginesController {
     }
     const errs = placeholderErrors(b.kind as TemplateKindKey, b.body);
     if (errs.length) throw problems.validation(errs);
-    const mode = b.mode === 'html' && !settings.templates.sanitize_html ? 'text' : b.mode;
-    return { kind: b.kind, mode, rendered: renderTemplate(b.body, b.data, { mode }) };
+    // HTML preview is only ever answered sanitized: with the sanitizer switched off the html mode is refused,
+    // never answered as raw markup under a text label.
+    if (b.mode === 'html' && !settings.templates.sanitize_html) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The HTML sanitizer is switched off by a System Admin (Settings > Engines); the html render preview needs it on.' });
+    }
+    return { kind: b.kind, mode: b.mode, rendered: renderTemplate(b.body, b.data, { mode: b.mode }) };
   }
 
   @Get('settings')
