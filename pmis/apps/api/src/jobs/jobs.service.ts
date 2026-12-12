@@ -231,6 +231,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
+    // 9620: the direct due/overdue notice to the task holder runs in this hourly step too. Same pattern as the SLA
+    // escalation above (job_registry code task_due, Settings > Logs > Scheduler, listed there as hourly), idempotent:
+    // one notice per person, task and lead day, so the hourly run writes nothing twice.
+    const taskDue = await this.taskDueReminders();
+    if (taskDue > 0) result.taskDueReminders = taskDue;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -320,6 +325,29 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.runs.finish(run, 'failed', null, message);
       this.log.warn(`sla escalation failed: ${message}`);
       await this.syslog.write('error', 'sla escalation failed', { error: message });
+      return 0;
+    }
+  }
+
+  /** 9620: the direct due/overdue notice to the task holder, notify only: one in-app notification per person, task and lead day when an open task is due within the lead days of the tasks.due_reminder setting, and one per person and task when it is past due. A failure is logged and leaves the other steps alone. */
+  private async taskDueReminders(): Promise<number> {
+    if (!(await this.jobEnabled('task_due'))) return 0;
+    const run = await this.runs.start('task_due');
+    try {
+      const n = await this.db.client.$transaction(async (tx) => {
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.task_due')) AS ok`;
+        if (!lock[0]?.ok) return null;
+        await this.runs.context(tx, 'task_due');
+        const r = await tx.$queryRaw<{ n: number }[]>`SELECT task_due_notify() AS n`;
+        return Number(r[0]?.n ?? 0);
+      }, { maxWait: 10_000, timeout: 60_000 });
+      await this.runs.finish(run, n === null ? 'skipped' : 'ok', n, null, n === null ? { reason: 'locked' } : null);
+      return n ?? 0;
+    } catch (e) {
+      const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      await this.runs.finish(run, 'failed', null, message);
+      this.log.warn(`task due reminders failed: ${message}`);
+      await this.syslog.write('error', 'task due reminders failed', { error: message });
       return 0;
     }
   }
