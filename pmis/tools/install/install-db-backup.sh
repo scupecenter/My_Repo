@@ -48,7 +48,7 @@ SRC="$SHAM_DIR/infra/backup"
 PSQL_OPTS=(-X -v ON_ERROR_STOP=1 -qAt)
 
 [[ -r $CONF ]] || { echo "No installation found ($CONF missing). Run install-ubuntu.sh first." >&2; exit 1; }
-for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; do
+for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh db-restore-test.sh; do
   [[ -r $SRC/$f ]] || { echo "Missing $SRC/$f" >&2; exit 1; }
 done
 [[ -d /etc/postgresql/$PG_VER/$PG_CLUSTER ]] || { echo "PostgreSQL $PG_VER cluster '$PG_CLUSTER' not found." >&2; exit 1; }
@@ -247,7 +247,7 @@ mv "$ENV_FILE.new" "$ENV_FILE"
 
 echo "==> Scripts in $LIB"
 install -d -m 755 "$LIB"
-for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; do
+for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh db-restore-test.sh; do
   install -m 755 "$SRC/$f" "$LIB/$f"   # copies, so the timers do not depend on the checkout
 done
 
@@ -322,6 +322,13 @@ else
   rm -f /etc/systemd/system/sham-db-basebackup-monthly.{service,timer}
 fi
 if [[ -n $DB_DUMP_RESTIC_REPOSITORY ]]; then
+  unit_timer gsdn-pmis-db-dump '*-*-* 03:00:00' "nightly pg_dump copy of the database (restic)" "db-dump.sh"
+  unit_timer gsdn-pmis-db-restore-test 'Sun *-*-* 04:00:00' "weekly restore test of the nightly database copy" "db-restore-test.sh"
+else
+  rm -f /etc/systemd/system/gsdn-pmis-db-dump.{service,timer} /etc/systemd/system/gsdn-pmis-db-restore-test.{service,timer}
+fi
+systemctl daemon-reload
+for t in gsdn-pmis-db-basebackup gsdn-pmis-db-check gsdn-pmis-db-basebackup-weekly gsdn-pmis-db-basebackup-monthly gsdn-pmis-db-dump gsdn-pmis-db-restore-test; do
   unit_timer sham-db-dump '*-*-* 03:00:00' "nightly pg_dump copy of the database (restic)" "db-dump.sh"
 else
   rm -f /etc/systemd/system/sham-db-dump.{service,timer}

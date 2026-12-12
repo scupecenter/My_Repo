@@ -65,6 +65,10 @@ chown root:"$SERVICE_USER" "$BACKUP_ENV"
 chmod 640 "$BACKUP_ENV"
 
 echo "==> Timer: every night at 02:30"
+install -d -m 755 /usr/local/lib/gsdn-pmis
+install -m 755 "$SCRIPT" /usr/local/lib/gsdn-pmis/files-backup.sh   # a copy, so the timer does not depend on the checkout
+install -m 755 "$(dirname "$SCRIPT")/files-restore-test.sh" /usr/local/lib/gsdn-pmis/files-restore-test.sh
+cat >/etc/systemd/system/gsdn-pmis-files-backup.service <<EOF
 install -d -m 755 /usr/local/lib/sham
 install -m 755 "$SCRIPT" /usr/local/lib/sham/files-backup.sh   # a copy, so the timer does not depend on the checkout
 cat >/etc/systemd/system/sham-files-backup.service <<EOF
@@ -95,7 +99,37 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+# Weekly restore test (Sundays 05:00): newest snapshot is recent, the repository reads, a sample of files restores with the listed size.
+cat >/etc/systemd/system/gsdn-pmis-files-restore-test.service <<EOF
+[Unit]
+Description=Sham PMIS weekly restore test of the stored-files backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=$SERVICE_USER
+Group=$SERVICE_USER
+EnvironmentFile=$CONF
+EnvironmentFile=$BACKUP_ENV
+ExecStart=/bin/bash /usr/local/lib/gsdn-pmis/files-restore-test.sh
+PrivateTmp=false
+Nice=10
+IOSchedulingClass=idle
+EOF
+cat >/etc/systemd/system/gsdn-pmis-files-restore-test.timer <<'EOF'
+[Unit]
+Description=Weekly restore test of the Sham PMIS stored-files backup
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
 systemctl daemon-reload
+systemctl enable -q --now gsdn-pmis-files-backup.timer gsdn-pmis-files-restore-test.timer
+echo "Backup timer is on. Run once by hand: sudo systemctl start gsdn-pmis-files-backup.service; logs: journalctl -u gsdn-pmis-files-backup"
 systemctl enable -q --now sham-files-backup.timer
 echo "Backup timer is on. Run once by hand: sudo systemctl start sham-files-backup.service; logs: journalctl -u sham-files-backup"
 echo "Retention: 14 daily, 8 weekly, 12 monthly. Restore: infra/RUNBOOK.md (Restore drill)."
