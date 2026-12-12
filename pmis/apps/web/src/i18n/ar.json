@@ -755,6 +755,20 @@
     "bulk_failed": "فشل",
     "bucket": "الفئة"
   },
+  "sreg": {
+    "title": "سجل الإعدادات",
+    "note": "كل مفاتيح الإعدادات مع وصفها ومن غيّرها آخر مرة. للقراءة فقط: عدّل كل مفتاح من شاشة الإعدادات الخاصة به.",
+    "search": "ابحث في المفاتيح",
+    "count": "عرض {{shown}} من {{total}}",
+    "col_key": "المفتاح",
+    "col_description": "الوصف",
+    "col_changed": "آخر تغيير",
+    "col_by": "بواسطة",
+    "col_value": "القيمة",
+    "show": "إظهار",
+    "hide": "إخفاء",
+    "empty": "لا يوجد مفتاح إعدادات مطابق."
+  },
   "stepUp": {
     "title": "مطلوب إعادة المصادقة",
     "body": "الاعتماد النهائي يحتاج تسجيل دخول جديدًا. تحقق مرة واحدة وسيستمر الإجراء.",
@@ -1911,6 +1925,7 @@
     "section_data_health": "صحة النظام",
     "section_data_changes": "تغييرات الإعدادات",
     "section_data_training": "وضع التدريب",
+    "section_data_registry": "سجل الإعدادات",
     "section_data_schedules": "الجدولة",
     "section_data_values": "قيم النظام",
     "section_data_file-limits": "حدود الملفات والتصدير",
