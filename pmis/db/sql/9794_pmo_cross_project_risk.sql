@@ -2,8 +2,9 @@
 -- Mirror: db/sql/9794_pmo_cross_project_risk.sql (kept byte-identical).
 --
 -- The risk registers themselves are NOT rebuilt: the Risks register (register_records, register_key = 'risks'), the editable
--- 5x5 matrix (N-077), the derived score and level (0780, score = probability x impact, bands low 1-4, medium 5-9, high 10-16,
--- critical 20-25), the RG "Create issue" on a Materialized risk (5139) and the issue<->risk link (0322) are all reused as they are.
+-- 5x5 matrix (N-077), the derived score and level (0780, score = probability x impact; the low/medium band edges are the
+-- risk_matrix context of the one thresholds store rag.thresholds #1944, catalogue defaults low 1-4 / medium 5-9, high
+-- to 16 and critical from 20 structural), the RG "Create issue" on a Materialized risk (5139) and the issue<->risk link (0322) are all reused as they are.
 -- What this adds is the missing cross-project layer on top of them:
 --   1. RESPONSE: portfolio-level responses to a risk (strategy, status, owner, due date, notes), one risk can hold several,
 --      each linked to a site and to a portfolio. The single-risk `response` / `mitigation` text of the register is untouched.
@@ -171,7 +172,7 @@ END $$;
 -- A risk is visible when it is a current, not voided Risks record inside the caller's regions (p_scope NULL = every
 -- region). Open means its status is not Closed; a risk with no status counts as open. The score is probability x impact
 -- (each a whole number 1 to 5, stored as a number or as text, the withRiskScore tolerance); the band is the 5x5 matrix
--- band of the score. A risk is attributed to every site in its affected_site_list that exists, else to the record's own
+-- band of the score (edges from the one thresholds store, see below). A risk is attributed to every site in its affected_site_list that exists, else to the record's own
 -- site, else to no site (unassigned). p_site_id narrows to the risks attributed to that site; p_portfolio_id narrows to
 -- the risks attributed to a member site once PMO-01 provides pmo_portfolio_sites, and unassigned risks stay in the
 -- portfolio totals either way (they are counted in unassigned_total, not in any site row).
@@ -180,26 +181,43 @@ CREATE OR REPLACE FUNCTION public.pmo_risk_visible(p_scope integer[])
 RETURNS TABLE (entity_id uuid, record_id uuid, risk_code text, statement text, status_norm text, score integer, band text,
                site_ids uuid[], is_open boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT r.entity_id, r.id,
-    coalesce(nullif(btrim(r.data ->> 'risk_id'), ''), r.entity_id::text),
-    r.data ->> 'risk_statement',
-    lower(btrim(coalesce(r.data ->> 'status', ''))),
-    CASE WHEN (r.data ->> 'probability') ~ '^[1-5]$' AND (r.data ->> 'impact') ~ '^[1-5]$'
-         THEN (r.data ->> 'probability')::int * (r.data ->> 'impact')::int END,
-    CASE WHEN (r.data ->> 'probability') ~ '^[1-5]$' AND (r.data ->> 'impact') ~ '^[1-5]$' THEN
-      CASE WHEN (r.data ->> 'probability')::int * (r.data ->> 'impact')::int BETWEEN 1 AND 4 THEN 'low'
-           WHEN (r.data ->> 'probability')::int * (r.data ->> 'impact')::int BETWEEN 5 AND 9 THEN 'medium'
-           WHEN (r.data ->> 'probability')::int * (r.data ->> 'impact')::int BETWEEN 10 AND 16 THEN 'high'
-           WHEN (r.data ->> 'probability')::int * (r.data ->> 'impact')::int BETWEEN 20 AND 25 THEN 'critical' END END,
-    coalesce((SELECT array_agg(DISTINCT (x)::uuid) FROM jsonb_array_elements_text(
-                CASE WHEN jsonb_typeof(r.data -> 'affected_site_list') = 'array' THEN r.data -> 'affected_site_list' ELSE '[]'::jsonb END) x
-              WHERE x ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-                AND EXISTS (SELECT 1 FROM public.sites st WHERE st.id = x::uuid)),
-             CASE WHEN r.site_id IS NOT NULL THEN ARRAY[r.site_id] ELSE ARRAY[]::uuid[] END),
-    lower(btrim(coalesce(r.data ->> 'status', ''))) <> 'closed'
-  FROM public.register_records r
-  WHERE r.register_key = 'risks' AND r.is_current AND r.state <> 'voided'
-    AND (p_scope IS NULL OR r.is_global OR r.region_id = ANY (p_scope))
+  WITH edges AS (
+    -- The low/medium edges are the risk_matrix context of the one
+    -- thresholds store (rag.thresholds, #1944) while it is enabled and
+    -- valid; the catalogue defaults (4 / 9) otherwise. High to 16 and
+    -- critical from 20 stay structural to the 5x5 matrix.
+    SELECT CASE WHEN ctx.enabled AND ctx.green >= 1 AND ctx.amber <= 16 AND ctx.green < ctx.amber THEN ctx.green ELSE 4 END AS green,
+           CASE WHEN ctx.enabled AND ctx.green >= 1 AND ctx.amber <= 16 AND ctx.green < ctx.amber THEN ctx.amber ELSE 9 END AS amber
+      FROM (SELECT coalesce((s.value -> 'risk_matrix' ->> 'enabled')::boolean, false) AS enabled,
+                   (s.value -> 'risk_matrix' ->> 'green')::numeric AS green,
+                   (s.value -> 'risk_matrix' ->> 'amber')::numeric AS amber
+              FROM (SELECT 1 AS one) dummy
+              LEFT JOIN public.settings s ON s.key = 'rag.thresholds') ctx
+  ), scored AS (
+    SELECT r.entity_id, r.id,
+      coalesce(nullif(btrim(r.data ->> 'risk_id'), ''), r.entity_id::text) AS risk_code,
+      r.data ->> 'risk_statement' AS statement,
+      lower(btrim(coalesce(r.data ->> 'status', ''))) AS status_norm,
+      CASE WHEN (r.data ->> 'probability') ~ '^[1-5]$' AND (r.data ->> 'impact') ~ '^[1-5]$'
+           THEN (r.data ->> 'probability')::int * (r.data ->> 'impact')::int END AS score,
+      coalesce((SELECT array_agg(DISTINCT (x)::uuid) FROM jsonb_array_elements_text(
+                  CASE WHEN jsonb_typeof(r.data -> 'affected_site_list') = 'array' THEN r.data -> 'affected_site_list' ELSE '[]'::jsonb END) x
+                WHERE x ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                  AND EXISTS (SELECT 1 FROM public.sites st WHERE st.id = x::uuid)),
+               CASE WHEN r.site_id IS NOT NULL THEN ARRAY[r.site_id] ELSE ARRAY[]::uuid[] END) AS site_ids,
+      lower(btrim(coalesce(r.data ->> 'status', ''))) <> 'closed' AS is_open
+    FROM public.register_records r
+    WHERE r.register_key = 'risks' AND r.is_current AND r.state <> 'voided'
+      AND (p_scope IS NULL OR r.is_global OR r.region_id = ANY (p_scope))
+  )
+  SELECT s.entity_id, s.id, s.risk_code, s.statement, s.status_norm, s.score,
+    CASE WHEN s.score IS NULL THEN NULL
+         WHEN s.score <= e.green THEN 'low'
+         WHEN s.score <= e.amber THEN 'medium'
+         WHEN s.score <= 16 THEN 'high'
+         WHEN s.score >= 20 THEN 'critical' END,
+    s.site_ids, s.is_open
+  FROM scored s CROSS JOIN edges e
 $$;
 
 -- The member sites of a portfolio, once PMO-01 provides the membership table; NULL (no narrowing) until then.
