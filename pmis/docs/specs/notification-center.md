@@ -104,3 +104,28 @@ one `report_alert_hits` log; they own no SMS, chat or WhatsApp store.
 Links and relations stay on the notice itself (task, record, report or settings deep link) and on the
 hit or delivery row that produced it, so a notice can always be traced to its trigger, its type, the
 methods the matrix chose, and the delivery outcome per method.
+
+## Admin-defined channels (add-ability, 2026-12-12)
+
+A new internet program or a new provider is added entirely from settings, with no coding:
+`apps/api/src/notifications/custom-channel.ts` is the definition contract and the one generic adapter.
+The admin enters the catalogue key (`custom_` + slug, never a built-in key) and the Arabic/English
+labels, the https endpoint (no credentials in the URL), the method (POST/PUT), the auth kind
+(`none`, `bearer`, `basic`, `api_key_header`, `hmac_sha256` with configurable header names), the
+sender, the JSON payload template (quoted placeholders `{to}` `{sender}` `{text}` `{title}` `{event}`
+`{link}` `{at}` `{key}`, JSON-escaped on render), the per-event message templates, the event kinds it
+listens to, `max_text`, `max_attempts` and `backoff_minutes`, and extra static headers (never host,
+cookie or authorization). The secret is entered write-only and stored sealed by the settings door (the
+same AES-256-GCM store as `outbound_channels.secret_enc`); it goes only into its auth header or the
+HMAC and never into the body, a log or an error text. `validateCustomChannel` is the save-time check,
+`customChannelReady` refuses turning a channel on without its key (unless auth is `none`),
+`customChannelDescriptor` is the catalogue entry that joins the type x channel matrix as an extra
+column, off by default, and `CustomChannelAdapter.testSend` is the test send from settings through the
+real definition before activation. Retry answers map like the built-in channels (408/429/5xx retry,
+other 4xx dead). At delivery the worker resolves and pins the endpoint through the outbound SSRF guard
+(`resolveWebhookUrl`) before calling `send`, exactly as for a webhook destination. Examples that need
+no code: a Discord-style chat webhook (`{"content":"{text}"}`, auth `none`), a local SMS gateway
+(`{"to":"{to}","from":"{sender}","text":"{text}"}`, auth `bearer`), any REST provider with an API-key
+header or an HMAC-signed body. The definition store and its settings card ride the outbound doors of
+open PR #2819 (the sole channel store); this PR adds the contract, the adapter and the tests
+(`apps/api/test/custom-channel.test.ts`, fake placeholder secrets only).
