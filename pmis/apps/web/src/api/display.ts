@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { components } from './schema';
 import { DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
+import { cleanPasteSettings, type PasteSettings } from '@/lib/pasteHeaders';
 
 /** W8 item 4 (contract 0.15.64, migration 0148): the defaults of the Display menu, a general setting (Administration > Settings > Display). */
 export type TableDisplaySetting = components['schemas']['TableDisplaySetting'];
@@ -36,4 +37,10 @@ export function useSaveTableDisplay() {
     },
     onSuccess: (r) => qc.setQueryData(['table-display'], r),
   });
+}
+
+/** C3-3 (migration 10424): the organisation paste settings, riding the Display defaults; the seed while they load. */
+export function usePasteSettings(): PasteSettings {
+  const q = useTableDisplaySetting();
+  return cleanPasteSettings(q.data?.defaults);
 }
