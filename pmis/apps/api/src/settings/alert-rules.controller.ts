@@ -11,6 +11,11 @@ export class AlertRulesController {
     return this.svc.get();
   }
 
+  @Put('action-settings')
+  setActionSettings(@Body() body: unknown) {
+    return this.svc.setActionSettings(body);
+  }
+
   @Get('runs')
   runs() {
     return this.svc.runs();

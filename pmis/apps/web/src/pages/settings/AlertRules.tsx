@@ -13,7 +13,8 @@ import { QueryFallback } from '@/components/States';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
- * improvement research). NOTIFICATIONS ONLY: a rule never changes a record, a state or a holder. The database owns the closed kinds,
+ * improvement research). A rule notifies, and (migration 8201, GAP2-01) it can also run actions when it fires — email, webhook,
+ * assign, transition (entry/review only), create and fill — each OFF by default until an admin enables it. The database owns the closed kinds,
  * params, audiences and templates; this screen only shapes the form and shows the field errors the database answers.
  */
 interface Form {
@@ -54,12 +55,19 @@ interface Form {
   op: string;
   value: string;
   locked: boolean;
+  act_email: boolean;
+  act_webhook: boolean;
+  act_assign: string;
+  act_transition: '' | 'entry' | 'review';
+  act_create: string;
+  act_fill_field: string;
+  act_fill_value: string;
 }
 
 const EMPTY: Form = {
   id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', repeat_weekly: false, min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
-  kpi: '', op: 'above', value: '', locked: false,
+  kpi: '', op: 'above', value: '', locked: false, act_email: false, act_webhook: false, act_assign: '', act_transition: '', act_create: '', act_fill_field: '', act_fill_value: '',
 };
 
 const toForm = (r: AlertRule): Form => ({
@@ -74,6 +82,12 @@ const toForm = (r: AlertRule): Form => ({
   audience: String(r.audience.type ?? 'system_admin'), module: String(r.audience.module ?? ''),
   title_en: r.title_en, title_ar: r.title_ar, body_en: r.body_en, body_ar: r.body_ar, link: r.link ?? '', enabled: r.enabled,
   kpi: String(r.params.kpi ?? ''), op: String(r.params.op ?? 'above'), value: r.params.value === undefined ? '' : String(r.params.value), locked: r.locked,
+  act_email: (r.actions ?? []).some((a) => a.type === 'email'), act_webhook: (r.actions ?? []).some((a) => a.type === 'webhook'),
+  act_assign: String((r.actions ?? []).find((a) => a.type === 'assign')?.user_id ?? ''),
+  act_transition: (r.actions ?? []).find((a) => a.type === 'transition')?.to_state ?? '',
+  act_create: String((r.actions ?? []).find((a) => a.type === 'create')?.register_key ?? ''),
+  act_fill_field: String((r.actions ?? []).find((a) => a.type === 'fill')?.field ?? ''),
+  act_fill_value: String((r.actions ?? []).find((a) => a.type === 'fill')?.value ?? ''),
 });
 
 const toBody = (f: Form): AlertRuleInput => ({
@@ -97,6 +111,11 @@ const toBody = (f: Form): AlertRuleInput => ({
   link: f.link.trim() === '' ? null : f.link.trim(),
   enabled: f.enabled,
   locked: f.locked,
+  actions: [...(f.act_email ? [{ type: 'email' as const }] : []), ...(f.act_webhook ? [{ type: 'webhook' as const }] : []),
+    ...(f.act_assign.trim() ? [{ type: 'assign' as const, user_id: f.act_assign.trim() }] : []),
+    ...(f.act_transition ? [{ type: 'transition' as const, to_state: f.act_transition }] : []),
+    ...(f.act_create.trim() ? [{ type: 'create' as const, register_key: f.act_create.trim() }] : []),
+    ...(f.act_fill_field.trim() ? [{ type: 'fill' as const, field: f.act_fill_field.trim(), value: f.act_fill_value }] : [])],
 });
 
 /**
@@ -408,7 +427,32 @@ export function AlertRules() {
             <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />{t('alertRules.locked')}</label>
           </div>
-          {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
+          <fieldset className="rounded border border-line p-2" data-testid="ar-actions">
+            <legend className="px-1 text-sm font-semibold">{t('alertRules.actions_title')}</legend>
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" data-testid="ar-act-email" checked={v.act_email} onChange={(e) => setF({ ...v, act_email: e.target.checked })} />{t('alertRules.action_email')}</label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" data-testid="ar-act-webhook" checked={v.act_webhook} onChange={(e) => setF({ ...v, act_webhook: e.target.checked })} />{t('alertRules.action_webhook')}</label>
+            </div>
+            <div className="mt-2 grid gap-2 md:grid-cols-2">
+              <label className="text-sm">{t('alertRules.action_assign')}
+                <input className="input mt-1 font-normal" data-testid="ar-act-assign" dir="ltr" value={v.act_assign} onChange={(e) => setF({ ...v, act_assign: e.target.value })} /></label>
+              <label className="text-sm">{t('alertRules.action_transition')}
+                <select className="input mt-1 font-normal" data-testid="ar-act-transition" value={v.act_transition} onChange={(e) => setF({ ...v, act_transition: e.target.value as '' | 'entry' | 'review' })}>
+                  <option value="">{t('alertRules.action_none')}</option><option value="entry">entry</option><option value="review">review</option>
+                </select></label>
+              <label className="text-sm">{t('alertRules.action_create')}
+                <input className="input mt-1 font-normal" data-testid="ar-act-create" dir="ltr" value={v.act_create} onChange={(e) => setF({ ...v, act_create: e.target.value })} /></label>
+              <label className="text-sm">{t('alertRules.action_fill')}
+                <span className="mt-1 flex gap-1">
+                  <input className="input font-normal" data-testid="ar-act-fill-field" dir="ltr" value={v.act_fill_field} onChange={(e) => setF({ ...v, act_fill_field: e.target.value })} />
+                  <input className="input font-normal" data-testid="ar-act-fill-value" value={v.act_fill_value} onChange={(e) => setF({ ...v, act_fill_value: e.target.value })} />
+                </span></label>
+            </div>
+            <p className="mt-1 text-xs text-mute">{t('alertRules.actions_note')}</p>
+          </fieldset>
+          {['/actions', '/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">
             <button className="btn btn-accent" data-testid="ar-save" disabled={bad || busy} onClick={() => setAskReason(true)}>{t('common.save')}</button>
             <button className="btn" data-testid="ar-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>

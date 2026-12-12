@@ -7293,7 +7293,6 @@
     "event_due_date": "Due date approaching",
     "event_expiry_radar": "Expiry radar",
     "event_team_safety_cert": "Safety certificate",
-    "event_alert_rule": "Alert rule (date approaching, SLA breach)",
     "event_snag_raised": "Issue raised",
     "event_snag_closed": "Issue closed",
     "event_risk_raised": "Risk raised",
@@ -7306,7 +7305,8 @@
     "event_record_rejected": "Record rejected",
     "event_gate_passed": "Gate passed",
     "registers": "Registers (empty means all)",
-    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
+    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system.",
+    "event_alert_rule": "Automation rule fired"
   },
   "curveSource": {
     "title": "Progress curve source",
@@ -11719,7 +11719,16 @@
     "log_hide": "Hide log",
     "log_loading": "Loading…",
     "log_empty": "This rule has not fired yet.",
-    "log_failed": "Could not load. Try again."
+    "log_failed": "Could not load. Try again.",
+    "actions_title": "Actions when the rule fires",
+    "action_email": "Email the audience",
+    "action_webhook": "Send to the webhooks that list the event \"Automation rule fired\" (Settings, Integrations, Outbound)",
+    "actions_note": "Actions run once per fire and only while the master and per-type action settings are on (all off by default). Transition never approves or voids.",
+    "action_assign": "Assign the target record to user id",
+    "action_transition": "Transition the target record to",
+    "action_create": "Create an entry draft in register",
+    "action_fill": "Fill target field / value",
+    "action_none": "None"
   },
   "rel": {
     "today": "today",

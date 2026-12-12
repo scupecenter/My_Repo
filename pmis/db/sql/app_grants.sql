@@ -176,6 +176,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM sham_app, pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
+REVOKE EXECUTE ON FUNCTION automation_run_record_actions(uuid, text, jsonb, text, text) FROM sham_app, pmis_app;  -- 9129: record actions run only inside alert_rule_notify (definer), never called by the application role
+REVOKE EXECUTE ON FUNCTION automation_action_enabled(text) FROM sham_app, pmis_app;  -- 8201: the settings-flag reader is called only by the definer functions (alert_rule_notify, automation_run_record_actions), never by the application role
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)

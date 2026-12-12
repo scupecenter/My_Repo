@@ -2,7 +2,6 @@
 # Only findings not listed here fail CI. Remove a line when you fix it; never add one to make a new finding pass.
 function:admin_data_reset_archive_purged
 function:alert_auto_snag
-function:alert_rule_notify
 function:alert_rules_runs_record
 function:ao_site_apply
 function:ao_task_recalc

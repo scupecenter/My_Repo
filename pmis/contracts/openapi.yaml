@@ -26,6 +26,7 @@ info:
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
+    - 0.15.8201 (2026-12-06): GAP2-01, automation that executes (migration 8201, mirror `db/sql/8201_alert_rule_actions.sql`; design note in the PR). Additive. `AlertRule` gains `actions` and `AlertRuleInput` gains optional `actions` (at most `email`, `webhook`, `assign` {user_id}, `transition` {to_state entry|review}, `create` {register_key, record_type?, fields?} and `fill` {field, value}, each once; every type is OFF in setting `automation.rule_actions` (master + per type, `PUT /settings/alert-rules/action-settings`, reason + audit) until an admin enables it, and the catalogue carries `action_settings` plus a default template for every alert kind, each `enabled: false`, field error at `/actions`). When a rule fires, once per rule, period and target (the existing journal dedupes), `email` mails each recipient of the audience through the mail queue (skipped when `alert_rule` is already a mailed notification kind) and `webhook` queues one delivery per active outbound destination that lists the new event `alert_rule` (`OutboundOverview.event_kinds` gains it; not offered to chat destinations; nothing queued while sending is off). No action changes a permission or grant, approves/voids or deletes; executed record actions are audited `automation_action`. `alert_rule_fires.actions` records what ran. No new table, route or permission.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -10722,6 +10723,48 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/alert-rules/action-settings:
+    put:
+      tags: [settings]
+      operationId: setAlertRuleActionSettings
+      summary: The master and per-type switches of the alert rule actions (0.15.8201)
+      description: 'GAP2-01 (0.15.8201, migration 8201). System Admin. Every action type of the alert rules is OFF until enabled here: `enabled` is the master switch, `assign`, `transition`, `create`, `fill`, `email` and `webhook` the per-type switches. A reason (at least 3 characters) is required; the change is audited in the database door. Answers the saved setting with its version.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, assign, transition, create, fill, email, webhook, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                assign: {type: boolean}
+                transition: {type: boolean}
+                create: {type: boolean}
+                fill: {type: boolean}
+                email: {type: boolean}
+                webhook: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: The saved action settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: {type: boolean}
+                  assign: {type: boolean}
+                  transition: {type: boolean}
+                  create: {type: boolean}
+                  fill: {type: boolean}
+                  email: {type: boolean}
+                  webhook: {type: boolean}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]
@@ -36644,7 +36687,7 @@ components:
         updated_by: { $ref: '#/components/schemas/UserRef' }
     AlertRule:
       type: object
-      required: [id, code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, version, created_at, updated_at]
+      required: [id, code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, actions, version, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
@@ -36658,6 +36701,7 @@ components:
         link: { type: [string, 'null'] }
         enabled: { type: boolean }
         locked: { type: boolean, description: '0.15.249: while locked, a rule takes no edit and cannot be disabled; the only accepted save is the unlock itself (audited). A locked rule still fires.' }
+        actions: { type: array, maxItems: 6, items: { type: object, required: [type], properties: { type: { type: string, enum: [email, webhook, assign, transition, create, fill] }, user_id: { type: string }, to_state: { type: string, enum: [entry, review] }, register_key: { type: string }, record_type: { type: string }, fields: { type: object, additionalProperties: true }, field: { type: string }, value: {} } }, description: '0.15.8201: what the rule does when it fires, besides the in-app notification. email = one mail per recipient; webhook = one delivery per active outbound destination that lists the event alert_rule. Each type once; empty by default.' }
         version: { type: integer, description: 'The If-Match of PUT /settings/alert-rules/{id}.' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -36676,6 +36720,7 @@ components:
         link: { type: [string, 'null'] }
         enabled: { type: boolean }
         locked: { type: boolean, description: '0.15.249: lock a rule against edits (unlock with a save that changes nothing else).' }
+        actions: { type: array, maxItems: 6, items: { type: object, required: [type], properties: { type: { type: string, enum: [email, webhook, assign, transition, create, fill] }, user_id: { type: string }, to_state: { type: string, enum: [entry, review] }, register_key: { type: string }, record_type: { type: string }, fields: { type: object, additionalProperties: true }, field: { type: string }, value: {} } }, description: '0.15.8201: what the rule does when it fires, besides the in-app notification. email = one mail per recipient; webhook = one delivery per active outbound destination that lists the event alert_rule. Each type once. Omitted keeps the stored actions on an update and means none on create.' }
     AlertRuleSaved:
       type: object
       required: [id, version]
@@ -36714,12 +36759,13 @@ components:
                   unit: { type: string }
                   direction: { type: string, enum: [higher, lower] }
             audiences: { type: array, items: { type: string, enum: [system_admin, module] } }
+            action_settings: { type: object, additionalProperties: true, description: 'Report2 Opp2: master + per-type action switches, all false by default.' }
             templates:
               type: array
               description: '0.15.473: the ready-made rules of the Automation centre. They only fill the form; the save is the create call.'
               items:
                 type: object
-                required: [id, kind, params, audience, title_en, title_ar, body_en, body_ar, link]
+                required: [id, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled]
                 properties:
                   id: { type: string }
                   kind: { type: string }
@@ -36730,6 +36776,7 @@ components:
                   body_en: { type: string }
                   body_ar: { type: string }
                   link: { type: [string, 'null'] }
+                  enabled: { type: boolean, description: 'Report2 Opp3: default templates are OFF; a rule created from one starts disabled.' }
             registers:
               type: array
               items:

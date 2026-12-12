@@ -6703,6 +6703,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/alert-rules/action-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The master and per-type switches of the alert rule actions (0.15.8201)
+         * @description GAP2-01 (0.15.8201, migration 8201). System Admin. Every action type of the alert rules is OFF until enabled here: `enabled` is the master switch, `assign`, `transition`, `create`, `fill`, `email` and `webhook` the per-type switches. A reason (at least 3 characters) is required; the change is audited in the database door. Answers the saved setting with its version.
+         */
+        put: operations["setAlertRuleActionSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/{id}/dry-run": {
         parameters: {
             query?: never;
@@ -26391,6 +26411,21 @@ export interface components {
             enabled: boolean;
             /** @description 0.15.249: while locked, a rule takes no edit and cannot be disabled; the only accepted save is the unlock itself (audited). A locked rule still fires. */
             locked: boolean;
+            /** @description 0.15.8201: what the rule does when it fires, besides the in-app notification. email = one mail per recipient; webhook = one delivery per active outbound destination that lists the event alert_rule. Each type once; empty by default. */
+            actions: {
+                /** @enum {string} */
+                type: "email" | "webhook" | "assign" | "transition" | "create" | "fill";
+                user_id?: string;
+                /** @enum {string} */
+                to_state?: "entry" | "review";
+                register_key?: string;
+                record_type?: string;
+                fields?: {
+                    [key: string]: unknown;
+                };
+                field?: string;
+                value?: unknown;
+            }[];
             /** @description The If-Match of PUT /settings/alert-rules/{id}. */
             version: number;
             /** Format: date-time */
@@ -26416,6 +26451,21 @@ export interface components {
             enabled?: boolean;
             /** @description 0.15.249: lock a rule against edits (unlock with a save that changes nothing else). */
             locked?: boolean;
+            /** @description 0.15.8201: what the rule does when it fires, besides the in-app notification. email = one mail per recipient; webhook = one delivery per active outbound destination that lists the event alert_rule. Each type once. Omitted keeps the stored actions on an update and means none on create. */
+            actions?: {
+                /** @enum {string} */
+                type: "email" | "webhook" | "assign" | "transition" | "create" | "fill";
+                user_id?: string;
+                /** @enum {string} */
+                to_state?: "entry" | "review";
+                register_key?: string;
+                record_type?: string;
+                fields?: {
+                    [key: string]: unknown;
+                };
+                field?: string;
+                value?: unknown;
+            }[];
         };
         AlertRuleSaved: {
             /** Format: uuid */
@@ -26439,6 +26489,10 @@ export interface components {
                     direction: "higher" | "lower";
                 }[];
                 audiences: ("system_admin" | "module")[];
+                /** @description Report2 Opp2: master + per-type action switches, all false by default. */
+                action_settings?: {
+                    [key: string]: unknown;
+                };
                 /** @description 0.15.473: the ready-made rules of the Automation centre. They only fill the form; the save is the create call. */
                 templates: {
                     id: string;
@@ -26454,6 +26508,8 @@ export interface components {
                     body_en: string;
                     body_ar: string;
                     link: string | null;
+                    /** @description Report2 Opp3: default templates are OFF; a rule created from one starts disabled. */
+                    enabled: boolean;
                 }[];
                 registers: {
                     register_key: string;
@@ -47250,6 +47306,51 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setAlertRuleActionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    assign: boolean;
+                    transition: boolean;
+                    create: boolean;
+                    fill: boolean;
+                    email: boolean;
+                    webhook: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved action settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled?: boolean;
+                        assign?: boolean;
+                        transition?: boolean;
+                        create?: boolean;
+                        fill?: boolean;
+                        email?: boolean;
+                        webhook?: boolean;
+                        version?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAlertRuleDryRun: {
