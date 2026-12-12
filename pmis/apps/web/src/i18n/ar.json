@@ -12892,6 +12892,31 @@
   "noAccess": {
     "line": "لا صلاحية"
   },
+  "extint": {
+    "kind_esign": "التوقيع الإلكتروني",
+    "desc_esign": "أرسل المستندات للتوقيع الإلكتروني عبر المزوّد المُعد.",
+    "provider": "المزوّد",
+    "provider_docusign": "DocuSign",
+    "provider_dropbox_sign": "Dropbox Sign",
+    "provider_generic": "مزوّد عام",
+    "base_url": "عنوان الأساس",
+    "esign_account_id": "معرّف الحساب",
+    "esign_auth_mode": "طريقة تسجيل الدخول",
+    "auth_bearer": "مفتاح API / رمز bearer",
+    "auth_oauth_client_credentials": "بيانات عميل OAuth",
+    "auth_oauth_jwt": "OAuth JWT (DocuSign)",
+    "esign_oauth_client_id": "معرّف عميل OAuth",
+    "esign_oauth_token_url": "عنوان رمز OAuth",
+    "esign_oauth_scope": "نطاق OAuth",
+    "esign_oauth_user_id": "معرّف مستخدم DocuSign",
+    "esign_userinfo_url": "عنوان التحقق",
+    "test_send": "اختبار الإرسال",
+    "test_send_hint": "يتحقق من بيانات المزوّد دون إرسال أي ظرف.",
+    "test_ok": "البيانات صحيحة",
+    "test_failed": "فشل التحقق من البيانات",
+    "tests": "سجل اختبار الإرسال",
+    "empty_tests": "لا توجد عمليات اختبار بعد."
+  },
   "mailbox": {
     "title": "البريد",
     "off": "قسم البريد معطّل لهذه الشركة. المشرف يفعّله من الإعدادات ← البريد.",

@@ -947,3 +947,14 @@ export const useSetCalendarEngine = () => {
     onSettled: () => refresh(qc, 'calendar-engine'),
   });
 };
+
+/** E-signature provider auth + test-send (migration 9627): the test-send run and its hooks. */
+export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string };
+export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: () => api.get<{ items: EsignTestRun[] }>('/integrations/esign/tests') });
+export const useEsignTestSend = () => {
+  const qc = useQueryClient();
+  return useMutation<EsignTestRun, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/integrations/esign/test-send', { body }),
+    onSettled: () => refresh(qc, 'esign-tests'),
+  });
+};

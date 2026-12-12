@@ -92,7 +92,7 @@ export class ScimController {
   }
 }
 
-/** E-signature envelopes (FT-39) and the provider callback. */
+/** E-signature envelopes (FT-39), the provider test-send (9627) and the provider callback. */
 @Controller('integrations/esign')
 export class EsignController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -117,6 +117,17 @@ export class EsignController {
   @Post('envelopes/:id/send')
   send(@Param('id') id: string) {
     return this.svc.sendEnvelope(id);
+  }
+
+  @Post('test-send')
+  testSend(@Body() body: unknown) {
+    return this.svc.testEsign(body);
+  }
+
+  @Get('tests')
+  @Header('Cache-Control', 'no-store')
+  listTests() {
+    return this.svc.listEsignTests();
   }
 
   @Public()

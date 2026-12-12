@@ -946,6 +946,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/integrations/esign/envelopes'],
   ['get', '/integrations/esign/envelopes/:id'],
   ['post', '/integrations/esign/envelopes/:id/send'],
+  ['post', '/integrations/esign/test-send'],
+  ['get', '/integrations/esign/tests'],
   ['post', '/integrations/esign/callback'],
   ['post', '/integrations/sync/:kind/webhook'],
   ['get', '/releases'],
