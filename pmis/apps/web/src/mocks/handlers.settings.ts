@@ -3789,6 +3789,34 @@ export const settingsHandlers = [
     return HttpResponse.json(row);
   }),
 
+  http.get(`${B}/sales-readiness/entitlements/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: Record<string, unknown>; entVersion?: number };
+    s.entSettings ??= { enabled: false, enforce_seats: false, enforce_modules: false, grace_days: 30, offline_activation: true,
+      diagnostics_include: ['version', 'license', 'settings_keys', 'open_cases', 'recent_errors'], vendor_name: '',
+      vendor_support_email: '', vendor_support_phone: '', support_contract_ref: '', support_contract_expires_at: null,
+      package_signing_key_fingerprint: '', notify_license_expiry: false, notify_support_contract_expiry: false, notify_package: false };
+    return HttpResponse.json({ settings: s.entSettings, version: s.entVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/entitlements/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: Record<string, unknown>; entVersion?: number };
+    s.entSettings = b.settings ?? {}; s.entVersion = (s.entVersion ?? 1) + 1;
+    return HttpResponse.json({ settings: s.entSettings, version: s.entVersion }); }),
+  http.get(`${B}/sales-readiness/entitlements`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: { enabled?: boolean }; entRecords?: Record<string, unknown[]> };
+    if (!s.entSettings?.enabled) return problem(404, 'not_found', 'Not found');
+    const rec = s.entRecords ?? {};
+    return HttpResponse.json({ settings: s.entSettings, edition: null, seat_limit: null, seats_used: 1,
+      seats_remaining: null, seat_limit_exceeded: false, modules: [], activation_mode: 'offline',
+      expires_at: null, grace_days: 30, in_grace: false, support_contracts: rec.support_contract ?? [],
+      diagnostics_packages: rec.diagnostics_package ?? [], offline_packages: rec.offline_package ?? [] }); }),
+  http.post(`${B}/sales-readiness/entitlements/:kind`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ record?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { entRecords?: Record<string, unknown[]> };
+    s.entRecords ??= {}; (s.entRecords[String(params.kind)] ??= []).push(b.record ?? {});
+    return HttpResponse.json({ id: '00000000-0000-4000-8000-000000000992', version: 1 }); }),
+
 ];
 
 import { SEC_LOG } from './settingsData';

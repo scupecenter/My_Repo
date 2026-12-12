@@ -25,3 +25,16 @@ purchase, not a kill-switch.
   any of them. The white-label/trial and import carriers are separate PRs and are not edited here.
 - Writes need admin.settings edit, a reason, and are audited; while off, every function answers
   `not_found`.
+
+- **Admin surface.** Settings > Data > Sales readiness carries the full bilingual section: the
+  settings switches (off by default, including the three notification switches), seat/module/
+  edition/expiry/offline-activation data, the support contract, the vendor ticket on a case, the
+  diagnostics package and the signed offline package with its compatibility matrix. The admin only
+  chooses, activates and adds data.
+- **Central notifications.** `sales_license_expiry`, `sales_support_contract_expiry`,
+  `sales_support_contract` and `sales_offline_package` are registered in `notif_catalogue` and sent
+  through `notify_emit` to System Admins, each behind its off-by-default settings switch; expiry
+  warnings run through `sales_entitlements_expiry_notify` (daily-job door, one per person/title/day).
+- **Unified keys.** The setup wizard reads the owner settings only: `client.branding`, `client.trial`,
+  `client.commercial_checklist`, `client.migration_import` and the `backup.*` drive keys; no second
+  copy of branding, trial, checklist, import or backup values exists in this carrier.

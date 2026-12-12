@@ -142,3 +142,35 @@ export function useSetSalesCaseStatus(caseId: string) {
     api.patch(`/sales-readiness/support/cases/${caseId}`, { body }),
   );
 }
+
+/** License entitlements, vendor support and offline packages (migration 9927, settings sales.entitlements, off by default). */
+export interface SalesEntitlementsSettings {
+  enabled: boolean; enforce_seats: boolean; enforce_modules: boolean; grace_days: number;
+  offline_activation: boolean; diagnostics_include: string[]; vendor_name: string;
+  vendor_support_email: string; vendor_support_phone: string; support_contract_ref: string;
+  support_contract_expires_at: string | null; package_signing_key_fingerprint: string;
+  notify_license_expiry: boolean; notify_support_contract_expiry: boolean; notify_package: boolean;
+}
+export interface SalesEntitlementsState {
+  settings: SalesEntitlementsSettings; edition: string | null; seat_limit: number | null;
+  seats_used: number; seats_remaining: number | null; seat_limit_exceeded: boolean;
+  modules: string[]; activation_mode: string; expires_at: string | null; grace_days: number;
+  in_grace: boolean;
+  support_contracts: Record<string, unknown>[]; diagnostics_packages: Record<string, unknown>[];
+  offline_packages: Record<string, unknown>[];
+}
+export const useSalesEntitlementsSettings = () =>
+  useQuery({ queryKey: [KEY, "entitlements-settings"],
+    queryFn: () => api.get<{ settings: SalesEntitlementsSettings; version: number }>("/sales-readiness/entitlements/settings") });
+export const useSalesEntitlements = (enabled: boolean) =>
+  useQuery({ queryKey: [KEY, "entitlements"], enabled,
+    queryFn: () => api.get<SalesEntitlementsState>("/sales-readiness/entitlements") });
+export function useSaveSalesEntitlementsSettings() {
+  return useSalesMutation<{ settings: SalesEntitlementsSettings; version: number },
+    { settings: SalesEntitlementsSettings; reason: string; version?: number }>((body) =>
+    api.put("/sales-readiness/entitlements/settings", { body }));
+}
+export function useSaveSalesEntitlements(kind: string) {
+  return useSalesMutation<{ id: string; version: number }, { record: Record<string, unknown>; reason: string }>((body) =>
+    api.post(`/sales-readiness/entitlements/${kind}`, { body }));
+}

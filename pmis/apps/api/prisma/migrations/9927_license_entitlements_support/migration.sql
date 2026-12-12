@@ -86,12 +86,12 @@ CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.offline
 
 
 INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('sales.entitlements', '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb, 'License entitlements, vendor support and offline packages. Off by default; changed only through admin_set_sales_entitlements_settings.', now())
+VALUES ('sales.entitlements', '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": "", "notify_license_expiry": false, "notify_support_contract_expiry": false, "notify_package": false}'::jsonb, 'License entitlements, vendor support and offline packages. Off by default; changed only through admin_set_sales_entitlements_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.sales_entitlements_settings() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": "", "notify_license_expiry": false, "notify_support_contract_expiry": false, "notify_package": false}'::jsonb;
 BEGIN
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'sales.entitlements';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
@@ -115,14 +115,14 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys('{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb)))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys('{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": "", "notify_license_expiry": false, "notify_support_contract_expiry": false, "notify_package": false}'::jsonb)))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/settings', 'invalid', 'The settings object carries only the known keys and an enabled flag.')));
   END IF;
-  nxt := ('{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb) || p_body;
+  nxt := ('{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": "", "notify_license_expiry": false, "notify_support_contract_expiry": false, "notify_package": false}'::jsonb) || p_body;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('sales.entitlements', '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": ""}'::jsonb, 'License entitlements, vendor support and offline packages. Off by default; changed only through admin_set_sales_entitlements_settings.', now()) ON CONFLICT (key) DO NOTHING;
+  VALUES ('sales.entitlements', '{"enabled": false, "enforce_seats": false, "enforce_modules": false, "grace_days": 30, "offline_activation": true, "diagnostics_include": ["version", "license", "settings_keys", "open_cases", "recent_errors"], "vendor_name": "", "vendor_support_email": "", "vendor_support_phone": "", "support_contract_ref": "", "support_contract_expires_at": null, "package_signing_key_fingerprint": "", "notify_license_expiry": false, "notify_support_contract_expiry": false, "notify_package": false}'::jsonb, 'License entitlements, vendor support and offline packages. Off by default; changed only through admin_set_sales_entitlements_settings.', now()) ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'sales.entitlements' FOR UPDATE;
   cur := public.sales_entitlements_settings();
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('sales.entitlements') THEN PERFORM public.wf_err('precondition_failed'); END IF;
@@ -192,6 +192,67 @@ BEGIN
   RETURN jsonb_build_object('module', p_module, 'licensed', listed,
     'enforce_modules', coalesce((st ->> 'enforce_modules')::boolean, false),
     'allowed', listed OR NOT coalesce((st ->> 'enforce_modules')::boolean, false));
+END $$;
+
+-- Central notifications (the central unit, notify_emit): kinds registered in notif_catalogue below, so the
+-- type and method settings of the central notifications unit govern them. Every send is off by default
+-- (notify_license_expiry / notify_support_contract_expiry / notify_package in sales.entitlements).
+CREATE OR REPLACE FUNCTION public.sales_entitlements_notify(p_kind text, p_body jsonb) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_entitlements_settings(); rcpts uuid[];
+BEGIN
+  SELECT array_agg(u) INTO rcpts FROM public.notify_admin_ids() u;
+  IF rcpts IS NULL THEN RETURN 0; END IF;
+  IF p_kind = 'offline_package' AND coalesce((st ->> 'notify_package')::boolean, false) THEN
+    RETURN public.notify_emit(rcpts, 'sales_offline_package',
+      'Offline package ' || coalesce(p_body ->> 'status', 'recorded') || ': ' || coalesce(p_body ->> 'package_ref', ''),
+      'The ' || coalesce(p_body ->> 'kind', 'offline') || ' package for version '
+        || coalesce(p_body ->> 'to_version', '') || ' is ' || coalesce(p_body ->> 'status', 'recorded') || '.',
+      '/admin/settings/data/sales', NULL, NULL, 'sales_entitlements');
+  ELSIF p_kind = 'support_contract' AND coalesce((st ->> 'notify_support_contract_expiry')::boolean, false) THEN
+    RETURN public.notify_emit(rcpts, 'sales_support_contract',
+      'Vendor support contract saved: ' || coalesce(p_body ->> 'contract_ref', ''),
+      'The support contract with ' || coalesce(p_body ->> 'vendor_name', 'the vendor')
+        || ' expires on ' || coalesce(p_body ->> 'expires_at', 'no fixed date') || '.',
+      '/admin/settings/data/sales', NULL, NULL, 'sales_entitlements');
+  END IF;
+  RETURN 0;
+END $$;
+
+-- Daily-job door: license and support-contract expiry warnings, at most once per person and title per day.
+CREATE OR REPLACE FUNCTION public.sales_entitlements_expiry_notify() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_entitlements_settings(); rcpts uuid[]; lic public.installation_licenses%ROWTYPE;
+        c public.vendor_support_contracts%ROWTYPE; n integer := 0; warn_days integer;
+BEGIN
+  IF NOT coalesce((st ->> 'enabled')::boolean, false) THEN RETURN 0; END IF;
+  SELECT array_agg(u) INTO rcpts FROM public.notify_admin_ids() u;
+  IF rcpts IS NULL THEN RETURN 0; END IF;
+  warn_days := greatest(coalesce((st ->> 'grace_days')::int, 30), 1);
+  IF coalesce((st ->> 'notify_license_expiry')::boolean, false) THEN
+    SELECT * INTO lic FROM public.installation_licenses WHERE status = 'active'
+      ORDER BY activated_at DESC, id DESC LIMIT 1;
+    IF lic.id IS NOT NULL AND lic.expires_at IS NOT NULL
+       AND lic.expires_at <= now() + make_interval(days => warn_days)
+       AND lic.expires_at + make_interval(days => coalesce(lic.grace_days, 30)) >= now() THEN
+      n := n + public.notify_emit(rcpts, 'sales_license_expiry',
+        'License expiry approaching',
+        'The installation license expires on ' || lic.expires_at::date::text
+          || ' (grace ' || coalesce(lic.grace_days, 30)::text || ' days).',
+        '/admin/settings/data/sales', NULL, NULL, 'sales_entitlements', 'title_window', interval '1 day');
+    END IF;
+  END IF;
+  IF coalesce((st ->> 'notify_support_contract_expiry')::boolean, false) THEN
+    FOR c IN SELECT * FROM public.vendor_support_contracts
+              WHERE removed_at IS NULL AND status = 'active' AND expires_at IS NOT NULL
+                AND expires_at <= current_date + warn_days AND expires_at >= current_date - warn_days LOOP
+      n := n + public.notify_emit(rcpts, 'sales_support_contract_expiry',
+        'Support contract expiry approaching: ' || c.contract_ref,
+        'The support contract with ' || c.vendor_name || ' expires on ' || c.expires_at::text || '.',
+        '/admin/settings/data/sales', NULL, NULL, 'sales_entitlements', 'title_window', interval '1 day');
+    END LOOP;
+  END IF;
+  RETURN n;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.sales_entitlements_save(p_kind text, p_body jsonb, p_reason text) RETURNS jsonb
@@ -278,6 +339,7 @@ BEGIN
   END IF;
   PERFORM public.log_audit_write('sales_entitlements_' || p_kind || '_save', 'sales_entitlements', nid::text, NULL,
     jsonb_build_object('kind', p_kind, 'version', ver), btrim(p_reason));
+  PERFORM public.sales_entitlements_notify(p_kind, p_body);
   RETURN jsonb_build_object('id', nid, 'version', ver);
 END $$;
 
@@ -286,13 +348,14 @@ GRANT SELECT, DELETE ON public.vendor_support_contracts, public.diagnostics_pack
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['sales_entitlements_settings()', 'sales_entitlements_settings_state()', 'admin_set_sales_entitlements_settings(jsonb,text,integer)', 'sales_entitlements_gate()', 'license_entitlements_json()', 'license_module_allowed(text)', 'sales_entitlements_save(text,jsonb,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['sales_entitlements_settings()', 'sales_entitlements_settings_state()', 'admin_set_sales_entitlements_settings(jsonb,text,integer)', 'sales_entitlements_gate()', 'license_entitlements_json()', 'license_module_allowed(text)', 'sales_entitlements_save(text,jsonb,text)', 'sales_entitlements_notify(text,jsonb)', 'sales_entitlements_expiry_notify()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.sales_entitlements_settings_state(), public.admin_set_sales_entitlements_settings(jsonb,text,integer), public.license_entitlements_json(), public.license_module_allowed(text), public.sales_entitlements_save(text,jsonb,text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.sales_entitlements_settings_state(), public.admin_set_sales_entitlements_settings(jsonb,text,integer), public.license_entitlements_json(), public.license_module_allowed(text), public.sales_entitlements_save(text,jsonb,text), public.sales_entitlements_expiry_notify() TO pmis_app;
+    REVOKE ALL ON FUNCTION public.sales_entitlements_notify(text,jsonb) FROM pmis_app;
     REVOKE ALL ON public.vendor_support_contracts, public.diagnostics_packages, public.offline_packages FROM pmis_app;
   END IF;
 END $$;
@@ -302,3 +365,36 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('license_entitlements_support_applied', 'workflow', NULL, jsonb_build_object('migration', 9927, 'note', 'Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.'),
         'Global-comparison gaps (migration 9927): Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.');
 
+-- Register the kinds in the notification catalogue (governed types), wrapping the catalogue that exists.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_9927' AND pronamespace = 'public'::regnamespace) THEN
+    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_9927;
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.notif_catalogue_base_9927() || jsonb_build_array(
+    jsonb_build_object('code', 'sales_license_expiry', 'category', 'system', 'label_en', 'License expiry approaching',
+      'label_ar', 'اقتراب انتهاء الترخيص', 'kind', 'sales_license_expiry', 'default_recipients', '["system_admins"]'::jsonb,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+    jsonb_build_object('code', 'sales_support_contract_expiry', 'category', 'system', 'label_en', 'Support contract expiry approaching',
+      'label_ar', 'اقتراب انتهاء عقد الدعم', 'kind', 'sales_support_contract_expiry', 'default_recipients', '["system_admins"]'::jsonb,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+    jsonb_build_object('code', 'sales_support_contract_saved', 'category', 'system', 'label_en', 'Vendor support contract saved',
+      'label_ar', 'حُفظ عقد دعم المورّد', 'kind', 'sales_support_contract', 'default_recipients', '["system_admins"]'::jsonb,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+    jsonb_build_object('code', 'sales_offline_package_recorded', 'category', 'system', 'label_en', 'Offline package recorded',
+      'label_ar', 'سُجّلت حزمة دون اتصال', 'kind', 'sales_offline_package', 'default_recipients', '["system_admins"]'::jsonb,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+$$;
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
+END $$;

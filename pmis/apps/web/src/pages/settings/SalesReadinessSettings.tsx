@@ -22,6 +22,10 @@ import {
   useSalesSla,
   useSaveSalesSla,
   useSealSalesAudit,
+  useSalesEntitlements,
+  useSalesEntitlementsSettings,
+  useSaveSalesEntitlements,
+  useSaveSalesEntitlementsSettings,
   useSetSalesCaseStatus,
   useVerifySalesAuditExport,
   type SalesReadinessAuditExport,
@@ -83,6 +87,255 @@ function toCsv(rows: SalesReadinessAuditExport["rows"]) {
  * audited; license revoke and restore request additionally need a fresh step-up (the API answers 401
  * step_up_required). Nothing here activates JOBS, SMTP or VAPID, and nothing here caps projects.
  */
+
+/** License entitlements, vendor support, diagnostics and signed offline packages (9927). Off by default:
+ * the admin only switches, chooses and adds data; enforcement stays opt-in and the license is never a
+ * kill-switch. Only fingerprints of keys, requests, responses and signatures are entered or shown. */
+function EntitlementsSection() {
+  const { t } = useTranslation();
+  const settingsQ = useSalesEntitlementsSettings();
+  const st = settingsQ.data?.settings;
+  const entQ = useSalesEntitlements(st?.enabled === true);
+  const saveSettings = useSaveSalesEntitlementsSettings();
+  const saveLicense = useSaveSalesEntitlements("license_entitlements");
+  const saveContract = useSaveSalesEntitlements("support_contract");
+  const saveDiagnostics = useSaveSalesEntitlements("diagnostics_package");
+  const savePackage = useSaveSalesEntitlements("offline_package");
+  const saveVendorTicket = useSaveSalesEntitlements("support_case_vendor");
+  if (!st) return null;
+  const reason = (
+    <label className={labelCls}>{t("salesReadiness.reason")}
+      <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("salesReadiness.reason_ph")} />
+    </label>
+  );
+  const check = (name: string, label: string, checked: boolean) => (
+    <label className="text-sm"><input type="checkbox" name={name} defaultChecked={checked} /> {label}</label>
+  );
+  const csv = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
+  const ent = entQ.data;
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-entitlements">
+      <h3 className="font-semibold">{t("salesReadiness.ent_title")}</h3>
+      <p className="text-sm text-mute">{t("salesReadiness.ent_note")}</p>
+      <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+        const { values } = formValues(e);
+        saveSettings.mutate({ version: settingsQ.data?.version, reason: values.reason, settings: {
+          enabled: values.enabled === "on", enforce_seats: values.enforce_seats === "on",
+          enforce_modules: values.enforce_modules === "on", offline_activation: values.offline_activation === "on",
+          grace_days: Number(values.grace_days || 30),
+          diagnostics_include: ["version", "license", "settings_keys", "open_cases", "recent_errors"].filter((k) => values[`diag_${k}`] === "on"),
+          vendor_name: values.vendor_name, vendor_support_email: values.vendor_support_email,
+          vendor_support_phone: values.vendor_support_phone, support_contract_ref: values.support_contract_ref,
+          support_contract_expires_at: values.support_contract_expires_at || null,
+          package_signing_key_fingerprint: values.package_signing_key_fingerprint,
+          notify_license_expiry: values.notify_license_expiry === "on",
+          notify_support_contract_expiry: values.notify_support_contract_expiry === "on",
+          notify_package: values.notify_package === "on",
+        } });
+      }}>
+        {check("enabled", t("salesReadiness.ent_enabled"), st.enabled)}
+        {check("enforce_seats", t("salesReadiness.ent_enforce_seats"), st.enforce_seats)}
+        {check("enforce_modules", t("salesReadiness.ent_enforce_modules"), st.enforce_modules)}
+        {check("offline_activation", t("salesReadiness.ent_offline_activation"), st.offline_activation)}
+        {check("notify_license_expiry", t("salesReadiness.ent_notify_license"), st.notify_license_expiry)}
+        {check("notify_support_contract_expiry", t("salesReadiness.ent_notify_contract"), st.notify_support_contract_expiry)}
+        {check("notify_package", t("salesReadiness.ent_notify_package"), st.notify_package)}
+        <label className={labelCls}>{t("salesReadiness.ent_grace_days")}
+          <input name="grace_days" type="number" min={0} max={365} defaultValue={st.grace_days} className={inputCls} /></label>
+        <div><p className={labelCls}>{t("salesReadiness.ent_diagnostics_include")}</p>
+          {["version", "license", "settings_keys", "open_cases", "recent_errors"].map((k) => (
+            <span key={k} className="mr-3">{check(`diag_${k}`, t(`salesReadiness.diag_${k}`), st.diagnostics_include.includes(k))}</span>
+          ))}</div>
+        <label className={labelCls}>{t("salesReadiness.ent_vendor_name")}
+          <input name="vendor_name" maxLength={120} defaultValue={st.vendor_name} className={inputCls} /></label>
+        <label className={labelCls}>{t("salesReadiness.ent_vendor_email")}
+          <input name="vendor_support_email" type="email" maxLength={200} defaultValue={st.vendor_support_email} className={inputCls} dir="ltr" /></label>
+        <label className={labelCls}>{t("salesReadiness.ent_vendor_phone")}
+          <input name="vendor_support_phone" maxLength={60} defaultValue={st.vendor_support_phone} className={inputCls} dir="ltr" /></label>
+        <label className={labelCls}>{t("salesReadiness.ent_contract_ref")}
+          <input name="support_contract_ref" maxLength={80} defaultValue={st.support_contract_ref} className={inputCls} dir="ltr" /></label>
+        <label className={labelCls}>{t("salesReadiness.ent_contract_expires")}
+          <input name="support_contract_expires_at" type="date" defaultValue={st.support_contract_expires_at ?? ""} className={inputCls} /></label>
+        <label className={labelCls}>{t("salesReadiness.ent_signing_fingerprint")}
+          <input name="package_signing_key_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{0,64}" defaultValue={st.package_signing_key_fingerprint} className={inputCls} dir="ltr" /></label>
+        {reason}
+        <button type="submit" className="btn self-end" data-testid="sales-ent-save-settings">{t("salesReadiness.ent_save_settings")}</button>
+      </form>
+      {st.enabled && ent && (
+        <p className="text-sm" data-testid="sales-ent-state">
+          {t("salesReadiness.ent_seats", { used: ent.seats_used, limit: ent.seat_limit ?? "—", remaining: ent.seats_remaining ?? "—" })}
+          {" · "}{t("salesReadiness.ent_modules")}: {ent.modules.length ? ent.modules.join(", ") : t("salesReadiness.ent_all_modules")}
+          {" · "}{ent.activation_mode}{ent.in_grace ? ` · ${t("salesReadiness.ent_in_grace")}` : ""}
+          {" · "}{t("salesReadiness.ent_contracts", { count: ent.support_contracts.length })}
+          {" · "}{t("salesReadiness.ent_packages", { count: ent.offline_packages.length })}
+          {" · "}{t("salesReadiness.ent_diagnostics", { count: ent.diagnostics_packages.length })}
+        </p>
+      )}
+      {st.enabled && (<>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          saveLicense.mutate({ reason: values.reason, record: {
+            seat_limit: values.seat_limit ? Number(values.seat_limit) : null, modules: csv(values.modules),
+            edition: values.edition || null, activation_mode: values.activation_mode,
+            expires_at: values.expires_at || null, grace_days: Number(values.grace_days || 30),
+            offline_request_fingerprint: values.offline_request_fingerprint || null,
+            offline_response_fingerprint: values.offline_response_fingerprint || null,
+          } }, { onSuccess: () => form.reset() });
+        }}>
+          <label className={labelCls}>{t("salesReadiness.ent_seat_limit")}
+            <input name="seat_limit" type="number" min={0} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_modules_csv")}
+            <input name="modules" maxLength={500} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_edition")}
+            <select name="edition" className={inputCls} defaultValue="">
+              <option value="">{t("salesReadiness.ent_edition_none")}</option>
+              <option value="standard">{t("salesReadiness.plan_standard")}</option>
+              <option value="professional">{t("salesReadiness.ent_edition_pro")}</option>
+              <option value="enterprise">{t("salesReadiness.ent_edition_ent")}</option>
+            </select></label>
+          <label className={labelCls}>{t("salesReadiness.ent_activation_mode")}
+            <select name="activation_mode" className={inputCls} defaultValue="offline">
+              <option value="offline">{t("salesReadiness.ent_mode_offline")}</option>
+              <option value="online">{t("salesReadiness.ent_mode_online")}</option>
+            </select></label>
+          <label className={labelCls}>{t("salesReadiness.expires_at")}
+            <input name="expires_at" type="datetime-local" className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_grace_days")}
+            <input name="grace_days" type="number" min={0} max={365} defaultValue={st.grace_days} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_offline_request_fp")}
+            <input name="offline_request_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_offline_response_fp")}
+            <input name="offline_response_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
+          {reason}
+          <button type="submit" className="btn self-end" data-testid="sales-ent-save-license">{t("salesReadiness.ent_save_license")}</button>
+        </form>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          saveContract.mutate({ reason: values.reason, record: {
+            contract_ref: values.contract_ref, vendor_name: values.vendor_name, plan: values.plan,
+            support_email: values.support_email || null, support_phone: values.support_phone || null,
+            support_hours: values.support_hours || null, starts_at: values.starts_at || null,
+            expires_at: values.expires_at || null, included_modules: csv(values.included_modules),
+            status: values.status,
+          } }, { onSuccess: () => form.reset() });
+        }}>
+          <label className={labelCls}>{t("salesReadiness.ent_contract_ref")}
+            <input name="contract_ref" required maxLength={80} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_vendor_name")}
+            <input name="vendor_name" required maxLength={120} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.plan")}
+            <select name="plan" className={inputCls} defaultValue="standard">
+              <option value="standard">{t("salesReadiness.plan_standard")}</option>
+              <option value="premium">{t("salesReadiness.plan_premium")}</option>
+            </select></label>
+          <label className={labelCls}>{t("salesReadiness.ent_vendor_email")}
+            <input name="support_email" type="email" maxLength={200} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_vendor_phone")}
+            <input name="support_phone" maxLength={60} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.business_hours")}
+            <input name="support_hours" maxLength={200} className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_starts_at")}
+            <input name="starts_at" type="date" className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_contract_expires")}
+            <input name="expires_at" type="date" className={inputCls} /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_modules_csv")}
+            <input name="included_modules" maxLength={500} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.status")}
+            <select name="status" className={inputCls} defaultValue="active">
+              <option value="active">{t("salesReadiness.st_active")}</option>
+              <option value="expired">{t("salesReadiness.st_expired")}</option>
+              <option value="terminated">{t("salesReadiness.ent_terminated")}</option>
+            </select></label>
+          {reason}
+          <button type="submit" className="btn self-end" data-testid="sales-ent-save-contract">{t("salesReadiness.ent_save_contract")}</button>
+        </form>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          saveVendorTicket.mutate({ reason: values.reason, record: {
+            support_case_id: values.support_case_id, vendor_ticket_ref: values.vendor_ticket_ref || null,
+            escalate: values.escalate === "on",
+          } }, { onSuccess: () => form.reset() });
+        }}>
+          <label className={labelCls}>{t("salesReadiness.case_id")}
+            <input name="support_case_id" required className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_vendor_ticket")}
+            <input name="vendor_ticket_ref" maxLength={120} className={inputCls} dir="ltr" /></label>
+          {check("escalate", t("salesReadiness.ent_escalate"), false)}
+          {reason}
+          <button type="submit" className="btn self-end" data-testid="sales-ent-save-ticket">{t("salesReadiness.ent_save_ticket")}</button>
+        </form>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          saveDiagnostics.mutate({ reason: values.reason, record: {
+            package_ref: values.package_ref, manifest_fingerprint: values.manifest_fingerprint,
+            includes: st.diagnostics_include, manifest: { note: values.note || "" },
+            support_case_id: values.support_case_id || null,
+          } }, { onSuccess: () => form.reset() });
+        }}>
+          <label className={labelCls}>{t("salesReadiness.ent_package_ref")}
+            <input name="package_ref" required maxLength={80} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_manifest_fp")}
+            <input name="manifest_fingerprint" required maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.case_id")}
+            <input name="support_case_id" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.detail")}
+            <input name="note" maxLength={500} className={inputCls} /></label>
+          {reason}
+          <button type="submit" className="btn self-end" data-testid="sales-ent-save-diagnostics">{t("salesReadiness.ent_save_diagnostics")}</button>
+        </form>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          savePackage.mutate({ reason: values.reason, record: {
+            package_ref: values.package_ref, kind: values.kind, from_version: values.from_version || null,
+            to_version: values.to_version, manifest_fingerprint: values.manifest_fingerprint,
+            signature_fingerprint: values.signature_fingerprint || null,
+            signing_key_fingerprint: values.signing_key_fingerprint || st.package_signing_key_fingerprint || null,
+            compatibility: { min_from_version: values.min_from_version || null, os: values.os || null,
+              database: values.database || null, requires_backup: values.requires_backup === "on" },
+            status: values.status,
+          } }, { onSuccess: () => form.reset() });
+        }}>
+          <label className={labelCls}>{t("salesReadiness.ent_package_ref")}
+            <input name="package_ref" required maxLength={80} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.kind")}
+            <select name="kind" className={inputCls} defaultValue="upgrade">
+              <option value="install">{t("salesReadiness.ent_kind_install")}</option>
+              <option value="upgrade">{t("salesReadiness.kind_upgrade")}</option>
+              <option value="patch">{t("salesReadiness.ent_kind_patch")}</option>
+            </select></label>
+          <label className={labelCls}>{t("salesReadiness.from_version")}
+            <input name="from_version" maxLength={50} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.to_version")}
+            <input name="to_version" required maxLength={50} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_manifest_fp")}
+            <input name="manifest_fingerprint" required maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_signature_fp")}
+            <input name="signature_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_signing_fingerprint")}
+            <input name="signing_key_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_compat_min")}
+            <input name="min_from_version" maxLength={50} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_compat_os")}
+            <input name="os" maxLength={120} className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("salesReadiness.ent_compat_db")}
+            <input name="database" maxLength={120} className={inputCls} dir="ltr" /></label>
+          {check("requires_backup", t("salesReadiness.ent_requires_backup"), true)}
+          <label className={labelCls}>{t("salesReadiness.status")}
+            <select name="status" className={inputCls} defaultValue="recorded">
+              <option value="recorded">{t("salesReadiness.ent_pkg_recorded")}</option>
+              <option value="verified">{t("salesReadiness.ent_pkg_verified")}</option>
+              <option value="applied">{t("salesReadiness.ent_pkg_applied")}</option>
+              <option value="rejected">{t("salesReadiness.ent_pkg_rejected")}</option>
+              <option value="rolled_back">{t("salesReadiness.st_rolled_back")}</option>
+            </select></label>
+          {reason}
+          <button type="submit" className="btn self-end" data-testid="sales-ent-save-package">{t("salesReadiness.ent_save_package")}</button>
+        </form>
+      </>)}
+    </div>
+  );
+}
+
 export function SalesReadinessSettings() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "ar" ? "ar" : "en";
@@ -644,6 +897,7 @@ export function SalesReadinessSettings() {
           <button type="submit" className="btn self-end" data-testid="sales-set-case-status">{t("salesReadiness.set_status")}</button>
         </form>
       </div>
+      <EntitlementsSection />
     </section>
   );
 }

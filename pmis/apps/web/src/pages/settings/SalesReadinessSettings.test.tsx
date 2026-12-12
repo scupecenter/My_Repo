@@ -22,6 +22,8 @@ describe("Settings > Data > Sales readiness", () => {
     expect(screen.getByTestId("sales-export")).toBeInTheDocument();
     expect(screen.getByTestId("sales-open-case")).toBeInTheDocument();
     expect(screen.getByTestId("sales-refresh")).toHaveAccessibleName();
+    expect(await screen.findByTestId("sales-entitlements")).toBeInTheDocument();
+    expect(screen.getByTestId("sales-ent-save-settings")).toBeInTheDocument();
   });
 
   it("is listed under the Data tab for a System Admin", async () => {
