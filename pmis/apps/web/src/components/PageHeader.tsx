@@ -33,10 +33,10 @@ export function PageHelp({ title, hasSettings, lines }: { title: string; hasSett
 }
 
 /** Page header (plan T1): title + context chip, optional subtitle, then the page's own tabs go below it. */
-export function PageHeader({ title, subtitle, context, testid, settings, help }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; help?: string[] }) {
+export function PageHeader({ title, subtitle, context, testid, settings, help, actions }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; help?: string[]; /** the page's own buttons, at the end of the title row, before the settings gear */ actions?: ReactNode }) {
   return (
     <header className="mb-3" data-testid={testid}>
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{settings && <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen={settings} /></span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{(settings || actions) && <span className="ms-auto flex items-center gap-2">{actions}{settings && <ScreenSettingsLink screen={settings} />}</span>}</div>
       {subtitle && <p className="text-mute">{subtitle}</p>}
     </header>
   );

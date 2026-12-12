@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
@@ -145,10 +146,7 @@ export function Messages() {
   const items = list.data?.items ?? [];
   return (
     <div data-testid="page-messages">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="me-auto text-2xl font-bold">{t('nav.messages')}</h1>
-        <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
-      </div>
+      <PageHeader title={t('nav.messages')} actions={<button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>} />
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
