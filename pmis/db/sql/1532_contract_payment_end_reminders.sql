@@ -11,7 +11,10 @@
 --     R14: the person (the target user of a delegation, else the delegator for a role or group target; the holder of an ending role assignment) if active, not deleted, not
 --          break-glass; plus their manager only when the manager already shares a region with the person (or covers all regions); if neither qualifies, the System Admins.
 --     One in-app notice per recipient, source and lead step; the dedupe is a row of the existing sent-log contractor_alerts_sent (no new table).
--- No new table, no RLS or data-reset change (columns of an existing table), no new permission and no grant to the app role. The three new functions are definer-only; the daily job
+-- Settings exposure: the two keys are read and edited on Settings > Alerts > Expiry radar (GET/PUT /settings/expiry-radar). The register doors
+--   (expiry_radar_json / admin_set_expiry_radar) do not carry them and a save through them would drop the keys, so the API merges them back in the
+--   same transaction through admin_set_expiry_radar_reminders() below (admin.settings edit, reason, audited when changed; absent keys are preserved).
+-- No new table, no RLS or data-reset change (columns of an existing table) and no new permission. The reminder functions are definer-only; the daily job
 -- reaches the entry function through expiry_radar_notify(), patched in place to call it.
 -- Mirror: db/sql/1532_contract_payment_end_reminders.sql (kept byte-identical).
 
@@ -256,7 +259,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  -- BEGIN GRANT (the only grant of this migration; needs the owner's yes before merge)
+  -- BEGIN GRANT (one of the two grants of this migration; needs the owner's yes before merge)
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION idm_group_set_member_end(uuid, uuid, date, text) TO pmis_app;
   END IF;
@@ -273,3 +276,52 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('contract_end_reminders_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'expiry.radar', 'entries', jsonb_build_array('contract_payments', 'delegation_ends'), 'enabled', false),
         'Contract payment schedule and delegation/role end reminders, notices only, off by default (migration 1532, REN-R13 and REN-R14).');
+
+-- Settings door for the two reminder keys (see the header): merges contract_payments and delegation_ends back into expiry.radar after
+-- admin_set_expiry_radar() has saved the registers (that door replaces the whole value and would drop the keys). Same rights and reason as
+-- the register door; the version was already checked and bumped there, in the same transaction. Audited only when a key actually changes.
+CREATE OR REPLACE FUNCTION admin_set_expiry_radar_reminders(p_contract jsonb, p_delegation jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb;
+BEGIN
+  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
+    RAISE EXCEPTION 'admin_set_expiry_radar_reminders: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF jsonb_typeof(p_contract) IS DISTINCT FROM 'object' OR jsonb_typeof(p_contract -> 'enabled') IS DISTINCT FROM 'boolean'
+     OR jsonb_typeof(p_contract -> 'lead_days') IS DISTINCT FROM 'array' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/contract_payments', 'invalid', 'An object with enabled and lead_days.')));
+  END IF;
+  IF jsonb_typeof(p_delegation) IS DISTINCT FROM 'object' OR jsonb_typeof(p_delegation -> 'enabled') IS DISTINCT FROM 'boolean'
+     OR jsonb_typeof(p_delegation -> 'lead_days') IS DISTINCT FROM 'array' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/delegation_ends', 'invalid', 'An object with enabled and lead_days.')));
+  END IF;
+  SELECT value INTO before FROM public.settings WHERE key = 'expiry.radar' FOR UPDATE;
+  IF before IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'The expiry.radar setting does not exist yet.')));
+  END IF;
+  UPDATE public.settings
+     SET value = value || jsonb_build_object('contract_payments', p_contract, 'delegation_ends', p_delegation),
+         updated_by = public.app_actor(), updated_at = clock_timestamp()
+   WHERE key = 'expiry.radar';
+  IF (before -> 'contract_payments') IS DISTINCT FROM p_contract OR (before -> 'delegation_ends') IS DISTINCT FROM p_delegation THEN
+    PERFORM public.log_audit_write('expiry_radar_reminders_update', 'setting', 'expiry.radar',
+      jsonb_build_object('contract_payments', before -> 'contract_payments', 'delegation_ends', before -> 'delegation_ends'),
+      jsonb_build_object('contract_payments', p_contract, 'delegation_ends', p_delegation), btrim(p_reason));
+  END IF;
+  RETURN jsonb_build_object('contract_payments', p_contract, 'delegation_ends', p_delegation);
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION admin_set_expiry_radar_reminders(jsonb,jsonb,text) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION admin_set_expiry_radar_reminders(jsonb,jsonb,text) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION admin_set_expiry_radar_reminders(jsonb,jsonb,text) TO pmis_definer';
+  -- BEGIN GRANT (the second grant of this migration; needs the owner's yes before merge)
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION admin_set_expiry_radar_reminders(jsonb, jsonb, text) TO pmis_app;
+  END IF;
+  -- END GRANT
+END $$;

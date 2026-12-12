@@ -556,7 +556,7 @@ info:
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     - 0.15.3706 (2026-12-09): docs only, no migration, no behaviour or data shape change. The descriptions of the site map route and of the `official_calendar_pending` field now say "the bundled outline of the country" and "the official national calendar"; `schema.d.ts` is regenerated from them.
-    - 0.15.1532 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 1532, mirror `db/sql/1532_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PUT /groups/{id}/members/{user}/end` (`setGroupMemberEnd`, through the guarded new function of migration 1532, one documented EXECUTE grant). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end. No new table grant to the application role.
+    - 0.15.1532 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 1532, mirror `db/sql/1532_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PUT /groups/{id}/members/{user}/end` (`setGroupMemberEnd`, through the guarded new function of migration 1532, one documented EXECUTE grant). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). No new table grant to the application role.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -10883,7 +10883,7 @@ paths:
       tags: [settings]
       operationId: getExpiryRadarSetting
       summary: Expiry radar setting (0.15.640)
-      description: System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+      description: System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 1532, off by default.
       responses:
         '200':
           description: Setting.
@@ -10899,7 +10899,7 @@ paths:
       operationId: setExpiryRadarSetting
       summary: Save the expiry radar (0.15.640)
       description: |
-        0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+        0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.1532: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
       x-db-path: admin_set_expiry_radar
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -10928,6 +10928,8 @@ paths:
                         recipients: {type: string, enum: [matrix, responsible, both], description: 'Who is noticed (1450). Absent keeps matrix.'}
                         repeat_days: {type: integer, minimum: 0, maximum: 365, description: 'Repeat the notice every N days inside the smallest lead; 0 = off (1450).'}
                         overdue_days: {type: integer, minimum: 0, maximum: 365, description: 'One notice per record and date up to N days after the date; 0 = off (1450).'}
+                  contract_payments: {$ref: '#/components/schemas/ExpiryRadarContractPayments'}
+                  delegation_ends: {$ref: '#/components/schemas/ExpiryRadarDelegationEnds'}
       responses:
         '200':
           description: Saved.
@@ -36603,13 +36605,32 @@ components:
               code: { type: string }
               label_en: { type: string }
               label_ar: { type: [string, 'null'] }
+    ExpiryRadarContractPayments:
+      type: object
+      required: [enabled, lead_days]
+      description: 'Contract payment reminders (1532): notice before a contract payment falls due. Off by default; reminder only, no invoice is created.'
+      properties:
+        enabled: { type: boolean }
+        lead_days: { type: array, minItems: 1, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 }, description: 'Ascending.' }
+    ExpiryRadarDelegationEnds:
+      type: object
+      required: [enabled, lead_days, roles, delegations, groups]
+      description: 'End reminders (1532): notice before a delegation, a role assignment or a group membership ends. Off by default; reminder only, nothing is extended or removed. On save the three toggles may be absent and keep their stored values.'
+      properties:
+        enabled: { type: boolean }
+        lead_days: { type: array, minItems: 1, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 }, description: 'Ascending.' }
+        roles: { type: boolean, description: 'Watch role assignment end dates.' }
+        delegations: { type: boolean, description: 'Watch delegation end dates.' }
+        groups: { type: boolean, description: 'Watch group membership end dates.' }
     ExpiryRadarSetting:
       type: object
-      required: [enabled, version, registers, candidates]
+      required: [enabled, version, registers, candidates, contract_payments, delegation_ends]
       properties:
         enabled: { type: boolean }
         version: { type: integer }
         registers: { type: array, items: { $ref: '#/components/schemas/ExpiryRadarRegister' } }
+        contract_payments: { $ref: '#/components/schemas/ExpiryRadarContractPayments' }
+        delegation_ends: { $ref: '#/components/schemas/ExpiryRadarDelegationEnds' }
         candidates: { type: array, items: { $ref: '#/components/schemas/ExpiryRadarCandidate' }, description: 'Active, enabled registers with at least one active date field.' }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
