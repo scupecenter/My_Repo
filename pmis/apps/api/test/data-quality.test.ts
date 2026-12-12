@@ -43,4 +43,16 @@ describe('data quality settings (0476)', () => {
     await expect(set({ ...body(), extra: 1 }, 'unknown key', saved.version)).rejects.toThrow();
     await db.query('ROLLBACK');
   });
+
+  it('accepts the register checks of the board (1640) and gives the review queue counts only', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const st = (await db.query('SELECT data_quality_state() AS j')).rows[0].j;
+    const saved = (await set(body({ checks: ['register_required_empty', 'intake_waiting'] }), 'add the register checks', st.version)).rows[0].j;
+    expect(saved.checks).toEqual(['register_required_empty', 'intake_waiting']);
+    const counts = (await db.query('SELECT data_quality_intake() AS j')).rows[0].j as { kind: string; waiting: number; conflicts: number }[];
+    expect(Array.isArray(counts)).toBe(true);
+    for (const r of counts) expect(Object.keys(r).sort()).toEqual(['conflicts', 'kind', 'waiting']);
+    await db.query('ROLLBACK');
+  });
 });

@@ -10,7 +10,7 @@ import { oneParam, Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
-export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos'] as const;
+export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting'] as const;
 type Check = (typeof DQ_CHECKS)[number];
 /** Site columns an admin may require (the closed list of migration 0476). Never user input in the SQL: only the list entries are used. */
 const SITE_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
@@ -126,6 +126,28 @@ export class DataQualityService {
         WHERE x.photos < x.min_count`).then((all) => all as unknown as Row[]);
       const total = rows.length;
       return fin(rows.slice(0, lim).map((r) => ({ ...r, total })) as (Row & { total: number })[]);
+    }
+    if (check === 'register_required_empty') {
+      // DI-8: every register, one rule (the one submit checks): a submitted or approved record whose required field has no value. Field codes only, never values.
+      const rows = await this.db.tx.$queryRaw<(Row & { total: bigint })[]>(Prisma.sql`
+        SELECT * FROM (
+          SELECT r.id::text AS record_id, r.register_key, s.site_code, r.region_id, r.state,
+                 array_agg(f.code ORDER BY f.sort_order, f.code) AS fields, count(*) OVER () AS total
+          FROM register_records r
+          JOIN register_fields f ON f.register_key = r.register_key AND f.required AND f.is_active AND NOT f.derived
+          LEFT JOIN sites s ON s.id = r.site_id
+          WHERE r.state IN ('in_review', 'in_approval', 'approved') AND (r.is_current OR r.state <> 'approved')
+            AND (NOT (r.data ? f.code) OR jsonb_typeof(r.data -> f.code) = 'null' OR btrim(r.data ->> f.code) = '') ${scope('r')}
+          GROUP BY r.id, r.register_key, s.site_code, r.region_id, r.state) x
+        ORDER BY x.register_key, x.site_code COLLATE "C" NULLS LAST, x.record_id`).then((all) => all as unknown as Row[]);
+      const total = rows.length;
+      return fin(rows.slice(0, lim).map((r) => ({ ...r, total })) as (Row & { total: number })[]);
+    }
+    if (check === 'intake_waiting') {
+      // DI-8: the names of a file that wait in the review queue (DI-3), per kind. Counts only; the names stay in the queue.
+      const j = (await this.db.tx.$queryRaw<{ j: Row[] }[]>(Prisma.sql`SELECT data_quality_intake() AS j`))[0]!.j.filter((r) => Number(r.waiting) + Number(r.conflicts) > 0);
+      const total = j.length;
+      return fin(j.slice(0, lim).map((r) => ({ ...r, total })) as (Row & { total: number })[]);
     }
     // orphan_ids: constraint names and counts, for a settings viewer only
     await this.access.requireAdmin('settings', 'view');
