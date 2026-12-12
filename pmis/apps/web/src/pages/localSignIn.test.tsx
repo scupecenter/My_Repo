@@ -408,6 +408,12 @@ describe('hybrid mode list', () => {
       // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits',
       'PUT /settings/file-limits', 'GET /settings/meeting-carry-over', 'PUT /settings/meeting-carry-over', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group',
+      'GET /sales-readiness/status', 'GET /sales-readiness/installation/runs', 'POST /sales-readiness/installation/runs', 'GET /sales-readiness/license',
+      'POST /sales-readiness/license/activate', 'POST /sales-readiness/license/revoke', 'GET /sales-readiness/setup', 'POST /sales-readiness/setup/step',
+      'POST /sales-readiness/setup/complete', 'GET /sales-readiness/backups', 'POST /sales-readiness/backups/record', 'POST /sales-readiness/backups/:id/drill',
+      'POST /sales-readiness/backups/:id/restore-request', 'GET /sales-readiness/audit/exports', 'POST /sales-readiness/audit/export', 'POST /sales-readiness/audit/exports/:id/verify',
+      'POST /sales-readiness/audit/seal', 'GET /sales-readiness/support/sla', 'PUT /sales-readiness/support/sla/:plan', 'GET /sales-readiness/support/cases',
+      'POST /sales-readiness/support/cases', 'PATCH /sales-readiness/support/cases/:id',
       'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block',
       'PUT /settings/signin-block', 'GET /settings/signin-block/public',
