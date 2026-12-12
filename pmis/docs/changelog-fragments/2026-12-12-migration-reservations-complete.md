@@ -1,0 +1,1 @@
+- Migration reservation registry completed for the architecture/settings/engine partition and PMO carriers: every claimed number from 9600 up (including five-digit numbers, now checked) has one owner; collisions 9628, 9630, 9643/9644 and 9647 resolved by renumbering to 9650-9654; binding orders #3913 before #3874, #3989 before #3942/#3927 and #4024 before #4025 recorded.

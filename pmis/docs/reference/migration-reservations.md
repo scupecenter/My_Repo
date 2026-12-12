@@ -36,13 +36,39 @@ registry/tree mismatches all fail).
 | --- | --- | --- |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
-| 9620 | task_due_reminder | #3885 (keeper; #3888 renumbered to 9628) |
-| 9628 | sms_channel_providers | #3888 |
-| 9643 | pmo_projects_portfolio | #3913 |
-| 9644 | pmo_strategy | #3913 |
+| 9613 | pmo07_finance | #3872 |
+| 9614 | pmo_integration_wiring | #3875 |
+| 9620 | task_due_reminder | #3885 (keeper) |
+| 9623 | notification_matrix_all_channels | #3889 |
+| 9624 | notification_transport_settings | #3889 |
+| 9626 | outbound_test_whatsapp_template | #2819 |
+| 9627 | custom_channel_dispatch | #2819 |
+| 9628 | benefits_realization | #3864 (keeper) |
+| 9629 | pmo_type_settings | #3865 |
+| 9630 | pmo_export_settings | #3866 (keeper) |
+| 9636 | pmo_contract_lifecycle | #3867 |
+| 9639 | settings_registry | #3907 |
+| 9640 | settings_engine | #3907 |
+| 9641 | confirm_prefs | #3907 |
+| 9642 | settings_registry_screens | #3907 |
+| 9643 | pmo_projects_portfolio | #3913 (keeper) |
+| 9644 | pmo_strategy | #3913 (keeper) |
 | 9645 | pmo_metrics | #3913 |
 | 9646 | pmo_benefits_contractor_alerts | #3913 |
+| 9647 | pmo_allocation | #3868 (keeper) |
+| 9648 | pmo_wbs_scheduling | #3873 |
 | 9649 | pmo_reports | #3874 (after #3913) |
+| 9650 | sms_channel_providers | #3888 |
+| 9651 | personal_channel_choices | #2819 |
+| 9652 | notification_quiet_digest_escalation | #2819 |
+| 9653 | settings_registry_keys | #3907 |
+| 9654 | settings_registry_remaining_keys | #3907 |
+| 9661 | installer_upgrade_rollback | #3912 |
+| 9662 | license_activation | #3912 |
+| 9663 | setup_wizard | #3912 |
+| 9664 | backup_restore | #3912 |
+| 9665 | audit_export | #3912 |
+| 9666 | support_sla | #3912 |
 | 9670 | pmo_demand_path | #3916 |
 | 9671 | pmo_gate_delivery | #3916 |
 | 9672 | pmo_automation_registry | #3916 |
@@ -51,16 +77,59 @@ registry/tree mismatches all fail).
 | 9675 | pmo_demand_threshold | #3916 |
 | 9676 | pmo_approval_areas | #3916 |
 | 9677 | pmo_path_settings | #3916 (canonical PMO settings doors) |
+| 9680 | baseline_writer_cutoff | #3914 |
+| 9681 | baseline_cost_match_evm | #3914 |
+| 9682 | financial_periods | #3914 |
+| 9683 | evm_availability | #3914 |
+| 9684 | timesheet_actuals | #3914 |
+| 9685 | scenario_identity | #3914 |
+| 9686 | baseline_settings_counters | #3914 |
+| 9690 | pmo_programmes | #3915 |
+| 9691 | pmo_project_dependencies | #3915 |
+| 9692 | pmo_change_control | #3915 |
+| 9693 | pmo_monte_carlo | #3915 |
+| 9694 | pmo_portfolio_optimization | #3915 |
+| 9695 | pmo_capacity_heatmaps | #3915 |
+| 9696 | pmo_ai_planning | #3915 |
+| 9697 | pmo_stakeholders | #3915 |
+| 9698 | pmo_audit_packages | #3915 |
+| 9699 | pmo_roadmap_lessons_benefits_portal | #3915 |
+| 9780 | integration_field_ownership | #3862 |
+| 9793 | integration_silence_enforcement | #3862 |
+| 9794 | pmo_cross_project_risk | #3869 |
 | 9795 | pmo_stage_gates | #3871 |
 | 9880 | register_feed_dispatch | main |
 | 9885 | due_date_alerts | main (notif ord 70) |
 | 9886 | due_date_escalation | main (notif ord 71/72) |
+| 9920 | engine_f_state_time_locks | #4026 |
+| 9921 | pmo_wbs_structures | #3873 |
+| 9930 | search_engine | #4029 |
+| 9931 | scoring_engine | #4029 |
+| 9932 | contract_engine | #4029 |
+| 9933 | label_engine | #4029 |
+| 9934 | attachment_engine | #4029 |
+| 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
+| 10320 | report_alert_conditions | #3927 (after #3989) |
+| 10860 | client_setup | #4024 (before #4025) |
+| 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
+| 10930 | governance_automations | #3471 |
 
 ## Resolved collisions (2026-12-12)
 
 - Migration **9620**: claimed by #3885 (task due reminder, created first,
-  keeper) and #3888 (SMS channel). #3888 renumbered to **9628**, mirror,
-  spec, changelog and contract together.
+  keeper) and #3888 (SMS channel). #3888 renumbered first to 9628, then to
+  **9650** when 9628 was found reserved for benefits (#3864, keeper).
+- Migration **9630**: claimed by #3866 (PMO export, keeper) and #2819
+  (personal channel choices). #2819 renumbered to **9651**.
+- Migration **9643/9644**: claimed by #3913 (PMO foundation, keeper) and
+  #3907 (settings registry keys). #3907 renumbered to **9653/9654**.
+- Migration **9647**: claimed by #3868 (PMO allocation, keeper) and #2819
+  (quiet/digest/escalation). #2819 renumbered to **9652**.
+- `report_alert_hits` has exactly one definition, in 0900 (#3989);
+  #3942 (10281) and #3927 (10320) only insert into it and merge after #3989.
+- Client Setup is one tab: #4024 (10860, branding + trial) merges before
+  #4025 (10870, import + checklist); the merged tab carries all four
+  sections and every key stays under `client.*`.
 - Notification catalogue **ord 71/72**: already taken on main by
   `due_date_overdue` / `due_date_escalation` (9885). #3885's `task_due` /
   `task_overdue` join at **ord 73/74** instead.
@@ -69,10 +138,10 @@ registry/tree mismatches all fail).
 
 A contested number has more than one claimant among open pull requests;
 only the keeper may merge with it, the rest renumber first (rule 3 above).
-The named collisions (9620, ord 71/72) are resolved above. A full contested
-inventory of every open pull request is still owed: the 2026-12-12 scan hit
-the GitHub API rate limit before completing, so no per-number contested
-table is recorded here yet rather than recording a partial one as complete.
-Until that inventory lands, the CI check still prevents any new collision
-from merging: a migration whose number is reserved above for a different
-name, or that has no reservation row, fails.
+Every number claimed by the architecture/settings/engine partition and the
+PMO carriers was inventoried live on 2026-12-12 and is reserved in the
+table above with no collision left inside that set. Numbers claimed only
+by pull requests outside that set are not recorded here yet rather than
+recording a partial inventory as complete; the CI check still prevents
+any such collision from merging, because a migration whose number is
+reserved above for a different name, or that has no reservation row, fails.

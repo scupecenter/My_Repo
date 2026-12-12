@@ -28,7 +28,7 @@ const err = (m) => { console.error(m); fail = 1; };
 // --- migrations in this tree -------------------------------------------------
 const byNumber = new Map(); // number -> [names]
 for (const name of readdirSync(MIG_DIR)) {
-  const m = name.match(/^(\d{4})_(.+)$/);
+  const m = name.match(/^(\d{4,5})_(.+)$/);
   if (!m) continue;
   const num = Number(m[1]);
   if (!byNumber.has(num)) byNumber.set(num, []);
@@ -44,7 +44,7 @@ if (!existsSync(REGISTRY)) {
 } else {
   const rows = new Map(); // number -> migration name in registry
   for (const line of readFileSync(REGISTRY, 'utf8').split('\n')) {
-    const m = line.match(/^\|\s*(\d{4})\s*\|\s*([a-z0-9_]+)\s*\|/);
+    const m = line.match(/^\|\s*(\d{4,5})\s*\|\s*([a-z0-9_]+)\s*\|/);
     if (!m) continue;
     const num = Number(m[1]);
     if (rows.has(num) && rows.get(num) !== m[2]) {
