@@ -42,9 +42,13 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ steps.depth.outputs.n }}
       - name: Install gitleaks
+        # L-5: the archive is verified against the pinned sha256 before anything is extracted; a changed or
+        # swapped download fails the job instead of running. Hash of gitleaks_8.21.2_linux_x64.tar.gz.
         run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
-            | tar -xz -C /usr/local/bin gitleaks
+          curl -sSfL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          echo '5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba  /tmp/gitleaks.tar.gz' | sha256sum -c -
+          tar -xz -C /usr/local/bin -f /tmp/gitleaks.tar.gz gitleaks
+          rm -f /tmp/gitleaks.tar.gz
       - name: Scan the working tree
         run: gitleaks detect --source . --no-git --config .gitleaks.toml --redact --exit-code 1
       # HEAD is the merge of the pull request into main, so HEAD^1..HEAD is the merge commit and every commit the pull request adds.
