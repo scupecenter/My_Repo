@@ -1,26 +1,45 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminWebPush } from '@/api/push';
+import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
+import { errText } from '@/components/FormDialog';
+import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
 /**
  * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment (the app never creates or stores keys). Migration 9623 adds the COMPLETE dormant VAPID settings surface
- * below — public key, private key (write-only), subject, with validation — all present and off until the admin enters the keys on the server.
- * Nothing is activated here: web push stays dormant until VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT exist.
+ * has its VAPID keys in the environment. Migrations 9623/9624 add the COMPLETE dormant VAPID settings surface
+ * below — public key, private key (sealed write-only in the dormant store), subject — all present and OFF.
+ * Nothing is activated here: web push stays dormant until the activation gate is lifted.
  */
 export function WebPushSettings() {
   const { t, i18n } = useTranslation();
   const q = useAdminWebPush();
+  const stored = useTransportSetting('vapid');
+  const saveStored = useSaveTransportSetting('vapid');
+  const toast = useToast();
   const [publicKey, setPublicKey] = useState('');
   const [privateKey, setPrivateKey] = useState('');
   const [subject, setSubject] = useState('');
   const [checked, setChecked] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [reason, setReason] = useState('');
+  const [clearSecret, setClearSecret] = useState(false);
+  const [seeded, setSeeded] = useState(false);
+  useEffect(() => {
+    if (stored.data && !seeded && Object.keys(stored.data.config).length > 0) {
+      setSeeded(true);
+      setPublicKey(String(stored.data.config.public_key ?? ''));
+      setSubject(String(stored.data.config.subject ?? ''));
+      setEnabled(stored.data.enabled);
+    }
+  }, [stored.data, seeded]);
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
   const errs: Record<string, string> = {};
   if (!/^[A-Za-z0-9_-]{80,100}$/.test(publicKey.trim())) errs.publicKey = 'wps.err_public_key';
-  if (!/^[A-Za-z0-9_-]{40,50}$/.test(privateKey.trim())) errs.privateKey = 'wps.err_private_key';
+  if (privateKey.trim() && !/^[A-Za-z0-9_-]{40,50}$/.test(privateKey.trim())) errs.privateKey = 'wps.err_private_key';
+  if (!privateKey.trim() && !stored.data?.has_secret) errs.privateKey = 'wps.err_private_key';
   if (!/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(subject.trim())) errs.subject = 'wps.err_subject';
   const bad = Object.keys(errs).length > 0;
   return (
@@ -48,16 +67,31 @@ export function WebPushSettings() {
           <input className="input mt-1 w-full" dir="ltr" data-testid="wps-subject" value={subject} maxLength={320} placeholder="mailto:admin@example.com" onChange={(e) => { setSubject(e.target.value); setChecked(false); }} />
           {errs.subject && <span className="text-xs text-danger">{t(errs.subject)}</span>}
         </label>
-        <button className="btn" data-testid="wps-check" disabled={bad} onClick={() => setChecked(true)}>{t('wps.check')}</button>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          {t('wps.enabled')}
+        </label>
+        {stored.data?.has_secret && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="wps-clear-secret" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />
+            {t('wps.clear_secret')}
+          </label>
+        )}
+        <label className="block text-sm">{t('wps.reason')}
+          <input className="input mt-1 w-full" data-testid="wps-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <button className="btn" data-testid="wps-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
+          onClick={() => saveStored.mutate(
+            { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
+              ...(privateKey.trim() ? { secret: privateKey.trim() } : {}),
+              config: { public_key: publicKey.trim(), subject: subject.trim() } },
+            { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
+              onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
+        {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
         {checked && !bad && (
           <div className="text-sm" data-testid="wps-checked">
             <p className="font-semibold">{t('wps.checked_ok')}</p>
             <p className="text-xs text-mute">{t('wps.activation')}</p>
-            <ul className="mt-1 list-disc ps-5 text-xs text-mute">
-              <li dir="ltr">VAPID_PUBLIC_KEY={publicKey.trim()}</li>
-              <li>VAPID_PRIVATE_KEY=••••••••</li>
-              <li dir="ltr">VAPID_SUBJECT={subject.trim()}</li>
-            </ul>
           </div>
         )}
       </fieldset>

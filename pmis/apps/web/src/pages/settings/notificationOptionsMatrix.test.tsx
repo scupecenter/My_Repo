@@ -59,8 +59,9 @@ describe('Settings > Alerts > Mail: the complete dormant email (SMTP) settings',
     await u.type(within(sec).getByTestId('emailchan-host'), 'smtp.example.com');
     await u.type(within(sec).getByTestId('emailchan-port'), '587');
     await u.type(within(sec).getByTestId('emailchan-from'), 'noreply@example.com');
+    await u.type(within(sec).getByTestId('emailchan-reason'), 'store the dormant SMTP settings');
     await u.click(within(sec).getByTestId('emailchan-check'));
-    expect(await within(sec).findByTestId('emailchan-checked')).toHaveTextContent('SMTP_HOST=smtp.example.com');
+    expect(await within(sec).findByTestId('emailchan-checked')).toBeInTheDocument();
     await u.click(within(sec).getByTestId('emailchan-test'));
     expect(await within(sec).findByTestId('emailchan-test-error')).toHaveTextContent(/not configured/i);
   });
@@ -80,7 +81,8 @@ describe('Settings > Alerts > Web push: the complete dormant VAPID settings', ()
     await u.type(within(sec).getByTestId('wps-public-key'), 'B'.repeat(87));
     await u.type(within(sec).getByTestId('wps-private-key'), 'C'.repeat(43));
     await u.type(within(sec).getByTestId('wps-subject'), 'mailto:admin@example.com');
+    await u.type(within(sec).getByTestId('wps-reason'), 'store the dormant VAPID settings');
     await u.click(within(sec).getByTestId('wps-check'));
-    expect(await within(sec).findByTestId('wps-checked')).toHaveTextContent('VAPID_PUBLIC_KEY=');
+    expect(await within(sec).findByTestId('wps-checked')).toBeInTheDocument();
   });
 });

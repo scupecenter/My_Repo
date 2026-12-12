@@ -2212,7 +2212,12 @@
     "test": "Send a test mail",
     "test_sent": "Test mail sent.",
     "test_ok": "Test mail sent to {{to}}.",
-    "test_failed": "Test mail failed for {{to}}."
+    "test_failed": "Test mail failed for {{to}}.",
+    "enabled": "Stored choice on (dormant until activation)",
+    "clear_secret": "Remove the stored password",
+    "reason": "Reason for the change",
+    "save": "Save settings",
+    "saved": "SMTP settings saved (dormant)."
   },
   "ret": {
     "title": "Log retention",
@@ -10417,7 +10422,12 @@
     "err_subject": "Enter a mailto: address or an https:// URL.",
     "check": "Check settings",
     "checked_ok": "The keys check out.",
-    "activation": "Place these values in the server environment file and restart the server; web push then works at once, with no more building."
+    "activation": "Place these values in the server environment file and restart the server; web push then works at once, with no more building.",
+    "enabled": "Stored choice on (dormant until activation)",
+    "clear_secret": "Remove the stored private key",
+    "reason": "Reason for the change",
+    "save": "Save settings",
+    "saved": "VAPID settings saved (dormant)."
   },
   "marks": {
     "title": "Signed and stamped copies",

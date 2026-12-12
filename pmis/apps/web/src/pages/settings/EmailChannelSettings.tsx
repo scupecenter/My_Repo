@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMailStatus, useSendTestMail } from '@/api/logs';
+import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -8,8 +9,8 @@ import { useToast } from '@/components/Toast';
 /**
  * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
  * needs is present — host, port, TLS mode, username, password (write-only), from address, certificate check — and the
- * channel is OFF by default. The values live in the server environment file (SMTP_HOST, SMTP_PORT, SMTP_TLS,
- * SMTP_USER, SMTP_PASS, SMTP_FROM); the app never stores keys, the same rule as web push. Nothing is activated here:
+ * channel is OFF by default. The values are entered here and kept in the sealed dormant store (migration 9624:
+ * the password is sealed write-only, has_secret only). Nothing is activated here:
  * with no SMTP configured mail is only logged, and the test-mail endpoint answers 422 mail_not_configured. When the
  * admin enters the values on the server, the page shows them, the test mail proves them, and the channel works at once.
  */
@@ -18,6 +19,8 @@ export function EmailChannelSettings() {
   const toast = useToast();
   const q = useMailStatus();
   const test = useSendTestMail();
+  const stored = useTransportSetting('smtp');
+  const saveStored = useSaveTransportSetting('smtp');
   const s = q.data?.settings ?? null;
   const [host, setHost] = useState('');
   const [port, setPort] = useState('');
@@ -28,7 +31,20 @@ export function EmailChannelSettings() {
   const [verifyCert, setVerifyCert] = useState(true);
   const [checked, setChecked] = useState(false);
   const [seeded, setSeeded] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [reason, setReason] = useState('');
+  const [clearSecret, setClearSecret] = useState(false);
   useEffect(() => {
+    if (stored.data && !seeded) {
+      const c = stored.data.config;
+      if (Object.keys(c).length > 0) {
+        setSeeded(true);
+        setHost(String(c.host ?? '')); setPort(c.port ? String(c.port) : ''); setTls(String(c.tls ?? 'starttls'));
+        setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
+        setEnabled(stored.data.enabled);
+        return;
+      }
+    }
     if (s && !seeded) {
       setSeeded(true);
       setHost(s.host);
@@ -37,7 +53,7 @@ export function EmailChannelSettings() {
       setFrom(s.from);
       setVerifyCert(s.verify_certificate);
     }
-  }, [s, seeded]);
+  }, [s, seeded, stored.data]);
   if (!q.data) return <QueryFallback queries={[q]} testid="email-channel-loading" />;
   const d = q.data;
   const portN = Number(port);
@@ -45,7 +61,7 @@ export function EmailChannelSettings() {
   if (!/^[A-Za-z0-9.-]{1,253}$/.test(host.trim())) errs.host = 'emailchan.err_host';
   if (!Number.isInteger(portN) || portN < 1 || portN > 65535) errs.port = 'emailchan.err_port';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from.trim())) errs.from = 'emailchan.err_from';
-  if (username.trim() && !password) errs.password = 'emailchan.err_password';
+  if (username.trim() && !password && !stored.data?.has_secret) errs.password = 'emailchan.err_password';
   const bad = Object.keys(errs).length > 0;
   const counts = d.counts;
   return (
@@ -110,21 +126,34 @@ export function EmailChannelSettings() {
           <input type="checkbox" data-testid="emailchan-verify-cert" checked={verifyCert} onChange={(e) => setVerifyCert(e.target.checked)} />
           {t('emailchan.verify_cert')}
         </label>
-        <button className="btn" data-testid="emailchan-check" disabled={bad} onClick={() => setChecked(true)}>
-          {t('emailchan.check')}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="emailchan-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          {t('emailchan.enabled')}
+        </label>
+        {stored.data?.has_secret && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="emailchan-clear-secret" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />
+            {t('emailchan.clear_secret')}
+          </label>
+        )}
+        <label className="block text-sm">{t('emailchan.reason')}
+          <input className="input mt-1 w-full" data-testid="emailchan-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <button className="btn" data-testid="emailchan-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
+          onClick={() => saveStored.mutate(
+            { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
+              ...(password ? { secret: password } : {}),
+              config: { host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
+                ...(username.trim() ? { username: username.trim() } : {}) } },
+            { onSuccess: () => { setChecked(true); setPassword(''); toast(t('emailchan.saved')); },
+              onError: (err) => toast(errText(err, t)) })}>
+          {t('emailchan.save')}
         </button>
+        {saveStored.isError && <p className="text-xs text-danger" data-testid="emailchan-save-error">{errText(saveStored.error, t)}</p>}
         {checked && !bad && (
           <div className="text-sm" data-testid="emailchan-checked">
             <p className="font-semibold">{t('emailchan.checked_ok')}</p>
             <p className="text-xs text-mute">{t('emailchan.activation')}</p>
-            <ul className="mt-1 list-disc ps-5 text-xs text-mute">
-              <li dir="ltr">SMTP_HOST={host.trim()}</li>
-              <li dir="ltr">SMTP_PORT={portN}</li>
-              <li dir="ltr">SMTP_TLS={tls}</li>
-              <li dir="ltr">SMTP_FROM={from.trim()}</li>
-              {username.trim() && <li dir="ltr">SMTP_USER={username.trim()}</li>}
-              {username.trim() && <li>SMTP_PASS=••••••••</li>}
-            </ul>
           </div>
         )}
       </fieldset>

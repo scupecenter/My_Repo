@@ -86,4 +86,32 @@ describe('the options matrix (migration 9623)', () => {
     const cat = (await db.query(`SELECT pg_get_functiondef('public.notif_catalogue()'::regprocedure) AS d`)).rows[0].d as string;
     expect(cat).toContain(`'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false`);
   });
+
+  it('the catalogue rows expiry_radar and the digests exist with every extra channel off (9624)', async () => {
+    const rows = (await db.query(`SELECT notif_catalogue() AS c`)).rows[0].c as {
+      code: string; kind: string; mandatory: boolean; default_channels: Record<string, boolean>;
+    }[];
+    for (const code of ['expiry_radar', 'daily_digest', 'weekly_digest', 'approval_digest']) {
+      const row = rows.find((t) => t.code === code);
+      expect(row, code).toBeTruthy();
+      expect(row?.kind).toBe(code);
+      expect(row?.mandatory).toBe(false);
+      expect(row?.default_channels).toMatchObject({ in_app: true, email: false, sms: false, whatsapp: false, telegram: false, web_push: false, webhook: false, chat: false });
+    }
+  });
+
+  it('the sealed dormant transport store starts OFF with no secret and never reports effective (9624)', async () => {
+    const rows = (await db.query(
+      `SELECT channel, enabled, config, secret_enc IS NOT NULL AS has_secret FROM notification_transport_settings ORDER BY channel`,
+    )).rows as { channel: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean }[];
+    expect(rows.map((r) => r.channel)).toEqual(['smtp', 'vapid']);
+    for (const r of rows) {
+      expect(r.enabled).toBe(false);
+      expect(r.has_secret).toBe(false);
+      const j = (await db.query(`SELECT notification_transport_json($1) AS j`, [r.channel])).rows[0].j as Record<string, unknown>;
+      expect(j.effective_enabled).toBe(false);
+      expect(j.activation_gate).toBe('server_environment');
+      expect(j).not.toHaveProperty('secret_enc');
+    }
+  });
 });

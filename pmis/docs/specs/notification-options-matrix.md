@@ -57,16 +57,17 @@ values and flips the toggle. Nothing missing.
   pages then show them, and the channels work at once with no more building.
 - **Not a second channels table, not migration 1005.** The `outbound_channels` table is migration 4038 of
   open PR #2819. This PR creates no table.
-- **Not a stored SMTP/VAPID door.** The SMTP and VAPID values are server-environment values, as they are
-  today (the app never creates or stores keys). A door that stores them in the database — with the same
-  encrypted-secret handling as `outbound_channels.secret_enc` — is a follow-up, not this PR.
+- **Stored SMTP/VAPID door (migration 9624).** The complete SMTP and VAPID values are entered in Settings and
+  kept in the sealed dormant store `notification_transport_settings` (secret sealed AES-256-GCM, write-only,
+  `has_secret` only, both rows OFF by default). The runtime still reads SMTP/VAPID only from the server
+  environment: the activation gate is unchanged and saving never activates SMTP, VAPID or JOBS
+  (`effective_enabled` stays false).
 - **Not a wider `NotifyChannel` enum.** The `notifications` table still carries in-app/email rows only. The
   six new channels are enforced by the routing decision (`NotificationCenterService.channelsFor` / `route()`
   of PR #3881) and the transports that fan out to them (mail trigger 0055, outbound engine/worker 0613/4038,
   web-push sender 0256), not by the insert gate. Widening the enum is a follow-up.
-- **Not new catalogue types.** The matrix covers the 25 governed catalogue types. The kinds that have no
-  catalogue type (see the table) are ungoverned today — the gate lets them through as before — and gain a
-  matrix row when they are catalogued, as a follow-up.
+- **Catalogue completed (migration 9624).** `expiry_radar`, `daily_digest`, `weekly_digest` and
+  `approval_digest` gain matrix rows (not mandatory, email and every extra channel off by default).
 
 ## Links / relations / triggers / input / output
 
@@ -79,10 +80,10 @@ The matrix rows are the 25 catalogue types. The kinds of the verification report
 | `task_due` / `task_overdue` | — (not catalogued; parallel worker 4) | `task_instances` (task, due date, ball holder), `/tasks/{id}` | hourly policy step, lead window / past due | task record + due date + assignee | notice to the assignee via the chosen channels |
 | `idle_task_alert` | `task_idle` | `task_instances` (idle working days), `/tasks/{id}` | hourly policy step, `dashboard.settings.stale_idle_days` | idle task + Team Leads | notice to Team Leads |
 | `sla_escalation` | `sla_exceeded` (and `sla_near_max` for the warning) | `task_instances` + `sla_rules`, `/tasks/{id}` | hourly + daily job | overdue task + escalation role | notice to the escalation role |
-| `expiry_radar` | — (not catalogued) | register rows (permit, lease, billing, equipment); Matrix holders / responsible | daily job `expiry_radar_notify()` | expiring record + lead time | one notice per record for the tightest lead time reached |
+| `expiry_radar` | `expiry_radar` | register rows (permit, lease, billing, equipment); Matrix holders / responsible | daily job `expiry_radar_notify()` | expiring record + lead time | one notice per record for the tightest lead time reached |
 | `safety_cert` | — (not catalogued; kind `team_safety_cert`) | contractor rules (`safety_cert_lead_days`, `recipient_roles`) | contractor daily alerts | team + certificate expiry | reminder to the roles named in the contractor rules |
 | `calendar` | `holiday_tentative_reminder` (holidays); other calendar reminders not catalogued | calendar (`reminder_days`) | calendar rules | calendar date | reminder to the calendar audience |
-| `digest_daily`, `digest_weekly`, `approval_digest` | — (not catalogued) | `notifications` (digest of pending items) | daily job at the policy hour | pending items per person | digest notice |
+| `daily_digest`, `weekly_digest`, `approval_digest` | `daily_digest`, `weekly_digest`, `approval_digest` | `notifications` (digest of pending items) | daily job at the policy hour | pending items per person | digest notice |
 | `contractor_alerts` | — (not catalogued) | contractor rules | daily job `contractor_alerts` | contractor + rule | notice per contractor rule |
 | `notify_admins` | — (not catalogued) | `users` (System Admins) | `POST /me/notify-admins` | signed-in user + message | notice + mail to System Admins |
 | `template_change_notice` | — (not catalogued) | template rules | job tick `template_change_notice` | template + change | notice per template rule |

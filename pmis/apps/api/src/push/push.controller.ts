@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PushService } from './push.service';
@@ -28,5 +28,15 @@ export class PushController {
   @Get('admin/web-push')
   admin(@Auth() auth: AuthContext) {
     return this.push.adminStatus(auth);
+  }
+
+  @Get('admin/web-push/transport')
+  transport() {
+    return this.push.transport();
+  }
+
+  @Put('admin/web-push/transport')
+  saveTransport(@Body() body: unknown) {
+    return this.push.saveTransport(body);
   }
 }

@@ -11,6 +11,7 @@ import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
+import { getTransport, saveTransport } from '../common/transport-settings';
 
 export const PUSH_EVERY_MS = 30_000;
 export const PUSH_BATCH = 50;
@@ -83,6 +84,10 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     const b = parse(endpointSchema, raw);
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_unsubscribe(${b.endpoint}::text) AS r`);
   }
+
+  /** The sealed dormant VAPID store (migration 9624): entered in Settings, OFF by default, never activates push. */
+  transport() { return getTransport(this.db, 'vapid'); }
+  saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'vapid', raw); }
 
   async adminStatus(auth: AuthContext): Promise<Record<string, unknown>> {
     const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_status_json() AS r`);

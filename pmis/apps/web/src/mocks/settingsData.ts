@@ -56,6 +56,8 @@ const DEFS: Def[] = [
   ['holiday_tentative_reminder', 'system', 'Tentative holiday reminder', 'تذكير بعطلة مبدئية', false, true], ['structural_freeze_lifted', 'system', 'Structural freeze lifted', 'رفع تجميد التغيير', false, true],
   ['repeated_failed_sign_in', 'security', 'Repeated failed sign-in', 'محاولات دخول فاشلة', false, true], ['audit_integrity_failure', 'security', 'Audit integrity failure', 'فشل سلامة السجل', true, true],
   ['retention_reduced', 'security', 'Retention reduced', 'تقليص مدة الاحتفاظ', true, true],
+  ['expiry_radar', 'registers', 'Expiry radar', 'رادار انتهاء الصلاحية', false, false], ['daily_digest', 'system', 'Daily digest', 'الملخص اليومي', false, false],
+  ['weekly_digest', 'system', 'Weekly digest', 'الملخص الأسبوعي', false, false], ['approval_digest', 'approvals', 'Approval digest', 'ملخص الاعتمادات', false, false],
 ];
 export const CATALOGUE: NotificationTypeDef[] = DEFS.map(([code, category, label_en, label_ar, mandatory, admins]) => ({
   code, category, label_en, label_ar, kind: 'system', default_recipients: [admins ? 'system_admins' : 'holder'], eligible_roles: admins ? [] : 'all', system_admins_only: admins, mandatory: mandatory || category === 'security', immediate: mandatory,

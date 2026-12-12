@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9623
+  version: 0.15.9624
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9623 (2026-12-11): the notification policy matrix gains the six channels sms, whatsapp, telegram, web_push, webhook and chat (migration 9623, mirror `db/sql/9623_notification_matrix_all_channels.sql`). All six are off by default; in_app and email keep working as before. No path changes; `NotificationChannels` gains the six optional booleans. No table, role, grant or permission change.
@@ -1562,6 +1562,39 @@ paths:
               schema: {$ref: '#/components/schemas/AdminWebPush'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/web-push/transport:
+    get:
+      tags: [notifications]
+      operationId: getWebPushTransportSetting
+      summary: the stored VAPID settings (sealed dormant store, migration 9624)
+      description: 0.15.9624. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: saveWebPushTransportSetting
+      summary: Save the stored VAPID settings (admin.settings, reason, audited)
+      description: 0.15.9624. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationTransportSettingInput'}
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/document-search-index:
     get:
       tags: [documents]
@@ -8506,6 +8539,39 @@ paths:
               schema: { $ref: '#/components/schemas/MailStatus' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/mail/transport:
+    get:
+      tags: [notifications]
+      operationId: getMailTransportSetting
+      summary: the stored SMTP settings (sealed dormant store, migration 9624)
+      description: 0.15.9624. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: saveMailTransportSetting
+      summary: Save the stored SMTP settings (admin.settings, reason, audited)
+      description: 0.15.9624. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationTransportSettingInput'}
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/mail/test:
     post:
       tags: [system]
@@ -42709,6 +42775,28 @@ components:
         anchor_ref: { type: [string, 'null'], description: 'Line of the anchor file this run appended (`anchor-<log>.jsonl#<line>:<sha256 prefix>`).' }
         error: { type: [string, 'null'] }
         job_run_id: { type: [string, 'null'], format: uuid }
+    NotificationTransportSetting:
+      type: object
+      required: [channel, enabled, config, has_secret, version, effective_enabled, activation_gate]
+      properties:
+        channel: { type: string, enum: [smtp, vapid] }
+        enabled: { type: boolean }
+        config: { type: object, additionalProperties: true }
+        has_secret: { type: boolean }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time, nullable: true }
+        effective_enabled: { type: boolean }
+        activation_gate: { type: string }
+    NotificationTransportSettingInput:
+      type: object
+      required: [enabled, config, reason]
+      properties:
+        enabled: { type: boolean }
+        config: { type: object, additionalProperties: true }
+        secret: { type: string, writeOnly: true }
+        clear_secret: { type: boolean }
+        reason: { type: string }
+        version: { type: integer }
     MailStatus:
       type: object
       required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
