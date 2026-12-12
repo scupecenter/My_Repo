@@ -266,7 +266,7 @@ describe('notification policy', () => {
     expect((await new Api(app).raw('get', '/settings/notification-policy')).status).toBe(401);
     const cat = await delegateReg.api.call('get', '/settings/notification-policy/catalogue');
     expect(cat.status).toBe(200);                                                               // reading: a delegate of any region
-    expect(cat.body.items).toHaveLength(25);
+    expect(cat.body.items).toHaveLength(29);
     const sec = cat.body.items.filter((t: any) => t.category === 'security');
     expect(sec.every((t: any) => t.mandatory && t.system_admins_only && t.default_channels.email && t.immediate)).toBe(true);
     expect(cat.body.items.find((t: any) => t.code === 'no_holder')).toMatchObject({ mandatory: true, immediate: true, default_recipients: ['system_admins'] });
@@ -277,7 +277,7 @@ describe('notification policy', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ enabled: true, timezone: 'Africa/Tripoli', digest_hour: 8, work_days_follow_calendar: true, work_days: [0, 1, 2, 3, 4],
       thresholds: { approval_remind_hours: 48, approval_escalate_days: 5, sla_warning_days_before_max: 2, rate_cap_per_hour: 50, retention_days: 180 } });
-    expect(res.body.matrix).toHaveLength(25);
+    expect(res.body.matrix).toHaveLength(29);
     expect(res.body.columns.map((c: any) => c.id)).toContain(await sa());
     expect(row(res.body, 'audit_integrity_failure').cells).toEqual([{ kind: 'group', id: await sa(), on: true }]);   // System Admins only
     expect(etag(res)).toBe(`"${res.body.version}"`);

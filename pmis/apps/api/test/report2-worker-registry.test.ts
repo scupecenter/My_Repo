@@ -10,6 +10,7 @@ const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '8040_worker_registry_complete', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '8040_worker_registry_complete.sql'), 'utf8');
 const seed1097 = readFileSync(join(root, 'db', 'sql', '1097_notify_pipeline.sql'), 'utf8');
+const seed9920 = readFileSync(join(root, 'db', 'sql', '9920_engine_f_state_time_locks.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO job_registry \(code, label_en, label_ar, cadence\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
@@ -59,8 +60,8 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds are exactly the canonical code list, default ON', () => {
-    const all = [...seeded(seed1097), ...seeded(migration)];
+  it('1097 seeds plus 8040 and 9920 seeds are exactly the canonical code list, default ON', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920)];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
     expect(migration).toContain("'minutes'");

@@ -56,6 +56,8 @@ const DEFS: Def[] = [
   ['holiday_tentative_reminder', 'system', 'Tentative holiday reminder', 'تذكير بعطلة مبدئية', false, true], ['structural_freeze_lifted', 'system', 'Structural freeze lifted', 'رفع تجميد التغيير', false, true],
   ['repeated_failed_sign_in', 'security', 'Repeated failed sign-in', 'محاولات دخول فاشلة', false, true], ['audit_integrity_failure', 'security', 'Audit integrity failure', 'فشل سلامة السجل', true, true],
   ['retention_reduced', 'security', 'Retention reduced', 'تقليص مدة الاحتفاظ', true, true],
+  ['due_date', 'sla', 'Due date approaching', 'اقتراب موعد استحقاق', false, false], ['due_date_overdue', 'sla', 'Due date overdue', 'تجاوز موعد الاستحقاق', false, false],
+  ['due_date_escalation', 'sla', 'Due date overdue escalation', 'تصعيد تجاوز موعد الاستحقاق', false, false],
 ];
 export const CATALOGUE: NotificationTypeDef[] = DEFS.map(([code, category, label_en, label_ar, mandatory, admins]) => ({
   code, category, label_en, label_ar, kind: 'system', default_recipients: [admins ? 'system_admins' : 'holder'], eligible_roles: admins ? [] : 'all', system_admins_only: admins, mandatory: mandatory || category === 'security', immediate: mandatory,
@@ -82,7 +84,7 @@ export const MAIL_KIND_CATALOGUE = [
   'email_change_decided', 'email_change_requested', 'followed_change', 'gate_closed_again', 'holiday_tentative', 'import_batch', 'levels_converted', 'mention',
   'no_eligible_holder', 'order_team_mismatch', 'party_type_review', 'permit_transferred', 'phone_change_decided', 'phone_change_requested', 'site_draft_approved',
   'site_draft_assigned', 'site_draft_returned', 'site_region_moved', 'sla_negative_duration', 'snag_closed', 'snag_raised', 'team_safety_cert',
-  'expiry_radar', 'approval_digest', 'weekly_digest', 'structure_proposal', 'structure_decision',
+  'expiry_radar', 'approval_digest', 'weekly_digest', 'structure_proposal', 'structure_decision', 'due_date', 'due_date_overdue', 'due_date_escalation',
 ].map((kind, i) => ({ kind, recommended: i < 6 }));
 
 export function initCfg() {

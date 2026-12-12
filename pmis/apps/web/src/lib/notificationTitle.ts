@@ -12,6 +12,9 @@ const EXACT: Record<string, string> = {
   "Approval escalated": "t_approval_escalated",
   "Approval waiting": "t_approval_waiting",
   "Task idle": "t_task_idle",
+  "Due date": "t_due_date",
+  "Overdue": "t_overdue",
+  "Overdue escalation": "t_overdue_escalation",
   "Test notification": "t_test_notification",
   "Level has no holder": "t_level_has_no_holder",
   "No holder for a task level": "t_no_holder_for_a_task_level",
@@ -83,7 +86,10 @@ const EXACT: Record<string, string> = {
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready",
-  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record",
+  "Your proofing pin was approved": "t_your_proofing_pin_was_approved",
+  "Your proofing pin was rejected": "t_your_proofing_pin_was_rejected",
+  "Changes were requested on your proofing pin": "t_changes_were_requested_on_your_proofing_pin"
 };
 
 const PATTERNS: [RegExp, string][] = [
