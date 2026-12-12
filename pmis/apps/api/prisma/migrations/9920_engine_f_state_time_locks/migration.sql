@@ -17,6 +17,13 @@ VALUES ('approvals.engine', '{"enabled": false}'::jsonb,
         'Engine F (state/approval) shared approval engine: on/off (OFF by default). Changed only through admin_set_approval_engine.', now())
 ON CONFLICT (key) DO NOTHING;
 
+INSERT INTO settings (key, value, description, updated_at)
+VALUES ('approvals.separation_of_duties',
+        '{"enabled": true, "registers": ["invoices", "financial_advances", "warranty_dlp", "contract_boq"], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb,
+        'Separation of duties {enabled, registers (empty = every register), apply_to_admins, break_glass_allowed}: creator cannot review/approve own record; finance/closure registers on by default, break-glass needs reason + step-up and is noted in history. Changed only through admin_set_approval_engine.',
+        now())
+ON CONFLICT (key) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS approval_stage_defs (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   area         text NOT NULL,
@@ -177,6 +184,8 @@ BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'approvals.engine';
   RETURN public.approval_engine_cfg() || jsonb_build_object(
+    'separation_of_duties', coalesce((SELECT value FROM public.settings WHERE key = 'approvals.separation_of_duties'),
+      '{"enabled": true, "registers": ["invoices", "financial_advances", "warranty_dlp", "contract_boq"], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb),
     'areas', public.approval_areas(),
     'stages', coalesce((SELECT jsonb_agg(jsonb_build_object('area', d.area, 'register_key', nullif(d.register_key, ''), 'seq', d.seq, 'name_en', d.name_en, 'name_ar', d.name_ar,
                                                              'rule', d.rule, 'is_active', d.is_active) ORDER BY d.area, d.register_key, d.seq) FROM public.approval_stage_defs d), '[]'::jsonb),
@@ -198,7 +207,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The body must be an object.'));
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_body) LOOP
-    IF k NOT IN ('enabled', 'stages') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown field: ' || left(k, 40))); END IF;
+    IF k NOT IN ('enabled', 'stages', 'separation_of_duties') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown field: ' || left(k, 40))); END IF;
   END LOOP;
   IF jsonb_typeof(p_body -> 'enabled') IS DISTINCT FROM 'boolean' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'enabled is true or false.'));
@@ -254,6 +263,15 @@ BEGIN
             (st ->> 'is_active')::boolean, public.app_actor(), clock_timestamp());
   END LOOP;
   UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'approvals.engine';
+  IF p_body ? 'separation_of_duties' THEN
+    IF jsonb_typeof(p_body -> 'separation_of_duties') IS DISTINCT FROM 'object' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'separation_of_duties is an object.'));
+    END IF;
+    INSERT INTO public.settings (key, value, description, updated_at)
+    VALUES ('approvals.separation_of_duties', p_body -> 'separation_of_duties',
+            'Separation of duties. Changed only through admin_set_approval_engine.', now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = public.app_actor(), updated_at = clock_timestamp();
+  END IF;
   res := public.approval_engine_state();
   PERFORM public.log_audit_write('approval_engine_update', 'setting', 'approvals.engine', cur,
     public.approval_engine_cfg() || jsonb_build_object('stages', res -> 'stages'), btrim(p_reason));

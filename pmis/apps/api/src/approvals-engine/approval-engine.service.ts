@@ -23,11 +23,16 @@ const stage = z.object({
   area: z.string().trim().min(1).max(60), register_key: z.string().trim().min(1).max(60).nullable().optional(), seq: z.number().int().min(1).max(9),
   name_en: z.string().trim().min(1).max(120), name_ar: z.string().trim().max(120).default(''), rule: z.enum(['any_one', 'all_members', 'quorum']), is_active: z.boolean(),
 }).strict();
-const putBody = z.object({ enabled: z.boolean(), stages: z.array(stage).max(200), reason: z.string().trim().min(3).max(1000) }).strict();
+const sod = z.object({
+  enabled: z.boolean(), registers: z.array(z.string().trim().min(1).max(60)).max(200),
+  apply_to_admins: z.boolean(), break_glass_allowed: z.boolean(),
+}).strict();
+const putBody = z.object({ enabled: z.boolean(), stages: z.array(stage).max(200), separation_of_duties: sod.optional(), reason: z.string().trim().min(3).max(1000) }).strict();
 const WHEN = z.string().refine((v) => !Number.isNaN(Date.parse(v)));
 
 export interface ApprovalEngineState {
   enabled: boolean;
+  separation_of_duties: { enabled: boolean; registers: string[]; apply_to_admins: boolean; break_glass_allowed: boolean };
   areas: { key: string; table: string; state_col: string; kind: 'level' | 'single' | 'bypass'; name_en: string; name_ar: string }[];
   stages: { area: string; register_key: string | null; seq: number; name_en: string; name_ar: string; rule: 'any_one' | 'all_members' | 'quorum'; is_active: boolean }[];
   updated_at: string | null;
