@@ -11529,6 +11529,7 @@
     "col_state": "الحالة",
     "kind": {
       "alert_rule": "قاعدة تنبيه",
+      "automation_flow": "تدفق أتمتة",
       "link_trigger": "مشغل رابط",
       "link_fill": "تعبئة رابط",
       "task_source": "مصدر مهمة",

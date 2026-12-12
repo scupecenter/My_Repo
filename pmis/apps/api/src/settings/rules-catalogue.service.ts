@@ -5,7 +5,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 export const RULE_KINDS = [
-  'alert_rule', 'link_trigger', 'link_fill', 'task_source', 'scenario_rule', 'template_task_rule', 'contractor_rules',
+  'alert_rule', 'automation_flow', 'link_trigger', 'link_fill', 'task_source', 'scenario_rule', 'template_task_rule', 'contractor_rules',
   'need_rule', 'scope_flag', 'phase_gate', 'notification_policy', 'company_score',
 ] as const;
 const listQuery = z.object({
@@ -63,7 +63,7 @@ export class RulesCatalogueService {
   }
 
   async fires(kind: string, id: string, raw: unknown) {
-    const k = parse(z.enum(['alert_rule', 'link_trigger']), kind);
+    const k = parse(z.enum(['alert_rule', 'automation_flow', 'link_trigger']), kind);
     const ref = parse(uuidSchema, id);
     const q = parse(firesQuery, raw);
     const rows = await this.guard(() => this.db.tx.$queryRaw<FireRow[]>`SELECT * FROM rules_fire_log(${k}::text, ${ref}::uuid, ${q.limit}::int)`);

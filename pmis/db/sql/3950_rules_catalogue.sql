@@ -73,6 +73,24 @@ BEGIN
     FROM public.company_score_config c;
 END $$;
 
+
+-- One rules/automation engine: automation flows (#3916 automation_flows) are a kind of this
+-- registry, not a second catalogue. Guarded: before that carrier lands the kind is simply absent.
+CREATE OR REPLACE FUNCTION public.rules_automation_flows()
+RETURNS TABLE (kind text, ref text, rule_key text, title_en text, title_ar text, scope text, enabled boolean, last_fired_at timestamptz, last_edited_at timestamptz, edited_by text, editor_path text, has_fire_log boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', false);
+  IF to_regclass('public.automation_flows') IS NULL THEN RETURN; END IF;
+  RETURN QUERY EXECUTE $q$
+    SELECT 'automation_flow'::text, f.id::text, f.code, f.name_en, f.name_ar,
+           coalesce(f.trigger ->> 'kind', f.trigger ->> 'type', 'automation'), f.enabled,
+           (SELECT max(x.fired_at) FROM public.automation_flow_fires x WHERE x.rule_id = f.id), f.updated_at,
+           (SELECT u.display_name FROM public.users u WHERE u.id = f.updated_by),
+           '/admin/settings/alerts/rules-registry'::text, true
+      FROM public.automation_flows f$q$;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.rules_catalogue(p_kind text DEFAULT NULL, p_q text DEFAULT NULL, p_limit integer DEFAULT 200, p_offset integer DEFAULT 0)
 RETURNS TABLE (kind text, ref text, rule_key text, title_en text, title_ar text, scope text, enabled boolean, last_fired_at timestamptz, last_edited_at timestamptz, edited_by text, editor_path text, has_fire_log boolean, total bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -83,7 +101,7 @@ BEGIN
   RETURN QUERY
   SELECT a.kind, a.ref, a.rule_key, a.title_en, a.title_ar, a.scope, a.enabled, a.last_fired_at, a.last_edited_at, a.edited_by, a.editor_path, a.has_fire_log,
          count(*) OVER ()
-    FROM public.rules_all() a
+    FROM (SELECT * FROM public.rules_all() UNION ALL SELECT * FROM public.rules_automation_flows()) a
    WHERE (p_kind IS NULL OR a.kind = p_kind)
      AND (p_q IS NULL OR btrim(p_q) = '' OR a.rule_key ILIKE '%' || btrim(p_q) || '%' OR a.title_en ILIKE '%' || btrim(p_q) || '%' OR a.scope ILIKE '%' || btrim(p_q) || '%')
    ORDER BY a.kind, a.rule_key, a.ref
@@ -97,7 +115,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
   RETURN QUERY
   SELECT a.kind, count(*), count(*) FILTER (WHERE a.enabled), max(a.last_fired_at), max(a.last_edited_at), max(a.editor_path), bool_or(a.has_fire_log)
-    FROM public.rules_all() a GROUP BY a.kind ORDER BY a.kind;
+    FROM (SELECT * FROM public.rules_all() UNION ALL SELECT * FROM public.rules_automation_flows()) a GROUP BY a.kind ORDER BY a.kind;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.rules_fire_log(p_kind text, p_ref uuid, p_limit integer DEFAULT 20)
@@ -110,6 +128,8 @@ BEGIN
     RETURN QUERY SELECT f.fired_at, f.period_key || ' / ' || f.target FROM public.alert_rule_fires f WHERE f.rule_id = p_ref ORDER BY f.fired_at DESC LIMIT p_limit;
   ELSIF p_kind = 'link_trigger' THEN
     RETURN QUERY SELECT p.created_at, p.status || ': ' || p.target_register || '.' || p.target_field FROM public.link_trigger_proposals p WHERE p.trigger_id = p_ref ORDER BY p.created_at DESC LIMIT p_limit;
+  ELSIF p_kind = 'automation_flow' AND to_regclass('public.automation_flow_fires') IS NOT NULL THEN
+    RETURN QUERY EXECUTE 'SELECT fired_at, period_key || '' / '' || target FROM public.automation_flow_fires WHERE rule_id = $1 ORDER BY fired_at DESC LIMIT $2' USING p_ref, p_limit;
   ELSE
     RAISE EXCEPTION 'this kind keeps no fire log' USING ERRCODE = 'check_violation';
   END IF;
@@ -122,7 +142,7 @@ GRANT SELECT ON public.alert_rules, public.alert_rule_fires, public.link_trigger
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['rules_all()', 'rules_catalogue(text,text,integer,integer)', 'rules_catalogue_kinds()', 'rules_fire_log(text,uuid,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['rules_all()', 'rules_automation_flows()', 'rules_catalogue(text,text,integer,integer)', 'rules_catalogue_kinds()', 'rules_fire_log(text,uuid,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -130,5 +150,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.rules_catalogue(text,text,integer,integer), public.rules_catalogue_kinds(), public.rules_fire_log(text,uuid,integer) TO pmis_app;
     REVOKE ALL ON FUNCTION public.rules_all() FROM pmis_app;
+    REVOKE ALL ON FUNCTION public.rules_automation_flows() FROM pmis_app;
   END IF;
 END $$;

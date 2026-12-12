@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useRuleFires, useRulesCatalogue, type RuleItem } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
 
-const KINDS = ['alert_rule', 'link_trigger', 'link_fill', 'task_source', 'scenario_rule', 'template_task_rule', 'contractor_rules', 'need_rule', 'scope_flag', 'phase_gate', 'notification_policy', 'company_score'] as const;
+const KINDS = ['alert_rule', 'automation_flow', 'link_trigger', 'link_fill', 'task_source', 'scenario_rule', 'template_task_rule', 'contractor_rules', 'need_rule', 'scope_flag', 'phase_gate', 'notification_policy', 'company_score'] as const;
 const day = (iso: string | null, never: string) => (iso ? iso.slice(0, 10) : never);
 
 /**

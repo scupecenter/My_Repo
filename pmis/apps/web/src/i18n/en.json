@@ -11424,6 +11424,7 @@
     "col_state": "State",
     "kind": {
       "alert_rule": "Alert rule",
+      "automation_flow": "Automation flow",
       "link_trigger": "Link trigger",
       "link_fill": "Link fill",
       "task_source": "Task source",
