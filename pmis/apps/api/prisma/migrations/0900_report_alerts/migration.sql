@@ -433,3 +433,25 @@ BEGIN
       report_pmo_benefits_run(public.alert_rules, date), report_schedule_alert_evaluate(uuid, bigint) TO pmis_app;
   END IF;
 END $$;
+-- ISO-DEEP-E-PROB-03: a PMO kind whose source has not landed is a visible 'awaiting_source'
+-- state (shown in Settings > Alert rules), never a silent skip the admin cannot see.
+CREATE OR REPLACE FUNCTION report_alert_source_state(p_kind text) RETURNS text
+LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+  SELECT CASE
+    WHEN p_kind IN ('pmo_evm_variance','pmo_risk_threshold','pmo_budget_overrun','pmo_capacity_crisis')
+      THEN CASE WHEN to_regclass('public.pmo_metric_definitions') IS NULL THEN 'awaiting_source' ELSE 'ready' END
+    WHEN p_kind = 'pmo_gate_due'
+      THEN CASE WHEN to_regclass('public.pmo_gates') IS NULL THEN 'awaiting_source' ELSE 'ready' END
+    WHEN p_kind = 'pmo_benefits_review_due'
+      THEN CASE WHEN to_regclass('public.pmo_benefit_reviews') IS NULL THEN 'awaiting_source' ELSE 'ready' END
+    ELSE 'ready' END
+$$;
+ALTER FUNCTION report_alert_source_state(text) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION report_alert_source_state(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report_alert_source_state(text) TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION report_alert_source_state(text) TO pmis_app;
+  END IF;
+END $$;
+
