@@ -70,6 +70,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.10501 (2026-12-12): C5-3, field defaults per record type, clear-the-fill, alternative suggestion on archive, and portfolio-level defaults inherited by projects (migration 10501, mirror `db/sql/10501_field_defaults_per_type_portfolio.sql`; depends on migration 10031). Additive. A default gains a scope (`user_record_templates.default_record_type`, NULL = register-wide; the 10031 default becomes register-wide) with one active default per person, register and scope; `POST /record-templates/{id}/default` accepts `record_type` (omitted = the template's own type, null = register-wide) and `POST /record-templates/clear-default` clears one scope. `POST /record-templates/{id}/archive` on a default also answers `suggested_alternative` (same type first, then most used, then newest; archived templates are never suggested) or `no_alternative`. New table `portfolio_record_defaults` (one snapshot per register and record type) with `GET /record-templates/portfolio-default`, `GET /record-templates/portfolio-defaults`, `POST /record-templates/portfolio-default` and `POST /record-templates/portfolio-default/clear` (System Admin, or an all-regions delegate of settings edit, reason, audited). New `GET /record-templates/resolved-default` answers the inheritance chain, most specific first: explicit template > my default for this record type > my register-wide default > project default > portfolio default > empty. New `POST /record-templates/applied` reports an applied fill (use count and audit). The form gains a "clear the fill" button (clears only the filled values, the default stays set, with a restore action; same web UI on phones). The `ui.features` section `field_defaults` is complete in the seed and validation: `enabled` (on by default) plus `per_record_type`, `clear_fill_button`, `suggest_alternative`, `portfolio_inheritance` and `audit_applied`, each present even while inactive and off by default. Who may set what: a person only their own defaults (another person's id answers 404); project and portfolio defaults a System Admin or an all-regions delegate of settings edit. There is no project or portfolio entity yet, so both levels are keyed by register (and record type at the portfolio level); entity keys are the named follow-up (see `docs/spec/field-defaults.md`).
+    - 0.15.10031 (2026-12-12): M5-3, per-user field defaults E11 and per-project defaults for PMO registers (spec migration 0949 renumbered to 10031, wave-0 block 10030-10039; migration 10031, mirror `db/sql/10031_field_defaults.sql`). Additive. `user_record_templates` gains `is_default` with a partial unique index (one active default per person and register); new `POST /record-templates/{id}/default` (`record_tpl_set_default`, another person's id answers 404, every switch audited) and `POST /record-templates/clear-default`; hiding a template revokes its default, audited. New table `project_record_defaults` (one program-level default per register, a payload snapshot) with `GET /record-templates/project-default`, `POST /record-templates/project-default` and `POST /record-templates/project-default/clear` (System Admin, reason, audited). Fill precedence: explicit template > personal default > project default > empty; the default fills a new form only, into empty fields, never overwriting typed input. The `ui.features` setting gains the section `field_defaults` {`enabled`, on by default} (Settings > Screens > Interface). There is no project entity yet, so the project default is keyed by register alone; per-project scoping by project_id is deferred to when the PMO projects table lands (see `docs/spec/field-defaults.md`).
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -27603,7 +27605,7 @@ paths:
       tags: [record-templates]
       operationId: archiveRecordTemplate
       summary: Hide a template (0.15.621)
-      description: Stays stored, drops out of the list. Never deleted.
+      description: Stays stored, drops out of the list. Never deleted. Hiding a default revokes it (0.15.10031) and answers a suggested alternative for the same scope, or no_alternative (0.15.10501).
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -27614,6 +27616,197 @@ paths:
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /record-templates/{id}/default:
+    post:
+      tags: [record-templates]
+      operationId: setRecordTemplateDefault
+      summary: Mark one of my templates as the default for its register or one record type of it (0.15.10031, scoped 0.15.10501)
+      description: Migration 10031, scoped by 10501. One active default per person, register and scope; the previous default of the scope is cleared in the same write and the switch is audited. No record_type in the body means the template's own record type (none = register-wide); record_type null means register-wide explicitly. A template of someone else answers 404.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {record_type: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_-]{0,80}$'}}}
+      responses:
+        '200':
+          description: The template, now the default.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /record-templates/clear-default:
+    post:
+      tags: [record-templates]
+      operationId: clearRecordTemplateDefault
+      summary: Clear my default for a register or one record type of it (0.15.10031, scoped 0.15.10501)
+      description: Migration 10031, scoped by 10501. No record_type clears the register-wide default. A no-op when none is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [register_key], properties: {register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}, record_type: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_-]{0,80}$'}}}
+      responses:
+        '200': {description: 'The register, the cleared scope and whether a default was cleared'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/project-default:
+    get:
+      tags: [record-templates]
+      operationId: getProjectRecordDefault
+      summary: The program-level default of a register, if one is set (0.15.10031)
+      description: Migration 10031 (P5-2). One program-level default per register; null when none is set.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: The project default, or null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectRecordDefault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [record-templates]
+      operationId: setProjectRecordDefault
+      summary: Set the program-level default of a register (0.15.10031)
+      description: Migration 10031 (P5-2). System Admin, or an all-regions delegate of settings edit, with a reason; audited. The values are stored as a snapshot, not a reference to a template.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectRecordDefaultInput'}
+      responses:
+        '200':
+          description: The project default.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectRecordDefault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/project-default/clear:
+    post:
+      tags: [record-templates]
+      operationId: clearProjectRecordDefault
+      summary: Clear the program-level default of a register (0.15.10031)
+      description: Migration 10031 (P5-2). System Admin, or an all-regions delegate of settings edit, with a reason; audited. A no-op when none is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [register_key, reason], properties: {register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}, reason: {type: string, minLength: 3}}}
+      responses:
+        '200': {description: 'The register, with no values'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/resolved-default:
+    get:
+      tags: [record-templates]
+      operationId: getResolvedRecordDefault
+      summary: The resolved default and the inheritance chain for a register and record type (0.15.10501)
+      description: Migration 10501. Most specific first - explicit template, my default for this record type, my register-wide default, the project default, the portfolio default, empty. The chain carries every level that is set, so the form can apply the first level its settings allow and name the level it used.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+        - {name: record_type, in: query, required: false, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: The chain and the resolved (first) entry, or null when nothing is set.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResolvedRecordDefault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/applied:
+    post:
+      tags: [record-templates]
+      operationId: markRecordDefaultApplied
+      summary: Report that a default filled a form (0.15.10501)
+      description: Migration 10501. Counts the use of the template (the suggestion ranking) and audits the source level. The web sends it only while the field_defaults.audit_applied setting is on. Another person's template answers 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecordDefaultAppliedInput'}
+      responses:
+        '200': {description: 'The register, source and use count'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/portfolio-default:
+    get:
+      tags: [record-templates]
+      operationId: getPortfolioRecordDefault
+      summary: The portfolio default inherited by projects, for a register and record type (0.15.10501)
+      description: Migration 10501. The record-type scope first, then the register-wide scope; null when neither is set.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+        - {name: record_type, in: query, required: false, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: The portfolio default, or null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioRecordDefault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [record-templates]
+      operationId: setPortfolioRecordDefault
+      summary: Set the portfolio default of a register or one record type of it (0.15.10501)
+      description: Migration 10501. System Admin, or an all-regions delegate of settings edit, with a reason; audited. The values are stored as a snapshot, not a reference to a template. Projects inherit it unless they set their own default.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortfolioRecordDefaultInput'}
+      responses:
+        '200':
+          description: The portfolio default.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioRecordDefault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/portfolio-defaults:
+    get:
+      tags: [record-templates]
+      operationId: listPortfolioRecordDefaults
+      summary: Every portfolio default of a register, both scopes (0.15.10501)
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: The portfolio defaults of the register.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/PortfolioRecordDefault'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-templates/portfolio-default/clear:
+    post:
+      tags: [record-templates]
+      operationId: clearPortfolioRecordDefault
+      summary: Clear a portfolio default of one scope (0.15.10501)
+      description: Migration 10501. System Admin, or an all-regions delegate of settings edit, with a reason; audited. A no-op when none is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [register_key, reason], properties: {register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}, record_type: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_-]{0,80}$'}, reason: {type: string, minLength: 3}}}
+      responses:
+        '200': {description: 'The register and scope, with no values'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /wiki:
     get:
       tags: [wiki]
@@ -29909,6 +30102,83 @@ components:
         record_type: {type: [string, 'null']}
         data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
         created_at: {type: string, format: date-time}
+        is_default: {type: boolean}
+        default_record_type: {type: [string, 'null'], description: 'The scope of the default (0.15.10501): a record type, or null for the whole register.'}
+        use_count: {type: integer, minimum: 0, description: 'How often the template filled a form (0.15.10501); ranks the alternative suggestion.'}
+        was_default: {type: boolean, description: 'Archive answer only (0.15.10501): the hidden template was a default.'}
+        suggested_alternative: {oneOf: [{$ref: '#/components/schemas/RecordTemplate'}, {type: 'null'}], description: 'Archive answer only (0.15.10501): the suggested replacement default, or null.'}
+        no_alternative: {type: boolean, description: 'Archive answer only (0.15.10501): it was a default and no alternative exists.'}
+    ProjectRecordDefault:
+      type: object
+      required: [register_key, record_type, data, set_by, updated_at]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        record_type: {type: [string, 'null']}
+        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        set_by: {type: [string, 'null'], format: uuid}
+        updated_at: {type: string, format: date-time}
+    ProjectRecordDefaultInput:
+      type: object
+      required: [register_key, data, reason]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        record_type: {type: [string, 'null']}
+        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        reason: {type: string, minLength: 3}
+    PortfolioRecordDefault:
+      type: object
+      required: [register_key, record_type, data, set_by, updated_at, scope, inherited]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        record_type: {type: [string, 'null']}
+        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        set_by: {type: [string, 'null'], format: uuid}
+        updated_at: {type: string, format: date-time}
+        scope: {type: string, enum: [register, record_type]}
+        inherited: {type: boolean, enum: [true]}
+    PortfolioRecordDefaultInput:
+      type: object
+      required: [register_key, data, reason]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        record_type: {type: [string, 'null']}
+        data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        reason: {type: string, minLength: 3}
+    ResolvedDefaultEntry:
+      type: object
+      required: [source, template_id, name, record_type, data]
+      additionalProperties: false
+      properties:
+        source: {type: string, enum: [user_type, user_register, project, portfolio]}
+        template_id: {type: [string, 'null'], format: uuid}
+        name: {type: [string, 'null']}
+        record_type: {type: [string, 'null']}
+        data: {type: object, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+        scope: {type: string, enum: [register, record_type]}
+        inherited: {type: boolean}
+    ResolvedRecordDefault:
+      type: object
+      required: [register_key, record_type, precedence, chain, resolved]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        record_type: {type: [string, 'null']}
+        precedence: {type: array, items: {type: string}}
+        chain: {type: array, items: {$ref: '#/components/schemas/ResolvedDefaultEntry'}}
+        resolved: {oneOf: [{$ref: '#/components/schemas/ResolvedDefaultEntry'}, {type: 'null'}]}
+    RecordDefaultAppliedInput:
+      type: object
+      required: [register_key, source]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        record_type: {type: [string, 'null']}
+        source: {type: string, enum: [explicit_template, user_type, user_register, project, portfolio]}
+        template_id: {type: [string, 'null'], format: uuid}
     RecordTemplateInput:
       type: object
       required: [register_key, name, data]
@@ -31292,6 +31562,16 @@ components:
         tab_bar: { type: boolean, description: A bottom tab bar on phones. }
         pull_refresh: { type: boolean, description: Pull down to refresh. }
         one_hand: { type: boolean, description: The + shortcuts in the middle of the bar. }
+    UiFieldDefaults:
+      type: object
+      description: '0.15.10031 (M5-3), completed 0.15.10501 (C5-3): field defaults fill new forms (Settings > Screens > Interface). Every toggle is present even while inactive.'
+      properties:
+        enabled: { type: boolean, description: Fill new forms from the default template (on by default). }
+        per_record_type: { type: boolean, description: A default per record type within a register (off by default). }
+        clear_fill_button: { type: boolean, description: The clear-the-fill button on a form filled by the default (off by default). }
+        suggest_alternative: { type: boolean, description: Suggest an alternative when the default template is hidden (off by default). }
+        portfolio_inheritance: { type: boolean, description: Portfolio defaults inherited by projects (off by default). }
+        audit_applied: { type: boolean, description: Report and audit every applied default fill (off by default). }
     UiMyDay:
       type: object
       description: '0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface).'
@@ -36505,6 +36785,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        field_defaults: { $ref: '#/components/schemas/UiFieldDefaults' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -36537,6 +36818,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        field_defaults: { $ref: '#/components/schemas/UiFieldDefaults' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
