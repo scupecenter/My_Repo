@@ -19433,6 +19433,72 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/audit/export:
+    get:
+      tags: [settings]
+      operationId: exportSettingsAudit
+      summary: Export the general settings audit log (JSON/CSV) with actor/date/setting/section filters (C2-5, 0.15.10360)
+      description: |
+        0.15.10360. The audit rows with entity_type `setting`, newest first, through the same reader (`log_audit_read`) and counter (`log_audit_count`) as `GET /audit-log`: the export never sees a row the reader may not see and never cuts a row. One engine with the Audit Log export; the print view is the Configuration changes page itself.
+        Needs a System Admin or the `export` grant on `audit` (403 `action_forbidden` otherwise). `probe=true` answers only the count envelope, so the web can choose between a download and a job before it starts one.
+        Above the export cap (`export.max_rows`): without a section filter the answer is 202 with the started `audit_export` job (poll `GET /jobs/{job_id}`, then `GET /audit-log/exports/{export_id}/download`); with a section filter the answer is 422 `too_many_rows` with `row_count` and `max_rows`, because the shared job cannot narrow by section — narrow the dates or export the period in parts.
+        The file header (JSON envelope, CSV comment line) carries the filters, the row count and the retention: the audit log is append-only and no audit retention window is configured yet, so the export covers every matching row; rows purged by retention, if any, never appear. When a `logs.retention.audit_log_days` value exists, the header carries it.
+        `section` is the setting key's first segment (`ops` matches `ops.*` and `ops` itself). `setting` is a setting key (the audit row's entity_id).
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
+        - { name: actor, in: query, description: 'The actor user id.', schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: setting, in: query, description: 'A setting key (the audit row entity_id).', schema: { type: string } }
+        - { name: section, in: query, description: 'The setting key first segment (ops matches ops.*).', schema: { type: string } }
+        - { name: probe, in: query, description: 'Only the count envelope, no file.', schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: The file (JSON envelope with the rows, or CSV with a header comment line), or the count envelope when probe=true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [row_count, max_rows, async_required, section_narrowed]
+                additionalProperties: false
+                properties:
+                  exported_at: { type: string, format: date-time }
+                  filters: { type: object, additionalProperties: true }
+                  row_count: { type: integer }
+                  max_rows: { type: integer }
+                  async_required: { type: boolean }
+                  section_narrowed: { type: boolean }
+                  retention: { type: object, additionalProperties: true }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        id: { type: integer }
+                        at: { type: string, format: date-time }
+                        actor: { type: object, nullable: true, additionalProperties: true }
+                        action: { type: string }
+                        setting: { type: string }
+                        reason: { type: string, nullable: true }
+                        before: { additionalProperties: true, nullable: true }
+                        after: { additionalProperties: true, nullable: true }
+            text/csv: { schema: { type: string, format: binary } }
+        '202':
+          description: The export job was started (no section filter, rows above the cap).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job, download, async]
+                additionalProperties: false
+                properties:
+                  job: { $ref: '#/components/schemas/Job' }
+                  download: { type: string }
+                  async: { type: boolean, enum: [true] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/change-log:
     get:
       tags: [settings]

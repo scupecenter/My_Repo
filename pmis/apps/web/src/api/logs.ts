@@ -98,6 +98,30 @@ export async function runExport(path: string, body: Record<string, unknown>) {
 }
 export const exportAuditLog = (f: LogFilter) => runExport('/audit-log/exports', Object.fromEntries(Object.entries(filterQuery(f, 'audit')).filter(([, v]) => v !== undefined && v !== '')));
 
+// ---------------------------------------------------------------- settings audit export (C2-5)
+/** The filters of GET /settings/audit/export (actor = the actor user id; section = the setting key's first segment). */
+export interface SettingsAuditExportFilters { actor?: string; from?: string; to?: string; setting?: string; section?: string }
+export interface SettingsAuditProbe { row_count: number; max_rows: number; async_required: boolean; section_narrowed: boolean }
+/** Only the count envelope, so the page can choose between a download and a job before it starts one. */
+export const probeSettingsAuditExport = (f: SettingsAuditExportFilters) =>
+  api.get<SettingsAuditProbe>('/settings/audit/export', { query: { ...f, probe: 'true' } });
+/**
+ * Exports the settings audit log. A small export downloads at once; a large one runs as the
+ * existing audit_export job (polled, then downloaded); a large export with a section filter is
+ * refused by the server (the shared job cannot narrow by section) and the caller is told to
+ * narrow the dates instead. Returns what happened, so the page can say so.
+ */
+export async function exportSettingsAudit(f: SettingsAuditExportFilters, format: 'json' | 'csv'): Promise<'downloaded' | 'async' | 'too_many'> {
+  const probe = await probeSettingsAuditExport(f);
+  if (probe.async_required) {
+    if (f.section) return 'too_many';
+    await runExport('/audit-log/exports', { entity_type: 'setting', ...(f.setting ? { entity_id: f.setting } : {}), ...(f.actor ? { actor_id: f.actor } : {}), ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}) });
+    return 'async';
+  }
+  await downloadFile('/settings/audit/export', { ...f, format });
+  return 'downloaded';
+}
+
 // ---------------------------------------------------------------- who is online
 export const ONLINE_POLL_MS = 15_000;
 type Snap = { rollback: () => void };
