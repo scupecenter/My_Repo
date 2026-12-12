@@ -142,15 +142,23 @@ classification above — baseline membership is not verification, and the
 `unknown` rows remain unknown). The check therefore gates only **new**
 identities:
 
-- On every pull request, `.github/workflows/identity-census.yml` checks the
-  pull request's commits and **fails** when a new unverified identity
-  appears. Gating (rather than advisory) is safe here precisely because the
-  baseline grandfathers all of history: nothing already recorded can fail,
-  and the only way to fail is to introduce an identity nobody has documented.
-- Weekly (Mondays 06:00 UTC) and on demand, the same workflow re-checks the
-  last 7 days of `main` and regenerates the census as a build artifact, so a
-  new identity that reaches `main` by any route alerts through the normal CI
-  failure notification.
+- The CI wiring is the workflow in the appendix below
+  (`.github/workflows/identity-census.yml`): on every pull request it checks
+  the pull request's commits and **fails** when a new unverified identity
+  appears; weekly (Mondays 06:00 UTC) and on demand it re-checks the last
+  7 days of `main` and regenerates the census as a build artifact, so a new
+  identity that reaches `main` by any route alerts through the normal CI
+  failure notification. Gating (rather than advisory) is safe here
+  precisely because the baseline grandfathers all of history: nothing
+  already recorded can fail, and the only way to fail is to introduce an
+  identity nobody has documented.
+- Activation note: the credential used to build this change cannot write
+  workflow files (GitHub returned 403 "Resource not accessible by personal
+  access token" for `.github/workflows/identity-census.yml`), so the
+  workflow is recorded verbatim in the appendix and must be added as that
+  exact file by a credential with workflow write access. Until then the
+  check runs by hand with the commands below; the census, baseline,
+  generator and check themselves are complete.
 - A genuinely new person or agent is added by documenting it in this file
   with evidence under the rules above and adding its email and
   classification to the baseline **in the same change** — never by adding
@@ -176,6 +184,70 @@ identity is a repository/CI concern: the application settings govern runtime
 product behaviour and cannot see or enforce git author/committer metadata,
 so an in-app toggle would be a disconnected switch that enforces nothing.
 The rule's settings surface is the baseline file (the recorded identity set
-with classifications) plus the workflow (pull-request gate, weekly check);
+with classifications) plus the workflow in the appendix (pull-request gate,
+weekly check);
 changing either is a reviewed repository change, which is the correct
 control point for who may author commits.
+
+## Appendix: CI workflow to activate
+
+Add this exact file as `.github/workflows/identity-census.yml` (see the
+activation note above), then delete this appendix.
+
+```yaml
+# Identity census check (K-2): gate new unverified commit identities.
+# The baseline (pmis/tools/checks/identity-baseline.txt) records every identity
+# already in main history at the census, so this check can only fail on a NEW
+# author/committer identity that nobody has documented with evidence in
+# pmis/docs/audits/identity-census.md. That is why it gates pull requests
+# instead of merely advising: nothing already recorded can fail it.
+# Weekly, the last 7 days of main are re-checked and the census regenerated
+# as an artifact, so a new identity reaching main by any route alerts through
+# the normal CI failure notification.
+name: Identity census
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: identity-census-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  identity-census:
+    name: Commit identities against the recorded baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+        with:
+          node-version: '24'
+      # On a pull request HEAD is the merge commit, so HEAD^1..HEAD is the
+      # merge commit plus every commit the pull request adds.
+      - name: Check pull request commits for new unverified identities
+        if: github.event_name == 'pull_request'
+        run: sh pmis/tools/checks/check-commit-identities.sh --range 'HEAD^1..HEAD'
+      - name: Check the last 7 days of main for new unverified identities
+        if: github.event_name != 'pull_request'
+        run: sh pmis/tools/checks/check-commit-identities.sh --since '7 days ago'
+      - name: Regenerate the census
+        if: github.event_name != 'pull_request'
+        run: node pmis/tools/checks/identity-census.mjs --repo . --since '7 days ago' --out identity-census-weekly.md
+      - name: Keep the generated census
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: identity-census-weekly
+          path: identity-census-weekly.md
+```
