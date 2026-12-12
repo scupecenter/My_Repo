@@ -1,3 +1,4 @@
+/** Report sources/favourites/recent (R1-2): a consumer surface over the ONE report library (reports/report-library.service, folders/tags carrier) and the ready catalogue (reports/reports.service). This service is not a second library: it indexes sources and remembers favourites/recent only. */
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
@@ -39,7 +40,7 @@ export interface ReportLibraryItem {
  * field rules at run time).
  */
 @Injectable()
-export class ReportLibraryService {
+export class ReportSourcesService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,

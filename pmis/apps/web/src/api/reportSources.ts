@@ -33,7 +33,7 @@ export const useReportSources = (q = '') => useQuery({
 });
 
 /** GET /exports/library?q= (migration 0897): sources, favourites and recent in one call. */
-export const useReportLibrary = (q = '') => useQuery({
+export const useExportsLibrary = (q = '') => useQuery({
   queryKey: ['reportLibrary', q],
   queryFn: () => api.get<ReportLibrary>('/exports/library', { query: q ? { q } : {} }),
 });

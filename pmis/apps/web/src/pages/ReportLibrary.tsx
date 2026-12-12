@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useReportLibrary, useSetReportFavourite, type ReportSource } from '@/api/reportLibrary';
+import { useExportsLibrary, useSetReportFavourite, type ReportSource } from '@/api/reportSources';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -15,7 +15,7 @@ export function ReportLibraryPage() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const [q, setQ] = useState('');
-  const lib = useReportLibrary(q.trim());
+  const lib = useExportsLibrary(q.trim());
   const fav = useSetReportFavourite();
   const ar = i18n.language.startsWith('ar');
   if (!lib.data) return <div data-testid="page-report-library"><PageHeader title={t('reportLibrary.title')} subtitle={t('reportLibrary.subtitle')} /><QueryFallback queries={[lib]} testid="report-library-loading" /></div>;

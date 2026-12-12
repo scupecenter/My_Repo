@@ -355,7 +355,7 @@ import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
-import { ReportLibraryService } from './exports/report-library.service';
+import { ReportSourcesService } from './exports/report-sources.service';
 import { ReportsSettingsController } from './settings/reports-settings.controller';
 import { ReportsSettingsService } from './settings/reports-settings.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
@@ -553,7 +553,7 @@ GuestAccessService,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, ReportLibraryService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
+      MasterExportService, ExportSchedulesService, ReportSourcesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)
