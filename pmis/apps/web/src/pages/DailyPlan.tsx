@@ -19,6 +19,7 @@ import { MoreMenu, PageHeader } from '@/components/PageHeader';
 import { DailyPlanPhotos } from '@/components/PhotoField';
 import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { useFormatRules } from '@/components/useFormatRules';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { displayAttrs } from '@/components/TableStandard';
@@ -64,6 +65,8 @@ export function DailyPlan() {
   const colKey = cols.join(',');
   const defs = useMemo(() => colDefs(colKey.split(',') as DpColumn[]), [colKey]);
   const table = useTablePrefs(`${SCREEN}-${tab}`, defs);
+  // R3-40: the person's conditional formatting rules of this table (display only; none unless the person adds one)
+  const fmt = useFormatRules<DailyPlanRow>(table, cols.map((id) => ({ id, label: t(`dailyPlan.col.${id}`) })), (r, id) => { const shown = String(cellValue(r, id as DpColumn, 0) ?? ''); return { v: shown || undefined, shown }; });
 
   // the region scope: absent = the default of the settings (mine = the regions where the caller holds the Daily Plan), "all", "mine" or one region id
   const defaultScope = settings.data?.default_region_scope === 'all' ? '' : 'mine';
@@ -162,7 +165,7 @@ export function DailyPlan() {
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
           {plans.some((p) => p.can_edit) && <button type="button" className="btn" data-testid="daily-plan-create" onClick={() => setCreating(true)}><ListPlus size={16} aria-hidden />{t('dailyPlan.create_plan')}</button>}
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
-          <LayoutPanel testid="daily-plan-layout" table={table} />
+          <LayoutPanel testid="daily-plan-layout" table={table} formatCols={fmt.formatCols} />
           <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
           <MoreMenu
             settings="daily_plan"
@@ -209,13 +212,14 @@ export function DailyPlan() {
                 const p = planOf(r.region_id);
                 return (
                   <Fragment key={`${r.region_id}-${r.site_id}`}>
-                  <tr className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
+                  <tr className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} style={fmt.style(fmt.rowRule(r), false)} data-testid={`daily-plan-row-${r.site_code}`}>
                     {table.cols.map((c) => {
                       const id = c.id as DpColumn;
                       const manual = (r.overridden as string[]).includes(id);
                       const v = cellValue(r, id, i + 1);
+                      const cf = fmt.cellRule(r, id);
                       return (
-                        <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
+                        <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} style={fmt.style(cf, true)} title={cf ? fmt.text(cf, t) : undefined} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
                           {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
                           {id === 'site_code' && <TripDots siteId={r.site_id} testid={`daily-plan-dots-${r.site_code}`} />}
                           {id === 'site_code' && shownDate && <WeatherBadge siteId={r.site_id} date={shownDate} testid={`daily-plan-weather-${r.site_code}`} />}

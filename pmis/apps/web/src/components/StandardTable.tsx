@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
+import { cellRule, inferKind, rowRule, textValue, TONE_STYLE, type RuleKind } from '@/lib/condFormat';
+import { ruleText, type FormatCol } from '@/components/FormatRulesEditor';
 import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
@@ -29,6 +31,10 @@ export type StdCol<T> = {
   action?: boolean;
   /** the cell holds several lines (chips, details): it is not cut to one line */
   multi?: boolean;
+  /** the kind of value for conditional formatting; read from the cell texts when not given */
+  kind?: RuleKind;
+  /** the value a conditional formatting rule looks at, when it is not the cell text */
+  value?: (r: T) => unknown;
 };
 
 export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
@@ -82,6 +88,17 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const needle = server ? '' : q.trim().toLowerCase();
   const shown = useMemo(() => (needle ? rows.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows), [rows, cols, needle]);
   const label = (id: string) => byId.get(id)?.label ?? id;
+  // Conditional formatting (decision 2026-11-28, every table): the person's own rules per table; no rule means no change
+  const kindOf = useMemo(() => new Map(cols.map((c) => [c.id, c.kind ?? inferKind(rows.map((r) => c.text(r)))])), [cols, rows]);
+  const formatCols: FormatCol[] = useMemo(() => cols.filter((c) => !c.action).map((c) => ({ id: c.id, label: c.label, kind: kindOf.get(c.id) ?? 'text' })), [cols, kindOf]);
+  const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
+  const fmtNow = useMemo(() => new Date(), []);
+  const fmtOf = (r: T, id: string) => {
+    const c = byId.get(id);
+    if (!c) return { v: undefined, shown: undefined };
+    const shownText = c.text(r);
+    return { v: c.value ? c.value(r) : textValue(kindOf.get(id) ?? 'text', shownText), shown: shownText };
+  };
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
     <TableToolbar testid={`${testid}-toolbar`} kind="grid"
@@ -91,7 +108,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       extra={extra}
       count={<TableCount testid={`${testid}-count`} noun={noun} total={total ?? rows.length} filtered={needle ? shown.length : total ?? rows.length} active={!!q.trim()} onClear={() => setQ('')} />}
       primary={primary}
-      layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
+      layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} formatCols={formatCols} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}
       exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} />}
       more={more} />
@@ -107,15 +124,20 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r) => {
             const id = rowId(r), on = id === activeId;
+            const rowFmt = liveRules?.length ? rowRule(liveRules, (col) => fmtOf(r, col), fmtNow) : undefined;
             return (
               <Fragment key={id}>
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
-                style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
+                data-fmt-row={rowFmt?.tone} title={rowFmt ? t('fmt.rule_hint', { rule: ruleText(rowFmt, formatCols, t) }) : undefined}
+                style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false), ...(rowFmt ? TONE_STYLE[rowFmt.tone] : {}) }}
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
-                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  const x = liveRules?.length ? fmtOf(r, c.id) : undefined;
+                  const cf = x ? cellRule(liveRules, c.id, x.v, fmtNow, x.shown) : undefined;
+                  return <div key={c.id} role="cell" data-col={c.id} data-fmt={cf?.tone} title={cf ? t('fmt.rule_hint', { rule: ruleText(cf, formatCols, t) }) : undefined}
+                    className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={{ ...p.style, ...(cf ? { ...TONE_STYLE[cf.tone], borderInlineStart: '3px solid currentColor' } : {}) }}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               {rowExpand?.(r)}
