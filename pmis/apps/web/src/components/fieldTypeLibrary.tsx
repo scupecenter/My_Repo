@@ -23,7 +23,7 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
   );
   return (
     <div className="relative">
-      <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
+      <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} aria-label={t('picker.search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
       {q.trim().length >= 2 && (
         <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
           {(res.data ?? []).map((u) => <li key={u.id}><button type="button" className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: u.id, display_name: u.display_name, employee_id: u.employee_id }); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>)}
@@ -106,7 +106,7 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
   warehouse_item: (p: InputProps) => {
     const { value, onChange, ctx, common, t } = p;
     // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
-    return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+    return <input className="input mono" placeholder={t('fieldTypes.item_code')} aria-label={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   },
 };
 // fall-through types share the input of the first one
