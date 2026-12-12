@@ -12,7 +12,7 @@
 --   strategic — the NAMED portfolio-board members decide; a quorum policy, when attached, binds.
 -- Switching type is a setting, any time, and nothing is lost: the route is computed from the
 -- current type on every call, and no decision row is ever rewritten by a switch.
--- THE PORTFOLIO BOARD. A real body with NAMED members (pmo_portfolio_board_members, seats chair and
+-- THE PORTFOLIO BOARD. A real body with NAMED members (seats chair and
 -- member); the System Admin is the fallback and the admin of the board, never a silent substitute
 -- for it — when the board is empty the route says so (fallback_used) instead of pretending the
 -- board decided. portfolio_id carries no FK (the #3869 precedent: the portfolio table is J-1's).
@@ -33,7 +33,8 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
--- The portfolio board: named members, one seat each. No FK on portfolio_id (the #3869 precedent).
+-- The portfolio board: named members, one seat each, stored in #3913 pmo_portfolio_members
+-- (level 'executive' + board_seat). No board table is created here.
 
 
 -- The current PMO type. Delegates to #3871's pmo_type() when it exists, otherwise reads the
@@ -309,24 +310,23 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_portfolio_board_members TO pmis_definer';
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_portfolio_board_members TO pmis_reset_owner';
+  -- No board table: board seats live in #3913 pmo_portfolio_members; its grants/reset are owned there.
+  IF to_regclass('public.pmo_portfolio_members') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_portfolio_members TO pmis_definer';
+  END IF;
 END $$;
 
 -- Data reset coverage (0152 pattern): board membership is configuration (KEEP). Idempotent.
 DO $$
 DECLARE def text;
 BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''pmo_portfolio_board_members''' IN def) = 0 THEN
-    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''pmo_portfolio_board_members''');
-  END IF;
+  -- Board membership is configuration in #3913 pmo_portfolio_members (KEEP there); nothing to add here.
+  NULL;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_governance_applied', 'workflow', NULL,
-        jsonb_build_object('tables', jsonb_build_array('pmo_portfolio_board_members'),
+        jsonb_build_object('tables', jsonb_build_array('pmo_portfolio_members'),
           'doors', jsonb_build_array('pmo_path_type', 'pmo_governance_types_json', 'pmo_governance_route', 'pmo_portfolio_board_save', 'pmo_portfolio_board_remove', 'pmo_portfolio_board_json', 'pmo_maturity_measure', 'pmo_maturity_assess'),
           'types', jsonb_build_array('supportive', 'controlling', 'directive', 'strategic')),
         'PMO path: governance routing by type, the named portfolio board, and maturity measurement (migration 9674).');

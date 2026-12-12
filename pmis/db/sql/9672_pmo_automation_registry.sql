@@ -189,7 +189,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 DO $$
 DECLARE f text;
 BEGIN
-  IF to_regclass('public.automation_flows') IS NULL THEN RETURN jsonb_build_object('flows','[]'::jsonb,'status','pending_until_automation_3471'); END IF;
+  IF to_regclass('public.automation_flows') IS NULL THEN RETURN; END IF; -- registry owned by #3471; grants below only when it exists
   FOREACH f IN ARRAY ARRAY['pmo_automation_kinds()', 'pmo_automation_register(text,text,text,text,jsonb,text)',
     'pmo_automation_flow_set_enabled(uuid,boolean,text)', 'pmo_automation_emit(text,jsonb)',
     'pmo_automation_flows_json()'] LOOP
@@ -204,9 +204,10 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT ON public.automation_flow_fires TO pmis_definer';
-  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.automation_flow_fires TO pmis_definer';
-  EXECUTE 'GRANT SELECT, UPDATE ON public.automation_flow_fires TO pmis_reset_owner';
+  IF to_regclass('public.automation_flow_fires') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.automation_flow_fires TO pmis_definer';
+    EXECUTE 'GRANT SELECT, UPDATE ON public.automation_flow_fires TO pmis_reset_owner';
+  END IF;
 END $$;
 
 -- Data reset coverage (0152 pattern, as #3471): rules are configuration (KEEP), the fire log is a
@@ -216,12 +217,12 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''automation_flows''' IN def) = 0 THEN
+  IF to_regclass('public.automation_flows') IS NOT NULL AND position('''automation_flows''' IN def) = 0 THEN
     IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
     EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''automation_flows''');
   END IF;
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''automation_flow_fires''' IN def) = 0 THEN
+  IF to_regclass('public.automation_flow_fires') IS NOT NULL AND position('''automation_flow_fires''' IN def) = 0 THEN
     IF position('''job_runs''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list anchor was not found'; END IF;
     EXECUTE replace(def, '''job_runs''', '''job_runs'', ''automation_flow_fires''');
   END IF;
