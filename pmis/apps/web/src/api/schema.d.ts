@@ -11862,6 +11862,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/ps-deliverables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which Project Status items read the Deliverables register (0.15.470)
+         * @description 0.15.470. The setting `dashboard.ps_deliverables`: for every central Project Status item in force, the deliverable `kind` it reads and the `mode` (`auto` or `manual`),
+         *     with the live counts (`accepted`, `total`: current approved deliverables of the kind, cancelled ones left out) and the `source` the dashboard shows now (`deliverables` only
+         *     in mode `auto` with at least one deliverable). `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getPsDeliverables"];
+        /**
+         * Save the Project Status to Deliverables mapping (reason, If-Match, audited)
+         * @description 0.15.470. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All items are sent. Field errors (422 `validation_failed`):
+         *     `invalid` (`item_code` is not a central Project Status item in force, `mode` is not auto or manual, `kind` is not an active DeliverableKind), `duplicate` (an item listed twice),
+         *     `required` (`kind` in mode `auto`). One audit row with before and after values and the reason. Manual values are never touched.
+         */
+        put: operations["setPsDeliverables"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/snapshot-schedule": {
         parameters: {
             query?: never;
@@ -21773,6 +21801,42 @@ export interface components {
             can_restore?: boolean;
             /** @enum {string|null} */
             restore_blocked_reason?: "email_in_use" | "employee_id_in_use" | "phone_in_use" | null;
+        };
+        PsDeliverablesItemInput: {
+            /** @description A central Project Status item in force (for example 1.3). */
+            item_code: string;
+            /** @description A DeliverableKind code. Required in mode auto. */
+            kind?: string | null;
+            /**
+             * @description auto: the register figure while deliverables of the kind exist. manual: the manual value only.
+             * @enum {string}
+             */
+            mode: "auto" | "manual";
+        };
+        PsDeliverablesInput: {
+            items: components["schemas"]["PsDeliverablesItemInput"][];
+        };
+        PsDeliverablesItem: components["schemas"]["PsDeliverablesItemInput"] & {
+            name_en: string;
+            name_ar?: string | null;
+            weight: number;
+            /** @description Accepted deliverables of the kind now (null without a kind). */
+            accepted: number | null;
+            /** @description Non-cancelled deliverables of the kind now (null without a kind). */
+            total: number | null;
+            /**
+             * @description Where the dashboard figure comes from now.
+             * @enum {string}
+             */
+            source: "manual" | "deliverables";
+        };
+        /** @description 0.15.470. The setting dashboard.ps_deliverables with the live counts. */
+        PsDeliverables: {
+            items: components["schemas"]["PsDeliverablesItem"][];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description The tombstone of a permanently deleted user (0.15.6). Only what history needs: the name stays, the identifiers are masked copies of what was released. */
         PurgedUser: {
@@ -56577,6 +56641,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomWidgets"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPsDeliverables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mapping. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PsDeliverables"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPsDeliverables: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PsDeliverablesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PsDeliverables"];
                 };
             };
             401: components["responses"]["Unauthorized"];

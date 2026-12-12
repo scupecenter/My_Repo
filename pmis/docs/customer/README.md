@@ -17,6 +17,7 @@
 | [07-reorder-limits-and-supplier-returns.md](07-reorder-limits-and-supplier-returns.md) | حدود إعادة الطلب ومرتجعات الموردين | Reorder limits and supplier returns (tracking only, no stock effect) |
 | [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
 | [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
+| [10-project-status-from-deliverables.md](10-project-status-from-deliverables.md) | حالة المشروع من سجل المخرجات | Project Status items read the Deliverables register (auto or manual only) |
 | [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
 | [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
 | [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |

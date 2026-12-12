@@ -21,6 +21,7 @@ import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
+import { PsDeliverables } from "./PsDeliverables";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
@@ -173,6 +174,7 @@ export function DashboardSettings() {
       <ForecastWindow />
       <HealthBands />
       <SettingsChangeLog scope="dashboard" />
+      <PsDeliverables />
 
       <fieldset
         className="space-y-2 rounded-md border border-line p-3"

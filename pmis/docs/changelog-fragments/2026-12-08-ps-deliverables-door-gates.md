@@ -1,0 +1,1 @@
+Project Status deliverables: ps_deliverables_json() now needs a signed-in person or a signed background job, and the two internal readers (ps_deliv_map, ps_deliv_counts) are no longer callable by the app role, only through that door, so register counts across regions cannot be read by calling them directly. Tighten-only; the dashboard and the settings screen are unchanged.

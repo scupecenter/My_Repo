@@ -7370,6 +7370,23 @@
     "heat_c_hint": "{{min}} to {{max}}; the day's high.",
     "invalid": "Check the highlighted numbers: each must be a whole number inside its range."
   },
+  "psDeliv": {
+    "title": "Project Status from the Deliverables register",
+    "note": "Per Project Status item: the deliverable kind it reads and a switch. Auto: the figure is accepted divided by non-cancelled deliverables of the kind, while at least one exists; with none, the manual value shows. Manual only: the manual value always shows. Manual values and their history are never changed. Own save, reason and audit row.",
+    "item": "Item",
+    "kind": "Deliverable kind",
+    "mode": "Source",
+    "count": "Deliverables now",
+    "none": "No kind",
+    "auto": "Auto (register)",
+    "manual": "Manual only",
+    "counts": "{{accepted}} accepted of {{total}}",
+    "src_deliverables": "from the register",
+    "src_manual": "manual value",
+    "kind_required": "Auto needs a deliverable kind.",
+    "tip_deliverables": "Source: Deliverables register, {{accepted}} accepted of {{total}} non-cancelled",
+    "tip_manual": "Source: manual value"
+  },
   "warrantyMonths": {
     "title": "Default warranty months",
     "note": "The months a new Warranty / DLP record starts with, by contractor and scope. The scope is a scope flag of Settings > Workflow, the contractor a record of the Contractors register. The most specific row wins: contractor and scope, then scope only, then contractor only. The person can still change the months on the record. An empty table prefills nothing. The period starts at PAC and ends at FAC. Own save, reason and audit row.",
