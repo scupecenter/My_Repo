@@ -7244,7 +7244,21 @@
       "confirm_archive": "Archive {{label}}? It stops receiving requests.",
       "confirm_retry": "Retry this request now?",
       "change": "Change source",
-      "change_note": "Change this setting. The reason is kept in the audit log."
+      "change_note": "Change this setting. The reason is kept in the audit log.",
+      "mode": "Handling",
+      "proposals": "Staged changes ({{count}})",
+      "mode_create": "Open an entry draft",
+      "mode_update": "Stage a change to an existing record",
+      "match_field": "Match field",
+      "match_hint": "The record whose value in this field equals the pushed value is the one changed. It must be in the field map. No match or several matches means the push is rejected.",
+      "prop_pending": "Waiting",
+      "prop_applied": "Applied",
+      "prop_declined": "Declined",
+      "prop_stale": "No longer applicable",
+      "apply": "Apply",
+      "decline": "Decline",
+      "apply_note": "The change is made under your own rights. An open entry record is edited. An approved record gets a new version that you still submit.",
+      "decline_note": "The record stays as it is."
   },
   "outbound": {
     "channels_title": "Messaging apps and SMS",

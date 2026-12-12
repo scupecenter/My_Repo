@@ -38,6 +38,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4085 (2026-12-03): inbound integrations, extensions (migration 4085, mirror `db/sql/4085_inbound_extensions.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source can stage a change to an existing record found by a match field (`POST .../sources/{id}/mode`, `GET .../sources/{id}/proposals`, `POST .../proposals/{id}/decide`); a person applies or declines it. User (by e-mail) and external team (by name) fields can be mapped. Overview items gain mode, match_field and pending_proposals.
     - 0.15.2000 (2026-12-02): overdue notifications for the date alert (m048, migration 2000, mirror `db/sql/2000_alert_date_overdue.sql`). Additive. `date_approaching` takes one more optional param `overdue_days` 0..365 (default 0, saved rules unchanged): the rule also fires for current approved records whose date passed up to that many days ago, once per record and date, and `{{days}}` is negative for them (422 `invalid` at `/params/overdue_days`). No new kind, table, grant or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
@@ -19689,6 +19690,52 @@ paths:
       description: 0.15.4084. `admin.settings` edit. Audited `inbound_key_revoke`.
       parameters:
       - {name: keyId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/mode:
+    post:
+      tags: [settings]
+      operationId: setInboundSourceMode
+      summary: "How a source treats a push: open a draft or stage a change"
+      description: "0.15.4085. `admin.settings` edit. Body: mode (create_draft or propose_change), match_field (needed for propose_change, a field of the field map), reason. Audited `inbound_source_mode`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/proposals:
+    get:
+      tags: [settings]
+      operationId: listInboundProposals
+      summary: The staged changes of a source (latest 100)
+      description: "0.15.4085. `admin.settings` view. Each item: patch, the current data of the record, status."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/proposals/{id}/decide:
+    post:
+      tags: [settings]
+      operationId: decideInboundProposal
+      summary: Apply or decline one staged change
+      description: "0.15.4085. `admin.settings` edit. Body: apply (boolean), reason. Applying edits an open entry record or opens a new version of an approved one under the caller's own rights; it never submits. Audited `inbound_proposal_apply` or `inbound_proposal_decline`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
         required: true
         content:
