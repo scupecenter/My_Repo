@@ -5,6 +5,7 @@ import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
+import { applyLimits, resetLimits } from '../src/ops/ops-limits';
 import { TwoFactorService } from '../src/auth/two-factor.service';
 import { base32Decode, hotp, stepOf, totpCode } from '../src/auth/totp';
 import { API, Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
@@ -20,8 +21,12 @@ beforeAll(async () => {
   db = await superDb();
   limiter = app.get(RateLimiter);
   app.get(TwoFactorService).setClock(clock);
+  // L-1: the per-account 2FA limit is now its own, smaller setting (default 5). These tests run enrolment plus several sign-ins for one user and are not about
+  // the limit, so it is raised here; the default and its wiring are covered by two-factor-account-limit.test.ts.
+  applyLimits({ 'login.identifier_attempts': 50 }, ['login.identifier_attempts']);
 });
 afterAll(async () => {
+  resetLimits();
   await app.close();
   await db.end();
 });
