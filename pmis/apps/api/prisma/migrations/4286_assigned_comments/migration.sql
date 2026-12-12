@@ -252,3 +252,37 @@ BEGIN
   EXECUTE 'ALTER FUNCTION mail_kind_catalogue() OWNER TO pmis_definer';
   EXECUTE 'REVOKE ALL ON FUNCTION mail_kind_catalogue() FROM PUBLIC';
 END $$;
+-- ISO-DEEP-F-NEG-08: comments on global (no-region) register records.
+ALTER TABLE public.comments ALTER COLUMN region_id DROP NOT NULL;
+DROP POLICY IF EXISTS rls_select ON public.comments;
+DROP POLICY IF EXISTS rls_insert ON public.comments;
+DROP POLICY IF EXISTS rls_update ON public.comments;
+DROP POLICY IF EXISTS rls_delete ON public.comments;
+CREATE POLICY rls_select ON public.comments FOR SELECT USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE POLICY rls_insert ON public.comments FOR INSERT WITH CHECK ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE POLICY rls_update ON public.comments FOR UPDATE USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id)) WITH CHECK ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE POLICY rls_delete ON public.comments FOR DELETE USING ((region_id IS NULL AND entity_type = 'register_record') OR app_region_check(region_id));
+CREATE OR REPLACE FUNCTION reg_add_comment(p_key text, p_record uuid, p_body text, p_mentions uuid[]) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.app_actor(); r public.register_records%ROWTYPE; regs int[]; mod text; cid uuid; m uuid; done uuid[] := ARRAY[]::uuid[];
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO r FROM public.register_records WHERE id = p_record AND register_key = p_key;
+  mod := public.reg_module(p_key);
+  regs := CASE WHEN mod IS NULL THEN ARRAY[]::int[] ELSE public.wf_actor_regions(mod, 'view') END;
+  IF NOT FOUND OR (regs IS NOT NULL AND (cardinality(regs) = 0 OR NOT (r.is_global OR r.region_id = ANY (regs)))) THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The record does not exist or is not visible to you.'));
+  END IF;
+  IF coalesce(btrim(p_body), '') = '' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The comment is empty.')); END IF;
+  INSERT INTO public.comments (region_id, entity_type, entity_id, author_id, body) VALUES (r.region_id, 'register_record', r.entity_id, actor, p_body) RETURNING id INTO cid;
+  FOREACH m IN ARRAY coalesce(p_mentions, ARRAY[]::uuid[]) LOOP
+    IF m <> actor AND NOT (m = ANY (done)) AND public.x_user_can_read(m, mod, r.region_id) THEN
+      INSERT INTO public.comment_mentions (comment_id, user_id) VALUES (cid, m) ON CONFLICT DO NOTHING;
+      PERFORM public.reg_notify(m, 'mention', 'You were mentioned', public.reg_label(p_record) || ': ' || left(p_body, 200), p_record);
+      done := done || m;
+    END IF;
+  END LOOP;
+  PERFORM public.reg_audit('register_record_comment', p_record, NULL, jsonb_build_object('comment_id', cid, 'body', p_body, 'mentions', to_jsonb(done)), NULL);
+  RETURN cid;
+END $$;
+
