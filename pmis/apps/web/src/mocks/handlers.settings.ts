@@ -782,6 +782,9 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+// ---- 9631: Connect E2E encryption (0.15.9905). The settings door; the identity and devices live in handlers.org.ts.
+const e2eSettings = { enabled: false, default_for_new_threads: false, allow_plain_threads: true, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -3596,6 +3599,26 @@ export const settingsHandlers = [
     const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
+  }),
+  // ---- 9631: Connect E2E encryption (0.15.9905). OFF by default; a change takes a reason and an If-Match and is audited in the real API.
+  http.get(`${B}/settings/connect-e2e`, () => {
+    const g = guard(); if (g) return g;
+    const j = { ...e2eSettings, can_edit: isAdmin() };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.put(`${B}/settings/connect-e2e`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const b = await body<{ reason?: string; value?: { enabled?: boolean; default_for_new_threads?: boolean; allow_plain_threads?: boolean } }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const v = ver(request, e2eSettings.version); if (v) return v;
+    const value = b.value ?? {};
+    for (const k of ['enabled', 'default_for_new_threads', 'allow_plain_threads'] as const) if (value[k] !== undefined && typeof value[k] !== 'boolean') return fields({ path: `/value/${k}`, code: 'invalid' });
+    const me = viewer()!;
+    Object.assign(e2eSettings, { ...value, version: e2eSettings.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(me.employee_id ?? '9999'), display_name: me.name, employee_id: me.employee_id } });
+    const j = { ...e2eSettings, can_edit: true };
+    return HttpResponse.json(j, tag(j.version));
   }),
 ];
 

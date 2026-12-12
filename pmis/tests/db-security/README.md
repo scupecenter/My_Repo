@@ -68,6 +68,8 @@ database, runs the cases and reports.
 | `cases/G4_ext_setting.sql` | External integrations (migration 4296): `ext_setting_for` (the encrypted secret) refused with no context, with another job name and for a person without the integration write right; allowed for the signed job `ext_verify` (`\ctx JOB job=ext_verify`) and the System Admin; the table itself unreadable. |
 | `cases/G5_ext_public_doors.sql` | The public SCIM, e-sign-callback and inbound-sync doors (migration 4296): refused without the signed job, refused under another job, and past the gate as `scim_inbound` / `esign_callback` / `sync_inbound` (the integration-off refusal proves the gate passed). |
 
+| `cases/G7_e2e.sql` | Connect E2E encryption (migration 9631, contract 0.15.9905): a stranger sees no identity key, no device, no channel key and no directory log; the doors refuse while the switch is off; nobody writes the directory tables directly; no column holds a private key. |
+
 ## How to run
 
 Prerequisites: PostgreSQL 16 running, the `psql` client on the PATH, Node 18 or later.

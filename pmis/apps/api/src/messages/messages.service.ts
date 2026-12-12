@@ -155,7 +155,7 @@ export interface MessageItemDto {
   id: string;
   author: UserRef;
   body: string;
-  created_at: Date;
+  created_at: Date; e2e: boolean; key_version: number | null;
   mentions: UserRef[];
   edited_at: Date | null;
   deleted: boolean;
@@ -215,6 +215,7 @@ export interface MessageThreadDto {
   archived: boolean;
   muted: boolean;
   subject: string;
+  e2e: boolean; // Connect E2E encryption (9631): body carries ciphertext when true
   participants: UserRef[];
   original: MessageItemDto;
   replies: MessageItemDto[];
@@ -232,6 +233,7 @@ export interface MessageThreadSummaryDto {
   archived: boolean;
   member_count: number;
   subject: string;
+  e2e: boolean; // Connect E2E encryption (9631): the preview is empty, the content stays on the devices
   other: UserRef;
   started_by_me: boolean;
   last_message_at: Date;
@@ -268,6 +270,7 @@ interface SummaryRow {
   other_emp: string | null;
   last_body: string;
   last_deleted: boolean;
+  e2e: boolean;
   author_id: string;
   author_name: string;
   author_emp: string | null;
@@ -325,7 +328,7 @@ export class MessagesService {
         : Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[pinsOpen ? 1 : 0] as string}::timestamptz, ${cursor[pinsOpen ? 2 : 1] as string}::uuid)`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
-      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external,
+      SELECT t.id::text AS id, t.subject, t.e2e, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external,
              (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
              ${Prisma.raw(TS_TEXT('t.last_message_at'))} AS cursor_ts,
              (SELECT count(*) FROM messages m WHERE m.thread_id = t.id AND NOT m.is_original) AS reply_count,
@@ -362,7 +365,9 @@ export class MessagesService {
       other: withPresence(ref(r.other_id, r.other_name, r.other_emp), presence),
       started_by_me: r.started_by_me,
       last_message_at: r.last_message_at,
-      last_message_preview: r.last_deleted ? '' : r.last_body.length > 140 ? r.last_body.slice(0, 139) + '…' : r.last_body,
+      // An encrypted thread never leaks ciphertext into a preview: the content stays on the devices.
+      last_message_preview: r.e2e ? '' : (r.last_deleted ? '' : r.last_body.length > 140 ? r.last_body.slice(0, 139) + '…' : r.last_body),
+      e2e: r.e2e,
       last_author: ref(r.author_id, r.author_name, r.author_emp),
       reply_count: Number(r.reply_count),
       unread: r.unread,
@@ -383,8 +388,8 @@ export class MessagesService {
     if (!uuidSchema.safeParse(id).success) return null;
     // 8071: a channel thread has no participant rows of its own - participation, last_read and the mute pref come from
     // its parent channel (coalesce). For ordinary threads coalesce(parent, id) is the thread itself: the read is unchanged.
-    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; is_external: boolean; last_read_at: Date | null; muted: boolean; parent_channel_id: string | null; root_message_id: string | null; following: boolean }[]>`
-      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external, p.last_read_at,
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; e2e: boolean; kind: 'direct' | 'channel'; archived: boolean; is_external: boolean; last_read_at: Date | null; muted: boolean; parent_channel_id: string | null; root_message_id: string | null; following: boolean }[]>`
+      SELECT t.id::text AS id, t.subject, t.e2e, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external, p.last_read_at,
              coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted,
              t.parent_channel_id::text, t.root_message_id::text,
              coalesce(pr2.followed_at IS NOT NULL, false) AS following
@@ -398,8 +403,8 @@ export class MessagesService {
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM message_participants p JOIN users u ON u.id = p.user_id
       WHERE p.thread_id = ${head.parent_channel_id ?? id}::uuid AND p.left_at IS NULL ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
-    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null; system_kind: string | null; system_message_id: string | null; pinned: boolean; pinned_at: Date | null }[]>`
-      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp,
+    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; e2e: boolean; key_version: number | null; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null; system_kind: string | null; system_message_id: string | null; pinned: boolean; pinned_at: Date | null }[]>`
+      SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.e2e, m.key_version, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp,
              m.system_kind::text, m.system_message_id::text, (pin.message_id IS NOT NULL) AS pinned, pin.created_at AS pinned_at
       FROM messages m JOIN users u ON u.id = m.author_id
       LEFT JOIN message_pins pin ON pin.message_id = m.id
@@ -471,7 +476,7 @@ export class MessagesService {
       id: m.id,
       author: ref(m.aid, m.aname, m.aemp),
       body: m.deleted_at ? '' : m.body,
-      created_at: m.created_at,
+      created_at: m.created_at, e2e: m.e2e, key_version: m.key_version,
       edited_at: m.deleted_at ? null : m.edited_at,
       deleted: m.deleted_at !== null,
       forwarded_from: m.forwarded_from,
@@ -511,6 +516,7 @@ export class MessagesService {
       is_external: head.is_external === true,
       muted: head.muted,
       subject: head.subject,
+      e2e: head.e2e,
       participants: people.map((p) => withPresence(ref(p.id, p.display_name, p.emp), participantPresence)),
       original: item(original),
       replies: replyRows.map(item),

@@ -1,10 +1,13 @@
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Lock, RotateCw, Send, SmilePlus, Square, ShieldCheck, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMe, useSession } from '@/api/hooks';
+import { useDistributeKeys, useE2eDirectory, useE2eReply, useE2eSettings, useE2eStartThread, useThreadKeys, useUpgradeThread } from '@/api/e2e';
+import type { E2eEnvelope, E2eMessageThread, E2eMessageThreadSummary } from '@/api/e2e';
+import { decryptMessage, encryptMessage, generateChannelKeyBytes, getChannelKey, getDeviceKey, storeChannelKey, unwrapChannelKey, verifyDeviceCertificate, wrapChannelKey } from '@/lib/e2eCrypto';
 import { downloadFile } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
@@ -300,7 +303,7 @@ function ComposerExtras({ extras, setExtras, testid, features }: {
   );
 }
 
-function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: boolean; pinsOn: boolean }) {
+function ThreadRow({ th, active, pinsOn }: { th: E2eMessageThreadSummary; active: boolean; pinsOn: boolean }) {
   const { t, i18n } = useTranslation();
   const pinThread = usePinThread();
   const presOn = usePresenceFeatures().data?.enabled === true; // 8072: the dot on the direct partner
@@ -313,6 +316,7 @@ function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: b
           <span className={`min-w-0 flex-1 truncate ${th.unread ? 'font-bold' : 'font-semibold'}`} dir="auto" data-testid={`thread-subject-${th.id}`}>{th.subject}</span>
           {th.is_external && <Globe size={12} className="shrink-0 text-accent" aria-hidden data-testid={`thread-external-${th.id}`} />}
           {th.pinned && <Pin size={12} className="shrink-0 text-accent" aria-hidden data-testid={`thread-pinned-${th.id}`} />}
+          {th.e2e && <Lock size={12} aria-hidden data-testid={`thread-e2e-${th.id}`} title={t('e2e.badge')} className="shrink-0" />}
           <span className="shrink-0 text-xs text-mute">{fmtDateTime(th.last_message_at, i18n.language)}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-1 text-sm text-mute">
@@ -339,7 +343,7 @@ function ThreadRow({ th, active, pinsOn }: { th: MessageThreadSummary; active: b
 
 /** M1: forward a message to another person (the direct thread is found or started by the server). */
 function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onClose: () => void; onDone: (id: string) => void }) {
-  const { t } = useTranslation();
+  const { t, t } = useTranslation();
   const fwd = useForwardMessage();
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   return (
@@ -352,11 +356,14 @@ function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onCl
   );
 }
 
-function Bubble({ m, testid, label, meId, threadId, features, targets, onForwarded, seenAt, cthFlow, onThreadOpen }: {
-  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; targets: MentionTarget[]; onForwarded: (id: string) => void; seenAt?: string;
+function Bubble({ m, testid, label, decrypted, meId, threadId, features, targets, onForwarded, seenAt, cthFlow, onThreadOpen }: {
+  m: MessageItem & { e2e: boolean; key_version: number | null }; testid: string; label?: string; decrypted?: string | null; meId: string; threadId: string; features?: MessagingFeaturesState; targets: MentionTarget[]; onForwarded: (id: string) => void; seenAt?: string;
   cthFlow?: boolean; onThreadOpen?: (rootId: string, threadId: string | null) => void;
 }) {
   const { t, i18n } = useTranslation();
+  // An encrypted message never renders its ciphertext: the clear text comes from this device's keys, or a locked
+  // placeholder when the key is not here (a new device, or a member added after the message was sent).
+  const body = m.e2e ? decrypted ?? null : m.body;
   const edit = useEditMessage(threadId);
   const del = useDeleteMessage(threadId);
   const [editing, setEditing] = useState(false);
@@ -425,7 +432,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
           </div>
         </div>
       ) : (
-        <MentionBody body={m.body} targets={targets} testid={`${testid}-body`} />
+        body === null ? <span className="flex items-center gap-1 text-mute" data-testid={`${testid}-body`}><Lock size={14} aria-hidden />{t('e2e.locked')}</span> : <MentionBody body={body} targets={targets} testid={`${testid}-body`} />
       )}
       {(err || pin.isError) && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText((err ?? pin.error)!, t)}</p>}
       {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
@@ -766,6 +773,10 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const reply = useReply(id);
   const lpFx = useLinkPreviewFeatures();
   const hidePreview = useHideLinkPreview(id);
+  const e2eReply = useE2eReply(id);
+  const upgrade = useUpgradeThread();
+  const distribute = useDistributeKeys();
+  const settings = useE2eSettings();
   const [body, setBody] = useState('');
   const [suppressedPreviews, setSuppressedPreviews] = useState<string[]>([]);
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
@@ -831,6 +842,10 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     window.addEventListener('online', sync);
     return () => window.removeEventListener('online', sync);
   }, [draftsOn, id, restoredAttIds]);
+  const [decrypted, setDecrypted] = useState<Record<string, string>>({});
+  const [e2eError, setE2eError] = useState<string | null>(null);
+  const [keyWarning, setKeyWarning] = useState(false);
+  const [e2eBusy, setE2eBusy] = useState(false);
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
@@ -840,8 +855,64 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     const el = document.querySelector(`[data-mid="${focus}"]`);
     if (el) { el.scrollIntoView?.({ block: 'center' }); el.classList.add('ring-2', 'ring-accent'); }
   }, [focus, q.data]);
+  const th = q.data as E2eMessageThread | undefined;
+  const keys = useThreadKeys(id, th?.e2e === true);
+  const dir = useE2eDirectory(th ? th.participants.map((p) => p.id) : [], !!settings.data?.enabled && !!th);
+  const myDeviceId = () => localStorage.getItem('sham-e2e-device-id');
+  // The channel key of a version: this device's copy, or my envelope of the version from the server.
+  const channelKeyFor = async (version: number): Promise<Uint8Array | null> => {
+    const stored = await getChannelKey(id, version);
+    if (stored) return stored;
+    const entry = keys.data?.versions.find((k) => k.version === version);
+    const did = myDeviceId();
+    if (!entry || !did) return null;
+    const env = entry.envelopes[did];
+    if (!env) return null;
+    const priv = await getDeviceKey(did);
+    if (!priv) return null;
+    const raw = await unwrapChannelKey(env, priv);
+    await storeChannelKey(id, version, raw);
+    return raw;
+  };
+  // Decrypt every encrypted message once its version arrives; the clear text never leaves this device.
+  useEffect(() => {
+    if (!th?.e2e || !keys.data) return;
+    let live = true;
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const m of [th.original, ...th.replies]) {
+        if (!m.e2e || m.key_version === null) continue;
+        try {
+          const key = await channelKeyFor(m.key_version);
+          if (key) next[m.id] = await decryptMessage(key, id, m.key_version, m.body);
+        } catch { /* stays locked: the key or the bytes do not match */ }
+      }
+      if (live) setDecrypted((cur) => ({ ...cur, ...next }));
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [th?.e2e, keys.data]);
+  // TOFU pinning + certificate check: a fingerprint that changed since I last saw it is a warning, not a silent accept.
+  useEffect(() => {
+    if (!dir.data) return;
+    let pins: Record<string, string> = {};
+    try { pins = JSON.parse(localStorage.getItem('sham-e2e-pins') ?? '{}') as Record<string, string>; } catch { pins = {}; }
+    const next = { ...pins };
+    void (async () => {
+      let changed = false;
+      for (const u of dir.data.users) {
+        if (pins[u.user_id] && pins[u.user_id] !== u.identity_fingerprint) changed = true;
+        next[u.user_id] = u.identity_fingerprint;
+        for (const d of u.devices) {
+          if (d.state !== 'active') continue;
+          if (!(await verifyDeviceCertificate(u.identity_public_key, d.device_signing_public_key, d.device_public_key, d.certificate))) changed = true;
+        }
+      }
+      localStorage.setItem('sham-e2e-pins', JSON.stringify(next));
+      if (changed) setKeyWarning(true);
+    })();
+  }, [dir.data]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
-  const th: MessageThread | undefined = q.data;
   if (!th) return <LoadingSkeleton rows={3} />;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
@@ -864,6 +935,21 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const send = async () => {
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
+    if (th.e2e) {
+      setE2eError(null);
+      const latest = keys.data?.versions[0];
+      if (!latest) { setE2eError(t('e2e.no_key')); return; }
+      try {
+        const key = await channelKeyFor(latest.version);
+        if (!key) { setE2eError(t('e2e.no_key')); return; }
+        const wire = await encryptMessage(key, id, latest.version, text);
+        setBody('');
+        e2eReply.mutate({ ciphertext: wire, key_version: latest.version }, { onError: () => setBody(text) });
+      } catch {
+        setE2eError(t('e2e.send_failed'));
+      }
+      return;
+    }
     setUploading(true);
     try {
       const chatIds: string[] = [];
@@ -894,16 +980,54 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       setUploading(false);
     }
   };
+  // A participant with no identity is absent from the directory, so readiness is measured against the participants.
+  const readyIds = new Set((dir.data?.users ?? []).filter((u) => u.devices.some((d) => d.state === 'active')).map((u) => u.user_id));
+  const notReady = th.participants.filter((p) => !readyIds.has(p.id));
+  const canUpgrade = !!settings.data?.enabled && !th.e2e && !!dir.data && notReady.length === 0;
+  const distributeFreshKey = async (version: number) => {
+    const raw = generateChannelKeyBytes();
+    const envelopes: Record<string, E2eEnvelope> = {};
+    for (const u of dir.data!.users) for (const d of u.devices.filter((x) => x.state === 'active')) envelopes[d.id] = await wrapChannelKey(raw, d.device_public_key);
+    await new Promise<void>((ok, bad) => distribute.mutate({ threadId: id, version, envelopes }, { onSuccess: () => ok(), onError: (e) => bad(e) }));
+    await storeChannelKey(id, version, raw);
+  };
   // M1: the read state of a 1:1 thread - "seen" under my newest message.
   const myLast = [th.original, ...th.replies].filter((m) => m.author.id === author.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const seenAt = myLast && features?.show_read_state !== false ? myLast.read_by?.find((r) => r.user.id !== author.id)?.read_at : undefined;
+  const upgradeThread = async () => {
+    setE2eError(null);
+    setE2eBusy(true);
+    try {
+      await new Promise<void>((ok, bad) => upgrade.mutate(id, { onSuccess: () => ok(), onError: (e) => bad(e) }));
+      await distributeFreshKey(1);
+    } catch {
+      setE2eError(t('e2e.upgrade_failed'));
+    } finally {
+      setE2eBusy(false);
+    }
+  };
+  const rotateKeys = async () => {
+    setE2eError(null);
+    setE2eBusy(true);
+    try {
+      await distributeFreshKey((keys.data?.versions[0]?.version ?? 0) + 1);
+    } catch {
+      setE2eError(t('e2e.rotate_failed'));
+    } finally {
+      setE2eBusy(false);
+    }
+  };
+  const anyReplyError = reply.isError ? reply.error : e2eReply.isError ? e2eReply.error : null;
   return (
     <div className="space-y-3 p-4" data-testid="thread-detail">
-      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { send(); return true; }} />
+      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { void send(); return true; }} />
       <Link to="/connect/chat" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
       <div>
         <div className="flex items-center gap-2">
-          <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
+          <h2 className="flex items-center gap-2 text-xl font-bold" dir="auto" data-testid="thread-title">
+          {th.subject}
+          {th.e2e && <span className="flex items-center gap-1 text-sm font-semibold text-mute" data-testid="thread-e2e-badge"><Lock size={14} aria-hidden />{t('e2e.badge')}</span>}
+        </h2>
           {pinsFx.data?.enabled === true && (
             <>
               <button type="button" className="btn px-1.5 py-0.5" data-testid="thread-pin-toggle" aria-pressed={pinnedHere}
@@ -930,6 +1054,24 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         </div>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id} className="inline-flex items-center gap-1">{i > 0 && <span className="me-1">·</span>}<PresenceDot show={presOn} presence={p.presence} /><PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
+      {keyWarning && <p role="alert" className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-key-warning">{t('e2e.key_changed')}</p>}
+      {settings.data?.enabled && !th.e2e && (
+        <div className="card flex flex-wrap items-center gap-2 p-3" data-testid="thread-e2e-upgrade-box">
+          <p className="text-sm text-mute">{t('e2e.upgrade_note')}</p>
+          <button className="btn" data-testid="thread-upgrade" disabled={!canUpgrade || e2eBusy} onClick={() => void upgradeThread()}><ShieldCheck size={14} />{t('e2e.upgrade')}</button>
+          {!!dir.data && notReady.length > 0 && (
+            <p className="w-full text-sm text-mute" data-testid="thread-upgrade-not-ready">
+              {t('e2e.upgrade_not_ready')}: {notReady.map((p) => p.display_name).join(', ')}
+            </p>
+          )}
+        </div>
+      )}
+      {th.e2e && (
+        <div className="card flex flex-wrap items-center gap-2 p-3" data-testid="thread-e2e-box">
+          <p className="text-sm text-mute">{t('e2e.encrypted_note')}</p>
+          <button className="btn" data-testid="thread-rotate" disabled={e2eBusy || !dir.data} onClick={() => void rotateKeys()}><RotateCw size={14} />{t('e2e.rotate')}</button>
+        </div>
+      )}
       {panel && pinsFx.data?.enabled === true && (
         <aside className="card space-y-2 border-accent p-3" data-testid="pins-panel" aria-label={t('pins.panel')}>
           <h3 className="flex items-center gap-1 text-sm font-bold"><Pin size={12} aria-hidden />{t('pins.panel')}</h3>
@@ -955,7 +1097,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       {cthView && isTopChannel && cthOn && <ChannelThreadsView channelId={id} onOpen={(tid) => setPanelThread(tid)} />}
       {!cthView && (
       <>
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} />
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} decrypted={decrypted[th.original.id]} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} />
       {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
       {!th.archived && <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
@@ -998,14 +1140,16 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           </ul>
         )}
         {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}
-        {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
+        {th.e2e && <p className="mt-1 text-xs text-mute" data-testid="reply-e2e-note">{t('e2e.composer_note')}</p>}
+        {anyReplyError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(anyReplyError, t)}</p>}
+        {e2eError && <p role="alert" data-testid="reply-e2e-error" className="mt-1 text-lateInk">{e2eError}</p>}
         {chatUpload.isError && <p role="alert" data-testid="reply-upload-error" className="mt-1 text-lateInk">{errText(chatUpload.error, t)}</p>}
-        <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending || uploading} onClick={() => void send()}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
+        <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending || uploading || e2eReply.isPending || e2eBusy} onClick={() => void send()}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
       </div>}
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} cthFlow={isTopChannel && cthOn} onThreadOpen={openThreadPanel} decrypted={decrypted[r.id]} />)}
       </section>
       </>
       )}
@@ -1017,9 +1161,12 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
 export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const nav = useNavigate();
+  const me = useMe(true);
   const contacts = useMessageContacts();
   const features = useMessageFeatures();
   const start = useStartThread();
+  const startE2e = useE2eStartThread();
+  const settings = useE2eSettings();
   const [to, setTo] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const [subject, setSubject] = useState('');
@@ -1029,6 +1176,9 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   const [chatFiles, setChatFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [encrypt, setEncrypt] = useState(false);
+  const [e2eBusy, setE2eBusy] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const c = contacts.data;
   const fx = features.data;
   const open = fx?.enabled === true || c?.open === true;
@@ -1037,10 +1187,43 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   // With a single contact (usually the direct manager) it is chosen already.
   const target = anyone ? picked[0]?.id : to || (options.length === 1 ? options[0]!.id : '');
   const none = !!c && !anyone && options.length === 0;
+  // The recipient's directory entry (and mine) is what the encrypted start wraps the channel key for.
+  const dir = useE2eDirectory(target && me.data ? [target, me.data.user.id] : [], encrypt && !!target && !!settings.data?.enabled);
+  const submit = async () => {
+    if (!encrypt) {
+      start.mutate({ to_user_id: target!, subject: subject.trim(), body }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
+      return;
+    }
+    setLocalError(null);
+    setE2eBusy(true);
+    try {
+      const myId = me.data?.user.id;
+      const did = localStorage.getItem('sham-e2e-device-id');
+      const myPriv = did ? await getDeviceKey(did) : undefined;
+      if (!myId || !did || !myPriv) { setLocalError(t('e2e.setup_needed')); return; }
+      const users = dir.data?.users ?? [];
+      const recipient = users.find((u) => u.user_id === target);
+      const mine = users.find((u) => u.user_id === myId);
+      if (!recipient?.devices.some((d) => d.state === 'active') || !mine?.devices.some((d) => d.state === 'active')) { setLocalError(t('e2e.recipient_not_ready')); return; }
+      // The client picks the thread id (a random uuid) so the first message can be encrypted under it: the AAD is '<id>:1'.
+      const threadId = crypto.randomUUID();
+      const raw = generateChannelKeyBytes();
+      const envelopes: Record<string, E2eEnvelope> = {};
+      for (const u of users) for (const d of u.devices.filter((x) => x.state === 'active')) envelopes[d.id] = await wrapChannelKey(raw, d.device_public_key);
+      const wire = await encryptMessage(raw, threadId, 1, body);
+      await storeChannelKey(threadId, 1, raw);
+      startE2e.mutate({ thread_id: threadId, to_user_id: target!, subject: subject.trim(), ciphertext: wire, key_version: 1, envelopes },
+        { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
+    } catch {
+      setLocalError(t('e2e.start_failed'));
+    } finally {
+      setE2eBusy(false);
+    }
+  };
   return (
-    <FormDialog open onClose={onClose} testid="new-message" withReason={false} title={t('messages.new')} submitLabel={t('messages.send')} busy={start.isPending || uploading} disabled={!target || !subject.trim() || !body.trim() || uploading}
-      error={start.isError ? errText(start.error, t) : null}
-      onSubmit={() => {
+    <FormDialog open onClose={onClose} testid="new-message" withReason={false} title={t('messages.new')} submitLabel={t('messages.send')} busy={start.isPending || uploading || startE2e.isPending || e2eBusy} disabled={!target || !subject.trim() || !body.trim() || uploading}
+      error={localError ?? (start.isError ? errText(start.error, t) : startE2e.isError ? errText(startE2e.error, t) : null)}
+      onSubmit={() => { if (encrypt) { void submit(); return; }
         void (async () => {
           setUploading(true);
           try {
@@ -1065,6 +1248,13 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
         </label>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
+      {settings.data?.enabled && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="new-message-e2e" checked={encrypt} onChange={(e) => setEncrypt(e.target.checked)} />
+          <span className="font-semibold">{t('e2e.encrypt_new')}</span>
+          <span className="text-xs text-mute">{t('e2e.encrypt_new_note')}</span>
+        </label>
+      )}
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
       <label className="block text-sm font-semibold">{t('messages.body')}<MentionTextarea testid="new-message-body" className="input mt-1 min-h-28 font-normal" maxLength={BODY_MAX} value={body} onChange={setBody} targets={dedupeTargets([...options, ...picked])} /></label>
       <p className="mt-1 text-xs text-mute" data-testid="new-message-mention-hint">{t('messages.mention_hint')}</p>
@@ -1219,7 +1409,7 @@ export function Messages() {
   const list = useMessageThreads(unreadOnly);
   const pinsFx = usePinsFeatures();
   const pinsOn = pinsFx.data?.enabled === true;
-  const items = list.data?.items ?? [];
+  const items = (list.data?.items ?? []) as E2eMessageThreadSummary[];
   // The server already orders pinned threads first; the group header marks where the pinned run ends.
   const pinnedCount = pinsOn ? items.filter((th) => th.pinned === true).length : 0;
   return (
