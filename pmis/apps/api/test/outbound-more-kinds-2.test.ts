@@ -28,7 +28,9 @@ describe("outbound more kinds 2 (contract 0.15.1601)", () => {
 
   it("a destination may list the new kinds", async () => {
     const admin = await plainAdmin(app, db);
-    const base = { kind: "webhook", label: "Cert hook", target: "https://example.com/cert", secret: "s".repeat(20), active: true, reason: "Send certificate kinds" };
+    // An IP literal, not a hostname: saving a webhook resolves the host (SSRF check), and the isolated
+    // run has no reliable DNS; like f20-dashboard-settings, which posts https://8.8.8.8/hook.
+    const base = { kind: "webhook", label: "Cert hook", target: "https://8.8.8.8/cert", secret: "s".repeat(20), active: true, reason: "Send certificate kinds" };
     const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, events: NEW });
     expect(added.status).toBe(201);
     const dest = (added.body.destinations as { id: string; label: string; events: string[] }[]).find((d) => d.label === "Cert hook")!;
