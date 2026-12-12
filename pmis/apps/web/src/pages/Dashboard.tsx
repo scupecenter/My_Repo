@@ -1,3 +1,4 @@
+import { FilterField, FilterGrid, FilterPills, type FilterPill } from "@/components/FilterField";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
@@ -749,6 +750,16 @@ export function Dashboard() {
     ).length + (q.ref_date ? 1 : 0) + (advTree ? 1 : 0);
   const name = (x: { name_en: string; name_ar?: string | null }) =>
     ar && x.name_ar ? x.name_ar : x.name_en;
+  // LI-5: the applied quick filters as removable pills (the filter tree has its own chips in UnifiedFilter)
+  const dashPills: FilterPill[] = [
+    q.project_phase ? { key: "phase", label: `${t("dash.filters.phase")}: ${q.project_phase}`, onRemove: () => setParam({ project_phase: "" }) } : null,
+    q.stream ? { key: "stream", label: `${t("dash.filters.stream")}: ${(d?.filters.streams ?? []).filter((x) => x.code === q.stream).map((x) => streamName(t, i18n.language, x)).join("") || q.stream}`, onRemove: () => setParam({ stream: "" }) } : null,
+    q.view && tab === "pmo" ? { key: "view", label: `${t("dash.filters.view")}: ${(d?.filters.views ?? []).filter((x) => x.code === q.view).map((x) => name(x)).join("") || q.view}`, onRemove: () => setParam({ view: "" }) } : null,
+    q.region_id ? { key: "region", label: `${t("dash.filters.region")}: ${(d?.filters.regions ?? []).map((r) => (String(r.id) === q.region_id ? name(r) : "")).join("") || q.region_id}`, onRemove: () => setParam({ region_id: "" }) } : null,
+    q.cluster_code ? { key: "cluster", label: `${t("dash.filters.cluster")}: ${q.cluster_code}`, onRemove: () => setParam({ cluster_code: "" }) } : null,
+    q.scenario ? { key: "scenario", label: `${t("dash.filters.scenario")}: ${t(`scenario.${q.scenario}`)}`, onRemove: () => setParam({ scenario: "" }) } : null,
+    q.ref_date ? { key: "ref_date", label: `${t("dash.ref_date")}: ${q.ref_date}`, onRemove: () => setParam({ ref_date: "" }) } : null,
+  ].filter((x): x is FilterPill => x !== null);
 
   /** Link to the Site Register with the filters of this view and the given ones (the register reads region_id, cluster_code, scenario, overall_status, stage_code, bucket and stream). */
   const sites = (extra: Record<string, string> = {}): string => {
@@ -1273,74 +1284,52 @@ export function Dashboard() {
             />
           </div>
         </div>
-        <label className="text-sm font-semibold" title={t("dash.filters.phase_hint")}>
-          {t("dash.filters.phase")}
-          <select
-            className="input mt-1 w-auto font-normal"
-            data-testid="dash-filter-phase"
-            value={q.project_phase}
-            onChange={(e) => setParam({ project_phase: e.target.value })}
-          >
-            <option value="">{t("dash.filters.all_phases")}</option>
-            {(d?.filters.phases ?? []).map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-semibold">
-          {t("dash.filters.stream")}
-          <select
-            className="input mt-1 w-auto font-normal"
-            data-testid="dash-filter-stream"
-            value={q.stream}
-            onChange={(e) => setParam({ stream: e.target.value })}
-          >
-            <option value="">{t("dash.filters.all_streams")}</option>
-            {(d?.filters.streams ?? []).map((s) => (
-              <option key={s.code} value={s.code}>
-                {streamName(t, i18n.language, s)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm font-semibold">
-          {t("dash.filters.view")}
-          <select
-            className="input mt-1 w-auto font-normal"
-            data-testid="dash-filter-view"
-            disabled={tab !== "pmo"}
-            value={q.view}
-            onChange={(e) => setParam({ view: e.target.value })}
-          >
-            <option value="">{t("dash.filters.all_views")}</option>
-            {(d?.filters.views ?? []).map((v) => (
-              <option key={v.code} value={v.code}>
-                {name(v)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
-        <label className="text-sm font-semibold">
-          {t("dash.ref_date")}
-          <DateInput
-            className="input mt-1 w-auto font-normal"
-            data-testid="dash-ref-date"
-            max={today}
-            value={refDate}
-            onChange={(e) =>
-              setParam({
-                ref_date:
-                  e.target.value && e.target.value < today
-                    ? e.target.value
-                    : "",
-              })
-            }
-          />
-        </label>
-        <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
+        <FilterGrid
+          testId="dash-filter-grid"
+          primary={
+            <>
+              <FilterField label={t("dash.filters.phase")} hint={t("dash.filters.phase_hint")}>
+                <select className="input" data-testid="dash-filter-phase" value={q.project_phase} onChange={(e) => setParam({ project_phase: e.target.value })}>
+                  <option value="">{t("dash.filters.all_phases")}</option>
+                  {(d?.filters.phases ?? []).map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label={t("dash.filters.stream")}>
+                <select className="input" data-testid="dash-filter-stream" value={q.stream} onChange={(e) => setParam({ stream: e.target.value })}>
+                  <option value="">{t("dash.filters.all_streams")}</option>
+                  {(d?.filters.streams ?? []).map((s) => (
+                    <option key={s.code} value={s.code}>{streamName(t, i18n.language, s)}</option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label={t("dash.filters.view")}>
+                <select className="input" data-testid="dash-filter-view" disabled={tab !== "pmo"} value={q.view} onChange={(e) => setParam({ view: e.target.value })}>
+                  <option value="">{t("dash.filters.all_views")}</option>
+                  {(d?.filters.views ?? []).map((v) => (
+                    <option key={v.code} value={v.code}>{name(v)}</option>
+                  ))}
+                </select>
+              </FilterField>
+              <FilterField label={t("dash.ref_date")}>
+                <DateInput
+                  className="input"
+                  data-testid="dash-ref-date"
+                  max={today}
+                  value={refDate}
+                  onChange={(e) => setParam({ ref_date: e.target.value && e.target.value < today ? e.target.value : "" })}
+                />
+              </FilterField>
+            </>
+          }
+          secondary={
+            <>
+              <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
+              <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
+            </>
+          }
+        />
         {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
         <LayoutPanel
           testid="dash-view"
@@ -1523,6 +1512,10 @@ export function Dashboard() {
           </div>
         )}
       </div>
+      <FilterPills
+        pills={dashPills}
+        onClearAll={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}
+      />
 
       {basis?.note && (
         <p

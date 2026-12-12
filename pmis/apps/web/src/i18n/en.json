@@ -12396,6 +12396,16 @@
       "text": "Drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to add a blank record or import rows from the template."
     }
   },
+  "filterField": {
+    "filters": "Filters",
+    "more": "More filters",
+    "fewer": "Fewer filters",
+    "close": "Close",
+    "applied_one": "1 filter applied",
+    "applied_other": "{{count}} filters applied",
+    "remove": "Remove the filter {{name}}",
+    "clear_all": "Clear all"
+  },
   "guide": {
     "title": "Short guide",
     "note": "What each part of the Sham PMIS is for and where to find it.",
