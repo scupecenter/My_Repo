@@ -21,7 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -41,10 +41,21 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
+  type RegisterTotalsColumn,
 } from "@/api/registers";
+import { useGridMenus } from "@/api/uiFeatures";
+import { fmtTotal, TOTAL_FNS, type TotalFn } from "@/lib/columnTotals";
+import { useWriteCells } from "@/lib/useWriteCells";
+import { parseTsv, toTsv } from "@/lib/rangeClip";
+import { fillInputs, groupSkips, inRect, normaliseRect, pasteInputs, type RangeSel, type RangeSource } from "@/lib/registerRange";
+import { RegisterRangeBar, type RangeNote } from "@/components/RegisterRangeBar";
+import type { WriteCellInput } from "@/lib/writeCells";
+import type { PastedField } from "@/lib/rangePaste";
+import { loadPref, savePref } from "@/lib/localPref";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, DEFAULT_REVIEW_RULE, isClosedRisk, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
@@ -58,7 +69,7 @@ import { PmDuePanel } from "@/components/PmDuePanel";
 import { IssueStoppedPanel } from "@/components/IssueStoppedPanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
 import { FieldHistory } from "@/components/logs/FieldHistory";
-import { useExtra } from "@/lib/uiExtras";
+import { setExtra, useExtra } from "@/lib/uiExtras";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
@@ -201,6 +212,29 @@ const undoDeadline = (ms = 8000) => Date.now() + ms;
 /** N-080: one row of the change-history panel (the last 10 saved edits of this screen, each with its revert). */
 type UndoEntry = { id: number; text: string; at: number; until: number; used: boolean; run: () => void };
 
+/** G3-2: one totals cell of the register totals row (the WideTable pattern): the function choice per column, saved per device under
+ * `sham.totals.register-<key>.<code>`, and the total of the filtered rows from the server. The value is formatted like the cell formats it:
+ * a percentage total carries `%` (percentage cells store whole numbers); a currency total is a plain number — the rows may mix currencies,
+ * so no single symbol is shown. */
+function RegisterTotalsCell({ code, label, col, storeKey, fieldType }: { code: string; label: string; col: RegisterTotalsColumn; storeKey: string; fieldType?: string }) {
+  const { t, i18n } = useTranslation();
+  const k = `sham.totals.${storeKey}.${code}`;
+  const [fn, setFn] = useState<TotalFn>(() => {
+    const v = loadPref<string>(k, "sum");
+    return (TOTAL_FNS as readonly string[]).includes(v) ? (v as TotalFn) : "sum";
+  });
+  const value = fn === "count" ? col.count : fn === "sum" ? col.sum : fn === "avg" ? col.avg : fn === "min" ? col.min : col.max;
+  return (
+    <span className="flex items-center gap-1 whitespace-nowrap" data-testid={`register-totals-cell-${code}`}>
+      <select className="input w-auto px-1 py-0 text-xs" aria-label={t("totals.fn_for", { col: label })} data-testid={`register-totals-fn-${code}`} value={fn}
+        onChange={(e) => { const v = e.target.value as TotalFn; setFn(v); savePref(k, v); }}>
+        {TOTAL_FNS.map((f) => <option key={f} value={f}>{t(`totals.${f}`)}</option>)}
+      </select>
+      <span className="font-semibold tabular-nums" data-testid={`register-totals-value-${code}`} data-fn={fn}>{fmtTotal(value, i18n.language)}{fieldType === "percentage" ? "%" : ""}</span>
+    </span>
+  );
+}
+
 function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -288,11 +322,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]
         : [];
   const tab = f.record_type;
-  const list = useRegisterRecords(key, {
+  const listFilters: RecordFilters = {
     ...f,
     record_type: tab,
     ...(adv ? { filter: adv } : {}),
-  });
+  };
+  const list = useRegisterRecords(key, listFilters);
+  // G3-2: the totals row — the org switch `grid_menus.totals` (Settings > Screens > Interface, G3-1) and the device switch `totals_row`
+  // (Layout panel > Display) must both be on; the totals come from the server over the same filtered rows the list shows.
+  const gridMenus = useGridMenus();
+  const totalsRowOn = useExtra("totals_row");
+  const showTotals = gridMenus.totals && totalsRowOn;
+  const totals = useRegisterTotals(key, listFilters, showTotals && layout === "list");
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
@@ -567,6 +608,179 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+  // G3-3 — range select, copy, paste and fill-down on the list view, over G3-1's writeCells core (one PATCH per record, one shared
+  // bulk_action_id, guards + conversion + one-step undo inside the core). The range is over the visible columns (tbl.cols) and the loaded
+  // rows only — the list is paged at 100, so a range never crosses pages (م-10: the footer says "loaded page only"). A plain click still
+  // opens the record drawer (the row's onClick); Shift+click extends the range and never opens it. The gate is the same `rangeedit` key
+  // as the Site Master grid (Settings > Screens > Tables, and the Layout panel's Display checkbox, via the `ranged` prop below).
+  const writer = useWriteCells(key);
+  const rangeEdit = tbl.display.rangeedit !== false;
+  const [sel, setSel] = useState<RangeSel | null>(null);
+  const rect = normaliseRect(sel);
+  const [rangeNote, setRangeNote] = useState<RangeNote | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{ cells: WriteCellInput[]; affected: number; wouldSkip: number } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const bulkUndoRef = useRef<(() => void) | null>(null);
+  const firstFieldCol = Math.max(0, tbl.cols.findIndex((c) => c.id.startsWith("f:")));
+  const inRange = (r: number, c: number) => inRect(rect, r, c);
+  // the display text of one cell, for copy and for fill-down: the same text the cell shows ("—" copies as empty; the ball column is people chips, not text)
+  const cellText = (r: number, c: number): string => {
+    const rec = items[r];
+    const col = tbl.cols[c];
+    if (!rec || !col) return "";
+    if (col.id.startsWith("f:")) {
+      const fc = fieldCols.find((x) => `f:${x.code}` === col.id);
+      if (!fc) return "";
+      const txt = showValue(fc, rec.data[fc.code], i18n.language, t);
+      return txt === "—" ? "" : txt;
+    }
+    switch (col.id) {
+      case "rowno": return String(r + 1);
+      case "site": return rec.site_code ?? "";
+      case "region": return rname(rec.region_id as number | null);
+      case "type": return rec.record_type ? rec.record_type.toUpperCase() : "";
+      case "state": return t(`regState.${rec.state}`);
+      default: return "";
+    }
+  };
+  // the write source of one cell: the record (version + rights + state for the core's guards) and the field (null = not a field column, never a
+  // paste target). A locked record loses 'edit' here unless the caller is an admin (the same rule as canEdit/runBulkSet); the server's
+  // read_only IS the derived flag (fieldsOf sets read_only: f.derived), so it feeds the core's 'computed' guard.
+  const rangeSource = (r: number, c: number): RangeSource | null => {
+    const rec = items[r];
+    const col = tbl.cols[c];
+    if (!rec || !col || !col.id.startsWith("f:")) return null;
+    const fc = fieldCols.find((x) => `f:${x.code}` === col.id);
+    if (!fc) return null;
+    return {
+      record: {
+        id: rec.id,
+        version: rec.version,
+        state: rec.state,
+        allowed_actions: !admin && rec.locked ? (rec.allowed_actions ?? []).filter((a) => a !== "edit") : (rec.allowed_actions ?? []),
+        data: rec.data,
+      },
+      field: {
+        code: fc.code,
+        field_type: fc.type as PastedField["field_type"],
+        ...(fc.options ? { options: fc.options } : {}),
+        ...(fc.read_only ? { derived: true } : {}),
+        locked: admin ? false : !!fc.locked,
+      },
+    };
+  };
+  const rangeSources = (): Array<Array<RangeSource | null>> =>
+    items.map((_r, r) => tbl.cols.map((_c, c) => rangeSource(r, c)));
+  const selectionTsv = (): string | null => {
+    if (!rect) return null;
+    const rows: string[][] = [];
+    for (let r = rect.r0; r <= rect.r1; r++) {
+      const line: string[] = [];
+      for (let c = rect.c0; c <= rect.c1; c++) line.push(cellText(r, c));
+      rows.push(line);
+    }
+    return toTsv(rows);
+  };
+  const rangeCellCount = rect ? (rect.r1 - rect.r0 + 1) * (rect.c1 - rect.c0 + 1) : 0;
+  // copy the range as TSV (P3-4: a PMO register range pastes into a report as it shows) — the Copy button writes the clipboard directly;
+  // Ctrl+C goes through the container's onCopy handler below, which carries the same text
+  const copySelection = async () => {
+    const text = selectionTsv();
+    if (text === null) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(t("gridEdit.copied", { count: rangeCellCount }));
+    } catch {
+      toast(t("gridEdit.copy_failed"), "err");
+    }
+  };
+  const onCopyRange = (e: ClipboardEvent) => {
+    if (!rangeEdit || !rect || editing) return;
+    // a text field inside the scroll area keeps its own copy (a header filter, the inline editor)
+    const el = e.target instanceof HTMLElement ? e.target : null;
+    if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+    const text = selectionTsv();
+    if (text === null) return;
+    e.clipboardData.setData("text/plain", text);
+    e.preventDefault();
+    toast(t("gridEdit.copied", { count: rangeCellCount }));
+  };
+  // one bulk write through the core: confirm above 100 writable cells, then run, then report + offer the one-step undo
+  const runRangeWrite = async (cells: WriteCellInput[], opts?: { confirmed?: boolean }) => {
+    const abort = new AbortController();
+    abortRef.current = abort;
+    const outcome = await writer.run(cells, { confirmed: opts?.confirmed, signal: abort.signal });
+    abortRef.current = null;
+    if (outcome.status === "over_limit") {
+      toast(t("gridEdit.over_limit", { attempted: outcome.attempted, max: outcome.maxCells }), "err");
+      setRangeNote({ done: 0, skipped: outcome.attempted, groups: [] });
+      return;
+    }
+    if (outcome.status === "needs_confirm") {
+      setPendingConfirm({ cells, affected: outcome.affected, wouldSkip: outcome.wouldSkip });
+      return;
+    }
+    const res = outcome.result;
+    setRangeNote({ done: res.done, skipped: res.skipped.length, groups: groupSkips(res.skipped) });
+    if (res.undo) {
+      // the bulk undo extends the existing history: one entry, one step, inverse PATCHes by record id (never by row position), Ctrl+Z inside 8 seconds
+      const now = undoDeadline(0);
+      const entry: UndoEntry = { id: now, text: t("gridEdit.done", { done: res.done, skipped: res.skipped.length }), at: now, used: false, until: undoDeadline(), run: () => undefined };
+      entry.run = () => {
+        if (entry.used) return;
+        entry.used = true;
+        setHistory((h) => h.map((x) => (x.id === entry.id ? { ...x, used: true } : x)));
+        void writer.undo().then((u) => {
+          if (!u) return;
+          bulkUndoRef.current = null;
+          setRangeNote({ done: u.done, skipped: u.skipped.length, groups: groupSkips(u.skipped) });
+          toast(t("gridEdit.undo_done"));
+        });
+      };
+      bulkUndoRef.current = entry.run;
+      lastUndo.current = entry;
+      setHistory((h) => [entry, ...h].slice(0, 10));
+      toast(t("gridEdit.done", { done: res.done, skipped: res.skipped.length }), "ok", { ms: 8000, action: { label: t("gridEdit.undo"), onClick: entry.run } });
+    } else {
+      toast(t("gridEdit.done", { done: res.done, skipped: res.skipped.length }), res.skipped.length ? "err" : "ok");
+    }
+  };
+  const onPasteRange = (e: ClipboardEvent) => {
+    if (!rangeEdit || !rect || editing) return;
+    const el = e.target instanceof HTMLElement ? e.target : null;
+    if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+    const grid = parseTsv(e.clipboardData.getData("text/plain"));
+    if (grid.length === 0) return;
+    e.preventDefault();
+    const cells = pasteInputs(rangeSources(), grid, rect);
+    if (!cells.length) {
+      toast(t("gridEdit.paste_no_target"), "err");
+      return;
+    }
+    void runRangeWrite(cells);
+    // a block extends the selection to what it covered (SiteMasterGrid); a single value keeps the range
+    const single = grid.length === 1 && (grid[0]?.length ?? 0) === 1;
+    if (!single) {
+      setSel({
+        a: { r: rect.r0, c: rect.c0 },
+        b: {
+          r: Math.min(items.length - 1, rect.r0 + grid.length - 1),
+          c: Math.min(tbl.cols.length - 1, rect.c0 + Math.max(...grid.map((g) => g.length)) - 1),
+        },
+      });
+    }
+  };
+  // fill-down (Ctrl+D or the footer button): the top display text of each column to the rows below, through the same core as a paste
+  const fillDown = () => {
+    if (!rangeEdit || !rect || rect.r1 === rect.r0 || editing) return;
+    const topTexts = tbl.cols.map((_c, c) => cellText(rect.r0, c));
+    const cells = fillInputs(rangeSources(), rect, topTexts);
+    if (!cells.length) {
+      toast(t("gridEdit.paste_no_target"), "err");
+      return;
+    }
+    void runRangeWrite(cells);
+  };
   // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
   const runBulkSet = async (code: string, value: unknown) => {
     const fc = def.fields.find((x) => x.code === code);
@@ -1002,6 +1216,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
+            totals={view === "vertical" && (layout === "list" || layout === "wide") ? { value: totalsRowOn, disabled: !gridMenus.totals, onChange: (v) => setExtra("totals_row", v) } : undefined}
+            ranged={view === "vertical" && (layout === "list" || layout === "wide")}
             formatCols={layout === "list" ? formatCols : undefined}
           />
         }
@@ -1351,6 +1567,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             <div
               className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
+              aria-label={t("gridEdit.keyboard_hint")}
+              onCopy={onCopyRange}
+              onPaste={onPasteRange}
             >
               <HeaderRow
                 api={tbl}
@@ -1395,6 +1614,29 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             else setRecord(r.id);
                           }
                         }
+                        // G3-3: keyboard range (م-9) — arrows move the anchor, Shift+arrows extend, Escape clears, Ctrl+D fills down; only
+                        // when the row itself has focus, so the inline editor keeps its own keys. Left/Right follow the reading direction (RTL).
+                        if (rangeEdit && e.target === e.currentTarget && !editing) {
+                          if (e.key === "Escape" && sel) {
+                            e.preventDefault();
+                            setSel(null);
+                          } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+                            e.preventDefault();
+                            fillDown();
+                          } else if (e.key.startsWith("Arrow")) {
+                            e.preventDefault();
+                            const rtl = typeof i18n.dir === "function" ? i18n.dir() === "rtl" : i18n.language === "ar";
+                            const active = sel ? sel.b : { r: i, c: firstFieldCol };
+                            let nr = active.r;
+                            let nc = active.c;
+                            if (e.key === "ArrowDown") nr = Math.min(items.length - 1, nr + 1);
+                            else if (e.key === "ArrowUp") nr = Math.max(0, nr - 1);
+                            else if (e.key === "ArrowRight") nc = Math.min(tbl.cols.length - 1, nc + (rtl ? -1 : 1));
+                            else if (e.key === "ArrowLeft") nc = Math.max(0, nc + (rtl ? 1 : -1));
+                            if (e.shiftKey && sel) setSel({ a: sel.a, b: { r: nr, c: nc } });
+                            else setSel({ a: { r: nr, c: nc }, b: { r: nr, c: nc } });
+                          }
+                        }
                       }}
                       data-row-duplicate={tmp ? undefined : r.id}
                       data-testid={`reg-row-${r.id}`}
@@ -1421,13 +1663,25 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           />
                         )}
                       </div>
-                      {tbl.cols.map((c) => {
+                      {tbl.cols.map((c, ci) => {
                         const p = pin(c, true, tbl.cols);
                         return (
                           <div
                             key={c.id}
                             data-col={c.id}
-                            className={`min-w-0 px-2 ${p.className}`}
+                            data-selected={rangeEdit && inRange(i, ci) ? "true" : undefined}
+                            onMouseDown={(e) => {
+                              if (!rangeEdit || e.button !== 0) return;
+                              if (e.shiftKey && sel) {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                setSel({ a: sel.a, b: { r: i, c: ci } });
+                              } else {
+                                // a plain click sets the anchor and lets the row open the drawer, as before
+                                setSel({ a: { r: i, c: ci }, b: { r: i, c: ci } });
+                              }
+                            }}
+                            className={`min-w-0 px-2 ${p.className}${rangeEdit && inRange(i, ci) ? " ring-1 ring-inset ring-accent bg-accent/5" : ""}`}
                             data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
                             title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
@@ -1457,8 +1711,58 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   <ErrorState onRetry={() => void list.refetch()} />
                 )}
               </div>
+              {layout === "list" && showTotals && totals.data && tbl.cols.some((c) => c.id.startsWith("f:") && totals.data!.columns.some((x) => x.code === c.id.slice(2))) && (
+                <div
+                  role="row"
+                  data-testid="register-totals"
+                  className="sticky bottom-0 z-10 grid w-full items-center border-t-2 border-line bg-card text-sm font-medium"
+                  style={{ gridTemplateColumns: tracks(tbl.cols, true), minWidth: W }}
+                >
+                  <div className="sticky start-0 z-10 bg-inherit px-2 py-1" style={{ gridColumn: "1 / span 2" }} title={t("totals.filtered_count", { count: totals.data.filtered })}>
+                    <span className="whitespace-nowrap text-xs font-semibold text-mute">{t("totals.label")}: {totals.data.filtered} · {t("totals.scope_filtered")}</span>
+                  </div>
+                  {tbl.cols.slice(1).map((c) => {
+                    const code = c.id.startsWith("f:") ? c.id.slice(2) : null;
+                    const col = code ? totals.data!.columns.find((x) => x.code === code) : undefined;
+                    const field = code ? def.fields.find((x) => x.code === code) : undefined;
+                    return (
+                      <div key={c.id} data-col={c.id} className="min-w-0 px-2 py-1">
+                        {col && field ? <RegisterTotalsCell code={code!} label={fieldLabel(field, i18n.language)} col={col} storeKey={`register-${key}`} fieldType={field.type} /> : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
+          )}
+          {layout === "list" && rangeEdit && rect && (
+            <RegisterRangeBar
+              cells={rangeCellCount}
+              canFill={rect.r1 > rect.r0}
+              note={rangeNote}
+              progress={writer.progress}
+              canUndo={writer.canUndo}
+              busy={!!writer.progress}
+              onCopy={() => void copySelection()}
+              onFill={fillDown}
+              onUndo={() => bulkUndoRef.current?.()}
+              onCancel={() => abortRef.current?.abort()}
+              onClear={() => { setSel(null); setRangeNote(null); }}
+            />
+          )}
+          {pendingConfirm && (
+            <FormDialog
+              open={!!pendingConfirm}
+              onClose={() => setPendingConfirm(null)}
+              title={t("gridEdit.confirm_title", { count: pendingConfirm.affected })}
+              testid="range-confirm"
+              withReason={false}
+              submitLabel={t("gridEdit.confirm")}
+              onSubmit={() => { const p = pendingConfirm; setPendingConfirm(null); if (p) void runRangeWrite(p.cells, { confirmed: true }); }}
+            >
+              <p data-testid="range-confirm-text">{t("gridEdit.confirm_body", { affected: pendingConfirm.affected, skipped: pendingConfirm.wouldSkip })}</p>
+            </FormDialog>
           )}
           {layout !== "list" && list.isError && (
             <ErrorState onRetry={() => void list.refetch()} />

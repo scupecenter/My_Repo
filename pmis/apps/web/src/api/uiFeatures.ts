@@ -7,6 +7,11 @@ export type UiFeaturesSetting = components['schemas']['UiFeaturesSetting'];
 export type UiFeatures = components['schemas']['UiFeatures'];
 export type UiFeaturesPatch = components['schemas']['UiFeaturesPatch'];
 
+/** G3-1 (migration 10010): the grid menus section — the single home for grid keys (decision 13). totals is the org-level totals switch; paste_max_cells
+ * is the paste/fill size limit (decision 16: 5,000 cells by default, org-configurable). Typed from the contract in G3-2 (0.15.10183). */
+export type GridMenusSetting = components['schemas']['UiGridMenus'];
+export const GRID_MENUS_SEED: GridMenusSetting = { totals: true, paste_max_cells: 5000 };
+
 /** The look before anything is saved (the seed of the migration), also used while the setting loads. */
 export const UI_FEATURES_SEED: UiFeatures = {
   avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
@@ -41,6 +46,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   contractor_watch: { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false },
   cpm: { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 },
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
+  grid_menus: GRID_MENUS_SEED,
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>
@@ -56,6 +62,12 @@ export function usePollMs(): { menu: number; presence: number; dataHub: number }
 export function useUiFeatures(): UiFeatures {
   const q = useUiFeaturesSetting();
   return { ...UI_FEATURES_SEED, ...q.data?.sections };
+}
+
+/** G3-1: the grid menus section (seed while the setting loads). */
+export function useGridMenus(): GridMenusSetting {
+  const f = useUiFeatures();
+  return { ...GRID_MENUS_SEED, ...f.grid_menus };
 }
 
 /** PUT /settings/ui-features: a System Admin or an all-regions delegate of admin.settings, a reason and If-Match. */

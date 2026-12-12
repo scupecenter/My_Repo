@@ -36,6 +36,12 @@ export class RegistersController {
     return this.registers.listRecords(auth, key, q);
   }
 
+  /** G3-2 (0.15.10183): the totals of the numeric columns, over the same filtered rows the list shows. Declared before `:key/records/:id` so `totals` is never read as a record id. */
+  @Get(':key/records/totals')
+  recordTotals(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
+    return this.registers.recordTotals(auth, key, q);
+  }
+
   @Post(':key/records')
   @HttpCode(201)
   async create(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {

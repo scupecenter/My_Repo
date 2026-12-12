@@ -9743,6 +9743,7 @@
     "layout_timeline": "الخط الزمني",
     "display": "العرض",
     "display_size": "حجم النص",
+    "display_totals": "صف الإجماليات",
     "display_align": "محاذاة خلايا النص",
     "display_density": "كثافة الصفوف",
     "display_wrap": "التفاف النص الطويل",
@@ -11298,7 +11299,8 @@
     "result": "{{what}}: تم {{done}}، لم يتم {{failed}}.",
     "select_group": "تحديد كل ما في {{group}}"
   },
-  "totals": {"label": "الإجماليات", "sum": "المجموع", "avg": "المتوسط", "count": "العدد", "min": "الأدنى", "max": "الأعلى", "of_rows": "إجمالي {{count}} من الصفوف المحمّلة", "fn_for": "دالة إجمالي {{col}}"},
+  "totals": {"label": "الإجماليات", "sum": "المجموع", "avg": "المتوسط", "count": "العدد", "min": "الأدنى", "max": "الأعلى", "of_rows": "إجمالي {{count}} من الصفوف المحمّلة", "fn_for": "دالة إجمالي {{col}}", "filtered_count": "إجمالي {{count}} من الصفوف المصفاة", "scope_filtered": "على الصفوف المصفاة"},
+  "gridEdit": {"done": "تم حفظ {{done}} خلية وتخطي {{skipped}}", "undo": "تراجع", "undo_done": "تم التراجع عن العملية الجماعية", "confirm_title": "كتابة {{count}} خلية؟", "confirm_body": "ستُكتب {{affected}} خلية وستُتخطى {{skipped}} خلية. يمكنك التراجع بعد الحفظ.", "confirm": "كتابة", "over_limit": "العملية كبيرة جداً: {{attempted}} خلية، والحد {{max}} خلية. قسّم اللصق إلى أجزاء أصغر.", "progress": "جارٍ الحفظ: {{done}} من {{total}}", "cancel": "إلغاء", "skip_frozen_baseline": "خط الأساس المجمد: التغيير عبر ضبط التغيير فقط", "skip_workflow_state": "حالة سير العمل لا تسمح بالتعديل", "skip_no_edit_right": "لا تملك حق التحرير لهذا السجل", "skip_column_locked": "العمود مقفل", "skip_computed": "حقل محسوب لا يُكتب", "skip_empty": "خلية فارغة", "skip_type_not_pasteable": "نوع الحقل لا يقبل اللصق", "skip_not_a_number": "ليس رقماً: {{text}}", "skip_date_not_iso": "التاريخ ليس بصيغة ISO (YYYY-MM-DD): {{text}}", "skip_not_in_list": "ليس من خيارات القائمة: {{text}}", "skip_version_conflict": "عدّل شخص آخر هذا السجل في الأثناء", "skip_save_failed": "تعذر الحفظ", "skip_cancelled": "أُلغيت العملية", "selected": "تم تحديد {{count}} خلية", "scope_loaded": "الصفحة المحملة فقط", "copied": "تم نسخ {{count}} خلية", "copy_failed": "تعذر النسخ \u2014 استخدم Ctrl+C", "copy": "نسخ", "fill_down": "تعبئة للأسفل", "fill_needs_rows": "التعبئة للأسفل تحتاج أكثر من صف في النطاق", "clear_selection": "مسح التحديد", "skipped_title": "تم تخطي {{count}}", "paste_no_target": "لا شيء في هذا النطاق يقبل اللصق", "keyboard_hint": "الأسهم للتنقل بين الخلايا، وShift+أسهم لتمديد النطاق، وEscape لمسح التحديد، وCtrl+D للتعبئة للأسفل، وCtrl+C للنسخ، وCtrl+V للصق"},
   "ui": {
     "draft_found": "تم حفظ مسودة لما كتبته هنا.",
     "draft_restore": "استعادة",

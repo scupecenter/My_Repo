@@ -20,6 +20,15 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 
+/** G3-2 (0.15.10183): `GET /registers/:key/records/totals` — the totals of the numeric columns over the same filtered rows the list shows
+ * (the server shares the list's filter, so the row can never disagree with the page). A plain query, not an infinite one: the totals row
+ * reads one page of totals, never the records. */
+export const useRegisterTotals = (key: string, f: RecordFilters, enabled = true) =>
+  useQuery({
+    queryKey: ['register-totals', key, f], enabled, placeholderData: keepPreviousData,
+    queryFn: () => api.get<RegisterTotals>(`/registers/${key}/records/totals`, { query: { ...f } }),
+  });
+
 type ListSnap = [readonly unknown[], { pages: Page<RegisterRecord>[]; pageParams: unknown[] } | undefined][];
 function patchLists(qc: QueryClient, key: string, fn: (items: RegisterRecord[]) => RegisterRecord[]) {
   const snaps = qc.getQueriesData<{ pages: Page<RegisterRecord>[]; pageParams: unknown[] }>({ queryKey: ['register-records', key] }) as ListSnap;
@@ -28,6 +37,7 @@ function patchLists(qc: QueryClient, key: string, fn: (items: RegisterRecord[]) 
 }
 const settle = (qc: QueryClient, key: string, id?: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records', key] });
+  void qc.invalidateQueries({ queryKey: ['register-totals', key] });
   if (id) void qc.invalidateQueries({ queryKey: ['register-record', key, id] });
   void qc.invalidateQueries({ queryKey: ['register-defs'] });
   // Q131: the record's document slots move with submit, approval and rejection
@@ -166,6 +176,8 @@ export function useNewVersion(key: string) {
 /** P3 (0.15.203): what changed between two versions of a template (default: the current one and the one before). */
 import type { components } from './schema';
 export type TemplateChanges = components['schemas']['TemplateChanges'];
+export type RegisterTotals = components['schemas']['RegisterTotals'];
+export type RegisterTotalsColumn = components['schemas']['RegisterTotalsColumn'];
 export const useTemplateChanges = (templateId: string, enabled = true) =>
   useQuery({ queryKey: ['template-changes', templateId], enabled, staleTime: 60_000, queryFn: () => api.get<TemplateChanges>(`/templates/${templateId}/changes`) });
 

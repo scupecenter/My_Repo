@@ -26,7 +26,7 @@ export type ViewOption = { id: string; label: string; hint?: string; icon: React
  * The keyboard model is the one the view menu had: Enter or Space opens, the arrows, Home and End move over the view items, Enter picks, Escape
  * closes and the focus returns to the button. Every view item keeps the test id its layout button had.
  */
-export function LayoutPanel({ testid, views, options, table, display, grouped, cards, ranged, formatCols }: {
+export function LayoutPanel({ testid, views, options, table, display, grouped, cards, ranged, totals, formatCols }: {
   testid: string;
   /** the layouts of the screen (list, wide table, grid, board, timeline, map) */
   views?: { value: string; options: ViewOption[]; onChange: (id: string) => void };
@@ -45,6 +45,8 @@ export function LayoutPanel({ testid, views, options, table, display, grouped, c
   grouped?: boolean;
   /** the screen shows the Site Master grid: the Display section then offers range copy, paste and fill-down */
   ranged?: boolean;
+  /** G3-2: the Display section then offers the totals row (a device switch; disabled while the org switch `grid_menus.totals` is off) */
+  totals?: { value: boolean; disabled: boolean; onChange: (v: boolean) => void };
   /** Decision V6 (0.15.574): the card size of the board view, in the options section while the board is on */
   cards?: { value: CardSize; onChange: (v: CardSize) => void };
   /** the columns a conditional formatting rule can look at; the Formatting section shows only when it is passed */
@@ -147,6 +149,7 @@ export function LayoutPanel({ testid, views, options, table, display, grouped, c
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-zebra" checked={table.display.zebra} onChange={(e) => table.setDisplay({ zebra: e.target.checked })} />{t('tstd.display_zebra')}</label>
               {grouped && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-groupbar" checked={table.display.groupbar} onChange={(e) => table.setDisplay({ groupbar: e.target.checked })} />{t('tstd.display_groupbar')}</label>}
               {ranged && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-rangeedit" checked={table.display.rangeedit} onChange={(e) => table.setDisplay({ rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>}
+              {totals && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-totals" checked={totals.value} disabled={totals.disabled} onChange={(e) => totals.onChange(e.target.checked)} />{t('tstd.display_totals')}</label>}
               <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-colors" checked={table.display.colors} onChange={(e) => table.setDisplay({ colors: e.target.checked })} />{t('tstd.display_colors')}</label>
               <div className="flex items-center gap-2 border-t border-line pt-2">
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={table.resetDisplay}>{t('tstd.display_reset')}</button>
