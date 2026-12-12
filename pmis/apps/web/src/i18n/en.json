@@ -9961,6 +9961,10 @@
     "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
   },
   "dailyPlan": {
+    "route_order": "Route order (nearest next)",
+    "route_none": "None of the sites of this plan has map coordinates.",
+    "route_sort_on": "Order the rows by route",
+    "route_sort_off": "Order the rows by site code",
     "template": "Download template (this day)",
     "import": "Import from template",
     "import_apply": "Apply file",
