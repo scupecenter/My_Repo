@@ -67,6 +67,13 @@ export function DeriveRulesScreen() {
               <input type="checkbox" data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />{t('deriveRules.site_fallback')}
             </label>
           )}
+          <label className="block text-sm">{t('deriveRules.mode')}
+            <select className="input mt-1" data-testid={`derive-mode-${i}`} value={r.mode ?? 'show'} onChange={(e) => edit(i, { mode: e.target.value as 'show' | 'store' })}>
+              <option value="show">{t('deriveRules.mode_show')}</option>
+              <option value="store">{t('deriveRules.mode_store')}</option>
+            </select>
+            <span className="text-xs text-mute">{t('deriveRules.mode_note')}</span>
+          </label>
           <button type="button" className="btn btn-ghost text-sm" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</button>
         </fieldset>
       ))}

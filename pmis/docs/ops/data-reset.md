@@ -407,6 +407,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_activities | KEEP | Weights per activity. |
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
+| entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
@@ -517,6 +518,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| derive_stored | KEEP | The stored derive values; recomputed from the queue, never entered by hand. |
+| derive_events | KEEP | The derive recompute queue; drained by the notification policy tick. |
+| link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
+| record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
