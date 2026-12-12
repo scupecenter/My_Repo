@@ -10,7 +10,7 @@ import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
-import { inboundArchiveSchema, inboundKeySchema, inboundPreviewSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
+import { inboundArchiveSchema, inboundDecideSchema, inboundModeSchema, inboundKeySchema, inboundPreviewSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.signing";
 
 const RETRY_EVERY_MS = 60_000;
@@ -134,6 +134,33 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const rid = parse(uuidSchema, id);
     const b = parse(inboundRetrySchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_retry(${rid}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+
+  /** POST /settings/integrations/inbound/sources/:id/mode (migration 4085) */
+  async setMode(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const sid = parse(uuidSchema, id);
+    const b = parse(inboundModeSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_set_mode(${sid}::uuid, ${b.mode}::text, ${b.match_field}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /settings/integrations/inbound/sources/:id/proposals (migration 4085): the staged changes of a source. */
+  async proposals(_auth: AuthContext, id: string) {
+    await this.access.requireAdmin("admin.settings", "view");
+    const sid = parse(uuidSchema, id);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_inbound_proposals(${sid}::uuid, 100::int) AS j`);
+    return { items: r[0]!.j };
+  }
+
+  /** POST /settings/integrations/inbound/proposals/:id/decide (migration 4085): apply or decline one staged change. */
+  async decide(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const pid = parse(uuidSchema, id);
+    const b = parse(inboundDecideSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_proposal_decide(${pid}::uuid, ${b.apply}::boolean, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 
