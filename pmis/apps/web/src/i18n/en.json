@@ -12125,6 +12125,8 @@
     "login_ip_max_seconds_hint": "The wait never grows past this. It cannot be shorter than the first wait. An address is never blocked for long, because many people share one.",
     "login_identifier_attempts": "Sign-in attempts per account",
     "login_identifier_attempts_hint": "Attempts allowed per minute for one account name, and for password re-checks and code regeneration.",
+    "login_twofactor_attempts": "Sign-in code attempts per account",
+    "login_twofactor_attempts_hint": "Attempts allowed per minute for one account on the second-step code check, whatever address they come from. Kept apart from the per-address number.",
     "unit_attempts": "attempts",
     "media_thumbnails_per_minute": "New thumbnails per person",
     "media_thumbnails_per_minute_hint": "How many thumbnails one person can ask the Media gallery to make in a minute. A thumbnail that is already made is always shown and never counted. Above the limit the system answers \"try again later\" for a new thumbnail, and the original file is still available. 0 means no limit.",

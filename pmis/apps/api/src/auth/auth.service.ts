@@ -13,7 +13,7 @@ import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { limit, loginLimits } from '../ops/ops-limits';
+import { limit, loginLimits, twoFactorLimits } from '../ops/ops-limits';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
 import { SecurityLogService } from '../logs/security-log.service';
 import { applyContext, RequestContext, UA_MAX } from '../logs/context';
@@ -374,7 +374,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
@@ -405,7 +405,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
     if (userWait) throw problems.rateLimited(userWait);
     const options = await this.asUser(userId, () => this.passkeys.signInOptions(userId), signInCtx(ip, undefined, requestId));
     return { available: options !== null, options };
@@ -417,7 +417,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const r = await this.passkeys.signInVerify(userId, body.response);
@@ -483,7 +483,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const rows = await this.db.tx.$queryRaw<{ email: string }[]>`SELECT email FROM users WHERE id = ${userId}::uuid`;
@@ -506,7 +506,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
