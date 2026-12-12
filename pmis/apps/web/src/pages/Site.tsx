@@ -32,7 +32,9 @@ import { SiteSnags } from '@/components/SiteSnags';
 import { SiteMasterSources } from '@/components/SiteMasterSource';
 import { SiteApplicability } from '@/components/SiteApplicability';
 import { SiteDispatchPanel } from '@/components/SiteDispatch';
+import { useMeetingsFeatures } from '@/api/mt';
 import { useSiteDispatch } from '@/api/warehouse';
+import { SiteMeetings } from './SiteMeetings';
 import { RecordPin } from '@/components/RecordPin';
 import { siteSignature } from '@/lib/recordMemory';
 import { SiteNewRecord } from '@/components/SiteNewRecord';
@@ -51,6 +53,7 @@ import { useTablePrefs } from '@/components/TableKit';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
+import { LoadingSkeleton } from '@/components/States';
 
 const TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
 const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', not_started: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
@@ -84,11 +87,13 @@ export function Site() {
   const stage = sp.get('stage');
   // the Warehouse section (D6) shows only to a caller who may view the Warehouse of the site's region
   const dispatch = useSiteDispatch(siteId);
-  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', 'lessons', ...(dispatch.isSuccess ? ['warehouse'] : [])];
+  // the Meetings section (M11, folded into M3 / migration 2120) shows only while the meetings module is on
+  const meetOn = useMeetingsFeatures().data?.enabled === true;
+  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', 'lessons', ...(meetOn ? ['meetings'] : []), ...(dispatch.isSuccess ? ['warehouse'] : [])];
   // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
   const snagId = sp.get('snag');
   const docId = sp.get('doc');
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'lessons' | 'warehouse') : snagId ? 'snags' : docId ? 'documents' : '';
+  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'lessons' | 'warehouse' | 'meetings') : snagId ? 'snags' : docId ? 'documents' : '';
   const docsTab = section !== ''; // a section other than the task grid
   const taskId = sp.get('task');
   const [ids, setIds] = useState<string[]>([]);
@@ -163,12 +168,15 @@ export function Site() {
           <EntityRelated kind="site" id={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
-            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ['compare', t('siteCompare.tab')], ['lessons', t('knowledge.tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
+            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ['compare', t('siteCompare.tab')], ['lessons', t('knowledge.tab')], ...(meetOn ? [['meetings', t('connect.meetings')] as const] : []), ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
               <button key={k || 'tasks'} role="tab" aria-selected={k === section} data-testid={`site-section-${k || 'tasks'}`} onClick={() => setParam('tab', k || null)}
                 className={`rounded-md px-3 py-1 text-sm font-semibold ${k === section ? 'bg-accentSoft text-accentText' : 'text-mute hover:text-ink'}`}>{label}{k === 'snags' && (s.counts?.open_snags ?? 0) > 0 ? ` (${s.counts?.open_snags})` : ''}</button>
             ))}
           </div>
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
+          {section === 'meetings' && <div className="mt-3"><SiteMeetings siteId={siteId} /></div>}
+          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} /></div>}
+          {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} /></div>}
           {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} highlightId={docId} /></div>}
           {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} highlightId={snagId} /></div>}
           {section === 'compare' && <div className="mt-3"><SiteCompare siteId={siteId} /></div>}
@@ -204,7 +212,7 @@ export function Site() {
         layout={<LayoutPanel testid="site-layout" views={layoutViews} table={timeline} />} exporter={exporter} />}
       {dismantle ? <SiteDismantle siteId={siteId} />
         : off ? <p className="card p-6 text-mute" data-testid="site-stream-na">{t('site.stream_na')}</p>
-        : grid.isLoading || !s ? <p className="text-mute">{t('common.loading')}</p>
+        : grid.isLoading || !s ? <LoadingSkeleton rows={3} />
         : layout === 'row' ? <div {...displayAttrs(timeline.display)} data-testid="task-row-display"><TaskRow stages={rowStages} selected={taskId ?? sp.get('row')} onVisible={setIds} onOpen={(id) => setSp((p) => { const n = new URLSearchParams(p); n.set('task', id); n.set('row', id); return n; }, { replace: true })} /></div>
         : <TaskGrid key={`${phase?.code ?? ''}|${stage ?? 'all'}`} siteId={siteId} stages={stages} layoutTestid="site-layout" views={layoutViews} exporter={exporter} selected={taskId ?? sp.get('row')} onVisible={setIds} onOpen={(id) => setSp((p) => { const n = new URLSearchParams(p); n.set('task', id); n.set('row', id); return n; }, { replace: true })} />}
       {layout === 'list' && <p className="mt-2 text-xs text-mute">{t('grid.keys')}</p>}

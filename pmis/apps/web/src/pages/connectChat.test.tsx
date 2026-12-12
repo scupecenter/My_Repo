@@ -3,14 +3,23 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { API_BASE } from '@/api/client';
+import { api, API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 
-// M1 (0.15.2100): open 1:1 messaging - attachments, record links, edit/delete/forward, read state, search. The mock module is OFF by default; a test turns it on.
+// M1 (0.15.8056): open 1:1 messaging - attachments, record links, edit/delete/forward, read state, search. The mock module is OFF by default; a test turns it on.
 const T1 = '97000000-0000-4000-8000-000000000001'; // Demo User 03 (1103) -> Demo User 02 (1102)
 const messagesAt = (route = '/messages') => renderApp(<Routes><Route path="/messages" element={<Messages />} /><Route path="/messages/:threadId" element={<Messages />} /><Route path="/connect/chat/:threadId" element={<Messages />} /></Routes>, { route });
+/** 8068: the search box renders only while the connect-search module is on; this M1-era test predates the switch. */
+const searchOn = async () => {
+  await api.post('/__mock/step-up'); // the settings door asks for a recent step-up
+  const put = await fetch(`${API_BASE}/settings/connect-search`, {
+    method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
+    body: JSON.stringify({ reason: 'The test turns search on', value: { enabled: true } }),
+  });
+  expect(put.status).toBe(200);
+};
 const featuresOn = () => server.use(http.get(`${API_BASE}/messages/features`, () => HttpResponse.json({
   enabled: true, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true,
   max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10,
@@ -23,9 +32,10 @@ describe('connect chat (M1)', () => {
     await signIn('reviewer');
     messagesAt(`/messages/${T1}`);
     await screen.findByTestId('msg-original');
-    expect(screen.queryByTestId('reply-attach')).toBeNull();
+    expect(screen.queryByTestId('reply-attach-input')).toBeNull(); // the M1 attach control (FT-10's own reply-attach button is not an M1 extra)
     expect(screen.queryByTestId('reply-add-link')).toBeNull();
     expect(screen.queryByTestId('reply-extras')).toBeNull();
+    expect(screen.queryByTestId('reply-voice')).toBeNull();
   });
 
   const sendReply = async (u: ReturnType<typeof userEvent.setup>, text: string) => {
@@ -81,12 +91,14 @@ describe('connect chat (M1)', () => {
 
   it('finds a message with the search and opens its thread', async () => {
     featuresOn();
+    await signIn('pm');
+    await searchOn();
     await signIn('reviewer');
     const u = userEvent.setup();
     messagesAt();
     await screen.findByTestId('thread-list');
-    await u.type(screen.getByTestId('msg-search-input'), 'WM105');
-    const hit = await screen.findByTestId(/^msg-hit-/);
+    await u.type(await screen.findByTestId('msg-search-input'), 'WM105');
+    const hit = await screen.findByTestId('msg-hit-98000000-0000-4000-8000-000000000002');
     expect(hit).toHaveTextContent('Site visit schedule for Tripoli');
     await u.click(hit);
     await screen.findByTestId('thread-title');
@@ -118,5 +130,102 @@ describe('connect chat (M1)', () => {
     const dialog = await screen.findByTestId('new-message');
     expect(within(dialog).getByTestId('new-message-picker')).toBeInTheDocument();
     expect(within(dialog).queryByTestId('new-message-to')).toBeNull();
+  });
+});
+
+describe('attachment limits (Settings > Messaging)', () => {
+  it('shows the attachment limits from the messaging settings next to the attach control', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    expect(screen.getByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
+  });
+});
+
+describe('voice notes (MSG-1 GAP-1)', () => {
+  const withAudio = (types: string[]) => server.use(http.get(`${API_BASE}/messages/features`, () => HttpResponse.json({
+    enabled: true, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true,
+    max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: types, allow_record_links: true,
+    max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id', version: 1, can_edit: false, updated_at: null, updated_by: null,
+  })));
+  const fakeRecorder = () => {
+    const stopped: { n: number } = { n: 0 };
+    class FakeRecorder {
+      static isTypeSupported = () => true;
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      constructor(public stream: unknown, public opts: { mimeType: string }) {}
+      start() { /* recording */ }
+      stop() { stopped.n += 1; this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' }) }); this.onstop?.(); }
+    }
+    Object.defineProperty(globalThis, 'MediaRecorder', { value: FakeRecorder, configurable: true, writable: true });
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) }, configurable: true });
+    return stopped;
+  };
+
+  it('shows no microphone button until an audio type is on the allowed list', async () => {
+    fakeRecorder();
+    withAudio(['pdf', 'png']);
+    await signIn('reviewer');
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('reply-extras');
+    expect(screen.queryByTestId('reply-voice')).toBeNull();
+  });
+
+  it('records, stops and attaches the voice note as a file chip', async () => {
+    const stopped = fakeRecorder();
+    withAudio(['pdf', 'webm']);
+    server.use(http.post(`${API_BASE}/messages/uploads`, () => HttpResponse.json({ id: '98000000-0000-4000-8000-0000000000aa', original_name: 'voice-1.webm', ext: 'webm', mime_type: 'video/webm', size_bytes: 3 })));
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await u.click(await screen.findByTestId('reply-voice'));
+    await u.click(await screen.findByTestId('reply-voice-stop'));
+    expect(stopped.n).toBe(1);
+    await screen.findByTestId('reply-file-98000000-0000-4000-8000-0000000000aa');
+  });
+});
+
+describe('mentions (CON-1)', () => {
+  const withContact = () => server.use(http.get(`${API_BASE}/messages/contacts`, () => HttpResponse.json({
+    manager: { id: '97000000-0000-4000-8000-000000000099', display_name: 'Demo User 03', employee_id: '1103' },
+    reports: [], can_message_anyone: false, open: true,
+  })));
+
+  it('suggests people after @, inserts the pick and draws the chip on the sent message', async () => {
+    featuresOn();
+    withContact();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    await u.type(screen.getByTestId('reply-body'), 'Hi @Demo');
+    await u.click(await screen.findByTestId('reply-body-mention-1103'));
+    expect(screen.getByTestId('reply-body')).toHaveValue('Hi @1103 '); // a pick now writes the #3088 @1234 token
+    await u.click(screen.getByTestId('reply-send'));
+    const list = screen.getByTestId('reply-list');
+    const first = await waitFor(() => within(list).getAllByTestId(/^reply-(?!list)/)[0]!);
+    await within(first).findByText('@1103'); // the token chip on the sent message
+    // a legacy plain "@Display Name" body still draws its chip
+    await u.type(screen.getByTestId('reply-body'), 'See @Demo User 03 now');
+    await u.click(screen.getByTestId('reply-send'));
+    const second = await waitFor(() => within(list).getAllByTestId(/^reply-(?!list)/)[0]!);
+    await within(second).findByText('@Demo User 03');
+  });
+
+  it('stays quiet without an @ and Escape closes the list', async () => {
+    featuresOn();
+    withContact();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    await u.type(screen.getByTestId('reply-body'), 'plain text');
+    expect(screen.queryByTestId('reply-body-mentions')).toBeNull();
+    await u.type(screen.getByTestId('reply-body'), ' @D');
+    await screen.findByTestId('reply-body-mentions');
+    await u.keyboard('{Escape}');
+    expect(screen.queryByTestId('reply-body-mentions')).toBeNull();
   });
 });

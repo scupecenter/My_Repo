@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegions, useSites, useStreams } from '@/api/sites';
@@ -55,7 +56,7 @@ export function PreviewDialog({ diff, problems, warnings, cycle, loading, canPub
   const blocked = !!cycle || problems.length > 0 || !canPublish;
   return (
     <FormDialog open wide onClose={onClose} testid="wfe-preview-dialog" title={t('wfe.preview_title')} withReason={false} onSubmit={() => onContinue()} submitLabel={t('wfe.continue_publish')} disabled={blocked || loading} busy={false} error={null}>
-      {loading && <p className="text-sm text-mute">{t('wfe.loading')}</p>}
+      {loading && <LoadingSkeleton rows={3} testid="wf-forms-loading" />}
       {diff && <p className="text-sm font-semibold" data-testid="wfe-prev-count">{diffCount(diff) === 0 ? t('wfe.prev.none') : t('wfe.prev.count', { count: diffCount(diff) })}</p>}
       {diff && <ul className="list-disc ps-5 text-sm">
         {line('ms_added', diff.milestones.added)}{line('ms_removed', diff.milestones.removed)}{line('ms_renamed', diff.milestones.renamed)}{diff.milestones.reordered && <li data-testid="wfe-prev-ms_reordered">{t('wfe.prev.ms_reordered')}</li>}

@@ -9,7 +9,7 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 4. Land through the final review only, in stacked order where the base is another branch (`main`).
 
 ## Rollback
-Revert the PR. The migration 9445_msg_open.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 8056_msg_open.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.
