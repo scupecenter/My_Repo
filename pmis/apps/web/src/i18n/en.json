@@ -1737,6 +1737,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_engines": "Engines",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12947,5 +12948,23 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "enginesSet": {
+    "title": "Engines settings",
+    "note": "Search, scoring, validation, labels and attachments engines in one clear place, with live status and registered counts.",
+    "off_by_default": "Nothing activates by itself. An admin only chooses, activates and adds data; no coding is needed.",
+    "status": "Live status",
+    "loading": "Loading…",
+    "registered": "{{count}} registered",
+    "search": "Search engine",
+    "search_note": "Registered search corpora and indexing.",
+    "scoring": "Scoring engine",
+    "scoring_note": "Score profiles and bands.",
+    "validation": "Validation engine",
+    "validation_note": "Contract schemas that validate records.",
+    "labels": "Labels engine",
+    "labels_note": "Bilingual labels with fallback.",
+    "attachments": "Attachments engine",
+    "attachments_note": "Attachment profiles and their rules."
   }
 }
