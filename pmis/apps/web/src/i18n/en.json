@@ -755,6 +755,13 @@
     "bulk_failed": "Failed",
     "bucket": "Bucket"
   },
+  "calmove": {
+    "body": "Move {{label}} from {{from}} to {{to}}?",
+    "confirm": "Move",
+    "cancel": "Cancel",
+    "saved": "New date saved.",
+    "no_edit": "You cannot change this date."
+  },
   "stepUp": {
     "title": "Re-authentication needed",
     "body": "Final approval needs a fresh sign-in. Verify once and the action continues.",
