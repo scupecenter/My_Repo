@@ -1738,6 +1738,7 @@
     "6": "السبت"
   },
   "settings": {
+    "section_screens_pmo-allocation": "التخصيص",
     "mode_show_advanced": "عرض التبويبات المتقدمة",
     "mode_hide_advanced": "إخفاء التبويبات المتقدمة",
     "mode_locked": "قفل المسؤول الاختيارات الشخصية، لذلك لم يتغير الوضع.",
@@ -13042,5 +13043,24 @@
     "smtpTlsNone": "بدون",
     "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
     "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
+  },
+  "pmoAllocSet": {
+    "title": "إعدادات التخصيص",
+    "note": "كل خيارات التخصيص في مكان واحد واضح.",
+    "off_by_default": "مغلق افتراضياً. المسؤول يختار ويفعّل ويضيف البيانات فقط، ولا حاجة لأي برمجة.",
+    "default_mode": "وضع التخصيص الافتراضي",
+    "default_mode_hint": "بالساعات أو بنسبة من الأسبوع.",
+    "default_mode_hours": "ساعات",
+    "default_mode_percent": "نسبة مئوية",
+    "default_weekly_hours": "ساعات الأسبوع الافتراضية",
+    "default_weekly_hours_hint": "من 1 إلى 168 ساعة.",
+    "over_allocation_pct": "حد تجاوز التخصيص (%)",
+    "over_allocation_pct_hint": "فوق هذا الحد يُنبَّه على التخصيص.",
+    "request_ttl_days": "انتهاء الطلب (أيام)",
+    "request_ttl_days_hint": "تنتهي الطلبات بلا رد بعد هذه المدة.",
+    "simulation_weeks": "أفق المحاكاة (أسابيع)",
+    "simulation_weeks_hint": "إلى أي مدى تنظر المحاكاة.",
+    "notify_decisions": "إشعار بقرارات التخصيص",
+    "notify_decisions_hint": "مغلق افتراضياً."
   }
 }

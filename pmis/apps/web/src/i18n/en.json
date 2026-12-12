@@ -1738,6 +1738,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_screens_pmo-allocation": "Allocation",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12928,5 +12929,24 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "pmoAllocSet": {
+    "title": "Allocation settings",
+    "note": "All allocation options in one clear place.",
+    "off_by_default": "Off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "default_mode": "Default allocation mode",
+    "default_mode_hint": "Hours or percentage of the week.",
+    "default_mode_hours": "Hours",
+    "default_mode_percent": "Percentage",
+    "default_weekly_hours": "Default weekly hours",
+    "default_weekly_hours_hint": "1 to 168 hours.",
+    "over_allocation_pct": "Over-allocation limit (%)",
+    "over_allocation_pct_hint": "Above this, allocation is flagged.",
+    "request_ttl_days": "Request expiry (days)",
+    "request_ttl_days_hint": "Unanswered requests expire after this.",
+    "simulation_weeks": "Simulation horizon (weeks)",
+    "simulation_weeks_hint": "How far the simulation looks ahead.",
+    "notify_decisions": "Notify allocation decisions",
+    "notify_decisions_hint": "Off by default."
   }
 }
