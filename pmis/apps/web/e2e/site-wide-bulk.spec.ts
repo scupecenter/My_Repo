@@ -7,7 +7,7 @@ import { login } from './helpers';
 const ROUTE = '/sites?layout=wide';
 
 const open = async (page: Page, locale: 'en' | 'ar', theme: 'light' | 'dark') => {
-  await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+  await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
   await page.setViewportSize({ width: 900, height: 900 });
   await login(page, 'pm');
   await page.goto(ROUTE);

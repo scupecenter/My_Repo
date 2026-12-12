@@ -1028,7 +1028,7 @@ BEGIN
   IF NOT public.mi_can_use() THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The legacy Master import is for a System Admin or a delegate of templates administer.'));
   END IF;
-  -- 2. every row: the cells in Master letters, the site, the comparison with what GSDN Workspace holds
+  -- 2. every row: the cells in Master letters, the site, the comparison with what Sham PMIS holds
   FOR el IN SELECT x FROM jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) x LOOP
     -- 0083: the cells in Master letters in one statement (each file column maps to one letter)
     SELECT coalesce(jsonb_object_agg(fmap ->> e.key, e.value), '{}'::jsonb) INTO cells FROM jsonb_each(coalesce(el -> 'cells', '{}'::jsonb)) e WHERE fmap ? e.key;
@@ -1059,7 +1059,7 @@ BEGIN
       mv := cells -> (c ->> 'letter') ->> 'v';
       IF NOT (pm ? (c ->> 'letter')) THEN
         IF mv IS NOT NULL THEN ignored := ignored + 1; END IF;
-        CONTINUE;                                                        -- a column GSDN Workspace does not compare (calculated gates, SLA, Dismantle ...)
+        CONTINUE;                                                        -- a column the Workspace does not compare (calculated gates, SLA, Dismantle ...)
       END IF;
       pv := pm ->> (c ->> 'letter');
       compared := compared + 1;

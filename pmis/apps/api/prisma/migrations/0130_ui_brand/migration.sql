@@ -1,7 +1,7 @@
 -- 0130: switchable UI designs ("brands") and the Identity & themes settings (owner decision 2026-11-19, contract 0.15.41).
 --
 -- WHY. The product owner approved a prototype: the current look of the system stays the default and unchanged; three more designs are optional and switchable
--- (aljeel = the company brand, executive = a light sidebar, field = high contrast for site teams). Each user may pick a design for themselves, and the System Admin
+-- (sham = the company brand, executive = a light sidebar, field = high contrast for site teams). Each user may pick a design for themselves, and the System Admin
 -- (or an all-regions delegate of `settings` edit) sets the organization default and may lock it (no personal choice). The light/dark theme (users.theme) stays a
 -- separate, independent choice. Status colours never change with the design (the web tokens of a brand never touch them).
 --

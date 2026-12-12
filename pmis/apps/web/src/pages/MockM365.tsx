@@ -64,7 +64,7 @@ export function MockStepUp() {
 export function StepUpDone() {
   const { t } = useTranslation();
   useEffect(() => {
-    window.opener?.postMessage({ type: 'pmis-step-up-ok' }, window.location.origin);
+    window.opener?.postMessage({ type: 'sham-step-up-ok' }, window.location.origin);
     window.close();
   }, []);
   return <p className="p-6" data-testid="stepup-done">{t('mock.done')}</p>;

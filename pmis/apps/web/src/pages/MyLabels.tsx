@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useLabelLinks, useLabels } from '@/api/labels';
+import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type LabelColour } from '@/api/labels';
 import { useTask } from '@/api/hooks';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
+import { useToast } from '@/components/Toast';
 
 const MAX = 50;
 
@@ -20,23 +21,50 @@ function SiteLink({ id }: { id: string }) {
 }
 
 /**
- * My labels (item 2): the caller's own labels with the records on each, so a label works as a filter and the list is grouped by label. Choose one label to filter, or
+ * My labels (REP2-F8, item 2): the caller's own labels with the records on each, so a label works as a filter and the list is grouped by label. Choose one label to filter, or
  * all to group. Sites open the site; register records open their register. Personal: nobody else sees it.
+ * The page also manages the labels — make a new one, rename one, hide one — which used to live only in the picker on a record, so the
+ * empty state ("make one below") finally has a form below it.
  */
 export function MyLabels() {
   const { t } = useTranslation();
+  const toast = useToast();
   const labels = useLabels();
   const sites = useLabelLinks('site');
   const regs = useLabelLinks('register_record');
   const tasks = useLabelLinks('task');
   const docs = useLabelLinks('document');
+  const ops = useLabelOps();
   const [only, setOnly] = useState('');
+  const [name, setName] = useState('');
+  const [colour, setColour] = useState<LabelColour>('blue');
+  const [renaming, setRenaming] = useState('');
+  const [renameName, setRenameName] = useState('');
+  const fail = () => toast(t('common.error'), 'err');
+  const add = () => {
+    const n = name.trim();
+    if (!n) return;
+    ops.create.mutate({ name: n, colour }, { onSuccess: () => setName(''), onError: (e) => toast(e.status === 409 ? t('labels.exists') : t('common.error'), 'err') });
+  };
+  const saveRename = (id: string) => {
+    const n = renameName.trim();
+    if (!n) return;
+    ops.update.mutate({ id, name: n }, { onSuccess: () => setRenaming(''), onError: (e) => toast(e.status === 409 ? t('labels.exists') : t('common.error'), 'err') });
+  };
   const shown = (labels.data ?? []).filter((l) => !only || l.id === only);
   return (
     <section className="space-y-4" data-testid="page-my-labels">
       <div>
         <h2 className="text-lg font-bold">{t('labels.page_title')}</h2>
         <p className="text-mute">{t('labels.personal')}</p>
+      </div>
+      <div className="flex items-center gap-1">
+        <input className="input min-w-0 flex-1 py-1 text-sm" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="labels-manage-new-name"
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+        <select className="input w-auto py-1 text-sm" value={colour} aria-label={t('labels.colour')} data-testid="labels-manage-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
+          {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
+        </select>
+        <button type="button" className="btn btn-accent px-2 py-1 text-sm" data-testid="labels-manage-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
       </div>
       <label className="flex items-center gap-2 text-sm">{t('labels.filter')}
         <select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
@@ -51,9 +79,23 @@ export function MyLabels() {
         const k = (tasks.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const d = (docs.data ?? []).filter((x) => x.label_ids.includes(l.id));
         const total = s.length + r.length + k.length + d.length;
+        const editing = renaming === l.id;
         return (
           <div key={l.id} className="card space-y-2 p-3" data-testid={`labels-group-${l.name}`}>
-            <h3 className="flex items-center gap-2 font-semibold"><LabelChip l={l} /><span className="text-mute">({total})</span></h3>
+            <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+              <LabelChip l={l} /><span className="text-mute">({total})</span>
+              {editing ? (
+                <span className="flex items-center gap-1">
+                  <input className="input w-40 py-1 text-sm" maxLength={40} value={renameName} aria-label={t('labels.rename')} data-testid="labels-rename-name"
+                    onChange={(e) => setRenameName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveRename(l.id); } }} />
+                  <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="labels-rename-save" disabled={!renameName.trim() || ops.update.isPending} onClick={() => saveRename(l.id)}>{t('common.save')}</button>
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid="labels-rename-cancel" onClick={() => setRenaming('')}>{t('common.cancel')}</button>
+                </span>
+              ) : (
+                <button type="button" className="text-xs text-mute underline" data-testid={`labels-rename-${l.name}`} onClick={() => { setRenaming(l.id); setRenameName(l.name); }}>{t('labels.rename')}</button>
+              )}
+              <button type="button" className="text-xs text-mute underline" data-testid={`labels-manage-hide-${l.name}`} onClick={() => ops.archive.mutate(l.id, { onError: fail })}>{t('labels.hide')}</button>
+            </h3>
             <ul className="space-y-1 text-sm">
               {s.slice(0, MAX).map((x) => <li key={x.ref_id}><SiteLink id={x.ref_id} /></li>)}
               {r.slice(0, MAX).map((x) => <li key={x.ref_id}>{x.context ? <Link className="text-accentText underline" to={`/registers/${x.context}?record=${x.ref_id}`}>{t('labels.record_in', { register: x.context })}</Link> : x.ref_id}</li>)}

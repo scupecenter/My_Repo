@@ -32,7 +32,7 @@
 -- successors unlock (wf_unlock_successors) and the site is recalculated once (calc_refresh_site: the calculated milestones, the gates, the overall status).
 -- A milestone task is never marked: it completes by the normal rule (E3) once its predecessors are approved or N/A, with the latest date of its approved
 -- counting predecessors. When none of them has a date (all N/A) the milestone has no date and stays open: it is counted (milestones_without_date) and
--- reported; GSDN Workspace never invents one. Site RFI (MS4) keeps its own rule (pre-filled, then approved by L2).
+-- reported; Sham PMIS never invents one. Site RFI (MS4) keeps its own rule (pre-filled, then approved by L2).
 --
 -- WHEN IT RUNS:
 --   (a) the one-time catch-up of this migration (hns_catch_up), on every site in scope, as the System Admin who loaded it (the marker of the latest historical

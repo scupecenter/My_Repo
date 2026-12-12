@@ -6,7 +6,7 @@ import { Prisma } from '../generated/prisma/client';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
 
-export const EXPORT_ACTION_KEY = 'pmis:export_action';
+export const EXPORT_ACTION_KEY = 'sham:export_action';
 
 /** Only requests whose query has `name=value` count as an export (for a route that answers JSON by default and a file on request). */
 export type DownloadCategory = 'templates' | 'uploaded_files' | 'generated_documents';

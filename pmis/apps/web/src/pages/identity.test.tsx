@@ -32,9 +32,9 @@ describe('applyBrand', () => {
   });
   it('is independent of the light/dark theme', () => {
     html().setAttribute('data-theme', 'dark');
-    applyBrand('aljeel');
+    applyBrand('sham');
     expect(html().getAttribute('data-theme')).toBe('dark');
-    expect(html().getAttribute('data-brand')).toBe('aljeel');
+    expect(html().getAttribute('data-brand')).toBe('sham');
     html().removeAttribute('data-theme');
   });
 });
@@ -43,7 +43,7 @@ describe('Settings > Identity & themes', () => {
   it('shows the six designs with previews, the current default, the choice toggle and the locked status colours', async () => {
     await signIn('pm');
     settings();
-    for (const b of ['current', 'aljeel', 'executive', 'field', 'obsidian', 'sahara']) {
+    for (const b of ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara']) {
       expect(await screen.findByTestId(`identity-card-${b}`)).toBeInTheDocument();
       expect(screen.getByTestId(`identity-preview-${b}`)).toBeInTheDocument();
     }
@@ -60,16 +60,16 @@ describe('Settings > Identity & themes', () => {
     await api.post('/__mock/step-up');
     const u = userEvent.setup();
     settings();
-    await u.click(await screen.findByTestId('identity-default-aljeel'));
+    await u.click(await screen.findByTestId('identity-default-sham'));
     await u.click(screen.getByTestId('identity-allow'));
     await u.click(screen.getByTestId('identity-save'));
-    expect(await screen.findByTestId('identity-confirm')).toHaveTextContent('Default design: Aljeel. Everyone sees this design.');
+    expect(await screen.findByTestId('identity-confirm')).toHaveTextContent('Default design: Sham. Everyone sees this design.');
     await u.type(screen.getByTestId('identity-dialog-reason'), 'Owner decision 2026-11-19');
     await u.click(screen.getByTestId('identity-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('identity-current-aljeel')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('identity-current-sham')).toBeInTheDocument());
     const s = await api.get<UiIdentity>('/settings/identity');
-    expect(s).toMatchObject({ default_brand: 'aljeel', allow_user_choice: false, updated_by: { employee_id: '1001' } });
-    expect((await api.get<Me>('/me')).user).toMatchObject({ ui_brand: null, brand: 'aljeel' });
+    expect(s).toMatchObject({ default_brand: 'sham', allow_user_choice: false, updated_by: { employee_id: '1001' } });
+    expect((await api.get<Me>('/me')).user).toMatchObject({ ui_brand: null, brand: 'sham' });
   });
 
   it('is read-only for a user who may not change it, and the API refuses the change', async () => {
@@ -164,7 +164,7 @@ describe('Settings > Identity > the logo outside the app (0243: sign-in pages an
   const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
   const uploadApi = async () => { const f = new FormData(); f.append('file', png()); f.append('reason', 'The first logo'); await api.put('/settings/identity/logo', { body: f }); };
   const display = (version: number, show_on_login: boolean, use_as_favicon: boolean) => api.patch<{ version: number }>('/settings/identity/logo/display', { version, body: { show_on_login, use_as_favicon, reason: 'Owner decision 2026-11-27, logo' } });
-  const favicon = () => document.getElementById('pmis-logo-favicon') as HTMLLinkElement | null;
+  const favicon = () => document.getElementById('sham-logo-favicon') as HTMLLinkElement | null;
 
   it('is closed by default: an uploaded logo is not public until an admin switches a place on', async () => {
     await signIn('pm');
@@ -241,10 +241,10 @@ describe('My profile > Appearance', () => {
     await signIn('pm');
     await api.post('/__mock/step-up');
     const cur = await api.get<UiIdentity>('/settings/identity');
-    await api.put('/settings/identity', { version: cur.version, body: { default_brand: 'aljeel', allow_user_choice: false, reason: 'One design for everyone' } });
+    await api.put('/settings/identity', { version: cur.version, body: { default_brand: 'sham', allow_user_choice: false, reason: 'One design for everyone' } });
     renderApp(<Profile />);
     expect(await screen.findByTestId('pf-brand')).toBeDisabled();
-    expect(screen.getByTestId('pf-brand-note')).toHaveTextContent('Your administrator set one design for everyone (Aljeel)');
+    expect(screen.getByTestId('pf-brand-note')).toHaveTextContent('Your administrator set one design for everyone (Sham)');
     const p = await api.get<{ version: number }>('/me/profile');
     expect(await errCode(api.patch('/me/profile', { version: p.version, body: { ui_brand: 'field' } }))).toBe('403:field_read_only');
   });

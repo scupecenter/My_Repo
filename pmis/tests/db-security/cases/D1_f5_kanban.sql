@@ -5,12 +5,12 @@
 -- Each case runs in a transaction that the runner rolls back.
 
 -- @case F5-01
--- @title The functions of 0118 are SECURITY DEFINER with search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked; the application role keeps its doors (sv_screen_module was one since 0065)
+-- @title The functions of 0118 are SECURITY DEFINER with search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; the application role keeps its doors (sv_screen_module was one since 0065)
 -- @category f5-kanban
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
-         has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('kanban_wip_json', 'admin_set_kanban_wip_limits', 'sv_screen_module')
 )
@@ -18,7 +18,7 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 3 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%')) THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT app) THEN 'door not granted'
   ELSE 'ok' END;

@@ -37,7 +37,7 @@ export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'c
   compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default', contrast: 'standard' } },
 };
 
-const KEY = 'pmis.appearance';
+const KEY = 'sham.appearance';
 
 export const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
   typeof v === 'string' && (APPEARANCE_OPTIONS[k] as readonly string[]).includes(v);

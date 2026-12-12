@@ -2,7 +2,7 @@ import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePutUiLogo, useSetUiIdentity, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
+import { usePutUiLogo, useSetUiIdentity, useSetUiProductName, useUiProductName, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { BRAND_SWATCHES, BRANDS, type Brand } from '@/lib/brands';
@@ -10,6 +10,41 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
+import { DEFAULT_PRODUCT_NAME } from '@/lib/useProductName';
+
+/** 0920: the product name of the browser tab title and the app manifest: one organization label, edited with a reason (audited). */
+function ProductNameCard({ canEdit }: { canEdit: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useUiProductName(), set = useSetUiProductName();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="identity-product-loading" />;
+  const cur = q.data;
+  const v = draft ?? cur.name;
+  const clean = v.trim();
+  const valid = clean.length >= 2 && clean.length <= 60;
+  const dirty = clean !== cur.name;
+  return (
+    <fieldset data-testid="identity-product">
+      <legend className="mb-1 text-sm font-semibold">{t('identity.product_title')}</legend>
+      <p className="mb-2 text-xs text-mute">{t('identity.product_note')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input w-80 max-w-full" data-testid="identity-product-name" value={v} maxLength={60} disabled={!canEdit}
+          aria-label={t('identity.product_title')} onChange={(e) => setDraft(e.target.value)} />
+        {canEdit && <button className="btn btn-accent" data-testid="identity-product-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        {canEdit && !cur.is_default && <button className="btn" data-testid="identity-product-default" onClick={() => setDraft(DEFAULT_PRODUCT_NAME)}>{t('identity.product_default')}</button>}
+      </div>
+      {draft !== null && !valid && <p className="mt-1 text-xs text-lateInk" role="alert" data-testid="identity-product-invalid">{t('identity.product_invalid')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="identity-product-dialog" title={t('identity.product_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, name: clean, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute" data-testid="identity-product-confirm">{t('identity.product_confirm', { name: clean })}</p>
+        </FormDialog>
+      )}
+    </fieldset>
+  );
+}
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
@@ -64,6 +99,7 @@ export function Identity() {
         <h2 className="font-bold">{t('identity.title')}</h2>
         <p className="text-sm text-mute">{t('identity.note')}</p>
       </div>
+      <ProductNameCard canEdit={!ro} />
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t('identity.default')}</legend>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label={t('identity.default')}>

@@ -55,14 +55,14 @@ test('admin: /settings index, limits page, change, Arabic, reset; staff: read-on
   await expect(page.getByTestId('oplimits-updated')).toContainText('Walk Admin');
   await shot(page, 'en-saved');
   // Arabic, right to left
-  await page.evaluate(() => localStorage.setItem('pmis.locale', 'ar'));
+  await page.evaluate(() => localStorage.setItem('sham.locale', 'ar'));
   await page.goto('/admin/settings/security/limits');
   await expect(page.getByTestId('page-ops-limits')).toBeVisible();
   await shot(page, 'ar-limits');
   await page.goto('/settings');
   await expect(page.getByTestId('settings-index')).toBeVisible();
   await shot(page, 'ar-index');
-  await page.evaluate(() => localStorage.setItem('pmis.locale', 'en'));
+  await page.evaluate(() => localStorage.setItem('sham.locale', 'en'));
   // back to defaults
   await page.goto('/admin/settings/security/limits');
   await page.getByTestId('oplimits-reset-all').click();

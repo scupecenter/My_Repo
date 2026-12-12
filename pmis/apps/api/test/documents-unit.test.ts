@@ -136,7 +136,7 @@ describe('suggestions from file names', () => {
 
 describe('storage drivers', () => {
   it('keeps files on local disk under random keys and refuses keys that leave the directory', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'pmis-local-'));
+    const dir = mkdtempSync(join(tmpdir(), 'sham-local-'));
     const s = new LocalStorage(dir);
     const key = newObjectKey('docs');
     expect(key).toMatch(/^docs\/\d{4}\/\d{2}\/[0-9a-f-]{36}$/);
@@ -176,10 +176,10 @@ describe('storage drivers', () => {
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     try {
       const port = (server.address() as { port: number }).port;
-      const s = new S3Storage({ endpoint: `http://127.0.0.1:${port}`, bucket: 'pmis-docs', accessKey: 'AK', secretKey: 'SK', region: 'us-east-1' });
+      const s = new S3Storage({ endpoint: `http://127.0.0.1:${port}`, bucket: 'sham-docs', accessKey: 'AK', secretKey: 'SK', region: 'us-east-1' });
       const key = newObjectKey('docs');
       await s.put(key, Buffer.from('payload'));
-      expect(seen[0]).toBe(`PUT /pmis-docs/${key}?x-id=PutObject`);
+      expect(seen[0]).toBe(`PUT /sham-docs/${key}?x-id=PutObject`);
       const chunks: Buffer[] = [];
       for await (const c of await s.get(key)) chunks.push(c as Buffer);
       expect(Buffer.concat(chunks).toString()).toBe('payload');
@@ -193,16 +193,16 @@ describe('storage drivers', () => {
 });
 
 describe('storage configuration', () => {
-  const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: '0123456789abcdef0123', TOTP_ENC_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', FILE_ENC_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', PMIS_CONTEXT_KEY: 'd'.repeat(64) };
+  const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: '0123456789abcdef0123', TOTP_ENC_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', FILE_ENC_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', SHAM_CONTEXT_KEY: 'd'.repeat(64) };
   it('uses local disk unless S3 is fully configured', () => {
     expect(loadConfig(env).storage).toMatchObject({ driver: 'local', localDir: './storage' });
-    expect(loadConfig({ ...env, STORAGE_DIR: '/var/lib/pmis/files' }).storage).toMatchObject({ driver: 'local', localDir: '/var/lib/pmis/files' });
-    const s3 = { S3_ENDPOINT: 'http://127.0.0.1:9000', S3_BUCKET: 'pmis', S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 'b', S3_REGION: 'eu-west-1' };
-    expect(loadConfig({ ...env, ...s3 }).storage).toMatchObject({ driver: 's3', s3: { endpoint: 'http://127.0.0.1:9000', bucket: 'pmis', region: 'eu-west-1' } });
+    expect(loadConfig({ ...env, STORAGE_DIR: '/var/lib/sham/files' }).storage).toMatchObject({ driver: 'local', localDir: '/var/lib/sham/files' });
+    const s3 = { S3_ENDPOINT: 'http://127.0.0.1:9000', S3_BUCKET: 'sham', S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 'b', S3_REGION: 'eu-west-1' };
+    expect(loadConfig({ ...env, ...s3 }).storage).toMatchObject({ driver: 's3', s3: { endpoint: 'http://127.0.0.1:9000', bucket: 'sham', region: 'eu-west-1' } });
     expect(storageFor(loadConfig({ ...env, ...s3 }).storage).driver).toBe('s3');
     expect(storageFor(loadConfig(env).storage).driver).toBe('local');
   });
   it('refuses a half-set S3 configuration', () => {
-    expect(() => loadConfig({ ...env, S3_ENDPOINT: 'http://127.0.0.1:9000', S3_BUCKET: 'pmis' })).toThrow(/S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY/);
+    expect(() => loadConfig({ ...env, S3_ENDPOINT: 'http://127.0.0.1:9000', S3_BUCKET: 'sham' })).toThrow(/S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY/);
   });
 });

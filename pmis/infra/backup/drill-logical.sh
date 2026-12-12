@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Telecom Site Delivery Workspace: logical restore drill on a scratch database (no restic, no pgBackRest).
+# Sham PMIS: logical restore drill on a scratch database (no restic, no pgBackRest).
 # Dumps SOURCE_DB (custom format), restores it into a new scratch database, compares row counts of every table, drops the scratch
 # database, prints a result block to paste into infra/restore-drill.md. Never point it at the live database as the target:
 # the scratch name is generated and the script refuses to drop anything that does not start with "drill_".

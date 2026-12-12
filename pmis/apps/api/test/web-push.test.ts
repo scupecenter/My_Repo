@@ -55,7 +55,7 @@ describe('web push', () => {
     expect(ad.status).toBe(200);
     expect(ad.body.enabled).toBe(true);
     expect(ad.body.subscriptions).toBeGreaterThanOrEqual(1);
-    const w = await db.query(`SELECT has_table_privilege('pmis_app', 'push_subscriptions', 'INSERT') AS w`);
+    const w = await db.query(`SELECT has_table_privilege('sham_app', 'push_subscriptions', 'INSERT') AS w`);
     expect(w.rows[0].w).toBe(false);
   });
 

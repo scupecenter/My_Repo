@@ -10,7 +10,10 @@ export interface PickerItem {
   employee_id: string | null;
 }
 
-export interface UserRef { id: string; display_name: string; employee_id: string | null }
+/** 8072: a presence snapshot attached to user refs in connect surfaces while the door is on (absent while it is off). */
+export interface PresenceRef { status: string; message: string | null; last_active_at?: string | null }
+
+export interface UserRef { id: string; display_name: string; employee_id: string | null; presence?: PresenceRef }
 export interface DepartmentRef { id: string; code: string; name_en: string; name_ar: string | null }
 export interface GroupRef { id: string; name: string; is_system_admins: boolean }
 
@@ -20,9 +23,9 @@ export interface UserDto extends UserRef {
   locale: string;
   theme: string;
   /** 0130: the stored personal UI design; null = the organization default. */
-  ui_brand: 'current' | 'aljeel' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
+  ui_brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
   /** 0130: the design the user sees (ui_effective_brand). */
-  brand: 'current' | 'aljeel' | 'executive' | 'field' | 'obsidian' | 'sahara';
+  brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara';
   /** 0241: the stored personal appearance choices; {} = the organization defaults. 0197: may carry the key `sidebar` (the personal side menu). */
   ui_prefs: ProfileUiPrefs;
   /** 0241: the appearance the user sees (ui_effective_prefs: own choices, else the organization defaults). */
@@ -103,7 +106,7 @@ interface UserDbRow {
 }
 
 /**
- * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (pmis_app cannot read
+ * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (sham_app cannot read
  * local_credentials). `version` is the microsecond epoch of users.updated_at: an integer that changes with every write to the row.
  */
 const USER_SELECT = Prisma.sql`u.id::text AS id, u.email, u.display_name, trim(u.employee_id) AS employee_id, u.phone, u.status::text AS status,

@@ -61,7 +61,7 @@ const tAr = await page.title(), h1Ar = await page.textContent('#title');
 ok(await page.getAttribute('html', 'dir') === 'rtl', 'default is RTL Arabic');
 await page.click('#langBtn');
 const tEn = await page.title();
-ok(tEn !== tAr && tEn === 'GSDN Workspace — Infrastructure Sizing Tool' && (await page.textContent('#title')) !== h1Ar, `AR->EN toggle changes title ("${tEn}")`);
+ok(tEn !== tAr && tEn === 'Sham PMIS — Infrastructure Sizing Tool' && (await page.textContent('#title')) !== h1Ar, `AR->EN toggle changes title ("${tEn}")`);
 ok(await page.getAttribute('html', 'dir') === 'ltr', 'EN is LTR');
 ok(/v1\.0/.test(await page.textContent('#subtitle')), 'version label in header');
 await page.click('#langBtn');
@@ -76,22 +76,24 @@ ok(await p2.inputValue('#in-S') === '1500' && await p2.inputValue('#in-C') === '
 await p2.close();
 
 console.log('JSON save/load');
-await page.fill('#h-org', 'Aljeel IT'); await page.fill('#h-scen', 'Test A');
+await page.fill('#h-org', 'Sham IT'); await page.fill('#h-scen', 'Test A');
 const saved = await page.evaluate(() => JSON.stringify(window.exportScenario()));
 const sj = JSON.parse(saved);
-ok(sj.tool === 'gsdn-pmis-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.header.org === 'Aljeel IT', 'exported JSON has tool, version, inputs, header');
-await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 10 } })));
+ok(sj.tool === 'sham-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.header.org === 'Sham IT', 'exported JSON has tool, version, inputs, header');
+await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: 10 } })));
 ok(await page.inputValue('#in-S') === '10', 'import changes state');
+await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 20 } })));
+ok(await page.inputValue('#in-S') === '20', 'import of a file with the gsdn-pmis-sizing tool id still works');
 const good = await page.evaluate(t => window.importScenarioText(t), saved);
-ok(good && await page.inputValue('#in-S') === '1500' && await page.inputValue('#in-C') === '150' && await page.inputValue('#h-org') === 'Aljeel IT', 'JSON round-trip restores inputs and header');
+ok(good && await page.inputValue('#in-S') === '1500' && await page.inputValue('#in-C') === '150' && await page.inputValue('#h-org') === 'Sham IT', 'JSON round-trip restores inputs and header');
 const rej = await page.evaluate(() => [
   'not json', '[]', '{}',
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 2, inputs: {} }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { bogus: 1 } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 'abc' } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: -5 } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { util: 500 } }),
-  JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: {}, header: { evil: 'x' } })
+  JSON.stringify({ tool: 'sham-sizing', version: 2, inputs: {} }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { bogus: 1 } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: 'abc' } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { S: -5 } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: { util: 500 } }),
+  JSON.stringify({ tool: 'sham-sizing', version: 1, inputs: {}, header: { evil: 'x' } })
 ].map(t => window.importScenarioText(t)));
 ok(rej.every(x => x === false), `malformed/invalid files rejected (${rej.join(',')})`);
 ok(await page.inputValue('#in-S') === '1500', 'state unchanged after rejection');
@@ -113,7 +115,7 @@ console.log('screenshots');
 await page.evaluate(() => { localStorage.clear(); });
 await page.goto(URL0, { waitUntil: 'domcontentloaded' });
 await page.emulateMedia({ colorScheme: 'light' });
-await page.fill('#h-org', 'Aljeel IT'); await page.fill('#h-by', 'IT Planning'); await page.fill('#h-scen', 'Full');
+await page.fill('#h-org', 'Sham IT'); await page.fill('#h-by', 'IT Planning'); await page.fill('#h-scen', 'Full');
 await page.click('#bScen');
 await page.screenshot({ path: path.join(dir, 'screenshot-ar.png'), fullPage: true });
 await page.emulateMedia({ colorScheme: 'dark' });

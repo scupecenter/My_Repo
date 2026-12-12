@@ -18,3 +18,6 @@ Warn when pr_no or po_wo_no already exists on another record. Warn only, never b
 - While typing, `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` and the record form shows a soft note under the field (EN/AR).
 - Covered: Procurement and GECOL record form and warnings box. Left out: Contractors, Invoices and other registers that only read PR / PO numbers, and bulk template upload (a warning shows on the saved record afterwards).
 - Note: one purchase request can legitimately cover several sites, so a repeat is a prompt to check, not an error.
+
+## Later change (C3-19, migration 8005)
+The fixed list of columns is replaced by the flag `register_fields.warn_duplicates`, set per text column in Settings > Register columns; the three columns above stay on and more number columns are seeded on. See `docs/specs/c3-19-duplicate-number-warning-setting.md`.

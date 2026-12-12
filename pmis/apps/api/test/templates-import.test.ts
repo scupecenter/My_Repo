@@ -256,23 +256,23 @@ describe('upload: rejections are logged and make no batch', () => {
     const marked = await addZipEntry(withMacro, 'xl/vbaProject.bin', Buffer.from('MZ'));
     expect((await uploadFile(t.entry.api, marked, 'plain.xlsx')).body).toMatchObject({ reason: 'macros_not_allowed' });
     // oversize: 413 and a log row
-    process.env.PMIS_IMPORT_MAX_BYTES = '4096';
+    process.env.SHAM_IMPORT_MAX_BYTES = '4096';
     try {
       const big = await uploadFile(t.entry.api, Buffer.alloc(9000, 1), 'big.xlsx');
       expect(big.status).toBe(413);
       expect(big.body).toMatchObject({ reason: 'size_or_rows_exceeded' });
       expect((await logRows('size_or_rows_exceeded'))[0]).toBeTruthy();
     } finally {
-      delete process.env.PMIS_IMPORT_MAX_BYTES;
+      delete process.env.SHAM_IMPORT_MAX_BYTES;
     }
     // too many rows
-    process.env.PMIS_IMPORT_MAX_ROWS = '2';
+    process.env.SHAM_IMPORT_MAX_ROWS = '2';
     try {
       const rows: CellMap[] = [1, 2, 3].map((i) => ({ [H.site]: `ZZ-${i}`, [H.pr]: `P${i}` }));
       const three = await fillTemplate(dl.buffer, rows);
       expect((await uploadFile(t.entry.api, three)).body).toMatchObject({ reason: 'size_or_rows_exceeded' });
     } finally {
-      delete process.env.PMIS_IMPORT_MAX_ROWS;
+      delete process.env.SHAM_IMPORT_MAX_ROWS;
     }
     // a formula is a cell error of its row; the rest of the file goes on
     const site = await makeSite(db, R, { prefix: 'TPL' });

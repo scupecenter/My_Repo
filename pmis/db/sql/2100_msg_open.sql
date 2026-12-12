@@ -144,8 +144,9 @@ ALTER TABLE public.messages
 
 CREATE TABLE public.message_attachments (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  thread_id     UUID REFERENCES public.message_threads(id) ON DELETE CASCADE,   -- set when the upload is sent with a message
   message_id    UUID REFERENCES public.messages(id) ON DELETE CASCADE,   -- null while the upload waits to be sent
-  uploader_id   UUID NOT NULL REFERENCES users(id),
+  uploaded_by   UUID NOT NULL REFERENCES users(id),
   original_name TEXT NOT NULL CHECK (char_length(btrim(original_name)) BETWEEN 1 AND 300),
   ext           TEXT NOT NULL CHECK (ext ~ '^[a-z0-9]{1,10}$'),
   mime_type     TEXT NOT NULL CHECK (char_length(mime_type) BETWEEN 3 AND 120),
@@ -155,7 +156,7 @@ CREATE TABLE public.message_attachments (
   created_at    TIMESTAMPTZ(6) NOT NULL DEFAULT now()
 );
 CREATE INDEX message_attachments_msg ON public.message_attachments (message_id) WHERE message_id IS NOT NULL;
-CREATE INDEX message_attachments_pending ON public.message_attachments (uploader_id) WHERE message_id IS NULL;
+CREATE INDEX message_attachments_pending ON public.message_attachments (uploaded_by) WHERE message_id IS NULL;
 
 CREATE TABLE public.message_links (
   message_id   UUID NOT NULL REFERENCES public.messages(id) ON DELETE CASCADE,
@@ -218,7 +219,7 @@ BEGIN
     RAISE EXCEPTION 'the file is too large for messages' USING ERRCODE = 'check_violation'; END IF;
   IF p_sha IS NULL OR NOT (p_sha ~ '^[0-9a-f]{64}$') OR p_key IS NULL OR NOT (p_key ~ '^[A-Za-z0-9/_-]{6,200}$') THEN
     RAISE EXCEPTION 'the stored file is not valid' USING ERRCODE = 'check_violation'; END IF;
-  INSERT INTO public.message_attachments (uploader_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
+  INSERT INTO public.message_attachments (uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   VALUES (a, btrim(p_name), p_ext, coalesce(p_mime, 'application/octet-stream'), p_size, p_sha, p_key) RETURNING id INTO aid;
   RETURN aid;
 END $$;
@@ -228,6 +229,7 @@ CREATE OR REPLACE FUNCTION msg_links_write(p_message uuid, p_links jsonb) RETURN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE f jsonb := public.messaging_features(); e jsonb; n int := 0; lbl text; sid uuid; rkey text; eid text;
 BEGIN
+  -- grant-gate: internal helper. Not granted to pmis_app or PUBLIC; only msg_start, msg_reply and the channel doors call it, and each checks the actor first.
   IF p_links IS NULL OR jsonb_typeof(p_links) <> 'array' OR jsonb_array_length(p_links) = 0 THEN RETURN; END IF;
   IF jsonb_array_length(p_links) > (f ->> 'max_record_links')::int THEN
     RAISE EXCEPTION 'a message links at most % records', (f ->> 'max_record_links') USING ERRCODE = 'check_violation'; END IF;
@@ -263,10 +265,10 @@ BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN; END IF;
   IF array_length(p_ids, 1) > (f ->> 'max_attachments_per_message')::int THEN
     RAISE EXCEPTION 'a message carries at most % files', (f ->> 'max_attachments_per_message') USING ERRCODE = 'check_violation'; END IF;
-  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploader_id = a AND message_id IS NULL)
+  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL)
      <> array_length(p_ids, 1) THEN
     RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.message_attachments SET message_id = p_message WHERE id = ANY (p_ids);
+  UPDATE public.message_attachments SET message_id = p_message, thread_id = (SELECT x.thread_id FROM public.messages x WHERE x.id = p_message) WHERE id = ANY (p_ids);
 END $$;
 
 DROP FUNCTION public.msg_start(uuid, text, text);
@@ -336,7 +338,6 @@ BEGIN
     RAISE EXCEPTION 'the message text is empty or too long' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
   SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
-  PERFORM set_config('app.msg_write', '1', true);
   UPDATE public.messages SET body = p_body, edited_at = clock_timestamp() WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_edited', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
@@ -359,7 +360,6 @@ BEGIN
     RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
   SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
-  PERFORM set_config('app.msg_write', '1', true);
   UPDATE public.messages SET body = '', deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_deleted', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
@@ -390,8 +390,8 @@ BEGIN
     INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   END IF;
   INSERT INTO public.messages (thread_id, author_id, body, forwarded_from) VALUES (tid, a, m.body, m.id) RETURNING id INTO mid;
-  INSERT INTO public.message_attachments (message_id, uploader_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
-  SELECT mid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
+  INSERT INTO public.message_attachments (message_id, thread_id, uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
+  SELECT mid, tid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = tid;
   UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = tid AND user_id = a;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
@@ -446,7 +446,8 @@ END $$;
 CREATE OR REPLACE FUNCTION messages_guarded_write() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF app_is_seeding() OR current_setting('app.msg_write', true) = '1' THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  -- door rule: only the owner of the msg_* doors (SECURITY DEFINER, so current_user is the definer role) or seeding; a plain session setting cannot open the wall
+  IF app_is_seeding() OR current_user IN ('pmis_definer', 'sham_definer') THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
   RAISE EXCEPTION 'messages change only through the msg_* doors (% blocked)', TG_OP USING ERRCODE = 'insufficient_privilege';
 END $$;
 DROP TRIGGER messages_append_only ON public.messages;
@@ -462,7 +463,7 @@ ALTER TABLE public.message_reads ENABLE ROW LEVEL SECURITY;        ALTER TABLE p
 
 CREATE POLICY rls_select ON public.message_attachments FOR SELECT USING (
   app_is_seeding()
-  OR (message_id IS NULL AND uploader_id = app_actor())
+  OR (message_id IS NULL AND uploaded_by = app_actor())
   OR (message_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id AND public.msg_is_participant(m.thread_id))));
 CREATE POLICY rls_select ON public.message_links FOR SELECT USING (
   app_is_seeding() OR EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id AND public.msg_is_participant(m.thread_id)));
@@ -501,5 +502,28 @@ BEGIN
       'msg_mark_read(uuid)','msg_mark_message_read(uuid)','msg_attachment_open(uuid)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
+  END IF;
+END $$;
+
+-- Data reset plan (house pattern 0370): message_attachments, message_links, message_versions, message_reads are KEEP like their messages siblings (0011). Without a row in data_reset_plan() the
+-- coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text is patched in place, idempotent;
+-- the anchor must be found exactly once.
+DO $$
+DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('message_attachments' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'message_attachments', 'message_links', 'message_versions', 'message_reads',$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The reset owner reads and marks the KEEP tables (0152 pattern).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.message_attachments, public.message_links, public.message_versions, public.message_reads TO pmis_reset_owner;
   END IF;
 END $$;

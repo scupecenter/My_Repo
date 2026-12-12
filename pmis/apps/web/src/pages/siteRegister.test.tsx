@@ -16,7 +16,7 @@ import { Site } from './Site';
 import { Sites } from './Sites';
 
 // These tests drive the list grid; the site page now opens on the Excel-like row by default (2026-11-08).
-beforeEach(() => localStorage.setItem('pmis.site.layout', '"list"'));
+beforeEach(() => localStorage.setItem('sham.site.layout', '"list"'));
 
 const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /></Routes>;
 const A1 = taskIdOf(0, 0);

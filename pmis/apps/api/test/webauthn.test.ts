@@ -3,7 +3,7 @@ import { authenticator as makeAuthenticator } from './webauthn-authenticator';
 import { authenticationOptions, finishAuthentication, finishRegistration, registrationOptions, type RpConfig } from '../src/security/webauthn';
 
 /** Vector tests for the thin WebAuthn module, with a software authenticator built here (ES256, attestation none). */
-const rp: RpConfig = { rpId: 'pmis.example.test', rpName: 'PMIS', origins: ['https://pmis.example.test'] };
+const rp: RpConfig = { rpId: 'sham.example.test', rpName: 'Sham', origins: ['https://sham.example.test'] };
 const authenticator = () => makeAuthenticator(rp);
 describe('webauthn module', () => {
   it('registers a passkey, then signs in with it and moves the counter forward', async () => {

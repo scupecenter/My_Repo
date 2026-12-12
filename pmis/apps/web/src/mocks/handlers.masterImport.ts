@@ -41,16 +41,16 @@ function st(): State {
   let s = states.get(key);
   if (!s) {
     const run: MasterImportRun = {
-      id: 'run-0001', file_name: 'GSDN_Site_Master.xlsx', file_sha256: 'a1'.repeat(32), file_size: 2718655, status: 'previewed',
+      id: 'run-0001', file_name: 'PMIS_Site_Master.xlsx', file_sha256: 'a1'.repeat(32), file_size: 2718655, status: 'previewed',
       structure: { identified: true, columns_expected: 187, columns_found: 187, missing: [], moved: [], extra: [], register_sheets_missing: ['Contractors', 'Dismantle'], has_tpl: false },
       summary: { rows: 3, sites_matched: 2, sites_unknown: 1, cells_compared: 220, matches: 214, diffs: 3, missing_in_pmis: 1, missing_in_master: 0, exceptions: 2, applicable: 2, staff_mapped: 0, staff_rows: 2 },
       created_by: { id: uid('1001'), display_name: 'Project Manager', employee_id: '1001' }, created_at: '2026-11-04T07:30:00Z', applied_by: null, applied_at: null,
       apply_reason: null, apply_mode: null, group_id: null, outcome: null, has_file: true, version: 1,
-      // 0.15.73: the mock's System Admin may create the sites of the file that are not in GSDN Workspace
+      // 0.15.73: the mock's System Admin may create the sites of the file that are not in Sham PMIS
       create_sites_offer: { allowed: true, admin: true, regions: [1, 2, 3, 4, 5, 6, 7], reason: null },
     };
     const d = (id: string, o: Partial<MasterImportDiff>): MasterImportDiff => ({ id, sheet: 'Master', row_no: 5, source_ref: 'Master!5', site_code: 'TR-0001', site_id: null, region_id: 1,
-      master_col: null, header: null, field: null, master_value: null, pmis_value: null, kind: 'diff', reason: 'value_differs', applicable: false, resolution: 'open',
+      master_col: null, header: null, field: null, master_value: null, sham_value: null, kind: 'diff', reason: 'value_differs', applicable: false, resolution: 'open',
       resolution_note: null, resolved_by: null, resolved_at: null, ...o });
     s = {
       intake: [
@@ -61,8 +61,8 @@ function st(): State {
       ],
       runs: [run],
       diffs: { [run.id]: [
-        d('diff-1', { master_col: 'AO', header: 'CW Survey & Analysis Report / Actual Date', field: 'B4:actual_date', master_value: '2026-02-03', pmis_value: null, applicable: true }),
-        d('diff-2', { master_col: 'V', header: 'Milestone / Site Release Date', field: 'calc', master_value: '2026-01-05', pmis_value: '2026-01-02', reason: 'calculated' }),
+        d('diff-1', { master_col: 'AO', header: 'CW Survey & Analysis Report / Actual Date', field: 'B4:actual_date', master_value: '2026-02-03', sham_value: null, applicable: true }),
+        d('diff-2', { master_col: 'V', header: 'Milestone / Site Release Date', field: 'calc', master_value: '2026-01-05', sham_value: '2026-01-02', reason: 'calculated' }),
         d('diff-3', { row_no: 7, source_ref: 'Master!7', site_code: 'XX-9999', master_col: 'B', header: 'Site ID', field: 'site', master_value: 'XX-9999', kind: 'missing_in_pmis', reason: 'site_not_in_pmis', region_id: null }),
         d('diff-4', { sheet: 'Setting', row_no: 3, source_ref: 'Setting!3', site_code: null, region_id: null, master_col: 'J', header: 'Project Staff / Role', field: 'role_aliases', master_value: 'Site Engineer', kind: 'exception', reason: 'role_ambiguous' }),
       ] },
@@ -94,7 +94,7 @@ export const masterImportHandlers = [
     const name = f.name.toLowerCase();
     if (name.endsWith('.xlsm')) return rejected('macros_not_allowed', 'This is a macro-enabled workbook. Save it as a plain .xlsx.');
     const text = await f.text();
-    if (text.includes('_tpl')) return rejected('is_pmis_template', 'This file is a template issued by GSDN Workspace (it has the _tpl sheet): upload it on the Templates page.');
+    if (text.includes('_tpl')) return rejected('is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page.');
     if (!text.includes('Master')) return rejected('not_a_master', 'This file is not the Site Master: it has no sheet "Master".');
     const base = st().runs[0]!;
     // 0.15.3: a big Master (a test file named with `bigmaster<rows>`) is compared in the background: 202 `staging`, 100 rows more per read
@@ -142,7 +142,7 @@ export const masterImportHandlers = [
   http.get(`${B}/master-import/runs/:id/export`, () => adminOnly()
     ?? new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Disposition': 'attachment; filename="master-comparison_run.xlsx"', 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } })),
   http.get(`${B}/master-import/runs/:id/file`, () => adminOnly()
-    ?? new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Disposition': 'attachment; filename="GSDN_Site_Master.xlsx"' } })),
+    ?? new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Disposition': 'attachment; filename="PMIS_Site_Master.xlsx"' } })),
   http.post(`${B}/master-import/runs/:id/apply`, async ({ params, request }) => {
     const g = adminOnly(); if (g) return g;
     const r = st().runs.find((x) => x.id === params.id);
@@ -186,7 +186,7 @@ export const masterImportHandlers = [
         ...(big ? { queued: true, job_id: uid('job'), rows: rowsToSend } : {}) }] as Record<string, unknown>[], skipped: [] as Record<string, unknown>[],
       registers: false, register_notes: [] as Record<string, unknown>[],
       reapply, discarded: (reapply ? [{ id: uid('batch'), stream_code: 'CW', register_key: null, status_before: 'in_approval', rows_rejected: 1, rows_sent_open: 0 }] : []) as Record<string, unknown>[],
-      // 0.15.73: the Site ID of the file that is not in GSDN Workspace (XX-9999, row 7) is created first
+      // 0.15.73: the Site ID of the file that is not in Sham PMIS (XX-9999, row 7) is created first
       ...(body.create_sites ? { create_sites: { batch_id: uid('batch'), created: [{ row_no: 7, site_code: 'XX-9999', site_id: uid('site'), region_id: 1, self_approval: true }], skipped: [],
         created_count: 1, skipped_count: 0 } } : {}) };
     if (body.historical_load?.registers && !draft) {
@@ -283,12 +283,13 @@ export const masterImportHandlers = [
   http.put(`${B}/import-aliases`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
-    const b = await request.json() as { kind: keyof State['aliases']; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
+    const b = await request.json() as { kind: keyof State['aliases']; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; is_active?: boolean; reason: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
     const list = st().aliases[b.kind];
     const key = b.alias.trim().toLowerCase();
     const a: ImportAlias = alias(b.kind, b.label ?? b.alias, b.target ?? null, b.target ?? null, b.target ? 'mapped' : b.status ?? 'unmapped');
     a.alias = key;
+    a.is_active = b.is_active ?? true;
     const i = list.findIndex((x) => x.alias === key);
     if (i >= 0) list[i] = a; else list.push(a);
     return HttpResponse.json(a);

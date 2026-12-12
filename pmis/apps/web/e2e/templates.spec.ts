@@ -13,7 +13,7 @@ const openMore = async (page: Page) => { await page.getByTestId('register-tools'
 for (const c of CASES) {
   test.describe(`${c.locale}/${c.theme}`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+      await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
       await login(page, 'pm');
       await expect(page.locator('html')).toHaveAttribute('dir', c.locale === 'ar' ? 'rtl' : 'ltr');
       if (c.theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

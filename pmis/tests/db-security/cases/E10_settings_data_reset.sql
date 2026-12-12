@@ -1,8 +1,8 @@
 -- Project data reset in Settings (migration 0146, contract 0.15.62): the most destructive function of the system. The plan, the deletes and the checks live in
--- data_reset_core (owner pmis_reset_owner, executed only by pmis_definer and the superuser); the doors admin_data_reset_* (owner pmis_definer) need a System
--- Admin acting without delegation, in a live session of their own, with a step-up; four eyes are checked in the database. pmis_app has no right on
+-- data_reset_core (owner sham_reset_owner, executed only by sham_definer and the superuser); the doors admin_data_reset_* (owner sham_definer) need a System
+-- Admin acting without delegation, in a live session of their own, with a step-up; four eyes are checked in the database. sham_app has no right on
 -- data_reset_requests, data_reset_request_files and data_reset_marker (the marker that lets the reset role through the delete guards). The System Log source
--- backup (the backup precondition) is never written by pmis_app. Alice: CW Team Lead in Tripoli, not a System Admin. DEL_ALL: a delegate of the System Admin.
+-- backup (the backup precondition) is never written by sham_app. Alice: CW Team Lead in Tripoli, not a System Admin. DEL_ALL: a delegate of the System Admin.
 -- ADMIN: the System Admin (the fixtures have no signed-in session for it, so every door stops at the session check). Each case is rolled back.
 
 -- @case DR-01
@@ -108,7 +108,7 @@ SELECT admin_data_reset_approve(gen_random_uuid(), 'Alice approves a reset', 1),
 -- @end
 
 -- @case DR-12
--- @title pmis_app writes a successful backup into the System Log (the backup precondition of the run)
+-- @title sham_app writes a successful backup into the System Log (the backup precondition of the run)
 -- @category settings-data-reset
 -- @actor ADMIN
 -- @region *
@@ -144,29 +144,29 @@ SELECT concat_ws('|', data_reset_deleting(), data_reset_maintenance());
 -- @end
 
 -- @case DR-16
--- @title Control: the shape of the functions (owners, SECURITY DEFINER, search_path ending in pg_temp, PUBLIC revoked), the doors of pmis_app, no table right of pmis_app (0152: two data_reset_core, the scope doors)
+-- @title Control: the shape of the functions (owners, SECURITY DEFINER, search_path ending in pg_temp, PUBLIC revoked), the doors of sham_app, no table right of sham_app (0152: two data_reset_core, the scope doors)
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
 -- @expect output 4|37|12|0|0
 SELECT concat_ws('|',
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('data_reset_core', 'data_reset_delete_unkept', 'data_reset_deleting')
-     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_reset_owner' AND p.proconfig::text LIKE '%pg_temp%'),
+     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_reset_owner' AND p.proconfig::text LIKE '%pg_temp%'),
   (SELECT count(*) FROM pg_proc p WHERE p.proname LIKE ANY (ARRAY['data_reset\_%', 'admin_data_reset\_%', 'admin_set_data_reset_settings'])
      AND p.proname NOT IN ('data_reset_core', 'data_reset_delete_unkept', 'data_reset_deleting', 'data_reset_plan', 'data_reset_rows_guard', 'data_reset_no_truncate')
-     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer' AND p.proconfig::text LIKE '%pg_temp%' AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
+     AND p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer' AND p.proconfig::text LIKE '%pg_temp%' AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('data_reset_maintenance', 'data_reset_state_json', 'data_reset_request_get', 'admin_data_reset_request',
        'admin_data_reset_approve', 'admin_data_reset_cancel', 'admin_data_reset_start', 'admin_data_reset_execute', 'admin_data_reset_fail',
        'admin_data_reset_files_claim', 'admin_data_reset_files_record', 'admin_set_data_reset_settings')
-     AND has_function_privilege('pmis_app', p.oid, 'EXECUTE')),
+     AND has_function_privilege('sham_app', p.oid, 'EXECUTE')),
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('data_reset_core', 'data_reset_delete_unkept', 'data_reset_plan', 'data_reset_require_admin', 'data_reset_log',
-       'data_reset_lock_request', 'data_reset_backup', 'data_reset_err') AND has_function_privilege('pmis_app', p.oid, 'EXECUTE')),
-  (SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'pmis_app'
+       'data_reset_lock_request', 'data_reset_backup', 'data_reset_err') AND has_function_privilege('sham_app', p.oid, 'EXECUTE')),
+  (SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'sham_app'
      AND table_name IN ('data_reset_requests', 'data_reset_request_files', 'data_reset_marker')));
 -- @end
 
 -- Migration 0152 (contract 0.15.71): the selectable reset. The closure of the chosen parts is computed by the database; the scoped core and the identity
--- writes (deactivating accounts, removing assignments, groups and delegations) are never callable by pmis_app.
+-- writes (deactivating accounts, removing assignments, groups and delegations) are never callable by sham_app.
 
 -- @case DR-17
 -- @title The System Admin calls the scoped reset core directly with one part (no request, no second admin, no backup check)
@@ -200,7 +200,7 @@ SELECT idm_data_reset_identity(ARRAY['roles'], ARRAY['{{ALICE}}'::uuid]);
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
--- @expect output acquisition,as_built,car_dispatcher,change_control,contract_boq,custom_registers,daily_plan,deliverables,dismantle,documents,financial_advances,gecol,hlc,imports,incidents,invoices,issues,kpi,lessons_learned,meetings,permits,procurement,quality,readiness,rf_design,risks,sites,tools_equipment,warehouse,warranty_dlp
+-- @expect output acceptance_tests,acquisition,as_built,car_dispatcher,change_control,contract_boq,custom_registers,daily_plan,deliverables,dismantle,documents,financial_advances,gecol,hlc,imports,incidents,invoices,issues,kpi,lessons_learned,meetings,permits,procurement,quality,readiness,rf_design,risks,sites,tenders,tools_equipment,warehouse,warranty_dlp
 SELECT array_to_string(data_reset_closure(ARRAY['sites']), ',');
 -- @end
 
@@ -257,16 +257,16 @@ UPDATE data_reset_requests SET requested_parts = ARRAY['users'], scope_hash = re
 -- @region 1
 -- @expect output t|t|f|f|t|3
 SELECT concat_ws('|',
-  (SELECT pg_get_userbyid(p.proowner) = 'pmis_identity_owner' AND p.prosecdef AND p.proconfig::text LIKE '%pg_temp%' FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
-  (SELECT has_function_privilege('pmis_reset_owner', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
-  (SELECT has_function_privilege('pmis_definer', p.oid, 'EXECUTE') OR has_function_privilege('pmis_app', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
-  (SELECT bool_or(has_function_privilege('pmis_app', p.oid, 'EXECUTE')) FROM pg_proc p WHERE p.proname IN ('data_reset_core', 'data_reset_user_kept', 'data_reset_group_kept', 'data_reset_check_scope', 'data_reset_plan_json')),
-  (SELECT has_function_privilege('pmis_app', 'data_reset_dry_run(text[],jsonb)', 'EXECUTE')),
+  (SELECT pg_get_userbyid(p.proowner) = 'sham_identity_owner' AND p.prosecdef AND p.proconfig::text LIKE '%pg_temp%' FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
+  (SELECT has_function_privilege('sham_reset_owner', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
+  (SELECT has_function_privilege('sham_definer', p.oid, 'EXECUTE') OR has_function_privilege('sham_app', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'idm_data_reset_identity'),
+  (SELECT bool_or(has_function_privilege('sham_app', p.oid, 'EXECUTE')) FROM pg_proc p WHERE p.proname IN ('data_reset_core', 'data_reset_user_kept', 'data_reset_group_kept', 'data_reset_check_scope', 'data_reset_plan_json')),
+  (SELECT has_function_privilege('sham_app', 'data_reset_dry_run(text[],jsonb)', 'EXECUTE')),
   (SELECT count(*) FROM pg_constraint c WHERE c.conrelid = 'data_reset_requests'::regclass AND c.conname IN ('data_reset_scope_shape', 'data_reset_scope_bound', 'data_reset_scope_approved')));
 -- @end
 
 -- Migration 0154 (contract 0.15.72): the backup precondition is a choice of each request (require_backup), bound into the request's scope hash and never
--- changed after the request. pmis_app cannot flip it, the start door has no way to skip the backup check, and a request without a backup needs NO BACKUP.
+-- changed after the request. sham_app cannot flip it, the start door has no way to skip the backup check, and a request without a backup needs NO BACKUP.
 
 -- @case DR-27
 -- @title The System Admin flips the backup choice of a request directly (a request made with a backup run without one)
@@ -305,7 +305,7 @@ SELECT data_reset_request_hash(ARRAY['issues'], false);
 -- @end
 
 -- @case DR-31
--- @title Control: require_backup is NOT NULL with default true, the row guard covers it, the hash owner is the reset role, pmis_app executes the 7-argument request door only
+-- @title Control: require_backup is NOT NULL with default true, the row guard covers it, the hash owner is the reset role, sham_app executes the 7-argument request door only
 -- @category settings-data-reset
 -- @actor ALICE
 -- @region 1
@@ -315,7 +315,7 @@ SELECT concat_ws('|',
   (SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
      WHERE d.adrelid = 'data_reset_requests'::regclass AND a.attname = 'require_backup'),
   (SELECT pg_get_functiondef(p.oid) LIKE '%NEW.require_backup IS DISTINCT FROM OLD.require_backup%' FROM pg_proc p WHERE p.proname = 'data_reset_rows_guard'),
-  (SELECT pg_get_userbyid(p.proowner) = 'pmis_reset_owner' AND NOT has_function_privilege('public', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'data_reset_request_hash'),
-  (SELECT has_function_privilege('pmis_app', 'admin_data_reset_request(text,text,text[],boolean,text,jsonb,text)', 'EXECUTE')),
+  (SELECT pg_get_userbyid(p.proowner) = 'sham_reset_owner' AND NOT has_function_privilege('public', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.proname = 'data_reset_request_hash'),
+  (SELECT has_function_privilege('sham_app', 'admin_data_reset_request(text,text,text[],boolean,text,jsonb,text)', 'EXECUTE')),
   (SELECT EXISTS (SELECT 1 FROM pg_proc p WHERE p.proname = 'admin_data_reset_request' AND pg_get_function_identity_arguments(p.oid) = 'p_reason text, p_confirm text, p_parts text[]')));
 -- @end

@@ -1,6 +1,6 @@
 -- 0136_moved_past_site_rfi: on ANY site, a manual milestone (Site RFI, MS4: calc.milestone_manual) the site has moved past is approved directly with its
 -- pre-filled date (the rule of 0129, which held only at the end of a completed historical load approved directly), as an admin override made by a rule of
--- GSDN Workspace; it runs from now on in the calculation path before the gate and D8 rules of 0134, and once on the existing sites. The ongoing hook of 0134
+-- Sham PMIS; it runs from now on in the calculation path before the gate and D8 rules of 0134, and once on the existing sites. The ongoing hook of 0134
 -- now stands aside only while a Master import apply is actually running (owner decision 2026-11-22; CHANGELOG 179; contract 0.15.52).
 -- Mirror: db/sql/135_moved_past_site_rfi.sql (kept byte-identical).
 --
@@ -30,7 +30,7 @@
 -- (the badge; the calculation never moves the date of an approved manual milestone), the new flags task_instances.manual_ms_moved_past (+ time) and
 -- manual_ms_moved_past_inferred (guard mmp_guard_task: current user pmis_definer AND the definer-only marker mmp_task of the row); one admin_overrides row
 -- (entity task, kind manual_ms_moved_past, before {state, actual_date, prefilled_date}, after {state approved, actual_date, date_source prefilled|inferred,
--- note, evidence_task, evidence_date}, acted_by NULL: the rule of GSDN Workspace, no person), one workflow step admin_override (acted_by NULL), one audit
+-- note, evidence_task, evidence_date}, acted_by NULL: the rule of Sham PMIS, no person), one workflow step admin_override (acted_by NULL), one audit
 -- row task_manual_ms_moved_past (actor NULL, is_admin_override); then its successors unlock (wf_unlock_successors). Any other path that changes its date or
 -- takes it out of approved clears the flags and closes the override (audit row task_manual_ms_moved_past_cleared). A NEW kind and NEW flags (not 0129's
 -- historical_manual_ms_approved / historical_manual_ms) so the history stays distinguishable: the historical flag means "by the historical load".
