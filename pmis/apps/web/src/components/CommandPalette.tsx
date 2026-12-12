@@ -67,7 +67,7 @@ function hitOption(hit: SearchHit, type: string, go: (to: string) => void): Opti
   };
 }
 
-export function CommandPalette({ open, onOpenChange, items }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[] }) {
+export function CommandPalette({ open, onOpenChange, items, create = [] }: { open: boolean; onOpenChange: (o: boolean) => void; items: { key: string; to: string }[]; create?: { key: string; to: string; label: string }[] }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const listId = useId();
@@ -107,6 +107,12 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
+    // Create actions: the registers the person can open, recents first (the same list as the "+" of the top bar)
+    const createOptions = create
+      .filter((c) => term === '' || c.label.toLowerCase().includes(term.toLowerCase()))
+      .slice(0, 8)
+      .map((c): Option => ({ testid: `palette-create-${c.key}`, run: () => go(c.to), content: c.label }));
+    if (createOptions.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: createOptions });
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
       const group = groups.find((g) => g.type === type);

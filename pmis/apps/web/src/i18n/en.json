@@ -610,6 +610,7 @@
     "open_inbox": "Open the inbox",
     "my_profile": "My profile",
     "quick_create": "Quick create",
+    "qc_register": "New {{name}}",
     "qc_site": "New site",
     "qc_status": "Status update",
     "qc_message": "New message",
@@ -617,6 +618,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "create": "Create",
     "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
