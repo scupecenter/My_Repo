@@ -4,6 +4,8 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10960 (2026-12-12): import column-mapping learning (migration 10960). Additive, off by default. `POST /engines/import/column-mapping/learn` and `/suggest` learn and suggest header mappings per profile.
+    - 0.15.10900 (2026-12-12): engine unification G (migration 10900, mirror `db/sql/10900_engine_unification_g.sql`): one import runner with profiles and a staging contract (paste and inbox alignment included), one export door with a kind registry (`POST /exports`, `GET /exports`, `GET /exports/kinds`, `GET /exports/{id}/download`; the disable_export lock on start and download; print/PDF kinds render through PdfService in their handler), and one template/form engine (registry, placeholder grammar, renderer, sanitizer, field-definition model) with registry reads, a render preview and the guarded `engines` settings (`GET/PUT /engines/settings`, reason, If-Match, audit). Additive: every per-feature import, export and form route keeps its own rights, audit and behaviour; carrier kinds register in the registry instead of building their own service.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
@@ -709,6 +711,180 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+
+  /exports:
+    post:
+      operationId: startExport
+      summary: Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExportStartRequest' }
+      responses:
+        '200': { description: The file of a sync kind. }
+        '202': { description: The job of an async kind. }
+        '403': { description: Export is locked (disable_export) or the door is switched off in the engines settings. }
+        '422': { description: 'Unknown kind or format, or the kind handler refused the params.' }
+    get:
+      operationId: listExports
+      summary: The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200': { description: Own jobs only. }
+        '401': { description: A signed-in user is required. }
+  /engines/import/column-mapping/learn:
+    post:
+      tags: [settings]
+      operationId: learnImportColumnMapping
+      summary: Learn confirmed import column mappings
+      description: |
+        0.15.10960 (migration 10960): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: import_mapping_learn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/import/column-mapping/suggest:
+    post:
+      tags: [settings]
+      operationId: suggestImportColumnMapping
+      summary: Suggest learned import column mappings
+      description: |
+        0.15.10960 (migration 10960): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: import_mapping_suggest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/kinds:
+    get:
+      operationId: listExportKinds
+      summary: The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
+      responses:
+        '200': { description: The registry. }
+        '401': { description: A signed-in user is required. }
+  /exports/{id}/download:
+    get:
+      operationId: downloadExport
+      summary: Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: The file. }
+        '403': { description: Export is locked (disable_export). }
+        '404': { description: No such export for the caller. }
+  /engines/import/profiles:
+    get:
+      operationId: listImportProfiles
+      summary: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
+      responses:
+        '200': { description: The registry. }
+        '401': { description: A signed-in user is required. }
+
+  /engines/import/paste-preview:
+    post:
+      operationId: previewPastedImport
+      summary: Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, fields]
+              properties:
+                text: { type: string, maxLength: 2000000 }
+                fields: { type: array, items: { type: string }, minItems: 1, maxItems: 100 }
+                delimiter: { type: string, enum: ["\t", ",", ";"] }
+                header: { type: boolean }
+      responses:
+        '200': { description: 'Staged rows, unknown columns and errors.' }
+        '403': { description: The import engine is switched off in the engines settings. }
+  /engines/templates/kinds:
+    get:
+      operationId: listTemplateKinds
+      summary: The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
+      responses:
+        '200': { description: The registry. }
+        '401': { description: A signed-in user is required. }
+  /engines/templates/render:
+    post:
+      operationId: renderTemplatePreview
+      summary: Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TemplateRenderRequest' }
+      responses:
+        '200': { description: The rendered text or sanitized HTML. }
+        '403': { description: The render preview is switched off in the engines settings. }
+        '422': { description: A placeholder the kind does not allow. }
+  /engines/settings:
+    get:
+      operationId: getEnginesSettings
+      summary: The unified engines settings (10900) with version and can_edit.
+      responses:
+        '200': { description: The settings. }
+        '401': { description: A signed-in user is required. }
+    put:
+      operationId: putEnginesSettings
+      summary: Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnginesSettingsUpdate' }
+      responses:
+        '200': { description: The settings. }
+        '412': { description: Stale version. }
+        '428': { description: If-Match is required. }
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -29785,6 +29961,48 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+
+    ExportStartRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, description: 'A registered export kind key, for example master, zip, pmo_site_package.' }
+        format: { type: string, description: One of the kind formats when the kind has a choice. }
+        params: { type: object, description: "The kind's own body or query, validated by the kind handler exactly as its own route does.", additionalProperties: true }
+    TemplateRenderRequest:
+      type: object
+      required: [kind, body]
+      properties:
+        kind: { type: string, enum: [library, field_form, intake, record_template, custom_field, register, mail] }
+        body: { type: string, maxLength: 100000 }
+        data: { type: object, additionalProperties: true }
+        mode: { type: string, enum: [text, html], default: text }
+    EnginesSettingsUpdate:
+      type: object
+      required: [reason, import, export, templates]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        import:
+          type: object
+          required: [enabled, paste_max_rows, inbox_enabled]
+          properties:
+            enabled: { type: boolean }
+            paste_max_rows: { type: integer, minimum: 1, maximum: 50000 }
+            inbox_enabled: { type: boolean }
+        export:
+          type: object
+          required: [enabled, notify_on_done, retention_days]
+          properties:
+            enabled: { type: boolean }
+            notify_on_done: { type: boolean }
+            retention_days: { type: integer, minimum: 1, maximum: 90 }
+        templates:
+          type: object
+          required: [enabled, render_preview, sanitize_html]
+          properties:
+            enabled: { type: boolean }
+            render_preview: { type: boolean }
+            sanitize_html: { type: boolean }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]

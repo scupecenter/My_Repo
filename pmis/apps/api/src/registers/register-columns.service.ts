@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { ListCataloguesService } from './list-catalogues.service';
+import { columnToFieldDef } from '../template-engine/template-engine';
 
 type Json = Record<string, unknown>;
 
@@ -89,7 +90,32 @@ export class RegisterColumnsService {
 
   async screen(key: string): Promise<Json> {
     await this.access.requireAdmin('fields', 'edit');
-    return this.door(Prisma.sql`SELECT reg_fields_admin_json(${key}::text) AS r`);
+    const screen = await this.door(Prisma.sql`SELECT reg_fields_admin_json(${key}::text) AS r`);
+    // One template/form engine (10900): every column also reads in the shared field-def model (additive).
+    for (const listKey of ['fields', 'columns']) {
+      const list = screen[listKey];
+      if (!Array.isArray(list)) continue;
+      screen[listKey] = list.map((col) => {
+        if (!col || typeof col !== 'object') return col;
+        const c = col as Record<string, unknown>;
+        const typeWord = String(c['field_type'] ?? c['type'] ?? c['data_type'] ?? 'text');
+        return {
+          ...c,
+          field_def: columnToFieldDef({
+            code: String(c['code'] ?? c['key'] ?? ''),
+            label_en: String(c['label_en'] ?? c['title_en'] ?? c['label'] ?? c['code'] ?? ''),
+            label_ar: String(c['label_ar'] ?? c['title_ar'] ?? ''),
+            type: typeWord === 'long_text' ? 'longtext' : typeWord === 'currency' ? 'money' : typeWord === 'percentage' ? 'percent'
+              : typeWord === 'yes_no' ? 'yesno' : typeWord === 'list' ? 'choice' : typeWord === 'multi_list' ? 'multi_choice' : typeWord,
+            required: c['required'] === true || c['is_required'] === true,
+            options: Array.isArray(c['options']) ? (c['options'] as string[]) : [],
+            hidden: c['hidden'] === true || c['is_hidden'] === true,
+            personal: c['personal'] === true || c['is_personal'] === true,
+          }),
+        };
+      });
+    }
+    return screen;
   }
 
   /** The list of the new column: an existing catalogue, or a new one with its values (created in the same transaction). */

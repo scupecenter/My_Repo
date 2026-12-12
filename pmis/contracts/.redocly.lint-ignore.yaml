@@ -14,6 +14,8 @@
 #   {entity_id} is a uuid, never link-suggest/fields/sections/records.
 # - /site-master/{menu}/rows vs /site-master/columns/{ord}: {menu} is one of master, design_acq, sow, cw, te,
 #   hoto, dismantle, om (site-master.service.ts), never "columns"; {ord} is an integer, never "rows".
+# - /exports/{id}/download vs /exports/schedules/{id} (engine unification G, 10900): {id} on the download
+#   door is the export job uuid, never the word "schedules", and "download" is never a schedule id.
 # A new ambiguous pair is not covered by these entries and fails the contract job (rule is error in redocly.yaml).
 openapi.yaml:
   no-ambiguous-paths:
@@ -32,6 +34,7 @@ openapi.yaml:
     - '#/paths/~1registers~1{register_key}~1duplicate-check'
     - '#/paths/~1registers~1{register_key}~1records'
     - '#/paths/~1registers~1{register_key}~1records~1{record_id}'
+    - '#/paths/~1exports~1schedules~1{id}'
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'

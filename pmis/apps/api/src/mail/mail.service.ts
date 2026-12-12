@@ -13,6 +13,7 @@ import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
+import { renderTemplate } from '../template-engine/template-engine';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -143,7 +144,8 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
-      const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
+      // One template/form engine (10900): {{app_url}} and the shared placeholder grammar; unknown placeholders stay as written.
+      const text = renderTemplate(m.body_text, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
       const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {

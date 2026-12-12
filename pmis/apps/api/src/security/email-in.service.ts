@@ -6,6 +6,8 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { inboxToStagedRows } from '../imports/import-runner';
+import { ProblemException } from '../common/problem';
 
 const reason = z.string().trim().min(3).max(900);
 const addressOrDomain = z.string().trim().max(320).refine((v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(v.toLowerCase()), 'A full address or @domain.');
@@ -54,6 +56,23 @@ export class EmailInService {
   /** POST /email-in (public, gateway token): stage one message as a review draft. A repeat Message-ID answers the existing draft. */
   async receive(raw: unknown) {
     const b = parse(receiveBody, raw);
+    // Engine unification G (10900): the message is normalised to the shared staged-row shape first; sender
+    // verification, allowlist, SPF/DKIM and the draft door stay exactly as before.
+    const staged = inboxToStagedRows({
+      source: 'email_in',
+      external_id: b.message_id ?? `${b.from}->${b.to}`,
+      received_at: new Date().toISOString(),
+      fields: { from: b.from, to: b.to, subject: b.subject ?? '', body: b.body ?? '' },
+    });
+    if (staged[0]?.action === 'error') {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Check the message.', errors: staged[0].errors });
+    }
+    // Engine unification G (10900): the engines inbox switch gates the alignment; `engines_cfg()` needs no
+    // actor, so the public gateway route reads the same value as a signed-in caller.
+    const cfg = await this.db.tx.$queryRaw<{ j: { import?: { enabled?: boolean; inbox_enabled?: boolean } } }[]>(Prisma.sql`SELECT engines_cfg() AS j`);
+    if (cfg[0]?.j?.import?.enabled === false || cfg[0]?.j?.import?.inbox_enabled === false) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The import inbox is switched off by a System Admin (Settings > Engines).' });
+    }
     const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
       Prisma.sql`SELECT email_in_receive(${b.token}::text, ${b.from}::text, ${b.to}::text, ${b.subject ?? ''}::text, ${b.body ?? ''}::text,
         ${b.spf ?? null}::text, ${b.dkim ?? null}::text, ${b.message_id ?? null}::text) AS r`,
