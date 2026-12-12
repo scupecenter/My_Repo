@@ -342,8 +342,8 @@ if [[ $API_PORT != "${PREV_API_PORT:-}" ]] && port_busy "$API_PORT"; then die "P
 say "Document storage (uploaded documents and photos)"
 echo "Files are kept outside the database, under random names, never in a public place; every download goes through the API and is audited."
 echo "  1) A directory on this server's disk (simple; fine for small installations)"
-echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs to download the MinIO program"
-echo "     from dl.min.io, or a copy you place at /usr/local/bin/minio and /usr/local/bin/mc first)"
+echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs the MinIO programs"
+echo "     placed at /usr/local/bin/minio and /usr/local/bin/mc first, and the SHA-256 of each, see tools/install/minio-checksums.txt)"
 case ${PREV_STORAGE_MODE:-} in minio) DEF_STORAGE=2 ;; *) DEF_STORAGE=1 ;; esac
 ask STORAGE_CHOICE "Choose" "$DEF_STORAGE"
 case $STORAGE_CHOICE in
@@ -465,6 +465,8 @@ if [[ ! -x /usr/lib/postgresql/16/bin/postgres ]]; then
   say "Installing PostgreSQL 16 (PGDG repository)"
   install -d /usr/share/postgresql-common/pgdg
   curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+  [[ $(gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | awk -F: '/^fpr:/{print $10; exit}') == B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8 ]] \
+    || { rm -f /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc; die "The PostgreSQL (PGDG) signing key does not match the expected fingerprint. Nothing was installed."; }
   echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
     > /etc/apt/sources.list.d/pgdg.list
   apt-get update -qq
@@ -626,12 +628,25 @@ if [[ $STORAGE_MODE == minio ]]; then
   say "Setting up MinIO"
   MINIO_ARCH=$(uname -m)
   case $MINIO_ARCH in x86_64) MINIO_ARCH=amd64 ;; aarch64) MINIO_ARCH=arm64 ;; *) die "MinIO is not set up for $MINIO_ARCH: use local disk storage." ;; esac
+  # The MinIO programs are not downloaded by this installer: dl.min.io no longer serves them (it answers 410 Gone) and a program fetched without a pinned
+  # version and checksum would run as a service on this server (supply-chain review point L-5). Place minio and mc at /usr/local/bin (your own build or a
+  # copy you trust), then give the SHA-256 of each as MINIO_SHA256 and MC_SHA256, or in tools/install/minio-checksums.txt ("<sha256>  minio" / "<sha256>  mc",
+  # the format of sha256sum -c). With no value the installer prints the hash and asks you to confirm it (never in --auto mode).
+  CHK_FILE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/minio-checksums.txt"
   for tool in minio mc; do
-    if ! command -v "$tool" >/dev/null && [[ ! -x /usr/local/bin/$tool ]]; then
-      if [[ $tool == minio ]]; then url="https://dl.min.io/server/minio/release/linux-$MINIO_ARCH/minio"; else url="https://dl.min.io/client/mc/release/linux-$MINIO_ARCH/mc"; fi
-      echo "   Downloading $tool from dl.min.io"
-      curl -fsSL -o "/usr/local/bin/$tool.part" "$url" || { rm -f "/usr/local/bin/$tool.part"; die "Could not download $tool. Place the program at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, or choose local disk storage."; }
-      chmod 755 "/usr/local/bin/$tool.part"; mv "/usr/local/bin/$tool.part" "/usr/local/bin/$tool"
+    bin=$(command -v "$tool" || true); [[ -n $bin ]] || bin=/usr/local/bin/$tool
+    [[ -x $bin ]] || die "$tool is not installed. Place the program at /usr/local/bin/$tool (chmod 755) and run the installer again, or use local disk storage."
+    actual=$(sha256sum "$bin" | awk '{print $1}')
+    var=$(printf '%s' "$tool" | tr 'a-z' 'A-Z')_SHA256
+    expected=${!var:-}
+    [[ -n $expected || ! -f $CHK_FILE ]] || expected=$(awk -v t="$tool" '$2 == t {print $1; exit}' "$CHK_FILE")
+    if [[ -n $expected ]]; then
+      echo "$expected  $bin" | sha256sum -c --status - 2>/dev/null || die "$tool at $bin does not match the pinned SHA-256 ($expected; found $actual). It was not used."
+      echo "   $tool checked against the pinned SHA-256"
+    else
+      (( AUTO )) && die "No SHA-256 is pinned for $tool. Set ${var} (or add it to $CHK_FILE) and run the installer again."
+      echo "   $tool SHA-256: $actual"
+      ask_yes "Is this the SHA-256 of the $tool program you trust?" || die "Cancelled. $tool was not used."
     fi
   done
   MINIO_BIN=$(command -v minio); MC_BIN=$(command -v mc)

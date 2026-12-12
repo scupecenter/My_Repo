@@ -1,0 +1,6 @@
+# SHA-256 of the MinIO programs the installer may run as a service (sha256sum format: "<sha256>  <name>"). Used with option 2 (MinIO) of install-ubuntu.sh.
+# dl.min.io no longer serves the programs, so none is downloaded and none is pinned here: place your own build or a copy you trust at /usr/local/bin/minio
+# and /usr/local/bin/mc, take its hash with `sha256sum /usr/local/bin/minio`, and add the two lines below (or set MINIO_SHA256 and MC_SHA256 for one run).
+# The installer refuses a program whose hash differs, and never accepts an unpinned one in --update (automatic) mode.
+# <sha256>  minio
+# <sha256>  mc
