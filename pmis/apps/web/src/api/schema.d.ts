@@ -12775,9 +12775,9 @@ export interface paths {
         put?: never;
         /**
          * One file of an accepted inbound push, held for a person to attach (public, signed)
-         * @description 0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-GSDN-Key`, `X-GSDN-Timestamp`, `X-GSDN-Nonce`,
+         * @description 0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-Sham-Key`, `X-Sham-Timestamp`, `X-Sham-Nonce`,
          *     `X-Inbound-Request` (the nonce of an accepted push of this source, at most a day old), `X-Inbound-Filename` (URL-encoded), `X-Inbound-Sha256` (hex SHA-256 of the bytes) and
-         *     `X-GSDN-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
+         *     `X-Sham-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
          *     401 for any failed check, 404 unknown push, 409 duplicate, 413 size, 422 type, name or hash, 429 limit.
          */
         post: operations["receiveInboundFile"];

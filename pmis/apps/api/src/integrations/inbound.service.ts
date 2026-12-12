@@ -282,10 +282,10 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    const keyId = h("x-sham-key") ?? h("x-gsdn-key");
-    const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
-    const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
-    const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
+    const keyId = h("x-sham-key");
+    const ts = h("x-sham-timestamp");
+    const nonce = h("x-sham-nonce");
+    const sig = h("x-sham-signature");
     const pushNonce = h("x-inbound-request");
     const claimed = (h("x-inbound-sha256") ?? "").toLowerCase();
     const name = h("x-inbound-filename") ?? "";

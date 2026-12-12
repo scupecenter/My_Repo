@@ -43,10 +43,10 @@ export function inboundFilePrecheck(headers: Record<string, string | string[] | 
   const len = h("content-length");
   if (!len || !/^[0-9]{1,10}$/.test(len)) return 401;
   if (Number(len) > INBOUND_FILE_MAX_BYTES) return 413;
-  const key = h("x-sham-key") ?? h("x-gsdn-key");
-  const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
-  const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
-  const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
+  const key = h("x-sham-key");
+  const ts = h("x-sham-timestamp");
+  const nonce = h("x-sham-nonce");
+  const sig = h("x-sham-signature");
   if (!key || !timestampFresh(ts, nowMs) || !nonceOk(nonce) || !nonceOk(h("x-inbound-request"))) return 401;
   if (!/^sha256=[0-9a-f]{64}$/i.test(sig ?? "") || !/^[0-9a-f]{64}$/i.test(h("x-inbound-sha256") ?? "")) return 401;
   return null;
