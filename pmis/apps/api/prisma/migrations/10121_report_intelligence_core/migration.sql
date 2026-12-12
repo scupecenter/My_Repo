@@ -622,6 +622,25 @@ BEGIN
     evm = EXCLUDED.evm, monte_carlo = EXCLUDED.monte_carlo, portfolio = EXCLUDED.portfolio,
     sources = EXCLUDED.sources, computed_by = EXCLUDED.computed_by, computed_at = now();
   SELECT * INTO r FROM public.report_intelligence_snapshots WHERE scope_key = p_scope_key AND ref_date = ref;
+  -- Engine unification package C: contribute the health value bottom-up to
+  -- the one dictionary (#3913) when its contributor door is present; this
+  -- recomputer defines no metric. Coverage is present subscores over six;
+  -- a missing health score is recorded unavailable, never zero. Site scope
+  -- has no dictionary scope and is skipped.
+  IF p_scope_key <> 'all' AND p_scope_key !~ '^(portfolio|project):[0-9a-fA-F-]{36}$' THEN
+    NULL;
+  ELSIF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'pmo_metric_value_record' AND pg_function_is_visible(oid)) THEN
+    BEGIN
+      EXECUTE 'SELECT public.pmo_metric_value_record($1, $2, $3, $4, $5, $6, $7, $8, $9)'
+        USING p_scope_key, 'health_score', ref, r.health_score,
+          (SELECT count(*)::numeric FROM jsonb_each(coalesce(r.subscores, '{}'::jsonb)) e
+            WHERE jsonb_typeof(e.value -> 'value') = 'number'),
+          6::numeric, 'report_intelligence_compute',
+          CASE WHEN r.health_score IS NULL THEN 'unavailable' ELSE 'available' END,
+          CASE WHEN r.health_score IS NULL THEN 'No health subscore is present for this scope and date.' ELSE NULL END;
+    EXCEPTION WHEN OTHERS THEN NULL; -- dictionary absent/incompatible: snapshot still stands
+    END;
+  END IF;
   PERFORM public.log_audit_write('report_intelligence_compute', 'report_intelligence_snapshot', p_scope_key, NULL,
     public.report_intel_snapshot_json(r), 'intelligence compute');
   RETURN public.report_intel_snapshot_json(r);

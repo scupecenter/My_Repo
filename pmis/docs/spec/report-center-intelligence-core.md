@@ -42,3 +42,6 @@
   validation, and — with J-1/J-3/J-4-shaped stubs — metric-wins schedule 75, finance 89, health 70.77 at_risk, EVM
   cone (eac_low < eac_mid < eac_high), 12-point S-curve, portfolio health 72.69 / block 67.56 / ranking / Monte Carlo
   p50/p80/p95, non-member `not_found`, purge, audit.
+
+
+Engine unification package C: health is contributed to the one metrics dictionary (`health_score` in `pmo_metric_definitions`, #3913) through `pmo_metric_value_record` with coverage (present subscores / 6) and ref_date; unavailable is recorded with a reason, never zero. This recomputer defines no metric of its own.
