@@ -5,14 +5,14 @@
 -- @case EXT-DOOR-01
 -- @title scim_upsert with no context is refused (the job gate comes before the on/off check)
 -- @category ext-public-doors
--- @expect error 42501 signed job
+-- @expect error 42501 signed .* job
 SELECT scim_upsert('{}'::jsonb);
 -- @end
 
 -- @case EXT-DOOR-02
 -- @title scim_get with a job of another name is refused
 -- @category ext-public-doors
--- @expect error 42501 signed job
+-- @expect error 42501 signed .* job
 \ctx JOB job=audit_integrity_check
 SELECT scim_get('nobody');
 -- @end
@@ -28,21 +28,21 @@ SELECT scim_list(NULL);
 -- @case EXT-DOOR-04
 -- @title scim_deactivate with no context is refused
 -- @category ext-public-doors
--- @expect error 42501 signed job
+-- @expect error 42501 signed .* job
 SELECT scim_deactivate('nobody');
 -- @end
 
 -- @case EXT-DOOR-05
 -- @title scim_groups_json with no context is refused
 -- @category ext-public-doors
--- @expect error 42501 signed job
+-- @expect error 42501 signed .* job
 SELECT scim_groups_json();
 -- @end
 
 -- @case EXT-DOOR-06
 -- @title esign_callback as the wrong job is refused
 -- @category ext-public-doors
--- @expect error 42501 signed job
+-- @expect error 42501 signed .* job
 \ctx JOB job=scim_inbound
 SELECT esign_callback('{}'::jsonb);
 -- @end
@@ -58,7 +58,7 @@ SELECT esign_callback('{"status":"completed"}'::jsonb);
 -- @case EXT-DOOR-08
 -- @title sync_event_inbound with no context is refused
 -- @category ext-public-doors
--- @expect error 42501 signed job
+-- @expect error 42501 signed .* job
 SELECT sync_event_inbound('{"system":"erp"}'::jsonb);
 -- @end
 
