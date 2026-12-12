@@ -147,7 +147,7 @@ export const useSetWeight = (v: number, etag: number) =>
 export const useSetMilestoneWeight = (v: number, etag: number) =>
   useWrite<WeightInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/milestones/${code}/weight`, { body, version: e }));
 export type MilestoneWeightItem = { code: string; seq: number; name_en: string; name_ar: string | null; is_active: boolean; counts_in_weight: boolean; weight_value: number; weight_group: string | null; task_weight_sum: number; task_weight_tasks: number; suggested_weight: number; suggestion_diff: number; suggestion_applicable: boolean; task_weight_sum_is_100: boolean };
-/** Migration 10580 (C5-2): showing the suggested milestone weight (advice only, never applied automatically) and offering the explicit apply action. */
+/** Migration 10570 (C5-2): showing the suggested milestone weight (advice only, never applied automatically) and offering the explicit apply action. */
 export type MilestoneWeightSuggestionSetting = { enabled: boolean; show_difference: boolean; warn_over_100: boolean; allow_apply: boolean; version: number };
 /** Migration 10030 (M5-2): the weight of every milestone of a version, with the sum of the weights of the milestone's counting tasks. */
 export const useMilestoneWeights = (v: number | null) =>

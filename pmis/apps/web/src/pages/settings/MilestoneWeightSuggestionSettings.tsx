@@ -17,7 +17,7 @@ type Draft = {
 };
 
 /**
- * Settings, Dashboard, milestone weight suggestion (contract 0.15.10580, C5-2):
+ * Settings, Dashboard, milestone weight suggestion (contract 0.15.10570, C5-2):
  * the workflow editor suggests a milestone weight equal to the sum of its
  * counting task weights. It is advice only and is never applied
  * automatically; applying is an explicit click through the existing weight

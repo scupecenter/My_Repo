@@ -9,7 +9,7 @@ type Props = {
 };
 
 /** Migration 10030 (M5-2): the explicit weight of a milestone, display only. It never enters progress math: PMO progress and EVM keep using task weights. A weight that differs from the sum of the milestone's counting task weights warns, it does not block.
- * Migration 10580 (C5-2): the auto-suggested weight (the sum of the counting task weights) is shown as advice only and is never applied automatically. Applying it is an explicit click that writes through the same weight endpoint (weights/edit, draft only, reason, audit), and the setting can hide the suggestion or remove the apply action. */
+ * Migration 10570 (C5-2): the auto-suggested weight (the sum of the counting task weights) is shown as advice only and is never applied automatically. Applying it is an explicit click that writes through the same weight endpoint (weights/edit, draft only, reason, audit), and the setting can hide the suggestion or remove the apply action. */
 export function MilestoneWeightSection(p: Props) {
   const { t } = useTranslation();
   const setWeight = useSetMilestoneWeight(p.version, p.etag);

@@ -70,7 +70,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-    - 0.15.10580 (2026-12-12): C5-2, milestone weight suggestion and dashboard display (migration 10580, mirror `db/sql/10580_milestone_weight_suggestion.sql`). Additive. `GET /workflow/versions/{version}/milestone-weights` items gain `suggested_weight` (the sum of the milestone's counting task weights, advice only, never applied automatically), `suggestion_diff`, `suggestion_applicable` and `task_weight_sum_is_100`, and the answer gains `suggestion_setting`. New `GET`/`PUT /settings/dashboard/milestone-weight-suggestion` (setting `workflow.milestone_weight_suggestion`, default all on: enabled, show_difference, warn_over_100, allow_apply; admin.settings edit, reason, If-Match, audited as `milestone_weight_suggestion_setting_update`). Applying a suggestion is an explicit user action through the existing milestone weight endpoint. The dashboard aggregate adds the milestone weight (latest published version, display only) next to the sum of its counting task weights: `headline.milestones[]` and `pipeline.nodes[]` gain `counts_in_weight`, `weight_value`, `weight_group`, `task_weight_sum`, `task_weight_tasks`, and each region gains `by_milestone_detail` beside the unchanged `by_milestone` counts. No progress math changes: PMO progress keeps using task weights.
+    - 0.15.10570 (2026-12-12): C5-2, milestone weight suggestion and dashboard display (migration 10570, mirror `db/sql/10570_milestone_weight_suggestion.sql`). Additive. `GET /workflow/versions/{version}/milestone-weights` items gain `suggested_weight` (the sum of the milestone's counting task weights, advice only, never applied automatically), `suggestion_diff`, `suggestion_applicable` and `task_weight_sum_is_100`, and the answer gains `suggestion_setting`. New `GET`/`PUT /settings/dashboard/milestone-weight-suggestion` (setting `workflow.milestone_weight_suggestion`, default all on: enabled, show_difference, warn_over_100, allow_apply; admin.settings edit, reason, If-Match, audited as `milestone_weight_suggestion_setting_update`). Applying a suggestion is an explicit user action through the existing milestone weight endpoint. The dashboard aggregate adds the milestone weight (latest published version, display only) next to the sum of its counting task weights: `headline.milestones[]` and `pipeline.nodes[]` gain `counts_in_weight`, `weight_value`, `weight_group`, `task_weight_sum`, `task_weight_tasks`, and each region gains `by_milestone_detail` beside the unchanged `by_milestone` counts. No progress math changes: PMO progress keeps using task weights.
     - 0.15.10030 (2026-12-12): M5-2, milestone weight, display only (spec migration 1962 renumbered to 10030, wave-0 block 10030-10039; migration 10030, mirror `db/sql/10030_milestone_weight.sql`). Additive. `stage_definitions` gains `counts_in_weight`, `weight_value` (0-100) and `weight_group`; new `PUT /workflow/versions/{version}/milestones/{milestone}/weight` (`admin_wf_milestone_weight`, draft only, weights.edit, step-up, If-Match, audited as `workflow_milestone_weight`) and `GET /workflow/versions/{version}/milestone-weights` (`wf_milestone_weight_items`). The version JSON lists each milestone's weight next to the sum of the weights of its counting tasks. Display only: the weight never enters progress math; PMO progress and EVM keep using task weights until the computational version lands (deferred to a later stage, see `docs/spec/milestone-weight-display-only.md`). The publish gate reads task weights alone. The draft cloner copies the weight columns.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
@@ -7834,7 +7834,7 @@ paths:
       operationId: getMilestoneWeights
       tags: [workflow]
       summary: Weight of every milestone of a workflow version (display only)
-      description: 'Migration 10030 (M5-2) + 10580 (C5-2). Per milestone: counts_in_weight, weight_value, weight_group, the sum of the weights of its counting tasks (task_weight_sum) with their count, suggested_weight (that sum, advice only, never applied automatically), suggestion_diff, suggestion_applicable and task_weight_sum_is_100; the answer also carries suggestion_setting. Display only: no progress math reads it. Drafts included.'
+      description: 'Migration 10030 (M5-2) + 10570 (C5-2). Per milestone: counts_in_weight, weight_value, weight_group, the sum of the weights of its counting tasks (task_weight_sum) with their count, suggested_weight (that sum, advice only, never applied automatically), suggestion_diff, suggestion_applicable and task_weight_sum_is_100; the answer also carries suggestion_setting. Display only: no progress math reads it. Drafts included.'
       x-db-path: wf_milestone_weight_items
       parameters:
         - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
@@ -18215,9 +18215,9 @@ paths:
     get:
       tags: [settings]
       operationId: getMilestoneWeightSuggestion
-      summary: The milestone weight suggestion setting (0.15.10580)
+      summary: The milestone weight suggestion setting (0.15.10570)
       description: |
-        0.15.10580 (C5-2). The setting `workflow.milestone_weight_suggestion`: showing the suggested milestone weight (the sum of its counting task weights, advice only, never applied automatically), its difference, the over-100 warning and the explicit apply action. Default all on.
+        0.15.10570 (C5-2). The setting `workflow.milestone_weight_suggestion`: showing the suggested milestone weight (the sum of its counting task weights, advice only, never applied automatically), its difference, the over-100 warning and the explicit apply action. Default all on.
         `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
       responses:
         '200':
@@ -18234,7 +18234,7 @@ paths:
       operationId: setMilestoneWeightSuggestion
       summary: Save the milestone weight suggestion setting (reason, If-Match, audited)
       description: |
-        0.15.10580 (C5-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row (`milestone_weight_suggestion_setting_update`) with before and after values and the reason.
+        0.15.10570 (C5-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row (`milestone_weight_suggestion_setting_update`) with before and after values and the reason.
       x-db-path: admin_save_milestone_weight_suggestion
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -40832,7 +40832,7 @@ components:
         warn_over_100: { type: boolean, description: 'Warn when the sum of the counting task weights is over 100.' }
         allow_apply: { type: boolean, description: 'Offer the explicit apply action (never automatic).' }
     MilestoneWeightSuggestion:
-      description: '0.15.10580 (C5-2). The setting workflow.milestone_weight_suggestion (default all on).'
+      description: '0.15.10570 (C5-2). The setting workflow.milestone_weight_suggestion (default all on).'
       allOf:
       - $ref: '#/components/schemas/MilestoneWeightSuggestionInput'
       - type: object
@@ -44233,10 +44233,10 @@ components:
         not_applicable: { type: integer }
         completed_pct: { type: number }
         avg_working_days: { type: [number, 'null'] }
-        counts_in_weight: { type: boolean, description: '0.15.10580: the milestone counts in weight (display only).' }
-        weight_value: { type: [number, 'null'], description: '0.15.10580: milestone weight percent, display only; never enters progress math.' }
+        counts_in_weight: { type: boolean, description: '0.15.10570: the milestone counts in weight (display only).' }
+        weight_value: { type: [number, 'null'], description: '0.15.10570: milestone weight percent, display only; never enters progress math.' }
         weight_group: { type: [string, 'null'] }
-        task_weight_sum: { type: [number, 'null'], description: '0.15.10580: sum of the weights of its counting tasks, shown next to the milestone weight.' }
+        task_weight_sum: { type: [number, 'null'], description: '0.15.10570: sum of the weights of its counting tasks, shown next to the milestone weight.' }
         task_weight_tasks: { type: [integer, 'null'] }
     MilestonePipeline:
       type: object
@@ -44258,7 +44258,7 @@ components:
         progress_pct: { type: number }
         health_score: { type: [number, 'null'] }
         by_milestone: { type: object, additionalProperties: { type: integer }, description: 'Sites that reached each milestone, by code.' }
-        by_milestone_detail: { type: object, additionalProperties: { type: object, properties: { done: { type: integer }, counts_in_weight: { type: boolean }, weight_value: { type: [number, 'null'] }, weight_group: { type: [string, 'null'] }, task_weight_sum: { type: [number, 'null'] }, task_weight_tasks: { type: [integer, 'null'] } } }, description: '0.15.10580: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights.' }
+        by_milestone_detail: { type: object, additionalProperties: { type: object, properties: { done: { type: integer }, counts_in_weight: { type: boolean }, weight_value: { type: [number, 'null'] }, weight_group: { type: [string, 'null'] }, task_weight_sum: { type: [number, 'null'] }, task_weight_tasks: { type: [integer, 'null'] } } }, description: '0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights.' }
     KpiByRegion:
       type: object
       required: [meta, items]
@@ -44755,10 +44755,10 @@ components:
         plan: {type: integer}
         vs_plan: {type: integer}
         baseline_missing: {type: integer}
-        counts_in_weight: {type: boolean, description: '0.15.10580: display only.'}
-        weight_value: {type: [number, 'null'], description: '0.15.10580: milestone weight percent, display only; never enters progress math.'}
+        counts_in_weight: {type: boolean, description: '0.15.10570: display only.'}
+        weight_value: {type: [number, 'null'], description: '0.15.10570: milestone weight percent, display only; never enters progress math.'}
         weight_group: {type: [string, 'null']}
-        task_weight_sum: {type: [number, 'null'], description: '0.15.10580: sum of the weights of its counting tasks.'}
+        task_weight_sum: {type: [number, 'null'], description: '0.15.10570: sum of the weights of its counting tasks.'}
         task_weight_tasks: {type: [integer, 'null']}
     DashboardProjectStatusItem:
       type: object

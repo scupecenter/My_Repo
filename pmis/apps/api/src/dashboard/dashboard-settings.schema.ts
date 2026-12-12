@@ -29,7 +29,7 @@ export const dashboardSettingsPutSchema = z
   })
   .strict();
 
-/** PUT /settings/dashboard/milestone-weight-suggestion body (contract 0.15.10580, C5-2). The suggestion is advice only and is never applied automatically; these switches only control showing it and offering the explicit apply action. */
+/** PUT /settings/dashboard/milestone-weight-suggestion body (contract 0.15.10570, C5-2). The suggestion is advice only and is never applied automatically; these switches only control showing it and offering the explicit apply action. */
 export const milestoneWeightSuggestionPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),

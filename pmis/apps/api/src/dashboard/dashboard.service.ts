@@ -185,7 +185,7 @@ export class DashboardService {
       : {};
     const headline: Json = { ...headlineRaw, project_status: tabProjectStatus(headlineRaw.project_status, tabCodes(p.view, tabLists)) };
     const ms6 = milestones.find((m) => m.code === 'MS6');
-    // 0.15.10580 (C5-2): milestone weight in the progress detail, display only.
+    // 0.15.10570 (C5-2): milestone weight in the progress detail, display only.
     // The weight (latest published version) is shown next to the sum of the
     // milestone's counting task weights; it never enters progress math, which
     // keeps using task weights. Read live, outside the cached aggregate, so a

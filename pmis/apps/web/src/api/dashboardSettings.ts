@@ -244,7 +244,7 @@ export const useProgressCurve = (enabled: boolean) =>
     queryFn: () => api.get<ProgressCurve>("/dashboard/progress-curve"),
   });
 
-/** 0.15.10580 (C5-2): the milestone weight suggestion setting. The suggestion is advice only and is never applied automatically; these switches control showing it, its difference, the over-100 warning and the explicit apply action. */
+/** 0.15.10570 (C5-2): the milestone weight suggestion setting. The suggestion is advice only and is never applied automatically; these switches control showing it, its difference, the over-100 warning and the explicit apply action. */
 export type MilestoneWeightSuggestion = {
   enabled: boolean;
   show_difference: boolean;

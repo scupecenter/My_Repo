@@ -33,7 +33,7 @@ export type MilestoneWeightSuggestion = {
   suggested: number; diff: number; applicable: boolean; over100: boolean; show: boolean; canApply: boolean;
 };
 
-/** Migration 10580 (C5-2): the auto-suggested milestone weight is the sum of the weights of its counting tasks. Advice only: this helper only describes it; applying is an explicit user action through the existing weight endpoint, never automatic. */
+/** Migration 10570 (C5-2): the auto-suggested milestone weight is the sum of the weights of its counting tasks. Advice only: this helper only describes it; applying is an explicit user action through the existing weight endpoint, never automatic. */
 export function milestoneWeightSuggestion(
   weight: WeightState, taskWeightSum: number, taskWeightTasks: number,
   setting: MilestoneWeightSuggestionSetting,

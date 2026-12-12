@@ -11748,14 +11748,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The milestone weight suggestion setting (0.15.10580)
-         * @description 0.15.10580 (C5-2). The setting `workflow.milestone_weight_suggestion`: showing the suggested milestone weight (the sum of its counting task weights, advice only, never applied automatically), its difference, the over-100 warning and the explicit apply action. Default all on.
+         * The milestone weight suggestion setting (0.15.10570)
+         * @description 0.15.10570 (C5-2). The setting `workflow.milestone_weight_suggestion`: showing the suggested milestone weight (the sum of its counting task weights, advice only, never applied automatically), its difference, the over-100 warning and the explicit apply action. Default all on.
          *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
          */
         get: operations["getMilestoneWeightSuggestion"];
         /**
          * Save the milestone weight suggestion setting (reason, If-Match, audited)
-         * @description 0.15.10580 (C5-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row (`milestone_weight_suggestion_setting_update`) with before and after values and the reason.
+         * @description 0.15.10570 (C5-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row (`milestone_weight_suggestion_setting_update`) with before and after values and the reason.
          */
         put: operations["setMilestoneWeightSuggestion"];
     };
@@ -30540,7 +30540,7 @@ export interface components {
             /** @description Offer the explicit apply action (never automatic). */
             allow_apply: boolean;
         };
-        /** @description 0.15.10580 (C5-2). The setting workflow.milestone_weight_suggestion (default all on). */
+        /** @description 0.15.10570 (C5-2). The setting workflow.milestone_weight_suggestion (default all on). */
         MilestoneWeightSuggestion: components["schemas"]["MilestoneWeightSuggestionInput"] & {
             version: number;
             /** Format: date-time */
@@ -34076,12 +34076,12 @@ export interface components {
             not_applicable?: number;
             completed_pct?: number;
             avg_working_days?: number | null;
-            /** @description 0.15.10580: the milestone counts in weight (display only). */
+            /** @description 0.15.10570: the milestone counts in weight (display only). */
             counts_in_weight?: boolean;
-            /** @description 0.15.10580: milestone weight percent, display only; never enters progress math. */
+            /** @description 0.15.10570: milestone weight percent, display only; never enters progress math. */
             weight_value?: number | null;
             weight_group?: string | null;
-            /** @description 0.15.10580: sum of the weights of its counting tasks, shown next to the milestone weight. */
+            /** @description 0.15.10570: sum of the weights of its counting tasks, shown next to the milestone weight. */
             task_weight_sum?: number | null;
             task_weight_tasks?: number | null;
         };
@@ -34104,7 +34104,7 @@ export interface components {
             by_milestone?: {
                 [key: string]: number;
             };
-            /** @description 0.15.10580: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
+            /** @description 0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
             by_milestone_detail?: {
                 [key: string]: {
                     done?: number;
@@ -34633,12 +34633,12 @@ export interface components {
             plan: number;
             vs_plan: number;
             baseline_missing: number;
-            /** @description 0.15.10580: the milestone counts in weight (display only). */
+            /** @description 0.15.10570: the milestone counts in weight (display only). */
             counts_in_weight?: boolean;
-            /** @description 0.15.10580: milestone weight percent, display only; never enters progress math. */
+            /** @description 0.15.10570: milestone weight percent, display only; never enters progress math. */
             weight_value?: number | null;
             weight_group?: string | null;
-            /** @description 0.15.10580: sum of the weights of its counting tasks, . */
+            /** @description 0.15.10570: sum of the weights of its counting tasks, . */
             task_weight_sum?: number | null;
             task_weight_tasks?: number | null;
         };
@@ -35007,7 +35007,7 @@ export interface components {
             by_milestone?: {
                 [key: string]: number;
             };
-            /** @description 0.15.10580: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
+            /** @description 0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
             by_milestone_detail?: {
                 [key: string]: {
                     done?: number;

@@ -413,7 +413,7 @@ describe("milestone weight, display only (10030)", () => {
   });
 });
 
-describe("milestone weight suggestion, advice only (10580, C5-2)", () => {
+describe("milestone weight suggestion, advice only (10570, C5-2)", () => {
   it("suggests the sum of the counting task weights, writes nothing on read, and the setting toggles with audit", async () => {
     const list = await admin.api.call("get", `${BASE}/1/milestone-weights`);
     expect(list.status).toBe(200);

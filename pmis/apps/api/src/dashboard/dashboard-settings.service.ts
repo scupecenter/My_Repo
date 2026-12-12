@@ -182,7 +182,7 @@ export class DashboardSettingsService {
     };
   }
 
-  /** GET /settings/dashboard/milestone-weight-suggestion (0.15.10580, C5-2) */
+  /** GET /settings/dashboard/milestone-weight-suggestion (0.15.10570, C5-2) */
   async getMilestoneWeightSuggestion(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     const r = await this.db.tx.$queryRaw<
@@ -191,7 +191,7 @@ export class DashboardSettingsService {
     return this.suggestionDto(r[0]!.j);
   }
 
-  /** PUT /settings/dashboard/milestone-weight-suggestion (0.15.10580, C5-2): admin.settings edit, reason, If-Match, audited in the database. */
+  /** PUT /settings/dashboard/milestone-weight-suggestion (0.15.10570, C5-2): admin.settings edit, reason, If-Match, audited in the database. */
   async putMilestoneWeightSuggestion(
     _auth: AuthContext,
     ifMatch: string | undefined,

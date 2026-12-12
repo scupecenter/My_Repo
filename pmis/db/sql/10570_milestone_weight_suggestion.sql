@@ -1,5 +1,5 @@
--- Milestone weight suggestion and dashboard display (C5-2, contract 0.15.10580).
--- Mirror: pmis/db/sql/10580_milestone_weight_suggestion.sql (byte-identical).
+-- Milestone weight suggestion and dashboard display (C5-2, contract 0.15.10570).
+-- Mirror: pmis/db/sql/10570_milestone_weight_suggestion.sql (byte-identical).
 --
 -- Builds on migration 10030 (M5-2: stage_definitions weight columns, display only).
 -- 1. wf_milestone_weight_items gains the auto-suggested weight: the sum of the
@@ -135,11 +135,11 @@ BEGIN
 END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('milestone_weight_suggestion_applied', 'migration', '10580_milestone_weight_suggestion',
-        jsonb_build_object('migration', '10580_milestone_weight_suggestion',
+VALUES ('milestone_weight_suggestion_applied', 'migration', '10570_milestone_weight_suggestion',
+        jsonb_build_object('migration', '10570_milestone_weight_suggestion',
           'setting', 'workflow.milestone_weight_suggestion',
           'functions', ARRAY['milestone_weight_suggestion_setting_json',
                              'admin_save_milestone_weight_suggestion',
                              'wf_milestone_weight_items', 'dash_milestone_weight_display'],
           'advice_only', true, 'display_only', true),
-        'Migration 10580: milestone weight suggestion (advice only) and dashboard display (C5-2).');
+        'Migration 10570: milestone weight suggestion (advice only) and dashboard display (C5-2).');
