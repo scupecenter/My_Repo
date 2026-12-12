@@ -136,6 +136,16 @@ REVOKE ALL ON task_sla_choices FROM sham_app, pmis_app;  -- 0170: the explicit n
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON issue_task_map FROM sham_app, pmis_app;  -- 0171: the task -> issue category map only through admin_issue_task_map_save
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM sham_app, pmis_app;  -- 0255: the file text only through document_text_put (owner sham_definer)
 
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app;  -- 0256: browsers are written only through the push_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
+REVOKE ALL ON rate_limit_events FROM sham_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM sham_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM sham_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM sham_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM sham_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM sham_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner sham_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when sham_app writes the rules
+REVOKE ALL ON settings_scoped FROM sham_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner sham_definer; each checks the System Admin right)
+REVOKE ALL ON api_tokens FROM sham_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner sham_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
 REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
@@ -178,6 +188,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmi
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+-- branch narrowing (kept from the branch on top of main, P-M1 dual form)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_kinds, link_types, record_links, file_sources FROM sham_app, pmis_app;  -- 0921-0923: writes only through the definer doors (owner pmis_definer); SELECT stays for the invoker readers (entity_ref, record_links_of, files_of run as the caller) under row-level security: the catalogues are global, a record_links row shows only when both ends are readable
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources FROM sham_app, pmis_app; -- 0019: register records and their approved projections only through reg_* functions

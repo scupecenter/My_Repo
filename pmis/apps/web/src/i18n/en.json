@@ -1,4 +1,23 @@
 {
+  "indexTexts": {
+    "title": "SPI and CPI wording",
+    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
+    "lower": "Behind plan or over budget below",
+    "upper": "Ahead of plan or under budget above",
+    "lang_en": "English wording",
+    "lang_ar": "Arabic wording",
+    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
+    "keys": {
+      "spi.ahead": "SPI, ahead of plan",
+      "spi.on": "SPI, on plan",
+      "spi.behind": "SPI, behind plan",
+      "spi.explain": "SPI, explanation",
+      "cpi.ahead": "CPI, under budget",
+      "cpi.on": "CPI, on budget",
+      "cpi.behind": "CPI, over budget",
+      "cpi.explain": "CPI, explanation"
+    }
+  },
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",
@@ -342,6 +361,9 @@
     "view_compact": "Compact list"
   },
   "fbudget": {
+    "no_category": "No category",
+    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
+    "category": "Category",
     "title": "Budgets (planned cost)",
     "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
     "empty": "No budget set yet.",
@@ -350,6 +372,21 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "equip_total": "Total",
+    "equip_title": "Equipment cost",
+    "equip_purchase": "Purchase",
+    "equip_other_cur": "other currency, not counted",
+    "equip_item": "Item",
+    "equip_invoiced": "Invoiced",
+    "equip_hint": "Purchase cost of tools and equipment plus the invoices that name the item. Set the cost in the item, and pick the item on an invoice.",
+    "contract_value": "Contract value {{value}}",
+    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
+    "committed_other_cur": "{{n}} order group(s) in another currency, not counted",
+    "committed_hint": "Orders of the Procurement register with a value (approved, not cancelled). Not yet invoiced.",
+    "committed": "Committed: {{value}}",
+    "cat_title": "By category",
+    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
+    "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
     "ev_progress": "Progress",
     "ev_ev": "Earned",
     "ev_cpi": "CPI",
@@ -1739,6 +1776,51 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_registers_link-types": "Link types",
+    "section_registers_file-sources": "File sources",
+    "section_registers_entity-kinds": "Entity kinds",
+    "lt_title": "Link types",
+    "lt_state": "State",
+    "lt_saved": "Link type saved",
+    "lt_order": "Order",
+    "lt_note": "The kinds of link kept between records in the one link store. Edit the names, hide a type or change the order; the kinds at both ends and where a link comes from are fixed in code. A type is hidden, never deleted.",
+    "lt_name_en": "Name (English)",
+    "lt_name_ar": "Name (Arabic)",
+    "lt_name": "Name",
+    "lt_hidden": "Hidden",
+    "lt_from": "From, to",
+    "lt_edit": "Edit link type {{code}}",
+    "lt_count": "Links",
+    "lt_code": "Type",
+    "lt_active": "Active",
+    "fs_title": "File sources",
+    "fs_state": "State",
+    "fs_source": "Source",
+    "fs_saved": "File source saved",
+    "fs_owner": "Owner kind",
+    "fs_order": "Order",
+    "fs_note": "The tables that own stored files (document files, snag photos, company documents). Edit the names, hide a source or change the order; the table, the columns and the permission module are fixed in code. A source is hidden, never deleted.",
+    "fs_name_en": "Name (English)",
+    "fs_name_ar": "Name (Arabic)",
+    "fs_name": "Name",
+    "fs_module": "Module",
+    "fs_hidden": "Hidden",
+    "fs_edit": "Edit file source {{source}}",
+    "fs_active": "Active",
+    "ek_title": "Entity kinds",
+    "ek_state": "State",
+    "ek_saved": "Entity kind saved",
+    "ek_related": "Related panel",
+    "ek_order": "Order",
+    "ek_note": "The kinds of record that links, watches, labels and the related panel point at. Edit the names, hide a kind or change the order; the table and the permission module are fixed in code. A kind is hidden, never deleted.",
+    "ek_name_en": "Name (English)",
+    "ek_name_ar": "Name (Arabic)",
+    "ek_name": "Name",
+    "ek_module": "Module",
+    "ek_kind": "Kind",
+    "ek_hidden": "Hidden",
+    "ek_edit": "Edit kind {{kind}}",
+    "ek_active": "Active",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -4401,6 +4483,30 @@
     "saved_here": "These settings are saved in this browser and change only your own view."
   },
   "dash": {
+    "index": {
+      "na": "not available",
+      "spi": {
+        "name": "SPI",
+        "ahead": "Ahead of plan",
+        "on": "On plan",
+        "behind": "Behind plan",
+        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
+        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
+      },
+      "cpi": {
+        "name": "CPI",
+        "ahead": "Under budget",
+        "on": "On budget",
+        "behind": "Over budget",
+        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
+        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
+      }
+    },
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",

@@ -627,6 +627,20 @@ const dashView = () => ({
   catalogue: { ...DASH_CATALOGUE, cards: [...cwState.items.map((w) => ({ code: w.code, label_en: w.name_en, label_ar: w.name_ar || w.name_en })), ...DASH_CATALOGUE.cards] },
 });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
+let fileSources: { source: string; name_en: string; name_ar: string | null; owner_kind: string; module_key: string; is_active: boolean; sort_order: number; version: number }[] = [
+  { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
+  { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة', owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
+  { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة', owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
+];
+let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; sort_order: number; version: number; link_count: number }[] = [
+  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
+];
+let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
+  { kind: 'site', name_en: 'Site', name_ar: 'موقع', module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
+  { kind: 'company', name_en: 'Company', name_ar: 'شركة', module_key: 'contractors', has_related: true, is_active: true, sort_order: 20, version: 1, href_template: '/companies/{id}' },
+  { kind: 'task', name_en: 'Task', name_ar: 'مهمة', module_key: 'sites', has_related: true, is_active: true, sort_order: 30, version: 1, href_template: '/sites/{site_id}?task={id}' },
+  { kind: 'register_record', name_en: 'Register record', name_ar: 'سجل في سجل', module_key: 'registers', has_related: false, is_active: true, sort_order: 70, version: 1, href_template: '/registers/{register_key}?record={id}' },
+];
 let snapState = { version: 0, weekday: 4, updated_at: null as string | null, updated_by: null as null };
 const snapView = () => ({ ...snapState });
 let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
@@ -989,6 +1003,59 @@ export const settingsHandlers = [
     const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs };
     dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() };
     return HttpResponse.json(dashView(), tag(dashState.version));
+  }),
+  // ------------------------------------------------------------------ link types and record links (FR-2, contract 0.15.922)
+  http.get(`${B}/link-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: linkTypes }); }),
+  http.patch(`${B}/settings/link-types/:code`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const cur = linkTypes.find((k) => k.code === params.code);
+    if (!cur) return problem(404, 'not_found', 'Unknown link type');
+    const p = ver(request, cur.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    linkTypes = linkTypes.map((k) => (k.code === cur.code ? next : k));
+    return HttpResponse.json(next, tag(next.version));
+  }),
+  http.get(`${B}/record-links`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
+  // ------------------------------------------------------------------ file sources and record files (FR-4, contract 0.15.923)
+  http.get(`${B}/file-sources`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: fileSources }); }),
+  http.patch(`${B}/settings/file-sources/:source`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const cur = fileSources.find((k) => k.source === params.source);
+    if (!cur) return problem(404, 'not_found', 'Unknown file source');
+    const p = ver(request, cur.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    fileSources = fileSources.map((k) => (k.source === cur.source ? next : k));
+    return HttpResponse.json(next, tag(next.version));
+  }),
+  http.get(`${B}/files`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
+  // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
+  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
+  http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const cur = entityKinds.find((k) => k.kind === params.kind);
+    if (!cur) return problem(404, 'not_found', 'Unknown entity kind');
+    const p = ver(request, cur.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
+    entityKinds = entityKinds.map((k) => (k.kind === cur.kind ? next : k));
+    return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
   http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {

@@ -53,8 +53,15 @@ describe('inbound integrations (migration 4084)', () => {
 
     // dry run: logged, mapped, no draft
     const draftsBefore = ((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n) as number;
-    const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') =>
-      (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
+    // 9421 gate: the receiver door answers only the verified inbound_receive job context; the admin session is restored after each call.
+    const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') => {
+      await beginAs(db, null, { via: 'job', jobName: 'inbound_receive' });
+      try {
+        return (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
+      } finally {
+        await beginAs(db, adminId);
+      }
+    };
     const dry = await recv('nonce-dry-0001', { po: { number: 'PO-77' } });
     expect(dry).toMatchObject({ http: 202, status: 'dry_run' });
     expect(((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n)).toBe(draftsBefore);
@@ -116,4 +123,22 @@ describe('inbound integrations (migration 4084)', () => {
       }
     }
   });
+  it('the app role cannot call inbound_receive without the verified job context (4084 gate)', async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      const call = `SELECT inbound_receive(gen_random_uuid(), 'k', '203.0.113.7', 'nonce-gate-01', 'abc', '{}'::jsonb)`;
+      await expect(db.query(call)).rejects.toThrow(/inbound_receive job context/);
+      // the rejection log door carries the same gate
+      await expect(db.query(`SELECT inbound_reject(gen_random_uuid(), 'k', '203.0.113.7', 'bad_signature')`)).rejects.toThrow(/inbound_receive job context/);
+      // the overview reader needs the System Admin right, not just a session
+      await expect(db.query(`SELECT inbound_overview_json()`)).rejects.toThrow(/admin.settings/);
+      // a plain setting does not stand in for the signed context
+      await db.query(`SELECT set_config('app.job_name', 'inbound_receive', false)`);
+      await expect(db.query(call)).rejects.toThrow(/inbound_receive job context/);
+    } finally {
+      await db.query(`SELECT set_config('app.job_name', '', false)`);
+      await db.query('RESET ROLE');
+    }
+  });
+
 });
