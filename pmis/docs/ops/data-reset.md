@@ -517,6 +517,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| report_deliveries | KEEP | The Report Center delivery log (1839): what was sent, to how many, with the saved snapshot of each run. A record of what went out, never deleted. |
+| report_delivery_recipients | KEEP | One row per recipient of a delivery (1839), with the outcome of its mail; kept with the delivery. |
+| report_schedules | KEEP | The Report Center schedules (1847): removing one hides it (removed_at), the row stays. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
