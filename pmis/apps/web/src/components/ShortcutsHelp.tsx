@@ -21,8 +21,10 @@ export function ShortcutsHelp() {
       if (r.next) timer = window.setTimeout(() => { seq.current = null; }, 1500);
       if (r.to) nav(r.to);
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('keydown', onKey); window.clearTimeout(timer); };
+    window.addEventListener('sham:shortcuts', onOpen);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('sham:shortcuts', onOpen); window.clearTimeout(timer); };
   }, [nav]);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
