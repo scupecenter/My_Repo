@@ -644,6 +644,7 @@ const ragView = () => ({
   version: ragState.version, updated_at: ragState.updated_at, updated_by: null,
 });
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
+let scState = { version: 0, enabled: false, updated_at: null as string | null, updated_by: null as null };
 let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
@@ -1198,6 +1199,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fcView(), tag(fcState.version));
+  }),
+  // ------------------------------------------------------------------ 0.15.1445: comments in the global search (off by default)
+  http.get(`${B}/settings/documents/search-comments`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...scState }, tag(scState.version)); }),
+  http.put(`${B}/settings/documents/search-comments`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, scState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    scState = { ...scState, version: scState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...scState }, tag(scState.version));
   }),
   // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
   http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wdmState }, tag(wdmState.version)); }),

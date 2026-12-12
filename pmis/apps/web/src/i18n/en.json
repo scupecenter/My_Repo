@@ -637,7 +637,8 @@
       "risks": "Risks",
       "issues": "Issues",
       "invoices": "Invoices",
-      "linked": "Linked records"
+      "linked": "Linked records",
+      "comments": "Comments"
     },
     "site_list": "Site ID in list",
     "site_list_found": "{{count}} found",
@@ -7325,6 +7326,11 @@
     "method": "Method",
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
+  },
+  "searchComments": {
+    "title": "Comments in the global search",
+    "note": "Include comments in the global search box. Off by default. A person finds only the comments on tasks and records they can already open. Own save, reason and audit row.",
+    "hint": "When on, the global search also looks inside comments, for people who can already read the item they belong to."
   },
   "weather": {
     "title": "Weather",

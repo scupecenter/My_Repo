@@ -962,6 +962,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/releases/:id/items'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
+  ['get', '/settings/documents/search-comments'],
+  ['put', '/settings/documents/search-comments'],
   ['get', '/settings/warranty-default-months'],
   ['put', '/settings/warranty-default-months'],
   ['get', '/settings/weather'],
