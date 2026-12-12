@@ -593,6 +593,7 @@
   "pmo": {
     "title": "PMO",
     "subtitle": "The portfolio dashboard: the whole programme, one project, one site — executive, PMO and delivery, from one dataset.",
+    "foundation": "PMO foundation",
     "levels": "Levels",
     "level_executive": "Executive",
     "level_pmo": "PMO",

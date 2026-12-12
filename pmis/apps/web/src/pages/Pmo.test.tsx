@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { api } from '@/api/client';
-import { Pmo } from '@/pages/Pmo';
+import { Pmo, pickPmoFoundation } from '@/pages/Pmo';
 import { renderApp, signIn } from '@/test/utils';
 
 function open({ route = '/pmo' }: { route?: string } = {}) {
@@ -79,4 +79,17 @@ test('shows the PMO type once switched', async () => {
   await api.put('/settings/pmo-type', { body: { type: 'directive', reason: 'test' } });
   open();
   expect(await screen.findByTestId('pmo-type')).toHaveTextContent('Directive');
+});
+
+test('the foundation sections mount guarded inside the entry page: absent carrier, no section, page intact', async () => {
+  // the resolver: no foundation module in the build -> nothing mounts
+  expect(pickPmoFoundation({})).toBeNull();
+  // a present foundation module resolves to a mountable component
+  const present = pickPmoFoundation({ './PmoDashboard.tsx': async () => ({ PmoDashboard: () => null }) });
+  expect(present).not.toBeNull();
+  // and the entry page itself renders under the one pmo route either way
+  await signIn('pm');
+  await turnOn();
+  open();
+  expect(await screen.findByTestId('pmo-totals-projects')).toHaveTextContent('2');
 });

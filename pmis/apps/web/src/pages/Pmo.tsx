@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Component, Suspense, lazy, useMemo, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -28,13 +28,62 @@ const LEVELS: readonly PmoLevel[] = ['executive', 'pmo', 'delivery'];
 const isLevel = (v: string | null): v is PmoLevel => !!v && (LEVELS as readonly string[]).includes(v);
 
 /**
+ * The PMO foundation dashboard sections (portfolio rollup, metrics dictionary,
+ * reconciliation, alerts, export) are composed into this entry page under the
+ * one `pmo` route — there is no second PMO page or route. The foundation
+ * carrier merges independently, so the section is resolved through a build-time
+ * glob: while pages/PmoDashboard.tsx is absent the entry page renders exactly
+ * as before, and once it lands the next build mounts it here with no edit.
+ */
+export type PmoFoundationModule = { PmoDashboard?: ComponentType };
+export type PmoFoundationLoader = () => Promise<PmoFoundationModule>;
+
+export function pickPmoFoundation(mods: Record<string, PmoFoundationLoader>): ComponentType | null {
+  const load = mods['./PmoDashboard.tsx'];
+  if (!load) return null;
+  return lazy(async () => {
+    const m = await load();
+    return { default: m.PmoDashboard ?? (() => null) };
+  });
+}
+
+const PmoFoundation = pickPmoFoundation(
+  import.meta.glob('./PmoDashboard.tsx') as Record<string, PmoFoundationLoader>,
+);
+
+/** A foundation section that fails to load or render never takes the entry page down. */
+class PmoFoundationBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+function PmoFoundationSection() {
+  const { t } = useTranslation();
+  if (!PmoFoundation) return null;
+  return (
+    <section aria-label={t('pmo.foundation')} data-testid="pmo-foundation" className="mt-4">
+      <PmoFoundationBoundary>
+        <Suspense fallback={null}>
+          <PmoFoundation />
+        </Suspense>
+      </PmoFoundationBoundary>
+    </section>
+  );
+}
+
+/**
  * PMO-01: the PMO entry and portfolio dashboard. Role-based (0163): the page opens only when the PMO dashboard tab
  * is among the caller's roles. Three levels — executive, PMO, delivery — from ONE dataset, the portfolio rollup
  * (GET /portfolio/rollup, with the portfolio layer of GET /project-portfolios/rollup on the executive level), with
  * health (RAG, SPI) and the programme trend of the frozen weekly snapshots. Flow: PMO page → choose a project →
  * site → record (the site page holds the registers); the breadcrumb and the level tabs are the return path. The
  * current site dashboard stays: the delivery level links out to it. The PMO type (a setting owned by PMO-13,
- * #3865) is shown and never gates a feature. The rollup answers 404 until the portfolio layer lands; the page says so plainly.
+ * #3865) is shown and never gates a feature. The rollup answers 404 until the portfolio layer lands; the page says so plainly. The foundation dashboard sections mount below, guarded, under this same route.
  */
 export function Pmo() {
   const { t, i18n } = useTranslation();
@@ -184,6 +233,9 @@ export function Pmo() {
         }
       />
       {body()}
+      {me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && !(settings.error instanceof ApiError && settings.error.status === 403) && (
+        <PmoFoundationSection />
+      )}
     </div>
   );
 }
