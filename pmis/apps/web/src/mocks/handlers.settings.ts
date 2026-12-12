@@ -3828,6 +3828,55 @@ export const settingsHandlers = [
     s.trustSettings = b.settings ?? {}; s.trustVersion = (s.trustVersion ?? 1) + 1;
     return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion }); }),
 
+  http.get(`${B}/sales-readiness/protection`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
+    s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
+    return HttpResponse.json({ settings: s.protSettings, installed_version: '0.15.9666', installed_at: '2026-12-11T00:00:00.000Z',
+      update_trust: { require_signed_updates: true, trusted_key_fingerprint: '', allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' },
+      vendor_key_installed: false, vendor_key_fingerprint: null,
+      license: s.protLicense ?? { status: 'not_activated', signed: false, license_id: null, issued_to: null, edition: null,
+        seat_limit: null, seats_used: 1, seats_remaining: null, modules: [], expires_at: null, grace_days: 30,
+        grace_ends_at: null, verified_at: null, signing_key_fingerprint: null, signature_fingerprint_prefix: null, warnings: [] },
+      integrity: { status: String(s.protSettings.integrity_status ?? 'unknown'), detail: String(s.protSettings.integrity_detail ?? ''),
+        checked_at: null, source: 'settings' },
+      events: s.protEvents ?? [] }); }),
+  http.get(`${B}/sales-readiness/protection/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number };
+    s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
+    return HttpResponse.json({ settings: s.protSettings, version: s.protVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/protection/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number; protEvents?: Record<string, unknown>[] };
+    s.protSettings = b.settings ?? {}; s.protVersion = (s.protVersion ?? 1) + 1;
+    (s.protEvents ??= []).unshift({ id: `prot-${s.protVersion}`, kind: 'settings_changed', detail: 'Protection settings changed',
+      fingerprint_prefix: null, actor_id: null, created_at: new Date().toISOString() });
+    return HttpResponse.json({ settings: s.protSettings, version: s.protVersion }); }),
+  http.post(`${B}/sales-readiness/license/import-signed`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ document?: { payload?: Record<string, unknown>; signature?: string }; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
+    if (!b.document?.payload || !b.document?.signature) {
+      (s.protEvents ??= []).unshift({ id: `prot-rej-${Date.now()}`, kind: 'license_rejected',
+        detail: 'Unsigned licenses are refused', fingerprint_prefix: null, actor_id: null, created_at: new Date().toISOString() });
+      return problem(422, 'validation_failed', 'Unsigned licenses are refused');
+    }
+    const pl = b.document.payload;
+    s.protLicense = { status: 'active', signed: true, license_id: pl.license_id ?? null, issued_to: pl.issued_to ?? null,
+      edition: pl.edition ?? null, seat_limit: pl.seat_limit ?? null, seats_used: 1,
+      seats_remaining: typeof pl.seat_limit === 'number' ? Math.max(pl.seat_limit - 1, 0) : null,
+      modules: pl.modules ?? [], expires_at: pl.expires_at ?? null, grace_days: pl.grace_days ?? 30,
+      grace_ends_at: null, verified_at: new Date().toISOString(), signing_key_fingerprint: null,
+      signature_fingerprint_prefix: null, warnings: [] };
+    (s.protEvents ??= []).unshift({ id: `prot-imp-${Date.now()}`, kind: 'license_imported',
+      detail: `Signed license ${String(pl.license_id ?? '')} imported`, fingerprint_prefix: null, actor_id: null,
+      created_at: new Date().toISOString() });
+    return HttpResponse.json({ license: s.protLicense, already_imported: false }); }),
+
 ];
 
 import { SEC_LOG } from './settingsData';

@@ -402,3 +402,48 @@ export const salesUpdateTrustSettingsStateSchema = z
     updated_at: z.string().nullable(),
   })
   .strict();
+
+/** Signed-license protection (migration 9937, settings sales.protection): vendor-signed license
+ * gates and the protection screen. Gates refuse only new use; there is no kill-key. */
+export const salesProtectionSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    require_signed_license: z.boolean(),
+    enforce_seats: z.boolean(),
+    enforce_modules: z.boolean(),
+    enforce_expiry: z.boolean(),
+    warn_days: z.number().int().min(0).max(365),
+    notify_on_reject: z.boolean(),
+    notify_on_gate: z.boolean(),
+    notify_on_import: z.boolean(),
+    notify_license_expiry: z.boolean(),
+    integrity_status: z.enum(["unknown", "ok", "mismatch", "not_configured"]),
+    integrity_detail: z.string().trim().max(1000),
+    integrity_checked_at: z.string().nullable(),
+  })
+  .strict();
+export type SalesProtectionSettings = z.infer<typeof salesProtectionSettingsSchema>;
+
+export const saveSalesProtectionSettingsSchema = z
+  .object({
+    settings: salesProtectionSettingsSchema,
+    reason: z.string().trim().min(3).max(1000),
+    version: z.number().int().optional(),
+  })
+  .strict();
+
+export const salesProtectionSettingsStateSchema = z
+  .object({
+    settings: salesProtectionSettingsSchema,
+    version: z.number().int(),
+    updated_at: z.string().nullable(),
+  })
+  .strict();
+
+/** Import a vendor-signed license document {payload, signature} (Ed25519, verified offline). */
+export const importSignedLicenseSchema = z
+  .object({
+    document: z.record(z.string(), z.unknown()),
+    reason: z.string().trim().min(3).max(1000),
+  })
+  .strict();

@@ -189,3 +189,47 @@ export function useSaveSalesUpdateTrustSettings() {
     { settings: SalesUpdateTrustSettings; reason: string; version?: number }>((body) =>
     api.put("/sales-readiness/update-trust/settings", { body }));
 }
+
+/** Signed-license protection + protection screen (migration 9937, settings sales.protection):
+ * vendor-signed license gates (seats/modules/expiry plus grace, new use only, no kill-key),
+ * version, update-key fingerprint, integrity status and the rejection/tamper log. */
+export interface SalesProtectionSettings {
+  enabled: boolean; require_signed_license: boolean; enforce_seats: boolean;
+  enforce_modules: boolean; enforce_expiry: boolean; warn_days: number;
+  notify_on_reject: boolean; notify_on_gate: boolean; notify_on_import: boolean;
+  notify_license_expiry: boolean; integrity_status: string; integrity_detail: string;
+  integrity_checked_at: string | null;
+}
+export interface SalesProtectionStatus {
+  settings: SalesProtectionSettings;
+  installed_version: string | null; installed_at: string | null;
+  update_trust: SalesUpdateTrustSettings;
+  vendor_key_installed: boolean; vendor_key_fingerprint: string | null;
+  license: {
+    status: string; signed: boolean; license_id: string | null; issued_to: string | null;
+    edition: string | null; seat_limit: number | null; seats_used: number;
+    seats_remaining: number | null; modules: string[]; expires_at: string | null;
+    grace_days: number; grace_ends_at: string | null; verified_at: string | null;
+    signing_key_fingerprint: string | null; signature_fingerprint_prefix: string | null;
+    warnings: string[];
+  };
+  integrity: { status: string; detail: string; checked_at: string | null; source: string };
+  events: { id: string; kind: string; detail: string; fingerprint_prefix: string | null;
+    actor_id: string | null; created_at: string }[];
+}
+export const useSalesProtection = () =>
+  useQuery({ queryKey: [KEY, "protection"],
+    queryFn: () => api.get<SalesProtectionStatus>("/sales-readiness/protection") });
+export const useSalesProtectionSettings = () =>
+  useQuery({ queryKey: [KEY, "protection-settings"],
+    queryFn: () => api.get<{ settings: SalesProtectionSettings; version: number }>("/sales-readiness/protection/settings") });
+export function useSaveSalesProtectionSettings() {
+  return useSalesMutation<{ settings: SalesProtectionSettings; version: number },
+    { settings: SalesProtectionSettings; reason: string; version?: number }>((body) =>
+    api.put("/sales-readiness/protection/settings", { body }));
+}
+export function useImportSignedLicense() {
+  return useSalesMutation<{ license: SalesProtectionStatus["license"]; already_imported: boolean },
+    { document: Record<string, unknown>; reason: string }>((body) =>
+    api.post("/sales-readiness/license/import-signed", { body }));
+}

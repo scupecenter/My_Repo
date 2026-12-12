@@ -163,4 +163,18 @@ export class SalesReadinessController {
   @Put("update-trust/settings")
   saveUpdateTrustSettings(@Body() body: unknown) { return this.svc.saveUpdateTrustSettings(body); }
 
+  // --- Signed-license protection + protection screen (9937) ---
+  @Get("protection")
+  protection() { return this.svc.protection(); }
+
+  @Get("protection/settings")
+  protectionSettings() { return this.svc.protectionSettings(); }
+
+  @Put("protection/settings")
+  saveProtectionSettings(@Body() body: unknown) { return this.svc.saveProtectionSettings(body); }
+
+  @Post("license/import-signed")
+  @HttpCode(200)
+  importSignedLicense(@Body() body: unknown) { return this.svc.importSignedLicense(body); }
+
 }

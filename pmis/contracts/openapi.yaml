@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9937 (2026-12-12): Signed-license protection and protection screen (migration 9937, mirror `db/sql/9937_signed_license_protection.sql`): vendor-signed license documents (Ed25519 over canonical payload JSON, verified offline against the signed-update vendor public key) imported through `POST /sales-readiness/license/import-signed` (`license_import_signed`; forged or unsigned documents refused, recorded in `protection_events`, audited and notified centrally), actual seat/module/expiry-plus-grace gates that refuse only new use (seat trigger on user insert, `license_module_gate`, `license_module_allowed` on the signed state; no kill-key), unsigned entitlement edits refused in the database, settings `sales.protection` behind `GET`/`PUT /sales-readiness/protection/settings`, and the protection screen state behind `GET /sales-readiness/protection` (installed version, vendor/update key fingerprint, license status and warnings, integrity status from the manifest file when present else the settings field, rejection/tamper log). Additive.
     - 0.15.9936 (2026-12-12): Signed-update trust (migration 9936, mirror `db/sql/9936_signed_update_trust.sql`): settings `sales.update_trust` (require_signed_updates on, allow_downgrade off, notify_on_reject on by default; trusted key fingerprint and key rotation note) behind `GET`/`PUT /sales-readiness/update-trust/settings` (`sales_update_trust_settings_state`, `admin_set_sales_update_trust_settings`; admin.settings, reason, etag, audited). A database guard refuses verified/applied offline packages without signature and signing-key fingerprints or signed by an untrusted key, and refuses package and installer-upgrade versions at or below the installed version unless downgrades are allowed; rejections notify admins through the central notifications unit (`sales_update_rejected`). Additive.
     - 0.15.9935 (2026-12-12): License entitlements and vendor support (migration 9935, mirror `db/sql/9935_license_entitlements_support.sql`): seat/module/expiry/offline-activation licensing with opt-in enforcement, vendor support contracts, diagnostics packages and signed offline install/upgrade packages with compatibility, behind the `sales.entitlements` settings (off by default). Additive.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
@@ -825,6 +826,79 @@ paths:
       operationId: salesUpdateTrustSettingsSave
       summary: Save signed-update trust settings (audited)
       x-db-path: admin_set_sales_update_trust_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/protection:
+    get:
+      tags: [settings]
+      operationId: salesProtection
+      summary: Protection screen state (version, key fingerprint, license, integrity, log)
+      x-db-path: protection_status_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/protection/settings:
+    get:
+      tags: [settings]
+      operationId: salesProtectionSettings
+      summary: Signed-license protection settings
+      x-db-path: sales_protection_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: salesProtectionSettingsSave
+      summary: Save signed-license protection settings (audited)
+      x-db-path: admin_set_sales_protection_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/import-signed:
+    post:
+      tags: [settings]
+      operationId: salesLicenseImportSigned
+      summary: Import a vendor-signed license (Ed25519 verified offline, audited)
+      x-db-path: license_import_signed
       requestBody:
         required: true
         content:

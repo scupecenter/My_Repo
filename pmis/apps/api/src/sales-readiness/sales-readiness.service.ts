@@ -6,6 +6,14 @@ import { AccessService } from "../access/access.service";
 import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
 import { mapDbError } from "../common/db-errors";
+import { ProblemException } from "../common/problem";
+import {
+  integrityManifestStatus,
+  loadVendorPublicKey,
+  publicKeyFingerprint,
+  SignedLicenseError,
+  verifySignedLicense,
+} from "./signed-license";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import {
@@ -27,6 +35,9 @@ import {
   restoreRowSchema,
   revokeLicenseSchema,
   salesReadinessStatusSchema,
+  importSignedLicenseSchema,
+  saveSalesProtectionSettingsSchema,
+  salesProtectionSettingsStateSchema,
   saveSalesUpdateTrustSettingsSchema,
   saveSlaSchema,
   salesUpdateTrustSettingsStateSchema,
@@ -355,4 +366,72 @@ export class SalesReadinessService {
     return parse(salesUpdateTrustSettingsStateSchema, j);
   }
 
+  // --- Signed-license protection + protection screen (9937) ---
+  async protectionSettings() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const j = await this.call(Prisma.sql`SELECT sales_protection_settings_state() AS j`);
+    return parse(salesProtectionSettingsStateSchema, j);
+  }
+  async saveProtectionSettings(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(saveSalesProtectionSettingsSchema, raw ?? {});
+    const j = await this.call(Prisma.sql`SELECT admin_set_sales_protection_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+    return parse(salesProtectionSettingsStateSchema, j);
+  }
+  /** GET /sales-readiness/protection: version, update-key fingerprint, license status, integrity
+   * status (manifest file when present, else the settings field) and the rejection/tamper log. */
+  async protection() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const j = (await this.call(Prisma.sql`SELECT protection_status_json() AS j`)) as Record<string, unknown>;
+    const pem = loadVendorPublicKey();
+    let vendorKeyFingerprint: string | null = null;
+    try {
+      vendorKeyFingerprint = pem ? publicKeyFingerprint(pem) : null;
+    } catch {
+      vendorKeyFingerprint = null;
+    }
+    const manifest = integrityManifestStatus();
+    return {
+      ...j,
+      vendor_key_installed: Boolean(pem),
+      vendor_key_fingerprint: vendorKeyFingerprint,
+      integrity: manifest ?? j.integrity,
+    };
+  }
+  /** POST /sales-readiness/license/import-signed: verify Ed25519 offline, then import. Forged or
+   * unsigned documents are refused, recorded in the protection log, audited and notified. */
+  async importSignedLicense(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(importSignedLicenseSchema, raw ?? {});
+    const trust = (await this.call(Prisma.sql`SELECT sales_update_trust_settings_state() AS j`)) as {
+      settings?: { trusted_key_fingerprint?: string };
+    };
+    let verified;
+    try {
+      verified = verifySignedLicense(
+        b.document,
+        loadVendorPublicKey(),
+        trust.settings?.trusted_key_fingerprint ?? "",
+      );
+    } catch (e) {
+      if (e instanceof SignedLicenseError) {
+        try {
+          await this.call(
+            Prisma.sql`SELECT protection_record_event('license_rejected'::text, ${e.message}::text, ${null}::text) AS j`,
+          );
+        } catch {
+          /* the refusal stands even if recording fails */
+        }
+        throw new ProblemException(422, "validation_failed", {
+          detail: e.message,
+          errors: [{ path: "/document", code: e.code, message: e.message }],
+        });
+      }
+      throw e;
+    }
+    return this.call(
+      Prisma.sql`SELECT license_import_signed(${JSON.stringify(verified.payload)}::jsonb,
+        ${verified.signatureFingerprint}::text, ${verified.signingKeyFingerprint}::text, ${b.reason}::text) AS j`,
+    );
+  }
 }

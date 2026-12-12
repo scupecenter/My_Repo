@@ -26,6 +26,13 @@ describe("Settings > Data > Sales readiness", () => {
     expect(screen.getByTestId("sales-ent-save-settings")).toBeInTheDocument();
     expect(await screen.findByTestId("sales-update-trust")).toBeInTheDocument();
     expect(screen.getByTestId("sales-update-trust-save")).toBeInTheDocument();
+    expect(await screen.findByTestId("sales-protection")).toBeInTheDocument();
+    expect(screen.getByTestId("sales-protection-version")).toHaveTextContent("0.15.9666");
+    expect(screen.getByTestId("sales-protection-license")).toBeInTheDocument();
+    expect(screen.getByTestId("sales-protection-integrity")).toBeInTheDocument();
+    expect(screen.getByTestId("sales-protection-save")).toBeInTheDocument();
+    expect(screen.getByTestId("sales-protection-import")).toBeInTheDocument();
+    expect(screen.getByTestId("sales-protection-log")).toBeInTheDocument();
   });
 
   it("is listed under the Data tab for a System Admin", async () => {

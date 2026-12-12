@@ -8,6 +8,7 @@ import {
   auditExportVerifyResponseSchema,
   licenseResponseSchema,
   salesReadinessStatusSchema,
+  salesProtectionSettingsSchema,
   salesUpdateTrustSettingsSchema,
   slaResponseSchema,
   supportCaseSchema,
@@ -359,6 +360,59 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(salesUpdateTrustSettingsSchema.safeParse({
       require_signed_updates: true, trusted_key_fingerprint: "not-a-fingerprint",
       allow_downgrade: false, notify_on_reject: true, key_rotation_note: "",
+    }).success).toBe(false);
+  });
+
+  it("signed-license protection (9937) gates new use only, with no kill-key", () => {
+    const sql = mig("9937_signed_license_protection");
+    expect(sql).toBe(mirror("9937_signed_license_protection"));
+    expect(sql).toContain("SELECT set_config('app.region_ids', '*', true);");
+    expect(sql).toContain("'sales.protection'");
+    expect(sql).toContain('{"enabled": true, "require_signed_license": true, "enforce_seats": true, "enforce_modules": true, "enforce_expiry": true, "warn_days": 30, "notify_on_reject": true, "notify_on_gate": true, "notify_on_import": true, "notify_license_expiry": true, "integrity_status": "unknown", "integrity_detail": "", "integrity_checked_at": null}');
+    for (const fn of ["admin_set_sales_protection_settings(", "sales_protection_settings_state()",
+      "license_import_signed(", "license_signed_state()", "license_gate_check(", "license_module_gate(",
+      "protection_record_event(", "protection_status_json()", "sales_protection_expiry_notify()"]) {
+      expect(sql).toContain(fn);
+    }
+    expect(sql).toContain("settings_etag('sales.protection')");
+    expect(sql).toContain("sales_protection_settings_update");
+    expect(sql).toContain("CREATE TABLE public.protection_events");
+    expect(sql).toContain("b_protection_seat_guard");
+    expect(sql).toContain("b_signed_license_guard");
+    expect(sql).toContain("sales_license_rejected");
+    expect(sql).toContain("sales_license_imported");
+    expect(sql).toContain("sales_protection_gate_refused");
+    expect(sql).toContain("notify_emit(");
+    expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql).toContain("OWNER TO pmis_definer");
+    expect(sql).toContain("log_audit_write(");
+    expect(sql).toContain("no kill-key");
+    expect(sql).not.toMatch(/DROP TABLE|DROP DATABASE|TRUNCATE /i);
+    expect(openapi).toContain("0.15.9937");
+    expect(openapi).toContain("/sales-readiness/protection");
+    expect(openapi).toContain("/sales-readiness/protection/settings");
+    expect(openapi).toContain("/sales-readiness/license/import-signed");
+    expect(ctl).toContain(`@Get("protection")`);
+    expect(ctl).toContain(`@Put("protection/settings")`);
+    expect(ctl).toContain(`@Post("license/import-signed")`);
+    expect(svc).toContain("license_import_signed(");
+    expect(svc).toContain("verifySignedLicense(");
+    expect(svc).toContain("protection_record_event('license_rejected'");
+    expect(prisma).toContain("model ProtectionEvent");
+    expect(prisma).toContain("protection_events");
+    expect(dataReset).toContain("| protection_events |");
+    const parsed = salesProtectionSettingsSchema.safeParse({
+      enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true,
+      notify_on_import: true, notify_license_expiry: true, integrity_status: "unknown",
+      integrity_detail: "", integrity_checked_at: null,
+    });
+    expect(parsed.success).toBe(true);
+    expect(salesProtectionSettingsSchema.safeParse({
+      enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 400, notify_on_reject: true, notify_on_gate: true,
+      notify_on_import: true, notify_license_expiry: true, integrity_status: "unknown",
+      integrity_detail: "", integrity_checked_at: null,
     }).success).toBe(false);
   });
 });

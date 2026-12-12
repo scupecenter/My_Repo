@@ -25,6 +25,10 @@ import {
   useSalesEntitlements,
   useSalesEntitlementsSettings,
   useSalesUpdateTrustSettings,
+  useSalesProtection,
+  useSalesProtectionSettings,
+  useSaveSalesProtectionSettings,
+  useImportSignedLicense,
   useSaveSalesEntitlements,
   useSaveSalesEntitlementsSettings,
   useSaveSalesUpdateTrustSettings,
@@ -99,7 +103,6 @@ function EntitlementsSection() {
   const st = settingsQ.data?.settings;
   const entQ = useSalesEntitlements(st?.enabled === true);
   const saveSettings = useSaveSalesEntitlementsSettings();
-  const saveLicense = useSaveSalesEntitlements("license_entitlements");
   const saveContract = useSaveSalesEntitlements("support_contract");
   const saveDiagnostics = useSaveSalesEntitlements("diagnostics_package");
   const savePackage = useSaveSalesEntitlements("offline_package");
@@ -174,43 +177,7 @@ function EntitlementsSection() {
         </p>
       )}
       {st.enabled && (<>
-        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
-          const { values, form } = formValues(e);
-          saveLicense.mutate({ reason: values.reason, record: {
-            seat_limit: values.seat_limit ? Number(values.seat_limit) : null, modules: csv(values.modules),
-            edition: values.edition || null, activation_mode: values.activation_mode,
-            expires_at: values.expires_at || null, grace_days: Number(values.grace_days || 30),
-            offline_request_fingerprint: values.offline_request_fingerprint || null,
-            offline_response_fingerprint: values.offline_response_fingerprint || null,
-          } }, { onSuccess: () => form.reset() });
-        }}>
-          <label className={labelCls}>{t("salesReadiness.ent_seat_limit")}
-            <input name="seat_limit" type="number" min={0} className={inputCls} /></label>
-          <label className={labelCls}>{t("salesReadiness.ent_modules_csv")}
-            <input name="modules" maxLength={500} className={inputCls} dir="ltr" /></label>
-          <label className={labelCls}>{t("salesReadiness.ent_edition")}
-            <select name="edition" className={inputCls} defaultValue="">
-              <option value="">{t("salesReadiness.ent_edition_none")}</option>
-              <option value="standard">{t("salesReadiness.plan_standard")}</option>
-              <option value="professional">{t("salesReadiness.ent_edition_pro")}</option>
-              <option value="enterprise">{t("salesReadiness.ent_edition_ent")}</option>
-            </select></label>
-          <label className={labelCls}>{t("salesReadiness.ent_activation_mode")}
-            <select name="activation_mode" className={inputCls} defaultValue="offline">
-              <option value="offline">{t("salesReadiness.ent_mode_offline")}</option>
-              <option value="online">{t("salesReadiness.ent_mode_online")}</option>
-            </select></label>
-          <label className={labelCls}>{t("salesReadiness.expires_at")}
-            <input name="expires_at" type="datetime-local" className={inputCls} /></label>
-          <label className={labelCls}>{t("salesReadiness.ent_grace_days")}
-            <input name="grace_days" type="number" min={0} max={365} defaultValue={st.grace_days} className={inputCls} /></label>
-          <label className={labelCls}>{t("salesReadiness.ent_offline_request_fp")}
-            <input name="offline_request_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
-          <label className={labelCls}>{t("salesReadiness.ent_offline_response_fp")}
-            <input name="offline_response_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{64}" className={inputCls} dir="ltr" /></label>
-          {reason}
-          <button type="submit" className="btn self-end" data-testid="sales-ent-save-license">{t("salesReadiness.ent_save_license")}</button>
-        </form>
+        <p className="text-sm text-mute" data-testid="sales-ent-signed-only">{t("salesReadiness.prot_use_signed_import")}</p>
         <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
           const { values, form } = formValues(e);
           saveContract.mutate({ reason: values.reason, record: {
@@ -375,6 +342,145 @@ function UpdateTrustSection() {
           <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("salesReadiness.reason_ph")} /></label>
         <button type="submit" className="btn self-end" data-testid="sales-update-trust-save">{t("salesReadiness.trust_save")}</button>
       </form>
+    </div>
+  );
+}
+
+
+/** Protection (9937): vendor-signed license gates and the protection screen — installed version,
+ * vendor/update key fingerprint, signed-license status, integrity status (manifest file when
+ * present, else the settings field), full protection settings, signed-license import, and the
+ * rejection/tamper log. Gates refuse only new use; there is no kill-key. */
+function ProtectionSection() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "ar" ? "ar" : "en";
+  const q = useSalesProtection();
+  const settingsQ = useSalesProtectionSettings();
+  const saveSettings = useSaveSalesProtectionSettings();
+  const importLicense = useImportSignedLicense();
+  const [importError, setImportError] = useState("");
+  const st = settingsQ.data?.settings;
+  const d = q.data;
+  if (!st || !d) return null;
+  const check = (name: string, label: string, checked: boolean) => (
+    <label className="text-sm"><input type="checkbox" name={name} defaultChecked={checked} /> {label}</label>
+  );
+  const reason = (
+    <label className={labelCls}>{t("salesReadiness.reason")}
+      <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("salesReadiness.reason_ph")} />
+    </label>
+  );
+  const lic = d.license;
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-protection">
+      <h3 className="font-semibold">{t("salesReadiness.prot_title")}</h3>
+      <p className="text-sm text-mute">{t("salesReadiness.prot_note")}</p>
+      <div className="grid gap-1 text-sm" data-testid="sales-protection-status">
+        <p>{t("salesReadiness.prot_version")}: <span className="font-mono text-xs" data-testid="sales-protection-version">{d.installed_version ?? "—"}</span></p>
+        <p>{t("salesReadiness.prot_key_fingerprint")}:{" "}
+          {d.vendor_key_installed
+            ? <span className="font-mono text-xs break-all" dir="ltr" data-testid="sales-protection-key-fingerprint">{d.vendor_key_fingerprint}</span>
+            : <span data-testid="sales-protection-key-missing">{t("salesReadiness.prot_key_not_installed")}</span>}
+        </p>
+        {d.update_trust.trusted_key_fingerprint && (
+          <p>{t("salesReadiness.prot_trusted_fingerprint")}: <span className="font-mono text-xs break-all" dir="ltr">{d.update_trust.trusted_key_fingerprint}</span></p>
+        )}
+        <p data-testid="sales-protection-license">
+          {t("salesReadiness.prot_license_status")}: {t(`salesReadiness.prot_st_${lic.status}`, lic.status)}
+          {" · "}{lic.signed ? t("salesReadiness.prot_signed") : t("salesReadiness.prot_unsigned")}
+          {lic.license_id && <>{" · "}{t("salesReadiness.prot_license_id")}: <span dir="ltr">{lic.license_id}</span></>}
+          {lic.issued_to && <>{" · "}{t("salesReadiness.prot_issued_to")}: {lic.issued_to}</>}
+          {lic.edition && <>{" · "}{lic.edition}</>}
+        </p>
+        <p>
+          {t("salesReadiness.prot_seats", { used: lic.seats_used, limit: lic.seat_limit ?? "—", remaining: lic.seats_remaining ?? "—" })}
+          {" · "}{t("salesReadiness.prot_modules")}: {lic.modules.length ? lic.modules.join(", ") : t("salesReadiness.prot_all_modules")}
+          {lic.expires_at && <>{" · "}{t("salesReadiness.prot_expires")}: {fmtDateTime(lic.expires_at, lang)}</>}
+          {lic.grace_ends_at && <>{" · "}{t("salesReadiness.prot_grace_ends")}: {fmtDateTime(lic.grace_ends_at, lang)}</>}
+        </p>
+        {lic.warnings.length > 0 && (
+          <p className="text-warnText" data-testid="sales-protection-warnings">
+            {t("salesReadiness.prot_warnings")}: {lic.warnings.map((w) => t(`salesReadiness.prot_warn_${w}`, w)).join(" ")}
+          </p>
+        )}
+        <p data-testid="sales-protection-integrity">
+          {t("salesReadiness.prot_integrity")}: {t(`salesReadiness.prot_int_${d.integrity.status}`, d.integrity.status)}
+          {" · "}{t("salesReadiness.prot_integrity_source")}: {t(`salesReadiness.prot_src_${d.integrity.source}`, d.integrity.source)}
+          {d.integrity.checked_at && <>{" · "}{t("salesReadiness.prot_integrity_checked")}: {fmtDateTime(d.integrity.checked_at, lang)}</>}
+          {d.integrity.detail && <>{" · "}{d.integrity.detail}</>}
+        </p>
+      </div>
+      <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+        const { values } = formValues(e);
+        saveSettings.mutate({ version: settingsQ.data?.version, reason: values.reason, settings: {
+          enabled: values.enabled === "on", require_signed_license: values.require_signed_license === "on",
+          enforce_seats: values.enforce_seats === "on", enforce_modules: values.enforce_modules === "on",
+          enforce_expiry: values.enforce_expiry === "on", warn_days: Number(values.warn_days || 30),
+          notify_on_reject: values.notify_on_reject === "on", notify_on_gate: values.notify_on_gate === "on",
+          notify_on_import: values.notify_on_import === "on", notify_license_expiry: values.notify_license_expiry === "on",
+          integrity_status: values.integrity_status, integrity_detail: values.integrity_detail,
+          integrity_checked_at: st.integrity_checked_at,
+        } });
+      }}>
+        {check("enabled", t("salesReadiness.prot_enabled"), st.enabled)}
+        {check("require_signed_license", t("salesReadiness.prot_require_signed"), st.require_signed_license)}
+        {check("enforce_seats", t("salesReadiness.prot_enforce_seats"), st.enforce_seats)}
+        {check("enforce_modules", t("salesReadiness.prot_enforce_modules"), st.enforce_modules)}
+        {check("enforce_expiry", t("salesReadiness.prot_enforce_expiry"), st.enforce_expiry)}
+        {check("notify_on_reject", t("salesReadiness.prot_notify_reject"), st.notify_on_reject)}
+        {check("notify_on_gate", t("salesReadiness.prot_notify_gate"), st.notify_on_gate)}
+        {check("notify_on_import", t("salesReadiness.prot_notify_import"), st.notify_on_import)}
+        {check("notify_license_expiry", t("salesReadiness.prot_notify_expiry"), st.notify_license_expiry)}
+        <label className={labelCls}>{t("salesReadiness.prot_warn_days")}
+          <input name="warn_days" type="number" min={0} max={365} defaultValue={st.warn_days} className={inputCls} /></label>
+        <label className={labelCls}>{t("salesReadiness.prot_integrity_status_field")}
+          <select name="integrity_status" className={inputCls} defaultValue={st.integrity_status}>
+            {["unknown", "ok", "mismatch", "not_configured"].map((v) => (
+              <option key={v} value={v}>{t(`salesReadiness.prot_int_${v}`)}</option>
+            ))}
+          </select></label>
+        <label className={labelCls}>{t("salesReadiness.prot_integrity_detail")}
+          <input name="integrity_detail" maxLength={1000} defaultValue={st.integrity_detail} className={inputCls} /></label>
+        {reason}
+        <button type="submit" className="btn self-end" data-testid="sales-protection-save">{t("salesReadiness.prot_save_settings")}</button>
+      </form>
+      <form className="grid gap-2" onSubmit={(e) => {
+        const { values, form } = formValues(e);
+        let document: Record<string, unknown>;
+        try {
+          document = JSON.parse(values.document) as Record<string, unknown>;
+        } catch {
+          setImportError(t("salesReadiness.prot_import_invalid_json"));
+          return;
+        }
+        setImportError("");
+        importLicense.mutate({ document, reason: values.reason }, { onSuccess: () => form.reset() });
+      }}>
+        <h4 className="font-semibold">{t("salesReadiness.prot_import_title")}</h4>
+        <p className="text-sm text-mute">{t("salesReadiness.prot_import_note")}</p>
+        <label className={labelCls}>{t("salesReadiness.prot_import_document")}
+          <textarea name="document" required rows={6} className={inputCls} dir="ltr" data-testid="sales-protection-import-document" /></label>
+        {importError && <p className="text-sm text-dangerText">{importError}</p>}
+        {reason}
+        <button type="submit" className="btn self-end" data-testid="sales-protection-import">{t("salesReadiness.prot_import")}</button>
+      </form>
+      <div data-testid="sales-protection-log">
+        <h4 className="font-semibold">{t("salesReadiness.prot_log_title")}</h4>
+        {d.events.length === 0
+          ? <p className="text-sm text-mute">{t("salesReadiness.prot_log_empty")}</p>
+          : (
+            <ul className="space-y-1 text-sm">
+              {d.events.map((ev) => (
+                <li key={ev.id}>
+                  {fmtDateTime(ev.created_at, lang)}{" · "}
+                  {t(`salesReadiness.prot_ev_${ev.kind}`, ev.kind)}
+                  {ev.fingerprint_prefix && <>{" · "}<span className="font-mono text-xs" dir="ltr">{ev.fingerprint_prefix}</span></>}
+                  {ev.detail && <>{" · "}{ev.detail}</>}
+                </li>
+              ))}
+            </ul>
+          )}
+      </div>
     </div>
   );
 }
@@ -940,6 +1046,7 @@ export function SalesReadinessSettings() {
           <button type="submit" className="btn self-end" data-testid="sales-set-case-status">{t("salesReadiness.set_status")}</button>
         </form>
       </div>
+      <ProtectionSection />
       <EntitlementsSection />
       <UpdateTrustSection />
     </section>

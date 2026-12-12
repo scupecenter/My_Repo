@@ -572,6 +572,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | vendor_support_contracts | Deleted with the sites part | The vendor support contracts (9935). |
 | diagnostics_packages | Deleted with the sites part | The diagnostics package manifests (9935). |
 | offline_packages | Deleted with the sites part | The signed offline install/upgrade packages (9935). |
+| protection_events | KEEP | The protection rejection/tamper log (9937). |
 | installation | KEEP | The installation record (one row): the installed version and the default SLA plan. |
 | installer_runs | Deleted with the sites part | The journal of upgrades and rollbacks. |
 | installation_licenses | KEEP | The license fingerprint and state (the key itself is never stored). |
