@@ -16,6 +16,10 @@ export interface SendInput {
 }
 export interface ChannelSettings {
   sender: string;
+  /** registry-compatible extras (central notification registry passes its full config; adapters read only what they need) */
+  provider?: string;
+  max_attempts?: number;
+  backoff_minutes?: number[];
   /** the channel templates; WhatsApp also carries approved_template_name/language for outside the 24 hour window */
   templates?: Record<string, unknown>;
 }
@@ -32,6 +36,8 @@ export interface ProviderAdapter {
   readonly channel: ChannelKey;
   /** The maximum text length of the channel. */
   readonly maxText: number;
+  /** Settings-shape check shown on save (the central notification registry's adapter contract): null when the config can send. */
+  validate(cfg: ChannelSettings): string | null;
   /** An error text when the key has the wrong shape (checked when it is saved), else null. */
   validateSecret(secret: string): string | null;
   send(m: SendInput, cfg: ChannelSettings, secret: string): Promise<SendResult>;
@@ -69,6 +75,7 @@ export function telegramAdapter(fetchFn: FetchLike): ProviderAdapter {
   return {
     channel: "telegram",
     maxText: 1000,
+    validate: () => null,
     validateSecret: (s) => (/^[0-9]{5,15}:[A-Za-z0-9_-]{20,80}$/.test(s) ? null : "A bot token such as 123456:ABC..."),
     async send(m, _cfg, secret) {
       const r = await post(fetchFn, `https://api.telegram.org/bot${secret}/sendMessage`, { "content-type": "application/json" }, JSON.stringify({ chat_id: m.to, text: m.text }));
@@ -88,6 +95,7 @@ export function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
   return {
     channel: "whatsapp",
     maxText: 1000,
+    validate: (cfg) => (/^[0-9]{5,30}$/.test(cfg.sender) ? null : "The sender phone number id is required."),
     validateSecret: (s) => (/^[A-Za-z0-9_|.-]{16,400}$/.test(s) ? null : "An access token of 16 to 400 characters."),
     async send(m, cfg, secret) {
       if (!/^[0-9]{5,30}$/.test(cfg.sender)) return { ok: false, retry: false, error: "sender not set" };
@@ -118,6 +126,7 @@ export function smsAdapter(fetchFn: FetchLike): ProviderAdapter {
   return {
     channel: "sms",
     maxText: 480,
+    validate: (cfg) => (cfg.sender ? null : "The sender is required."),
     validateSecret: (s) => (/^[A-Za-z0-9]{8,64}:[A-Za-z0-9]{8,128}$/.test(s) ? null : "The key as ACCOUNT:TOKEN."),
     async send(m, cfg, secret) {
       if (!cfg.sender) return { ok: false, retry: false, error: "sender not set" };
@@ -141,6 +150,9 @@ export class MockAdapter implements ProviderAdapter {
   readonly channel = "mock" as const;
   readonly maxText = 1000;
   readonly sent: { to: string; text: string; key: string }[] = [];
+  validate(): string | null {
+    return null;
+  }
   validateSecret(): string | null {
     return null;
   }
