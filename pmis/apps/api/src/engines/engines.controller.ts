@@ -100,6 +100,30 @@ export class EnginesController {
     return this.engines.upsertLabel(body);
   }
 
+  @Get('labels/drafts')
+  labelDrafts(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
+    void _auth;
+    return this.engines.labelDrafts(query);
+  }
+
+  @Post('labels/drafts')
+  @HttpCode(200)
+  saveLabelDraft(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    return this.engines.saveLabelDraft(body);
+  }
+
+  @Post('labels/drafts/:id/review')
+  @HttpCode(200)
+  reviewLabelDraft(@Auth() _auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.engines.reviewLabelDraft(id, body);
+  }
+
+  @Post('scoring/schema/propose')
+  @HttpCode(200)
+  proposeScoreSchema(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    return this.engines.proposeScoreSchema(body);
+  }
+
   @Get('labels/resolve')
   resolveLabel(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     return this.engines.resolveLabel(query);

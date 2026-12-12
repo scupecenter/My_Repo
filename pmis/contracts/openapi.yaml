@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10970 (2026-12-12): Arabic label draft queue and score schema generation (migration 10970). Additive, both off by default.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.9930 (2026-12-12, engine package H search): one search engine over registered corpora (migration 9930, mirror `db/sql/9930_search_engine.sql`). Additive. `GET /engines/status`, `GET`/`POST /engines/search/corpora`, `GET /engines/search`, `POST /engines/search/index` and `/remove`: corpus registry (global, list, chat, settings and mobile scopes; chat/settings/mobile rows are handoffs their owners populate), Arabic/English normalisation, LIKE escaping, full-text and trigram ranking, and the permission/region filter in the one query door. Settings group `search_engine`.
@@ -5404,6 +5405,67 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /engines/labels/drafts:
+    get:
+      tags: [settings]
+      operationId: getLabelDrafts
+      summary: Arabic label draft queue
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: label_draft_queue
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/labels/drafts:
+    post:
+      tags: [settings]
+      operationId: saveLabelDraft
+      summary: Save an Arabic label draft
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: label_draft_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/scoring/schema/propose:
+    post:
+      tags: [settings]
+      operationId: proposeScoreSchema
+      summary: Propose a score schema from history
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: score_schema_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /engines/labels:
     get:
       operationId: listEngineLabels

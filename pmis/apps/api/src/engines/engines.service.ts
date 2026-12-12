@@ -13,10 +13,13 @@ import {
   contractSchemaSaveSchema,
   contractValidateSchema,
   corpusRegisterSchema,
+  labelDraftReviewSchema,
+  labelDraftSaveSchema,
   labelResolveBatchSchema,
   labelUpsertSchema,
   scoreEvaluateSchema,
   scoreProfileSaveSchema,
+  scoreSchemaProposeSchema,
   searchIndexRemoveSchema,
   searchIndexUpsertSchema,
 } from './engines.schema';
@@ -170,6 +173,25 @@ export class EnginesService {
     return this.call(
       Prisma.sql`SELECT label_resolve_batch(${b.keys}::text[], ${b.locale ?? 'en'}) AS j`,
     );
+  }
+
+  // Arabic label drafts + score schema generation (10970), both off by default in Settings
+  labelDrafts(q: Query) {
+    const limit = Number(oneParam(q, 'limit') ?? 100);
+    return this.call(Prisma.sql`SELECT label_draft_queue(${Number.isInteger(limit) ? limit : 100}::int) AS j`);
+  }
+  saveLabelDraft(body: unknown) {
+    const b = parse(labelDraftSaveSchema, body);
+    return this.call(Prisma.sql`SELECT label_draft_save(${b.key}, ${b.draft_ar}, ${b.source ?? null}, ${b.reason}) AS j`);
+  }
+  reviewLabelDraft(id: string, body: unknown) {
+    const ref = parse(uuidSchema, id);
+    const b = parse(labelDraftReviewSchema, body);
+    return this.call(Prisma.sql`SELECT label_draft_review(${ref}::uuid, ${b.approve}::boolean, ${b.reason}) AS j`);
+  }
+  proposeScoreSchema(body: unknown) {
+    const b = parse(scoreSchemaProposeSchema, body);
+    return this.call(Prisma.sql`SELECT score_schema_propose(${b.profile_key}, ${b.subject_type ?? null}) AS j`);
   }
 
   // Attachments (9934)

@@ -211,3 +211,7 @@ export const attachmentStatusSchema = z
     reason: reasonSchema,
   })
   .strict();
+
+export const labelDraftSaveSchema = z.object({ key: keySchema, draft_ar: z.string().trim().min(1).max(2000), source: z.string().trim().min(1).max(60).optional(), reason: reasonSchema }).strict();
+export const labelDraftReviewSchema = z.object({ approve: z.boolean(), reason: reasonSchema }).strict();
+export const scoreSchemaProposeSchema = z.object({ profile_key: keySchema, subject_type: keySchema.optional() }).strict();
