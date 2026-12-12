@@ -15629,6 +15629,31 @@ export interface paths {
         patch: operations["updateListValue"];
         trace?: never;
     };
+    "/list-catalogues/{catalogue_code}/values/{value_id}/redirect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description List catalogue code (for example `TeamSpecialization`). */
+                catalogue_code: components["parameters"]["CatalogueCode"];
+                /** @description List value. */
+                value_id: components["parameters"]["ListValueId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire a value and send its open records to another value (preview, then apply; 0.15.9535)
+         * @description Without `apply` it only counts what would change. With `apply` true the open versions of the records that hold the value get the target value, the value is deactivated and the change is audited, in one step. Approved and voided versions are history and are not rewritten. The If-Match is the value's own `version` (optional).
+         */
+        post: operations["redirectListValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}/legacy-conversion": {
         parameters: {
             query?: never;
@@ -27619,6 +27644,28 @@ export interface components {
             is_default?: boolean;
             parent_code?: string | null;
             reason: string;
+        };
+        ListValueRedirect: {
+            /** Format: uuid */
+            to: string;
+            reason: string;
+            /** @description false or missing = a preview that writes nothing. */
+            apply?: boolean;
+        };
+        ListValueRedirectResult: {
+            applied: boolean;
+            from: string;
+            to: string;
+            /** @description Open versions (entry, in review, in approval) that hold the value. */
+            records: number;
+            /** @description Approved or voided versions that hold it; counted, never rewritten. */
+            history_records: number;
+            fields: {
+                register_key: string;
+                field: string;
+                records: number;
+            }[];
+            not_rewritten: ("child_list_columns" | "task_fields")[];
         };
         ListValuePatch: {
             label_en?: string;
@@ -63451,6 +63498,42 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    redirectListValue: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                /** @description List catalogue code (for example `TeamSpecialization`). */
+                catalogue_code: components["parameters"]["CatalogueCode"];
+                /** @description List value. */
+                value_id: components["parameters"]["ListValueId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListValueRedirect"];
+            };
+        };
+        responses: {
+            /** @description The preview or the result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListValueRedirectResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getLegacyConversion: {

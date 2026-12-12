@@ -144,6 +144,31 @@ export const listHandlers = [
     return HttpResponse.json(c, { headers: { ETag: `"${c.version}"` } });
   }),
 
+  // C9 (0.15.9535): retire a value and move its open records; without apply it is a preview. The mock holds no records, so the counts come from the list's usage.
+  http.post(`${B}/list-catalogues/:code/values/:id/redirect`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const c = L().find((x) => x.code === params.code);
+    const v = c?.values.find((x) => x.id === params.id);
+    if (!c || !v) return problem(404, 'not_found', 'The value does not exist in this list.');
+    if (c.code === 'Severity') return invalid('/', 'mirrored_list');
+    const b = (await request.json()) as { to?: string; reason?: string; apply?: boolean };
+    if (!reasonOk(b)) return invalid('/reason', 'required');
+    const to = c.values.find((x) => x.id === b.to);
+    if (!to) return invalid('/to', 'unknown_value');
+    if (to === v) return invalid('/to', 'same_value');
+    if (!to.is_active) return invalid('/to', 'target_inactive');
+    if (!v.is_active) return invalid('/', 'already_inactive');
+    if (request.headers.get('If-Match') !== null && version(request) !== v.version) return problem(412, 'precondition_failed', 'The value changed since you read it.');
+    const fields = c.used_by.filter((u) => !u.column).map((u) => ({ register_key: u.register_key, field: u.field_code, records: 2 }));
+    const records = fields.length * 2;
+    if (b.apply === true) {
+      if (v.is_default) return invalid('/', 'is_default');
+      v.is_active = false; v.version += 1; c.version += 1; save();
+    }
+    return HttpResponse.json({ applied: b.apply === true, from: v.code, to: to.code, records, history_records: 1, fields, not_rewritten: c.used_by.some((u) => u.column) ? ['child_list_columns'] : [] });
+  }),
+
   // Q111: the proposal from the old text and the reviewed conversion (once per meeting)
   http.get(`${B}/registers/:key/records/:id/legacy-conversion`, ({ params }) => {
     const g = guard(); if (g) return g;
