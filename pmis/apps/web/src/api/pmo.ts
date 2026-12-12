@@ -150,6 +150,20 @@ export const usePmoPortfoliosRollup = (enabled: boolean) =>
 
 // ------------------------------------------------------------------ the executive totals of one rollup dataset
 
+/** One widget/KPI registry + one metrics dictionary: this page is a layout/consumer only.
+ *  Each executive figure is the dictionary metric named here (values come from the rollup layer,
+ *  which reads the dictionary); no KPI is defined or recomputed from raw records in the web app. */
+export const PMO_TOTAL_METRIC_KEYS = {
+  projects: 'portfolio_projects',
+  sites: 'portfolio_sites',
+  progress: 'portfolio_progress_pct',
+  planned: 'portfolio_planned_pct',
+  spi: 'spi',
+  green: 'rag_green_projects',
+  amber: 'rag_amber_projects',
+  red: 'rag_red_projects',
+} as const;
+
 export interface PmoTotals {
   projects: number;
   sites: number;
