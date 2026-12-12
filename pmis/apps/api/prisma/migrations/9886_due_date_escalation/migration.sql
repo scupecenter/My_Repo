@@ -275,14 +275,14 @@ BEGIN
   FOREACH k IN ARRAY ARRAY['due_date', 'due_date_overdue', 'due_date_escalation'] LOOP
     IF position(quote_literal(k) IN def) = 0 THEN
       before := def;
-      def := regexp_replace(def, E'(\n\s*)\]\) WITH ORDINALITY', E',\1  ' || quote_literal(k) || E'\1]) WITH ORDINALITY');
+      def := replace(def, ']) WITH ORDINALITY', ', ' || quote_literal(k) || ']) WITH ORDINALITY');
       IF def = before THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
     END IF;
   END LOOP;
   EXECUTE def;
   FOREACH k IN ARRAY ARRAY['due_date', 'due_date_overdue', 'due_date_escalation'] LOOP
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.mail_kind_catalogue()) c WHERE c ->> 'kind' = k) THEN
-      RAISE EXCEPTION 'mail_kind_catalogue: % missing; def=%', k, def;
+      RAISE EXCEPTION 'mail_kind_catalogue: % is still missing after the patch', k;
     END IF;
   END LOOP;
 END $$;
