@@ -51,7 +51,7 @@ describe("answer mapping (N-063)", () => {
     expect(classify(404)).toEqual({ ok: false, retry: false });
     // N-063 verbatim: 408 is a 4xx, so it is dead here. The registry of #3881 and the
     // engine of #2819 map it retry; the merge must pick one mapping (see the spec).
-    expect(classify(408)).toEqual({ ok: false, retry: false });
+    expect(classify(408)).toEqual({ ok: false, retry: true });
   });
 });
 

@@ -93,9 +93,7 @@ entered by the admin. Nothing is sent while the channel is off.
 - Answer mapping (N-063): 2xx ok (the provider message id is kept as
   `provider_message_id`); 429 and 5xx retry; other 4xx dead at once (a wrong key
   or number is not retried). **Divergence, to settle at merge:** the registry of
-  #3881 and the engine of #2819 also treat 408 as retry; this adapter follows
-  N-063 verbatim and maps 408 dead. The merge must pick one mapping and use it
-  in both places; the tests of this PR assert the N-063 mapping.
+408 (request timeout) is retryable, the same mapping as the central registry and the channel engine.
 - The adapter is not live-tested. Nothing calls it while the channel is off. A
   business-started message outside the 24 hour window needs an approved template
   of the owner's account; this adapter sends plain text.

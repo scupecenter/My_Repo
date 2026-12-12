@@ -17,9 +17,7 @@
  * Every request: https only, the host fixed per adapter, no redirects, 10 s timeout, the
  * key in a header, never in a log or an error text. Answer mapping (N-063): 2xx ok; 429
  * and 5xx retry; other 4xx dead at once (a wrong key or number is not retried). Note:
- * the registry of #3881 and the engine of #2819 also treat 408 as retry; this adapter
- * follows N-063 verbatim and maps 408 dead, so the merge must pick one mapping and use
- * it in both places (see the spec).
+408 (request timeout) is retryable, the same mapping as the central registry and the channel engine.
  */
 
 /** The provider value stored on the channel row. `default` is the alias the settings door of #2819 accepts today; the merge patch (spec, M-2) stores the named value. */
@@ -80,7 +78,7 @@ export type FetchLike = (
 /** 2xx ok; 429 and 5xx are tried again; any other answer is permanent (N-063). */
 export function classify(status: number): { ok: boolean; retry: boolean } {
   if (status >= 200 && status < 300) return { ok: true; retry: false };
-  return { ok: false, retry: status === 429 || status >= 500 };
+  return { ok: false, retry: status === 408 || status === 429 || status >= 500 };
 }
 
 /** One POST over fetch: https only, no redirects, 10 s timeout. The error text never holds a key or a URL. */
