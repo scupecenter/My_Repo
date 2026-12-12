@@ -377,6 +377,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE r public.automation_recipes%ROWTYPE; rec public.register_records%ROWTYPE; total int := 0; applied jsonb; skipped jsonb;
   out_rec public.register_records%ROWTYPE; a jsonb; n int := 0; f jsonb; ok boolean; aa record;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_recipes' THEN
+    RAISE EXCEPTION 'automation_recipes_run: the signed automation_recipes job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM set_config('app.automation_runner', '1', true);
   FOR r IN SELECT * FROM public.automation_recipes WHERE enabled AND trigger_event = 'scheduled'
            AND (last_run_at IS NULL OR now() >= last_run_at + make_interval(hours => schedule_every_hours)) ORDER BY name, id LOOP
