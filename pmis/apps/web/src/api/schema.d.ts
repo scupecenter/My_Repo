@@ -19528,6 +19528,11 @@ export interface components {
             mode: "quorum" | "role";
             /** Format: uuid */
             quorum_policy_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The gate-scoped subject votes are cast against (subject_type and area pmo_stage_gate), so an approval earned at one gate never carries to another gate.
+             */
+            quorum_subject_id?: string;
             eligible_user_ids?: string[];
             rule_en: string;
             rule_ar: string;
@@ -19564,6 +19569,11 @@ export interface components {
             quorum_policy_id?: string | null;
             is_active: boolean;
             latest_decision: components["schemas"]["StageGateDecision"] | null;
+            /**
+             * Format: uuid
+             * @description The gate-scoped quorum subject for this gate of this subject.
+             */
+            quorum_subject_id?: string;
             next_round: number;
         };
         /** @description 0.15.9906. One rung of the maturity ladder (migration 9795). */

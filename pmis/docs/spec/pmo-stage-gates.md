@@ -30,8 +30,11 @@ ladder of 1–5 has an editable target (default 3).
   does and falls back to `controlling` when the row is missing or unreadable, so the gates work
   before and after PMO-13 merges. PMO-13 owns the editor (`pmo_type_get` / `pmo_type_set`); this
   migration only seeds the row (the same row PMO-13 seeds) and reads it live. The decision rights
-  follow PMO-13's governance table: `supportive` → the project decides, `controlling` /
-  `directive` → the PMO decides, `strategic` → the portfolio board decides.
+  follow PMO-13's governance table: `supportive` → the project decides and compliance is guidance,
+  `controlling` → the PMO approves with mandatory compliance, `directive` → the PMO decides and
+  manages directly, `strategic` → the portfolio board decides. Every feature and setting stays
+  available in every type; switching the type loses nothing (decisions are append-only and the type
+  is read live on every call).
 
 ## Decision rights (live type)
 
@@ -41,11 +44,23 @@ ladder of 1–5 has an editable target (default 3).
 | Gate with an attached quorum policy, while the `approval_quorum` area is on | The policy's eligible voters (a System Admin may also vote) |
 | Strategic, portfolio gate (idea, business case, closure) | A System Admin only |
 | Supportive, with a linked goal | The goal owner, or a settings admin |
-| Otherwise (Controlling, Directive, Strategic non-portfolio, Supportive without a goal) | A settings admin (all regions) |
+| Controlling | A settings admin approves (all regions); compliance evidence is mandatory and a passed gate is locked |
+| Directive | A settings admin decides and manages directly (all regions); a passed gate may be held or recycled to reopen it |
+| Strategic non-portfolio, Supportive without a goal | A settings admin (all regions) |
+
+Under Supportive, exit evidence is guidance: a `go` needs the entry evidence and a note, and the
+exit evidence may follow. In every other type a `go` without the full exit evidence is refused.
 
 `GET /pmo/stage-gates/decision-rights` returns the rule in words (`rule_en` / `rule_ar`), the
-mode (`quorum` or `role`), the policy and its eligible voters when one is attached, and whether
-the caller may decide.
+mode (`quorum` or `role`), the policy and its eligible voters when one is attached, the
+gate-scoped `quorum_subject_id` votes are cast against (so an approval earned at one gate never
+carries to another gate of the same subject), and whether the caller may decide. The gate state
+carries the same `quorum_subject_id` per gate, next to `next_round`.
+
+A recorded decision is delivered through the unified notification engine (`notify_emit`, migration
+4919, title dedupe, kind `pmo_stage_gate_decided`) to the System Admins, the linked goal owner and
+the attached quorum voters, except the decider; personal notification preferences stay with the
+notification gate.
 
 ## The decision door (`pmo_stage_gate_decide`)
 
@@ -109,7 +124,10 @@ with PMO-01 and will use the same hooks.
 
 - API `pmis/apps/api/test/pmo-stage-gates.test.ts`: settings seed, maturity PUT (428/412/422/200),
   decision order, evidence rules, hold/kill/terminal states, goal link + health, decision rights
-  (admin may, viewer may not), definition validation, maturity assessment, quorum-backed gate.
+  (admin may, viewer may not), definition validation, maturity assessment, quorum-backed gate with
+  a gate-scoped quorum subject, live type behaviour (Controlling locks a passed gate and mandates
+  exit evidence, Directive reopens a passed gate, Supportive treats exit evidence as guidance and
+  notifies the goal owner, switching loses no decisions).
 - Web `StageGatesSettings.test.tsx`: type, gates, ladder, target save with reason.
 
 ## Follow-ups (not in this PR)

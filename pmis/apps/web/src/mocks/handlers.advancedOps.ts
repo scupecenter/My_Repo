@@ -57,7 +57,8 @@ const stageGateSettingsBody = () => ({
 const stageGateDecisions: Record<string, unknown>[] = [];
 const stageGateStateBody = (kind: string, id: string) => ({
   subject_kind: kind, subject_id: id, type: 'controlling', status: 'in_flight', current_gate_key: 'idea',
-  gates: stageGateDefinitions.map((d) => ({ ...d, latest_decision: null, next_round: 1 })),
+  gates: stageGateDefinitions.map((d) => ({ ...d, latest_decision: null, next_round: 1,
+    quorum_subject_id: '00000000-0000-4000-8000-000000000000' })),
   decisions: stageGateDecisions, goals: [],
   maturity: { subject_kind: kind, subject_id: id, current_level: null, target_level: stageGateTarget, levels: stageGateLevels, assessments: [] },
 });
@@ -96,7 +97,9 @@ const stageGatesHandlers = [
     return HttpResponse.json({ gate_key: u.searchParams.get('gate_key'), subject_kind: u.searchParams.get('subject_kind'),
       subject_id: u.searchParams.get('subject_id'), goal_id: u.searchParams.get('goal_id'),
       type: 'controlling', mode: 'role', quorum_policy_id: null,
-      rule_en: 'A settings admin decides.', rule_ar: 'يقرر مدير الإعدادات.', can_decide: true });
+      quorum_subject_id: '00000000-0000-4000-8000-000000000000',
+      rule_en: 'A settings admin approves. Compliance evidence is mandatory and a passed gate is locked.',
+      rule_ar: 'يعتمد مدير الإعدادات. أدلة الامتثال إلزامية والبوابة المجتازة مقفلة.', can_decide: true });
   }),
   http.get(`${B}/pmo/stage-gates/maturity`, ({ request }) => {
     const u = new URL(request.url);

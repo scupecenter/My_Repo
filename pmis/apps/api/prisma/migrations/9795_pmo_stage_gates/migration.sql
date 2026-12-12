@@ -7,9 +7,15 @@
 -- (starts controlling; the editor is PMO-13, #3865): System Admins always decide; a gate with an attached
 -- quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`,
 -- approval_quorum_evaluate/vote, migration 9120); under Strategic the portfolio gates stay with System
--- Admins; under Supportive the linked goal owner decides, or a settings admin. Decisions may link an
--- existing goal (OKRs, migration 4245) and the state carries its health. Maturity ladder 1-5 with an
--- editable target (default 3). No new permission key, role or grant.
+-- Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is
+-- guidance, not a compliance gate; under Controlling the PMO approves and a passed gate is locked;
+-- under Directive the PMO decides and manages directly, so it may hold or recycle a passed gate to
+-- reopen it. Every feature and setting stays available in every type, and switching the type loses
+-- nothing: decisions are append-only and the type is read live on every call. A recorded decision is
+-- delivered through the unified notification engine (notify_emit, migration 4919, title dedupe) to
+-- the System Admins, the linked goal owner and the attached quorum voters, except the decider.
+-- Decisions may link an existing goal (OKRs, migration 4245) and the state carries its health.
+-- Maturity ladder 1-5 with an editable target (default 3). No new permission key, role or grant.
 --
 -- REUSE (nothing rebuilt). The quorum engine (#3528, 9120/9124) decides nothing here by itself: gates
 -- attach a policy by id and reuse approval_quorum_evaluate for the backing and approval_quorum_vote for
@@ -188,6 +194,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   SELECT CASE WHEN v IN ('supportive', 'controlling', 'directive', 'strategic') THEN v ELSE 'controlling' END
     FROM (SELECT coalesce(nullif((SELECT value #>> '{}' FROM public.settings WHERE key = 'pmo.type'
       AND jsonb_typeof(value) = 'string'), ''), 'controlling') AS v) s;
+$$;
+
+-- The quorum subject of one gate of one subject. Votes are cast against this id (subject_type and
+-- area pmo_stage_gate), so an approval earned at one gate never carries to another gate of the same
+-- subject, nor to the same gate of another subject kind. Decision rights and the gate state expose
+-- it as quorum_subject_id, next to next_round.
+CREATE OR REPLACE FUNCTION public.pmo_gate_quorum_subject(p_gate_key text, p_subject_kind text, p_subject_id uuid)
+RETURNS uuid LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT md5('pmo_stage_gate:' || p_gate_key || ':' || p_subject_kind || ':' || p_subject_id::text)::uuid;
 $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_stage_gate_definitions_json() RETURNS jsonb
@@ -371,8 +386,14 @@ BEGIN
       rule_en := 'Only a System Admin decides a portfolio gate under Strategic.';
       rule_ar := 'لا يقرر بوابة المحفظة في النوع الاستراتيجي إلا مدير النظام.';
     ELSIF t = 'supportive' AND p_goal_id IS NOT NULL THEN
-      rule_en := 'The owner of the linked goal decides, or a settings admin.';
-      rule_ar := 'يقرر مالك الهدف المرتبط، أو مدير الإعدادات.';
+      rule_en := 'The owner of the linked goal decides, or a settings admin. Exit evidence is guidance under Supportive.';
+      rule_ar := 'يقرر مالك الهدف المرتبط، أو مدير الإعدادات. أدلة الخروج إرشادية في النوع الداعم.';
+    ELSIF t = 'directive' THEN
+      rule_en := 'A settings admin decides and manages directly: a passed gate may be held or recycled to reopen it.';
+      rule_ar := 'يقرر مدير الإعدادات ويدير مباشرة: يمكن تعليق بوابة مجتازة أو إعادتها لفتحها من جديد.';
+    ELSIF t = 'controlling' THEN
+      rule_en := 'A settings admin approves. Compliance evidence is mandatory and a passed gate is locked.';
+      rule_ar := 'يعتمد مدير الإعدادات. أدلة الامتثال إلزامية والبوابة المجتازة مقفلة.';
     ELSE
       rule_en := 'A settings admin decides.';
       rule_ar := 'يقرر مدير الإعدادات.';
@@ -380,7 +401,9 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('gate_key', p_gate_key, 'subject_kind', p_subject_kind,
     'subject_id', p_subject_id, 'goal_id', p_goal_id, 'type', t, 'mode', mode,
-    'quorum_policy_id', def.quorum_policy_id, 'rule_en', rule_en, 'rule_ar', rule_ar,
+    'quorum_policy_id', def.quorum_policy_id,
+    'quorum_subject_id', public.pmo_gate_quorum_subject(p_gate_key, p_subject_kind, p_subject_id),
+    'rule_en', rule_en, 'rule_ar', rule_ar,
     'can_decide', public.pmo_gate_can_decide(p_gate_key, p_subject_kind, p_subject_id, p_goal_id))
     || CASE WHEN mode = 'quorum'
       THEN jsonb_build_object('eligible_user_ids', to_jsonb(pol.eligible_user_ids))
@@ -392,7 +415,9 @@ END $$;
 -- actor, an active gate, the subject exists (a site must exist; a project is recorded by reference —
 -- its identity comes from the PMO-01 portfolio structure), the linked goal exists, the subject is not
 -- killed or complete, a passed gate is not decided again, a go needs every earlier gate passed, the
--- caller holds the decision right for the live type, and a gate with an attached quorum policy needs
+-- caller holds the decision right for the live type (Supportive: exit evidence is guidance;
+-- Controlling: a passed gate is locked; Directive: a passed gate may be held or recycled to reopen
+-- it), and a gate with an attached quorum policy needs
 -- the quorum approved for a go and rejected for a kill (votes through approval_quorum_vote,
 -- subject_type and area pmo_stage_gate). One active policy per area governs: the evaluation reads the
 -- branch of the attached policy out of all active policies of the area.
@@ -407,7 +432,9 @@ DECLARE actor uuid := public.app_actor();
   note text := btrim(coalesce(p_body ->> 'note', ''));
   ev jsonb := coalesce(p_body -> 'evidence', '{}'::jsonb);
   def public.pmo_stage_gate_definitions%ROWTYPE;
-  round int; missing text[]; qeval jsonb; branch jsonb;
+  pol public.approval_quorum_policies%ROWTYPE;
+  t text := public.pmo_type();
+  round int; missing text[]; qeval jsonb; branch jsonb; recipients uuid[];
   r public.pmo_stage_gate_decisions%ROWTYPE;
 BEGIN
   IF actor IS NULL THEN
@@ -439,9 +466,12 @@ BEGIN
      WHERE d.gate_key = g.gate_key AND d.subject_kind = sk AND d.subject_id = sid
      ORDER BY d.round DESC LIMIT 1) IS DISTINCT FROM 'go') THEN
     RAISE EXCEPTION 'subject is complete' USING ERRCODE = 'check_violation'; END IF;
+  -- A passed gate is locked, except under Directive, where the PMO manages directly and may hold
+  -- or recycle it to reopen it (a fresh go or a kill still needs the reopening decision first).
   IF (SELECT d.decision FROM public.pmo_stage_gate_decisions d
       WHERE d.gate_key = k AND d.subject_kind = sk AND d.subject_id = sid
-      ORDER BY d.round DESC LIMIT 1) = 'go' THEN
+      ORDER BY d.round DESC LIMIT 1) = 'go'
+     AND NOT (t = 'directive' AND dec IN ('hold', 'recycle')) THEN
     RAISE EXCEPTION 'gate already passed' USING ERRCODE = 'check_violation'; END IF;
   IF dec = 'go' AND EXISTS (SELECT 1 FROM public.pmo_stage_gate_definitions g WHERE g.is_active
     AND g.sequence < def.sequence AND
@@ -456,7 +486,8 @@ BEGIN
     WHERE NOT (ev ? (e ->> 'key')) OR (ev ->> (e ->> 'key')) IS NULL OR btrim(ev ->> (e ->> 'key')) = '';
   IF array_length(missing, 1) > 0 THEN
     RAISE EXCEPTION 'missing entry evidence: %', array_to_string(missing, ', ') USING ERRCODE = 'check_violation'; END IF;
-  IF dec = 'go' THEN
+  -- Compliance is mandatory in every type except Supportive, where exit evidence is guidance.
+  IF dec = 'go' AND t <> 'supportive' THEN
     SELECT coalesce(array_agg(e ->> 'key' ORDER BY e ->> 'key'), '{}') INTO missing
       FROM jsonb_array_elements(def.exit_evidence) e
       WHERE NOT (ev ? (e ->> 'key')) OR (ev ->> (e ->> 'key')) IS NULL OR btrim(ev ->> (e ->> 'key')) = '';
@@ -466,8 +497,10 @@ BEGIN
   SELECT coalesce(max(d.round), 0) + 1 INTO round FROM public.pmo_stage_gate_decisions d
     WHERE d.gate_key = k AND d.subject_kind = sk AND d.subject_id = sid;
   IF def.quorum_policy_id IS NOT NULL AND public.advanced_ops_enabled('approval_quorum') THEN
+    SELECT * INTO pol FROM public.approval_quorum_policies WHERE id = def.quorum_policy_id;
     qeval := public.approval_quorum_evaluate(jsonb_build_object('area', 'pmo_stage_gate',
-      'subject_type', 'pmo_stage_gate', 'subject_id', sid::text, 'round', round));
+      'subject_type', 'pmo_stage_gate',
+      'subject_id', public.pmo_gate_quorum_subject(k, sk, sid)::text, 'round', round));
     SELECT e INTO branch FROM jsonb_array_elements(qeval -> 'branches') e
       WHERE e ->> 'policy_id' = def.quorum_policy_id::text;
     IF branch IS NULL THEN
@@ -482,7 +515,20 @@ BEGIN
   VALUES (k, sk, sid, round, dec, gid, actor, note, ev, qeval) RETURNING * INTO r;
   PERFORM public.log_audit_write('pmo_stage_gate_decide', 'stage_gate_decision', r.id::text, NULL,
     jsonb_build_object('gate_key', k, 'decision', dec, 'subject_kind', sk, 'subject_id', sid,
-      'round', round, 'goal_id', gid), note);
+      'round', round, 'goal_id', gid, 'type', t), note);
+  -- The decision reaches the authorized people through the one notification engine (4919), with
+  -- title dedupe: the System Admins, the linked goal owner and the attached quorum voters, except
+  -- the decider. Personal preferences and mandatory-kind rules stay with the notification gate.
+  SELECT coalesce(array_agg(DISTINCT u), '{}'::uuid[]) INTO recipients FROM (
+    SELECT public.notify_admin_ids() AS u
+    UNION SELECT owner_user_id FROM public.goals WHERE id = gid
+    UNION SELECT unnest(coalesce(pol.eligible_user_ids, '{}'::uuid[]))
+  ) s WHERE u IS NOT NULL AND u <> actor;
+  IF cardinality(recipients) > 0 THEN
+    PERFORM public.notify_emit(recipients, 'pmo_stage_gate_decided',
+      'Stage gate ' || def.name_en || ': ' || dec || ' (round ' || round || ', ' || sk || ' ' || sid::text || ')',
+      note, '/settings/workflow/advanced-ops', NULL, NULL, 'pmo_stage_gate', 'title', NULL);
+  END IF;
   RETURN jsonb_build_object('decision', public.pmo_stage_gate_decision_json(r),
     'state', public.pmo_stage_gate_state(sk, sid), 'quorum_evaluation', qeval);
 END $$;
@@ -531,6 +577,7 @@ BEGIN
         FROM public.pmo_stage_gate_decisions d
         WHERE d.gate_key = g.gate_key AND d.subject_kind = p_subject_kind AND d.subject_id = p_subject_id
         ORDER BY d.round DESC LIMIT 1),
+      'quorum_subject_id', public.pmo_gate_quorum_subject(g.gate_key, p_subject_kind, p_subject_id),
       'next_round', coalesce((SELECT max(d.round) FROM public.pmo_stage_gate_decisions d
         WHERE d.gate_key = g.gate_key AND d.subject_kind = p_subject_kind AND d.subject_id = p_subject_id), 0) + 1)
       ORDER BY g.sequence), '[]'::jsonb)
@@ -623,7 +670,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pmo_type()', 'pmo_stage_gates_touch()',
+  FOREACH f IN ARRAY ARRAY['pmo_type()', 'pmo_gate_quorum_subject(text,text,uuid)', 'pmo_stage_gates_touch()',
     'pmo_stage_gate_decisions_immutable()', 'pmo_stage_gate_decision_json(pmo_stage_gate_decisions)',
     'pmo_stage_gate_definitions_json()', 'pmo_maturity_levels_json()',
     'pmo_settings_json()', 'admin_set_pmo_maturity(integer,text,integer)',
@@ -636,7 +683,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION pmo_type(), pmo_settings_json(),
+    GRANT EXECUTE ON FUNCTION pmo_type(), pmo_gate_quorum_subject(text, text, uuid), pmo_settings_json(),
       admin_set_pmo_maturity(integer, text, integer), pmo_stage_gate_definition_save(jsonb),
       pmo_stage_gate_definitions_json(), pmo_maturity_levels_json(),
       pmo_stage_gate_decision_json(pmo_stage_gate_decisions),

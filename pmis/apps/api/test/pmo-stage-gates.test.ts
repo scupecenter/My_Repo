@@ -285,8 +285,11 @@ describe('pmo stage gates (migration 9795)', () => {
         evidence: EVIDENCE('plan', ['plan_draft', 'schedule_baseline', 'budget_baseline', 'plan_approved', 'resources_committed']),
       });
       expect(noQuorum.status).toBe(422);
+      // votes are cast against the gate-scoped quorum subject, so approval cannot carry to another gate
+      expect(qRights.body.quorum_subject_id).toBeTruthy();
+      expect(qRights.body.quorum_subject_id).not.toBe(qSite.id);
       const vote = await api.call('post', '/approval-quorum/votes', {
-        policy_id: pol.body.id, subject_type: 'pmo_stage_gate', subject_id: qSite.id, round: 1,
+        policy_id: pol.body.id, subject_type: 'pmo_stage_gate', subject_id: qRights.body.quorum_subject_id, round: 1,
         decision: 'approve', note: 'plan approved by quorum',
       });
       expect(vote.status).toBe(200);
@@ -313,7 +316,69 @@ describe('pmo stage gates (migration 9795)', () => {
       });
       expect(detach.status).toBe(200);
       expect(detach.body.quorum_policy_id).toBeNull();
+
+      // live type behaviour: Controlling locks a passed gate and mandates exit evidence;
+      // Directive manages directly and may hold a passed gate to reopen it; Supportive treats
+      // exit evidence as guidance. Switching loses nothing: the decision log only grows.
+      const setType = async (type: string) => {
+        await db.query(`UPDATE public.settings SET value = $1::jsonb WHERE key = 'pmo.type'`,
+          [JSON.stringify(type)]);
+      };
+      const tSite = await makeSite(db);
+      const tState = `/pmo/stage-gates/state?subject_kind=site&subject_id=${tSite.id}`;
+      const ideaEvidence = EVIDENCE('idea', ['problem_statement', 'sponsor_named', 'idea_screened', 'sponsor_confirmed']);
+      expect((await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: tSite.id, decision: 'go',
+        note: 'idea passes under controlling', evidence: ideaEvidence,
+      })).status).toBe(200);
+      const controllingRights = await api.call('get',
+        `/pmo/stage-gates/decision-rights?gate_key=idea&subject_kind=site&subject_id=${tSite.id}`);
+      expect(controllingRights.body.type).toBe('controlling');
+      expect((await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: tSite.id, decision: 'hold',
+        note: 'locked under controlling', evidence: EVIDENCE('idea', ['problem_statement', 'sponsor_named']),
+      })).status).toBe(422);
+      await setType('directive');
+      const directiveRights = await api.call('get',
+        `/pmo/stage-gates/decision-rights?gate_key=idea&subject_kind=site&subject_id=${tSite.id}`);
+      expect(directiveRights.body.type).toBe('directive');
+      expect(directiveRights.body.rule_en).not.toBe(controllingRights.body.rule_en);
+      expect((await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: tSite.id, decision: 'hold',
+        note: 'reopened under directive', evidence: EVIDENCE('idea', ['problem_statement', 'sponsor_named']),
+      })).status).toBe(200);
+      expect((await api.call('get', tState)).body.current_gate_key).toBe('idea');
+      expect((await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: tSite.id, decision: 'go',
+        note: 'idea passes again', evidence: ideaEvidence,
+      })).status).toBe(200);
+      await setType('supportive');
+      await db.query('BEGIN');
+      await beginAs(db, admin.id);
+      const viewerGoal = (await db.query(
+        `SELECT public.goal_save(NULL, 'Gate notice goal', 'هدف إشعار البوابة', $1::uuid, '2026-Q1', NULL, 'active', 'okr') AS r`,
+        [viewer.id])).rows[0].r as { id: string };
+      await db.query('COMMIT');
+      // exit evidence is guidance under Supportive, and the goal owner is notified of the decision
+      expect((await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'business_case', subject_kind: 'site', subject_id: tSite.id, decision: 'go',
+        goal_id: viewerGoal.id, note: 'business case under supportive',
+        evidence: EVIDENCE('business_case', ['business_case_draft', 'benefits_outline', 'cost_estimate']),
+      })).status).toBe(200);
+      const notices = await db.query(
+        `SELECT count(*)::int AS n FROM public.notifications WHERE user_id = $1 AND kind = 'pmo_stage_gate_decided'`,
+        [viewer.id]);
+      expect(notices.rows[0].n).toBeGreaterThanOrEqual(1);
+      await setType('controlling');
+      expect((await api.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'plan', subject_kind: 'site', subject_id: tSite.id, decision: 'go',
+        note: 'exit evidence mandatory again',
+        evidence: EVIDENCE('plan', ['plan_draft', 'schedule_baseline', 'budget_baseline']),
+      })).status).toBe(422);
+      const tDecisions = await api.call('get', `/pmo/stage-gates/decisions?subject_kind=site&subject_id=${tSite.id}`);
+      expect(tDecisions.body.map((d: { decision: string }) => d.decision)).toEqual(['go', 'hold', 'go', 'go']);
     } finally {
+      await db.query(`UPDATE public.settings SET value = '"controlling"'::jsonb WHERE key = 'pmo.type'`);
       const cur = await api.call('get', '/pmo/stage-gates/settings');
       if (cur.status === 200 && cur.body.maturity_target_level !== originalTarget) {
         await api.call('put', '/pmo/stage-gates/settings/maturity',
