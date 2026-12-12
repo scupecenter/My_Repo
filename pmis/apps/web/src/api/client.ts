@@ -187,6 +187,52 @@ export async function viewFile(path: string, mime: string | null | undefined): P
   return parseFilename(res.headers.get('Content-Disposition'));
 }
 
+/** POST a JSON body and hand the file answer to the browser as a download (for example a one-time
+ * generated keystore). Same session cookie, CSRF token and step-up retry as `request`; returns the
+ * file name and the response headers so the caller can read metadata such as a certificate fingerprint. */
+export async function postBlobDownload(
+  path: string,
+  opts: RequestOptions & { fallbackFilename?: string } = {},
+  retried = false,
+): Promise<{ filename: string; headers: Headers }> {
+  const headers: Record<string, string> = { Accept: 'application/octet-stream' };
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+  if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+  if (opts.version !== undefined) headers['If-Match'] = `"${opts.version}"`;
+  if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+  Object.assign(headers, opts.headers);
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  const res = await fetch(buildUrl(path, opts.query), {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
+    signal: opts.signal,
+  });
+  if (!res.ok) {
+    const problem = await toProblem(res);
+    if (res.status === 401 && problem.code === 'step_up_required' && stepUpHandler && !retried) {
+      pendingStepUp ??= stepUpHandler(problem).finally(() => { pendingStepUp = null; });
+      if (await pendingStepUp) return postBlobDownload(path, opts, true);
+    }
+    if (res.status === 403 && problem.code === 'password_change_required') passwordChangeHandler?.();
+    throw new ApiError(res.status, problem);
+  }
+  const parsed = parseFilename(res.headers.get('Content-Disposition'));
+  const filename = parsed === 'download' && opts.fallbackFilename ? opts.fallbackFilename : parsed;
+  const blob = await res.blob();
+  if (typeof URL.createObjectURL === 'function') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  return { filename, headers: res.headers };
+}
+
 export async function downloadFile(path: string, query?: RequestOptions['query'], retried = false): Promise<string> {
   const res = await fetch(buildUrl(path, query), { credentials: 'include' });
   if (!res.ok) {
