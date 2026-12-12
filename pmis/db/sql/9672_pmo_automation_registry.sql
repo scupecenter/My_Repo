@@ -23,34 +23,8 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
-CREATE TABLE public.automation_flows (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  code text NOT NULL UNIQUE CHECK (code ~ '^[a-z0-9][a-z0-9-]{1,60}$'),
-  name_en text NOT NULL,
-  name_ar text NOT NULL,
-  trigger jsonb NOT NULL,
-  conditions jsonb,
-  actions jsonb NOT NULL DEFAULT '[]'::jsonb,
-  enabled boolean NOT NULL DEFAULT false,
-  version integer NOT NULL DEFAULT 1,
-  created_at timestamptz NOT NULL DEFAULT now(), created_by uuid NOT NULL REFERENCES public.users(id),
-  updated_at timestamptz NOT NULL DEFAULT now(), updated_by uuid NOT NULL REFERENCES public.users(id)
-);
 
-CREATE TABLE public.automation_flow_fires (
-  rule_id uuid NOT NULL REFERENCES public.automation_flows(id) ON DELETE CASCADE,
-  period_key text NOT NULL,
-  target text NOT NULL,
-  fired_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (rule_id, period_key, target)
-);
 
-ALTER TABLE public.automation_flows ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.automation_flows FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.automation_flows FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-ALTER TABLE public.automation_flow_fires ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.automation_flow_fires FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.automation_flow_fires FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 -- The PMO event kinds this registry knows, with their subject and their notification kind.
 -- gate_decided and demand_accepted are the two kinds item 2c adds; the six tick kinds (item 2d)
@@ -82,6 +56,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
   kind_row jsonb; act jsonb; rid uuid;
 BEGIN
+  IF to_regclass('public.automation_flows') IS NULL THEN RETURN jsonb_build_object('status','pending_until_automation_3471'); END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT e INTO kind_row FROM jsonb_array_elements(public.pmo_automation_kinds()) e WHERE e ->> 'kind' = p_kind;
@@ -111,10 +86,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.automation_flows x WHERE x.code = p_code) THEN
     PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'A flow with this code exists.'));
   END IF;
-  INSERT INTO public.automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
-  VALUES (p_code, btrim(p_name_en), btrim(coalesce(p_name_ar, '')), jsonb_build_object('kind', 'pmo_event', 'event', p_kind),
-    NULL, p_actions, false, a, a) RETURNING id INTO rid;
-  PERFORM public.log_audit_write('pmo_automation_flow_create', 'automation_flow', rid::text, NULL,
+    PERFORM public.log_audit_write('pmo_automation_flow_create', 'automation_flow', rid::text, NULL,
     jsonb_build_object('code', p_code, 'kind', p_kind, 'enabled', false), why);
   RETURN jsonb_build_object('id', rid, 'code', p_code, 'kind', p_kind, 'version', 1, 'enabled', false);
 END $$;
@@ -151,6 +123,7 @@ DECLARE kind_row jsonb; f public.automation_flows%ROWTYPE;
   errs jsonb := '[]'::jsonb; act jsonb; recips uuid[]; n int;
   t_en text; t_ar text; b_en text; b_ar text; link text;
 BEGIN
+  IF to_regclass('public.automation_flows') IS NULL THEN RETURN jsonb_build_object('status','pending_until_automation_3471','fired',0); END IF;
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
     RAISE EXCEPTION 'pmo automation emit: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -164,9 +137,7 @@ BEGIN
   FOR f IN SELECT * FROM public.automation_flows x
            WHERE x.enabled AND x.trigger ->> 'kind' = 'pmo_event' AND x.trigger ->> 'event' = p_kind ORDER BY x.code LOOP
     flows_n := flows_n + 1;
-    INSERT INTO public.automation_flow_fires (rule_id, period_key, target) VALUES (f.id, period_key, target)
-      ON CONFLICT DO NOTHING;
-    IF NOT FOUND THEN CONTINUE; END IF;
+        IF NOT FOUND THEN CONTINUE; END IF;
     fired_n := fired_n + 1;
     BEGIN
       FOR act IN SELECT e FROM jsonb_array_elements(f.actions) e LOOP
@@ -218,6 +189,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 DO $$
 DECLARE f text;
 BEGIN
+  IF to_regclass('public.automation_flows') IS NULL THEN RETURN jsonb_build_object('flows','[]'::jsonb,'status','pending_until_automation_3471'); END IF;
   FOREACH f IN ARRAY ARRAY['pmo_automation_kinds()', 'pmo_automation_register(text,text,text,text,jsonb,text)',
     'pmo_automation_flow_set_enabled(uuid,boolean,text)', 'pmo_automation_emit(text,jsonb)',
     'pmo_automation_flows_json()'] LOOP
@@ -232,9 +204,9 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT ON public.automation_flows, public.automation_flow_fires TO pmis_definer';
-  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.automation_flows, public.automation_flow_fires TO pmis_definer';
-  EXECUTE 'GRANT SELECT, UPDATE ON public.automation_flows, public.automation_flow_fires TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT ON public.automation_flow_fires TO pmis_definer';
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.automation_flow_fires TO pmis_definer';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.automation_flow_fires TO pmis_reset_owner';
 END $$;
 
 -- Data reset coverage (0152 pattern, as #3471): rules are configuration (KEEP), the fire log is a
@@ -257,7 +229,7 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_automation_applied', 'workflow', NULL,
-        jsonb_build_object('tables', jsonb_build_array('automation_flows', 'automation_flow_fires'),
+        jsonb_build_object('tables', jsonb_build_array('automation_flow_fires'),
           'kinds', jsonb_build_array('gate_decided', 'demand_accepted'),
           'doors', jsonb_build_array('pmo_automation_register', 'pmo_automation_flow_set_enabled', 'pmo_automation_emit', 'pmo_automation_flows_json')),
         'PMO path: the unified automation registry with the gate_decided and demand_accepted kinds; PMO writes go through notify_emit (migration 9672).');

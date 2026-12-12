@@ -185,3 +185,6 @@ precondition_failed → 412.
 - `apps/web/src/pages/settings/PmoPathSettings.test.tsx`: the page renders (metrics, settings, six
   dormant ticks, flows, governance types, approval areas) and the section is listed under the Data
   tab for a System Admin.
+
+
+Engine unification (package D): embedded sibling CREATE TABLE copies removed (demand #3863, gates/maturity #3871, automation #3471, allocations #3868, contracts #3867, risk snapshots #3869, ledger finance, board members). Portfolio membership ONE store: #3913 `pmo_portfolio_members` (board=executive+board_seat). PMO type/governance delegate to #3865, null/pending until merged, no seed/default/copy. Automation registers into #3471 registry (pending until merged); ticks register in job_registry `pmo_ticks`. Triggers on sibling tables created guarded only when survivor exists. Merge after survivors.

@@ -34,21 +34,7 @@
 SELECT set_config('app.region_ids', '*', true);
 
 -- The portfolio board: named members, one seat each. No FK on portfolio_id (the #3869 precedent).
-CREATE TABLE IF NOT EXISTS public.pmo_portfolio_board_members (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  portfolio_id uuid NOT NULL,
-  user_id uuid NOT NULL REFERENCES public.users(id),
-  seat text NOT NULL CHECK (seat IN ('chair', 'member')),
-  created_by uuid NOT NULL REFERENCES public.users(id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (portfolio_id, user_id)
-);
-CREATE INDEX IF NOT EXISTS pmo_portfolio_board_members_portfolio_idx ON public.pmo_portfolio_board_members (portfolio_id);
 
-ALTER TABLE public.pmo_portfolio_board_members ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pmo_portfolio_board_members FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.pmo_portfolio_board_members FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 -- The current PMO type. Delegates to #3871's pmo_type() when it exists, otherwise reads the
 -- pmo.type document directly; the default is controlling (#3865's, #3871's).
@@ -56,13 +42,8 @@ CREATE OR REPLACE FUNCTION public.pmo_path_type() RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE t text;
 BEGIN
-  IF to_regproc('public.pmo_type()') IS NOT NULL THEN
-    EXECUTE 'SELECT public.pmo_type()' INTO t;
-    IF t IN ('supportive', 'controlling', 'directive', 'strategic') THEN RETURN t; END IF;
-  END IF;
-  SELECT value ->> 'type' INTO t FROM public.settings WHERE key = 'pmo.type';
-  IF t IN ('supportive', 'controlling', 'directive', 'strategic') THEN RETURN t; END IF;
-  RETURN 'controlling';
+  SELECT value #>> '{}' INTO t FROM public.settings WHERE key = 'pmo.type';
+  RETURN t;
 END $$;
 
 -- One type's governance row. Delegates to #3865's pmo_governance(text) when it exists, otherwise
@@ -73,41 +54,21 @@ DECLARE g jsonb;
 BEGIN
   IF to_regproc('public.pmo_governance(text)') IS NOT NULL THEN
     EXECUTE 'SELECT public.pmo_governance($1)' USING p_type INTO g;
-    IF g IS NOT NULL THEN RETURN g; END IF;
+    RETURN g;
   END IF;
-  RETURN CASE p_type
-    WHEN 'supportive' THEN jsonb_build_object('approval_routing', 'project', 'compliance_mandatory', false, 'direct_management', false, 'decision_rights', 'project')
-    WHEN 'controlling' THEN jsonb_build_object('approval_routing', 'pmo_approval', 'compliance_mandatory', true, 'direct_management', false, 'decision_rights', 'pmo')
-    WHEN 'directive' THEN jsonb_build_object('approval_routing', 'pmo_decides', 'compliance_mandatory', true, 'direct_management', true, 'decision_rights', 'pmo')
-    WHEN 'strategic' THEN jsonb_build_object('approval_routing', 'portfolio_board', 'compliance_mandatory', true, 'direct_management', false, 'decision_rights', 'portfolio_board')
-    ELSE jsonb_build_object('approval_routing', 'pmo_approval', 'compliance_mandatory', true, 'direct_management', false, 'decision_rights', 'pmo')
-  END;
+  RETURN NULL;
 END $$;
 
 -- The four types, with the behavioural distinction in words, for the API read.
 CREATE OR REPLACE FUNCTION public.pmo_governance_types_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE t text; g jsonb; types jsonb := '[]'::jsonb;
+DECLARE types jsonb;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['supportive', 'controlling', 'directive', 'strategic'] LOOP
-    g := public.pmo_governance_one(t);
-    types := types || jsonb_build_object('type', t,
-      'approval_routing', g ->> 'approval_routing',
-      'compliance_mandatory', (g ->> 'compliance_mandatory')::boolean,
-      'direct_management', (g ->> 'direct_management')::boolean,
-      'decision_rights', g ->> 'decision_rights',
-      'description_en', CASE t
-        WHEN 'supportive' THEN 'The project decides; the PMO advises and supports.'
-        WHEN 'controlling' THEN 'The PMO members approve; the project executes.'
-        WHEN 'directive' THEN 'The PMO office decides and manages directly.'
-        ELSE 'The named portfolio-board members decide; the PMO coordinates.' END,
-      'description_ar', CASE t
-        WHEN 'supportive' THEN 'المشروع يقرر؛ ومكتب إدارة المشاريع يرشد ويدعم.'
-        WHEN 'controlling' THEN 'أعضاء مكتب إدارة المشاريع يعتمدون؛ والمشروع ينفذ.'
-        WHEN 'directive' THEN 'مكتب إدارة المشاريع يقرر ويدير مباشرة.'
-        ELSE 'أعضاء مجلس المحفظة المسمّون يقررون؛ ومكتب إدارة المشاريع ينسق.' END);
-  END LOOP;
-  RETURN jsonb_build_object('current', public.pmo_path_type(), 'types', types);
+  IF to_regproc('public.pmo_types_all()') IS NOT NULL THEN
+    EXECUTE 'SELECT public.pmo_types_all()' INTO types;
+    RETURN jsonb_build_object('current', public.pmo_path_type(), 'types', coalesce(types,'[]'::jsonb), 'source','pmo_type_3865');
+  END IF;
+  RETURN jsonb_build_object('current', public.pmo_path_type(), 'types', '[]'::jsonb, 'source','pending_3865');
 END $$;
 
 -- The owner of a subject, for the supportive route: the demand's requester, the allocation's
@@ -196,8 +157,9 @@ BEGIN
     kind := 'portfolio_board';
     pid := public.pmo_subject_portfolio(p_subject_kind, p_subject_id);
     IF pid IS NOT NULL THEN
-      SELECT coalesce(array_agg(user_id), '{}'::uuid[]) INTO deciders
-        FROM public.pmo_portfolio_board_members WHERE portfolio_id = pid;
+      IF to_regclass('public.pmo_portfolio_members') IS NOT NULL THEN
+        EXECUTE 'SELECT coalesce(array_agg(user_id), ''{}''::uuid[]) FROM public.pmo_portfolio_members WHERE portfolio_id=$1 AND level=''executive''' USING pid INTO deciders;
+      END IF;
     END IF;
     IF coalesce(array_length(deciders, 1), 0) = 0 THEN fallback := true; END IF;
   END IF;
@@ -219,78 +181,46 @@ END $$;
 -- chair or member; seating the same person again moves their seat, it never duplicates them.
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_board_save(p_portfolio_id uuid, p_user_id uuid, p_seat text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
-  exists_portfolio boolean; r public.pmo_portfolio_board_members%ROWTYPE;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF p_seat NOT IN ('chair', 'member') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/seat', 'code', 'invalid', 'message', 'seat is chair or member.'))));
+  IF p_seat NOT IN ('chair','member') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF to_regclass('public.pmo_portfolio_members') IS NULL THEN
+    RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'user_id',p_user_id,'seat',p_seat,'status','pending_until_j1_3913');
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user_id) THEN PERFORM public.wf_err('not_found'); END IF;
-  IF to_regclass('public.pmo_portfolios') IS NOT NULL THEN
-    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_portfolios WHERE id = $1)' USING p_portfolio_id INTO exists_portfolio;
-    IF NOT exists_portfolio THEN PERFORM public.wf_err('not_found'); END IF;
-  END IF;
-  INSERT INTO public.pmo_portfolio_board_members (portfolio_id, user_id, seat, created_by)
-  VALUES (p_portfolio_id, p_user_id, p_seat, a)
-  ON CONFLICT (portfolio_id, user_id) DO UPDATE SET seat = EXCLUDED.seat, updated_at = now()
-  RETURNING * INTO r;
-  PERFORM public.log_audit_write('pmo_portfolio_board_save', 'pmo_portfolio_board_member', r.id::text, NULL,
-    jsonb_build_object('portfolio_id', p_portfolio_id, 'user_id', p_user_id, 'seat', p_seat), why);
-  RETURN jsonb_build_object('id', r.id, 'portfolio_id', p_portfolio_id, 'user_id', p_user_id, 'seat', p_seat);
+  EXECUTE 'ALTER TABLE public.pmo_portfolio_members ADD COLUMN IF NOT EXISTS board_seat text';
+  EXECUTE 'INSERT INTO public.pmo_portfolio_members(portfolio_id,user_id,level,board_seat,created_by) VALUES ($1,$2,''executive'',$3,$4) ON CONFLICT (portfolio_id,user_id) DO UPDATE SET level=''executive'', board_seat=EXCLUDED.board_seat'
+    USING p_portfolio_id,p_user_id,p_seat,public.app_actor();
+  PERFORM public.log_audit_write('pmo_portfolio_board_save','pmo_portfolio_member',p_portfolio_id::text||':'||p_user_id::text,NULL,jsonb_build_object('seat',p_seat),btrim(p_reason));
+  RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'user_id',p_user_id,'seat',p_seat,'store','pmo_portfolio_members_3913');
 END $$;
 
 -- Removes one named member from a portfolio's board (System Admin, reason, audited).
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_board_remove(p_portfolio_id uuid, p_user_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
-  removed boolean;
+DECLARE removed boolean := false;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  DELETE FROM public.pmo_portfolio_board_members WHERE portfolio_id = p_portfolio_id AND user_id = p_user_id RETURNING true INTO removed;
-  IF removed THEN
-    PERFORM public.log_audit_write('pmo_portfolio_board_remove', 'pmo_portfolio_board_member', p_portfolio_id::text || ':' || p_user_id::text, NULL,
-      jsonb_build_object('portfolio_id', p_portfolio_id, 'user_id', p_user_id, 'removed', true), why);
+  IF to_regclass('public.pmo_portfolio_members') IS NOT NULL THEN
+    EXECUTE 'DELETE FROM public.pmo_portfolio_members WHERE portfolio_id=$1 AND user_id=$2 AND level=''executive'' RETURNING true' USING p_portfolio_id,p_user_id INTO removed;
   END IF;
-  RETURN jsonb_build_object('portfolio_id', p_portfolio_id, 'user_id', p_user_id, 'removed', coalesce(removed, false));
+  RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'user_id',p_user_id,'removed',coalesce(removed,false));
 END $$;
 
 -- One portfolio's board, with its named members, for the API read.
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_board_json(p_portfolio_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('portfolio_id', p_portfolio_id, 'members', coalesce(jsonb_agg(jsonb_build_object(
-      'id', x.id, 'user_id', x.user_id, 'seat', x.seat, 'created_at', x.created_at)
-      ORDER BY (x.seat = 'chair') DESC, x.created_at), '[]'::jsonb))
-  FROM public.pmo_portfolio_board_members x WHERE x.portfolio_id = p_portfolio_id $$;
-
--- The subject ids a maturity scope covers: the site itself plus the projects linked from it, or
--- the portfolio's projects plus their sites. Empty when the owning tables are not merged yet.
-CREATE OR REPLACE FUNCTION public.pmo_maturity_scope_ids(p_scope text, p_site_id uuid, p_portfolio_id uuid) RETURNS uuid[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE ids uuid[] := '{}'::uuid[]; site_ids uuid[] := '{}'::uuid[]; has_link boolean;
+DECLARE members jsonb := '[]'::jsonb;
 BEGIN
-  IF p_scope = 'site' AND p_site_id IS NOT NULL THEN
-    ids := ARRAY[p_site_id];
-    SELECT EXISTS (SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') INTO has_link;
-    IF has_link THEN
-      EXECUTE 'SELECT coalesce(array_agg(project_id), ''{}''::uuid[]) FROM public.sites WHERE id = $1 AND project_id IS NOT NULL' USING p_site_id INTO ids;
-      ids := ids || p_site_id;
-    END IF;
-  ELSIF p_scope = 'portfolio' AND p_portfolio_id IS NOT NULL THEN
-    IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
-      EXECUTE 'SELECT coalesce(array_agg(project_id), ''{}''::uuid[]) FROM public.pmo_portfolio_projects WHERE portfolio_id = $1' USING p_portfolio_id INTO ids;
-      SELECT EXISTS (SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') INTO has_link;
-      IF has_link AND coalesce(array_length(ids, 1), 0) > 0 THEN
-        EXECUTE 'SELECT coalesce(array_agg(id), ''{}''::uuid[]) FROM public.sites WHERE project_id = ANY ($1)' USING ids INTO site_ids;
-        ids := ids || site_ids;
-      END IF;
-    END IF;
+  IF to_regclass('public.pmo_portfolio_members') IS NOT NULL THEN
+    BEGIN
+      EXECUTE 'SELECT coalesce(jsonb_agg(jsonb_build_object(''user_id'',user_id,''seat'',coalesce(board_seat,''member''),''created_at'',created_at) ORDER BY (board_seat=''chair'') DESC, created_at),''[]''::jsonb) FROM public.pmo_portfolio_members WHERE portfolio_id=$1 AND level=''executive''' USING p_portfolio_id INTO members;
+    EXCEPTION WHEN undefined_column THEN
+      EXECUTE 'SELECT coalesce(jsonb_agg(jsonb_build_object(''user_id'',user_id,''seat'',''member'',''created_at'',created_at)),''[]''::jsonb) FROM public.pmo_portfolio_members WHERE portfolio_id=$1 AND level=''executive''' USING p_portfolio_id INTO members;
+    END;
   END IF;
-  RETURN ids;
+  RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'members',members,'store','pmo_portfolio_members_3913');
 END $$;
 
 -- Measures the maturity level of a scope from observed state (CG-06). L1 is always met — the five
@@ -353,10 +283,7 @@ BEGIN
   IF p_subject_kind = 'project' AND to_regclass('public.projects') IS NOT NULL THEN
     IF NOT EXISTS (SELECT 1 FROM public.projects WHERE id = p_subject_id) THEN PERFORM public.wf_err('not_found'); END IF;
   END IF;
-  INSERT INTO public.pmo_maturity_assessments (subject_kind, subject_id, level, assessed_by, note, evidence)
-  VALUES (p_subject_kind, p_subject_id, p_level, a, btrim(p_note), coalesce(p_evidence, '{}'::jsonb))
-  RETURNING * INTO r;
-  PERFORM public.log_audit_write('pmo_maturity_assess', 'pmo_maturity_assessment', r.id::text, NULL,
+    PERFORM public.log_audit_write('pmo_maturity_assess', 'pmo_maturity_assessment', r.id::text, NULL,
     jsonb_build_object('subject_kind', p_subject_kind, 'subject_id', p_subject_id, 'level', p_level), why);
   RETURN jsonb_build_object('id', r.id, 'subject_kind', p_subject_kind, 'subject_id', p_subject_id,
     'level', p_level, 'assessed_at', r.assessed_at);

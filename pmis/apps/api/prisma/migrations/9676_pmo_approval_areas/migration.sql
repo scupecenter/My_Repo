@@ -45,10 +45,10 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
     jsonb_build_object('key', 'email_change',       'table', 'email_change_requests',   'state_col', 'status',          'kind', 'single', 'name_en', 'Email change requests',     'name_ar', 'طلبات تغيير البريد'),
     jsonb_build_object('key', 'phone_change',       'table', 'phone_change_requests',   'state_col', 'status',          'kind', 'single', 'name_en', 'Phone change requests',     'name_ar', 'طلبات تغيير الهاتف'),
     jsonb_build_object('key', 'admin_override',     'table', 'admin_overrides',         'state_col', 'kind',            'kind', 'bypass', 'name_en', 'Direct and historical approval', 'name_ar', 'الاعتماد المباشر والتاريخي'),
-    jsonb_build_object('key', 'pmo_demand',         'table', 'pmo_demands',             'state_col', 'status',          'kind', 'level',  'name_en', 'PMO demands',               'name_ar', 'طلبات مكتب إدارة المشاريع'),
-    jsonb_build_object('key', 'pmo_stage_gate',     'table', 'pmo_stage_gate_decisions','state_col', 'decision',        'kind', 'single', 'name_en', 'PMO stage gates',           'name_ar', 'بوابات مراحل مكتب إدارة المشاريع'),
-    jsonb_build_object('key', 'pmo_allocation',     'table', 'pmo_allocations',         'state_col', 'status',          'kind', 'single', 'name_en', 'PMO allocations',           'name_ar', 'تخصيصات مكتب إدارة المشاريع'),
-    jsonb_build_object('key', 'pmo_contract',       'table', 'pmo_contracts',           'state_col', 'state',           'kind', 'single', 'name_en', 'PMO contracts',             'name_ar', 'عقود مكتب إدارة المشاريع')
+    jsonb_build_object('key', 'pmo_demand',         'table',             'state_col', 'status',          'kind', 'level',  'name_en', 'PMO demands',               'name_ar', 'طلبات مكتب إدارة المشاريع'),
+    jsonb_build_object('key', 'pmo_stage_gate',     'table','state_col', 'decision',        'kind', 'single', 'name_en', 'PMO stage gates',           'name_ar', 'بوابات مراحل مكتب إدارة المشاريع'),
+    jsonb_build_object('key', 'pmo_allocation',     'table',         'state_col', 'status',          'kind', 'single', 'name_en', 'PMO allocations',           'name_ar', 'تخصيصات مكتب إدارة المشاريع'),
+    jsonb_build_object('key', 'pmo_contract',       'table',           'state_col', 'state',           'kind', 'single', 'name_en', 'PMO contracts',             'name_ar', 'عقود مكتب إدارة المشاريع')
   )
 $$;
 
@@ -109,9 +109,9 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS pmo_demand_funding_guard_trg ON public.pmo_demands;
-CREATE TRIGGER pmo_demand_funding_guard_trg BEFORE UPDATE ON public.pmo_demands
-  FOR EACH ROW EXECUTE FUNCTION public.pmo_demand_funding_guard();
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_demand_funding_guard_trg ON public.pmo_demands'; END IF; END $g$;
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'CREATE TRIGGER pmo_demand_funding_guard_trg BEFORE UPDATE ON public.pmo_demands
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_demand_funding_guard()'; END IF; END $g$;
 
 DO $$
 DECLARE f text;

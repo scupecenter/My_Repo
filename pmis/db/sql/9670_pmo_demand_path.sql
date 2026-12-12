@@ -34,65 +34,13 @@ SELECT set_config('app.region_ids', '*', true);
 
 CREATE SEQUENCE IF NOT EXISTS pmo_demand_code_seq AS integer START WITH 1;
 
-CREATE TABLE IF NOT EXISTS pmo_demands (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  code             text NOT NULL UNIQUE,
-  title            text NOT NULL CHECK (char_length(btrim(title)) BETWEEN 3 AND 200),
-  description      text CHECK (description IS NULL OR char_length(description) <= 4000),
-  site_id          uuid NOT NULL REFERENCES sites (id) ON UPDATE CASCADE,
-  requested_by     uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
-  requested_amount numeric(19, 2) NOT NULL CHECK (requested_amount > 0),
-  status           text NOT NULL DEFAULT 'submitted'
-                   CHECK (status IN ('submitted', 'scored', 'accepted', 'deferred', 'rejected', 'withdrawn')),
-  total_score      numeric(4, 2) CHECK (total_score IS NULL OR (total_score >= 0 AND total_score <= 5)),
-  scored_at        timestamptz,
-  decided_by       uuid REFERENCES users (id) ON UPDATE CASCADE,
-  decided_at       timestamptz,
-  decision_reason  text CHECK (decision_reason IS NULL OR char_length(decision_reason) BETWEEN 3 AND 1000),
-  decision_source  text NOT NULL DEFAULT 'pmo_direct' CHECK (decision_source IN ('pmo_direct', 'governance_quorum')),
-  governance_decision_id uuid,
-  funding_amount   numeric(19, 2) CHECK (funding_amount IS NULL OR funding_amount >= 0),
-  created_at       timestamptz NOT NULL DEFAULT now(),
-  updated_at       timestamptz NOT NULL DEFAULT now(),
-  row_version      integer NOT NULL DEFAULT 1,
-  CONSTRAINT pmo_demands_decided_pair CHECK ((status IN ('accepted', 'deferred', 'rejected', 'withdrawn')) = (decided_at IS NOT NULL)),
-  CONSTRAINT pmo_demands_funding_pair CHECK ((status = 'accepted') = (funding_amount IS NOT NULL)),
-  CONSTRAINT pmo_demands_score_pair CHECK ((status IN ('scored', 'accepted', 'deferred', 'rejected', 'withdrawn')) OR total_score IS NULL),
-  CONSTRAINT pmo_demands_governance_pair CHECK ((decision_source = 'governance_quorum') = (governance_decision_id IS NOT NULL))
-);
-CREATE INDEX IF NOT EXISTS pmo_demands_status ON pmo_demands (status, created_at DESC);
-CREATE INDEX IF NOT EXISTS pmo_demands_site ON pmo_demands (site_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS pmo_demands_requested_by ON pmo_demands (requested_by, created_at DESC);
 
-CREATE TABLE IF NOT EXISTS pmo_demand_scores (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  demand_id        uuid NOT NULL REFERENCES pmo_demands (id) ON UPDATE CASCADE ON DELETE CASCADE,
-  criterion_code   text NOT NULL CHECK (criterion_code ~ '^[a-z][a-z0-9_]{1,40}$'),
-  weight           integer NOT NULL CHECK (weight BETWEEN 1 AND 100),
-  score            integer NOT NULL CHECK (score BETWEEN 0 AND 5),
-  scored_by        uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
-  scored_at        timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT pmo_demand_scores_one UNIQUE (demand_id, criterion_code)
-);
-CREATE INDEX IF NOT EXISTS pmo_demand_scores_demand ON pmo_demand_scores (demand_id);
 
-CREATE TABLE IF NOT EXISTS pmo_funding_scenarios (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  name             text NOT NULL UNIQUE CHECK (char_length(btrim(name)) BETWEEN 3 AND 120),
-  funding_level    numeric(19, 2) NOT NULL CHECK (funding_level > 0),
-  note             text CHECK (note IS NULL OR char_length(note) <= 1000),
-  is_active        boolean NOT NULL DEFAULT true,
-  created_by       uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
-  created_at       timestamptz NOT NULL DEFAULT now(),
-  updated_at       timestamptz NOT NULL DEFAULT now(),
-  row_version      integer NOT NULL DEFAULT 1
-);
-CREATE INDEX IF NOT EXISTS pmo_funding_scenarios_active ON pmo_funding_scenarios (is_active, created_at DESC);
 
 -- The PMO demand settings (Settings; System Admin writes; view with admin.settings). Defaults: the type starts at
 -- controlling, five criteria whose weights add to 100, and no funding ceiling (null) until one is set.
 INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('pmo.demand', '{"pmo_type": "controlling", "scoring_criteria": [{"code": "strategic_fit", "label_en": "Strategic fit", "label_ar": "الملاءمة الاستراتيجية", "weight": 30}, {"code": "value", "label_en": "Value and benefit", "label_ar": "القيمة والمنفعة", "weight": 25}, {"code": "readiness", "label_en": "Readiness to deliver", "label_ar": "الجاهزية للتنفيذ", "weight": 20}, {"code": "risk", "label_en": "Risk (low risk scores high)", "label_ar": "المخاطر (المخاطر المنخفضة تحصل على درجة أعلى)", "weight": 15}, {"code": "cost_efficiency", "label_en": "Cost efficiency", "label_ar": "كفاءة التكلفة", "weight": 10}], "funding_ceiling": null, "version": 1}'::jsonb,
+VALUES ('pmo.demand', '{"scoring_criteria": [{"code": "strategic_fit", "label_en": "Strategic fit", "label_ar": "الملاءمة الاستراتيجية", "weight": 30}, {"code": "value", "label_en": "Value and benefit", "label_ar": "القيمة والمنفعة", "weight": 25}, {"code": "readiness", "label_en": "Readiness to deliver", "label_ar": "الجاهزية للتنفيذ", "weight": 20}, {"code": "risk", "label_en": "Risk (low risk scores high)", "label_ar": "المخاطر (المخاطر المنخفضة تحصل على درجة أعلى)", "weight": 15}, {"code": "cost_efficiency", "label_en": "Cost efficiency", "label_ar": "كفاءة التكلفة", "weight": 10}], "funding_ceiling": null, "version": 1}'::jsonb,
         'PMO-02 (migration 9612): demand intake, scoring and funding settings. System Admin writes. The PMO type is a setting only and gates nothing.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -127,7 +75,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS pmo_demands_open_dedupe
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pmo_demands', 'pmo_demand_scores', 'pmo_funding_scenarios',
+  FOREACH t IN ARRAY ARRAY['pmo_funding_scenarios',
                            'pmo_demand_projects', 'pmo_demand_project_queue'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
@@ -139,7 +87,7 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH t IN ARRAY ARRAY['pmo_demands', 'pmo_demand_scores', 'pmo_funding_scenarios',
+    FOREACH t IN ARRAY ARRAY['pmo_funding_scenarios',
                              'pmo_demand_projects', 'pmo_demand_project_queue'] LOOP
       EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END LOOP;
@@ -322,11 +270,11 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS pmo_demand_accept_trg ON public.pmo_demands;
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_demand_accept_trg ON public.pmo_demands'; END IF; END $g$;
 CREATE TRIGGER pmo_demand_accept_trg AFTER UPDATE OF status ON public.pmo_demands
   FOR EACH ROW WHEN (NEW.status = 'accepted' AND OLD.status IS DISTINCT FROM 'accepted')
   EXECUTE FUNCTION public.pmo_demand_accept_trg();
-DROP TRIGGER IF EXISTS pmo_demand_accept_ins_trg ON public.pmo_demands;
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_demand_accept_ins_trg ON public.pmo_demands'; END IF; END $g$;
 CREATE TRIGGER pmo_demand_accept_ins_trg AFTER INSERT ON public.pmo_demands
   FOR EACH ROW WHEN (NEW.status = 'accepted')
   EXECUTE FUNCTION public.pmo_demand_accept_trg();
@@ -450,6 +398,6 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_demand_applied', 'workflow', NULL,
-        jsonb_build_object('tables', jsonb_build_array('pmo_demands', 'pmo_demand_scores', 'pmo_funding_scenarios', 'pmo_demand_projects', 'pmo_demand_project_queue'),
+        jsonb_build_object('tables', jsonb_build_array('pmo_demand_projects', 'pmo_demand_project_queue'),
           'doors', jsonb_build_array('pmo_demand_accept', 'pmo_demand_create_project', 'pmo_demand_project_drain', 'pmo_demand_dedupe_check', 'pmo_demand_intake_capacity', 'pmo_demand_min_score')),
         'PMO path: demand accepts into exactly one project, with dedup and an intake capacity pre-check (migration 9670).');

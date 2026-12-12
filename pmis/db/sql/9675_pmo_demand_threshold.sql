@@ -34,9 +34,9 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS pmo_demand_accept_guard_trg ON public.pmo_demands;
-CREATE TRIGGER pmo_demand_accept_guard_trg BEFORE UPDATE ON public.pmo_demands
-  FOR EACH ROW EXECUTE FUNCTION public.pmo_demand_accept_guard();
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_demand_accept_guard_trg ON public.pmo_demands'; END IF; END $g$;
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'CREATE TRIGGER pmo_demand_accept_guard_trg BEFORE UPDATE ON public.pmo_demands
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_demand_accept_guard()'; END IF; END $g$;
 
 DO $$
 DECLARE f text;

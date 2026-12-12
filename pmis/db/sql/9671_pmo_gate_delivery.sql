@@ -35,9 +35,6 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- The default PMO type, controlling, until an admin switches it (PMO-13, #3865). A row an admin already
 -- saved is left alone. The value is a jsonb string, exactly as pmo_type_get() reads it.
-INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('pmo.type', '"controlling"'::jsonb, 'PMO type (PMO-13): supportive, controlling, directive or strategic. Governance behavior only; every feature and setting stays available in every type.', now())
-ON CONFLICT (key) DO NOTHING;
 
 -- The maturity target (this migration owns the key; the editor is admin_set_pmo_maturity below).
 INSERT INTO public.settings (key, value, description, updated_at)
@@ -56,96 +53,18 @@ CREATE TRIGGER b_settings_pmo_maturity_delete BEFORE DELETE ON settings FOR EACH
 
 -- One stage gate. entry_evidence and exit_evidence are arrays of
 -- {key, label_en, label_ar} — the evidence a decision must name.
-CREATE TABLE IF NOT EXISTS public.pmo_stage_gate_definitions (
-  gate_key text PRIMARY KEY,
-  sequence integer NOT NULL CHECK (sequence >= 1 AND sequence <= 100),
-  name_en text NOT NULL CHECK (char_length(btrim(name_en)) >= 1 AND char_length(name_en) <= 160),
-  name_ar text NOT NULL CHECK (char_length(btrim(name_ar)) >= 1 AND char_length(name_ar) <= 160),
-  portfolio_gate boolean NOT NULL DEFAULT false,
-  entry_evidence jsonb NOT NULL DEFAULT '[]'::jsonb,
-  exit_evidence jsonb NOT NULL DEFAULT '[]'::jsonb,
-  quorum_policy_id uuid REFERENCES public.approval_quorum_policies (id) ON DELETE RESTRICT,
-  is_active boolean NOT NULL DEFAULT true,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
 
-INSERT INTO public.pmo_stage_gate_definitions
-  (gate_key, sequence, name_en, name_ar, portfolio_gate, entry_evidence, exit_evidence) VALUES
-  ('idea', 1, 'Idea', 'فكرة', true,
-   '[{"key": "problem_statement", "label_en": "Problem statement", "label_ar": "بيان المشكلة"}, {"key": "sponsor_named", "label_en": "Sponsor named", "label_ar": "تسمية الراعي"}]'::jsonb,
-   '[{"key": "idea_screened", "label_en": "Idea screened", "label_ar": "فحص الفكرة"}, {"key": "sponsor_confirmed", "label_en": "Sponsor confirmed", "label_ar": "تأكيد الراعي"}]'::jsonb),
-  ('business_case', 2, 'Business case', 'دراسة الجدوى', true,
-   '[{"key": "business_case_draft", "label_en": "Business case draft", "label_ar": "مسودة دراسة الجدوى"}, {"key": "benefits_outline", "label_en": "Benefits outline", "label_ar": "مخطط الفوائد"}, {"key": "cost_estimate", "label_en": "Cost estimate", "label_ar": "تقدير التكلفة"}]'::jsonb,
-   '[{"key": "business_case_approved", "label_en": "Business case approved", "label_ar": "اعتماد دراسة الجدوى"}, {"key": "benefits_baselined", "label_en": "Benefits baselined", "label_ar": "تثبيت خط أساس الفوائد"}]'::jsonb),
-  ('plan', 3, 'Plan', 'الخطة', false,
-   '[{"key": "plan_draft", "label_en": "Plan draft", "label_ar": "مسودة دراسة الجدوى"}, {"key": "schedule_baseline", "label_en": "Schedule baseline", "label_ar": "خط أساس الجدول"}, {"key": "budget_baseline", "label_en": "Budget baseline", "label_ar": "خط أساس الميزانية"}]'::jsonb,
-   '[{"key": "plan_approved", "label_en": "Plan approved", "label_ar": "اعتماد الخطة"}, {"key": "resources_committed", "label_en": "Resources committed", "label_ar": "تخصيص الموارد"}]'::jsonb),
-  ('execution', 4, 'Execution', 'التنفيذ', false,
-   '[{"key": "execution_started", "label_en": "Execution started", "label_ar": "بدء التنفيذ"}, {"key": "progress_reports", "label_en": "Progress reports", "label_ar": "تقارير التقدم"}]'::jsonb,
-   '[{"key": "deliverables_accepted", "label_en": "Deliverables accepted", "label_ar": "قبول المخرجات"}, {"key": "benefits_tracking_started", "label_en": "Benefits tracking started", "label_ar": "بدء تتبع الفوائد"}]'::jsonb),
-  ('closure', 5, 'Closure', 'الإغلاق', true,
-   '[{"key": "closure_report", "label_en": "Closure report", "label_ar": "تقرير الإغلاق"}, {"key": "lessons_captured", "label_en": "Lessons captured", "label_ar": "توثيق الدروس"}]'::jsonb,
-   '[{"key": "benefits_realised_or_handed_over", "label_en": "Benefits realised or handed over", "label_ar": "تحقق الفوائد أو تسليمها"}, {"key": "project_closed", "label_en": "Project closed", "label_ar": "إغلاق المشروع"}]'::jsonb)
-ON CONFLICT (gate_key) DO NOTHING;
 
 -- One documented gate decision. Append-only: the latest decision per gate is the state.
-CREATE TABLE IF NOT EXISTS public.pmo_stage_gate_decisions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  gate_key text NOT NULL REFERENCES public.pmo_stage_gate_definitions (gate_key) ON DELETE RESTRICT,
-  subject_kind text NOT NULL CHECK (subject_kind IN ('project', 'site')),
-  subject_id uuid NOT NULL,
-  round integer NOT NULL CHECK (round >= 1),
-  decision text NOT NULL CHECK (decision IN ('go', 'kill', 'hold', 'recycle')),
-  goal_id uuid REFERENCES public.goals (id) ON DELETE RESTRICT,
-  decided_by uuid REFERENCES public.users (id) ON DELETE RESTRICT,
-  decided_at timestamptz NOT NULL DEFAULT now(),
-  note text NOT NULL CHECK (char_length(btrim(note)) >= 3 AND char_length(note) <= 2000),
-  evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
-  quorum_evaluation jsonb,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (gate_key, subject_kind, subject_id, round)
-);
 CREATE INDEX IF NOT EXISTS pmo_stage_gate_decisions_subject_idx
   ON public.pmo_stage_gate_decisions (subject_kind, subject_id, decided_at);
 CREATE INDEX IF NOT EXISTS pmo_stage_gate_decisions_goal_idx
   ON public.pmo_stage_gate_decisions (goal_id) WHERE goal_id IS NOT NULL;
 
 -- The maturity ladder. criteria is an object of {key: description} per level.
-CREATE TABLE IF NOT EXISTS public.pmo_maturity_levels (
-  level integer PRIMARY KEY CHECK (level >= 1 AND level <= 5),
-  name_en text NOT NULL CHECK (char_length(btrim(name_en)) >= 1 AND char_length(name_en) <= 160),
-  name_ar text NOT NULL CHECK (char_length(btrim(name_ar)) >= 1 AND char_length(name_ar) <= 160),
-  criteria jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
 
-INSERT INTO public.pmo_maturity_levels (level, name_en, name_ar, criteria) VALUES
-  (1, 'Initial', 'ابتدائي',
-   '{"process": "Work happens case by case, with no shared process.", "governance": "Decisions are undocumented.", "reporting": "Status is reported when asked."}'::jsonb),
-  (2, 'Repeatable', 'متكرر',
-   '{"process": "The main steps are repeated the same way each time.", "governance": "Gate decisions are recorded.", "reporting": "Status is reported on a schedule."}'::jsonb),
-  (3, 'Defined', 'محدد',
-   '{"process": "One documented process covers every project.", "governance": "Every gate has entry and exit evidence.", "reporting": "One dashboard shows every project."}'::jsonb),
-  (4, 'Managed', 'مدار',
-   '{"process": "Performance is measured against the plan.", "governance": "Decisions follow the live PMO type.", "reporting": "Deviations trigger a review."}'::jsonb),
-  (5, 'Optimizing', 'محسّن',
-   '{"process": "Lessons change the process itself.", "governance": "The ladder target is reviewed every cycle.", "reporting": "Benefits realised are tracked to closure."}'::jsonb)
-ON CONFLICT (level) DO NOTHING;
 
 -- One maturity assessment of a project or a site.
-CREATE TABLE IF NOT EXISTS public.pmo_maturity_assessments (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  subject_kind text NOT NULL CHECK (subject_kind IN ('project', 'site')),
-  subject_id uuid NOT NULL,
-  level integer NOT NULL REFERENCES public.pmo_maturity_levels (level) ON DELETE RESTRICT,
-  assessed_by uuid REFERENCES public.users (id) ON DELETE RESTRICT,
-  assessed_at timestamptz NOT NULL DEFAULT now(),
-  note text NOT NULL CHECK (char_length(btrim(note)) >= 3 AND char_length(note) <= 2000),
-  evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
 CREATE INDEX IF NOT EXISTS pmo_maturity_assessments_subject_idx
   ON public.pmo_maturity_assessments (subject_kind, subject_id, assessed_at);
 
@@ -156,7 +75,7 @@ BEGIN NEW.updated_at := clock_timestamp(); RETURN NEW; END $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pmo_stage_gate_definitions', 'pmo_maturity_levels'] LOOP
+  FOREACH t IN ARRAY ARRAY['pmo_maturity_levels'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_touch', t);
     EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION pmo_stage_gates_touch()',
       t || '_touch', t);
@@ -173,15 +92,15 @@ BEGIN
   IF TG_OP = 'DELETE' AND current_user = 'pmis_reset_owner' AND public.data_reset_deleting() THEN RETURN OLD; END IF;
   RAISE EXCEPTION 'stage gate decisions are append-only' USING ERRCODE = 'check_violation';
 END $$;
-DROP TRIGGER IF EXISTS pmo_stage_gate_decisions_immutable ON pmo_stage_gate_decisions;
-CREATE TRIGGER pmo_stage_gate_decisions_immutable BEFORE UPDATE OR DELETE ON pmo_stage_gate_decisions
-  FOR EACH ROW EXECUTE FUNCTION pmo_stage_gate_decisions_immutable();
+DO $g$ BEGIN IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_stage_gate_decisions_immutable ON pmo_stage_gate_decisions'; END IF; END $g$;
+DO $g$ BEGIN IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN EXECUTE 'CREATE TRIGGER pmo_stage_gate_decisions_immutable BEFORE UPDATE OR DELETE ON pmo_stage_gate_decisions
+  FOR EACH ROW EXECUTE FUNCTION pmo_stage_gate_decisions_immutable()'; END IF; END $g$;
 
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pmo_stage_gate_definitions', 'pmo_stage_gate_decisions',
-    'pmo_maturity_levels', 'pmo_maturity_assessments'] LOOP
+  FOREACH t IN ARRAY ARRAY['pmo_stage_gate_decisions',
+    'pmo_maturity_assessments'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_definer', t);
@@ -358,9 +277,9 @@ BEGIN
   END;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS pmo_gate_decision_notify_trg ON public.pmo_stage_gate_decisions;
-CREATE TRIGGER pmo_gate_decision_notify_trg AFTER INSERT ON public.pmo_stage_gate_decisions
-  FOR EACH ROW EXECUTE FUNCTION public.pmo_gate_decision_notify_trg();
+DO $g$ BEGIN IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_gate_decision_notify_trg ON public.pmo_stage_gate_decisions'; END IF; END $g$;
+DO $g$ BEGIN IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN EXECUTE 'CREATE TRIGGER pmo_gate_decision_notify_trg AFTER INSERT ON public.pmo_stage_gate_decisions
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_gate_decision_notify_trg()'; END IF; END $g$;
 
 -- Completes the manual execution of a recorded kill or hold: System Admin only, a reason, audited.
 -- This records that the change was made by hand; it never makes the change itself.
@@ -457,6 +376,6 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_gate_delivery_applied', 'workflow', NULL,
-        jsonb_build_object('tables', jsonb_build_array('pmo_stage_gate_definitions', 'pmo_stage_gate_decisions', 'pmo_maturity_levels', 'pmo_maturity_assessments', 'pmo_gate_decision_deliveries', 'pmo_gate_execution_queue'),
+        jsonb_build_object('tables', jsonb_build_array('pmo_gate_decision_deliveries', 'pmo_gate_execution_queue'),
           'doors', jsonb_build_array('pmo_gate_decision_notify', 'pmo_gate_decision_recipients', 'pmo_gate_execution_complete')),
         'PMO path: gate decisions reach their owner through notify_emit with dedupe; kill/hold is recorded and escalated, execution stays manual (migration 9671).');

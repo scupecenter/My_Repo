@@ -40,31 +40,6 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
-CREATE TABLE IF NOT EXISTS public.pmo_allocations (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  site_id uuid NOT NULL REFERENCES public.sites(id),
-  region_id integer NOT NULL,
-  person_id uuid REFERENCES public.users(id),
-  person_name text CHECK (person_name IS NULL OR char_length(btrim(person_name)) BETWEEN 1 AND 120),
-  skill_code text NOT NULL CHECK (skill_code ~ '^[a-z0-9_]{2,30}$'),
-  mode text NOT NULL CHECK (mode IN ('hours', 'percentages')),
-  hours numeric(10,2) CHECK (hours IS NULL OR hours > 0),
-  pct integer CHECK (pct IS NULL OR pct BETWEEN 1 AND 100),
-  start_date date NOT NULL,
-  end_date date NOT NULL CHECK (end_date >= start_date),
-  status text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'committed', 'released', 'cancelled')),
-  note text CHECK (note IS NULL OR char_length(note) <= 1000),
-  decision_reason text CHECK (decision_reason IS NULL OR char_length(decision_reason) BETWEEN 3 AND 1000),
-  version integer NOT NULL DEFAULT 1,
-  requested_by uuid NOT NULL REFERENCES public.users(id),
-  decided_by uuid REFERENCES public.users(id),
-  decided_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  removed_at timestamptz,
-  CHECK ((mode = 'hours' AND hours IS NOT NULL AND pct IS NULL) OR (mode = 'percentages' AND pct IS NOT NULL AND hours IS NULL)),
-  CHECK (person_id IS NOT NULL OR person_name IS NOT NULL)
-);
 
 DO $$ BEGIN
   IF to_regtype('pmo_contract_state') IS NULL THEN
@@ -72,95 +47,15 @@ DO $$ BEGIN
   END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS pmo_contracts (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  contract_ref text NOT NULL UNIQUE,
-  title_en text NOT NULL,
-  title_ar text,
-  project_label text,
-  site_id uuid REFERENCES sites (id) ON DELETE SET NULL,
-  contractor_record_id uuid,
-  contract_value numeric(19, 2) NOT NULL DEFAULT 0 CHECK (contract_value >= 0),
-  currency text NOT NULL DEFAULT 'LYD' CHECK (currency ~ '^[A-Z]{3}$'),
-  advance_amount numeric(19, 2) NOT NULL DEFAULT 0 CHECK (advance_amount >= 0),
-  advance_record_id uuid,
-  start_date date,
-  end_date date,
-  signed_date date,
-  award_date date,
-  state pmo_contract_state NOT NULL DEFAULT 'draft',
-  version int NOT NULL DEFAULT 1 CHECK (version >= 1),
-  current_amendment_no int NOT NULL DEFAULT 0 CHECK (current_amendment_no >= 0),
-  renewal_due_date date,
-  auto_renewal boolean NOT NULL DEFAULT false,
-  renewal_notice_days int CHECK (renewal_notice_days IS NULL OR renewal_notice_days BETWEEN 1 AND 365),
-  renewal_terms text,
-  closed_at timestamptz,
-  closure_reason text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  created_by uuid,
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  updated_by uuid,
-  CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date),
-  CHECK (renewal_due_date IS NULL OR end_date IS NULL OR renewal_due_date <= end_date),
-  CHECK (state <> 'closed' OR closed_at IS NOT NULL),
-  CHECK (state <> 'terminated' OR closed_at IS NOT NULL)
-);
-CREATE INDEX IF NOT EXISTS pmo_contracts_site_idx ON pmo_contracts (site_id);
-CREATE INDEX IF NOT EXISTS pmo_contracts_contractor_idx ON pmo_contracts (contractor_record_id);
-CREATE INDEX IF NOT EXISTS pmo_contracts_state_idx ON pmo_contracts (state);
-CREATE INDEX IF NOT EXISTS pmo_contracts_end_date_idx ON pmo_contracts (end_date);
-CREATE INDEX IF NOT EXISTS pmo_contracts_renewal_idx ON pmo_contracts (renewal_due_date);
 
-CREATE TABLE IF NOT EXISTS pmo_risk_exposure_snapshots (
-  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  snapshot_date   date NOT NULL,
-  scope           text NOT NULL CHECK (scope IN ('portfolio', 'site')),
-  site_id         uuid REFERENCES sites (id) ON UPDATE CASCADE,
-  portfolio_id    uuid,
-  risk_total      integer NOT NULL DEFAULT 0 CHECK (risk_total >= 0),
-  open_total      integer NOT NULL DEFAULT 0 CHECK (open_total >= 0),
-  total_exposure  integer NOT NULL DEFAULT 0 CHECK (total_exposure >= 0),
-  critical_total  integer NOT NULL DEFAULT 0 CHECK (critical_total >= 0),
-  high_total      integer NOT NULL DEFAULT 0 CHECK (high_total >= 0),
-  medium_total    integer NOT NULL DEFAULT 0 CHECK (medium_total >= 0),
-  low_total       integer NOT NULL DEFAULT 0 CHECK (low_total >= 0),
-  top_risks       jsonb NOT NULL DEFAULT '[]'::jsonb,
-  captured_by     uuid REFERENCES users (id) ON UPDATE CASCADE,
-  captured_at     timestamptz NOT NULL DEFAULT now(),
-  CHECK ((scope = 'site') = (site_id IS NOT NULL))
-);
 CREATE UNIQUE INDEX IF NOT EXISTS pmo_risk_exposure_snapshots_day
   ON pmo_risk_exposure_snapshots (snapshot_date, scope,
     COALESCE(site_id, '00000000-0000-0000-0000-000000000000'::uuid),
     COALESCE(portfolio_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
-CREATE TABLE IF NOT EXISTS pmo_ledger_entries (
-  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  source      text NOT NULL CHECK (source IN ('invoice', 'advance', 'manual')),
-  entry_ref   text NOT NULL CHECK (char_length(btrim(entry_ref)) BETWEEN 1 AND 200),
-  entry_date  date NOT NULL,
-  amount      numeric(19,2) NOT NULL CHECK (amount <> 0),
-  currency    text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
-  description text CHECK (description IS NULL OR char_length(description) <= 1000),
-  created_by  uuid REFERENCES users (id) ON UPDATE CASCADE,
-  created_at  timestamptz NOT NULL DEFAULT now()
-);
 CREATE UNIQUE INDEX IF NOT EXISTS pmo_ledger_entries_source_ref ON pmo_ledger_entries (source, entry_ref);
-CREATE INDEX IF NOT EXISTS pmo_ledger_entries_date ON pmo_ledger_entries (entry_date DESC, created_at DESC);
 
-CREATE TABLE IF NOT EXISTS pmo_ledger_matches (
-  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  entry_id          uuid NOT NULL REFERENCES pmo_ledger_entries (id) ON UPDATE CASCADE ON DELETE CASCADE,
-  invoice_entity_id uuid NOT NULL,
-  matched_amount    numeric(19,2) NOT NULL CHECK (matched_amount <> 0),
-  currency          text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
-  note              text CHECK (note IS NULL OR char_length(note) <= 1000),
-  created_by        uuid REFERENCES users (id) ON UPDATE CASCADE,
-  created_at        timestamptz NOT NULL DEFAULT now()
-);
 CREATE UNIQUE INDEX IF NOT EXISTS pmo_ledger_matches_entry_invoice ON pmo_ledger_matches (entry_id, invoice_entity_id);
-CREATE INDEX IF NOT EXISTS pmo_ledger_matches_invoice ON pmo_ledger_matches (invoice_entity_id);
 
 -- The six ticks: the registry. Every tick is OFF when seeded; a System Admin switches it on.
 CREATE TABLE IF NOT EXISTS public.pmo_ticks (
@@ -174,6 +69,15 @@ CREATE TABLE IF NOT EXISTS public.pmo_ticks (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- Ticks register into the ONE scheduler (job_registry, 1097): pmo_ticks is per-tick config/journal,
+-- the loop switch is job_registry.is_active for code pmo_ticks.
+DO $g$ BEGIN
+  IF to_regclass('public.job_registry') IS NOT NULL THEN
+    INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
+    VALUES ('pmo_ticks','PMO scheduled ticks','مهام مكتب إدارة المشاريع','daily',false)
+    ON CONFLICT (code) DO NOTHING;
+  END IF;
+EXCEPTION WHEN OTHERS THEN NULL; END $g$;
 INSERT INTO public.pmo_ticks (code, name_en, name_ar) VALUES
   ('risk_snapshot', 'Risk snapshot', 'لقطة المخاطر'),
   ('contract_expiry', 'Contract expiry', 'انتهاء العقود'),
@@ -242,21 +146,6 @@ CREATE TABLE IF NOT EXISTS public.pmo_gate_due_dates (
 );
 CREATE INDEX IF NOT EXISTS pmo_gate_due_dates_due_idx ON public.pmo_gate_due_dates (due_date) WHERE status <> 'closed';
 
-ALTER TABLE public.pmo_allocations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pmo_allocations FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.pmo_allocations FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-ALTER TABLE public.pmo_contracts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pmo_contracts FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.pmo_contracts FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-ALTER TABLE public.pmo_risk_exposure_snapshots ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pmo_risk_exposure_snapshots FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.pmo_risk_exposure_snapshots FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-ALTER TABLE public.pmo_ledger_entries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pmo_ledger_entries FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.pmo_ledger_entries FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-ALTER TABLE public.pmo_ledger_matches ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pmo_ledger_matches FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.pmo_ledger_matches FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 ALTER TABLE public.pmo_ticks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pmo_ticks FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_seed_write ON public.pmo_ticks FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
@@ -293,9 +182,9 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS pmo_settlement_alloc_trg ON public.pmo_allocations;
-CREATE TRIGGER pmo_settlement_alloc_trg AFTER INSERT OR UPDATE OF status ON public.pmo_allocations
-  FOR EACH ROW EXECUTE FUNCTION public.pmo_settlement_on_allocation();
+DO $g$ BEGIN IF to_regclass('public.pmo_allocations') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_settlement_alloc_trg ON public.pmo_allocations'; END IF; END $g$;
+DO $g$ BEGIN IF to_regclass('public.pmo_allocations') IS NOT NULL THEN EXECUTE 'CREATE TRIGGER pmo_settlement_alloc_trg AFTER INSERT OR UPDATE OF status ON public.pmo_allocations
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_settlement_on_allocation()'; END IF; END $g$;
 
 -- Settles one pending settlement with an amount (System Admin, reason, audited). The amount is the
 -- settled value of the committed allocation; the ledger match against it is J-4 finance work.
@@ -360,16 +249,7 @@ BEGIN
   DELETE FROM public.pmo_risk_exposure_snapshots
     WHERE snapshot_date = d AND scope = p_scope
       AND site_id IS NOT DISTINCT FROM p_site_id AND portfolio_id IS NOT DISTINCT FROM p_portfolio_id;
-  INSERT INTO public.pmo_risk_exposure_snapshots
-    (snapshot_date, scope, site_id, portfolio_id, risk_total, open_total, total_exposure,
-     critical_total, high_total, medium_total, low_total, top_risks, captured_by)
-  VALUES (d, p_scope, p_site_id, p_portfolio_id,
-    coalesce((p_now ->> 'risk_total')::int, 0), coalesce((p_now ->> 'open_total')::int, 0),
-    coalesce((p_now ->> 'total_exposure')::int, 0),
-    coalesce((p_now -> 'by_band' ->> 'critical')::int, 0), coalesce((p_now -> 'by_band' ->> 'high')::int, 0),
-    coalesce((p_now -> 'by_band' ->> 'medium')::int, 0), coalesce((p_now -> 'by_band' ->> 'low')::int, 0),
-    coalesce(p_now -> 'top_risks', '[]'::jsonb), p_actor);
-END $$;
+  END $$;
 
 -- Tick 1: the daily risk snapshot. Calls #3869's pmo_risk_exposure_now() per site and per portfolio
 -- when it exists; until #3869 merges it journals 'risk_source_not_merged' and does nothing else.
@@ -751,8 +631,8 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_allocations, public.pmo_contracts, public.pmo_risk_exposure_snapshots, public.pmo_ledger_entries, public.pmo_ledger_matches, public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates TO pmis_definer';
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_allocations, public.pmo_contracts, public.pmo_risk_exposure_snapshots, public.pmo_ledger_entries, public.pmo_ledger_matches, public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates TO pmis_definer';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates TO pmis_reset_owner';
 END $$;
 
 -- Data reset coverage (0152 pattern). The tick registry is configuration (KEEP); the snapshots, the
@@ -782,7 +662,7 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_ticks_applied', 'workflow', NULL,
-        jsonb_build_object('tables', jsonb_build_array('pmo_allocations', 'pmo_contracts', 'pmo_risk_exposure_snapshots', 'pmo_ledger_entries', 'pmo_ledger_matches', 'pmo_ticks', 'pmo_tick_runs', 'pmo_settlements', 'pmo_reconciliation_runs', 'pmo_gate_due_dates'),
+        jsonb_build_object('tables', jsonb_build_array('pmo_ticks', 'pmo_tick_runs', 'pmo_settlements', 'pmo_reconciliation_runs', 'pmo_gate_due_dates'),
           'ticks', jsonb_build_array('risk_snapshot', 'contract_expiry', 'allocation_expiry', 'finance_overrun', 'benefit_review_due', 'gate_due'),
           'doors', jsonb_build_array('pmo_tick_run', 'pmo_tick_run_all', 'pmo_tick_set_enabled', 'pmo_ticks_json', 'pmo_gate_due_save', 'pmo_gate_due_status', 'pmo_settlement_settle', 'pmo_settlements_json', 'pmo_reconciliation_runs_json'),
           'seams', jsonb_build_object('risk_source', 'pmo_risk_exposure_now', 'benefit_source', 'pmo_benefit_reviews_due', 'overrun', 'budget_source_not_merged')),
