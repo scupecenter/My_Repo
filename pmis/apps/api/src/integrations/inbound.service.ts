@@ -9,6 +9,7 @@ import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { gated } from "../jobs/job-gate";
 import { applyContext, jobContext } from "../logs/context";
 import { inboundArchiveSchema, inboundKeySchema, inboundPreviewSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.signing";
@@ -51,7 +52,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.retryDue(), RETRY_EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, "inbound_retry", () => this.retryDue()), RETRY_EVERY_MS);
     this.timer.unref();
   }
 
