@@ -35,6 +35,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.1778 (2026-12-02): T3, the automation rule builder is off by default, with caps and a log keep time (migration 1778, mirror `db/sql/1778_automation_builder_gate.sql`). Additive. New `GET`, `PUT /settings/automation-builder` (System Admin; PUT with a reason and an audit row): `enabled` (default false), `max_rules_per_register` (50), `max_clauses` (10), `log_keep_days` (90), stored in the settings row `automation.builder`. While `enabled` is false, `POST`, `PUT /settings/automation-rules` and `POST /settings/automation-rules/preview` answer 409 `conflict`, and no rule runs; the rule list, log and delete stay readable. The run log older than `log_keep_days` is deleted when a System Admin opens the builder. No new table, role or permission key.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
@@ -154,6 +155,8 @@ info:
     - 0.15.1180 (2026-11-28): custom company score factors (K8, migration 1180, mirror `db/sql/1180_company_score_custom.sql`). Additive, on top of K5 (0820). `GET/PUT /settings/company-score/custom-factors` (`getCompanyScoreCustomFactors`, `setCompanyScoreCustomFactors`): a factor reads one measure of a closed list the score engine already computes from existing records, with good and bad limits, a weight and optional company types; weights come out of the built-in factors in proportion. `GET /companies/{id}/score` and the ranking list the factors with `source` custom. Nothing typed, no formula, no permission change.
     - 0.15.1181 (2026-11-28): monthly frozen company score history and trend (K7, migration 1181, mirror `db/sql/1181_company_score_history.sql`). Additive, on top of K5. `POST /reports/company-score/freeze` (`freezeCompanyScore`, reason, audited), `GET /reports/company-score/history?period=YYYY-MM`, `GET /companies/{id}/score/history` (change and direction against the month before). Append only table; a month frozen for a company is never changed. No permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
+    - 0.15.9680 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
+    - 0.15.838 (2026-11-29): personal alert rules (the most rules per person is a setting of the personal notification policy, `max_alert_rules`, default 25), a rule builder per person (N-091; migration 0838, mirror `db/sql/838_my_alert_rules.sql`). Additive, notifications only. New `GET` and `POST /me/alert-rules` and `PUT /me/alert-rules/{rule_id}` (If-Match is the rule version). A rule names an optional register, one to three states (entry, in_review, in_approval) and an idle time of 1 to 365 days; the daily job writes one in-app notification (kind `alert_rule`) per record per day for the records the person created or that are pinned to the person, so a rule never names a record the person has no part in. A rule is switched off, never deleted; by default at most 25 per person (422 `too_many`). It follows the personal notification switch of Settings > Alerts > Policy (403 when off). No permission change.
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
     - 0.15.783 (2026-11-28): the duplicate PR / PO number warning (B2; no migration): a record of Procurement (PR No., PO / WO No.) or GECOL (PR No.) whose number is also held by another current record of the same register that the caller may see carries a warning `duplicate_number` (with `count`) in its `warnings`; `GET /registers/{key}/duplicate-check?field=&value=&entity_id=` answers `{field, count, sites}` while the number is typed. Warn only: nothing is refused.
     - 0.15.1098 (2026-11-30): the import pipeline closes its loop (FR-9, migration 1098, mirror `db/sql/1098_import_batch_undo.sql`). Additive. The declared door `POST /import-batches/{batch_id}/undo` is built: an applied register batch is undone by its uploader or a System Admin, with a reason, a step-up and If-Match, audited `import_batch_undo`. A created record still in the open flow is voided (hide, never delete); an updated record gets a new version with the row's old cell values, reviewed like any other; rows that cannot be undone are listed in `outcome.held`. The one evaluator over the existing filter JSON (`filter-compiler` / `filter-catalog`, 0117) and the one import/export pipeline (the import batches and the Master export spec `master-layout`) already exist and are reused as they are. No grant, role or permission change.
@@ -308,8 +311,6 @@ info:
     - 0.15.1371 (2026-12-01): the alerts strip (FINAL-D3) also shows on the Project Status manual items page. Web only: no path, no schema, no migration, read only.
     - 0.15.1366 (2026-12-01): the Settings table of default warranty months by contractor and scope (GR-4 follow-up, decision 4; migration 1366, mirror `db/sql/1366_warranty_default_months.sql`). New `GET/PUT /settings/warranty-default-months` and `GET /warranty-dlp/default-months`. Additive: empty by default, nothing is prefilled until an admin adds a row.
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
-    - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
-    - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.9655 (2026-12-05): AU-09, a deactivated user's open claimed tasks return to the group or cell, with an audit entry (migration 5087, mirror `db/sql/5087_return_claims_on_deactivation.sql`). Additive. The system setting key `users.return_claims_on_deactivation` is added to the settings key enum and the unit `switch` to the settings unit enum. No path change, no permission change.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
@@ -531,6 +532,7 @@ info:
     - 0.15.1088 (2026-11-29): Link fields can point at a cluster, a company contact or a site document, and the booking vehicle is a declared link (LS-1 item 1, migration 1088, mirror `db/sql/1088_table_link_picker.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
+    - 0.15.9681 (2026-11-30): automation rules with actions (FR-10, migration 1170, mirror `db/sql/1169_automation_rules.sql`). Additive. New `GET`, `POST /settings/automation-rules`, `PUT`, `DELETE /settings/automation-rules/{rule_id}`, `GET /settings/automation-rules/{rule_id}/log` and `POST /settings/automation-rules/preview` (System Admin; a reason and an audit row on every save or delete; the version of the rule guards a stale save). A rule is "when a record of a register is created, changes state or changes a field, only if (clauses), then notify / set an empty field / propose a version of a linked record". A rule fires inside the request of the person who saves the record, under that person's own rights and region (the action functions of migration 1169 check both); it never acts on behalf of anyone, and a timer or job never applies a write. The preview is a dry run over the current records of the register: "would fire for N records", with the sentence each effect would produce for the first 20; the dry run of a saved rule is logged and marked as such. The rules are configuration (KEEP in the data reset), the log a journal (LOG). No grant, role, permission or visibility is changed.
     - 0.15.1097 (2026-11-30): the notification pipeline (FR-8, migration 1097, mirror `db/sql/1097_notify_pipeline.sql`). Additive. One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications; the policy and personal trigger layers (0530, 0583) still govern every insert. The scheduler registry `job_registry` lists the named ticks of the one scheduler loop, switched from Logs > Job runs with new GET/PUT /settings/job-registry (System Admin or an all-regions delegate of admin.settings, reason, If-Match, audited `job_registry_update`; a tick is toggled, never added or deleted) and new GET /settings/registry, the read-only catalogue of the settings keys. Additive only; no permission change.
     - 0.15.912 (audit B1, migration 0912): the WL vendor of a region (`PUT /warehouse/region-vendors/{id}`) and of a need rule (`quantity_rule.wl_vendor`) is a value of the WLVendor list (Settings > Registers > Lists) instead of the fixed pair Cambium / Intracom. The schema field is a string (maxLength 60); the server checks it against the active list values and answers 422 `not_in_list` otherwise. Existing values keep their meaning. Additive.
     - 0.15.1081 (2026-11-29): Links for acquisition, RF design and readiness handover (LS-1 item 1, migration 1081, mirror `db/sql/1081_site_chain_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
@@ -1304,6 +1306,68 @@ paths:
                         link: { type: [string, 'null'] }
                         created_at: { type: string, format: date-time }
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/alert-rules:
+    get:
+      tags: [notifications]
+      operationId: listMyAlertRules
+      summary: The caller's own personal alert rules
+      description: 0.15.838. Only the caller's own rules (no one else's). `allowed` is false when the administrator switched the personal notification layer off (Settings > Alerts > Policy); `max_rules` is 25.
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleList' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [notifications]
+      operationId: createMyAlertRule
+      summary: Create a personal alert rule
+      description: 0.15.838. A rule watches the records the caller created or that are pinned to the caller, in the chosen states and idle for at least `days`; the daily job writes one in-app notification per record per day. Rules are switched off, never deleted. 403 when the personal layer is off; 422 `too_many` at 25 rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyAlertRuleInput' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleSaved' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/alert-rules/{rule_id}:
+    put:
+      tags: [notifications]
+      operationId: saveMyAlertRule
+      summary: Change or switch off one of the caller's own alert rules
+      description: 0.15.838. If-Match is the rule version. Only the caller's own rule (404 otherwise).
+      parameters:
+        - { name: rule_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyAlertRuleInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyAlertRuleSaved' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /admin/notification-personal:
     get:
       tags: [notifications]
@@ -1340,6 +1404,7 @@ paths:
                 allow_dnd: { type: boolean }
                 dedupe_minutes: { type: integer, minimum: 0, maximum: 1440 }
                 decision_retention_days: { type: integer, minimum: 1, maximum: 365 }
+                max_alert_rules: { type: integer, minimum: 1, maximum: 100, description: 'Most personal alert rules per person (0.15.838, default 25).' }
                 reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
         '200':
@@ -28417,6 +28482,159 @@ paths:
                   status: {type: string, enum: [dismissed]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-builder:
+    get:
+      tags: [settings]
+      operationId: getAutomationBuilder
+      summary: The automation builder switch and caps (0.15.1778)
+      description: 0.15.1778 (T3, migration 1778). System Admin. Opening it also deletes run-log rows older than `log_keep_days`.
+      responses:
+        '200':
+          description: The switch and caps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationBuilder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putAutomationBuilder
+      summary: Switch the automation builder on or off and set the caps (0.15.1778)
+      description: 0.15.1778 (T3, migration 1778). System Admin, with a reason and an audit row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationBuilderInput'}
+      responses:
+        '200':
+          description: The stored switch and caps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationBuilder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-rules:
+    get:
+      tags: [settings]
+      operationId: getAutomationRules
+      summary: The automation rules, their runs and the enabled registers (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin.
+      responses:
+        '200':
+          description: The rules with their run counts and last runs, the enabled registers and the rule cap.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRulesResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAutomationRule
+      summary: Add an automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Off unless `enabled` is true. At most 200 rules (422 `limit`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRuleSave'}
+      responses:
+        '200':
+          description: The saved rule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-rules/preview:
+    post:
+      tags: [settings]
+      operationId: previewAutomationRule
+      summary: Dry run of an automation rule over the current records (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin. "Would fire for N records" over at most 200 current records of the register; the first 20 matches get the full dry run (the same sentences a live run would apply; nothing is applied). The dry run of a saved rule (an `id` is given) is logged, marked as a dry run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRulePreviewInput'}
+      responses:
+        '200':
+          description: The count and the dry-run sentences.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRulePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-rules/{rule_id}:
+    put:
+      tags: [settings]
+      operationId: updateAutomationRule
+      summary: Change an automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. A stale `version` fails with 409 `version_conflict`.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRuleSave'}
+      responses:
+        '200':
+          description: The saved rule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteAutomationRule
+      summary: Delete an automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin, with a reason. Rules with history are disabled and retained with their log; rules without history are deleted. Audited.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationRuleDelete'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-rules/{rule_id}/log:
+    get:
+      tags: [settings]
+      operationId: getAutomationRuleLog
+      summary: The log of one automation rule (0.15.1291)
+      description: 0.15.1291 (FR-10, migration 1170). System Admin. The last 50 runs, dry runs marked.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The runs, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationRuleLogResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /me/dashboard-layout:
     get:
       tags: [dashboard]
@@ -30003,6 +30221,42 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    MyAlertRuleInput:
+      type: object
+      additionalProperties: false
+      required: [states, days]
+      properties:
+        label: { type: [string, 'null'], maxLength: 80 }
+        register_key: { type: [string, 'null'], description: Null watches every register. }
+        states: { type: array, minItems: 1, maxItems: 3, items: { type: string, enum: [entry, in_review, in_approval] } }
+        days: { type: integer, minimum: 1, maximum: 365 }
+        enabled: { type: boolean }
+    MyAlertRuleSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    MyAlertRuleList:
+      type: object
+      required: [allowed, max_rules, items]
+      properties:
+        allowed: { type: boolean }
+        max_rules: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, label, register_key, states, days, enabled, version, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: [string, 'null'] }
+              register_key: { type: [string, 'null'] }
+              states: { type: array, items: { type: string } }
+              days: { type: integer }
+              enabled: { type: boolean }
+              version: { type: integer }
+              created_at: { type: string, format: date-time }
     StartChecklist:
       type: object
       required: [items, done, total]
@@ -30351,6 +30605,7 @@ components:
         allow_dnd: { type: boolean }
         dedupe_minutes: { type: integer }
         decision_retention_days: { type: integer }
+        max_alert_rules: { type: integer, description: 'Most personal alert rules per person (0.15.838, default 25).' }
         version: { type: integer }
     MyPush:
       type: object
@@ -43753,6 +44008,141 @@ components:
         created_at: {type: string, format: date-time}
         closed_at: {type: [string, 'null'], format: date-time}
         new_record: {type: [string, 'null'], format: uuid}
+    AutomationClause:
+      type: object
+      required: [field, op]
+      additionalProperties: false
+      properties:
+        field: {type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: A field code of the register, or `state`.}
+        op: {type: string, enum: [eq, ne, in, gt, lt, filled, empty, changed]}
+        value: {description: The compared value (of eq, ne, in, gt, lt).}
+    AutomationAction:
+      type: object
+      required: [kind, params]
+      additionalProperties: false
+      properties:
+        kind: {type: string, enum: [notify, set_field, propose_version]}
+        params: {type: object, additionalProperties: true, description: 'notify: `recipient` (creator or ball_in_court), `title`, `body` (the `{field}` templates are filled from the record). set_field: `field`, `value` (empty fields only). propose_version: `trigger_id` of a link trigger.'}
+    AutomationRuleInput:
+      type: object
+      required: [code, name, register_key, on, when, actions]
+      additionalProperties: false
+      properties:
+        code: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        enabled: {type: boolean}
+        register_key: {type: string}
+        on: {type: string, enum: [state_changed, field_changed, created]}
+        when: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/AutomationClause'}}
+        actions: {type: array, minItems: 1, maxItems: 5, items: {$ref: '#/components/schemas/AutomationAction'}}
+    AutomationRule:
+      type: object
+      required: [id, code, name, enabled, register_key, on, when, actions, version, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name: {type: string}
+        enabled: {type: boolean}
+        register_key: {type: string}
+        on: {type: string, enum: [state_changed, field_changed, created]}
+        when: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/AutomationClause'}}
+        actions: {type: array, minItems: 1, maxItems: 5, items: {$ref: '#/components/schemas/AutomationAction'}}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        runs: {type: integer, description: The live runs of the rule (in the list only).}
+        last_run: {type: [string, 'null'], format: date-time, description: In the list only.}
+    AutomationRuleSave:
+      type: object
+      required: [rule, reason]
+      additionalProperties: false
+      properties:
+        rule: {$ref: '#/components/schemas/AutomationRuleInput'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        version: {type: integer, description: The version the screen read; a stale one fails with 409 version_conflict.}
+    AutomationRuleDelete:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    AutomationBuilder:
+      type: object
+      required: [enabled, max_rules_per_register, max_clauses, log_keep_days]
+      properties:
+        enabled: {type: boolean, description: Off by default.}
+        max_rules_per_register: {type: integer, minimum: 1, maximum: 200}
+        max_clauses: {type: integer, minimum: 1, maximum: 10}
+        log_keep_days: {type: integer, minimum: 1, maximum: 3650}
+    AutomationBuilderInput:
+      type: object
+      required: [enabled, max_rules_per_register, max_clauses, log_keep_days, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_rules_per_register: {type: integer, minimum: 1, maximum: 200}
+        max_clauses: {type: integer, minimum: 1, maximum: 10}
+        log_keep_days: {type: integer, minimum: 1, maximum: 3650}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    AutomationRulesResponse:
+      type: object
+      required: [rules, registers, max_rules]
+      properties:
+        rules: {type: array, items: {$ref: '#/components/schemas/AutomationRule'}}
+        registers:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, name_ar]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: string}
+        max_rules: {type: integer}
+    AutomationRulePreviewInput:
+      type: object
+      required: [register_key, on, when, actions]
+      additionalProperties: false
+      properties:
+        id: {type: [string, 'null'], format: uuid, description: The saved rule this draft belongs to; its dry run is logged, marked as a dry run.}
+        register_key: {type: string}
+        on: {type: string, enum: [state_changed, field_changed, created]}
+        when: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/AutomationClause'}}
+        actions: {type: array, minItems: 1, maxItems: 5, items: {$ref: '#/components/schemas/AutomationAction'}}
+    AutomationRulePreview:
+      type: object
+      required: [records, matched, sampled, effects]
+      properties:
+        records: {type: integer, description: The current records considered (at most 200).}
+        matched: {type: integer, description: How many of them the rule would fire for.}
+        sampled: {type: integer, description: How many of the matches got the full dry run (at most 20).}
+        effects: {type: array, items: {type: string}, description: The sentence each planned effect would produce; a failing one is marked.}
+    AutomationRuleLogResponse:
+      type: object
+      required: [rule_id, items]
+      properties:
+        rule_id: {type: string, format: uuid}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, record_id, dry_run, matched, effects, actor, at]
+            properties:
+              id: {type: integer}
+              record_id: {type: string, format: uuid}
+              dry_run: {type: boolean}
+              matched: {type: boolean}
+              effects:
+                type: array
+                items:
+                  type: object
+                  required: [kind, summary, ok]
+                  properties:
+                    kind: {type: string}
+                    summary: {type: string}
+                    ok: {type: boolean}
+                    error: {type: string}
+              actor: {type: [object, 'null']}
+              at: {type: string, format: date-time}
     UserDashboardTab:
       type: object
       description: '0.15.585: the caller''s own card order and hidden cards of one dashboard tab, with the version to send back on save.'

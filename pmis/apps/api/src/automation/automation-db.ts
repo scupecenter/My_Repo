@@ -1,0 +1,27 @@
+import { Prisma } from '../generated/prisma/client';
+import type { DbService } from '../db/db.service';
+import type { AutomationDb } from './automation-adapters';
+
+/** The database port of the adapters: one call to a function of migration 1169, inside the request transaction of the signed-in caller (their rights, their audit). */
+export class PrismaAutomationDb implements AutomationDb {
+  constructor(private readonly db: DbService) {}
+
+  async call(fn: Parameters<AutomationDb['call']>[0], a: unknown[]): Promise<unknown> {
+    let q: Prisma.Sql;
+    switch (fn) {
+      case 'automation_notify': q = Prisma.sql`SELECT automation_notify(${a[0]}::uuid, ${a[1]}::text, ${a[2]}::text, ${a[3]}::text) AS r`; break;
+      case 'automation_set_field': q = Prisma.sql`SELECT automation_set_field(${a[0]}::uuid, ${a[1]}::text, ${a[2]}::jsonb) AS r`; break;
+      case 'automation_propose_version': q = Prisma.sql`SELECT automation_propose_version(${a[0]}::uuid, ${a[1]}::uuid) AS r`; break;
+    }
+    await this.db.tx.$executeRaw`SAVEPOINT automation_effect`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(q);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_effect`;
+      return rows[0]?.r;
+    } catch (e) {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT automation_effect`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT automation_effect`;   // a failing effect leaves the rest of the request intact; the runner logs it
+      throw e;
+    }
+  }
+}

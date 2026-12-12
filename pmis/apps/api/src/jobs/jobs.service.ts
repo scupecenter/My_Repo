@@ -33,6 +33,8 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
+  /** 0838: personal alert rule notifications (in-app only) written by this run */
+  myAlertRules?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -161,6 +163,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const myRuleNotes = await this.myAlertRules();
+        if (myRuleNotes > 0) result.myAlertRules = myRuleNotes;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -380,6 +384,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 0838: the personal alert rules of the people, in-app notifications about their own records only; deduped per rule, day and record. A failure is logged and leaves the other steps alone. */
+  private async myAlertRules(): Promise<number> {
+    const n = await this.runs.run('my_alert_rules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT my_alert_rules_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('personal alert rules failed');
+      await this.syslog.write('error', 'personal alert rules failed', {});
       return 0;
     }
     return n;

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   type DigestFrequency, type NotificationPrefs, useMyNotificationDecisions, useMyNotificationPrefs, useSaveNotificationPrefs, useSnoozeNotifications, useTestNotification,
 } from '@/api/notificationPersonal';
+import { MyAlertRules } from '@/components/MyAlertRules';
 import { errText } from '@/components/FormDialog';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -146,6 +147,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
               </li>))}
           </ul>)}
       </div>
+      <MyAlertRules />
     </section>
   );
 }
