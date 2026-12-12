@@ -50,7 +50,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async start(name: string): Promise<string | null> {
     try {
-      const r = await this.db.client.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT job_run_start(${name}::text, ${hostname().slice(0, 100)}::text)::text AS id`);
+      // the doors job_run_start and job_run_finish need the signed 'job_runs' context
+      const r = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('job_runs'));
+        return tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT job_run_start(${name}::text, ${hostname().slice(0, 100)}::text)::text AS id`);
+      });
       return r[0]?.id ?? null;
     } catch (e) {
       this.log.warn(`job run start failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
@@ -61,7 +65,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   async finish(id: string | null, outcome: 'ok' | 'failed' | 'skipped', rows: number | null, error: string | null, detail: Record<string, unknown> | null = null): Promise<void> {
     if (!id) return;
     try {
-      await this.db.client.$executeRaw(Prisma.sql`SELECT job_run_finish(${id}::uuid, ${outcome}::text, ${rows}::bigint, ${error}::text, ${detail ? JSON.stringify(detail) : null}::jsonb)`);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('job_runs'));
+        await tx.$executeRaw(Prisma.sql`SELECT job_run_finish(${id}::uuid, ${outcome}::text, ${rows}::bigint, ${error}::text, ${detail ? JSON.stringify(detail) : null}::jsonb)`);
+      });
     } catch (e) {
       this.log.warn(`job run finish failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
     }
