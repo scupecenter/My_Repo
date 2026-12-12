@@ -14,7 +14,9 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
  * OFF by default: while off, no Ask entry shows and no question is processed. Every option of the shape is editable
  * here; a change takes a reason and a step-up and is audited (who, when, old and new value). Read-only without the
  * admin.settings right. Ask is read-only over the registers, permission-scoped to the asker, and every question and
- * answer is an audit row; the scope is the modules listed here, never a hidden failure.
+ * answer is an audit row; the scope is the modules listed here, never a hidden failure. AI/Ask independence:
+ * the Ask module's own switch and daily cap (Settings > Ask) govern whenever it is present; the enabled/cap
+ * values here are the surface fallback only, while retention/share/scope are this surface's own settings.
  */
 export function ConnectAskSettings() {
   const { t, i18n } = useTranslation();

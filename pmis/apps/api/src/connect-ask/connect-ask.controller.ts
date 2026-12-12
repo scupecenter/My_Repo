@@ -1,14 +1,13 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
-import { AskService, type AskMessageDto } from './ask.service';
+import { ConnectAskService, type AskMessageDto } from './connect-ask.service';
 
-/** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. Per-person and private; the engine (N-140) lands
- * as its own PRs and writes answers through the ask_answer_write door, so there is deliberately no answer endpoint
- * here yet. */
+/** 8080: the Connect Ask surface (threads/panel/share), a consumer of the independent Ask module, which
+ * answers through the ask_answer_write door. Per-person and private. */
 @Controller('connect/ask')
-export class AskController {
-  constructor(private readonly ask: AskService) {}
+export class ConnectAskController {
+  constructor(private readonly ask: ConnectAskService) {}
 
   /** The Ask switch, the caps and the module scope, for the top-bar button and the panel (8080). */
   @Get('features')

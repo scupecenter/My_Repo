@@ -151,18 +151,20 @@ describe('per-person privacy', () => {
 });
 
 describe('the answer writer (the engine callback door)', () => {
-  it('refuses an answer without citations, or a citation that is not a labelled link into the system', async () => {
+  it('writes a plain no-records answer with empty citations, and refuses a citation that is not a labelled link into the system', async () => {
     const q = await viewerPair();
     const r = await ask(q.vApi, 'a question awaiting its engine');
     const tid = r.body.thread_id as string;
-    await expect(db.query(`SELECT ask_answer_write($1, 'There are three.', '[]'::jsonb)`, [tid])).rejects.toThrow(/an answer needs its sources/);
+    const plain = await db.query(`SELECT ask_answer_write($1, 'No matching records were read, so there is no sourced answer.', '[]'::jsonb) AS id`, [tid]);
+    expect(plain.rows[0].id).toBeTruthy();
     await expect(db.query(`SELECT ask_answer_write($1, 'There are three.', '[{"href": "https://evil.example/x", "label": "x"}]'::jsonb)`, [tid])).rejects.toThrow(/a citation is a labelled link/);
     await expect(db.query(`SELECT ask_answer_write($1, 'There are three.', '[{"href": "/registers/incidents", "label": ""}]'::jsonb)`, [tid])).rejects.toThrow(/a citation is a labelled link/);
     const ok = await db.query(`SELECT ask_answer_write($1, 'There are three open incidents.', '[{"href": "/registers/incidents?state=open", "label": "Incidents register"}]'::jsonb) AS id`, [tid]);
     expect(ok.rows[0].id).toBeTruthy();
     const msgs = (await q.vApi.call('get', `/connect/ask/threads/${tid}/messages`)).body as { role: string; body: string; citations: { href: string; label: string }[] }[];
-    expect(msgs.map((m) => m.role)).toEqual(['question', 'answer']);
-    expect(msgs[1]!.citations[0]!.href).toBe('/registers/incidents?state=open');
+    expect(msgs.map((m) => m.role)).toEqual(['question', 'answer', 'answer']);
+    expect(msgs[1]!.citations).toEqual([]);
+    expect(msgs[2]!.citations[0]!.href).toBe('/registers/incidents?state=open');
     const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1`, [tid]);
     expect(audit.rows[0]?.actor_id).toBeNull();
     expect(audit.rows[0]?.after?.citations?.[0]?.label).toBe('Incidents register');

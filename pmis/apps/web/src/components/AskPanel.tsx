@@ -112,7 +112,7 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
         <div ref={endRef} />
       </div>
       <div className="flex items-center gap-1 p-1">
-        <input className="input flex-1" data-testid="ask-input" placeholder={t('ask.placeholder')} value={text}
+        <input className="input flex-1" data-testid="ask-input" maxLength={2000} placeholder={t('ask.placeholder')} value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } }} />
         <button className="btn btn-accent" data-testid="ask-send" aria-label={t('ask.send')} disabled={!text.trim() || ask.isPending} onClick={send}><Send size={14} /></button>

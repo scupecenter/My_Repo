@@ -19,9 +19,9 @@
 --     (the wf_actor_regions union, System Admin included), otherwise the refusal is the design's plain sentence, with
 --     no hint of what exists. modules_in_scope defaults to every module that owns an active register; a module drops
 --     out only by the admin listing a smaller set, never by hiding failures.
---   * Honesty at the door: ask_answer_write refuses an answer without citations, and refuses a citation that is not a
---     labelled link into the system (href starts with '/', label non-empty). Numbers without a source row are not
---     stated - the door makes that structural.
+--   * Honesty at the door: ask_answer_write refuses a citation that is not a labelled link into the system
+--     (href starts with '/', label non-empty); an empty citation list is the plain no-records answer, written
+--     instead of leaving the question waiting forever.
 --   * Every question and every answer is an audit row ('ask_question' / 'ask_answer') with the citations, per the
 --     owner decision that the assistant is audited. The answer's audit row carries actor NULL (the engine).
 --   * The retention sweep runs whether or not the module is on (like 8078's expire_due): old Ask threads leave on the
@@ -49,7 +49,7 @@ CREATE TRIGGER b_settings_connect_ask_delete BEFORE DELETE ON public.settings FO
 -- default: it is every module that owns an active register, live, until the admin stores a smaller list.
 CREATE OR REPLACE FUNCTION public.connect_ask() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; mods jsonb;
+DECLARE v jsonb; mods jsonb; ask_cfg jsonb;
   d CONSTANT jsonb := '{"enabled": false, "daily_questions_per_user": 100, "conversation_retention_days": 90, "allow_share_to_thread": true}'::jsonb; out jsonb := d;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -62,6 +62,17 @@ BEGIN
       out := jsonb_set(out, ARRAY['conversation_retention_days'], v -> 'conversation_retention_days'); END IF;
     IF jsonb_typeof(v -> 'allow_share_to_thread') = 'boolean' THEN out := jsonb_set(out, ARRAY['allow_share_to_thread'], v -> 'allow_share_to_thread'); END IF;
     IF jsonb_typeof(v -> 'modules_in_scope') = 'array' THEN out := jsonb_set(out, ARRAY['modules_in_scope'], v -> 'modules_in_scope'); END IF;
+  END IF;
+  -- AI/Ask independence: the single Ask switch and daily cap live in ask.features (3210) and govern
+  -- this surface whenever the Ask module is present; the connect values are fallback only while it is absent.
+  SELECT value INTO ask_cfg FROM public.settings WHERE key = 'ask.features';
+  IF ask_cfg IS NOT NULL AND jsonb_typeof(ask_cfg) = 'object' THEN
+    IF jsonb_typeof(ask_cfg -> 'enabled') = 'boolean' THEN out := jsonb_set(out, ARRAY['enabled'], ask_cfg -> 'enabled'); END IF;
+    IF jsonb_typeof(ask_cfg -> 'daily_questions_per_user') = 'number'
+       AND (ask_cfg ->> 'daily_questions_per_user')::numeric BETWEEN 0 AND 1000 THEN
+      out := jsonb_set(out, ARRAY['daily_questions_per_user'], ask_cfg -> 'daily_questions_per_user'); END IF;
+    IF jsonb_typeof(ask_cfg -> 'max_question_chars') = 'number' THEN
+      out := jsonb_set(out, ARRAY['max_question_chars'], ask_cfg -> 'max_question_chars'); END IF;
   END IF;
   IF NOT (out ? 'modules_in_scope') THEN
     SELECT coalesce(jsonb_agg(DISTINCT module_key ORDER BY module_key), '[]'::jsonb) INTO mods
@@ -185,13 +196,15 @@ BEGIN
     RAISE EXCEPTION 'ask is off' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_question IS NULL OR btrim(p_question) = '' THEN
     RAISE EXCEPTION 'the question is empty' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF char_length(p_question) > least(2000, coalesce((s ->> 'max_question_chars')::int, 2000)) THEN
+    RAISE EXCEPTION 'the question is too long' USING ERRCODE = 'invalid_parameter_value'; END IF;
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(s -> 'modules_in_scope') m
                  WHERE public.wf_actor_regions(m, 'view') IS NULL
                     OR coalesce(array_length(public.wf_actor_regions(m, 'view'), 1), 0) > 0) THEN
     RAISE EXCEPTION 'you do not have View on this data' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT count(*) INTO q FROM public.ask_messages m2 JOIN public.ask_threads t2 ON t2.id = m2.thread_id
    WHERE t2.user_id = a AND m2.role = 'question' AND m2.created_at >= date_trunc('day', now());
-  IF q >= (s ->> 'daily_questions_per_user')::int THEN
+  IF (s ->> 'daily_questions_per_user')::int > 0 AND q >= (s ->> 'daily_questions_per_user')::int THEN
     RAISE EXCEPTION 'the daily question limit is reached' USING ERRCODE = 'invalid_parameter_value'; END IF;
   IF p_thread IS NULL THEN
     INSERT INTO public.ask_threads (user_id, title) VALUES (a, left(btrim(p_question), 80)) RETURNING id INTO tid;
@@ -203,7 +216,7 @@ BEGIN
   INSERT INTO public.ask_messages (thread_id, role, body) VALUES (tid, 'question', p_question) RETURNING id INTO mid;
   UPDATE public.ask_threads SET last_message_at = now() WHERE id = tid;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
-  VALUES ('ask_question', 'ask_thread', tid::text, jsonb_build_object('message_id', mid, 'question', left(p_question, 4000)), a);
+  VALUES ('ask_question', 'ask_thread', tid::text, jsonb_build_object('message_id', mid, 'question', left(p_question, 2000)), a);
   RETURN jsonb_build_object('thread_id', tid, 'message_id', mid);
 END $$;
 
@@ -240,8 +253,10 @@ DECLARE tid uuid; mid uuid;
 BEGIN
   IF p_body IS NULL OR btrim(p_body) = '' THEN
     RAISE EXCEPTION 'the answer is empty' USING ERRCODE = 'invalid_parameter_value'; END IF;
-  IF p_citations IS NULL OR jsonb_typeof(p_citations) <> 'array' OR jsonb_array_length(p_citations) = 0 THEN
-    RAISE EXCEPTION 'an answer needs its sources' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  IF p_citations IS NULL OR jsonb_typeof(p_citations) <> 'array' THEN
+    RAISE EXCEPTION 'citations are a list' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  -- An empty citation list is the plain no-records answer (written, never left waiting); any
+  -- citation present must still be a labelled link into the system (checked below).
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_citations) c
              WHERE jsonb_typeof(c) <> 'object'
                 OR coalesce(nullif(btrim(c ->> 'href'), ''), '') = ''

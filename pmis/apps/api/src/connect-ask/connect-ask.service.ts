@@ -9,13 +9,12 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './ask-bridge';
+import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
 
-/** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. Read-only, per-person and private, audited; the
- * answering engine is the one AI engine: after ask_ask queues a question this surface calls its bridge
- * (POST /ai/ask/connect-thread) guarded, so until that carrier merges the answer is written:false and the
- * question simply waits. Everything sits behind
- * connect.features.ask (OFF by default). */
+/** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
+ * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
+ * settings here hold only retention, sharing and module scope, with enabled/daily as fallback while Ask is
+ * absent). After ask_ask queues a question this surface calls AskService.answerConnectThread guarded. */
 
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
@@ -24,7 +23,7 @@ const featuresBody = z.object({
 
 const askBody = z.object({
   thread_id: uuidSchema.nullish(),
-  question: z.string().trim().min(1).max(4000),
+  question: z.string().trim().min(1).max(2000),
 }).strict();
 
 const shareBody = z.object({
@@ -41,22 +40,23 @@ export interface AskMessageDto {
 }
 
 @Injectable()
-export class AskService {
+export class ConnectAskService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
-  /** The one AI engine's bridge, when that carrier has merged: its service is loaded by name so this
-   * surface compiles and runs unchanged while the engine is absent (guarded written:false). */
+  /** The Ask module's bridge, when that carrier has merged: AskService is loaded by name so this
+   * surface compiles and runs unchanged while Ask is absent (guarded written:false). The bridge
+   * target is the Ask module, never the AI engine directly. */
   private async bridgeFn(): Promise<AskBridgeFn | null> {
     if (!this.moduleRef) return null;
-    const spec = '../ai/ai-ask.service';
-    const mod = (await import(spec).catch(() => null)) as { AiAskService?: unknown } | null;
-    if (!mod?.AiAskService) return null;
+    const spec = '../ask/ask.service';
+    const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
+    if (!mod?.AskService) return null;
     try {
-      const svc = this.moduleRef.get(mod.AiAskService as never, { strict: false }) as
+      const svc = this.moduleRef.get(mod.AskService as never, { strict: false }) as
         | { answerConnectThread?: AskBridgeFn }
         | undefined;
       return svc?.answerConnectThread ? svc.answerConnectThread.bind(svc) : null;
@@ -68,8 +68,8 @@ export class AskService {
   /** Call the bridge inside a savepoint: a bridge failure (including a database
    * error that would poison the request transaction) never takes the queued
    * question down with it. */
-  private async answerViaBridge(threadId: string, question: string): Promise<AskBridgeResult> {
-    const run = () => callAskBridge(() => this.bridgeFn(), threadId, question);
+  private async answerViaBridge(auth: AuthContext, threadId: string, question: string): Promise<AskBridgeResult> {
+    const run = () => callAskBridge(() => this.bridgeFn(), auth, threadId, question);
     if (!this.db.inRequestTx) return run();
     await this.db.tx.$executeRawUnsafe('SAVEPOINT ask_bridge');
     const answer = await run();
@@ -121,7 +121,7 @@ export class AskService {
    * or past the asker's View scope with the design's plain sentence. The queued question is then handed to the one
    * AI engine through its bridge, guarded: the answer block reports written:false (with the reason) until the
    * engine carrier merges and an answer with citations is written; the question itself never fails on the bridge. */
-  async ask(_auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+  async ask(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(askBody, raw);
     let queued: Record<string, unknown>;
     try {
@@ -131,7 +131,7 @@ export class AskService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-    const answer = await this.answerViaBridge(String(queued.thread_id ?? ''), b.question);
+    const answer = await this.answerViaBridge(auth, String(queued.thread_id ?? ''), b.question);
     return { ...queued, answer };
   }
 
