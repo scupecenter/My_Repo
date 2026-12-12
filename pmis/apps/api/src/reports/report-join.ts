@@ -7,10 +7,16 @@ import type { ReportRun } from './reports.service';
  * screen would not show, and nothing is joined in the database. Right columns are added with the prefix `r_`; `left` keeps every left row, `inner` keeps matches only.
  * A left row with several matches gives several rows. The run row cap (5000) caps the result.
  */
+const joinKey = z.object({
+  left: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+  right: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+}).strict();
 export const joinSchema = z.object({
   source: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
   left: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
   right: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+  // ISO-DEEP-E-PROB-04: optional extra key pairs (multi-column join); left/right stay the first pair.
+  keys: z.array(joinKey).max(4).optional(),
   type: z.enum(['inner', 'left']).default('left'),
 }).strict();
 export type JoinSpec = z.infer<typeof joinSchema>;
@@ -20,13 +26,16 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
 
 /** The joined run, or null when a key column is missing on its side (the caller answers 422). `limit` is the row limit of the settings. */
 export function joinRuns(left: ReportRun, right: ReportRun, spec: JoinSpec, limit: number): ReportRun | null {
-  if (!left.columns.some((c) => c.code === spec.left) || !right.columns.some((c) => c.code === spec.right)) return null;
+  const pairs = [{ left: spec.left, right: spec.right }, ...(spec.keys ?? [])];
+  if (pairs.some((p) => !left.columns.some((c) => c.code === p.left) || !right.columns.some((c) => c.code === p.right))) return null;
+  const keyOf = (row: Record<string, unknown>, side: 'left' | 'right'): string => pairs.map((p) => norm(row[p[side]])).join('\u0001');
   const index = new Map<string, Record<string, unknown>[]>();
+  let duplicatedKeys = 0;
   for (const r of right.rows) {
-    const k = norm(r[spec.right]);
-    if (k === '') continue;
+    const k = keyOf(r, 'right');
+    if (pairs.some((p) => norm(r[p.right]) === '')) continue;
     const list = index.get(k);
-    if (list) list.push(r); else index.set(k, [r]);
+    if (list) { if (list.length === 1) duplicatedKeys++; list.push(r); } else index.set(k, [r]);
   }
   const rcols = right.columns.map((c) => ({ ...c, code: `r_${c.code}`.slice(0, 40), label_en: `${right.title_en}: ${c.label_en}`, label_ar: `${right.title_ar}: ${c.label_ar}` }));
   const columns = [...left.columns, ...rcols];
@@ -34,8 +43,8 @@ export function joinRuns(left: ReportRun, right: ReportRun, spec: JoinSpec, limi
   let truncated = left.truncated || right.truncated;
   const empty = Object.fromEntries(rcols.map((c) => [c.code, null]));
   outer: for (const l of left.rows) {
-    const k = norm(l[spec.left]);
-    const hits = k === '' ? [] : (index.get(k) ?? []);
+    const k = keyOf(l, 'left');
+    const hits = pairs.some((p) => norm(l[p.left]) === '') ? [] : (index.get(k) ?? []);
     if (!hits.length) {
       if (spec.type === 'left') { if (rows.length >= limit) { truncated = true; break; } rows.push({ ...l, ...empty }); }
       continue;
@@ -64,5 +73,7 @@ export function joinRuns(left: ReportRun, right: ReportRun, spec: JoinSpec, limi
     ...left,
     title_en: `${left.title_en} + ${right.title_en}`, title_ar: `${left.title_ar} + ${right.title_ar}`,
     columns, rows, truncated, groups: list, totals, chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+    // ISO-DEEP-E-PROB-04: warn instead of silently multiplying rows on duplicated right keys.
+    ...(duplicatedKeys > 0 ? { warnings: [`join_row_multiplication:${duplicatedKeys}`] } : {}),
   };
 }
