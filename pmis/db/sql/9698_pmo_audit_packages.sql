@@ -65,19 +65,6 @@ CREATE TABLE IF NOT EXISTS public.pmo_gate_evidence (
 CREATE INDEX IF NOT EXISTS pmo_gate_evidence_gate ON public.pmo_gate_evidence (gate_code);
 CREATE INDEX IF NOT EXISTS pmo_gate_evidence_project ON public.pmo_gate_evidence (project_id);
 
-CREATE TABLE IF NOT EXISTS public.pmo_controlled_documents (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  portfolio_id     uuid NOT NULL,
-  document_file_id uuid NOT NULL REFERENCES public.document_files (id) ON DELETE CASCADE,
-  control_status   text NOT NULL DEFAULT 'draft' CHECK (control_status IN ('draft', 'controlled', 'superseded')),
-  gate_code        text CHECK (gate_code IS NULL OR char_length(btrim(gate_code)) BETWEEN 1 AND 40),
-  added_by         uuid REFERENCES public.users (id),
-  added_at         timestamptz NOT NULL DEFAULT now(),
-  updated_at       timestamptz NOT NULL DEFAULT now(),
-  row_version      integer NOT NULL DEFAULT 1 CHECK (row_version >= 1)
-);
-CREATE INDEX IF NOT EXISTS pmo_controlled_documents_portfolio ON public.pmo_controlled_documents (portfolio_id);
-CREATE INDEX IF NOT EXISTS pmo_controlled_documents_gate ON public.pmo_controlled_documents (gate_code);
 
 -- The SHA-256 over an id range of audit-log rows, so an external auditor can recompute a package seal.
 CREATE OR REPLACE FUNCTION public.pmo_audit_log_range_hash(p_first bigint, p_last bigint) RETURNS text
@@ -140,19 +127,15 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_controlled_documents_json(p_user uuid, p_portfolio uuid, p_gate_code text, p_status text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rows jsonb;
+DECLARE rows jsonb := '[]'::jsonb;
 BEGIN
-  SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'id', d.id, 'portfolio_id', d.portfolio_id, 'document_file_id', d.document_file_id,
-      'control_status', d.control_status, 'gate_code', d.gate_code, 'row_version', d.row_version,
-      'added_at', d.added_at, 'updated_at', d.updated_at)
-    ORDER BY d.added_at DESC), '[]'::jsonb)
-    INTO rows FROM public.pmo_controlled_documents d
-    WHERE public.pmo_features_can_view_portfolio(p_user, d.portfolio_id)
-      AND (p_portfolio IS NULL OR d.portfolio_id = p_portfolio)
-      AND (p_gate_code IS NULL OR d.gate_code = p_gate_code)
-      AND (p_status IS NULL OR d.control_status = p_status);
-  RETURN jsonb_build_object('documents', rows, 'total', jsonb_array_length(rows));
+  -- Consumer over document slots (#2082/main document_slots): no controlled-document store here.
+  IF to_regclass('public.document_slots') IS NOT NULL THEN
+    BEGIN
+      EXECUTE $q$SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.id),'[]'::jsonb) FROM (SELECT * FROM public.document_slots LIMIT 500) s$q$ INTO rows;
+    EXCEPTION WHEN OTHERS THEN rows := '[]'::jsonb; END;
+  END IF;
+  RETURN jsonb_build_object('documents',rows,'total',jsonb_array_length(rows),'source','document_slots_2082','portfolio_id',p_portfolio,'gate_code',p_gate_code,'status',p_status);
 END $$;
 
 -- Build a package: count the evidence it covers and store the counts and id ranges. An audit_log package
@@ -263,35 +246,9 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_controlled_document_save(p_id uuid, p_portfolio uuid, p_document_file uuid, p_status text, p_gate_code text, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE t public.pmo_controlled_documents%ROWTYPE; nid uuid;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  IF NOT coalesce((public.pmo_feature_setting('documents.controlled_enabled')::text)::boolean, false) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/documents/controlled_enabled', 'invalid', 'Controlled documents are off. Turn them on in Settings > Data > PMO features first.'))));
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.document_files f WHERE f.id = p_document_file) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/document_file_id', 'unknown', 'No such document file.'))));
-  END IF;
-  IF p_status IS NULL OR p_status NOT IN ('draft', 'controlled', 'superseded') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/control_status', 'invalid', 'draft, controlled or superseded.'))));
-  END IF;
-  IF p_id IS NULL THEN
-    INSERT INTO public.pmo_controlled_documents (portfolio_id, document_file_id, control_status, gate_code, added_by)
-    VALUES (p_portfolio, p_document_file, p_status, NULLIF(btrim(coalesce(p_gate_code, '')), ''), public.app_actor()) RETURNING id INTO nid;
-  ELSE
-    SELECT * INTO t FROM public.pmo_controlled_documents WHERE id = p_id FOR UPDATE;
-    IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-    IF p_version IS NOT NULL AND p_version <> t.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
-    IF (t.control_status = 'controlled' AND p_status = 'draft') OR (t.control_status = 'superseded' AND p_status <> 'superseded') THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/control_status', 'invalid', 'A controlled document only moves forward: draft to controlled to superseded.'))));
-    END IF;
-    UPDATE public.pmo_controlled_documents SET portfolio_id = p_portfolio, document_file_id = p_document_file,
-      control_status = p_status, gate_code = NULLIF(btrim(coalesce(p_gate_code, '')), ''), updated_at = now(), row_version = row_version + 1 WHERE id = p_id;
-    nid := p_id;
-  END IF;
-  PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'pmo_controlled_document_create' ELSE 'pmo_controlled_document_update' END, 'controlled_document', nid::text, NULL, jsonb_build_object('id', nid, 'control_status', p_status), btrim(p_reason));
-  RETURN jsonb_build_object('id', nid, 'portfolio_id', p_portfolio, 'document_file_id', p_document_file, 'control_status', p_status, 'gate_code', NULLIF(btrim(coalesce(p_gate_code, '')), ''));
+  PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/document','read_only','Controlled documents live in document slots (#2082); manage them there.'))));
+  RETURN NULL;
 END $$;
 
 DO $$
@@ -303,16 +260,13 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_audit_packages_portfolio_fk') THEN
       ALTER TABLE public.pmo_audit_packages ADD CONSTRAINT pmo_audit_packages_portfolio_fk FOREIGN KEY (portfolio_id) REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE;
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_controlled_documents_portfolio_fk') THEN
-      ALTER TABLE public.pmo_controlled_documents ADD CONSTRAINT pmo_controlled_documents_portfolio_fk FOREIGN KEY (portfolio_id) REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE;
-    END IF;
   END IF;
 END $$;
 
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pmo_audit_packages', 'pmo_audit_package_items', 'pmo_gate_evidence', 'pmo_controlled_documents'] LOOP
+  FOREACH t IN ARRAY ARRAY['pmo_audit_packages', 'pmo_audit_package_items', 'pmo_gate_evidence'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
@@ -323,11 +277,11 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH t IN ARRAY ARRAY['pmo_audit_packages', 'pmo_audit_package_items', 'pmo_gate_evidence', 'pmo_controlled_documents'] LOOP
+    FOREACH t IN ARRAY ARRAY['pmo_audit_packages', 'pmo_audit_package_items', 'pmo_gate_evidence'] LOOP
       EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_audit_packages, public.pmo_controlled_documents TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_audit_packages TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_audit_package_items, public.pmo_gate_evidence TO pmis_reset_owner';
 END $$;
 

@@ -228,3 +228,6 @@ does not hard-code the answer.
   `unavailable_until_j1`); an outsider gets 404.
 - The system works with any number of projects: the acceptance above uses three, and no
   table, check or query caps the count.
+
+
+Engine unification (package D): duplicate stores removed — capacity allocations (#3868 `pmo_allocations` only; heatmap/forecast snapshots computed from it, basis unavailable_until_pmo04_3868 before merge), benefit rollups (computed read-only over #3864 registers), controlled documents (document slots #2082), comment links (comment engine #1941). Monte Carlo survivor is here (9693, most complete: correlated inputs, seed, P50/P80/P95) integrated with #3914 scenario identity (`scenario_id` + `source_kind=monte_carlo` ref); portfolio/roadmap scenarios are detail rows linked by `scenario_id`, identity in #3914. #3949 report must consume `pmo_monte_carlo_runs_json/run_json`, never simulate its own.

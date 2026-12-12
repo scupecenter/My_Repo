@@ -3541,20 +3541,6 @@ model PmoOptimizationRuns {
   @@map("pmo_optimization_runs")
 }
 
-// PMO bundle J-4 (migration 9695): pmo_capacity_allocations.
-model PmoCapacityAllocations {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  portfolio_id  String    @db.Uuid
-  project_id    String    @db.Uuid
-  user_id       String    @db.Uuid
-  week_start    DateTime  @db.Date
-  hours         Decimal 
-  created_by    String?   @db.Uuid
-  created_at    DateTime  @default(now()) @db.Timestamptz(6)
-
-  @@unique([portfolio_id, project_id, user_id, week_start])
-  @@map("pmo_capacity_allocations")
-}
 
 // PMO bundle J-4 (migration 9695): pmo_capacity_heatmaps.
 model PmoCapacityHeatmaps {
@@ -3723,20 +3709,6 @@ model PmoGateEvidence {
   @@map("pmo_gate_evidence")
 }
 
-// PMO bundle J-4 (migration 9698): pmo_controlled_documents.
-model PmoControlledDocuments {
-  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  portfolio_id      String    @db.Uuid
-  document_file_id  String    @db.Uuid
-  control_status    String    @default("draft")
-  gate_code         String? 
-  added_by          String?   @db.Uuid
-  added_at          DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime  @updatedAt @db.Timestamptz(6)
-  row_version       Int       @default(1)
-
-  @@map("pmo_controlled_documents")
-}
 
 // PMO bundle J-4 (migration 9699): pmo_roadmap_items.
 model PmoRoadmapItems {
@@ -3814,33 +3786,7 @@ model PmoLessonSuggestions {
   @@map("pmo_lesson_suggestions")
 }
 
-// PMO bundle J-4 (migration 9699): pmo_benefit_rollups.
-model PmoBenefitRollups {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  portfolio_id    String    @db.Uuid
-  goal_id         String?   @db.Uuid
-  realized_total  Decimal?
-  target_total    Decimal?
-  variance        Decimal?
-  basis           String  
-  computed_by     String?   @db.Uuid
-  computed_at     DateTime  @default(now()) @db.Timestamptz(6)
 
-  @@map("pmo_benefit_rollups")
-}
-
-// PMO bundle J-4 (migration 9699): pmo_comment_links.
-model PmoCommentLinks {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  comment_id   String    @db.Uuid
-  record_type  String  
-  record_id    String    @db.Uuid
-  created_by   String?   @db.Uuid
-  created_at   DateTime  @default(now()) @db.Timestamptz(6)
-
-  @@unique([comment_id, record_type, record_id])
-  @@map("pmo_comment_links")
-}
 
 // PMO bundle J-4 (migration 9699): pmo_portal_grants.
 model PmoPortalGrants {

@@ -24,6 +24,7 @@
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE TABLE IF NOT EXISTS public.pmo_portfolio_scenarios (
+  scenario_id uuid, -- identity in #3914 pmo_scenarios (consumer detail only)
   id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   portfolio_id        uuid NOT NULL,
   name_en             text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 1 AND 200),

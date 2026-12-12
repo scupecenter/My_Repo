@@ -29,6 +29,7 @@ SELECT set_config('app.region_ids', '*', true);
 CREATE TABLE IF NOT EXISTS public.pmo_monte_carlo_runs (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   portfolio_id   uuid NOT NULL,
+  scenario_id    uuid, -- identity in #3914 pmo_scenarios; ref kind monte_carlo
   status         text NOT NULL DEFAULT 'complete' CHECK (status IN ('complete')),
   iterations     integer NOT NULL CHECK (iterations BETWEEN 100 AND 20000),
   confidence_pct integer NOT NULL CHECK (confidence_pct BETWEEN 50 AND 99),
@@ -80,7 +81,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE r jsonb;
 BEGIN
   SELECT jsonb_build_object(
-      'id', run.id, 'portfolio_id', run.portfolio_id, 'status', run.status, 'iterations', run.iterations,
+      'id', run.id, 'portfolio_id', run.portfolio_id, 'scenario_id', run.scenario_id, 'status', run.status, 'iterations', run.iterations,
       'confidence_pct', run.confidence_pct, 'seed', run.seed, 'correlation', run.correlation,
       'feed_basis', run.feed_basis, 'created_at', run.created_at,
       'inputs', (SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -105,7 +106,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE rows jsonb;
 BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'id', run.id, 'portfolio_id', run.portfolio_id, 'status', run.status, 'iterations', run.iterations,
+      'id', run.id, 'portfolio_id', run.portfolio_id, 'scenario_id', run.scenario_id, 'status', run.status, 'iterations', run.iterations,
       'confidence_pct', run.confidence_pct, 'seed', run.seed, 'feed_basis', run.feed_basis, 'created_at', run.created_at,
       'input_count', (SELECT count(*)::int FROM public.pmo_monte_carlo_inputs i WHERE i.run_id = run.id),
       'has_results', EXISTS (SELECT 1 FROM public.pmo_monte_carlo_results res WHERE res.run_id = run.id))
@@ -118,7 +119,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_monte_carlo_run_create(p_portfolio_id uuid, p_iterations integer, p_confidence_pct integer, p_seed bigint, p_correlation jsonb, p_inputs jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE nid uuid; n int := 0; e jsonb; errs jsonb := '[]'::jsonb;
+DECLARE nid uuid; sid uuid; n int := 0; e jsonb; errs jsonb := '[]'::jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -151,6 +152,12 @@ BEGIN
   VALUES (p_portfolio_id, p_iterations, p_confidence_pct, coalesce(p_seed, 1), coalesce(p_correlation, '{}'::jsonb),
     CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_inputs) x WHERE (x.value ->> 'source') = 'schedule_risk_3393') THEN 'site_feed_3393' ELSE 'manual' END,
     public.app_actor()) RETURNING id INTO nid;
+  IF to_regclass('public.pmo_scenario_refs') IS NOT NULL AND to_regclass('public.pmo_scenarios') IS NOT NULL THEN
+    BEGIN EXECUTE 'INSERT INTO public.pmo_scenarios(code,kind,label,status,created_by) VALUES ($1,''monte_carlo'',$2,''active'',$3) ON CONFLICT (code) DO UPDATE SET label=EXCLUDED.label RETURNING id' INTO sid USING 'mc-'||nid::text, 'Monte Carlo run', public.app_actor();
+    UPDATE public.pmo_monte_carlo_runs SET scenario_id=sid WHERE id=nid;
+    EXECUTE 'INSERT INTO public.pmo_scenario_refs(scenario_id,source_kind,source_id,created_by) VALUES ($1,''monte_carlo'',$2,$3) ON CONFLICT DO NOTHING' USING sid,nid::text,public.app_actor();
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+  END IF;
   INSERT INTO public.pmo_monte_carlo_inputs (run_id, project_id, optimistic_days, likely_days, pessimistic_days,
       cost_low, cost_likely, cost_high, correlation_group, actuals_jsonb, source)
   SELECT nid, (x.value ->> 'project_id')::uuid,

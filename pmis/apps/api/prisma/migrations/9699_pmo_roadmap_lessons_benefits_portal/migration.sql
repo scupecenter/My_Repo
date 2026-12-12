@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_roadmap_items (
 CREATE INDEX IF NOT EXISTS pmo_roadmap_items_portfolio ON public.pmo_roadmap_items (portfolio_id, planned_date);
 
 CREATE TABLE IF NOT EXISTS public.pmo_roadmap_scenarios (
+  scenario_id uuid, -- identity in #3914 pmo_scenarios (consumer detail only)
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   portfolio_id uuid NOT NULL,
   name_en      text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 1 AND 200),
@@ -100,29 +101,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_lesson_suggestions (
 );
 CREATE INDEX IF NOT EXISTS pmo_lesson_suggestions_lesson ON public.pmo_lesson_suggestions (lesson_id);
 
-CREATE TABLE IF NOT EXISTS public.pmo_benefit_rollups (
-  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  portfolio_id   uuid NOT NULL,
-  goal_id        uuid REFERENCES public.goals (id) ON DELETE SET NULL,
-  realized_total numeric,
-  target_total   numeric,
-  variance       numeric,
-  basis          text NOT NULL CHECK (basis IN ('benefit_reviews', 'unavailable_until_j1')),
-  computed_by    uuid REFERENCES public.users (id),
-  computed_at    timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS pmo_benefit_rollups_portfolio ON public.pmo_benefit_rollups (portfolio_id, computed_at);
 
-CREATE TABLE IF NOT EXISTS public.pmo_comment_links (
-  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  comment_id  uuid NOT NULL REFERENCES public.comments (id) ON DELETE CASCADE,
-  record_type text NOT NULL CHECK (record_type IN ('programme', 'dependency', 'change', 'roadmap_item', 'lesson', 'scenario', 'forecast', 'stakeholder', 'audit_package', 'controlled_document', 'benefit')),
-  record_id   uuid NOT NULL,
-  created_by  uuid REFERENCES public.users (id),
-  created_at  timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (comment_id, record_type, record_id)
-);
-CREATE INDEX IF NOT EXISTS pmo_comment_links_record ON public.pmo_comment_links (record_type, record_id);
 
 CREATE TABLE IF NOT EXISTS public.pmo_portal_grants (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -201,30 +180,24 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_benefits_rollup_json(p_user uuid, p_portfolio uuid, p_goal uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rows jsonb;
 BEGIN
-  SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'id', r.id, 'portfolio_id', r.portfolio_id, 'goal_id', r.goal_id, 'realized_total', r.realized_total,
-      'target_total', r.target_total, 'variance', r.variance, 'basis', r.basis, 'computed_at', r.computed_at)
-    ORDER BY r.computed_at DESC), '[]'::jsonb)
-    INTO rows FROM public.pmo_benefit_rollups r
-    WHERE public.pmo_features_can_view_portfolio(p_user, r.portfolio_id)
-      AND (p_portfolio IS NULL OR r.portfolio_id = p_portfolio)
-      AND (p_goal IS NULL OR r.goal_id = p_goal);
-  RETURN jsonb_build_object('rollups', rows, 'total', jsonb_array_length(rows));
+  -- Read-only consumer over #3864 benefit registers; no stored rollup duplicate.
+  RETURN jsonb_build_object('rollups', jsonb_build_array(public.pmo_benefits_rollup_compute(p_portfolio,p_goal,'read')),'total',1,'source','benefits_3864');
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_comments_json(p_user uuid, p_record_type text, p_record_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rows jsonb;
+DECLARE rows jsonb := '[]'::jsonb;
 BEGIN
-  SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'id', c.id, 'author_id', c.author_id, 'body', c.body, 'created_at', c.created_at,
-      'mentions', (SELECT coalesce(jsonb_agg(m.user_id), '[]'::jsonb) FROM public.comment_mentions m WHERE m.comment_id = c.id))
-    ORDER BY c.created_at), '[]'::jsonb)
-    INTO rows FROM public.pmo_comment_links l JOIN public.comments c ON c.id = l.comment_id
-    WHERE l.record_type = p_record_type AND l.record_id = p_record_id;
-  RETURN jsonb_build_object('record_type', p_record_type, 'record_id', p_record_id, 'comments', rows, 'total', jsonb_array_length(rows));
+  -- Consumer over the one comment engine (#1941/main comment_threads+comments); no PMO link store.
+  IF to_regclass('public.comment_threads') IS NOT NULL THEN
+    BEGIN
+      EXECUTE $q$SELECT coalesce(jsonb_agg(jsonb_build_object('id',c.id,'author_id',c.author_id,'body',c.body,'created_at',c.created_at) ORDER BY c.created_at),'[]'::jsonb)
+        FROM public.comment_threads th JOIN public.comments c ON c.thread_id = th.id
+        WHERE th.record_type = $1 AND th.record_id = $2$q$ INTO rows USING p_record_type, p_record_id;
+    EXCEPTION WHEN OTHERS THEN rows := '[]'::jsonb; END;
+  END IF;
+  RETURN jsonb_build_object('record_type',p_record_type,'record_id',p_record_id,'comments',rows,'total',jsonb_array_length(rows),'source','comment_engine_1941');
 END $$;
 
 -- The read-only executive/funder view: counts, the next milestones, the latest benefits rollup and the
@@ -242,9 +215,7 @@ BEGIN
       'id', i.id, 'project_id', i.project_id, 'milestone', i.milestone, 'planned_date', i.planned_date, 'kind', i.kind)
     ORDER BY i.planned_date LIMIT 10), '[]'::jsonb)
     INTO items FROM public.pmo_roadmap_items i WHERE i.portfolio_id = p_portfolio AND i.planned_date >= current_date;
-  SELECT jsonb_build_object('realized_total', r.realized_total, 'target_total', r.target_total,
-      'variance', r.variance, 'basis', r.basis, 'computed_at', r.computed_at, 'goal_id', r.goal_id)
-    INTO roll FROM public.pmo_benefit_rollups r WHERE r.portfolio_id = p_portfolio ORDER BY r.computed_at DESC LIMIT 1;
+  roll := public.pmo_benefits_rollup_compute(p_portfolio, NULL, 'read');
   RETURN jsonb_build_object('portfolio_id', p_portfolio, 'role', 'read_only',
     'programme_count', (SELECT count(*)::int FROM public.pmo_programmes p WHERE p.portfolio_id = p_portfolio),
     'project_count', (SELECT count(*)::int FROM public.pmo_programme_projects pp JOIN public.pmo_programmes p ON p.id = pp.programme_id WHERE p.portfolio_id = p_portfolio),
@@ -428,57 +399,25 @@ END $$;
 -- the J-1 benefit-goal links; the target comes from the goal key results of migration 4245 when they exist.
 -- Before J-1 merges the rollup is stored with basis unavailable_until_j1 and no totals — never a zero.
 CREATE OR REPLACE FUNCTION public.pmo_benefits_rollup_compute(p_portfolio uuid, p_goal uuid, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE nid uuid; realized numeric; target numeric; variance numeric; basis text;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE realized numeric; target numeric;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  IF NOT coalesce((public.pmo_feature_setting('benefits.rollup_enabled')::text)::boolean, false) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/benefits/rollup_enabled', 'invalid', 'The benefits rollup is off. Turn it on in Settings > Data > PMO features first.'))));
+  -- Computed read-only over #3864 registers (benefits_realization/benefit_reviews); stores nothing.
+  IF to_regclass('public.benefits_realization') IS NOT NULL THEN
+    BEGIN
+      EXECUTE $q$SELECT coalesce(sum((data->>'realized')::numeric),0), coalesce(sum((data->>'target')::numeric),0) FROM public.benefits_realization$q$ INTO realized,target;
+    EXCEPTION WHEN OTHERS THEN realized := NULL; target := NULL; END;
   END IF;
-  IF to_regclass('public.pmo_benefit_reviews') IS NULL OR to_regclass('public.pmo_benefit_goal_links') IS NULL THEN
-    basis := 'unavailable_until_j1';
-    realized := NULL; target := NULL; variance := NULL;
-  ELSE
-    basis := 'benefit_reviews';
-    EXECUTE 'SELECT coalesce(sum(br.realized_value), 0)::numeric FROM public.pmo_benefit_reviews br
-      JOIN public.pmo_benefit_goal_links gl ON gl.benefit_id = br.benefit_id
-      WHERE ($1 IS NULL OR gl.goal_id = $1)' INTO realized USING p_goal;
-    IF p_goal IS NOT NULL AND to_regclass('public.goal_key_results') IS NOT NULL THEN
-      EXECUTE 'SELECT coalesce(sum(target), 0)::numeric FROM public.goal_key_results kr WHERE kr.goal_id = $1' INTO target USING p_goal;
-    END IF;
-    variance := CASE WHEN realized IS NULL OR target IS NULL THEN NULL ELSE realized - target END;
-  END IF;
-  INSERT INTO public.pmo_benefit_rollups (portfolio_id, goal_id, realized_total, target_total, variance, basis, computed_by)
-  VALUES (p_portfolio, p_goal, realized, target, variance, basis, public.app_actor()) RETURNING id INTO nid;
-  PERFORM public.log_audit_write('pmo_benefits_rollup_compute', 'benefit_rollup', nid::text, NULL,
-    jsonb_build_object('portfolio_id', p_portfolio, 'goal_id', p_goal, 'basis', basis), btrim(p_reason));
-  RETURN jsonb_build_object('id', nid, 'portfolio_id', p_portfolio, 'goal_id', p_goal,
-    'realized_total', realized, 'target_total', target, 'variance', variance, 'basis', basis);
+  RETURN jsonb_build_object('id',NULL,'portfolio_id',p_portfolio,'goal_id',p_goal,'realized_total',realized,
+    'target_total',target,'variance',CASE WHEN realized IS NULL OR target IS NULL THEN NULL ELSE realized-target END,
+    'basis',CASE WHEN realized IS NULL THEN 'unavailable_until_brm_3864' ELSE 'benefit_registers_3864' END,'computed_at',now());
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_comment_link_save(p_comment uuid, p_record_type text, p_record_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE nid uuid;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  IF NOT coalesce((public.pmo_feature_setting('comments.enabled')::text)::boolean, false) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/comments/enabled', 'invalid', 'Comments on PMO records are off. Turn them on in Settings > Data > PMO features first.'))));
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.comments c WHERE c.id = p_comment) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/comment_id', 'unknown', 'No such comment.'))));
-  END IF;
-  IF p_record_type IS NULL OR p_record_type NOT IN ('programme', 'dependency', 'change', 'roadmap_item', 'lesson', 'scenario', 'forecast', 'stakeholder', 'audit_package', 'controlled_document', 'benefit') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/record_type', 'invalid', 'A PMO record type.'))));
-  END IF;
-  INSERT INTO public.pmo_comment_links (comment_id, record_type, record_id, created_by)
-  VALUES (p_comment, p_record_type, p_record_id, public.app_actor())
-  ON CONFLICT (comment_id, record_type, record_id) DO NOTHING RETURNING id INTO nid;
-  IF nid IS NULL THEN SELECT id INTO nid FROM public.pmo_comment_links WHERE comment_id = p_comment AND record_type = p_record_type AND record_id = p_record_id; END IF;
-  PERFORM public.log_audit_write('pmo_comment_link_save', 'comment_link', nid::text, NULL,
-    jsonb_build_object('comment_id', p_comment, 'record_type', p_record_type, 'record_id', p_record_id), btrim(p_reason));
-  RETURN jsonb_build_object('id', nid, 'comment_id', p_comment, 'record_type', p_record_type, 'record_id', p_record_id);
+  PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/comment','read_only','Comments attach through the one comment engine (#1941); no PMO link store.'))));
+  RETURN NULL;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_portal_grant_save(p_portfolio uuid, p_user_id uuid, p_role text, p_scope jsonb, p_expires timestamptz, p_reason text, p_version integer) RETURNS jsonb
@@ -537,9 +476,6 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_lessons_portfolio_fk') THEN
       ALTER TABLE public.pmo_lessons ADD CONSTRAINT pmo_lessons_portfolio_fk FOREIGN KEY (portfolio_id) REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE;
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_benefit_rollups_portfolio_fk') THEN
-      ALTER TABLE public.pmo_benefit_rollups ADD CONSTRAINT pmo_benefit_rollups_portfolio_fk FOREIGN KEY (portfolio_id) REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE;
-    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_portal_grants_portfolio_fk') THEN
       ALTER TABLE public.pmo_portal_grants ADD CONSTRAINT pmo_portal_grants_portfolio_fk FOREIGN KEY (portfolio_id) REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE;
     END IF;
@@ -549,7 +485,7 @@ END $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pmo_roadmap_items', 'pmo_roadmap_scenarios', 'pmo_roadmap_moves', 'pmo_lessons', 'pmo_lesson_suggestions', 'pmo_benefit_rollups', 'pmo_comment_links', 'pmo_portal_grants'] LOOP
+  FOREACH t IN ARRAY ARRAY['pmo_roadmap_items', 'pmo_roadmap_scenarios', 'pmo_roadmap_moves', 'pmo_lessons', 'pmo_lesson_suggestions', 'pmo_portal_grants'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
@@ -560,12 +496,12 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH t IN ARRAY ARRAY['pmo_roadmap_items', 'pmo_roadmap_scenarios', 'pmo_roadmap_moves', 'pmo_lessons', 'pmo_lesson_suggestions', 'pmo_benefit_rollups', 'pmo_comment_links', 'pmo_portal_grants'] LOOP
+    FOREACH t IN ARRAY ARRAY['pmo_roadmap_items', 'pmo_roadmap_scenarios', 'pmo_roadmap_moves', 'pmo_lessons', 'pmo_lesson_suggestions', 'pmo_portal_grants'] LOOP
       EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END LOOP;
   END IF;
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_roadmap_items, public.pmo_roadmap_scenarios, public.pmo_lessons, public.pmo_portal_grants TO pmis_reset_owner';
-  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_roadmap_moves, public.pmo_lesson_suggestions, public.pmo_benefit_rollups, public.pmo_comment_links TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_roadmap_moves, public.pmo_lesson_suggestions TO pmis_reset_owner';
 END $$;
 
 DO $$
