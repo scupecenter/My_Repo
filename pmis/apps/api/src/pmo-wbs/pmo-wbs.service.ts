@@ -8,6 +8,7 @@ import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
+import { DEFAULT_WBS_STRUCTURES_SETTINGS, wbsStructuresSettingsErrors } from './pmo-wbs-structures';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nodeSchema = z.object({
@@ -115,7 +116,14 @@ export class PmoWbsService {
   async saveStructuresSettings(body: unknown): Promise<unknown> {
     const b = parse(z.object({ settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000),
       version: z.number().int().optional() }).strict(), body ?? {});
-    return this.call(Prisma.sql`SELECT admin_set_pmo_wbs_structures_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`);
+    const d = DEFAULT_WBS_STRUCTURES_SETTINGS;
+    const merged = { ...d, ...b.settings,
+      coding: { ...d.coding, ...(b.settings.coding as object ?? {}) },
+      workflow: { ...d.workflow, ...(b.settings.workflow as object ?? {}) },
+      notify: { ...d.notify, ...(b.settings.notify as object ?? {}) } };
+    const errs = wbsStructuresSettingsErrors(merged);
+    if (errs.length) throw problems.validation(errs.map((e) => ({ path: `/settings/${e}`, code: 'invalid', message: 'The WBS structures settings are not well formed.' })));
+    return this.call(Prisma.sql`SELECT admin_set_pmo_wbs_structures_settings(${JSON.stringify(merged)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`);
   }
   async structures(site: string): Promise<unknown> {
     return this.call(Prisma.sql`SELECT pmo_structure_nodes_json(${site}::uuid) AS j`);

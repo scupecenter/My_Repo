@@ -9,6 +9,7 @@ import {
   type PmoWbsAdjustment, type PmoWbsLevel, type PmoWbsNode, type PmoWbsSimulateResult,
 } from '@/api/pmoWbs';
 import { errText } from './FormDialog';
+import { PmoWbsStructures } from './PmoWbsStructures';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -348,6 +349,8 @@ function PmoWbsBody({ region }: { region: string }) {
               </div>
             )}
           </fieldset>
+
+          <PmoWbsStructures siteId={siteId} nodes={nodes} canWrite={canWrite} />
         </div>
       )}
     </section>

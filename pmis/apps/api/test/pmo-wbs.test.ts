@@ -23,6 +23,10 @@ beforeAll(async () => {
 afterAll(async () => {
     // the shared database keeps its 7 seeded regions: drop this suite's region 8 and everything under it
     await db.query(`DELETE FROM pmo_schedule_runs WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8)`);
+    await db.query(`DELETE FROM pmo_wbs_raci WHERE node_id IN (SELECT id FROM pmo_wbs_nodes WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8))`);
+    await db.query(`DELETE FROM pmo_control_accounts WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8)`);
+    await db.query(`DELETE FROM pmo_structure_nodes WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8)`);
+    await db.query(`DELETE FROM notifications WHERE kind = 'wbs_assignment'`);
     await db.query(`DELETE FROM pmo_wbs_dependencies WHERE from_node_id IN (SELECT id FROM pmo_wbs_nodes WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8))`);
     await db.query(`DELETE FROM pmo_wbs_nodes WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8)`);
     await db.query(`DELETE FROM procurement_records WHERE region_id = 8`);
@@ -171,6 +175,94 @@ describe('pmo wbs scheduling', () => {
       expect(level.body.skills.find((x: { skill: string }) => x.skill === 'carpentry').cells[wi].demand_days).toBe(10);
     } finally {
       await putUiFeatures(admin, { sections: { pmo_wbs: { enabled: false } }, reason: 'PMO-06 level test done' });
+    }
+  });
+
+  it('structures (9921): dictionary, coding, OBS/CBS/RBS/WPS, control account, RACI and the one workflow definition', async () => {
+    const s3 = await makeSite(db, REGION);
+    const admin = await plainAdmin(app, db);
+    const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [REGION], modules: null });
+    const settings = {
+      enabled: true,
+      coding: { separator: '.', pad: 2, auto_code: false, max_depth: 6 },
+      workflow: {
+        sequence: [{ code: 'S1', name_en: 'Design', name_ar: 'التصميم', order: 1 }],
+        phases: [{ code: 'P1', name_en: 'Phase one', order: 1 }],
+        gates: [{ code: 'G1', name_en: 'Gate one', order: 1 }],
+        milestones: [{ code: 'M1', name_en: 'Milestone one', order: 1 }],
+        tasks: [{ code: 'T1', name_en: 'Task one', order: 1 }],
+      },
+      require_dictionary: true, require_owner: true, require_raci_accountable: true, require_control_account: true,
+      notify: { owner: true, raci: true, cam: true },
+      structure_kinds: ['obs', 'cbs', 'rbs', 'wps'],
+    };
+    try {
+      await putUiFeatures(admin, { sections: { pmo_wbs: { enabled: true } }, reason: '9921 test' });
+      // off by default: the structures door answers 404 until the settings switch is on
+      expect((await reader.api.call('get', `/pmo-wbs/${s3.id}/dictionary`)).status).toBe(404);
+      const dup = structuredClone(settings);
+      dup.workflow.gates.push({ code: 'G1', name_en: 'Gate again', order: 2 });
+      expect((await admin.api.call('put', `/pmo-wbs/${s3.id}/structures/settings`, { settings: dup, reason: '9921 dup' })).status).toBe(422);
+      const saved = await admin.api.call('put', `/pmo-wbs/${s3.id}/structures/settings`, { settings, reason: '9921 enable' });
+      expect(saved.status).toBe(200);
+      expect(saved.body.settings.enabled).toBe(true);
+
+      const n1 = await admin.api.call('post', `/pmo-wbs/${s3.id}/wbs/nodes`, { code: '01', name: 'Root', duration_days: 5 });
+      const n3 = await admin.api.call('post', `/pmo-wbs/${s3.id}/wbs/nodes`, { code: '03', name: 'Third', duration_days: 5 });
+      expect(n1.status).toBe(201); expect(n3.status).toBe(201);
+      const next = await reader.api.call('get', `/pmo-wbs/${s3.id}/coding/next`);
+      expect(next.body.code).toBe('04');
+      expect(next.body.within_max_depth).toBe(true);
+
+      for (const kind of ['obs', 'cbs', 'rbs', 'wps']) {
+        const r = await admin.api.call('post', `/pmo-wbs/${s3.id}/structures/nodes`,
+          { node: { structure_kind: kind, code: `${kind.toUpperCase()}1`, name_en: `${kind} one` }, reason: '9921 structure' });
+        expect(r.status).toBe(201);
+      }
+      const ca = await admin.api.call('post', `/pmo-wbs/${s3.id}/control-accounts`,
+        { account: { code: 'CA1', name_en: 'Account one', wbs_node_id: n1.body.id, obs_code: 'OBS1', cbs_code: 'CBS1',
+            cam_id: reader.user.id, budget_amount: 100, budget_currency: 'USD', earned_value_method: 'percent_complete' },
+          reason: '9921 account' });
+      expect(ca.status).toBe(201);
+      expect((await admin.api.call('post', `/pmo-wbs/${s3.id}/control-accounts`,
+        { account: { code: 'CA2', name_en: 'Dangling', obs_code: 'NOPE' }, reason: '9921 dangling' })).status).toBe(422);
+
+      const structure = {
+        node_kind: 'work_package', dictionary_description: 'Root work', dictionary_includes: 'All of it',
+        dictionary_excludes: 'Nothing else', acceptance_criteria: 'Signed off', owner_id: reader.user.id,
+        obs_code: 'OBS1', cbs_code: 'CBS1', rbs_code: 'RBS1', wps_code: 'WPS1', control_account_code: 'CA1',
+        workflow_step_code: 'S1', phase_code: 'P1', gate_code: 'G1', milestone_code: 'M1', task_ref: 'T1',
+        budget_amount: 100, budget_currency: 'USD',
+        raci: [{ user_id: reader.user.id, role: 'A' }, { user_id: admin.user.id, role: 'R' }],
+      };
+      expect((await admin.api.call('put', `/pmo-wbs/${s3.id}/wbs/nodes/${n1.body.id}/structure`,
+        { structure: { ...structure, gate_code: 'NOPE' }, reason: '9921 bad gate' })).status).toBe(422);
+      expect((await admin.api.call('put', `/pmo-wbs/${s3.id}/wbs/nodes/${n1.body.id}/structure`,
+        { structure: { ...structure, obs_code: 'NOPE' }, reason: '9921 bad obs' })).status).toBe(422);
+      const assigned = await admin.api.call('put', `/pmo-wbs/${s3.id}/wbs/nodes/${n1.body.id}/structure`,
+        { structure, reason: '9921 assign' });
+      expect(assigned.status).toBe(200);
+
+      const dict = (await reader.api.call('get', `/pmo-wbs/${s3.id}/dictionary`)).body;
+      const entry = dict.dictionary.find((d: { code: string }) => d.code === '01');
+      expect(entry.dictionary_description).toBe('Root work');
+      expect(entry.milestone_code).toBe('M1');
+      expect(entry.workflow_step_code).toBe('S1');
+      expect(entry.wps_code).toBe('WPS1');
+      expect(entry.raci).toHaveLength(2);
+      const structures = (await reader.api.call('get', `/pmo-wbs/${s3.id}/structures`)).body;
+      expect(structures.structures).toHaveLength(4);
+      expect(structures.control_accounts).toHaveLength(1);
+      const notes = await db.query(
+        `SELECT count(*)::int AS n FROM notifications WHERE kind = 'wbs_assignment' AND user_id = $1`, [reader.user.id]);
+      expect(notes.rows[0].n).toBeGreaterThanOrEqual(1);
+    } finally {
+      const cur = (await admin.api.call('get', `/pmo-wbs/${s3.id}/structures/settings`)).body;
+      if (cur?.settings?.enabled) {
+        await admin.api.call('put', `/pmo-wbs/${s3.id}/structures/settings`,
+          { settings: { ...cur.settings, enabled: false }, reason: '9921 test done', version: cur.version });
+      }
+      await putUiFeatures(admin, { sections: { pmo_wbs: { enabled: false } }, reason: '9921 test done' });
     }
   });
 });

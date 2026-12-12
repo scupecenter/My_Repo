@@ -499,6 +499,7 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'GET /pmo-wbs/:site/wbs', 'POST /pmo-wbs/:site/wbs/nodes', 'PUT /pmo-wbs/:site/wbs/nodes/:id', 'DELETE /pmo-wbs/:site/wbs/nodes/:id', 'POST /pmo-wbs/:site/wbs/dependencies', 'DELETE /pmo-wbs/:site/wbs/dependencies/:id', 'GET /pmo-wbs/:site/cpm', 'POST /pmo-wbs/:site/simulate', 'POST /pmo-wbs/:site/level',
+      'GET /pmo-wbs/:site/structures/settings', 'PUT /pmo-wbs/:site/structures/settings', 'GET /pmo-wbs/:site/structures', 'POST /pmo-wbs/:site/structures/nodes', 'GET /pmo-wbs/:site/dictionary', 'PUT /pmo-wbs/:site/wbs/nodes/:id/structure', 'POST /pmo-wbs/:site/control-accounts', 'GET /pmo-wbs/:site/coding/next',
       'PUT /settings/bi-feed',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);

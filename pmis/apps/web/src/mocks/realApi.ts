@@ -1234,6 +1234,15 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-wbs/:site/cpm'],
   ['post', '/pmo-wbs/:site/simulate'],
   ['post', '/pmo-wbs/:site/level'],
+  // WBS structures (migration 9921): dictionary, coding, OBS/CBS/RBS/WPS, control accounts, RACI, one workflow definition.
+  ['get', '/pmo-wbs/:site/structures/settings'],
+  ['put', '/pmo-wbs/:site/structures/settings'],
+  ['get', '/pmo-wbs/:site/structures'],
+  ['post', '/pmo-wbs/:site/structures/nodes'],
+  ['get', '/pmo-wbs/:site/dictionary'],
+  ['put', '/pmo-wbs/:site/wbs/nodes/:id/structure'],
+  ['post', '/pmo-wbs/:site/control-accounts'],
+  ['get', '/pmo-wbs/:site/coding/next'],
   ['put', '/settings/bi-feed'],
 ] as const;
 

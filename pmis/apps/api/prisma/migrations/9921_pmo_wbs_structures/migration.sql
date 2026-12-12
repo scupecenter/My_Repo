@@ -1,4 +1,4 @@
--- 9921_pmo_wbs_structures: WBS dictionary, coding, work packages, control accounts and the OBS/CBS/RBS/RACI equivalents.
+-- 9921_pmo_wbs_structures: WBS dictionary, coding, work packages, control accounts and the OBS/CBS/RBS/WPS/RACI equivalents.
 -- Mirror: db/sql/9921_pmo_wbs_structures.sql (kept byte-identical).
 -- Additive only, stacked on 9648. The workflow sequence, phases, gates, milestones and tasks are defined ONCE in the
 -- pmo.wbs.structures settings (admin edits the lists; nothing is hard-coded here) and a WBS node only references a code
@@ -17,6 +17,7 @@ ALTER TABLE public.pmo_wbs_nodes
   ADD COLUMN IF NOT EXISTS obs_code text,
   ADD COLUMN IF NOT EXISTS cbs_code text,
   ADD COLUMN IF NOT EXISTS rbs_code text,
+  ADD COLUMN IF NOT EXISTS wps_code text,
   ADD COLUMN IF NOT EXISTS control_account_code text,
   ADD COLUMN IF NOT EXISTS workflow_step_code text,
   ADD COLUMN IF NOT EXISTS phase_code text,
@@ -28,7 +29,7 @@ ALTER TABLE public.pmo_wbs_nodes
 CREATE TABLE public.pmo_structure_nodes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   site_id uuid NOT NULL REFERENCES public.sites(id),
-  structure_kind text NOT NULL CHECK (structure_kind IN ('obs', 'cbs', 'rbs')),
+  structure_kind text NOT NULL CHECK (structure_kind IN ('obs', 'cbs', 'rbs', 'wps')),
   parent_id uuid REFERENCES public.pmo_structure_nodes(id),
   code text NOT NULL CHECK (code ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'),
   name_en text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 1 AND 120),
@@ -96,12 +97,12 @@ CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.pmo_con
 
 
 INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('pmo.wbs.structures', '{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "structure_kinds": ["obs", "cbs", "rbs"]}'::jsonb, 'WBS dictionary, coding, OBS/CBS/RBS/RACI, control accounts and the one workflow sequence definition. Off by default; changed only through admin_set_pmo_wbs_structures_settings.', now())
+VALUES ('pmo.wbs.structures', '{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "notify": {"owner": false, "raci": false, "cam": false}, "structure_kinds": ["obs", "cbs", "rbs", "wps"]}'::jsonb, 'WBS dictionary, coding, OBS/CBS/RBS/WPS/RACI, control accounts and the one workflow sequence definition. Off by default; changed only through admin_set_pmo_wbs_structures_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.pmo_wbs_structures_settings() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "structure_kinds": ["obs", "cbs", "rbs"]}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "notify": {"owner": false, "raci": false, "cam": false}, "structure_kinds": ["obs", "cbs", "rbs", "wps"]}'::jsonb;
 BEGIN
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.wbs.structures';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
@@ -117,6 +118,56 @@ BEGIN
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'pmo.wbs.structures'));
 END $$;
 
+-- Deep validation of the whole settings object: the admin edits lists, never code, and a malformed list is refused here
+-- rather than breaking a later save. Workflow entries are {code, name_en, name_ar?, order} with unique codes per list.
+CREATE OR REPLACE FUNCTION public.pmo_wbs_structures_settings_valid(p jsonb) RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE lst text; e jsonb;
+BEGIN
+  IF jsonb_typeof(p -> 'enabled') <> 'boolean'
+     OR jsonb_typeof(p -> 'coding') <> 'object'
+     OR coalesce(p #>> ARRAY['coding', 'separator'], '') !~ '^[^A-Za-z0-9]{1,3}$'
+     OR coalesce(p #>> ARRAY['coding', 'pad'], '') !~ '^[1-4]$'
+     OR jsonb_typeof(p #> ARRAY['coding', 'auto_code']) <> 'boolean'
+     OR coalesce(p #>> ARRAY['coding', 'max_depth'], '') !~ '^([1-9]|1[0-2])$'
+     OR jsonb_typeof(p -> 'workflow') <> 'object'
+     OR jsonb_typeof(p -> 'notify') <> 'object'
+     OR jsonb_typeof(p #> ARRAY['notify', 'owner']) <> 'boolean'
+     OR jsonb_typeof(p #> ARRAY['notify', 'raci']) <> 'boolean'
+     OR jsonb_typeof(p #> ARRAY['notify', 'cam']) <> 'boolean'
+     OR jsonb_typeof(p -> 'require_dictionary') <> 'boolean'
+     OR jsonb_typeof(p -> 'require_owner') <> 'boolean'
+     OR jsonb_typeof(p -> 'require_raci_accountable') <> 'boolean'
+     OR jsonb_typeof(p -> 'require_control_account') <> 'boolean'
+     OR jsonb_typeof(p -> 'structure_kinds') <> 'array'
+     OR jsonb_array_length(p -> 'structure_kinds') NOT BETWEEN 1 AND 4
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p -> 'structure_kinds') k WHERE k NOT IN ('obs', 'cbs', 'rbs', 'wps'))
+     OR (SELECT count(DISTINCT k) FROM jsonb_array_elements_text(p -> 'structure_kinds') k) <> jsonb_array_length(p -> 'structure_kinds')
+  THEN RETURN false; END IF;
+  FOREACH lst IN ARRAY ARRAY['sequence', 'phases', 'gates', 'milestones', 'tasks'] LOOP
+    IF jsonb_typeof(p #> ARRAY['workflow', lst]) <> 'array'
+       OR jsonb_array_length(p #> ARRAY['workflow', lst]) > 200 THEN RETURN false; END IF;
+    FOR e IN SELECT value FROM jsonb_array_elements(p #> ARRAY['workflow', lst]) LOOP
+      IF jsonb_typeof(e) <> 'object'
+         OR coalesce(e ->> 'code', '') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'
+         OR char_length(btrim(coalesce(e ->> 'name_en', ''))) NOT BETWEEN 1 AND 120
+         OR char_length(coalesce(e ->> 'name_ar', '')) > 120
+         OR coalesce(e ->> 'order', '') !~ '^[0-9]{1,4}$' THEN RETURN false; END IF;
+    END LOOP;
+    IF (SELECT count(DISTINCT x ->> 'code') FROM jsonb_array_elements(p #> ARRAY['workflow', lst]) x)
+       <> jsonb_array_length(p #> ARRAY['workflow', lst]) THEN RETURN false; END IF;
+  END LOOP;
+  RETURN true;
+END $$;
+
+-- One notification door for this module: the central notify_emit engine, kind wbs_assignment, actor excluded by the caller.
+CREATE OR REPLACE FUNCTION public.pmo_wbs_notify(p_recipients uuid[], p_title text, p_body text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF coalesce(cardinality(p_recipients), 0) = 0 THEN RETURN; END IF;
+  PERFORM public.notify_emit(p_recipients, 'wbs_assignment', p_title, p_body, '/workload', NULL, NULL, 'pmo_wbs', 'title_window', interval '1 day');
+END $$;
+
 CREATE OR REPLACE FUNCTION public.admin_set_pmo_wbs_structures_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb; nxt jsonb;
@@ -125,14 +176,18 @@ BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys('{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "structure_kinds": ["obs", "cbs", "rbs"]}'::jsonb)))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys('{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "notify": {"owner": false, "raci": false, "cam": false}, "structure_kinds": ["obs", "cbs", "rbs", "wps"]}'::jsonb)))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/settings', 'invalid', 'The settings object carries only the known keys and an enabled flag.')));
   END IF;
-  nxt := ('{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "structure_kinds": ["obs", "cbs", "rbs"]}'::jsonb) || p_body;
+  nxt := ('{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "notify": {"owner": false, "raci": false, "cam": false}, "structure_kinds": ["obs", "cbs", "rbs", "wps"]}'::jsonb) || p_body;
+  IF NOT public.pmo_wbs_structures_settings_valid(nxt) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/settings', 'invalid', 'Coding, workflow lists (sequence/phases/gates/milestones/tasks), notify flags and structure kinds must be well formed, with unique codes per list.')));
+  END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('pmo.wbs.structures', '{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "structure_kinds": ["obs", "cbs", "rbs"]}'::jsonb, 'WBS dictionary, coding, OBS/CBS/RBS/RACI, control accounts and the one workflow sequence definition. Off by default; changed only through admin_set_pmo_wbs_structures_settings.', now()) ON CONFLICT (key) DO NOTHING;
+  VALUES ('pmo.wbs.structures', '{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "notify": {"owner": false, "raci": false, "cam": false}, "structure_kinds": ["obs", "cbs", "rbs", "wps"]}'::jsonb, 'WBS dictionary, coding, OBS/CBS/RBS/WPS/RACI, control accounts and the one workflow sequence definition. Off by default; changed only through admin_set_pmo_wbs_structures_settings.', now()) ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo.wbs.structures' FOR UPDATE;
   cur := public.pmo_wbs_structures_settings();
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('pmo.wbs.structures') THEN PERFORM public.wf_err('precondition_failed'); END IF;
@@ -186,11 +241,15 @@ BEGIN
   IF regs IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sites WHERE id = p_site AND region_id = ANY (regs)) THEN
     PERFORM public.wf_err('not_found');
   END IF;
-  IF coalesce(p_body ->> 'structure_kind', '') NOT IN ('obs', 'cbs', 'rbs')
+  IF coalesce(p_body ->> 'structure_kind', '') NOT IN (SELECT k FROM jsonb_array_elements_text(public.pmo_wbs_structures_settings() -> 'structure_kinds') k)
+     OR (nullif(p_body ->> 'parent_id', '') IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM public.pmo_structure_nodes par WHERE par.id = (p_body ->> 'parent_id')::uuid
+            AND par.site_id = p_site AND par.structure_kind = p_body ->> 'structure_kind' AND par.removed_at IS NULL
+            AND par.code <> p_body ->> 'code'))
      OR coalesce(p_body ->> 'code', '') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'
      OR char_length(btrim(coalesce(p_body ->> 'name_en', ''))) NOT BETWEEN 1 AND 120 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/code', 'invalid', 'A structure node is {structure_kind obs|cbs|rbs, code, name_en, name_ar?, parent_id?, owner_id?}.')));
+      public.reg_err_item('/code', 'invalid', 'A structure node is {structure_kind (from the settings kinds), code, name_en, name_ar?, parent_id?, owner_id?}; the parent is a live node of the same kind on the same site.')));
   END IF;
   INSERT INTO public.pmo_structure_nodes (site_id, structure_kind, parent_id, code, name_en, name_ar, owner_id, created_by, updated_by)
   VALUES (p_site, p_body ->> 'structure_kind', nullif(p_body ->> 'parent_id', '')::uuid, p_body ->> 'code',
@@ -201,6 +260,11 @@ BEGIN
                 owner_id = EXCLUDED.owner_id, version = public.pmo_structure_nodes.version + 1,
                 updated_by = actor, updated_at = now()
   RETURNING id, version INTO nid, ver;
+  IF coalesce((public.pmo_wbs_structures_settings() #>> ARRAY['notify', 'owner'])::boolean, false)
+     AND nullif(p_body ->> 'owner_id', '') IS NOT NULL AND (p_body ->> 'owner_id')::uuid <> actor THEN
+    PERFORM public.pmo_wbs_notify(ARRAY[(p_body ->> 'owner_id')::uuid], 'WBS structure assigned to you',
+      upper(p_body ->> 'structure_kind') || ' ' || (p_body ->> 'code') || ' is assigned to you.');
+  END IF;
   PERFORM public.log_audit_write('pmo_structure_node_save', 'pmo_structure_node', nid::text, NULL,
     jsonb_build_object('site_id', p_site, 'kind', p_body ->> 'structure_kind', 'code', p_body ->> 'code', 'version', ver), btrim(p_reason));
   RETURN jsonb_build_object('id', nid, 'version', ver);
@@ -218,23 +282,35 @@ BEGIN
   IF coalesce(p_body ->> 'code', '') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'
      OR char_length(btrim(coalesce(p_body ->> 'name_en', ''))) NOT BETWEEN 1 AND 120
      OR coalesce(p_body ->> 'earned_value_method', 'percent_complete') NOT IN
-        ('percent_complete', 'zero_hundred', 'fifty_fifty', 'milestone_weighted', 'apportioned', 'level_of_effort') THEN
+        ('percent_complete', 'zero_hundred', 'fifty_fifty', 'milestone_weighted', 'apportioned', 'level_of_effort')
+     OR coalesce(p_body ->> 'status', 'open') NOT IN ('open', 'closed')
+     OR (nullif(p_body ->> 'wbs_node_id', '') IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM public.pmo_wbs_nodes n WHERE n.id = (p_body ->> 'wbs_node_id')::uuid AND n.site_id = p_site AND n.removed_at IS NULL))
+     OR (nullif(p_body ->> 'obs_code', '') IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM public.pmo_structure_nodes x WHERE x.site_id = p_site AND x.structure_kind = 'obs' AND x.code = p_body ->> 'obs_code' AND x.removed_at IS NULL))
+     OR (nullif(p_body ->> 'cbs_code', '') IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM public.pmo_structure_nodes x WHERE x.site_id = p_site AND x.structure_kind = 'cbs' AND x.code = p_body ->> 'cbs_code' AND x.removed_at IS NULL)) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/code', 'invalid', 'A control account is {code, name_en, wbs_node_id?, obs_code?, cbs_code?, cam_id?, budget_amount, budget_currency?, earned_value_method}.')));
+      public.reg_err_item('/code', 'invalid', 'A control account is {code, name_en, wbs_node_id?, obs_code?, cbs_code?, cam_id?, budget_amount, budget_currency?, earned_value_method, status?}; linked WBS/OBS/CBS codes must exist on the site.')));
   END IF;
   INSERT INTO public.pmo_control_accounts (site_id, code, name_en, name_ar, wbs_node_id, obs_code, cbs_code, cam_id,
-      budget_amount, budget_currency, earned_value_method, created_by, updated_by)
+      budget_amount, budget_currency, earned_value_method, status, created_by, updated_by)
   VALUES (p_site, p_body ->> 'code', btrim(p_body ->> 'name_en'), nullif(btrim(coalesce(p_body ->> 'name_ar', '')), ''),
       nullif(p_body ->> 'wbs_node_id', '')::uuid, nullif(p_body ->> 'obs_code', ''), nullif(p_body ->> 'cbs_code', ''),
       nullif(p_body ->> 'cam_id', '')::uuid, coalesce((p_body ->> 'budget_amount')::numeric, 0),
-      nullif(p_body ->> 'budget_currency', ''), coalesce(p_body ->> 'earned_value_method', 'percent_complete'), actor, actor)
+      nullif(p_body ->> 'budget_currency', ''), coalesce(p_body ->> 'earned_value_method', 'percent_complete'), coalesce(p_body ->> 'status', 'open'), actor, actor)
   ON CONFLICT (site_id, code) WHERE removed_at IS NULL
   DO UPDATE SET name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar, wbs_node_id = EXCLUDED.wbs_node_id,
                 obs_code = EXCLUDED.obs_code, cbs_code = EXCLUDED.cbs_code, cam_id = EXCLUDED.cam_id,
                 budget_amount = EXCLUDED.budget_amount, budget_currency = EXCLUDED.budget_currency,
-                earned_value_method = EXCLUDED.earned_value_method,
+                earned_value_method = EXCLUDED.earned_value_method, status = EXCLUDED.status,
                 version = public.pmo_control_accounts.version + 1, updated_by = actor, updated_at = now()
   RETURNING id, version INTO nid, ver;
+  IF coalesce((public.pmo_wbs_structures_settings() #>> ARRAY['notify', 'cam'])::boolean, false)
+     AND nullif(p_body ->> 'cam_id', '') IS NOT NULL AND (p_body ->> 'cam_id')::uuid <> actor THEN
+    PERFORM public.pmo_wbs_notify(ARRAY[(p_body ->> 'cam_id')::uuid], 'Control account assigned to you',
+      'Control account ' || (p_body ->> 'code') || ' is assigned to you.');
+  END IF;
   PERFORM public.log_audit_write('pmo_control_account_save', 'pmo_control_account', nid::text, NULL,
     jsonb_build_object('site_id', p_site, 'code', p_body ->> 'code', 'version', ver), btrim(p_reason));
   RETURN jsonb_build_object('id', nid, 'version', ver);
@@ -259,9 +335,17 @@ BEGIN
      OR NOT public.pmo_wbs_workflow_code_ok('phases', nullif(p_body ->> 'phase_code', ''))
      OR NOT public.pmo_wbs_workflow_code_ok('gates', nullif(p_body ->> 'gate_code', ''))
      OR NOT public.pmo_wbs_workflow_code_ok('milestones', nullif(p_body ->> 'milestone_code', ''))
-     OR NOT public.pmo_wbs_workflow_code_ok('tasks', nullif(p_body ->> 'task_ref', '')) THEN
+     OR NOT public.pmo_wbs_workflow_code_ok('tasks', nullif(p_body ->> 'task_ref', ''))
+     OR EXISTS (SELECT 1 FROM (VALUES ('obs', nullif(p_body ->> 'obs_code', '')), ('cbs', nullif(p_body ->> 'cbs_code', '')),
+                                        ('rbs', nullif(p_body ->> 'rbs_code', '')), ('wps', nullif(p_body ->> 'wps_code', ''))) v(kind, code)
+                 WHERE v.code IS NOT NULL AND NOT EXISTS (
+                   SELECT 1 FROM public.pmo_structure_nodes x WHERE x.site_id = p_site AND x.structure_kind = v.kind
+                     AND x.code = v.code AND x.removed_at IS NULL))
+     OR (nullif(p_body ->> 'control_account_code', '') IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM public.pmo_control_accounts ca WHERE ca.site_id = p_site
+            AND ca.code = p_body ->> 'control_account_code' AND ca.removed_at IS NULL)) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/workflow_step_code', 'invalid', 'Node kind and workflow/phase/gate/milestone/task codes come from the pmo.wbs.structures settings lists.')));
+      public.reg_err_item('/workflow_step_code', 'invalid', 'Node kind and workflow/phase/gate/milestone/task codes come from the pmo.wbs.structures settings lists; OBS/CBS/RBS/WPS and control-account codes must exist on the site.')));
   END IF;
   IF coalesce((st ->> 'require_dictionary')::boolean, false)
      AND char_length(btrim(coalesce(p_body ->> 'dictionary_description', ''))) = 0 THEN
@@ -278,10 +362,22 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/control_account_code', 'required', 'The settings require a control account on every work package.')));
   END IF;
-  IF coalesce((st ->> 'require_raci_accountable')::boolean, false) AND p_body ? 'raci'
-     AND (SELECT count(*) FROM jsonb_array_elements(coalesce(p_body -> 'raci', '[]'::jsonb)) r WHERE r ->> 'role' = 'A') <> 1 THEN
+  IF p_body ? 'raci' AND EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'raci', '[]'::jsonb)) r
+                                  WHERE coalesce(r ->> 'role', '') NOT IN ('R', 'A', 'C', 'I')
+                                     OR nullif(r ->> 'user_id', '') IS NULL) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/raci', 'invalid', 'Exactly one Accountable (A) per node.')));
+      public.reg_err_item('/raci', 'invalid', 'RACI entries are {user_id, role R|A|C|I}.')));
+  END IF;
+  IF coalesce((st ->> 'require_raci_accountable')::boolean, false) AND (
+       CASE WHEN p_body ? 'raci' THEN
+         (SELECT count(*) FROM jsonb_array_elements(coalesce(p_body -> 'raci', '[]'::jsonb)) r WHERE r ->> 'role' = 'A') <> 1
+         OR (SELECT count(*) FROM jsonb_array_elements(coalesce(p_body -> 'raci', '[]'::jsonb)) r WHERE r ->> 'role' = 'R') < 1
+       ELSE
+         (SELECT count(*) FROM public.pmo_wbs_raci r WHERE r.node_id = p_node AND r.removed_at IS NULL AND r.role = 'A') <> 1
+         OR (SELECT count(*) FROM public.pmo_wbs_raci r WHERE r.node_id = p_node AND r.removed_at IS NULL AND r.role = 'R') < 1
+       END) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/raci', 'invalid', 'Exactly one Accountable (A) and at least one Responsible (R) per node.')));
   END IF;
   UPDATE public.pmo_wbs_nodes SET
     node_kind = coalesce(p_body ->> 'node_kind', node_kind),
@@ -291,10 +387,11 @@ BEGIN
     acceptance_criteria = nullif(btrim(coalesce(p_body ->> 'acceptance_criteria', '')), ''),
     owner_id = nullif(p_body ->> 'owner_id', '')::uuid,
     obs_code = nullif(p_body ->> 'obs_code', ''), cbs_code = nullif(p_body ->> 'cbs_code', ''),
-    rbs_code = nullif(p_body ->> 'rbs_code', ''),
+    rbs_code = nullif(p_body ->> 'rbs_code', ''), wps_code = nullif(p_body ->> 'wps_code', ''),
     control_account_code = nullif(p_body ->> 'control_account_code', ''),
     workflow_step_code = nullif(p_body ->> 'workflow_step_code', ''),
     phase_code = nullif(p_body ->> 'phase_code', ''), gate_code = nullif(p_body ->> 'gate_code', ''),
+    milestone_code = nullif(p_body ->> 'milestone_code', ''),
     task_ref = nullif(p_body ->> 'task_ref', ''),
     budget_amount = nullif(p_body ->> 'budget_amount', '')::numeric,
     budget_currency = nullif(p_body ->> 'budget_currency', ''),
@@ -307,6 +404,17 @@ BEGIN
       VALUES (p_node, (e ->> 'user_id')::uuid, e ->> 'role', actor)
       ON CONFLICT (node_id, user_id, role) WHERE removed_at IS NULL DO NOTHING;
     END LOOP;
+  END IF;
+  IF coalesce((st #>> ARRAY['notify', 'owner'])::boolean, false)
+     AND nullif(p_body ->> 'owner_id', '') IS NOT NULL AND (p_body ->> 'owner_id')::uuid <> actor THEN
+    PERFORM public.pmo_wbs_notify(ARRAY[(p_body ->> 'owner_id')::uuid], 'WBS node assigned to you',
+      'A WBS node dictionary entry is assigned to you.');
+  END IF;
+  IF coalesce((st #>> ARRAY['notify', 'raci'])::boolean, false) AND p_body ? 'raci' THEN
+    PERFORM public.pmo_wbs_notify(
+      (SELECT array_agg(DISTINCT (r ->> 'user_id')::uuid) FROM jsonb_array_elements(coalesce(p_body -> 'raci', '[]'::jsonb)) r
+        WHERE r ->> 'role' IN ('R', 'A') AND (r ->> 'user_id')::uuid <> actor),
+      'WBS responsibility assigned to you', 'You hold a Responsible/Accountable role on a WBS node.');
   END IF;
   PERFORM public.log_audit_write('pmo_wbs_node_structure_save', 'pmo_wbs_node', p_node::text, NULL,
     jsonb_build_object('site_id', p_site, 'version', ver), btrim(p_reason));
@@ -327,7 +435,7 @@ BEGIN
         'node_kind', n.node_kind, 'dictionary_description', n.dictionary_description,
         'dictionary_includes', n.dictionary_includes, 'dictionary_excludes', n.dictionary_excludes,
         'acceptance_criteria', n.acceptance_criteria, 'owner_id', n.owner_id,
-        'obs_code', n.obs_code, 'cbs_code', n.cbs_code, 'rbs_code', n.rbs_code,
+        'obs_code', n.obs_code, 'cbs_code', n.cbs_code, 'rbs_code', n.rbs_code, 'wps_code', n.wps_code,
         'control_account_code', n.control_account_code, 'workflow_step_code', n.workflow_step_code,
         'phase_code', n.phase_code, 'gate_code', n.gate_code, 'milestone_code', n.milestone_code,
         'task_ref', n.task_ref, 'budget_amount', n.budget_amount, 'budget_currency', n.budget_currency,
@@ -349,11 +457,19 @@ BEGIN
   sep := coalesce(st #>> ARRAY['coding', 'separator'], '.');
   pad := greatest(1, least(4, coalesce((st #>> ARRAY['coding', 'pad'])::int, 2)));
   SELECT code INTO prefix FROM public.pmo_wbs_nodes WHERE id = p_parent AND site_id = p_site AND removed_at IS NULL;
-  SELECT count(*) + 1 INTO nxt FROM public.pmo_wbs_nodes
-   WHERE site_id = p_site AND removed_at IS NULL AND parent_id IS NOT DISTINCT FROM p_parent;
+  IF p_parent IS NOT NULL AND prefix IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  -- the next number follows the highest numeric suffix among the siblings, so a hidden node never causes a reuse
+  SELECT coalesce(max((regexp_match(code, '([0-9]+)$'))[1]::integer), 0) + 1 INTO nxt FROM public.pmo_wbs_nodes
+   WHERE site_id = p_site AND parent_id IS NOT DISTINCT FROM p_parent AND code ~ '[0-9]$';
   RETURN jsonb_build_object('code', CASE WHEN prefix IS NULL THEN lpad(nxt::text, pad, '0')
                                          ELSE prefix || sep || lpad(nxt::text, pad, '0') END,
-                            'auto_code', coalesce((st #>> ARRAY['coding', 'auto_code'])::boolean, false));
+                            'auto_code', coalesce((st #>> ARRAY['coding', 'auto_code'])::boolean, false),
+                            'depth', CASE WHEN prefix IS NULL THEN 1
+                                          ELSE array_length(string_to_array(prefix, sep), 1) + 1 END,
+                            'max_depth', coalesce((st #>> ARRAY['coding', 'max_depth'])::integer, 6),
+                            'within_max_depth', (CASE WHEN prefix IS NULL THEN 1
+                                                      ELSE array_length(string_to_array(prefix, sep), 1) + 1 END)
+                                                <= coalesce((st #>> ARRAY['coding', 'max_depth'])::integer, 6));
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_structure_nodes, public.pmo_wbs_raci, public.pmo_control_accounts TO pmis_definer;
@@ -361,7 +477,7 @@ GRANT SELECT, DELETE ON public.pmo_structure_nodes, public.pmo_wbs_raci, public.
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pmo_wbs_structures_settings()', 'pmo_wbs_structures_settings_state()', 'admin_set_pmo_wbs_structures_settings(jsonb,text,integer)', 'pmo_wbs_structures_gate(boolean)', 'pmo_wbs_workflow_code_ok(text,text)', 'pmo_structure_nodes_json(uuid)', 'pmo_structure_node_save(uuid,jsonb,text)', 'pmo_control_account_save(uuid,jsonb,text)', 'pmo_wbs_node_structure_save(uuid,uuid,jsonb,text)', 'pmo_wbs_dictionary_json(uuid)', 'pmo_wbs_coding_next(uuid,uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['pmo_wbs_structures_settings()', 'pmo_wbs_structures_settings_state()', 'admin_set_pmo_wbs_structures_settings(jsonb,text,integer)', 'pmo_wbs_structures_gate(boolean)', 'pmo_wbs_workflow_code_ok(text,text)', 'pmo_wbs_structures_settings_valid(jsonb)', 'pmo_wbs_notify(uuid[],text,text)', 'pmo_structure_nodes_json(uuid)', 'pmo_structure_node_save(uuid,jsonb,text)', 'pmo_control_account_save(uuid,jsonb,text)', 'pmo_wbs_node_structure_save(uuid,uuid,jsonb,text)', 'pmo_wbs_dictionary_json(uuid)', 'pmo_wbs_coding_next(uuid,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -373,7 +489,19 @@ BEGIN
 END $$;
 
 
+-- The notification kind joins the central catalogue when the catalogue door is present (guarded: delivery never depends on it).
+DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
+BEGIN
+  IF to_regprocedure('public.notif_catalogue()') IS NOT NULL THEN
+    def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+    IF position('''wbs_assignment''' IN def) = 0 AND position(anchor IN def) > 0 THEN
+      EXECUTE replace(def, anchor, E',\n    (74, ''wbs_assignment'', ''tasks'', ''WBS assignment'', ''تكليف في هيكل العمل'', ''wbs_assignment'', ARRAY[''holder''], false, false, false, false)' || anchor);
+    END IF;
+  END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('pmo_wbs_structures_applied', 'workflow', NULL, jsonb_build_object('migration', 9921, 'note', 'WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/RACI and the one workflow sequence definition, off by default.'),
-        'Global-comparison gaps (migration 9921): WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/RACI and the one workflow sequence definition, off by default.');
+VALUES ('pmo_wbs_structures_applied', 'workflow', NULL, jsonb_build_object('migration', 9921, 'note', 'WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/WPS/RACI and the one workflow sequence definition, off by default.'),
+        'Global-comparison gaps (migration 9921): WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/WPS/RACI and the one workflow sequence definition, off by default.');
 

@@ -9,6 +9,7 @@ const saveDep = vi.fn();
 const hideDep = vi.fn();
 const sim = vi.fn();
 const lvl = vi.fn();
+const saveSettings = vi.fn();
 let enabled = true;
 let canWrite = true;
 
@@ -69,6 +70,25 @@ vi.mock('@/api/pmoWbs', () => ({
   useHidePmoWbsDependency: () => ({ mutate: hideDep, isPending: false, isError: false, error: null }),
   usePmoWbsSimulate: () => ({ mutate: (b: unknown, o?: { onSuccess?: (r: unknown) => void }) => { sim(b); o?.onSuccess?.(simResult); }, isPending: false, isError: false, error: null }),
   usePmoWbsLevel: () => ({ mutate: (b: unknown, o?: { onSuccess?: (r: unknown) => void }) => { lvl(b); o?.onSuccess?.(levelResult); }, isPending: false, isError: false, error: null }),
+  useWbsStructuresSettings: () => ({ data: { version: 3, updated_at: null, settings: {
+    enabled: true, coding: { separator: '.', pad: 2, auto_code: false, max_depth: 6 },
+    workflow: { sequence: [{ code: 'S1', name_en: 'Design', name_ar: 'التصميم', order: 1 }], phases: [], gates: [], milestones: [], tasks: [] },
+    require_dictionary: false, require_owner: false, require_raci_accountable: false, require_control_account: false,
+    notify: { owner: false, raci: false, cam: false }, structure_kinds: ['obs', 'cbs', 'rbs', 'wps'] } } }),
+  useWbsStructures: () => ({ data: { site_id: 's1', settings: {}, structures: [
+    { id: 'o1', structure_kind: 'obs', parent_id: null, code: 'OBS1', name_en: 'Operations', name_ar: null, owner_id: null, version: 1 }],
+    control_accounts: [{ id: 'ca1', code: 'CA1', name_en: 'Account one', name_ar: null, wbs_node_id: 'n1', obs_code: 'OBS1', cbs_code: null,
+      cam_id: null, budget_amount: 100, budget_currency: 'USD', earned_value_method: 'percent_complete', status: 'open', version: 1 }] } }),
+  useWbsDictionary: () => ({ data: { site_id: 's1', settings: {}, dictionary: [
+    { id: 'n1', parent_id: null, code: 'A', name: 'Root', name_ar: null, node_kind: 'work_package',
+      dictionary_description: 'Root work', dictionary_includes: null, dictionary_excludes: null, acceptance_criteria: null,
+      owner_id: null, obs_code: 'OBS1', cbs_code: null, rbs_code: null, wps_code: null, control_account_code: 'CA1',
+      workflow_step_code: 'S1', phase_code: null, gate_code: null, milestone_code: 'MS1', task_ref: null,
+      budget_amount: null, budget_currency: null, raci: [{ user_id: 'u1', role: 'A' }, { user_id: 'u2', role: 'R' }] }] } }),
+  useSaveWbsStructuresSettings: () => ({ mutate: saveSettings, isPending: false, isError: false, error: null }),
+  useSaveWbsStructureNode: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
+  useSaveWbsNodeStructure: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
+  useSaveWbsControlAccount: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
 }));
 
 const pickSite = () => {
@@ -77,7 +97,7 @@ const pickSite = () => {
 };
 
 describe('PmoWbsPanel (PMO-06)', () => {
-  beforeEach(() => { saveNode.mockReset(); hideNode.mockReset(); saveDep.mockReset(); hideDep.mockReset(); sim.mockReset(); lvl.mockReset(); enabled = true; canWrite = true; });
+  beforeEach(() => { saveNode.mockReset(); hideNode.mockReset(); saveDep.mockReset(); hideDep.mockReset(); sim.mockReset(); lvl.mockReset(); saveSettings.mockReset(); enabled = true; canWrite = true; });
   it('renders nothing while the switch is off', () => {
     enabled = false;
     const { container } = render(<PmoWbsPanel region="" />);
@@ -128,6 +148,24 @@ describe('PmoWbsPanel (PMO-06)', () => {
     expect(lvl.mock.calls[0]?.[0]).toEqual({});
     expect(screen.getByTestId('pmo-wbs-moves').textContent).toContain('A');
     expect(screen.getByTestId('pmo-wbs-skill-carpentry').textContent).toContain('2026-12-07');
+  });
+  it('shows the dictionary, OBS and control account, and saves the one workflow definition from settings', () => {
+    render(<PmoWbsPanel region="" />);
+    pickSite();
+    expect(screen.getByTestId('pmo-wbs-dict-A').textContent).toContain('Root work');
+    expect(screen.getByTestId('pmo-wbs-structure-obs-OBS1')).toBeTruthy();
+    expect(screen.getByTestId('pmo-wbs-ca-CA1')).toBeTruthy();
+    expect((screen.getByTestId('pmo-wbs-sequence-0-code') as HTMLInputElement).value).toBe('S1');
+    fireEvent.click(screen.getByTestId('pmo-wbs-gates-add'));
+    fireEvent.change(screen.getByTestId('pmo-wbs-gates-0-code'), { target: { value: 'G1' } });
+    fireEvent.change(screen.getByTestId('pmo-wbs-gates-0-name-en'), { target: { value: 'Gate one' } });
+    fireEvent.change(screen.getByTestId('pmo-wbs-structures-reason'), { target: { value: 'structures test' } });
+    fireEvent.click(screen.getByTestId('pmo-wbs-structures-save'));
+    expect(saveSettings.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
+      reason: 'structures test', version: 3,
+      settings: expect.objectContaining({ workflow: expect.objectContaining({
+        gates: [{ code: 'G1', name_en: 'Gate one', name_ar: '', order: 1 }] }) }),
+    }));
   });
   it('hides the save and hide controls for a reader', () => {
     canWrite = false;
