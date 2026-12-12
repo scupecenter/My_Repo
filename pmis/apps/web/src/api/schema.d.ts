@@ -55818,7 +55818,7 @@ export interface operations {
                 q?: components["parameters"]["SiteSearch"];
                 /** @description Site IDs, comma-separated (multi Site ID search, exact match). */
                 site_code?: string;
-                /** @description Region numbers 1 to 7, comma-separated. */
+                /** @description Region ids (as listed by GET /regions), comma-separated. */
                 region_id?: string;
                 sub_region?: string;
                 /** @description Project phase, comma-separated. */

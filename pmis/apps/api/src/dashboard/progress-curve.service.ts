@@ -4,6 +4,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
+import { requireRegionId } from '../regions/region-id';
 import { DbService } from '../db/db.service';
 import { DashboardService } from './dashboard.service';
 
@@ -32,7 +33,7 @@ export class ProgressCurveService {
     await this.access.requireDashboardTab(undefined);
     const regionRaw = oneParam(q, 'region_id');
     const weeksRaw = oneParam(q, 'weeks');
-    if (regionRaw !== undefined && !/^[1-7]$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    if (regionRaw !== undefined) await requireRegionId(this.db, regionRaw);
     if (weeksRaw !== undefined && !/^[0-9]{1,2}$/.test(weeksRaw)) throw problems.validation([{ path: '/weeks', code: 'invalid', message: `weeks is 2 to ${MAX_WEEKS}.` }]);
     const weeks = weeksRaw === undefined ? DEFAULT_WEEKS : Number(weeksRaw);
     if (weeks < 2 || weeks > MAX_WEEKS) throw problems.validation([{ path: '/weeks', code: 'out_of_range', message: `weeks is 2 to ${MAX_WEEKS}.` }]);
