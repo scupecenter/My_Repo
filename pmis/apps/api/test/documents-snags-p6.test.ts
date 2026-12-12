@@ -692,30 +692,36 @@ describe('Q296: the task fields of the stream templates read the CompletionStatu
   });
 
   it('a value added to or deactivated in the catalogue moves the options of those fields and issues the next template version; the options cannot be set apart from the catalogue', async () => {
-    const v0 = await version();
-    expect((await columnOf('v:tower_foundation')).options).toEqual(['Done', 'Pending', 'N/A']);
-    const add = await admin.call('post', '/list-catalogues/CompletionStatus/values', { code: `Blocked${U}`, label_en: 'Blocked', reason: 'q296 test' });
-    expect(add.status, JSON.stringify(add.body)).toBe(201);
-    expect((await q<{ options: string[] }>(`SELECT options FROM template_task_fields WHERE field_key = 'v:tower_foundation'`))[0]!.options).toEqual(['Done', 'Pending', 'N/A', `Blocked${U}`]);
-    expect((await columnOf('v:tower_foundation')).options).toEqual(['Done', 'Pending', 'N/A', `Blocked${U}`]);
-    expect(await version()).toBeGreaterThan(v0);
-    // a field that does not read the catalogue is untouched
-    expect((await q<{ options: string[] }>(`SELECT options FROM template_task_fields WHERE field_key = 'v:analysis_type'`))[0]!.options).toEqual(['STA', 'ST', 'N/A']);
-    // the options of a linked field cannot be set apart from the list
-    await db.query('BEGIN');
+    // the catalogue changes issue template versions and the field updates lock template rows: take the lock the template suites share (770101)
+    await db.query('SELECT pg_advisory_lock(770101)');
     try {
-      await db.query(`UPDATE template_task_fields SET options = '["X", "Y"]'::jsonb WHERE field_key = 'v:tower_foundation'`);
-      expect((await q<{ options: string[] }>(`SELECT DISTINCT options FROM template_task_fields WHERE field_key = 'v:tower_foundation'`))[0]!.options).toEqual(['Done', 'Pending', 'N/A', `Blocked${U}`]);
-      // a field that stops being a list leaves the catalogue
-      await db.query(`UPDATE template_task_fields SET field_type = 'text', options = NULL WHERE field_key = 'v:site_gnd'`);
-      expect((await q<{ list_catalogue: string | null }>(`SELECT list_catalogue FROM template_task_fields WHERE field_key = 'v:site_gnd'`))[0]!.list_catalogue).toBeNull();
+      const v0 = await version();
+      expect((await columnOf('v:tower_foundation')).options).toEqual(['Done', 'Pending', 'N/A']);
+      const add = await admin.call('post', '/list-catalogues/CompletionStatus/values', { code: `Blocked${U}`, label_en: 'Blocked', reason: 'q296 test' });
+      expect(add.status, JSON.stringify(add.body)).toBe(201);
+      expect((await q<{ options: string[] }>(`SELECT options FROM template_task_fields WHERE field_key = 'v:tower_foundation'`))[0]!.options).toEqual(['Done', 'Pending', 'N/A', `Blocked${U}`]);
+      expect((await columnOf('v:tower_foundation')).options).toEqual(['Done', 'Pending', 'N/A', `Blocked${U}`]);
+      expect(await version()).toBeGreaterThan(v0);
+      // a field that does not read the catalogue is untouched
+      expect((await q<{ options: string[] }>(`SELECT options FROM template_task_fields WHERE field_key = 'v:analysis_type'`))[0]!.options).toEqual(['STA', 'ST', 'N/A']);
+      // the options of a linked field cannot be set apart from the list
+      await db.query('BEGIN');
+      try {
+        await db.query(`UPDATE template_task_fields SET options = '["X", "Y"]'::jsonb WHERE field_key = 'v:tower_foundation'`);
+        expect((await q<{ options: string[] }>(`SELECT DISTINCT options FROM template_task_fields WHERE field_key = 'v:tower_foundation'`))[0]!.options).toEqual(['Done', 'Pending', 'N/A', `Blocked${U}`]);
+        // a field that stops being a list leaves the catalogue
+        await db.query(`UPDATE template_task_fields SET field_type = 'text', options = NULL WHERE field_key = 'v:site_gnd'`);
+        expect((await q<{ list_catalogue: string | null }>(`SELECT list_catalogue FROM template_task_fields WHERE field_key = 'v:site_gnd'`))[0]!.list_catalogue).toBeNull();
+      } finally {
+        await db.query('ROLLBACK');
+      }
+      const cat = (await admin.call('get', '/list-catalogues/CompletionStatus')).body;
+      const v = cat.values.find((x: { code: string }) => x.code === `Blocked${U}`);
+      const off = await admin.call('patch', `/list-catalogues/CompletionStatus/values/${v.id}`, { is_active: false, reason: 'q296 test' }, ifm(v.version));
+      expect(off.status, JSON.stringify(off.body)).toBe(200);
+      expect((await columnOf('v:tower_foundation')).options).toEqual(['Done', 'Pending', 'N/A']);
     } finally {
-      await db.query('ROLLBACK');
+      await db.query('SELECT pg_advisory_unlock(770101)');
     }
-    const cat = (await admin.call('get', '/list-catalogues/CompletionStatus')).body;
-    const v = cat.values.find((x: { code: string }) => x.code === `Blocked${U}`);
-    const off = await admin.call('patch', `/list-catalogues/CompletionStatus/values/${v.id}`, { is_active: false, reason: 'q296 test' }, ifm(v.version));
-    expect(off.status, JSON.stringify(off.body)).toBe(200);
-    expect((await columnOf('v:tower_foundation')).options).toEqual(['Done', 'Pending', 'N/A']);
   });
 });
