@@ -362,6 +362,7 @@ export class RegistersService {
         code: f.code,
         label_en: f.label_en,
         label_ar: f.label_ar,
+        ...(f.field_type === 'text' && (f.options as { format?: string } | null)?.format === 'note' ? { format: 'note' } : {}),
         type: f.field_type === 'external_team' ? 'text' : f.field_type === 'list_code' ? (multiple ? 'multi_list' : 'list') : f.field_type,
         required: f.required,
         read_only: f.derived,
@@ -960,6 +961,7 @@ export class RegistersService {
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
+    await this.notifyNotes(key, id, body.data, {});
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
     return made;
@@ -968,15 +970,29 @@ export class RegistersService {
     return this.get(auth, key, id);
   }
 
+  /** E12: the people a changed note field names (`@1234` tokens) are notified, through the same read filter as a comment mention. */
+  private async notifyNotes(key: string, id: string, data: Record<string, unknown> | undefined, before: Record<string, unknown>): Promise<void> {
+    if (!data) return;
+    const notes = await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`
+      SELECT code FROM register_fields WHERE register_key = ${key} AND is_active AND field_type = 'text' AND options ->> 'format' = 'note'`);
+    for (const n of notes) {
+      const v = data[n.code];
+      if (typeof v !== 'string' || v === before[n.code] || !/@\d{4}\b/.test(v)) continue;
+      const mentions = await resolveMentions(this.db.tx, v, undefined);
+      if (mentions.length > 0) await this.db.tx.$queryRaw(Prisma.sql`SELECT reg_note_mentions(${key}::text, ${id}::uuid, ${n.code}::text, ${v}::text, ${mentions}::uuid[])`);
+    }
+  }
+
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);
-    await this.rowFor(auth, key, id);
+    const prev = await this.rowFor(auth, key, id);
     await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
+    await this.notifyNotes(key, id, body.data, (prev.row as { data?: Record<string, unknown> }).data ?? {});
     const saved = await this.get(auth, key, id);
     await this.paymentGuard(key, saved);
     return saved;

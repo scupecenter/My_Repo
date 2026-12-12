@@ -6,6 +6,7 @@ import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { insertMention, mentionQuery } from '@/lib/x';
 import { ScanButton } from './ScanButton';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
@@ -124,6 +125,32 @@ const TEXT_INPUT = (p: InputProps) => {
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   };
 
+
+/** E12: a note field is long text where typing `@` offers colleagues; the chosen one becomes the `@1234` token the server notifies. */
+function NoteInput({ id, value, onChange, disabled, invalid, label }: { id: string; value: string; onChange: (v: string) => void; disabled?: boolean; invalid?: boolean; label: string }) {
+  const { t } = useTranslation();
+  const q = mentionQuery(value);
+  const found = usePicker(q ?? '');
+  const options = q !== null && q.length >= 2 ? (found.data ?? []).filter((u) => !!u.employee_id).slice(0, 6) : [];
+  return (
+    <div className="relative">
+      <textarea id={id} data-testid={id} className="input min-h-24" aria-label={label} aria-invalid={invalid || undefined} aria-autocomplete="list" aria-expanded={options.length > 0} placeholder={t('mention.placeholder')} disabled={disabled} value={value}
+        onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && options.length) { e.stopPropagation(); onChange(value.replace(/@[^\s@()]*$/, '')); } }} />
+      {options.length > 0 && (
+        <ul role="listbox" aria-label={t('mention.people')} data-testid={`${id}-mentions`} className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto p-1">
+          {options.map((u) => (
+            <li key={u.id}>
+              <button type="button" role="option" aria-selected={false} data-testid={`${id}-opt-${u.employee_id}`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover" onClick={() => onChange(insertMention(value, u.employee_id ?? ''))}>
+                <span>{u.display_name}</span><span className="mono text-xs text-mute">@{u.employee_id}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export const fieldInputFor = (type: string) => FIELD_INPUTS[type] ?? TEXT_INPUT;
 export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
@@ -134,5 +161,6 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
   const id = `reg-field-${field.code}`;
   const ro = disabled || field.read_only;
   const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
+  if (field.format === 'note') return <NoteInput id={id} label={((i18n.language === 'ar' && field.label_ar) || field.label_en) ?? ''} value={(value as string) ?? ''} onChange={onChange} disabled={ro} invalid={invalid} />;
   return fieldInputFor(field.type)({ field, value, onChange, ctx, id, ro, common, t, i18n });
 }

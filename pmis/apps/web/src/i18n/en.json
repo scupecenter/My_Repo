@@ -6494,6 +6494,7 @@
     "manage": "Manage columns",
     "type_text": "Short text",
     "type_long_text": "Long text",
+    "type_note": "Note with mentions",
     "type_number": "Number",
     "type_currency": "Currency",
     "type_percentage": "Percentage",

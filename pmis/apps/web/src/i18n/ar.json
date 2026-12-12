@@ -6538,6 +6538,7 @@
     "manage": "إدارة الأعمدة",
     "type_text": "نص قصير",
     "type_long_text": "نص طويل",
+    "type_note": "ملاحظة مع إشارات",
     "type_number": "رقم",
     "type_currency": "عملة",
     "type_percentage": "نسبة مئوية",

@@ -26,7 +26,7 @@ type Dlg =
   | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn } | { k: 'dupwarn'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
-const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
+const DEFAULTABLE = ['text', 'long_text', 'note', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
 
 /** Settings, register columns (contract 0.15.13): the admin adds, edits, orders, hides and removes the columns, sections and name of a register. */
 export function RegisterColumns() {
@@ -139,7 +139,7 @@ function RegisterColumnsOf() {
   const [drag, setDrag] = useState<string | null>(null);
   // Edit in place next to the pencil form: a cell saves ONE column through the same update call (audited, a new template version), with the reason typed above the table.
   const [inReason, setInReason] = useState('');
-  const SIMPLE = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'email', 'phone', 'link'];
+  const SIMPLE = ['text', 'long_text', 'note', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'email', 'phone', 'link'];
   const saveCol = async (c: RegisterColumn, patch: Partial<RegisterColumnPatch>) => {
     if (inReason.trim().length < 3) throw new Error(t('regcols.inline_need_reason'));
     try { await upd.mutateAsync({ code: c.code, version: c.version, patch: { ...patch, reason: inReason.trim() } as RegisterColumnPatch }); toast(t('regcols.saved')); }
