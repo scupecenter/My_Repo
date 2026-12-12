@@ -1740,6 +1740,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_alerts_approval-engine": "Approval engine",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12913,5 +12914,25 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "approvalEngineSet": {
+    "title": "Approval engine settings",
+    "note": "One state and approval engine: switch, named stages per area and their rules, in one clear place.",
+    "off_by_default": "Off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "enabled": "Enable the approval engine",
+    "areas": "Areas",
+    "stages": "Stages",
+    "no_stages": "No stages yet. Add the first stage below.",
+    "area": "Area",
+    "seq": "Order",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "rule": "Rule",
+    "rule_any_one": "Any one approver",
+    "rule_all_members": "All members",
+    "rule_quorum": "Quorum",
+    "is_active": "Active",
+    "remove": "Remove",
+    "add_stage": "Add stage"
   }
 }
