@@ -6,13 +6,13 @@ import type { components } from './schema';
 type S = components['schemas'];
 export type Label = S['Label'];
 export type LabelColour = S['LabelColour'];
-export type LabelKind = 'site' | 'register_record' | 'task' | 'document';
+export type LabelKind = 'site' | 'register_record' | 'task' | 'document' | 'snag' | 'company' | 'warehouse_item';
 export type LabelLinkRow = { ref_id: string; context: string | null; label_ids: string[] };
 export const LABEL_COLOURS: LabelColour[] = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
 
-export const useLabels = () => useQuery({ queryKey: ['labels'], retry: false, staleTime: 30_000, queryFn: () => api.get<{ items: Label[] }>('/labels').then((r) => r.items) });
-export const useLabelLinks = (kind: LabelKind) =>
-  useQuery({ queryKey: ['label-links', kind], retry: false, staleTime: 30_000, queryFn: () => api.get<{ items: LabelLinkRow[] }>('/labels/links', { query: { kind } }).then((r) => r.items) });
+export const useLabels = (enabled = true) => useQuery({ queryKey: ['labels'], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<{ items: Label[] }>('/labels').then((r) => r.items) });
+export const useLabelLinks = (kind: LabelKind, enabled = true) =>
+  useQuery({ queryKey: ['label-links', kind], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<{ items: LabelLinkRow[] }>('/labels/links', { query: { kind } }).then((r) => r.items) });
 
 export function useLabelOps() {
   const qc = useQueryClient();

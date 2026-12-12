@@ -19687,7 +19687,7 @@ export interface components {
         };
         LabelLink: {
             /** @enum {string} */
-            kind: "site" | "register_record" | "task" | "document";
+            kind: "site" | "register_record" | "task" | "document" | "snag" | "company" | "warehouse_item";
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -68508,7 +68508,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: "site" | "register_record" | "task" | "document";
+                kind: "site" | "register_record" | "task" | "document" | "snag" | "company" | "warehouse_item";
                 ref_id?: string;
             };
             header?: never;
@@ -68619,7 +68619,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record" | "task" | "document" | "snag" | "company" | "warehouse_item";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -68657,7 +68657,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record" | "task" | "document" | "snag" | "company" | "warehouse_item";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
