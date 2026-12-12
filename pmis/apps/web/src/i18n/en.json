@@ -1968,7 +1968,7 @@
     "duplicate_task_code": "This task appears twice.",
     "duplicate_override": "Two overrides for the same scenario and region.",
     "weights_must_total_100": "Weights must total 100%.",
-    "effective_date_in_past": "The date is in the past (Tripoli time).",
+    "effective_date_in_past": "The date is in the past (project time).",
     "effective_date_not_after_current": "The date must be after the version already in force.",
     "no_changes": "Nothing changed compared with the version in force.",
     "unknown_specialization": "Not one of the listed specializations.",
@@ -2264,7 +2264,7 @@
     "save_first": "Save your changes first.",
     "save_title": "Save the changed rules",
     "effective_date": "Effective date",
-    "tz_note": "Today or later, Tripoli time (Africa/Tripoli).",
+    "tz_note": "Today or later, project time (Africa/Tripoli).",
     "apply": "Apply to open tasks",
     "apply_warning": "Closed tasks never change. If this is off, every open task keeps the SLA version it opened with and only tasks opened from the effective date use the new one.",
     "published": "{{count}} open tasks switched.",
@@ -5931,7 +5931,7 @@
     "held_predecessor": "The row waits until its predecessor is approved.",
     "held_open_submission": "The task is in review: the row waits until that is decided.",
     "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
-    "outside_libya": "These coordinates are outside Libya. Check them.",
+    "outside_libya": "These coordinates are outside the country. Check them.",
     "list_other": "This value is not in the list; the list allows another value.",
     "historical_no_documents": "Missing documents: the task will be accepted without them under the historical load (its actual date is on or before the cutoff date) and flagged \"Admin override\"."
   },
@@ -7414,7 +7414,7 @@
   },
   "snapshotSchedule": {
     "title": "Weekly snapshot day",
-    "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
+    "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (project dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
   },
   "tabActivities": {
@@ -7938,7 +7938,7 @@
       "duplicate_name": "A site with this name exists.",
       "close_coordinates": "These coordinates are within 100 metres of another site.",
       "cluster_will_be_created": "This cluster does not exist yet: it is created in the region of the site when L2 approves.",
-      "outside_libya": "These coordinates are outside Libya. Check them.",
+      "outside_libya": "These coordinates are outside the country. Check them.",
       "list_other": "This value is not in the list; the list allows another value."
     }
   },
@@ -7966,7 +7966,7 @@
     "late_tip": "Late: {{n}} task(s) past due",
     "behind": "behind baseline",
     "light_col": "Light",
-    "chart_label": "Map of Libya with {{n}} site towers. {{list}}. Use the List button for a readable list.",
+    "chart_label": "Map of the country with {{n}} site towers. {{list}}. Use the List button for a readable list.",
     "list_limit": "The first {{n}} of {{total}} sites are listed; narrow the filters to see the others.",
     "empty": "No site matches the filters.",
     "no_coords_one": "{{count}} site without valid coordinates is not drawn: open the list",
@@ -8147,7 +8147,7 @@
   },
   "syslog": {
     "subtitle": "Errors and warnings of the server, the importer, template checks and mail. Separate from the Audit Log; kept 12 months.",
-    "c_at": "Time (Tripoli)",
+    "c_at": "Time (project time)",
     "c_level": "Level",
     "c_source": "Source",
     "c_message": "Message",
