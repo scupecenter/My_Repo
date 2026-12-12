@@ -27,8 +27,25 @@ settings search are generated from the registry, never kept as a second catalogu
 - Consumers read through the resolver/engine doors; a consumer keeping its own fallback default
   or its own key list is a defect, not a shortcut.
 
+## Screens (10181)
+
+- The three keys once declared `no screen` have admin cards in context: `require_mfa` in
+  Settings > Security > Passkeys (off by default, step-up + confirmation), `notify_admins.cooldown_minutes`
+  in Settings > Alerts > Policy (1 to 1440, default 60), and `imports.master_order_status_derived` in
+  Settings > Data > Imports (required open/completed/completion_field). Their declared scopes are global
+  only, the layer their readers read; every save goes through `admin_save_setting` with a reason and
+  If-Match, validated against the declaration and audited.
+- The dedicated Settings Registry screen (Settings > Data > Registry, System Admins) rides the generated
+  doors: list/search every key with scopes, default, current value, scoped layers and where-used
+  consumers, edit or clear a layer through the one write/delete door with reason, If-Match, declared
+  validation/confirmation/step-up, and sensitive values masked. `GET /settings/registry` carries the full
+  declaration, the global `value_version` and the layers for this screen.
+- Seed declarations were verified against the live files (10181): a key with a dedicated door/screen in
+  code is declared with it; a key with none is declared with the engine door and the registry screen,
+  which is its truthful editing path, and its source records that. The phantom `sections` row is removed
+  while nothing carries it, and the missing `system_values_catalogue()` keys are registered with their
+  catalogue limits. Anything the completeness check still flags is shown on the registry screen.
+
 ## Known remainder
 
-Seeded rows whose owner door or screen is not yet verified stay flagged by the completeness check
-until verified; the registry screen in the data tab rides the generated where-used/defaults/search
-doors. Audit and CI on the exact head decide readiness; merging is not part of this verdict.
+Audit and CI on the exact head decide readiness; merging is not part of this verdict.

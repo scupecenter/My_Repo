@@ -52,14 +52,20 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
+  /** The declared audit policy of one key, read through its door (10181): the registry table itself is closed to the app role. */
+  private async requireStepUpIfDeclared(auth: AuthContext, key: string) {
+    const pol = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT settings_key_policy_json(${key}::text) AS j`,
+    );
+    if ((pol[0]!.j as { step_up?: boolean }).step_up) await this.stepUp.require(auth);
+  }
+
   /** PUT /settings/engine/value: the one write door, every layer including global. */
   async save(auth: AuthContext, raw: unknown, ifMatch: string | undefined) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(settingsEngineSaveSchema, raw);
     const version = ifMatch ? Number(ifMatch.replace(/"/g, "")) : null;
-    const pol = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
-      SELECT coalesce((SELECT audit_policy FROM settings_registry WHERE key = ${b.key}::text), '{}'::jsonb) AS j`);
-    if ((pol[0]!.j as { step_up?: boolean }).step_up) await this.stepUp.require(auth);
+    await this.requireStepUpIfDeclared(auth, b.key);
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
       SELECT admin_save_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
         ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${JSON.stringify(b.value)}::jsonb,
@@ -68,9 +74,10 @@ export class SettingsEngineService {
   }
 
   /** DELETE /settings/engine/value: clear one layer; resolution falls back to the next layer, then the default. */
-  async remove(_auth: AuthContext, raw: unknown) {
+  async remove(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(settingsEngineDeleteSchema, raw);
+    await this.requireStepUpIfDeclared(auth, b.key);
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
       SELECT admin_delete_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
         ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${b.reason}::text) AS j`);

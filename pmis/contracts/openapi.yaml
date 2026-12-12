@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.10180
+  version: 0.15.10181
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10181 (2026-12-12): the settings registry screens and seed declarations (migration 10181, mirror `db/sql/10181_settings_registry_screens.sql`). Additive, no new path. The three keys declared `no screen` in 9639 get admin cards wired to the one write door: `require_mfa` (bool, default false, step-up + confirmation) in Settings > Security > Passkeys, `notify_admins.cooldown_minutes` (int 1 to 1440, default 60, notifications group) in Settings > Alerts > Policy, and `imports.master_order_status_derived` (object, required open/completed/completion_field) in Settings > Data > Imports; their declared scopes are global only, the layer their readers read, and the defaults are unchanged. A dedicated Settings Registry screen (Settings > Data > Registry) lists and searches every key with its scopes, default, current value, layers and where-used consumers and edits a layer through `PUT`/`DELETE /settings/engine/value` (reason, If-Match, declared validation/confirmation/step-up, sensitive values masked). `GET /settings/registry` items now also carry `scopes`, `validation`, `editor`, `audit_policy`, `consumers`, `sensitive`, `value_version` (the global row If-Match version, 0 when unset) and `layers` (scoped rows with versions); sensitive `default`/`current_value`/`value`/layer values are masked (null). The registry and completeness doors check `admin.settings` view or edit, aligned with the API. Seed completeness: verified owner doors and screens are filled in, keys with no dedicated door/screen in code are declared with the engine door and the registry screen, the phantom `sections` row is removed while nothing carries it, and the six missing `system_values_catalogue()` keys are registered with their catalogue limits. No permission, role or grant change beyond the new policy reader door.
     - 0.15.10180 (2026-12-12): confirmation preferences as personal appearance dimensions (migration 10180, mirror `db/sql/10180_confirm_prefs.sql`). Additive. `show_confirmations` (`on`, default `on`; `off` skips the bulk-action confirmation) and `confirm_countdown` (`0`, `3`, `5`, `8`, `10`, `15`, `30` seconds, default `5`; the delay on the submit button of destructive confirmations) join `ui_pref_options()` and `ui_pref_defaults()`, so they are accepted, validated, audited, defaulted and locked like every other dimension (`PATCH /me/profile` `ui_prefs`, `PUT /settings/identity` defaults). No table, no grant change.
     - 0.15.9640 (2026-12-12): the settings engine over the central registry (migration 9640, mirror `db/sql/9640_settings_engine.sql`). Additive. Every key is declared once in `settings_registry`: kind, default, scopes, validation, editor (control, section, labels), audit policy (reason, step-up, confirmation), consumers (dashboard, PMO, Report Center, mobile, Connect, web) and sensitivity. `settings_resolve` is the one read door and falls back to the registry default (scope `default`). New `PUT`/`DELETE /settings/engine/value` (`saveSettingValue`, `deleteSettingValue`) is the one write door for every layer including global: registered key, declared scope and value rule enforced, reason required, If-Match honoured, step-up when the declared audit policy requires it, one audit row `setting_update`/`setting_delete`; the scoped doors become wrappers over it and the global layer is writable through it. New `GET /settings/engine/where-used`, `GET /settings/engine/defaults` and `GET /settings/engine/search` are generated from the registry. No permission, role or grant change beyond the new functions.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
@@ -40044,7 +40045,7 @@ components:
         group: { type: string }
         kind: { type: string, enum: [bool, int, text, int_list, array, object] }
         default: { description: 'The default value of the key.' }
-        value: { type: string, description: 'The value in force as text (the stored value when set, else the default).' }
+        value: { type: [string, 'null'], description: 'The value in force as text (the stored value when set, else the default); null when sensitive (masked, 0.15.10181).' }
         current_value: { description: 'The value in force (the stored value when set, else the default).' }
         is_set: { type: boolean, description: 'True when an admin set a value for this key.' }
         owner_door: { type: [string, 'null'], description: 'The function that owns the key; null while unverified.' }
@@ -40052,6 +40053,14 @@ components:
         description: { type: [string, 'null'] }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by_name: { type: [string, 'null'] }
+        scopes: { type: array, items: { type: string, enum: [system, global, project, user, device] }, description: '0.15.10181: the layers this key may be set at.' }
+        validation: { type: object, description: '0.15.10181: the declared value rule {enum, min, max, pattern, max_length, required_keys}.' }
+        editor: { type: object, description: '0.15.10181: the editor declaration {control, section, label_en, label_ar, order}.' }
+        audit_policy: { type: object, description: '0.15.10181: {reason_required, step_up, confirm} for writes of this key.' }
+        consumers: { type: array, items: { type: object }, description: '0.15.10181: where-used consumers [{surface, route, en, ar}].' }
+        sensitive: { type: boolean, description: '0.15.10181: true when default/current/layer values are masked (null).' }
+        value_version: { type: integer, minimum: 0, description: '0.15.10181: the If-Match version of the global row; 0 when unset.' }
+        layers: { type: array, items: { type: object }, description: '0.15.10181: scoped layer rows [{scope, project, user, device, value, version, updated_at}].' }
     SettingsRegistryCompleteness:
       description: '0.15.9639. The completeness check of the settings catalogue.'
       type: object

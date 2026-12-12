@@ -5,8 +5,8 @@
  *
  * What it proves:
  *   - the migration and its mirror are identical, and the table is behind forced row-level security;
- *   - the catalogue lists the seeded keys, including the two screen-less keys (require_mfa, notify_admins.cooldown_minutes)
- *     marked 'no screen' with their defaults, and the value in force when an admin set one;
+ *   - the catalogue lists the seeded keys, including the three once screen-less keys (require_mfa, notify_admins.cooldown_minutes,
+ *     imports.master_order_status_derived) on their admin cards (10181) with their defaults, and the value in force when an admin set one;
  *   - the completeness check flags a key found in the settings table or in settings_scoped but missing from the catalogue,
  *     and stops flagging it once it is registered;
  *   - the register and update doors work (audited, 201 on register), and a bad key, a missing reason, a duplicate key, a
@@ -27,6 +27,7 @@ const SCOPED_KEY = 'registry.test.scoped';
 const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9639_settings_registry', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '9639_settings_registry.sql'), 'utf8');
+const mig10181 = readFileSync(join(root, 'db', 'sql', '10181_settings_registry_screens.sql'), 'utf8');
 
 function codeFiles(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir)) {
@@ -63,7 +64,7 @@ describe('settings registry (audit P17)', () => {
     expect(mig).toBe(mirror);
     expect(mig).not.toMatch(/CREATE POLICY .* FOR (INSERT|UPDATE|DELETE)/i);
     for (const fn of ['settings_registry_json', 'settings_registry_completeness_json']) {
-      const body = mig.slice(mig.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig.indexOf('$$;', mig.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
+      const body = mig10181.slice(mig10181.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig10181.indexOf('$$;', mig10181.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
       expect(body).toContain("app_actor_is_admin('admin.settings', 'view')");
     }
     expect(mig).not.toMatch(/GRANT (INSERT|UPDATE|DELETE) ON (TABLE )?settings_registry/i);
@@ -73,16 +74,16 @@ describe('settings registry (audit P17)', () => {
     if (app_role) expect((await db.query(`SELECT has_table_privilege('pmis_app', 'public.settings_registry', 'SELECT') AS r`)).rows[0].r).toBe(false);
   });
 
-  it('lists the seeded keys, including the two screen-less keys, with their defaults and the value in force', async () => {
+  it('lists the seeded keys, including the three once screen-less keys on their cards, with their defaults and the value in force', async () => {
     const r = await admin.api.call('get', '/settings/registry');
     expect(r.status).toBe(200);
     expect(r.headers.etag).toBeDefined();
     expect(r.body.total).toBeGreaterThanOrEqual(111);
     const byKey = new Map<string, Record<string, unknown>>(r.body.items.map((i: Record<string, unknown>) => [i.key, i]));
     const mfa = byKey.get('require_mfa');
-    expect(mfa).toMatchObject({ group: 'security', kind: 'bool', default: false, screen: 'no screen', owner_door: 'auth_mfa_required', is_set: false });
-    expect(byKey.get('notify_admins.cooldown_minutes')).toMatchObject({ group: 'notifications', kind: 'int', default: 60, screen: 'no screen' });
-    expect(byKey.get('imports.master_order_status_derived')).toMatchObject({ screen: 'no screen' });
+    expect(mfa).toMatchObject({ group: 'security', kind: 'bool', default: false, screen: '/settings/passkeys', owner_door: 'auth_mfa_required', scopes: ['global'], audit_policy: { step_up: true, confirm: true } });
+    expect(byKey.get('notify_admins.cooldown_minutes')).toMatchObject({ group: 'notifications', kind: 'int', default: 60, screen: '/settings/notification-policy', validation: { min: 1, max: 1440 } });
+    expect(byKey.get('imports.master_order_status_derived')).toMatchObject({ screen: '/settings/imports', validation: { required_keys: ['open', 'completed', 'completion_field'] } });
     expect(byKey.get('calendar.tentative_reminder_days')).toMatchObject({ default: 14, screen: '/settings/calendar/reminder-days' });
     // A value an admin set wins over the default, and is_set says so.
     await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [KEY, 'null']);
@@ -101,7 +102,7 @@ describe('settings registry (audit P17)', () => {
     expect(c.body.complete).toBe(false);
     expect(c.body.in_settings_missing).toContain(KEY);
     expect(c.body.in_scoped_missing).toContain(SCOPED_KEY);
-    expect(c.body.no_screen).toEqual(expect.arrayContaining(['require_mfa', 'notify_admins.cooldown_minutes', 'imports.master_order_status_derived']));
+    for (const k of ['require_mfa', 'notify_admins.cooldown_minutes', 'imports.master_order_status_derived']) expect(c.body.no_screen).not.toContain(k);
     const reg = await admin.api.call('post', '/settings/registry', { key: KEY, group: 'registry_test', kind: 'text', default: 'x', reason: 'P17 test: register the flagged key' });
     expect(reg.status).toBe(201);
     expect(reg.body.items.some((i: Record<string, unknown>) => i.key === KEY)).toBe(true);
