@@ -12789,6 +12789,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/mfa-admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The two-factor policy for System Admin accounts (0.15.908)
+         * @description 0.15.908 (migration 0908). System Admin only (403 `action_forbidden` otherwise). While `enabled` is on, a System Admin without two-factor cannot sign in with a
+         *     password alone (401 `mfa_required`), the same door as the global `require_mfa` setting (which stays as it is). Off in the database so an upgrade changes nothing;
+         *     fresh installs leave it off. The MFA exemption rules of 0143 still count.
+         */
+        get: operations["getMfaAdmins"];
+        /**
+         * Save the two-factor policy for System Admin accounts (System Admin, step-up, reason, If-Match, audited)
+         * @description 0.15.908. Audited as `mfa_admins_update` with before and after. A save that changes nothing is 422 `invalid_transition`. Turning it on while the caller is a System
+         *     Admin without two-factor is allowed: the caller's current session stays, the policy binds from the next sign-in.
+         */
+        put: operations["setMfaAdmins"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/time/week": {
         parameters: {
             query?: never;
@@ -29842,6 +29869,18 @@ export interface components {
         MailNotificationKindsInput: components["schemas"]["WithReason"] & {
             /** @description Notification kinds that are also mailed to the person. An empty list keeps every notification in-app. */
             kinds: string[];
+        };
+        MfaAdminsInput: {
+            /** @description Two-factor required for System Admin accounts (0908). */
+            enabled: boolean;
+        };
+        /** @description 0.15.908. The setting `security.mfa_admins` (migration 0908). */
+        MfaAdmins: components["schemas"]["MfaAdminsInput"] & {
+            version: number;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.15.1097. One named tick of the scheduler loop. */
         JobRegistryRow: {
@@ -58236,6 +58275,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMfaAdmins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaAdmins"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMfaAdmins: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["MfaAdminsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaAdmins"];
                 };
             };
             401: components["responses"]["Unauthorized"];

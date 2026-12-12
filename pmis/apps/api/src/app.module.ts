@@ -376,6 +376,8 @@ import { StaffRegistryController } from './staff-registry/staff-registry.control
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { MfaAdminsController } from './settings/mfa-admins.controller';
+import { MfaAdminsService } from './settings/mfa-admins.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -389,6 +391,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
+      MfaAdminsController, // 0.15.908 (S-1): two-factor required for System Admin accounts
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
       IntakeFormsController,
@@ -480,6 +483,7 @@ GuestAccessController,
     providers: [
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
+      MfaAdminsService, // 0.15.908 (S-1)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,

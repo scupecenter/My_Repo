@@ -22,6 +22,7 @@ import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
+import { MfaBanner } from '@/components/MfaBanner';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
@@ -327,6 +328,7 @@ function ShellFrame() {
             </Popover.Portal>
           </Popover.Root>
         </header>}
+        <MfaBanner userId={me.data?.user.id} admin={isAdmin(me.data)} twoFactorOn={session.data?.two_factor?.enabled} />
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
         <RouteAnnouncer />
         <AutoHints />
@@ -397,7 +399,6 @@ function TrainingBanner() {
   );
 }
 
-/** The small pill in the sticky top bar: the strip above scrolls away, the pill does not. */
 function TrainingPill() {
   const { t } = useTranslation();
   const q = useTrainingMode();

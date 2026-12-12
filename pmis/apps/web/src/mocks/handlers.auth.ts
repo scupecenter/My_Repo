@@ -154,6 +154,8 @@ export const authHandlers = [
       save();
       return HttpResponse.json({ authenticated: false, next, expires_at: new Date(until).toISOString() });
     }
+    // 0.15.908 (S-1, migration 0908): the two-factor policy for System Admin accounts (off unless turned on in Settings).
+    if (db().cfg.mfaAdmins?.enabled && key === 'pm' && !c.tf?.on) return problem(401, 'mfa_required', 'Sham PMIS requires two-factor sign-in for your account. Ask an administrator to exempt you temporarily, or set up two-factor from a session that is still open.');
     // 0.15.192: new-device email code (off by default; never for System Admins unless included, never for two-factor accounts).
     if (newDeviceState.enabled && !c.tf?.on && (key !== 'pm' || newDeviceState.include_admins) && !newDeviceState.known.has(key)) {
       if (newDeviceState.bypass.delete(key)) { startSession(key); save(); return HttpResponse.json(sessionBody()); }

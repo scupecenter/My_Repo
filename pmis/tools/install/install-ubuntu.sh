@@ -570,6 +570,10 @@ printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_
 psql_su --single-transaction -d "$DB_NAME" -f - < "$SHAM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
+# MFA stays OFF on a fresh install.
+# Keep existing policy and enrolled accounts unchanged on upgrades. Administrators
+# can enrol from My Profile after first login, then choose enforcement in Settings.
+MFA_ADMINS_ON=0
 
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in sham.env);
 # the database keeps the same key in pmis_context_keys (readable only by sham_definer) and verifies. Created once; an update keeps it, and loads it again
@@ -778,6 +782,7 @@ PREV_MINIO_DIR='${MINIO_DIR:-}'
 PREV_TLS_MODE='$SAVED_TLS_MODE'
 PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
+PREV_MFA_ADMINS='${MFA_ADMINS_ON:-}'
 PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
 EOF
 umask 022
@@ -826,8 +831,10 @@ if (( NEED_ADMIN )); then
     | psql_su -d "$DB_NAME" >/dev/null
   unset ADMIN_PASSWORD ADMIN_HASH
   echo "Created. Sign in with $ADMIN_EMAIL${ADMIN_EMP:+ or $ADMIN_EMP} and the password you typed."
-  echo "Two-factor (TOTP) is off for this account. Nobody turns it on or off for themselves: create a second System Admin, who can turn it on for you in Users & Roles."
-  echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $SHAM_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
+  echo "Two-factor is off for new accounts. Set it up after first login: My Profile, Two-factor."
+  echo "Optional administrator enforcement: Settings, Security, Two-factor for administrators. Enrol before enabling it."
+  echo "If an admin loses the authenticator, reset it on the server: sudo bash $SHAM_DIR/tools/install/reset-two-factor.sh <email>."
+
 fi
 
 # ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
