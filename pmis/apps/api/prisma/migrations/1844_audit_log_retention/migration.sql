@@ -273,8 +273,11 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM set_config('pmis.log_purge', '', true);
   UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'audit';
-  PERFORM public.log_audit_write('audit_log.purge', 'audit_log', NULL, NULL,
-    jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), NULL);
+  -- The purge runs as the signed job with no signed-in actor, so the audit row is written directly
+  -- (the deployment_recorded pattern), carrying via/job_name instead of an actor.
+  INSERT INTO public.audit_log (action, entity_type, after, via, job_name)
+  VALUES ('audit_log.purge', 'audit_log',
+    jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), 'job', 'log_purge');
   RETURN n;
 END $$;
 
