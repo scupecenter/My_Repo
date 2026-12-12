@@ -19,6 +19,7 @@ export interface SignedEmbed {
   max_views: number | null;
   view_count: number;
   last_opened_at: string | null;
+  locked_until?: string | null;
   has_password: boolean;
   created_at: string;
 }
@@ -56,7 +57,7 @@ export const useRemoveEmbedPassword = (id: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { reason: string }) =>
-      api.delete<{ id: string; has_password: boolean }>(`/reports/embeds/${id}/password`, { body }),
+      api.del<{ id: string; has_password: boolean }>(`/reports/embeds/${id}/password`, { body }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-embeds'] }),
   });
 };
