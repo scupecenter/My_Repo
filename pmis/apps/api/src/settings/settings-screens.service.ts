@@ -164,4 +164,30 @@ export class SettingsScreensService {
     }
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
   }
+
+  // ------------------------------------------------------------------ committee policy links (m209, migration 10602)
+  /** GET /settings/committee-policy-links (view on admin.settings) */
+  committeePolicyLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT committee_policy_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/committee-policy-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setCommitteePolicyLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_committee_policy_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ multi-project layer (m205, migration 10602)
+  /** GET /settings/project-register-links (view on admin.settings) */
+  projectRegisterLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT project_register_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/project-register-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setProjectRegisterLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_project_register_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
 }

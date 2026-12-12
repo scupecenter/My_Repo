@@ -41,6 +41,8 @@ import { CompanyPage } from '@/pages/CompanyPage';
 import { RegisterBatch } from '@/pages/RegisterBatch';
 import { DataHubPage } from '@/pages/DataHub';
 import { ReportBuilderPage } from '@/pages/ReportBuilder';
+import { CommitteePolicyReport } from '@/pages/CommitteePolicyReport';
+import { ProjectLinksPage } from '@/pages/ProjectLinks';
 import { FinanceHubPage } from '@/pages/FinanceHub';
 import { CustomRegistersHub } from './pages/CustomRegistersHub';
 import { TemplatesPage } from '@/pages/Templates';
@@ -184,6 +186,8 @@ function staffRoutes() {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
+        <Route path="reports/committee-policy" element={<CommitteePolicyReport />} />
+        <Route path="projects/:code" element={<ProjectLinksPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="templates" element={<TemplatesPage />} />

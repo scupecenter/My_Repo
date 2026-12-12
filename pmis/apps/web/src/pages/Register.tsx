@@ -82,6 +82,7 @@ import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
+import { RecordProjects } from "@/pages/ProjectLinks";
 import {
   ALL_CAP,
   BY_STATE,
@@ -1700,6 +1701,7 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
           {q.isError ? t("regErrors.not_found") : t("common.loading")}
         </p>
       )}
+      {q.data && <RecordProjects registerKey={def.register_key} recordId={id} />}
     </div>
   );
 }
