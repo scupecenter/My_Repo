@@ -68,9 +68,21 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
-    await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions and 5060 trims a fresh install to one; the suites use regions 1 to 7, so this insert sets all seven (it renames region 1).
+    await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (1,'TRIPOLI','Tripoli','طرابلس'),(2,'MIDDLE','Middle','الوسطى'),(3,'WM','WM','الجبل الغربي'),(4,'ZAWIA','Zawia','الزاوية'),
+      (5,'BENGHAZI','Benghazi','بنغازي'),(6,'GM','GM','الجبل الأخضر'),(7,'SEBHA','Sebha','سبها') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar`);
+    // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
+    // aliases of the seven test regions the same way (name, code and the Master "Area" names), idempotently.
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(x.alias), x.alias, r.id, x.note
+      FROM regions r CROSS JOIN LATERAL (VALUES (r.code, 'region code'), (r.name_en, 'English name'), (r.name_ar, 'Arabic name')) AS x(alias, note)
+      WHERE x.alias IS NOT NULL
+      ON CONFLICT (alias) DO NOTHING`);
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(v.alias), v.alias, r.id, 'Master Setting list Region'
+      FROM (VALUES ('Tripoli Area', 'TRIPOLI'), ('Middle Area', 'MIDDLE'), ('WM Area', 'WM'), ('Zawia Area', 'ZAWIA'), ('Benghazi Area', 'BENGHAZI'), ('GM Area', 'GM'), ('Sebha Area', 'SEBHA')) AS v(alias, code)
+      JOIN regions r ON upper(r.code) = v.code
+      ON CONFLICT (alias) DO NOTHING`);
 
     // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
     const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });

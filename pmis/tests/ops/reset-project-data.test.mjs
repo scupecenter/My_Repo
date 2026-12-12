@@ -85,7 +85,7 @@ function build() {
   }
   psql(superUrl, { file: join(sham, 'db', 'sql', 'app_grants.sql') });
   q(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-     (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING;
+     (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en;
      SELECT app_ctx_key_install('${CONTEXT_KEY}');
      SELECT idm_bootstrap_admin('reset.admin@example.test', 'Reset Admin (synthetic)', '9101', '+218910000101',
        '$argon2id$v=19$m=4096,t=2,p=1$c3ludGhldGlj$YWRtaW5oYXNoc3ludGhldGljYWRtaW4');`);

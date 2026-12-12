@@ -67,6 +67,8 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 
     sudo bash pmis/tools/install/install-db-backup.sh
 
+After the first sign-in, work through `docs/ops/first-run-checklist.md` (what a new installation starts with and where to change it).
+
 ## Migration checksums
 
 When the installer applies a migration it records the SHA-256 of that migration's SQL next to the name record
