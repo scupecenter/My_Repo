@@ -394,6 +394,19 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { more_menu: 'cards' })).status).toBe(422);
   });
 
+  // 0653: the follow-up hub checklist (show or hide) is one more appearance dimension of the same framework.
+  it('followup_checklist: in the options, shown by default, hidden by personal choice, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.followup_checklist).toEqual(['show', 'hide']);
+    expect(p.body.appearance).toMatchObject({ followup_checklist: 'show' });
+    const r = await patchPrefs(api, { followup_checklist: 'hide' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ followup_checklist: 'hide' });
+    expect((await patchPrefs(api, { followup_checklist: 'maybe' })).status).toBe(422);
+  });
+
   // 0842 (N-051): Settings Basic / Advanced mode is one more appearance dimension of the same framework.
   it('settings_mode: in the options, advanced by default, chosen personally, validated', async () => {
     const u = await makeUser(db, { assigned: true });

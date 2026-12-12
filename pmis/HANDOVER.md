@@ -78,6 +78,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Dashboard number format | `apps/web/src/lib/dashFormat.ts`, `api/dashNumberFormat.ts`, `pages/settings/DashNumberFormatSettings.tsx`; `db/sql/1071_dash_number_format.sql` | `fmtNum` / `fmtPct` behind `dashboardBits.num` / `pct`; the Dashboard sets the format from ui.features section `dash_number_format` (`grouping` true, `arabic_digits` false). Replaces the ad-hoc `toFixed` and `Intl.NumberFormat` calls of the dashboard files. |
 | Installer | `tools/install/` | `install-ubuntu.sh` and `update.sh`, the Ubuntu installer scripts. |
 | Capacity sizer | `tools/capacity-sizer/index.html` | Customer sizing tool, a single HTML page (Arabic, RTL). |
+| Follow-up hub | `docs/plans/2026-11-28-followup-hub.md` | Route `/follow-up`; reads existing endpoints; no new permission. |
 | Field forms | `apps/api/src/field-forms/`, setting `field.forms` | Offline forms (1496); stacked on field mode; customer text `docs/customer/05-field-mode.md`. |
 | Field register entry | `components/FieldRegistersPanel.tsx`, `lib/fieldRegisters.ts`, `ui.features` section `field_registers` | Offline register entry in Field mode (1502): queue action `register_entry`, 412 shows needs attention, nothing overwritten |
 | Anomaly alerts | `db/sql/800_anomaly_alerts.sql`, `docs/spec/anomaly-alerts.md` | Three kinds of the generic alert rules (region progress drop, stuck site, contractor rejection spike), notifications only. Built with migration 0801. |

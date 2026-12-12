@@ -15,12 +15,18 @@ export const UI_PREF_OPTIONS = {
   contrast: ['standard', 'high'], // 0347 (item 19): the high-contrast mode
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a floating window or docked
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
+  followup_checklist: ['show', 'hide'], // 0653: the profile-completion checklist of the follow-up hub
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
 } as const;
 
 export type UiPrefKey = keyof typeof UI_PREF_OPTIONS;
 export type UiPrefs = Partial<{ [K in UiPrefKey]: (typeof UI_PREF_OPTIONS)[K][number] }>;
+
+/** The built-in standard of every dimension (ui_pref_defaults() in the database). */
+export const UI_PREF_DEFAULTS: Required<UiPrefs> = {
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', followup_checklist: 'show',
+};
 
 /** A subset of the dimensions, each with one of its allowed values (PATCH /me/profile ui_prefs, PUT /settings/identity defaults). */
 export const uiPrefsSchema = z.object({
@@ -35,6 +41,7 @@ export const uiPrefsSchema = z.object({
   inbox_panel: z.enum(UI_PREF_OPTIONS.inbox_panel).optional(),
   inbox_anchor: z.enum(UI_PREF_OPTIONS.inbox_anchor).optional(),
   more_menu: z.enum(UI_PREF_OPTIONS.more_menu).optional(),
+  followup_checklist: z.enum(UI_PREF_OPTIONS.followup_checklist).optional(),
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
 }).strict();
 
