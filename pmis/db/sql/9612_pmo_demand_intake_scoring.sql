@@ -458,7 +458,7 @@ BEGIN
   END IF;
   PERFORM public.calc_require_reason(p_reason);
   v_name := nullif(btrim(coalesce(p_name, '')), '');
-  IF v_name IS NULL OR char_length(v_name) < 3 OR char_length(name) > 120 THEN
+  IF v_name IS NULL OR char_length(v_name) < 3 OR char_length(v_name) > 120 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/name', 'code', 'invalid', 'message', 'A name of 3 to 120 characters.'))));
   END IF;
   IF p_funding_level IS NULL OR p_funding_level <= 0 THEN
