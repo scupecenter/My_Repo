@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { joinRuns } from '../src/reports/report-join';
+import type { ReportRun } from '../src/reports/reports.service';
+
+/** ISO-GAPOPP-02 / ISO-DEEP-E-PROB-04: join contract — multi-column keys and the row-multiplication warning. */
+const run = (rows: Record<string, unknown>[], cols: string[]): ReportRun => ({
+  key: 'k', title_en: 'T', title_ar: 'ت', as_of: '2026-12-12T00:00:00Z', freshness: 'live',
+  params: { region_id: null, from: null, to: null, company_id: null, group_by: 'region' as ReportRun['params']['group_by'] },
+  columns: cols.map((code) => ({ code, label_en: code, label_ar: code, kind: 'text' as const })),
+  rows, truncated: false, groups: [], totals: { count: rows.length, sums: {} },
+  chart: { type: 'bar', series: [] },
+});
+
+describe('report join (isolated-test fixes)', () => {
+  it('multi-column join matches on every key pair', () => {
+    const left = run([{ site: 'A', region: '1' }, { site: 'A', region: '2' }], ['site', 'region']);
+    const right = run([{ site: 'a', region: '2', note: 'x' }], ['site', 'region', 'note']);
+    const out = joinRuns(left, right, { source: 'src_x', left: 'site', right: 'site', keys: [{ left: 'region', right: 'region' }], type: 'inner' }, 5000);
+    expect(out?.rows).toHaveLength(1);
+    expect(out?.rows[0]?.r_note).toBe('x');
+  });
+  it('duplicated right keys warn instead of silently multiplying', () => {
+    const left = run([{ site: 'A' }], ['site']);
+    const right = run([{ site: 'A', note: 'x' }, { site: 'A', note: 'y' }], ['site', 'note']);
+    const out = joinRuns(left, right, { source: 'src_x', left: 'site', right: 'site', type: 'left' }, 5000);
+    expect(out?.rows).toHaveLength(2);
+    expect(out?.warnings).toEqual(['join_row_multiplication:1']);
+  });
+});
