@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { ConnectMobileService } from './connect-mobile.service';
 
 /** Settings > Connect > Mobile (9732): the one Connect Mobile settings screen — the full contract under mobile.features. */
@@ -33,13 +34,11 @@ export class ConnectMobileSettingsController {
   @Post('settings/connect-mobile-signing-key/generate')
   async generateSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
     const r = await this.mobile.generateSigningKey(auth, body);
-    res.setHeader('Content-Type', r.contentType);
-    res.setHeader('Content-Disposition', `attachment; filename="${r.fileName}"`);
+    downloadHeaders(res, { name: r.fileName, contentType: r.contentType });
     res.setHeader('Content-Length', String(r.buffer.length));
     res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
     res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
     res.setHeader('X-Signing-Key-Alias', r.alias);
-    res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(r.buffer);
   }
 
@@ -64,13 +63,11 @@ export class ConnectMobileSettingsController {
   @Post('settings/connect-mobile-signing-key/export')
   async exportSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
     const r = await this.mobile.exportSigningKey(auth, body);
-    res.setHeader('Content-Type', r.contentType);
-    res.setHeader('Content-Disposition', `attachment; filename="${r.fileName}"`);
+    downloadHeaders(res, { name: r.fileName, contentType: r.contentType });
     res.setHeader('Content-Length', String(r.buffer.length));
     res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
     res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
     res.setHeader('X-Signing-Key-Alias', r.alias);
-    res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(r.buffer);
   }
 }

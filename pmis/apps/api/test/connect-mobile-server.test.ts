@@ -122,6 +122,10 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
     release: {
       android: {
         signingEnabled: false, keystoreAlias: 'connect-mobile', signingCertSha256: '',
+        keyGeneration: {
+          enabled: false, keySizeBits: 4096, validityYears: 25, notifyOnGenerate: false,
+          lastGeneratedAt: '', lastFingerprint: '', lastSerial: '', source: '', persisted: false, persistedAt: '',
+        },
       },
       version: {
         versionName: '1.0.0', versionCode: 1, autoIncrementBuildNumber: false, updateCheckEnabled: true,
