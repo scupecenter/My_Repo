@@ -83,3 +83,12 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 ## Reconciliation note (2026-12-05, migration 5073)
 
 Main's migration 5066 (N-094, the chat destination) landed after this spec: it re-created the destination kind CHECK and `admin_save_outbound_destination` with (webhook, email, chat) only, which numerically runs after 4038 and so dropped the messenger channel kinds again. Migration 5073 (`5073_notification_channel_kinds_after_chat`, byte-identical mirror `db/sql/5068_notification_channel_kinds_after_chat.sql`) restores the union (webhook, email, chat, whatsapp, sms, telegram, mock) in both places: the kind CHECK is re-added, and the save door is patched in place from the stored 5066 text with the same asserted, idempotent replaces as 4038 (the channel target rules ride on the email line). The 5066 extras stay as they are: the chat events CHECK (approval_due and sla_escalation only), the secret rule (webhook and chat), the masked chat target, and `outbound_claim` returning the kind; channel kinds keep their own door `outbound_claim_channels`. No table, RLS, role, permission key or grant changes; the function keeps its owner and grants.
+
+
+## Engine ownership
+
+The channel rows, recipient opt-out, delivery log and worker doors in this carrier are the channel
+store of the central notifications unit, read through its registry and governed by the type x method
+matrix, personal preferences and the one quiet test (`notif_user_quiet`). No module keeps a second
+channel, opt-in, preference or delivery store, and every notice enters through `notify_emit` /
+`notify()`. Notifications are a separate central unit, not part of Connect.
