@@ -63,7 +63,7 @@ const adjustSchema = z
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
-/** M4 Attendance (migration 2150, contract 0.15.2150). The database decides every rule (site access, radius, accuracy, one open punch); this only carries the call. */
+/** M4 Attendance (migration 9416, contract 0.15.9416). The database decides every rule (site access, radius, accuracy, one open punch); this only carries the call. */
 @Injectable()
 export class AttendanceService {
   constructor(private readonly db: DbService) {}

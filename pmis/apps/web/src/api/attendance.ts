@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Contract 0.15.2150: M4 Attendance (clock-in and clock-out with GPS at the site). The database decides every rule. */
+/** Contract 0.15.9416: M4 Attendance (clock-in and clock-out with GPS at the site). The database decides every rule. */
 export interface AttendanceEntry {
   id: string; user_id: string; display_name?: string; site_id: string; site_code: string | null; task_id: string | null; shift_code: string | null; local_date: string;
   in_at: string; out_at: string | null; raw_in_at: string; raw_out_at: string | null;

@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
- * Administration > Settings > Screens > Attendance (M4, setting attendance.config, contract 0.15.2150): the switch (off by default), the radius (default 50 m, per-site
+ * Administration > Settings > Screens > Attendance (M4, setting attendance.config, contract 0.15.9416): the switch (off by default), the radius (default 50 m, per-site
  * override), what happens beyond it, the accuracy floor and the shifts. Saved with a reason and an audit row. Below: the daily report, off-site decisions and the payroll file.
  */
 export function AttendanceSettings() {

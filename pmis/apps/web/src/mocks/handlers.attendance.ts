@@ -1,4 +1,4 @@
-// MSW handlers for M4 Attendance (contract 0.15.2150). Synthetic only. The rules mirror migration 2150: open task at the site, accuracy floor, radius, one open punch.
+// MSW handlers for M4 Attendance (contract 0.15.9416). Synthetic only. The rules mirror migration 9416: open task at the site, accuracy floor, radius, one open punch.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { AttendanceConfig, AttendanceEntry } from '@/api/attendance';

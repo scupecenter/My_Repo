@@ -7,7 +7,7 @@ import { AttendanceService } from './attendance.service';
 type Json = Record<string, unknown>;
 
 /**
- * M4 Attendance (contract 0.15.2150, tag attendance). A person punches only for themselves; the settings, the daily report, the payroll file,
+ * M4 Attendance (contract 0.15.9416, tag attendance). A person punches only for themselves; the settings, the daily report, the payroll file,
  * the off-site decision and the adjustment are admin.settings doors. The database re-checks everything.
  */
 @Controller()

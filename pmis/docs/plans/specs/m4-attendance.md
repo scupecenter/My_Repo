@@ -1,6 +1,6 @@
 # M4 Attendance: clock-in and clock-out with GPS at the site
 
-Status: built (draft PR), default OFF. Migration 2150, contract 0.15.2150, mirror `db/sql/2150_attendance.sql`.
+Status: built (draft PR), default OFF. Migration 9416, contract 0.15.9416, mirror `db/sql/9416_attendance.sql`.
 
 ## Rules (from the request)
 - One button to clock in. Only a person with an open task at that site, and only on a day inside that task's plan (planned start to planned end, the fields `task_instances.planned_start` and `planned_date`). No plan, or today outside the dates: no button, a short reason in the card (`no_plan`, `outside_dates`).

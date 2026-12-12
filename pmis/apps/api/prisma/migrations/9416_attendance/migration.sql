@@ -1,4 +1,4 @@
--- 9416_attendance (M4 Attendance, contract 0.15.2150): clock-in / clock-out with GPS at the site (the "بصمة" punch). Spec: docs/plans/specs/m4-attendance.md.
+-- 9416_attendance (M4 Attendance, contract 0.15.9416): clock-in / clock-out with GPS at the site (the "بصمة" punch). Spec: docs/plans/specs/m4-attendance.md.
 -- Mirror: db/sql/9416_attendance.sql (kept byte-identical).
 --
 -- WHAT. One punch pair per row in attendance_entries (NOT time_entries: that name is taken by the timesheet of ENG-12, migration 1452, PR #1168).

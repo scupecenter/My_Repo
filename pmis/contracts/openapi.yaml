@@ -96,7 +96,7 @@ info:
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1421 (2026-12-01): G-2 follow-ups of the Acceptance Tests register (migration 1421, mirror `db/sql/1421_acceptance_followups.sql`). Additive, every part off by default. The interface features setting gains the section `acceptance`. A saved acceptance test with result Fail opens a QC snag (when the switch and the snag type are set). `GET /reports/contractor-performance` items gain the optional `acceptance` (first-time pass rate) only when its switch is on. No other operation changes.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
-    - 0.15.2150 (2026-12-02): M4 Attendance, clock-in and clock-out with GPS (migration 2150, mirror `db/sql/2150_attendance.sql`; spec `docs/plans/specs/m4-attendance.md`). Additive, default OFF. New tables `attendance_entries` and `attendance_adjustments` (no grant to the app role; every door is a database function). New `GET /me/attendance`, `GET /me/attendance/sites`, `POST /me/attendance/clock-in`, `POST /me/attendance/clock-out`, `GET/PUT /admin/attendance/config`, `GET /admin/attendance/daily`, `GET /admin/attendance/payroll`, `GET /admin/attendance/payroll.csv`, `POST /admin/attendance/entries/{id}/decide` and `/adjust`. One new permission key, attendance.read (module attendance, action view): daily report and payroll of the regions of the grant. Settings, decisions and adjustments stay admin.settings; no new role.
+    - 0.15.9416 (2026-12-02): M4 Attendance, clock-in and clock-out with GPS (migration 9416, mirror `db/sql/9416_attendance.sql`; spec `docs/plans/specs/m4-attendance.md`). Additive, default OFF. New tables `attendance_entries` and `attendance_adjustments` (no grant to the app role; every door is a database function). New `GET /me/attendance`, `GET /me/attendance/sites`, `POST /me/attendance/clock-in`, `POST /me/attendance/clock-out`, `GET/PUT /admin/attendance/config`, `GET /admin/attendance/daily`, `GET /admin/attendance/payroll`, `GET /admin/attendance/payroll.csv`, `POST /admin/attendance/entries/{id}/decide` and `/adjust`. One new permission key, attendance.read (module attendance, action view): daily report and payroll of the regions of the grant. Settings, decisions and adjustments stay admin.settings; no new role.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
@@ -1360,7 +1360,7 @@ paths:
       tags: [attendance]
       operationId: getMyAttendance
       summary: My open punch and the last 14
-      description: 0.15.2150. `enabled` is the module switch.
+      description: 0.15.9416. `enabled` is the module switch.
       responses:
         '200':
           description: The state.
@@ -1374,7 +1374,7 @@ paths:
       tags: [attendance]
       operationId: listMyAttendanceSites
       summary: Sites where I have an open task now
-      description: 0.15.2150. Empty when the module is off.
+      description: 0.15.9416. Empty when the module is off.
       responses:
         '200':
           description: The sites.
@@ -1388,7 +1388,7 @@ paths:
       tags: [attendance]
       operationId: attendanceClockIn
       summary: Clock in at a site
-      description: 0.15.2150. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.
+      description: 0.15.9416. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.
       requestBody:
         required: true
         content:
@@ -1409,7 +1409,7 @@ paths:
       tags: [attendance]
       operationId: attendanceClockOut
       summary: Clock out
-      description: 0.15.2150. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor. Accepts `reason`, `captured_at` and `client_action_id` like clock-in; a replay returns the closed punch.
+      description: 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor. Accepts `reason`, `captured_at` and `client_action_id` like clock-in; a replay returns the closed punch.
       requestBody:
         required: true
         content:
@@ -1429,7 +1429,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceConfig
       summary: The attendance setting
-      description: 0.15.2150. Readable by every signed-in person.
+      description: 0.15.9416. Readable by every signed-in person.
       responses:
         '200':
           description: The setting.
@@ -1443,7 +1443,7 @@ paths:
       tags: [attendance]
       operationId: setAttendanceConfig
       summary: Change the attendance setting (audited, reason required)
-      description: 0.15.2150. Send `If-Match`. Only the fields sent change. admin.settings.
+      description: 0.15.9416. Send `If-Match`. Only the fields sent change. admin.settings.
       parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
       requestBody:
@@ -1465,7 +1465,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceDaily
       summary: Daily attendance report
-      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
       parameters:
         - { name: date, in: query, required: true, schema: { type: string, format: date } }
         - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
@@ -1482,7 +1482,7 @@ paths:
       tags: [attendance]
       operationId: getAttendanceExceptions
       summary: Punches that need a manager's look
-      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
@@ -1499,7 +1499,7 @@ paths:
       tags: [attendance]
       operationId: getAttendancePayroll
       summary: Monthly payroll figures per person
-      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
       parameters:
         - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
       responses:
@@ -1515,7 +1515,7 @@ paths:
       tags: [attendance]
       operationId: getAttendancePayrollCsv
       summary: Monthly payroll as a CSV file
-      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
       parameters:
         - { name: month, in: query, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
       responses:
@@ -1531,7 +1531,7 @@ paths:
       tags: [attendance]
       operationId: listAttendanceApprovals
       summary: Off-site punches waiting for a decision
-      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Oldest first, with the off-site reason.
+      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Oldest first, with the off-site reason.
       responses:
         '200':
           description: The queue.
@@ -1545,7 +1545,7 @@ paths:
       tags: [attendance]
       operationId: decideAttendanceEntry
       summary: Approve or reject an off-site punch
-      description: 0.15.2150. admin.settings. Only an entry in the pending state.
+      description: 0.15.9416. admin.settings. Only an entry in the pending state.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1574,7 +1574,7 @@ paths:
       tags: [attendance]
       operationId: adjustAttendanceEntry
       summary: Adjust the times of a closed punch (audited, reason required)
-      description: 0.15.2150. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
+      description: 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:

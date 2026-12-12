@@ -446,7 +446,7 @@ export interface paths {
         };
         /**
          * My open punch and the last 14
-         * @description 0.15.2150. `enabled` is the module switch.
+         * @description 0.15.9416. `enabled` is the module switch.
          */
         get: operations["getMyAttendance"];
         put?: never;
@@ -466,7 +466,7 @@ export interface paths {
         };
         /**
          * Sites where I have an open task now
-         * @description 0.15.2150. Empty when the module is off.
+         * @description 0.15.9416. Empty when the module is off.
          */
         get: operations["listMyAttendanceSites"];
         put?: never;
@@ -488,7 +488,7 @@ export interface paths {
         put?: never;
         /**
          * Clock in at a site
-         * @description 0.15.2150. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
+         * @description 0.15.9416. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
          */
         post: operations["attendanceClockIn"];
         delete?: never;
@@ -508,7 +508,7 @@ export interface paths {
         put?: never;
         /**
          * Clock out
-         * @description 0.15.2150. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
+         * @description 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
          */
         post: operations["attendanceClockOut"];
         delete?: never;
@@ -526,12 +526,12 @@ export interface paths {
         };
         /**
          * The attendance setting
-         * @description 0.15.2150. Readable by every signed-in person.
+         * @description 0.15.9416. Readable by every signed-in person.
          */
         get: operations["getAttendanceConfig"];
         /**
          * Change the attendance setting (audited, reason required)
-         * @description 0.15.2150. Send `If-Match`. Only the fields sent change. admin.settings.
+         * @description 0.15.9416. Send `If-Match`. Only the fields sent change. admin.settings.
          */
         put: operations["setAttendanceConfig"];
         post?: never;
@@ -550,7 +550,7 @@ export interface paths {
         };
         /**
          * Daily attendance report
-         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
          */
         get: operations["getAttendanceDaily"];
         put?: never;
@@ -570,7 +570,7 @@ export interface paths {
         };
         /**
          * Punches that need a manager's look
-         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
          */
         get: operations["getAttendanceExceptions"];
         put?: never;
@@ -590,7 +590,7 @@ export interface paths {
         };
         /**
          * Monthly payroll figures per person
-         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
          */
         get: operations["getAttendancePayroll"];
         put?: never;
@@ -610,7 +610,7 @@ export interface paths {
         };
         /**
          * Monthly payroll as a CSV file
-         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
          */
         get: operations["getAttendancePayrollCsv"];
         put?: never;
@@ -632,7 +632,7 @@ export interface paths {
         put?: never;
         /**
          * Approve or reject an off-site punch
-         * @description 0.15.2150. admin.settings. Only an entry in the pending state.
+         * @description 0.15.9416. admin.settings. Only an entry in the pending state.
          */
         post: operations["decideAttendanceEntry"];
         delete?: never;
@@ -652,7 +652,7 @@ export interface paths {
         put?: never;
         /**
          * Adjust the times of a closed punch (audited, reason required)
-         * @description 0.15.2150. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
+         * @description 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
          */
         post: operations["adjustAttendanceEntry"];
         delete?: never;
