@@ -112,6 +112,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { LoadingSkeleton } from '@/components/States';
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -156,13 +157,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
   if (!ex)
     return (
-      <p
-        className="text-mute"
-        role="status"
-        data-testid="dash-counters-loading"
-      >
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-counters-loading" height={206} />
     );
   const c = ex.counters;
   if (!c.available) {
@@ -291,9 +286,7 @@ function F13Panel({
   const { t } = useTranslation();
   if (!ex)
     return (
-      <p className="text-mute" role="status" data-testid="dash-f13-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-f13-loading" height={683} />
     );
   const rm = ex.risk_matrix;
   const dq = ex.data_quality;
@@ -1577,9 +1570,7 @@ export function Dashboard() {
       )}
 
       {!d ? (
-        <p className="text-mute" role="status" data-testid="dash-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-loading" />
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
@@ -2808,7 +2799,7 @@ export function Dashboard() {
                               <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
                               <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
                               {!issuesTrend.data ? (
-                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                                <LoadingSkeleton rows={3} />
                               ) : issuesTrend.data.items.length === 0 ? (
                                 <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
                               ) : (
@@ -3089,9 +3080,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
           <SitesTreemapBody d={d} />
         </div>
       ) : !q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-region-health-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-region-health-loading" height={144} />
       ) : (
         <>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
