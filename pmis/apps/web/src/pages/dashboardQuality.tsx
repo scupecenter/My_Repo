@@ -12,7 +12,7 @@ const pctText = (p: number | null | undefined) =>
   p === null || p === undefined ? "—" : `${p}%`;
 
 /**
- * Item 6 (contract 0.15.203; owner approval 2026-11-26, dashboard proposals): quality, snags and NCR. The open snags
+ * Item 6 (contract 0.15.203; decision 2026-11-26, dashboard proposals): quality, snags and NCR. The open snags
  * and NCRs of the sites in scope, the average closure age of each, and the first-time acceptance rate (Pass over
  * Pass + Fail of the decided inspections). Read only. Answers unavailable without the quality view right.
  */

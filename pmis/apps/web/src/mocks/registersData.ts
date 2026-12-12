@@ -173,7 +173,7 @@ export const financialAdvances: RegisterDefinition = {
     F('returned_amount', 'Returned (LYD)', 'المرتجع (د.ل)', 'number', 'Settlement'), F('settlement_note', 'Settlement note', 'ملاحظة التسوية', 'text', 'Settlement'),
   ],
 };
-// Owner approval 2026-11-26 (C3, migration 0184): Lessons Learned, one register for the lessons of the project.
+// decision 2026-11-26 (C3, migration 0184): Lessons Learned, one register for the lessons of the project.
 export const lessonsLearned: RegisterDefinition = {
   register_key: 'lessons_learned', name_en: 'Lessons Learned', name_ar: 'الدروس المستفادة', module_key: 'lessons_learned', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
@@ -301,7 +301,7 @@ export const acceptanceTests: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
+// decision 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
@@ -335,7 +335,7 @@ export const deliverables: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// Owner approval 2026-11-27 (migration 0185): Invoices, the supplier and contractor invoices from receipt to payment.
+// decision 2026-11-27 (migration 0185): Invoices, the supplier and contractor invoices from receipt to payment.
 export const invoices: RegisterDefinition = {
   register_key: 'invoices', name_en: 'Invoices', name_ar: 'الفواتير', module_key: 'invoices', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [

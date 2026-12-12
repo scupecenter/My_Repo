@@ -143,7 +143,7 @@ const BAND_CELL: Record<string, string> = {
   critical: "bg-lateBg text-lateInk font-bold",
 };
 
-/** F13 (owner decisions 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
+/** F13 (decision 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
 /** F20 (contract 0.15.24): the counters, coloured by the saved KPI thresholds (dashboard settings). */
 const COUNTER_TONE: Record<string, string> = {
   green: "bg-doneBg text-doneInk",
@@ -1634,7 +1634,7 @@ export function Dashboard() {
 
               ops_procurement: (
                 <>
-                  {/* 0.15.98 (owner approval 2026-11-26, item 1): open PR/PO aging, receive rate and shortage per contractor */}
+                  {/* 0.15.98 (decision 2026-11-26, item 1): open PR/PO aging, receive rate and shortage per contractor */}
                   <OpsProcurementCard ops={ops.data} />
                 </>
               ),
@@ -1653,49 +1653,49 @@ export function Dashboard() {
               ),
               ops_scurve: (
                 <>
-                  {/* owner approval 2026-11-26, item 2: planned vs actual of the saved weekly snapshots, weekly velocity and the 100% forecast */}
+                  {/* decision 2026-11-26, item 2: planned vs actual of the saved weekly snapshots, weekly velocity and the 100% forecast */}
                   <OpsScurveCard snaps={snaps.data} />
                 </>
               ),
 
               ops_permits_hse: (
                 <>
-                  {/* 0.15.200 (owner approval 2026-11-26, item 3): permit status mix, validity pressure, stop-work and the PTW check gaps */}
+                  {/* 0.15.200 (decision 2026-11-26, item 3): permit status mix, validity pressure, stop-work and the PTW check gaps */}
                   <OpsPermitsCard ops={ops.data} />
                 </>
               ),
 
               ops_gecol_hlc: (
                 <>
-                  {/* 0.15.201 (owner approval 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
+                  {/* 0.15.201 (decision 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
                   <OpsReadinessCard ops={ops.data} />
                 </>
               ),
 
               ops_contractors: (
                 <>
-                  {/* 0.15.202 (owner approval 2026-11-26, item 5): the contractor and supplier scorecard - levels, on-time rectification, avg delay, rejection, no amounts */}
+                  {/* 0.15.202 (decision 2026-11-26, item 5): the contractor and supplier scorecard - levels, on-time rectification, avg delay, rejection, no amounts */}
                   <OpsScorecardCard ops={ops.data} />
                 </>
               ),
 
               ops_quality: (
                 <>
-                  {/* 0.15.203 (owner approval 2026-11-26, item 6): open snags and NCR, average closure age, first-time acceptance */}
+                  {/* 0.15.203 (decision 2026-11-26, item 6): open snags and NCR, average closure age, first-time acceptance */}
                   <OpsQualityCard ops={ops.data} />
                 </>
               ),
 
               ops_approvals: (
                 <>
-                  {/* 0.15.204 (owner approval 2026-11-26, item 7): tasks waiting review or approval, ages per ball-in-court role */}
+                  {/* 0.15.204 (decision 2026-11-26, item 7): tasks waiting review or approval, ages per ball-in-court role */}
                   <OpsApprovalsCard ops={ops.data} />
                 </>
               ),
 
               ops_finance: (
                 <>
-                  {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
+                  {/* 0.15.206 (decision 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
                   <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
                 </>
               ),
@@ -1703,7 +1703,7 @@ export function Dashboard() {
               activity_calendar: <ActivityCalendarCard />,
               ops_compare: (
                 <>
-                  {/* 0.15.207 (owner approval 2026-11-26, item 10): regions and contractors side by side */}
+                  {/* 0.15.207 (decision 2026-11-26, item 10): regions and contractors side by side */}
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
                 </>
               ),
@@ -1740,7 +1740,7 @@ export function Dashboard() {
 
               ops_changes: (
                 <>
-                  {/* 0.15.205 (owner approval 2026-11-26, item 8): pending change requests and overdue meeting actions */}
+                  {/* 0.15.205 (decision 2026-11-26, item 8): pending change requests and overdue meeting actions */}
                   <OpsChangesCard ops={ops.data} />
                 </>
               ),

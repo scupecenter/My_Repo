@@ -203,7 +203,7 @@ const NO_FUTURE: Record<string, string[] | 'all-dates'> = { procurement: ['pr_da
 const ORDER: Record<string, [string, string][]> = {
   procurement: [['pr_date', 'po_wo_date']],
   gecol: [['request_date', 'installation_finish']],
-  // 0042: the two blocking date rules of the HLC record (owner decision 2026-11-02); every other order only warns the reviewer (Q96, RegisterRecord.warnings)
+  // 0042: the two blocking date rules of the HLC record (decision 2026-11-02); every other order only warns the reviewer (Q96, RegisterRecord.warnings)
   hlc: [['installation_date', 'tx_link_tested_date'], ['tx_link_tested_date', 'in_service_date']],
   permits_hse: [['valid_from', 'valid_to']],
 };

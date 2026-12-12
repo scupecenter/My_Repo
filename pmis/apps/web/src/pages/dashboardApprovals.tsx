@@ -10,7 +10,7 @@ type Ops = DashboardOps | undefined;
 type Approvals = NonNullable<NonNullable<Ops>["approvals"]>;
 
 /**
- * Item 7 (contract 0.15.204; owner approval 2026-11-26, dashboard proposals): the pending approvals bottleneck. The
+ * Item 7 (contract 0.15.204; decision 2026-11-26, dashboard proposals): the pending approvals bottleneck. The
  * tasks waiting for review or approval (the population of the Approvals inbox), aged since the level opened, split
  * review against approve and grouped by the ball-in-court role. Read only. Answers unavailable without the approvals
  * and sites view rights.

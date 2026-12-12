@@ -1,6 +1,6 @@
 import type { DailyPlanRow } from '@/api/dailyPlan';
 
-/** The two tabs of My Work > Daily Plan (owner decision W7). */
+/** The two tabs of My Work > Daily Plan (decision W7). */
 export type DailyPlanTab = 'progress' | 'tomorrow';
 
 /** Every column a tab may show (Settings > My Work > Daily Plan chooses which and in which order). */

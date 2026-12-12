@@ -10,7 +10,7 @@ type Ops = DashboardOps | undefined;
 const lyd = (n: number | null | undefined, _lang: string): string => fmtNum(Math.round(n ?? 0));
 
 /**
- * Item 9 (contract 0.15.206; owner approval 2026-11-26, dashboard proposals): the restricted financial summary. The
+ * Item 9 (contract 0.15.206; decision 2026-11-26, dashboard proposals): the restricted financial summary. The
  * server sends figures only to a configured reader (setting dashboard.finance_readers), so for everyone else this card
  * renders nothing at all. Read only; never part of an export or a share link. No invoice ages: no invoice data exists.
  */

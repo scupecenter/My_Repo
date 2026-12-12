@@ -1,5 +1,5 @@
 /**
- * Central map: screen id -> the Settings page that owns that screen's configuration (settings gear, owner approval 2026-11-27).
+ * Central map: screen id -> the Settings page that owns that screen's configuration (settings gear, decision 2026-11-27).
  * Adding a screen to the gear is one row here plus `<ScreenSettingsLink screen="..." />` in its header. `tab`/`section` are the keys of SETTINGS_TABS
  * (a test checks every row against it). `adminOnly` mirrors the section of the same name in SETTINGS_TABS. The destination name in the hint comes from
  * the existing settings.section_<tab>_<section> (or settings.tab_<tab>) texts, so nothing is typed twice.

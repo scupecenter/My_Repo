@@ -10,7 +10,7 @@ type Ops = DashboardOps | undefined;
 type Part = NonNullable<NonNullable<Ops>["gecol_hlc"]["gecol"]>;
 
 /**
- * Item 4 (contract 0.15.201; owner approval 2026-11-26, dashboard proposals): GECOL power and HLC fiber readiness.
+ * Item 4 (contract 0.15.201; decision 2026-11-26, dashboard proposals): GECOL power and HLC fiber readiness.
  * Per utility: the scoped sites, how many are done (powered / in service), the waiting ones aged since the request,
  * the in-scope sites with no record, and the headline waits (civilly ready but not electrified; installed but not in
  * service). Read only; each part links to its register and answers unavailable without its view right.

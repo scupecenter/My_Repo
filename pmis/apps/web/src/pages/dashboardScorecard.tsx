@@ -23,7 +23,7 @@ const pctText = (p: number | null | undefined) =>
   p === null || p === undefined ? "—" : `${p}%`;
 
 /**
- * Item 5 (contract 0.15.202; owner approval 2026-11-26, dashboard proposals): the contractor and supplier scorecard.
+ * Item 5 (contract 0.15.202; decision 2026-11-26, dashboard proposals): the contractor and supplier scorecard.
  * The aggregate of the contractor performance report, so this card and that screen never disagree: the parties per
  * level, the on-time rectification rate of snags, the average delay and the rejection (quality fail / NCR) rate, and
  * the five worst parties. No amounts anywhere. Answers unavailable without the contractors view right.

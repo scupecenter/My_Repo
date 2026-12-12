@@ -1,5 +1,5 @@
 /**
- * Switchable UI designs (owner decision 2026-11-19, migration 0130, contract 0.15.41). The tokens live in styles/tokens.css (`[data-brand=...]` blocks);
+ * Switchable UI designs (decision 2026-11-19, migration 0130, contract 0.15.41). The tokens live in styles/tokens.css (`[data-brand=...]` blocks);
  * `current` is today's look and the default. The design is independent of the light/dark theme (users.theme) and never changes the status colours.
  */
 export const BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara'] as const;

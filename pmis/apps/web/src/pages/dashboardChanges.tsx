@@ -10,7 +10,7 @@ type Ops = DashboardOps | undefined;
 type Changes = NonNullable<Ops>["changes_meetings"];
 
 /**
- * Item 8 (contract 0.15.205; owner approval 2026-11-26, dashboard proposals): the change requests still pending and the
+ * Item 8 (contract 0.15.205; decision 2026-11-26, dashboard proposals): the change requests still pending and the
  * meeting actions past their due date. Read only. Each part answers unavailable without its own module view right.
  */
 export function OpsChangesCard({ ops }: { ops: Ops }) {

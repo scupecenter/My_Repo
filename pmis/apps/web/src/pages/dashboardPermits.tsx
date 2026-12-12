@@ -9,7 +9,7 @@ type Ops = DashboardOps | undefined;
 type Permits = NonNullable<NonNullable<Ops>["permits_hse"]>;
 
 /**
- * Item 3 (contract 0.15.200; owner approval 2026-11-26, dashboard proposals): permits and HSE. The status mix, the
+ * Item 3 (contract 0.15.200; decision 2026-11-26, dashboard proposals): permits and HSE. The status mix, the
  * permits waiting for approval, the validity pressure (expiring within 30 days, expired), the open stop-work orders
  * and the safety-check gaps of the open PTWs. Read only; links to the Permits and HSE register. The incident side of
  * item 3 lands with the Incidents register. Ordered and hidden per tab from Settings > Dashboard, like every card.

@@ -203,7 +203,7 @@ function RunDetail({ id }: { id: string }) {
   const [f, setF] = useState<DiffFilters>({ kind: '', reason: '', resolution: '', site_code: '' });
   const diffs = useMasterDiffs(id, f);
   const [applying, setApplying] = useState<false | 'apply' | 'reapply'>(false);
-  // 0.15.36 (owner decision 2026-11-17): a file another run already applied may be re-applied with direct approval, by a System Admin while the waiver is open
+  // 0.15.36 (decision 2026-11-17): a file another run already applied may be re-applied with direct approval, by a System Admin while the waiver is open
   const reapplyOffer = useHistoricalOffer(run.data?.status === 'previewed' && !!run.data?.applied_before);
   const [resolving, setResolving] = useState<MasterImportDiff | null>(null);
   if (run.isLoading) return <LoadingSkeleton />;
@@ -341,7 +341,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   const toast = useToast();
   const apply = useApplyRun();
   const [mode, setMode] = useState<'submit' | 'draft'>('submit');
-  // 0.15.36 (owner decision 2026-11-17): re-apply a file already applied, with direct approval (System Admin, waiver open, reason, step-up); the server says
+  // 0.15.36 (decision 2026-11-17): re-apply a file already applied, with direct approval (System Admin, waiver open, reason, step-up); the server says
   // `already_applied` when a plain apply is refused, and the dialog then offers the re-apply
   const [reapplyMode, setReapplyMode] = useState(reapply);
   const [alreadyApplied, setAlreadyApplied] = useState(false);
@@ -349,10 +349,10 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   // Q462 (0.14.3): "historical load: accept without documents", for a System Admin while the waiver is open; a draft has no document check
   const offer = useHistoricalOffer(mode === 'submit');
   const [hist, setHist] = useState<HistoricalChoice>(reapply ? { on: true, reason: '' } : NO_HISTORICAL);
-  // 0.15.11 (owner decision 2026-11-12): approve the submitted tasks of the historical load directly, as an admin override (no L2); only with the historical option
+  // 0.15.11 (decision 2026-11-12): approve the submitted tasks of the historical load directly, as an admin override (no L2); only with the historical option
   const [directChoice, setDirect] = useState(false);
   const direct = !!offer && hist.on && (directChoice || reapplyMode);
-  // 0.15.11 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
+  // 0.15.11 (decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
   // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham PMIS first; offered by the server to a System Admin or the holder
