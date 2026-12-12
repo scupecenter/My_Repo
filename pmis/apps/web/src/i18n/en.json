@@ -4167,6 +4167,9 @@
     "t_approval_reminder": "Approval reminder",
     "t_approval_escalated": "Approval escalated",
     "t_task_idle": "Task idle",
+    "t_due_date": "Due date",
+    "t_overdue": "Overdue",
+    "t_overdue_escalation": "Overdue escalation",
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
     "p_escalation_notice": "Escalated: {{x}}",
@@ -5974,6 +5977,20 @@
     "ev_date_moved": "date moved",
     "shifted": "moved by a suspension",
     "no_events": "No gate change recorded yet."
+  },
+  "dueDates": {
+    "title": "Due dates",
+    "note": "Reminders before a due date of snags, issues, risks, meeting actions and documents. Off until you turn it on. Sent in the morning, once for each lead day.",
+    "enabled": "Send due date reminders",
+    "enabled_hint": "The person responsible gets an in-app notice the set number of days before the due date. Nothing is blocked and nothing changes.",
+    "lead": "Days before (up to 6 numbers from 0 to 90, separated by commas)",
+    "lead_bad": "Up to 6 whole numbers from 0 to 90.",
+    "sources": "Which dates",
+    "snag": "Snag target date",
+    "issue": "Issue due date",
+    "risk": "Risk review and target dates",
+    "meeting_action": "Meeting action due date",
+    "document": "Document expiry date"
   },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
@@ -12777,6 +12794,18 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "dueEscalation": {
+    "title": "Overdue escalation",
+    "note": "Overdue holder notices and escalation to the region targets, with quiet hours. Off until you turn it on; in-app notices only, checked every hour.",
+    "enabled": "Send overdue reminders and escalation",
+    "overdue_days": "Overdue days (up to 6 numbers from 1 to 90, separated by commas)",
+    "escalate_after_days": "Escalate after (days overdue)",
+    "quiet_start": "Quiet hours start (hour)",
+    "quiet_end": "Quiet hours end (hour)",
+    "in_app": "In-app notices",
+    "external_off": "Email and push stay off.",
+    "bad": "Check the overdue days list."
   },
   "mailbox": {
     "title": "Mail",
