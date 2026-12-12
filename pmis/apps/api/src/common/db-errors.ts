@@ -342,6 +342,85 @@ export function mapDbError(e: unknown): ProblemException | null {
       return null;
     case '23503':
       return new ProblemException(409, 'invalid_transition', { detail: 'The change conflicts with related data.' });
+    case '22023': {
+      // Messaging doors (2110 channels, 8067 reactions) raise their state refusals as invalid_parameter_value.
+      if (/the channel is archived/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The channel is archived.' });
+      }
+      if (/the thread is muted/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The thread is muted.' });
+      }
+      if (/the draft is longer than the character limit/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The draft is longer than the character limit.' });
+      }
+      if (/the channel is at its guest limit/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The channel is at its guest limit.' });
+      }
+      if (/this person is already in the channel/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'This person is already in the channel.' });
+      }
+      if (/a guest leaves through the external channel doors/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A guest leaves through the external channel doors.' });
+      }
+      if (/an external channel stays external|a guest mark never changes|guests belong to external channels only|a guest carries the invited email|only a guest carries an invited email|the guest email is not an email address/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: msg.trim().charAt(0).toUpperCase() + msg.trim().slice(1).replace(/[.!?]*$/, '') + '.' });
+      }
+      if (/a removed message cannot be pinned/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });
+      }
+      if (/a removed message cannot be reacted to/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be reacted to.' });
+      }
+      if (/a removed message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot start a thread.' });
+      }
+      if (/a system message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A system message cannot start a thread.' });
+      }
+      if (/a status note is 140 characters at most/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A status note is 140 characters at most.' });
+      }
+      if (/the clear-after time is in the past/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The clear-after time is in the past.' });
+      }
+      if (/the edit window has closed/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The edit window has closed.' });
+      }
+      if (/the delete window has closed/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The delete window has closed.' });
+      }
+      if (/a deleted message cannot be edited/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A deleted message cannot be edited.' });
+      }
+      if (/a deleted message cannot be forwarded/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A deleted message cannot be forwarded.' });
+      }
+      if (/presence reads at most 200 users/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'Presence reads at most 200 users.' });
+      }
+      if (/link previews read at most 50 messages/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'Link previews read at most 50 messages.' });
+      }
+      if (/the link does not belong to the message/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The link does not belong to the message.' });
+      }
+      if (/the url hash does not match the url/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The link hash does not match the address.' });
+      }
+      if (/a preview is ok, failed or refused/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A preview is ok, failed or refused.' });
+      }
+      if (/unknown filter/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The filter is not valid.' });
+      }
+      if (/bad cursor/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The cursor is not valid.' });
+      }
+      if (/unknown message|not a channel/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The message does not exist.' });
+      }
+      return null;
+    }
     case 'P0001': {
       const wf = mapWfError(msg);
       if (wf) return wf;

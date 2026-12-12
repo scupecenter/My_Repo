@@ -84,8 +84,18 @@ describe('media notices', () => {
   it('photo slots below the minimum: one notice per site and person inside the repeat window', async () => {
     await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
     await db.query(`UPDATE document_files SET withdrawn_at = now() WHERE slot_id = $1`, [ids.slot]);
-    const first = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
-    const rows = (await db.query(`SELECT user_id, link FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
+    // The media.gallery setting is shared with test files that run at the same time (media-gallery.test.ts switches the
+    // gallery off for a moment): switch it on first and try again a few times before judging, as the export test below does.
+    await setNotify({ enabled: true, notify_min_photos: true });
+    let first = 0;
+    let rows: { user_id: string; link: string | null }[] = [];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      first = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
+      rows = (await db.query(`SELECT user_id, link FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
+      if (rows.length > 0) break;
+      await new Promise((r) => setTimeout(r, 1000));
+      await setNotify({ enabled: true, notify_min_photos: true });
+    }
     expect(first).toBeGreaterThanOrEqual(rows.length);
     for (const r of rows) expect(r.link).toBe(`/library/media?q=${ids.code}`);
     const again = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;

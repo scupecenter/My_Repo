@@ -82,7 +82,8 @@ const EXACT: Record<string, string> = {
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready",
-  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record",
+  "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [
@@ -90,6 +91,8 @@ const PATTERNS: [RegExp, string][] = [
   [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],
   [/^Reminder: (.+)$/, 'p_reminder'],
+  [/^Updated: (.+)$/, 'p_meeting_updated'],
+  [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],
