@@ -56,6 +56,14 @@ export function DisplaySettings() {
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-paste-preview-mandatory" checked={v.paste_preview_mandatory} onChange={(e) => setF({ ...v, paste_preview_mandatory: e.target.checked })} />{t('tstd.display_paste_preview_mandatory')}</label>
+      <div className="space-y-1">
+        <label className="text-sm font-semibold" htmlFor="display-default-paste-preview-threshold">{t('tstd.display_paste_preview_threshold')}</label>
+        <input id="display-default-paste-preview-threshold" type="number" min={1} max={5000} step={10} className="input max-w-40" disabled={!can || !v.paste_preview_mandatory} data-testid="display-default-paste-preview-threshold" value={v.paste_preview_threshold ?? 100} onChange={(e) => setF({ ...v, paste_preview_threshold: Number(e.target.value) })} />
+        <p className="text-xs text-mute">{t('tstd.display_paste_preview_threshold_hint')}</p>
+        <FieldErr errs={errs} path="/defaults/paste_preview_threshold" />
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-paste-header-matching" checked={v.paste_header_matching} onChange={(e) => setF({ ...v, paste_header_matching: e.target.checked })} />{t('tstd.display_paste_header_matching')}</label>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (

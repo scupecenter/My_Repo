@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -40,6 +40,30 @@ export class RegistersController {
   @HttpCode(201)
   async create(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.create(auth, key, body));
+  }
+
+  /** C3-3 (migration 10424): record one header-matched paste, fill down or cut as one bulk operation (one bulk_action_id, one row). */
+  @Post(':key/records/bulk-operations')
+  @HttpCode(201)
+  async recordBulkOperation(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.registers.recordBulkOperation(auth, key, body);
+  }
+
+  /** C3-3: the caller's saved paste column mapping for this register (and source, when named). */
+  @Get(':key/paste-mappings')
+  async pasteMapping(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
+    return this.registers.pasteMapping(auth, key, q);
+  }
+
+  @Put(':key/paste-mappings')
+  async savePasteMapping(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.registers.savePasteMapping(auth, key, body);
+  }
+
+  @Delete(':key/paste-mappings')
+  @HttpCode(200)
+  async deletePasteMapping(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
+    return this.registers.deletePasteMapping(auth, key, q);
   }
 
   @Get(':key/records/:id')

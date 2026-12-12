@@ -13415,6 +13415,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/bulk-operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record one grid bulk operation (C3-3) */
+        post: operations["recordRegisterBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/paste-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /** The caller's saved paste column mapping (C3-3) */
+        get: operations["getRegisterPasteMapping"];
+        /** Save the caller's paste column mapping (C3-3) */
+        put: operations["saveRegisterPasteMapping"];
+        post?: never;
+        /** Forget the caller's paste column mapping (C3-3) */
+        delete: operations["deleteRegisterPasteMapping"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}": {
         parameters: {
             query?: never;
@@ -25898,6 +25940,12 @@ export interface components {
             select_all_max?: number;
             /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             rangeedit?: boolean;
+            /** @description 0.15.10424 (10424, C3-3). A paste above the threshold must show its preview (mapping and errors) before writing. Optional in a PUT; the GET always returns it (default true). */
+            paste_preview_mandatory?: boolean;
+            /** @description 0.15.10424 (10424, C3-3). The cell count above which the paste preview is mandatory. Optional in a PUT; the GET always returns it (default 100). */
+            paste_preview_threshold?: number;
+            /** @description 0.15.10424 (10424, C3-3). Match pasted headers to columns by name (fuzzy, Arabic/English synonyms, organisation column synonyms, saved mappings). Optional in a PUT; the GET always returns it (default true). */
+            paste_header_matching?: boolean;
         };
         TableDisplaySetting: {
             defaults: components["schemas"]["TableDisplay"];
@@ -25905,6 +25953,46 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
+        };
+        PasteMapping: {
+            register_key: string;
+            source: string;
+            mapping: {
+                [key: string]: string | null;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        PasteMappingInput: {
+            /** @description The source the mapping belongs to (empty for the register default). */
+            source?: string;
+            mapping: {
+                [key: string]: string | null;
+            };
+        };
+        RegisterBulkOperationInput: {
+            /** Format: uuid */
+            bulk_action_id: string;
+            /** @enum {string} */
+            kind: "paste_headers" | "fill_down" | "cut";
+            rows_created?: number;
+            rows_rejected: number;
+            /** @enum {string} */
+            status: "done" | "partial" | "failed";
+        };
+        RegisterBulkOperation: {
+            /** Format: uuid */
+            bulk_action_id: string;
+            register_key: string;
+            kind: string;
+            rows_created: number;
+            rows_rejected: number;
+            /** @enum {string} */
+            status: "done" | "partial" | "failed";
+            /** Format: date-time */
+            created_at?: string;
+            /** @description True when this bulk_action_id was already recorded; nothing was recorded twice. */
+            duplicate?: boolean;
         };
         UiAvatars: {
             /** @enum {string} */
@@ -59205,6 +59293,112 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordRegisterBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterBulkOperationInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                content: {
+                    "application/json": components["schemas"]["RegisterBulkOperation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterPasteMapping: {
+        parameters: {
+            query?: {
+                source?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved mapping. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PasteMapping"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveRegisterPasteMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteMappingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PasteMapping"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteRegisterPasteMapping: {
+        parameters: {
+            query?: {
+                source?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten (the empty mapping). */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PasteMapping"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getRegisterRecord: {

@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10424 (2026-12-12, C3-3): copy with headers, multiple ranges, paste preview and header matching (migration 10424, mirror `db/sql/10424_paste_headers_preview.sql`). Additive. The register grid copies one or more ranges (Ctrl/Cmd+click, Shift extends; a copy-range button on touch) with the visible translated column names, never internal codes; copy is a read (view and zones only). A pasted block whose first row names columns is matched by header name — fuzzy, with Arabic/English synonyms, the organisation column synonyms of Settings > Imports, and the caller's saved mapping — never by position; a computed/derived or locked column is refused as a target and an unmatched column is shown skipped with its reason or mapped by hand in the preview. The preview (mapping, cells to write, skipped cells with reasons, frozen records shown skipped) writes nothing, opens automatically above the organisation threshold (`paste_preview_threshold`, default 100, mandatory while `paste_preview_mandatory` is on) and always for an unmatched or refused column; the confirmed cells write through the one-record update, so the server is the final judge, and one undo restores the before values. The context menu (right-click, Menu key, Shift+F10, long press) offers copy, copy with headers, fill down and cut; paste stays Ctrl+V because a menu cannot read the clipboard. The risk register is the first application: risk/probability/impact/exposure/owner/response/status synonyms in Arabic and English, and probability/impact words (low/medium/high, منخفض/متوسط/عالي) convert to the register values. New `POST /registers/{register_key}/records/bulk-operations` (`recordRegisterBulkOperation`, edit on the register): one header-matched paste, fill down or cut recorded as one row in `register_bulk_operations` under one `bulk_action_id` (the same id twice records once). New `GET`/`PUT`/`DELETE /registers/{register_key}/paste-mappings` (`getRegisterPasteMapping`/`saveRegisterPasteMapping`/`deleteRegisterPasteMapping`, view on the register): the caller's own saved mapping per register and source; codes the register does not have are dropped on save. `TableDisplay` gains the optional `paste_preview_mandatory` (default true), `paste_preview_threshold` (1..5000, default 100) and `paste_header_matching` (default true); Settings > Screens > Tables. A paste over 5,000 cells is refused whole. No permission change beyond the existing register view/edit rights.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -20628,6 +20629,93 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/bulk-operations:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    post:
+      tags: [registers]
+      operationId: recordRegisterBulkOperation
+      summary: Record one grid bulk operation (C3-3)
+      description: |
+        0.15.10424 (migration 10424, C3-3). Records one header-matched paste, fill down or cut as one row in
+        `register_bulk_operations`, the single auditable unit of the operation under one `bulk_action_id`; the
+        same id twice records once and the answer carries `duplicate: true`. The cell writes themselves go
+        through the one-record update, which re-checks every record. Needs `edit` on the register's module
+        (403 `action_forbidden` otherwise). `rows_created` counts the cells written for these kinds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterBulkOperationInput'}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterBulkOperation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/paste-mappings:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: getRegisterPasteMapping
+      summary: The caller's saved paste column mapping (C3-3)
+      description: '0.15.10424 (migration 10424, C3-3). The caller''s own saved mapping for this register and source (empty when none is saved). Needs `view` on the register''s module; copy and mapping are reads.'
+      parameters:
+      - name: source
+        in: query
+        schema: {type: string, maxLength: 120}
+      responses:
+        '200':
+          description: The saved mapping.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasteMapping'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: saveRegisterPasteMapping
+      summary: Save the caller's paste column mapping (C3-3)
+      description: '0.15.10424 (migration 10424, C3-3). Replaces the caller''s mapping for this register and source. Only field codes the register has are kept; a null value means the column is always skipped.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasteMappingInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasteMapping'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [registers]
+      operationId: deleteRegisterPasteMapping
+      summary: Forget the caller's paste column mapping (C3-3)
+      description: '0.15.10424 (migration 10424, C3-3). Deletes the caller''s mapping for this register and source; the next paste maps from names and synonyms again.'
+      parameters:
+      - name: source
+        in: query
+        schema: {type: string, maxLength: 120}
+      responses:
+        '200':
+          description: Forgotten (the empty mapping).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PasteMapping'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /registers/{register_key}/records/{record_id}:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -36026,6 +36114,9 @@ components:
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
         select_all_max: { type: integer, minimum: 100, maximum: 5000, description: '0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000).' }
         rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+        paste_preview_mandatory: { type: boolean, description: '0.15.10424 (10424, C3-3). A paste above the threshold must show its preview (mapping and errors) before writing. Optional in a PUT; the GET always returns it (default true).' }
+        paste_preview_threshold: { type: integer, minimum: 1, maximum: 5000, description: '0.15.10424 (10424, C3-3). The cell count above which the paste preview is mandatory. Optional in a PUT; the GET always returns it (default 100).' }
+        paste_header_matching: { type: boolean, description: '0.15.10424 (10424, C3-3). Match pasted headers to columns by name (fuzzy, Arabic/English synonyms, organisation column synonyms, saved mappings). Optional in a PUT; the GET always returns it (default true).' }
     TableDisplaySetting:
       type: object
       required: [defaults, version]
@@ -36034,6 +36125,50 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
+    PasteMapping:
+      type: object
+      required: [register_key, source, mapping]
+      description: '0.15.10424 (10424, C3-3). One person''s saved paste column mapping for one register and source: source header to field code, or null to skip the column.'
+      properties:
+        register_key: { type: string }
+        source: { type: string }
+        mapping:
+          type: object
+          additionalProperties: { type: [string, 'null'] }
+        updated_at: { type: [string, 'null'], format: date-time }
+    PasteMappingInput:
+      type: object
+      required: [mapping]
+      additionalProperties: false
+      properties:
+        source: { type: string, maxLength: 120, description: 'The source the mapping belongs to (empty for the register default).' }
+        mapping:
+          type: object
+          maxProperties: 200
+          additionalProperties: { type: [string, 'null'] }
+    RegisterBulkOperationInput:
+      type: object
+      required: [bulk_action_id, kind, rows_rejected, status]
+      additionalProperties: false
+      description: '0.15.10424 (10424, C3-3). One grid bulk operation to record; rows_created counts the cells written.'
+      properties:
+        bulk_action_id: { type: string, format: uuid }
+        kind: { type: string, enum: [paste_headers, fill_down, cut] }
+        rows_created: { type: integer, minimum: 0, maximum: 5000 }
+        rows_rejected: { type: integer, minimum: 0, maximum: 5000 }
+        status: { type: string, enum: [done, partial, failed] }
+    RegisterBulkOperation:
+      type: object
+      required: [bulk_action_id, register_key, kind, rows_created, rows_rejected, status]
+      properties:
+        bulk_action_id: { type: string, format: uuid }
+        register_key: { type: string }
+        kind: { type: string }
+        rows_created: { type: integer }
+        rows_rejected: { type: integer }
+        status: { type: string, enum: [done, partial, failed] }
+        created_at: { type: string, format: date-time }
+        duplicate: { type: boolean, description: 'True when this bulk_action_id was already recorded; nothing was recorded twice.' }
     UiAvatars:
       type: object
       additionalProperties: false
