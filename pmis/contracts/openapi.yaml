@@ -75,6 +75,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.10032 (2026-12-12): data intake DI-7, the file inbox (migration 10032, mirror `db/sql/10032_file_inbox.sql`). Additive. New setting `imports.inbox` = {`enabled` (default off), `min_score` 1 to 10 (default 2), `max_file_mb` 1 to 5 (default 5), `max_tables` 1 to 20 (default 20), `max_rows` 100 to 10000 (default 5000), `rules` 1 to 20, one rule per kind} with `GET`/`PUT /settings/imports/inbox` (`getImportsInbox`, every signed-in user; `setImportsInbox`, a System Admin or a delegate of `settings` edit for all regions, a reason, If-Match, audited as `imports_inbox_update`). New `POST /import-intake/inbox` (`uploadImportInbox`, multipart .xlsx, `dry=1` shows the plan only): the free-layout reader (DI-6) reads the file with the limits of the setting, the classifier scores each table per column (an exact header word 3, a header that contains a word 2; a tie is decided site, contractor, user, demand, project) and shows the score and the chosen kind or why the table is skipped; storing puts the names of the site, contractor and user tables in the review queue (DI-3, one batch per file, `inbox/<file name>`), and writes one audit row `inbox stored N names from file X` (the file name only). Demand and project tables are shown but never staged (demand intake, PMO-02, is not built yet). New schemas InboxRule, ImportsInbox, ImportsInboxInput, InboxTablePlan, InboxPlan, InboxStoreResult. No table, no permission change.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -14115,6 +14116,48 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/imports/inbox:
+    get:
+      tags: [settings]
+      operationId: getImportsInbox
+      summary: The file inbox rules and limits (imports.inbox)
+      description: '0.15.10032. Every signed-in user may read it. `enabled` (default off): storing needs the inbox on; a plan (`dry=1` on the upload) is allowed while it is off. `min_score` (1 to 10, default 2): the lowest score at which a table is classified. `max_file_mb` (1 to 5, default 5): the largest file. `max_tables` (1 to 20, default 20): the most tables per file. `max_rows` (100 to 10000, default 5000): the most rows per table. `rules` (1 to 20, one rule per kind): the header words of each kind, in English and Arabic.'
+      responses:
+        '200':
+          description: The inbox setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsInbox
+      summary: Change the file inbox rules and limits (reason, If-Match, audited)
+      description: '0.15.10032. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range, a rule has no kind or no words, or two rules share a kind. Audited `imports_inbox_update` with before and after.'
+      x-db-path: admin_set_imports_inbox
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsInboxInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/pm-schedules:
     get:
       tags: [settings]
@@ -22581,6 +22624,34 @@ paths:
               schema: {$ref: '#/components/schemas/IntakeDecideResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/inbox:
+    post:
+      tags: [templates]
+      operationId: uploadImportInbox
+      summary: Upload a spreadsheet to the file inbox (plan, or store in the review queue)
+      description: '0.15.10032. `templates` view (403 `action_forbidden` otherwise). One .xlsx file (multipart, `file`); a larger file than `max_file_mb` is refused (413), a file that is not an .xlsx is refused (422). `dry=1` shows the plan only and writes nothing. Storing needs the inbox on (422 otherwise) and puts the names of the site, contractor and user tables in the review queue (one batch per file, `inbox/<file name>`); demand and project tables are shown but never staged. When names are stored, one audit row is written: `inbox stored N names from file X` (the file name only).'
+      x-db-path: intake_stage
+      parameters:
+      - {name: dry, in: query, schema: {type: string, enum: ['1']}, description: 'Show the plan only; writes nothing.'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: 'The .xlsx file.'}
+      responses:
+        '200':
+          description: The plan, and what was stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InboxStoreResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /import-aliases:
     get:
@@ -38715,6 +38786,112 @@ components:
                     label: { type: string }
                     score: { type: integer, minimum: 0, maximum: 100 }
                     reason: { type: string, enum: [code, alias, name, similar] }
+    InboxRule:
+      type: object
+      description: '0.15.10032. One rule of the file inbox: the header words that make a table this kind.'
+      required: [kind, words]
+      properties:
+        kind: { type: string, enum: [site, contractor, user, demand, project] }
+        words: { type: array, minItems: 1, maxItems: 50, items: { type: string, minLength: 1, maxLength: 80 } }
+    ImportsInbox:
+      type: object
+      description: '0.15.10032. The setting `imports.inbox`: the file inbox rules and limits.'
+      required: [enabled, min_score, max_file_mb, max_tables, max_rows, rules, defaults, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        min_score: { type: integer, minimum: 1, maximum: 10 }
+        max_file_mb: { type: integer, minimum: 1, maximum: 5 }
+        max_tables: { type: integer, minimum: 1, maximum: 20 }
+        max_rows: { type: integer, minimum: 100, maximum: 10000 }
+        rules: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/InboxRule' } }
+        defaults:
+          type: object
+          required: [enabled, min_score, max_file_mb, max_tables, max_rows, rules]
+          properties:
+            enabled: { type: boolean }
+            min_score: { type: integer }
+            max_file_mb: { type: integer }
+            max_tables: { type: integer }
+            max_rows: { type: integer }
+            rules: { type: array, items: { $ref: '#/components/schemas/InboxRule' } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ImportsInboxInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, min_score, max_file_mb, max_tables, max_rows, rules, reason]
+      properties:
+        enabled: { type: boolean }
+        min_score: { type: integer, minimum: 1, maximum: 10 }
+        max_file_mb: { type: integer, minimum: 1, maximum: 5 }
+        max_tables: { type: integer, minimum: 1, maximum: 20 }
+        max_rows: { type: integer, minimum: 100, maximum: 10000 }
+        rules: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/InboxRule' } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    InboxTablePlan:
+      type: object
+      description: '0.15.10032. One table of the file inbox plan: its kind and score, or why it is skipped, and its names.'
+      required: [sheet, header_row, kind, score, scores, skip_reason, names, duplicates, skipped_long, staged]
+      properties:
+        sheet: { type: string }
+        title: { type: [string, 'null'] }
+        header_row: { type: integer }
+        name_column: { type: [string, 'null'] }
+        kind: { type: [string, 'null'], enum: [site, contractor, user, demand, project, null] }
+        score: { type: integer }
+        scores: { type: object, additionalProperties: { type: integer } }
+        skip_reason: { type: [string, 'null'], enum: [no_rule_matched, below_min_score, no_name_column, no_values, null] }
+        names: { type: array, items: { type: string } }
+        duplicates: { type: integer }
+        skipped_long: { type: integer }
+        staged: { type: boolean }
+        note: { type: [string, 'null'] }
+    InboxPlan:
+      type: object
+      description: '0.15.10032. The plan of a file for the file inbox.'
+      required: [file_name, enabled, tables, totals]
+      properties:
+        file_name: { type: string }
+        enabled: { type: boolean }
+        tables: { type: array, items: { $ref: '#/components/schemas/InboxTablePlan' } }
+        totals:
+          type: object
+          required: [tables, planned, skipped, names]
+          properties:
+            tables: { type: integer }
+            planned: { type: integer }
+            skipped: { type: integer }
+            names: { type: integer }
+    InboxStoreResult:
+      type: object
+      description: '0.15.10032. The plan of a file, and what storing it put in the review queue (null until stored).'
+      required: [file_name, enabled, tables, totals, stored, audit]
+      properties:
+        file_name: { type: string }
+        enabled: { type: boolean }
+        tables: { type: array, items: { $ref: '#/components/schemas/InboxTablePlan' } }
+        totals:
+          type: object
+          required: [tables, planned, skipped, names]
+          properties:
+            tables: { type: integer }
+            planned: { type: integer }
+            skipped: { type: integer }
+            names: { type: integer }
+        stored:
+          type: [array, 'null']
+          items:
+            type: object
+            required: [kind, staged, already_known, already_waiting, skipped]
+            properties:
+              kind: { type: string, enum: [site, contractor, user] }
+              staged: { type: integer }
+              already_known: { type: integer }
+              already_waiting: { type: integer }
+              skipped: { type: integer }
+        audit: { type: [string, 'null'] }
     TemplateChangeNotice:
       type: object
       description: '0.15.203. The setting `templates.change_notice`.'

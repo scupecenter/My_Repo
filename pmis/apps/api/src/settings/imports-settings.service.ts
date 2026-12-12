@@ -20,6 +20,35 @@ const matchSchema = z.object({
 
 const mergeSchema = z.object({ reason: z.string().trim().min(3).max(1000), templates_owner: z.boolean() }).strict();
 
+const inboxRuleSchema = z.object({ kind: z.enum(['site', 'contractor', 'user', 'demand', 'project']), words: z.array(z.string().trim().min(1).max(80)).min(1).max(50) }).strict();
+const inboxSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  enabled: z.boolean(),
+  min_score: z.number().int().min(1).max(10),
+  max_file_mb: z.number().int().min(1).max(5),
+  max_tables: z.number().int().min(1).max(20),
+  max_rows: z.number().int().min(100).max(10000),
+  rules: z.array(inboxRuleSchema).min(1).max(20).refine((r) => new Set(r.map((x) => x.kind)).size === r.length, { message: 'One rule per kind.' }),
+}).strict();
+
+interface InboxRuleJson {
+  kind: 'site' | 'contractor' | 'user' | 'demand' | 'project';
+  words: string[];
+}
+interface InboxJson {
+  enabled: boolean;
+  min_score: number;
+  max_file_mb: number;
+  max_tables: number;
+  max_rows: number;
+  rules: InboxRuleJson[];
+  defaults: { enabled: boolean; min_score: number; max_file_mb: number; max_tables: number; max_rows: number; rules: InboxRuleJson[] };
+  updated_at: string | null;
+  updated_by: string | null;
+  version: number;
+  can_edit: boolean;
+}
+
 const matchTestSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), values: z.array(z.string().max(200)).min(1).max(50) }).strict();
 
 interface MatchJson {
@@ -146,6 +175,29 @@ export class ImportsSettingsService {
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);
     const j = r[0]!.j;
     return { ...j, updated_by: await this.who(j.updated_by) };
+  }
+
+  private async inboxDto(j: InboxJson) {
+    return {
+      enabled: j.enabled, min_score: j.min_score, max_file_mb: j.max_file_mb, max_tables: j.max_tables, max_rows: j.max_rows,
+      rules: j.rules, defaults: j.defaults, updated_at: j.updated_at, updated_by: await this.who(j.updated_by), version: j.version, can_edit: j.can_edit,
+    };
+  }
+
+  /** GET /settings/imports/inbox (DI-7, migration 10032): the file inbox rules and limits. */
+  async getInbox() {
+    const r = await this.db.tx.$queryRaw<{ j: InboxJson }[]>(Prisma.sql`SELECT imports_inbox_json() AS j`);
+    return this.inboxDto(r[0]!.j);
+  }
+
+  /** PUT /settings/imports/inbox */
+  async putInbox(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(inboxSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: InboxJson }[]>(Prisma.sql`
+      SELECT admin_set_imports_inbox(${JSON.stringify({ enabled: b.enabled, min_score: b.min_score, max_file_mb: b.max_file_mb, max_tables: b.max_tables, max_rows: b.max_rows, rules: b.rules })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return this.inboxDto(r[0]!.j);
   }
 
   /** PUT /settings/imports/merge (9342, #3463: the change needs step-up; the DB raises step_up_required) */

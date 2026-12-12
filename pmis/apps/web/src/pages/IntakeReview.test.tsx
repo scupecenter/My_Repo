@@ -48,4 +48,23 @@ describe('data intake review queue (mock API)', () => {
     await u.click(screen.getByTestId('intake-stage'));
     await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('Brand New Site'));
   });
+}
+  it('DI-7: a file shows its plan first (score and kind, or why a table is skipped) and storing puts its names in the queue', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<IntakeReview />);
+    await screen.findByTestId('intake-table');
+    const file = new File(['x'], 'plan.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    await u.upload(screen.getByTestId('inbox-file'), file);
+    await u.click(screen.getByTestId('inbox-preview'));
+    const plan = await screen.findByTestId('inbox-plan');
+    expect(plan).toHaveTextContent('New Inbox Site');
+    expect(plan).toHaveTextContent('New Demand');
+    const rows = await screen.findAllByTestId(/^inbox-plan-row-/);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('New Inbox Site');
+    expect(rows[1]).toHaveTextContent('New Demand');
+    await u.click(screen.getByTestId('inbox-store'));
+    await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('New Inbox Site'));
+  });
 });

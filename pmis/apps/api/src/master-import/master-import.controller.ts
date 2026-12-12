@@ -136,4 +136,12 @@ export class TemplateMappingController {
   intakeDecide(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mapping.intakeDecide(auth, body);
   }
+
+  /** DI-7 (migration 10032): a spreadsheet file for the file inbox. `dry=1` shows the plan only (writes nothing); storing puts the names of the site, contractor and user tables in the review queue. */
+  @Post('import-intake/inbox')
+  @HttpCode(200)
+  @UseInterceptors(UploadInterceptor)
+  inboxUpload(@Auth() auth: AuthContext, @Upload() file: UploadedFile | undefined, @Query('dry') dry: string | undefined) {
+    return this.mapping.inboxUpload(auth, file, dry === '1');
+  }
 }

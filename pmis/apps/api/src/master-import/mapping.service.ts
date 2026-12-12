@@ -8,6 +8,9 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { readFreeLayout } from './free-layout';
+import { classifyInbox, type InboxRule } from './inbox-classify';
+import type { UploadedFile } from '../templates/upload.interceptor';
 
 /**
  * Q207: the template mapping screen (the task fields the stream templates and the Master sheet carry), and Q8 / Q10: the role and region aliases the
@@ -214,5 +217,58 @@ export class MappingService {
     const b = parse(decideBody, raw);
     return this.call<Record<string, unknown>>(Prisma.sql`
       SELECT intake_decide(${b.action}::text, ${b.ids ?? null}::uuid[], ${b.reason}::text, ${b.target ?? null}::text, ${b.batch ?? null}::text) AS r`);
+  }
+
+  /**
+   * POST /import-intake/inbox : a spreadsheet file for the file inbox (DI-7, migration 10032). The file is read by the free-layout reader
+   * (DI-6) with the limits of the inbox setting, its tables are classified by the inbox rules, and — unless dry — the names of the site,
+   * contractor and user tables are put in the review queue (intake_stage, 500 names per call, one batch per file). A plan (dry) writes nothing
+   * and is allowed while the inbox is off; storing needs the inbox on (422 `inbox_disabled` otherwise). A file larger than the setting
+   * (max_file_mb, 1 to 5 MB) is refused (413); a file that is not an .xlsx is refused (422). When names are stored, one audit row is written:
+   * `inbox stored N names from file X` (the file name only, no content). Demand and project tables are shown in the plan but never staged.
+   */
+  async inboxUpload(auth: AuthContext, file: UploadedFile | undefined, dry: boolean): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'An .xlsx file is required.' }]);
+    const cfg = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT imports_inbox_json() AS j`);
+    const j = cfg[0]!.j as { enabled: boolean; min_score: number; max_file_mb: number; max_tables: number; max_rows: number; rules: InboxRule[] };
+    if (file.size > j.max_file_mb * 1024 * 1024) {
+      throw new ProblemException(413, 'validation_failed', {
+        detail: `The file is larger than ${j.max_file_mb} MB.`,
+        extra: { reason: 'file_too_large' },
+      });
+    }
+    const read = readFreeLayout(file.originalname, file.buffer, { maxTables: j.max_tables, maxRows: j.max_rows, headerLookAhead: 3, maxGapRows: 2 });
+    if (!read.ok) throw problems.validation([{ path: '/file', code: 'invalid', message: read.detail }]);
+    const tables = read.sheets.flatMap((s) => s.tables);
+    const plan = classifyInbox(file.originalname, tables, j.rules, { min_score: j.min_score, max_tables: j.max_tables, max_rows: j.max_rows }, j.enabled);
+    if (dry) return { ...plan, stored: null, audit: null };
+    if (!j.enabled) {
+      throw problems.validation([{ path: '/file', code: 'invalid', message: 'The file inbox is off. Turn it on in Settings > Imports first.' }]);
+    }
+    const batch = `inbox/${file.originalname}`.slice(0, 80);
+    const stored: { kind: string; staged: number; already_known: number; already_waiting: number; skipped: number }[] = [];
+    let names = 0;
+    for (const t of plan.tables) {
+      if (!t.staged || !t.kind || !t.names.length) continue;
+      const values = t.names.map((v) => ({ value: v, source: `${t.sheet} · table ${t.header_row}`.slice(0, 200) }));
+      const agg = { kind: t.kind, staged: 0, already_known: 0, already_waiting: 0, skipped: 0 };
+      for (let i = 0; i < values.length; i += 500) {
+        const r = await this.call<Record<string, unknown>>(Prisma.sql`
+          SELECT intake_stage(${t.kind}::text, ${JSON.stringify(values.slice(i, i + 500))}::jsonb, ${batch}::text) AS r`);
+        agg.staged += (r.staged as number) ?? 0;
+        agg.already_known += (r.already_known as number) ?? 0;
+        agg.already_waiting += (r.already_waiting as number) ?? 0;
+        agg.skipped += (r.skipped as number) ?? 0;
+      }
+      names += agg.staged;
+      stored.push(agg);
+    }
+    const audit = names > 0 ? `inbox stored ${names} names from file ${file.originalname}` : null;
+    if (audit) {
+      await this.db.tx.$executeRaw`SELECT log_audit_write('inbox_stored', 'import', ${file.originalname.slice(0, 120)}::text, NULL,
+        ${JSON.stringify({ names, file: file.originalname, batch })}::jsonb, ${audit}::text)`;
+    }
+    return { ...plan, stored, audit };
   }
 }

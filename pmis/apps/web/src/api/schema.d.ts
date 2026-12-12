@@ -8873,6 +8873,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/imports/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The file inbox rules and limits (imports.inbox)
+         * @description 0.15.10032. Every signed-in user may read it. `enabled` (default off): storing needs the inbox on; a plan (`dry=1` on the upload) is allowed while it is off. `min_score` (1 to 10, default 2): the lowest score at which a table is classified. `max_file_mb` (1 to 5, default 5): the largest file. `max_tables` (1 to 20, default 20): the most tables per file. `max_rows` (100 to 10000, default 5000): the most rows per table. `rules` (1 to 20, one rule per kind): the header words of each kind, in English and Arabic.
+         */
+        get: operations["getImportsInbox"];
+        /**
+         * Change the file inbox rules and limits (reason, If-Match, audited)
+         * @description 0.15.10032. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). 422 `validation_failed` when a value is out of range, a rule has no kind or no words, or two rules share a kind. Audited `imports_inbox_update` with before and after.
+         */
+        put: operations["setImportsInbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules": {
         parameters: {
             query?: never;
@@ -14681,6 +14705,29 @@ export interface paths {
          * @description 0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).
          */
         post: operations["decideImportIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/inbox": {
+        parameters: {
+            query?: {
+                /** @description Show the plan only; writes nothing. */
+                dry?: "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a spreadsheet to the file inbox (plan, or store in the review queue)
+         * @description 0.15.10032. `templates` view (403 `action_forbidden` otherwise). One .xlsx file (multipart, `file`); a larger file than `max_file_mb` is refused (413), a file that is not an .xlsx is refused (422). `dry=1` shows the plan only and writes nothing. Storing needs the inbox on (422 otherwise) and puts the names of the site, contractor and user tables in the review queue (one batch per file, `inbox/<file name>`); demand and project tables are shown but never staged. When names are stored, one audit row is written: `inbox stored N names from file X` (the file name only).
+         */
+        post: operations["uploadImportInbox"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28480,6 +28527,97 @@ export interface components {
                     reason: "code" | "alias" | "name" | "similar";
                 }[];
             }[];
+        };
+        /** @description 0.15.10032. One rule of the file inbox: the header words that make a table this kind. */
+        InboxRule: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user" | "demand" | "project";
+            words: string[];
+        };
+        /** @description 0.15.10032. The setting `imports.inbox`: the file inbox rules and limits. */
+        ImportsInbox: {
+            enabled: boolean;
+            min_score: number;
+            max_file_mb: number;
+            max_tables: number;
+            max_rows: number;
+            rules: components["schemas"]["InboxRule"][];
+            defaults: {
+                enabled: boolean;
+                min_score: number;
+                max_file_mb: number;
+                max_tables: number;
+                max_rows: number;
+                rules: components["schemas"]["InboxRule"][];
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ImportsInboxInput: {
+            enabled: boolean;
+            min_score: number;
+            max_file_mb: number;
+            max_tables: number;
+            max_rows: number;
+            rules: components["schemas"]["InboxRule"][];
+            reason: string;
+        };
+        /** @description 0.15.10032. One table of the file inbox plan: its kind and score, or why it is skipped, and its names. */
+        InboxTablePlan: {
+            sheet: string;
+            title?: string | null;
+            header_row: number;
+            name_column?: string | null;
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user" | "demand" | "project" | null;
+            score: number;
+            scores: {
+                [key: string]: number;
+            };
+            /** @enum {string} */
+            skip_reason: "no_rule_matched" | "below_min_score" | "no_name_column" | "no_values" | null;
+            names: string[];
+            duplicates: number;
+            skipped_long: number;
+            staged: boolean;
+            note?: string | null;
+        };
+        /** @description 0.15.10032. The plan of a file for the file inbox. */
+        InboxPlan: {
+            file_name: string;
+            enabled: boolean;
+            tables: components["schemas"]["InboxTablePlan"][];
+            totals: {
+                tables: number;
+                planned: number;
+                skipped: number;
+                names: number;
+            };
+        };
+        /** @description 0.15.10032. The plan of a file, and what storing it put in the review queue (null until stored). */
+        InboxStoreResult: {
+            file_name: string;
+            enabled: boolean;
+            tables: components["schemas"]["InboxTablePlan"][];
+            totals: {
+                tables: number;
+                planned: number;
+                skipped: number;
+                names: number;
+            };
+            stored: {
+                /** @enum {string} */
+                kind: "site" | "contractor" | "user";
+                staged: number;
+                already_known: number;
+                already_waiting: number;
+                skipped: number;
+            }[] | null;
+            audit: string | null;
         };
         /** @description 0.15.203. The setting `templates.change_notice`. */
         TemplateChangeNotice: {
@@ -51506,6 +51644,62 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getImportsInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The inbox setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsInbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsInbox: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsInboxInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsInbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getPmSchedules: {
         parameters: {
             query?: never;
@@ -61699,6 +61893,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    uploadImportInbox: {
+        parameters: {
+            query?: {
+                /** @description Show the plan only; writes nothing. */
+                dry?: "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The plan, and what was stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxStoreResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -510,6 +510,23 @@ const MERGE = { templates_owner: false, version: 1, updated_at: null as string |
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
+
+/** 0.15.10032 (10032, DI-7): the file inbox rules and limits (imports.inbox). */
+const INBOX_DEFAULTS = {
+  enabled: false, min_score: 2, max_file_mb: 5, max_tables: 20, max_rows: 5000,
+  rules: [
+    { kind: 'site', words: ['site', 'site id', 'site name', 'الموقع', 'اسم الموقع', 'رمز الموقع'] },
+    { kind: 'contractor', words: ['contractor', 'contractor name', 'المقاول', 'اسم المقاول', 'الشركة'] },
+    { kind: 'user', words: ['user', 'person', 'employee', 'email', 'المستخدم', 'الموظف', 'اسم الموظف', 'البريد'] },
+    { kind: 'demand', words: ['demand', 'demand name', 'الطلب', 'اسم الطلب'] },
+    { kind: 'project', words: ['project', 'project name', 'المشروع', 'اسم المشروع'] },
+  ],
+};
+const INBOX = { ...INBOX_DEFAULTS, rules: INBOX_DEFAULTS.rules.map((r) => ({ ...r, words: [...r.words] })), version: 1, updated_at: null as string | null };
+const inboxView = () => ({
+  enabled: INBOX.enabled, min_score: INBOX.min_score, max_file_mb: INBOX.max_file_mb, max_tables: INBOX.max_tables, max_rows: INBOX.max_rows,
+  rules: INBOX.rules, defaults: INBOX_DEFAULTS, updated_at: INBOX.updated_at, updated_by: null, version: INBOX.version, can_edit: isAdmin(),
+});
 const policyView = () => {
   const c = IM();
   return { policy: c.upload_policy ?? 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete'], updated_at: c.policy_updated_at ?? null,
@@ -1519,6 +1536,27 @@ export const settingsHandlers = [
         candidates: exact ? [{ target_id: '00000000-0000-4000-8000-000000000001', code: 'TRP-001', label: 'Tripoli Central', score: 100, reason: 'code' as const }] : [] };
     });
     return HttpResponse.json({ thresholds: { auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap }, results });
+  }),
+
+  // ------------------------------------------------------------------ 0.15.10032 (10032, DI-7): the file inbox rules and limits (Settings, Imports)
+  http.get(`${B}/settings/imports/inbox`, () => { const g = guard(); if (g) return g; return HttpResponse.json(inboxView(), tag(INBOX.version)); }),
+  http.put(`${B}/settings/imports/inbox`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, INBOX.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; min_score?: number; max_file_mb?: number; max_tables?: number; max_rows?: number; rules?: { kind?: string; words?: unknown }[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (!Number.isInteger(b.min_score) || b.min_score! < 1 || b.min_score! > 10) errs.push({ path: '/min_score', code: 'invalid' });
+    if (!Number.isInteger(b.max_file_mb) || b.max_file_mb! < 1 || b.max_file_mb! > 5) errs.push({ path: '/max_file_mb', code: 'invalid' });
+    if (!Number.isInteger(b.max_tables) || b.max_tables! < 1 || b.max_tables! > 20) errs.push({ path: '/max_tables', code: 'invalid' });
+    if (!Number.isInteger(b.max_rows) || b.max_rows! < 100 || b.max_rows! > 10000) errs.push({ path: '/max_rows', code: 'invalid' });
+    if (!Array.isArray(b.rules) || !b.rules.length || b.rules.length > 20 || new Set(b.rules.map((r) => r.kind)).size !== b.rules.length
+      || b.rules.some((r) => !['site', 'contractor', 'user', 'demand', 'project'].includes(r.kind ?? '') || !Array.isArray(r.words) || !r.words.length || r.words.length > 50)) errs.push({ path: '/rules', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    Object.assign(INBOX, { enabled: b.enabled!, min_score: b.min_score!, max_file_mb: b.max_file_mb!, max_tables: b.max_tables!, max_rows: b.max_rows!, rules: b.rules!, version: INBOX.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(inboxView(), tag(INBOX.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.203 (P3): the notice of a new template version (Settings, Imports)
