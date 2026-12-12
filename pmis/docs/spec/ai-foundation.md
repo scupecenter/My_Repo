@@ -1,0 +1,30 @@
+# AI integration foundation (migration 1661, contract 0.15.1661)
+
+Status: built in this PR. **Off by default: no read, no write.** Inert until a System Admin chooses a mode; no connection is configured on install.
+
+## What it is
+One isolated connection from the workspace to a model that speaks the provider-compatible chat API (a model server on a company machine, or an external provider). Everything lives in its own pieces (setting `ai.config`, tables `ai_provider` and `ai_calls`, API module `apps/api/src/ai`, Settings > AI page) and can be removed without touching the rest of the system.
+
+## Rules
+- **Mode off / read / read_write, admin-only.** The admin chooses the mode in Settings: `off` (no read, no write; the default and the instant kill switch: every call is refused at the door), `read` (the read features) or `read_write` (read and write; write needs read). Changes need the `ai` edit right for all regions (System Admin by default), a reason, a step-up and If-Match; every change, a mode change included, writes an audit row.
+- **Using a feature needs the `ai` view right.** No role has it until an admin grants it. A call also needs the feature's own switch and stays under the daily caps (per person and global).
+- **Provider abstraction.** The setting names the active provider (`local` or `external`) and holds one entry per provider: the endpoint (provider-compatible base URL), the provider's model list with its default model, and its timeout. A local endpoint must resolve to loopback or private addresses only (http allowed; the model runs inside the network). An external endpoint needs https on a public address. The rule is checked when the setting is saved and again at every call.
+- **Nothing leaves the network unless the admin allows it.** `external_allowed` (default off) is the lock: every external call, the primary one or a fallback, is refused while it is off. With `fallback` on, a failed call retries once against the other provider; an external fallback still needs `external_allowed`.
+- **The keys are write-only.** One provider key per provider, encrypted API-side (AES-256-GCM, the same envelope as the outbound destinations); never returned by any endpoint; the database only ever holds ciphertext. A local server usually needs no key; the row is optional per provider.
+- **Runs as the calling user.** The browser never talks to the model. Feature endpoints build prompts on the server from rows the caller can already see (row security stays the gate) and send text only; the model has no tools and no write path, and its answer comes back as a draft a person reads first.
+- **Per-use audit, kept for a bounded time.** Every call is one `ai_calls` row (who, feature, the provider and model actually used, byte counts, status). Prompt and answer text are stored only while the admin switches `keep_text` on. A redaction list (literal texts) is applied to outgoing prompts. The daily retention sweep (migration 1662) deletes audit rows older than `retention_days` (7..3650, default 365; a Settings save changes it, a registry tick switches the sweep off).
+- **No new dependency.** Plain HTTPS with the configured timeout and size caps; no SDK. Answers stream (provider-compatible `stream: true`, the de facto standard every local server speaks): the client accumulates the tokens and hands each piece to the feature endpoint as it arrives, so a long answer shows progress instead of blocking.
+
+## The read-only feed token
+The link's read path uses the existing **personal API tokens** (`docs/spec/personal-api-tokens.md`, migration 0890, off by default): a read-only, scoped token that reads as its owner, with row security still the gate. The AI link needs no new token kind and no new table for reads: an admin creates a token with only the read scopes the feed needs and stores it as the provider key of Settings > AI (encrypted, write-only). Read-only is the default working state of the whole link; the write design is a separate spec (`docs/spec/ai-write-link.md`) and works only in mode `read_write`, which stays off unless the owner answers its questions.
+
+## Feature switches
+draft_text, summarize, nl_search, data_quality, doc_reading. The switches ship with the foundation; each feature's own UI and endpoint lands in its own PR and works only while its switch is on and the mode is not off.
+
+## Data reset
+`ai_provider` and `ai_calls` are KEEP (configuration and audit), with the pmis_reset_owner grant.
+
+## Decisions for the owner before merge
+- New permission module `ai` (view = use the features, edit = Settings > AI); default: no role has either.
+- New guarded setting `ai.config`: the access mode (off/read/read_write), the provider abstraction (active provider, per-provider endpoint, model list, default model, timeout), the external_allowed lock and the fallback switch live in this one setting; no second key.
+- New tables `ai_provider` (one row per provider: local, external; the encrypted keys) and `ai_calls` (the per-use audit, with the provider and model actually used) as RLS door tables.

@@ -16,6 +16,7 @@ export const OUTBOUND_EVENT_KINDS = [
   "record_status_changed",
   "record_approved",
   "record_deleted",
+  "bi_dataset_changed",
   "sla_not_started",
   "sla_missing_attachment",
   "sla_escalation",

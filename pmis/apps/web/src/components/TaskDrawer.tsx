@@ -28,6 +28,7 @@ import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { LabelPicker } from './LabelPicker';
 import { LoadingSkeleton } from './States';
 
@@ -133,6 +134,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         {task.holder_absent && <div className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="drawer-absent"><UserX size={16} />{t('drawer.absent')}</div>}
 
         <div {...panelProps('data', tab)} className="space-y-4">
+        <AskAboutRecordButton kind="task" id={task.id} />
         {/* item 17 widened: the same soft "… is editing" notice as the register record editor, on the task record */}
         {edit && <EditingNotice kind="task" id={task.id} editing={edit} testid="task-editing-notice" />}
         <div data-testid="drawer-labels"><LabelPicker kind="task" refId={task.id} /></div>

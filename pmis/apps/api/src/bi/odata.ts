@@ -1,7 +1,7 @@
 /**
  * Read-only OData v4 helpers of the BI feed (migration 1701, docs/spec/bi-feed.md): the query options $top, $skip, $select, $orderby, $count and a $filter subset,
  * the service document and $metadata. Pure functions over rows already read under the caller's rights, so nothing here touches the database.
- * $filter supports: eq ne gt ge lt le, and or not, parentheses, string / number / true / false / null literals, and contains / startswith / endswith.
+ * $filter supports: eq ne gt ge lt le, and or not, parentheses, string / number / Edm.Date (yyyy-mm-dd, compares the date part) / true / false / null literals, and contains / startswith / endswith.
  * Anything else answers 400 with the option named, never a silently ignored option.
  */
 import type { BiColumn } from './bi-dataset-source';
@@ -14,7 +14,7 @@ export interface ODataQuery { top?: number; skip: number; select?: string[]; ord
 
 export type FNode =
   | { t: 'or' | 'and'; a: FNode; b: FNode } | { t: 'not'; a: FNode }
-  | { t: 'cmp'; op: 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le'; col: string; v: string | number | boolean | null }
+  | { t: 'cmp'; op: 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le'; col: string; v: string | number | boolean | null | { d: string } }
   | { t: 'fn'; fn: 'contains' | 'startswith' | 'endswith'; col: string; v: string };
 
 const KNOWN = new Set(['$top', '$skip', '$select', '$orderby', '$count', '$filter', '$format']);
@@ -40,13 +40,16 @@ export function parseQuery(raw: Record<string, unknown>, columns: BiColumn[], ma
   return { top: top === undefined ? undefined : Math.min(top, maxTop), skip, select, orderby, count: cnt === 'true', filter: f ? parseFilter(f, codes) : undefined };
 }
 
-type Tok = { k: 'id' | 'str' | 'num' | 'sym'; v: string };
+type Tok = { k: 'id' | 'str' | 'num' | 'date' | 'sym'; v: string };
+const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/;
 function lex(s: string): Tok[] {
   const out: Tok[] = []; let i = 0;
   while (i < s.length) {
     const ch = s[i] as string;
     if (/\s/.test(ch)) { i++; continue; }
     if (ch === "'") { let v = ''; i++; for (;;) { if (i >= s.length) throw new ODataError('$filter', 'Unterminated string.'); if (s[i] === "'") { if (s[i + 1] === "'") { v += "'"; i += 2; continue; } i++; break; } v += s[i]; i++; } out.push({ k: 'str', v }); continue; }
+    const dt = DATE_RE.exec(s.slice(i));
+    if (dt) { out.push({ k: 'date', v: dt[0] }); i += dt[0].length; continue; }
     const num = /^-?\d+(\.\d+)?/.exec(s.slice(i));
     if (num) { out.push({ k: 'num', v: num[0] }); i += num[0].length; continue; }
     const id = /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i));
@@ -62,9 +65,9 @@ export function parseFilter(src: string, codes: Set<string>): FNode {
   const peek = () => t[p]; const next = () => t[p++];
   const isId = (v: string) => peek()?.k === 'id' && peek()?.v === v;
   const col = (): string => { const x = next(); if (!x || x.k !== 'id' || !codes.has(x.v)) throw new ODataError('$filter', `Unknown property ${x?.v ?? ''}.`); return x.v; };
-  const lit = (): string | number | boolean | null => {
+  const lit = (): string | number | boolean | null | { d: string } => {
     const x = next(); if (!x) throw new ODataError('$filter', 'A value is missing.');
-    if (x.k === 'str') return x.v; if (x.k === 'num') return Number(x.v);
+    if (x.k === 'str') return x.v; if (x.k === 'num') return Number(x.v); if (x.k === 'date') return { d: x.v };
     if (x.k === 'id' && x.v === 'true') return true; if (x.k === 'id' && x.v === 'false') return false; if (x.k === 'id' && x.v === 'null') return null;
     throw new ODataError('$filter', `Bad value ${x.v}.`);
   };
@@ -101,7 +104,8 @@ export function matches(n: FNode, r: Row): boolean {
       const x = r[n.col] ?? null;
       if (n.v === null) return n.op === 'eq' ? x === null : n.op === 'ne' ? x !== null : false;
       if (x === null) return n.op === 'ne';
-      const c = typeof n.v === 'number' ? cmp(Number(x), n.v) : cmp(String(x), String(n.v));
+      // an Edm.Date literal compares the date part only, so a datetime row value is cut to its first ten characters
+      const c = typeof n.v === 'object' ? cmp(String(x).slice(0, 10), n.v.d) : typeof n.v === 'number' ? cmp(Number(x), n.v) : cmp(String(x), String(n.v));
       return n.op === 'eq' ? c === 0 : n.op === 'ne' ? c !== 0 : n.op === 'gt' ? c > 0 : n.op === 'ge' ? c >= 0 : n.op === 'lt' ? c < 0 : c <= 0;
     }
   }
@@ -121,7 +125,7 @@ export function applyQuery(rows: Row[], q: ODataQuery): { rows: Row[]; total: nu
 
 const NS = 'Sham.Bi';
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const edm = (k: BiColumn['kind']) => (k === 'number' ? 'Edm.Double' : 'Edm.String');
+const edm = (k: BiColumn['kind']) => (k === 'number' ? 'Edm.Double' : k === 'date' ? 'Edm.Date' : 'Edm.String');
 
 /** $metadata (CSDL XML, OData 4.0): one entity set per dataset, each with a synthetic Int32 key `row_id` (the position in the result; stable only inside one run). */
 export function metadataXml(sets: { key: string; columns: BiColumn[] }[]): string {

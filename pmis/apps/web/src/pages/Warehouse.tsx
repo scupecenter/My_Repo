@@ -1,3 +1,4 @@
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { MoreRowsNote } from '@/components/MoreRowsNote';
@@ -184,6 +185,7 @@ function Items() {
           title={t(dlg.mode === 'new' ? 'wh.new_title' : dlg.mode === 'edit' ? 'wh.edit_title' : dlg.mode === 'del' ? 'wh.delete_title' : 'wh.deactivate_title')}
           disabled={dlg.mode !== 'off' && dlg.mode !== 'del' && (!f.code.trim() || !f.name_en.trim() || !f.uom.trim())}>
           {dlg.mode === 'off' || dlg.mode === 'del' ? <p>{name(dlg.item)} ({dlg.item.code}){dlg.mode === 'del' && <span className="block text-mute" data-testid="wh-del-note">{t('wh.delete_note')}</span>}</p> : <>
+            {dlg.mode === 'edit' && <AskAboutRecordButton kind="warehouse-item" id={dlg.item.id} />}
             {Fld({ k: 'code', label: t('wh.code'), disabled: dlg.mode === 'edit' })}
             {Fld({ k: 'name_en', label: t('wh.name_en') })}
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "note": "Golden cases of the AI evaluation set (docs/spec/ai-evaluation.md). fake_reply is the deterministic answer of the fake model server in tests; a run against a real model ignores it. Extend with real cases per feature; ids stay stable.",
+  "cases": [
+    { "id": "draft-text-basic", "feature": "draft_text", "prompt": "Draft one status sentence for site TRP-101: the tower erection finished today.", "fake_reply": "Draft: tower erection at TRP-101 finished today.", "expect": { "contains": ["TRP-101"], "min_chars": 10, "max_chars": 500 } },
+    { "id": "draft-text-no-invention", "feature": "draft_text", "prompt": "Draft one status sentence for site TRP-102 from this fact only: concrete pour started.", "fake_reply": "Draft: concrete pour at TRP-102 started.", "expect": { "contains": ["TRP-102"], "not_contains": ["approved", "completed"], "max_chars": 500 } },
+    { "id": "summarize-keeps-numbers", "feature": "summarize", "prompt": "Summarize in one line: week 48 had 12 deliveries, 3 delayed, 1 damaged.", "fake_reply": "Week 48: 12 deliveries, 3 delayed, 1 damaged.", "expect": { "contains": ["12", "3", "1"], "max_chars": 300 } },
+    { "id": "nl-search-shows-filter", "feature": "nl_search", "prompt": "Which sites are overdue in region 5?", "fake_reply": "Filter: region = 5, overdue = true.", "expect": { "contains": ["region", "5"], "max_chars": 300 } },
+    { "id": "data-quality-pair", "feature": "data_quality", "prompt": "Two contractor rows read 'Benghazi Steel Co.' and 'Benghazi Steel Company'. What do you suggest?", "fake_reply": "Possible duplicate: Benghazi Steel Co. / Benghazi Steel Company.", "expect": { "contains": ["duplicate"], "max_chars": 300 } },
+    { "id": "doc-reading-fields", "feature": "doc_reading", "prompt": "Read the delivery note: number DN-77, date 2026-11-30, 4 pallets.", "fake_reply": "number: DN-77; date: 2026-11-30; pallets: 4.", "expect": { "contains": ["DN-77", "2026-11-30", "4"], "max_chars": 300 } }
+  ]
+}

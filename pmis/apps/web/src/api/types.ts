@@ -317,6 +317,43 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+
+/** 0.15.1661 (migration 1661): the AI configuration of Settings > AI. access off by default (no read, no write); the keys are never returned. */
+export type AiProviderKind = 'local' | 'external';
+export interface AiProviderCfg {
+  endpoint_url: string;
+  models: string[];
+  default_model: string;
+  timeout_ms: number;
+}
+export interface AiConfig {
+  access: 'off' | 'read' | 'read_write';
+  provider: AiProviderKind;
+  providers: { local: AiProviderCfg; external: AiProviderCfg };
+  external_allowed: boolean;
+  fallback: boolean;
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean };
+  per_user_daily: number;
+  global_daily: number;
+  keep_text: boolean;
+  redact: string[];
+  retention_days: number;
+}
+export interface AiState extends AiConfig {
+  enabled: boolean;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+  has_key: { local: boolean; external: boolean };
+  usage: { today: number; mine_today: number };
+}
+export interface AiCallRow {
+  id: string; feature: string; provider: AiProviderKind; model: string; status: string; error_code: string | null;
+  request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null;
+  user: { id: string; display_name: string; employee_id: string | null } | null;
+  prompt_text: string | null; response_text: string | null;
+}
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];

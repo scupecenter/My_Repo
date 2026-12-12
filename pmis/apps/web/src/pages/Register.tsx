@@ -20,6 +20,7 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -1690,11 +1691,14 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
         {t("openrec.back", { name })}
       </Link>
       {q.data ? (
-        <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
-          <div className="card p-4">
-            <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
-          </div>
-        </Dialog.Root>
+        <>
+          <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
+            <div className="card p-4">
+              <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            </div>
+          </Dialog.Root>
+          <AskAboutRecordButton kind="register-record" id={id} />
+        </>
       ) : (
         <p role={q.isError ? "alert" : undefined} className="card p-4 text-sm text-mute" data-testid="register-record-missing">
           {q.isError ? t("regErrors.not_found") : t("common.loading")}
