@@ -332,3 +332,33 @@ jobs:
         run: |
           python3 -m pip install --quiet openpyxl
           python3 -m unittest discover -s tools/master-import/tests -v
+
+  pdf-engine:
+    name: PDF engine renders Arabic (Chromium, fonts)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: pmis/apps/api/package-lock.json
+
+      - name: Install the engine with the installer script
+        working-directory: pmis
+        run: |
+          sudo bash tools/install/install-chromium.sh
+          sudo apt-get install -y -qq poppler-utils
+
+      - name: Install dependencies
+        working-directory: pmis/apps/api
+        run: npm ci
+
+      - name: Render an Arabic page and check the file (font and text)
+        working-directory: pmis/apps/api
+        env:
+          REQUIRE_PDF_ENGINE: '1'
+          PDF_CHROMIUM_NO_SANDBOX: '1'
+        run: npx vitest run --config vitest.pdf.mts
