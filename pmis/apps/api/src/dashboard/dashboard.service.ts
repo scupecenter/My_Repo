@@ -285,10 +285,22 @@ export class DashboardService {
       const n = typeof r.sites_total === 'number' ? r.sites_total : 0;
       if (s !== null && n > 0) { weighted += s * n; sites += n; }
     }
+    // One thresholds store: when the rag.thresholds health_score context is
+    // enabled it owns the bands (Settings > RAG thresholds); otherwise the
+    // rollup's dashboard.health_bands stand. The score itself is never
+    // recomputed here — only its banding reads the shared store.
+    const rag = await this.db.tx.$queryRaw<{ v: Json | null }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'rag.thresholds'`);
+    const ctx = ((rag[0]?.v ?? {}) as Json).health_score as { enabled?: boolean; green?: number; amber?: number } | undefined;
+    const bands = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber
+      ? { green: ctx.green, amber: ctx.amber }
+      : ((h.bands as Json | undefined) ?? null);
+    const bandOf = (s: number | null, fallback: string | null): string | null =>
+      s === null || !bands ? fallback : s >= Number(bands.green) ? 'green' : s >= Number(bands.amber) ? 'amber' : 'red';
+    for (const r of byRegion) r.band = bandOf(r.score, r.band);
     return {
       score: (h.score as number | null) ?? null,
-      band: (h.band as string | null) ?? null,
-      bands: (h.bands as Json | undefined) ?? null,
+      band: bandOf((h.score as number | null) ?? null, (h.band as string | null) ?? null),
+      bands,
       components: (h.components ?? []) as Json[],
       formula_version: (h.formula_version as number | null) ?? null,
       draft_factors: (h.draft_factors ?? []) as string[],
