@@ -58,7 +58,7 @@ export class FileSourcesService {
   async ofRecord(_auth: AuthContext, kind: string, id: string): Promise<{ kind: string; id: string; items: Record<string, unknown>[]; hidden: number }> {
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: "/id", code: "invalid", message: "id is a uuid." }]);
-    const k = await this.db.tx.$queryRaw<{ module_key: string }[]>`SELECT module_key FROM entity_kinds WHERE kind = ${kind} AND is_active`;
+    const k = await this.db.tx.$queryRaw<{ module_key: string }[]>`SELECT x ->> 'module_key' AS module_key FROM jsonb_array_elements(entity_kinds_json()) x WHERE x ->> 'kind' = ${kind} AND (x ->> 'is_active')::boolean`;
     if (!k[0]) throw problems.validation([{ path: "/kind", code: "invalid", message: "Not a kind of record." }]);
     const own = await this.access.requireRegions(k[0].module_key, "view");
     const e = await this.db.tx.$queryRaw<{ region_id: number | null }[]>`SELECT region_id FROM entity_ref(${kind}::text, ${id}::uuid)`;
