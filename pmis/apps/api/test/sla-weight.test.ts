@@ -412,3 +412,110 @@ describe("milestone weight, display only (10030)", () => {
     expect(pub.status).toBe(200);
   });
 });
+
+describe("milestone weight suggestion, advice only (10570, C5-2)", () => {
+  it("suggests the sum of the counting task weights, writes nothing on read, and the setting toggles with audit", async () => {
+    const list = await admin.api.call("get", `${BASE}/1/milestone-weights`);
+    expect(list.status).toBe(200);
+    const rows = list.body.items as Record<string, unknown>[];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.suggested_weight).toBe(row.task_weight_sum);
+      expect(typeof row.suggestion_diff).toBe("number");
+      expect(row.suggestion_applicable).toBe(
+        (row.task_weight_tasks as number) > 0 &&
+          (row.task_weight_sum as number) <= 100,
+      );
+    }
+    expect(list.body.suggestion_setting).toMatchObject({
+      enabled: true,
+      show_difference: true,
+      warn_over_100: true,
+      allow_apply: true,
+    });
+    // Reading the suggestion never applies it: the stored weights are unchanged.
+    const before = (
+      await db.query(
+        `SELECT coalesce(sum(weight_value), 0)::float AS s FROM stage_definitions`,
+      )
+    ).rows[0].s as number;
+    await admin.api.call("get", `${BASE}/1/milestone-weights`);
+    const after = (
+      await db.query(
+        `SELECT coalesce(sum(weight_value), 0)::float AS s FROM stage_definitions`,
+      )
+    ).rows[0].s as number;
+    expect(after).toBe(before);
+    // Dashboard display source: weight next to the task sum, display only.
+    const dash = (
+      await db.query(`SELECT dash_milestone_weight_display() AS j`)
+    ).rows[0].j as Record<string, unknown>[];
+    expect(Array.isArray(dash)).toBe(true);
+    for (const row of dash) {
+      expect(row).toHaveProperty("weight_value");
+      expect(row).toHaveProperty("task_weight_sum");
+    }
+    // The setting: read, save with reason and If-Match, audited; a stale version is refused.
+    const cur = await admin.api.call(
+      "get",
+      "/settings/dashboard/milestone-weight-suggestion",
+    );
+    expect(cur.status).toBe(200);
+    const version = cur.body.version as number;
+    const saved = await admin.api.call(
+      "put",
+      "/settings/dashboard/milestone-weight-suggestion",
+      {
+        enabled: true,
+        show_difference: false,
+        warn_over_100: true,
+        allow_apply: false,
+        reason: REASON,
+      },
+      hdr(etag(cur)),
+    );
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({
+      show_difference: false,
+      allow_apply: false,
+      version: version + 1,
+    });
+    const stale = await admin.api.call(
+      "put",
+      "/settings/dashboard/milestone-weight-suggestion",
+      {
+        enabled: true,
+        show_difference: true,
+        warn_over_100: true,
+        allow_apply: true,
+        reason: REASON,
+      },
+      hdr(etag(cur)),
+    );
+    expect(stale.status).toBe(412);
+    const audit = (
+      await db.query(
+        `SELECT count(*)::int AS n FROM audit_log WHERE action = 'milestone_weight_suggestion_setting_update'`,
+      )
+    ).rows[0].n as number;
+    expect(audit).toBeGreaterThanOrEqual(1);
+    // Restore the defaults for the suites that share this database shape.
+    const now = await admin.api.call(
+      "get",
+      "/settings/dashboard/milestone-weight-suggestion",
+    );
+    const restored = await admin.api.call(
+      "put",
+      "/settings/dashboard/milestone-weight-suggestion",
+      {
+        enabled: true,
+        show_difference: true,
+        warn_over_100: true,
+        allow_apply: true,
+        reason: REASON,
+      },
+      hdr(etag(now)),
+    );
+    expect(restored.status).toBe(200);
+  });
+});

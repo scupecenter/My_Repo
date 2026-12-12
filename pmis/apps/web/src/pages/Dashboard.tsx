@@ -1133,6 +1133,18 @@ export function Dashboard() {
           m ? (
             <>
               {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {(m as { weight_value?: number | null }).weight_value != null && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span data-testid={`dash-kpi-${key}-weight`}>
+                    {t("dash.pipeline.milestone_weight", {
+                      value: (m as { weight_value?: number | null }).weight_value,
+                      sum: (m as { task_weight_sum?: number | null }).task_weight_sum ?? "—",
+                    })}
+                  </span>
+                </>
+              )}
               {cmpChip(`dash-kpi-${key}-change`, m.done_pct, pd?.headline.milestones.find((x) => x.code === code)?.done_pct, " pt", true)}
               {(m.plan ?? 0) > 0 && (
                 <>

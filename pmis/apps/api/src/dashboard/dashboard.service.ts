@@ -185,6 +185,24 @@ export class DashboardService {
       : {};
     const headline: Json = { ...headlineRaw, project_status: tabProjectStatus(headlineRaw.project_status, tabCodes(p.view, tabLists)) };
     const ms6 = milestones.find((m) => m.code === 'MS6');
+    // 0.15.10570 (C5-2): milestone weight in the progress detail, display only.
+    // The weight (latest published version) is shown next to the sum of the
+    // milestone's counting task weights; it never enters progress math, which
+    // keeps using task weights. Read live, outside the cached aggregate, so a
+    // weight change shows at once. by_milestone keeps its count shape; the
+    // detail rides beside it as by_milestone_detail.
+    const weightRows = (await this.db.tx.$queryRaw<{ j: Json[] }[]>`SELECT dash_milestone_weight_display() AS j`)[0]!.j;
+    const weightByCode = new Map(weightRows.map((w) => [String(w.code), w]));
+    const weightOf = (code: unknown) => {
+      const w = weightByCode.get(String(code));
+      return {
+        counts_in_weight: w?.counts_in_weight ?? false,
+        weight_value: w?.weight_value ?? null,
+        weight_group: w?.weight_group ?? null,
+        task_weight_sum: w?.task_weight_sum ?? null,
+        task_weight_tasks: w?.task_weight_tasks ?? null,
+      };
+    };
     const weightSet = await this.weightSetRef(meta.weight_set_id as string | undefined);
     const delay = (r.delay ?? { items: [] }) as Json;
     const health = (r.health ?? {}) as Json;
@@ -231,12 +249,13 @@ export class DashboardService {
         milestones: milestones.map((m) => ({
           code: m.code, name_en: m.name_en, name_ar: m.name_ar, order: m.order, applicable: m.sites_total, done: m.completed, done_pct: m.completed_pct,
           plan: m.plan, vs_plan: m.vs_plan, baseline_missing: m.baseline_missing,
+          ...weightOf(m.code),
         })),
         on_air: ms6 ? { code: 'MS6', applicable: ms6.sites_total, done: ms6.completed, done_pct: ms6.completed_pct, plan: ms6.plan, vs_plan: ms6.vs_plan } : null,
         final_closure: headline.final_closure,
         project_status: headline.project_status,
       },
-      pipeline: { nodes: milestones },
+      pipeline: { nodes: milestones.map((m) => ({ ...m, ...weightOf(m.code) })) },
       streams: { items: r.streams ?? [] },
       sla: r.sla,
       gates: r.gates,
@@ -247,7 +266,17 @@ export class DashboardService {
         items: ((delay.items ?? []) as Json[]).map((i) => ({ ...i, kind: i.kind ?? (i.external_party_id ? 'external' : i.party === 'unassigned' ? 'unassigned' : 'default_type') })),
         draft: true,
       },
-      regions: { items: r.regions ?? [] },
+      regions: {
+        items: ((r.regions ?? []) as Json[]).map((row) => ({
+          ...row,
+          by_milestone_detail: Object.fromEntries(
+            Object.entries((row.by_milestone ?? {}) as Record<string, unknown>).map(([code, done]) => [
+              code,
+              { done, ...weightOf(code) },
+            ]),
+          ),
+        })),
+      },
     };
   }
 

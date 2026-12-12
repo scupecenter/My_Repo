@@ -27,6 +27,7 @@ import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
+import { MilestoneWeightSuggestionSettings } from "./MilestoneWeightSuggestionSettings";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
@@ -172,6 +173,7 @@ export function DashboardSettings() {
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <MilestoneWeightSuggestionSettings />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset

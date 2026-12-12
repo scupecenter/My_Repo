@@ -4542,6 +4542,7 @@
       "title": "Delivery pipeline",
       "hint": "Click a milestone to open the sites at it.",
       "done_of": "{{done}} of {{app}} sites",
+      "milestone_weight": "Weight {{value}}% · tasks {{sum}}% (display only)",
       "in_work": "{{n}} in work",
       "waiting": "{{n}} waiting",
       "blocked": "{{n}} blocked",
@@ -7421,6 +7422,14 @@
     "red": "Red below {{amber}}",
     "invalid": "Green is a whole number from 1 to 100, amber a whole number from 0 to 99, and green must be above amber."
   },
+  "msWeightSuggestion": {
+    "title": "Milestone weight suggestion",
+    "note": "The workflow editor suggests a milestone weight equal to the sum of its counting task weights. It is advice only and is never applied automatically; applying is an explicit click through the existing weight endpoint (draft only, reason, audit). The milestone weight itself is display only and never enters progress. Own save, reason and audit row.",
+    "enabled": "Show the suggested weight in the workflow editor",
+    "show_difference": "Show the difference from the current weight",
+    "warn_over_100": "Warn when the sum of the task weights is over 100",
+    "allow_apply": "Offer the explicit apply action"
+  },
   "customWidgets": {
     "kind_label": "Widget kind (library)",
     "kind_hint": "A ready-made pairing of measure and chart. You can still change both below.",
@@ -8367,6 +8376,11 @@
       "group": "Weight group",
       "task_sum": "Sum of the weights of its {{tasks}} counting tasks: {{sum}}%",
       "warn_diff": "Milestone weight {{value}}% differs from the sum of its tasks' weights ({{sum}}%)",
+      "suggested": "Suggested weight: {{value}}% (sum of its counting tasks' weights)",
+      "advice_only": "Advice only — it is never applied automatically.",
+      "suggestion_diff": "Difference from the current weight: {{diff}}%",
+      "suggestion_over100": "The sum of its tasks' weights is {{sum}}%, over 100, so it cannot be applied as a milestone weight.",
+      "apply_suggestion": "Apply suggestion",
       "save": "Save weight"
     },
     "sla_edit": "Edit in Settings, SLA",

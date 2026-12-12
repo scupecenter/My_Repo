@@ -289,9 +289,10 @@ export class WorkflowEditorService {
     return r;
   }
 
-  /** Migration 10030 (M5-2): the weight of every milestone of a version, with the sum of the weights of the milestone's counting tasks. Display only: no progress math reads it. */
+  /** Migration 10030 (M5-2) + 10570 (C5-2): the weight of every milestone of a version, the sum of the weights of the milestone's counting tasks, the auto-suggested weight (that sum, advice only, never applied automatically) and the suggestion setting. Display only: no progress math reads it. */
   async milestoneWeightItems(version: number): Promise<Json> {
-    return this.one(Prisma.sql`SELECT jsonb_build_object('items', wf_milestone_weight_items(${version}::int)) AS r`);
+    return this.one(Prisma.sql`SELECT jsonb_build_object('items', wf_milestone_weight_items(${version}::int),
+      'suggestion_setting', milestone_weight_suggestion_setting_json()) AS r`);
   }
 
   /** Migration 0109: the base SLA rule of a task, saved as a new effective-dated version (the open one ends the day before). Draft or published version. */
