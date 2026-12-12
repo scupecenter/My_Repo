@@ -19520,7 +19520,7 @@ paths:
           application/json:
             schema: {type: object, additionalProperties: true}
       responses:
-        '200': {description: OK. The overview shows pull_url, pull_interval_min, pull_last_at and pull_token (never the token itself).}
+        '200': {description: 'OK. The overview shows pull_url, pull_interval_min, pull_last_at and pull_token (never the token itself).'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
