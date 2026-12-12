@@ -62,4 +62,4 @@ Run the two commands in the table above from the `pmis/` directory. The OpenAPI 
 - The API job uses `ubuntu-24.04` with the `postgres:16` service container on `127.0.0.1:5432`. A local PostgreSQL 16 install reproduces this, but CI always starts from an empty server, so the `pmis_app` role is created by the workflow there.
 - Local machines may already have `/opt/pw-browsers/chromium`. CI does not, and uses the browser it downloads.
 - `npx playwright install --with-deps` needs `sudo` and installs system libraries. Locally, run it only if you do not already have Chromium.
-- The CI job timeouts are 30 minutes for `api` and `web`, and 10 minutes for `contract` and `installer`.
+- The CI job timeouts are 45 minutes for `api` and `web`, and 10 minutes for `contract` and `installer` (`timeout-minutes` in `.github/workflows/ci.yml`).
