@@ -124,3 +124,31 @@ export function useDecideInboundProposal() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ["inboundProposals"] }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 }
+
+export interface InboundFile {
+  id: string;
+  request_id: string;
+  record_id: string;
+  register_key: string;
+  name: string;
+  size_bytes: number;
+  status: "held" | "attached" | "discarded" | "purged";
+  created_at: string;
+  decision_reason: string | null;
+}
+export const useInboundFiles = (id: string | null) =>
+  useQuery({ queryKey: ["inboundFiles", id], enabled: !!id, queryFn: () => api.get<{ items: InboundFile[] }>(`${BASE}/sources/${id}/files`) });
+export function useAttachInboundFile() {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { id: string; slot_id: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/files/${id}/attach`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["inboundFiles"] }); void qc.invalidateQueries({ queryKey: ["record-slots"] }); },
+  });
+}
+export function useDiscardInboundFile() {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/files/${id}/discard`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["inboundFiles"] }),
+  });
+}

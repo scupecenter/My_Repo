@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodySha256, INBOUND_SKEW_SECONDS, nonceOk, signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
+import { createPreLimiter, inboundFilePrecheck, INBOUND_FILE_MAX_BYTES, bodySha256, INBOUND_SKEW_SECONDS, nonceOk, signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
 
 /** Gap 12 (migration 4084): the pure rules of the inbound signature. */
 describe('inbound signature', () => {
@@ -35,5 +35,27 @@ describe('inbound signature', () => {
     expect(nonceOk('has space 123')).toBe(false);
     expect(nonceOk(undefined)).toBe(false);
     expect(bodySha256('a')).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('file push, checks before the body is read', () => {
+  const now = Date.now();
+  const ok = { 'content-length': '1000', 'x-sham-key': 'k1', 'x-sham-timestamp': String(Math.floor(now / 1000)), 'x-sham-nonce': 'nonce-0001', 'x-inbound-request': 'push-0001', 'x-sham-signature': 'sha256=' + 'a'.repeat(64), 'x-inbound-sha256': 'b'.repeat(64) };
+  it('lets a well-formed request through and answers the rest at once', () => {
+    expect(inboundFilePrecheck(ok, now)).toBeNull();
+    expect(inboundFilePrecheck({ ...ok, 'content-length': String(INBOUND_FILE_MAX_BYTES + 1) }, now)).toBe(413);
+    expect(inboundFilePrecheck({ ...ok, 'content-length': undefined }, now)).toBe(401);
+    expect(inboundFilePrecheck({ ...ok, 'x-sham-key': undefined }, now)).toBe(401);
+    expect(inboundFilePrecheck({ ...ok, 'x-sham-timestamp': '1000000000' }, now)).toBe(401);
+    expect(inboundFilePrecheck({ ...ok, 'x-sham-signature': 'nope' }, now)).toBe(401);
+    expect(inboundFilePrecheck({ ...ok, 'x-inbound-sha256': 'zz' }, now)).toBe(401);
+    expect(inboundFilePrecheck({ ...ok, 'x-inbound-request': 'short' }, now)).toBe(401);
+  });
+  it('counts per address per minute', () => {
+    let t = 0;
+    const hit = createPreLimiter(2, () => t);
+    expect([hit('a'), hit('a'), hit('a'), hit('b')]).toEqual([true, true, false, true]);
+    t = 61_000;
+    expect(hit('a')).toBe(true);
   });
 });

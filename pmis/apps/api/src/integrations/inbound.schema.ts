@@ -32,3 +32,7 @@ export const inboundModeSchema = z
   .strict();
 export const inboundDecideSchema = z.object({ reason, apply: z.boolean() }).strict();
 export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();
+
+/** POST /settings/integrations/inbound/files/:id/attach (migration 4086): the slot of the file's record that takes it. */
+export const inboundFileAttachSchema = z.object({ reason, slot_id: z.string().uuid() }).strict();
+export const inboundFileDiscardSchema = z.object({ reason }).strict();

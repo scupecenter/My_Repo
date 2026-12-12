@@ -38,6 +38,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4086 (2026-12-03): inbound integrations, attachments (migration 4086, mirror `db/sql/4086_inbound_files.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source's system can send each file of an accepted push to `POST /inbound/{code}/files` (signed, raw bytes, 8 MB); the file is held and an administrator attaches it to a record's document slot (`GET .../sources/{id}/files`, `POST .../files/{id}/attach`, `POST .../files/{id}/discard`) or discards it. Held files not decided in 30 days are removed.
     - 0.15.4085 (2026-12-03): inbound integrations, extensions (migration 4085, mirror `db/sql/4085_inbound_extensions.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source can stage a change to an existing record found by a match field (`POST .../sources/{id}/mode`, `GET .../sources/{id}/proposals`, `POST .../proposals/{id}/decide`); a person applies or declines it. User (by e-mail) and external team (by name) fields can be mapped. Overview items gain mode, match_field and pending_proposals.
     - 0.15.2000 (2026-12-02): overdue notifications for the date alert (m048, migration 2000, mirror `db/sql/2000_alert_date_overdue.sql`). Additive. `date_approaching` takes one more optional param `overdue_days` 0..365 (default 0, saved rules unchanged): the rule also fires for current approved records whose date passed up to that many days ago, once per record and date, and `{{days}}` is negative for them (422 `invalid` at `/params/overdue_days`). No new kind, table, grant or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
@@ -19745,6 +19746,52 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/files:
+    get:
+      tags: [settings]
+      operationId: listInboundFiles
+      summary: "The files held for a source (latest 100, never the bytes)"
+      description: "0.15.4086. `admin.settings` view."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/files/{id}/attach:
+    post:
+      tags: [settings]
+      operationId: attachInboundFile
+      summary: "Attach a held file to a document slot of its record"
+      description: "0.15.4086. `admin.settings` edit. Body is slot_id and reason. Stored through the normal record upload under the caller's own rights (size, format and holder checks apply). Audited `inbound_file_attached`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/files/{id}/discard:
+    post:
+      tags: [settings]
+      operationId: discardInboundFile
+      summary: "Discard a held file"
+      description: "0.15.4086. `admin.settings` edit. Body is reason. Audited `inbound_file_discarded`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources/{id}/requests:
     get:
       tags: [settings]
@@ -19791,6 +19838,32 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /inbound/{code}/files:
+    post:
+      tags: [settings]
+      operationId: receiveInboundFile
+      summary: "One file of an accepted inbound push, held for a person to attach (public, signed)"
+      description: |
+        0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-Sham-Key`, `X-Sham-Timestamp`, `X-Sham-Nonce`,
+        `X-Inbound-Request` (the nonce of an accepted push of this source, at most a day old), `X-Inbound-Filename` (URL-encoded), `X-Inbound-Sha256` (hex SHA-256 of the bytes) and
+        `X-Sham-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
+        401 for any failed check, 404 unknown push, 409 duplicate, 413 size, 422 type, name or hash, 429 limit.
+      security: []
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '202': {description: Held.}
+        '401': {description: Not accepted.}
+        '404': {description: Unknown push.}
+        '409': {description: Duplicate or push too old.}
+        '413': {description: Too large.}
+        '422': {description: Rejected.}
+        '429': {description: Limit.}
   /inbound/{code}:
     post:
       tags: [settings]

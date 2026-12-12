@@ -947,6 +947,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/inbound/sources/:id/mode'],
   ['get', '/settings/integrations/inbound/sources/:id/proposals'],
   ['post', '/settings/integrations/inbound/proposals/:id/decide'],
+  ['get', '/settings/integrations/inbound/sources/:id/files'],
+  ['post', '/settings/integrations/inbound/files/:id/attach'],
+  ['post', '/settings/integrations/inbound/files/:id/discard'],
+  ['post', '/inbound/:code/files'],
   ['post', '/inbound/:code'],
   // FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296; apps/api: integrations): external integration settings, SCIM provisioning, e-signature, sync webhooks and releases.
   ['get', '/settings/integrations/external'],

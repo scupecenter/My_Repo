@@ -1094,6 +1094,9 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/settings/integrations/inbound/sources/:id/proposals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.post(`${B}/settings/integrations/inbound/proposals/:id/decide`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ status: 'declined' }); }),
+  http.get(`${B}/settings/integrations/inbound/sources/:id/files`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.post(`${B}/settings/integrations/inbound/files/:id/discard`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ status: 'discarded' }); }),
+  http.post(`${B}/settings/integrations/inbound/files/:id/attach`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ status: 'attached' }); }),
   http.get(`${B}/settings/integrations/inbound/sources/:id/requests`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/preview`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

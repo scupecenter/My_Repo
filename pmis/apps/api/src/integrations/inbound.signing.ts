@@ -26,3 +26,45 @@ export const bodySha256 = (rawBody: string): string => createHash("sha256").upda
 
 /** True for a nonce the database accepts (8 to 64 URL-safe characters). */
 export const nonceOk = (n: string | undefined): n is string => !!n && /^[A-Za-z0-9_-]{8,64}$/.test(n);
+
+/** The most one file may weigh (also the raw parser limit). */
+export const INBOUND_FILE_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Cheap check of a file push BEFORE its body is read: a declared size over the cap, or a missing/stale header, is answered at once so a stranger
+ * cannot make the server buffer 8 MB. The signature itself needs the whole body (it covers the file hash) and is checked after.
+ * Returns the http status to answer, or null to let the request through.
+ */
+export function inboundFilePrecheck(headers: Record<string, string | string[] | undefined>, nowMs: number): 401 | 413 | null {
+  const h = (n: string): string | undefined => {
+    const v = headers[n];
+    return Array.isArray(v) ? v[0] : v;
+  };
+  const len = h("content-length");
+  if (!len || !/^[0-9]{1,10}$/.test(len)) return 401;
+  if (Number(len) > INBOUND_FILE_MAX_BYTES) return 413;
+  const key = h("x-sham-key");
+  const ts = h("x-sham-timestamp");
+  const nonce = h("x-sham-nonce");
+  const sig = h("x-sham-signature");
+  if (!key || !timestampFresh(ts, nowMs) || !nonceOk(nonce) || !nonceOk(h("x-inbound-request"))) return 401;
+  if (!/^sha256=[0-9a-f]{64}$/i.test(sig ?? "") || !/^[0-9a-f]{64}$/i.test(h("x-inbound-sha256") ?? "")) return 401;
+  return null;
+}
+
+/** A small per-address counter used before the body is read (the service keeps its own, after). */
+export function createPreLimiter(perMinute: number, now: () => number = Date.now): (key: string) => boolean {
+  const hits = new Map<string, number[]>();
+  return (key) => {
+    const t = now();
+    const recent = (hits.get(key) ?? []).filter((x) => t - x < 60_000);
+    if (recent.length >= perMinute) {
+      hits.set(key, recent);
+      return false;
+    }
+    recent.push(t);
+    hits.set(key, recent);
+    if (hits.size > 5000) for (const [k, v] of hits) if (v.every((x) => t - x >= 60_000)) hits.delete(k);
+    return true;
+  };
+}

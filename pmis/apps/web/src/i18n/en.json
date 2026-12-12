@@ -7258,7 +7258,17 @@
       "apply": "Apply",
       "decline": "Decline",
       "apply_note": "The change is made under your own rights. An open entry record is edited. An approved record gets a new version that you still submit.",
-      "decline_note": "The record stays as it is."
+      "decline_note": "The record stays as it is.",
+      "files": "Files",
+      "file_held": "Held",
+      "file_attached": "Attached",
+      "file_discarded": "Discarded",
+      "file_purged": "Not decided in 30 days, removed",
+      "file_attach": "Attach to a document slot",
+      "file_discard": "Discard",
+      "file_slot": "Document slot of the record",
+      "file_attach_note": "The file is stored through the normal upload under your own rights. The usual size, format and holder checks apply and can refuse it.",
+      "file_discard_note": "The file is dropped. It is not stored anywhere."
   },
   "outbound": {
     "channels_title": "Messaging apps and SMS",
