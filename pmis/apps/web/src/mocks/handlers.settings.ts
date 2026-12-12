@@ -1782,11 +1782,11 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
   /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never returned. */
-  http.get(`${B}/settings/sso/public`, () => HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: false, saml_available: false, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null })),
+  http.get(`${B}/settings/sso/public`, () => HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: false, saml_available: false, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null })),
   http.get(`${B}/settings/sso`, () => { const g = needAdmin(); if (g) return g; const j = ssoView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/sso`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<{ enabled?: unknown; tenant_id?: unknown; oidc_enabled?: unknown; saml_enabled?: unknown; jit_provision?: unknown; allowed_domains?: unknown; oidc_client_id?: unknown; oidc_scopes?: unknown; client_secret?: unknown; clear_client_secret?: unknown; saml_entity_id?: unknown; saml_idp_sso_url?: unknown; saml_idp_entity_id?: unknown; saml_nameid_format?: unknown; saml_idp_cert?: unknown; clear_saml_cert?: unknown; reason?: string }>(request);
+    const b = await body<{ enabled?: unknown; tenant_id?: unknown; oidc_enabled?: unknown; saml_enabled?: unknown; jit_provision?: unknown; allowed_domains?: unknown; oidc_client_id?: unknown; oidc_scopes?: unknown; client_secret?: unknown; clear_client_secret?: unknown; saml_entity_id?: unknown; saml_idp_sso_url?: unknown; saml_idp_entity_id?: unknown; saml_nameid_format?: unknown; saml_idp_cert?: unknown; clear_saml_cert?: unknown; ldap_enabled?: unknown; ldap_url?: unknown; ldap_start_tls?: unknown; ldap_bind_dn?: unknown; ldap_bind_password?: unknown; clear_ldap_bind_password?: unknown; ldap_base_dn?: unknown; ldap_user_filter?: unknown; ldap_username_attribute?: unknown; ldap_email_attribute?: unknown; ldap_display_name_attribute?: unknown; ldap_group_base_dn?: unknown; ldap_group_filter?: unknown; ldap_timeout_ms?: unknown; ldap_tls_reject_unauthorized?: unknown; reason?: string }>(request);
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (typeof b.tenant_id !== 'string' || b.tenant_id.length > 253) errs.push({ path: '/tenant_id', code: 'required' });
@@ -1814,6 +1814,18 @@ export const settingsHandlers = [
       saml_idp_entity_id: ((b.saml_idp_entity_id as string) ?? '').trim(),
       saml_nameid_format: (b.saml_nameid_format as string) ?? sso.saml_nameid_format,
       saml_idp_cert_set: sso.saml_idp_cert_set || !!(b.saml_idp_cert as string)?.trim(),
+      ldap_enabled: b.ldap_enabled === true, ldap_url: ((b.ldap_url as string) ?? '').trim(),
+      ldap_start_tls: b.ldap_start_tls !== false, ldap_bind_dn: ((b.ldap_bind_dn as string) ?? '').trim(),
+      ldap_bind_password_set: b.clear_ldap_bind_password ? false : sso.ldap_bind_password_set || !!(b.ldap_bind_password as string)?.trim(),
+      ldap_base_dn: ((b.ldap_base_dn as string) ?? '').trim(),
+      ldap_user_filter: ((b.ldap_user_filter as string) ?? sso.ldap_user_filter).trim(),
+      ldap_username_attribute: ((b.ldap_username_attribute as string) ?? sso.ldap_username_attribute).trim(),
+      ldap_email_attribute: ((b.ldap_email_attribute as string) ?? sso.ldap_email_attribute).trim(),
+      ldap_display_name_attribute: ((b.ldap_display_name_attribute as string) ?? sso.ldap_display_name_attribute).trim(),
+      ldap_group_base_dn: ((b.ldap_group_base_dn as string) ?? '').trim(),
+      ldap_group_filter: ((b.ldap_group_filter as string) ?? sso.ldap_group_filter).trim(),
+      ldap_timeout_ms: typeof b.ldap_timeout_ms === 'number' ? b.ldap_timeout_ms : sso.ldap_timeout_ms,
+      ldap_tls_reject_unauthorized: b.ldap_tls_reject_unauthorized !== false,
       version: sso.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
     });
@@ -1823,8 +1835,8 @@ export const settingsHandlers = [
   http.post(`${B}/settings/sso/test-connection`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ provider?: unknown }>(request);
-    if (b.provider !== 'oidc' && b.provider !== 'saml' && b.provider !== 'scim') return fields({ path: '/provider', code: 'invalid' });
-    const ok = b.provider === 'oidc' ? sso.enabled && sso.oidc_enabled : false;
+    if (b.provider !== 'oidc' && b.provider !== 'saml' && b.provider !== 'scim' && b.provider !== 'ldap') return fields({ path: '/provider', code: 'invalid' });
+    const ok = b.provider === 'oidc' ? sso.enabled && sso.oidc_enabled : b.provider === 'ldap' ? sso.enabled && sso.ldap_enabled && !!sso.ldap_url : false;
     return HttpResponse.json({ provider: b.provider, ok, detail: ok ? 'Reachable.' : 'Not reachable.' });
   }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */

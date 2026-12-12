@@ -42,6 +42,12 @@ describe('SSO settings (9632)', () => {
     expect(got.body.saml_idp_cert_set).toBe(false);
     expect(got.body).not.toHaveProperty('client_secret');
     expect(got.body).not.toHaveProperty('saml_idp_cert');
+    expect(got.body.ldap_enabled).toBe(false);
+    expect(got.body.ldap_bind_password_set).toBe(false);
+    expect(got.body).not.toHaveProperty('ldap_bind_password');
+    const ldapTest = await api.call('post', '/settings/sso/test-connection', { provider: 'ldap' });
+    expect(ldapTest.status).toBe(200);
+    expect(ldapTest.body.ok).toBe(false);
   });
 
   it('OIDC login when disabled is refused', async () => {
