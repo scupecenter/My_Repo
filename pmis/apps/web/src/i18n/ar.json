@@ -9733,6 +9733,12 @@
     "cadence_weekly": "كل أسبوع"
   },
   "tstd": {
+    "sort_asc": "ترتيب تصاعدي",
+    "sort_desc": "ترتيب تنازلي",
+    "then_asc": "ثم حسب، تصاعدي",
+    "then_desc": "ثم حسب، تنازلي",
+    "sort_clear": "إلغاء الترتيب",
+    "sorted_by": "مرتّب حسب {{list}}",
     "empty": "لا يوجد ما يُعرض.",
     "search_table": "ابحث في هذا الجدول",
     "count_all": "{{total}} {{noun}}",

@@ -9633,6 +9633,12 @@
     "cadence_weekly": "Every week"
   },
   "tstd": {
+    "sort_asc": "Sort A to Z",
+    "sort_desc": "Sort Z to A",
+    "then_asc": "Then by, ascending",
+    "then_desc": "Then by, descending",
+    "sort_clear": "Clear sort",
+    "sorted_by": "Sorted by {{list}}",
     "empty": "Nothing to show.",
     "search_table": "Search this table",
     "count_all": "{{total}} {{noun}}",

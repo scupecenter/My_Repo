@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
-import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
+import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs, type HeaderMenuItem } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
 /**
@@ -71,7 +71,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   /** content under the toolbar (summaries) */
   children?: ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [own, setOwn] = useState('');
   const server = onQuery !== undefined;
   const q = server ? query ?? '' : own;
@@ -82,6 +82,48 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const needle = server ? '' : q.trim().toLowerCase();
   const shown = useMemo(() => (needle ? rows.filter((r) => cols.some((c) => !c.action && c.text(r).toLowerCase().includes(needle))) : rows), [rows, cols, needle]);
   const label = (id: string) => byId.get(id)?.label ?? id;
+  // A1: sort by one column and then by a second one, on the rows that are loaded. A table that pages from the server keeps the server order.
+  const [sort, setSort] = useState<{ id: string; dir: 'asc' | 'desc' }[]>([]);
+  const canSort = !hasMore && !(total !== undefined && total > rows.length);
+  const collator = useMemo(() => new Intl.Collator(i18n.language, { numeric: true, sensitivity: 'base' }), [i18n.language]);
+  const ordered = useMemo(() => {
+    const keys = canSort ? sort.filter((k) => byId.has(k.id) && !byId.get(k.id)!.action) : [];
+    if (!keys.length) return shown;
+    const cmp = (a: T, b: T): number => {
+      for (const k of keys) {
+        const c = byId.get(k.id)!;
+        const x = c.text(a).trim(), y = c.text(b).trim();
+        if (x === y) continue;
+        if (!x) return 1;
+        if (!y) return -1;
+        const r = collator.compare(x, y);
+        if (r !== 0) return k.dir === 'asc' ? r : -r;
+      }
+      return 0;
+    };
+    return shown.map((r, i) => ({ r, i })).sort((a, b) => cmp(a.r, b.r) || a.i - b.i).map((x) => x.r);
+  }, [shown, sort, canSort, byId, collator]);
+  const setLevel = (id: string, dir: 'asc' | 'desc', second: boolean) =>
+    setSort((cur) => {
+      if (!second || !cur.length || cur[0]!.id === id) return [{ id, dir }];
+      return [cur[0]!, { id, dir }];
+    });
+  const colMenu = (id: string): HeaderMenuItem[] => {
+    const c = byId.get(id);
+    if (!canSort || !c || c.action) return [];
+    const first = sort[0];
+    const items: HeaderMenuItem[] = [
+      { id: 'sort-asc', label: t('tstd.sort_asc'), testid: `${testid}-sort-asc-${id}`, onSelect: () => setLevel(id, 'asc', false) },
+      { id: 'sort-desc', label: t('tstd.sort_desc'), testid: `${testid}-sort-desc-${id}`, onSelect: () => setLevel(id, 'desc', false) },
+    ];
+    if (first && first.id !== id) {
+      items.push({ id: 'then-asc', label: t('tstd.then_asc'), testid: `${testid}-then-asc-${id}`, onSelect: () => setLevel(id, 'asc', true) });
+      items.push({ id: 'then-desc', label: t('tstd.then_desc'), testid: `${testid}-then-desc-${id}`, onSelect: () => setLevel(id, 'desc', true) });
+    }
+    if (sort.length) items.push({ id: 'sort-clear', label: t('tstd.sort_clear'), testid: `${testid}-sort-clear-${id}`, onSelect: () => setSort([]) });
+    return items;
+  };
+  const sortLine = canSort ? sort.filter((k) => byId.has(k.id)).map((k) => `${label(k.id)} ${k.dir === 'asc' ? '↑' : '↓'}`).join(' → ') : '';
   const exportCols = tbl.cols.map((c) => byId.get(c.id)).filter((c): c is StdCol<T> => !!c && !c.action);
   const bar = (
     <TableToolbar testid={`${testid}-toolbar`} kind="grid"
@@ -93,7 +135,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       primary={primary}
       layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}
-      exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} />}
+      exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => ordered.map((r) => exportCols.map((c) => c.text(r)))} />}
       more={more} />
   );
   if (error) return <>{bar}<ErrorState onRetry={onRetry} /></>;
@@ -102,10 +144,15 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
+      {sortLine && (
+        <p className="mb-1 text-xs text-mute" data-testid={`${testid}-sortline`}>
+          {t('tstd.sorted_by', { list: sortLine })} <button type="button" className="underline" data-testid={`${testid}-sort-reset`} onClick={() => setSort([])}>{t('tstd.sort_clear')}</button>
+        </p>
+      )}
       <div className="card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" role="table" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
-        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
+        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} colMenu={colMenu} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
-          {shown.map((r) => {
+          {ordered.map((r) => {
             const id = rowId(r), on = id === activeId;
             return (
               <Fragment key={id}>
