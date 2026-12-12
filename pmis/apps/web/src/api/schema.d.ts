@@ -4414,6 +4414,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/stage-gates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9906)
+         * @description Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getStageGateSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/settings/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9906)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
+         */
+        put: operations["setStageGateMaturity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a stage gate definition (0.15.9906)
+         * @description A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
+         */
+        post: operations["saveStageGateDefinition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gate state of a project or a site (0.15.9906)
+         * @description Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
+         */
+        get: operations["getStageGateState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the gate decisions of a project or a site (0.15.9906)
+         * @description Dashboard view. Append-only log, oldest first.
+         */
+        get: operations["listStageGateDecisions"];
+        put?: never;
+        /**
+         * Record a documented gate decision (0.15.9906)
+         * @description Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
+         */
+        post: operations["saveStageGateDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decision-rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may decide a gate under the live PMO type (0.15.9906)
+         * @description Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
+         */
+        get: operations["getStageGateDecisionRights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The maturity of a project or a site against the target (0.15.9906)
+         * @description Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
+         */
+        get: operations["getStageGateMaturity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess the maturity of a project or a site (0.15.9906)
+         * @description A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
+         */
+        post: operations["assessStageGateMaturity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflow/versions": {
         parameters: {
             query?: never;
@@ -19339,6 +19503,215 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StageGateEvidenceItem: {
+            key: string;
+            label_en: string;
+            label_ar?: string | null;
+        };
+        /** @description 0.15.9906. One stage gate (migration 9795). */
+        StageGateDefinition: {
+            gate_key: string;
+            sequence: number;
+            name_en: string;
+            name_ar: string;
+            portfolio_gate: boolean;
+            entry_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            exit_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            is_active: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        StageGateDefinitionInput: {
+            gate_key: string;
+            sequence: number;
+            name_en: string;
+            name_ar: string;
+            portfolio_gate?: boolean;
+            entry_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            exit_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            is_active?: boolean;
+            reason?: string;
+        };
+        /** @description 0.15.9906. Stage gates settings (migration 9795). */
+        StageGateSettings: {
+            /** @enum {string} */
+            type: "supportive" | "controlling" | "directive" | "strategic";
+            maturity_target_level: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            can_edit: boolean;
+            definitions: components["schemas"]["StageGateDefinition"][];
+            levels: components["schemas"]["StageGateMaturityLevel"][];
+        };
+        StageGateSettingsMaturityInput: {
+            target_level: number;
+            reason: string;
+        };
+        /** @description 0.15.9906. One documented gate decision (migration 9795). */
+        StageGateDecision: {
+            /** Format: uuid */
+            id: string;
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            round: number;
+            /** @enum {string} */
+            decision: "go" | "kill" | "hold" | "recycle";
+            /** Format: uuid */
+            goal_id?: string | null;
+            /** Format: uuid */
+            decided_by?: string | null;
+            decided_by_name?: string | null;
+            /** Format: date-time */
+            decided_at: string;
+            note: string;
+            evidence: {
+                [key: string]: unknown;
+            };
+            quorum_evaluation?: Record<string, never> | null;
+            /** Format: date-time */
+            created_at?: string | null;
+        };
+        StageGateDecisionInput: {
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            /** @enum {string} */
+            decision: "go" | "kill" | "hold" | "recycle";
+            /** Format: uuid */
+            goal_id?: string | null;
+            note: string;
+            evidence?: {
+                [key: string]: unknown;
+            };
+        };
+        StageGateDecisionResult: {
+            decision: components["schemas"]["StageGateDecision"];
+            state: components["schemas"]["StageGateState"];
+            quorum_evaluation?: Record<string, never> | null;
+        };
+        /** @description 0.15.9906. Who may decide a gate under the live PMO type (migration 9795). */
+        StageGateDecisionRights: {
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            /** Format: uuid */
+            goal_id?: string | null;
+            /** @enum {string} */
+            type: "supportive" | "controlling" | "directive" | "strategic";
+            /** @enum {string} */
+            mode: "quorum" | "role";
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The gate-scoped subject votes are cast against (subject_type and area pmo_stage_gate), so an approval earned at one gate never carries to another gate.
+             */
+            quorum_subject_id?: string;
+            eligible_user_ids?: string[];
+            rule_en: string;
+            rule_ar: string;
+            can_decide: boolean;
+        };
+        /** @description 0.15.9906. The gate state of a project or a site (migration 9795). */
+        StageGateState: {
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            /** @enum {string} */
+            type: "supportive" | "controlling" | "directive" | "strategic";
+            /** @enum {string} */
+            status: "in_flight" | "held" | "killed" | "complete";
+            current_gate_key?: string | null;
+            gates: components["schemas"]["StageGateStateGate"][];
+            decisions: components["schemas"]["StageGateDecision"][];
+            goals: {
+                [key: string]: unknown;
+            }[];
+            maturity: components["schemas"]["StageGateMaturity"];
+        };
+        /** @description 0.15.9906. One gate inside a gate state (migration 9795). */
+        StageGateStateGate: {
+            gate_key: string;
+            sequence: number;
+            name_en: string;
+            name_ar: string;
+            portfolio_gate: boolean;
+            entry_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            exit_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            is_active: boolean;
+            latest_decision: components["schemas"]["StageGateDecision"] | null;
+            /**
+             * Format: uuid
+             * @description The gate-scoped quorum subject for this gate of this subject.
+             */
+            quorum_subject_id?: string;
+            next_round: number;
+        };
+        /** @description 0.15.9906. One rung of the maturity ladder (migration 9795). */
+        StageGateMaturityLevel: {
+            level: number;
+            name_en: string;
+            name_ar: string;
+            criteria: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 0.15.9906. The maturity of a project or a site against the target (migration 9795). */
+        StageGateMaturity: {
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            current_level?: number | null;
+            target_level: number;
+            levels: components["schemas"]["StageGateMaturityLevel"][];
+            assessments: components["schemas"]["StageGateMaturityAssessment"][];
+        };
+        /** @description 0.15.9906. One maturity assessment (migration 9795). */
+        StageGateMaturityAssessment: {
+            /** Format: uuid */
+            id: string;
+            level: number;
+            /** Format: uuid */
+            assessed_by?: string | null;
+            assessed_by_name?: string | null;
+            /** Format: date-time */
+            assessed_at: string;
+            note: string;
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at?: string | null;
+        };
+        StageGateMaturityAssessmentInput: {
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            level: number;
+            note: string;
+            evidence?: {
+                [key: string]: unknown;
+            };
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -42987,6 +43360,251 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getStageGateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateSettingsMaturityInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    saveStageGateDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDefinitionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDefinition"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateState: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveStageGateDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStageGateDecisions: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecision"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateDecisionRights: {
+        parameters: {
+            query: {
+                gate_key: string;
+                subject_kind: "project" | "site";
+                subject_id: string;
+                goal_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decision rights. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionRights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateMaturity: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maturity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateMaturityAssessmentInput"];
+            };
+        };
+        responses: {
+            /** @description Assessed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listWorkflowVersions: {
