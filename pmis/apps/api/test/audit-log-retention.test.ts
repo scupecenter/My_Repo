@@ -41,7 +41,9 @@ describe('migration 1844: audit_log retention', () => {
     const adm = await plainAdmin(app, db);
     // beginAs signs for one transaction: the context and every door call it covers share that transaction.
     await db.query('BEGIN');
-    await beginAs(db, adm.user.id, { stepupUntil: new Date(Date.now() + 600_000) });
+    // log_actor_stepped_up reads the session row (stepup_at), so the context must carry plainAdmin's stepped-up session id.
+    const sess = (await db.query('SELECT id FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL ORDER BY stepup_at DESC NULLS LAST LIMIT 1', [adm.user.id])).rows[0];
+    await beginAs(db, adm.user.id, { sessionId: sess.id, stepupUntil: new Date(Date.now() + 600_000) });
     const cur = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
     await db.query('SAVEPOINT below_floor');
     await expect(
