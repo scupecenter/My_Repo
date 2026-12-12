@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { delegate, startApp, superDb } from './helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 const KEY = 'p18.inherit.test';
@@ -125,4 +125,45 @@ describe('settings inheritance (P-18)', () => {
     expect((await plain.api.call('put', '/settings/scoped', { reason: 'P-18 test: no rights', key: KEY, scope: 'system', value: 'x' })).status).toBe(403);
     expect((await plain.api.call('delete', '/settings/scoped', { reason: 'P-18 test: no rights', key: KEY, scope: 'system' })).status).toBe(403);
   });
+});
+
+describe('L-7 (9314): settings read doors need an all-regions delegation', () => {
+  const mig9314 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9314_l7_settings_doors_all_regions', 'migration.sql'), 'utf8');
+  const mirror9314 = readFileSync(join(root, 'db', 'sql', '9314_l7_settings_doors_all_regions.sql'), 'utf8');
+
+  it('the migration and its mirror are identical and carry the all-regions guard on both doors', async () => {
+    expect(mig9314).toBe(mirror9314);
+    for (const fn of ['settings_resolve', 'settings_scoped_list']) {
+      const body = mig9314.slice(mig9314.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig9314.indexOf('$$;', mig9314.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
+      expect(body).toContain("wf_actor_regions('admin.settings', 'view') IS NULL");
+    }
+  });
+
+  it('a region-limited right gets 403 and an all-regions delegation still reads; a role-holder profile grant never opens the doors', async () => {
+    const app2 = await startApp();
+    const db2 = await superDb();
+    try {
+      // role-holders: admin.settings is System Admin or delegation only (app_actor_is_admin, 0004), so a profile grant never opens
+      // the doors, whatever its regions. The all-regions guard is proved by the delegate pair below.
+      const limited = await actor(app2, db2, { regions: [3], grants: [['admin.settings', 'view']] });
+      const allRegions = await actor(app2, db2, { regions: null, grants: [['admin.settings', 'view']] });
+      expect((await limited.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(403);
+      expect((await limited.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
+      expect((await allRegions.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(403);
+      expect((await allRegions.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
+      // delegates: the same region limit through a delegation answers the same way
+      const limitedDel = await actor(app2, db2, { grants: [['sites', 'view']] });
+      await delegate(db2, limitedDel.user.id, [['admin.settings', 'view']], [3]);
+      const allDel = await actor(app2, db2, { grants: [['sites', 'view']] });
+      await delegate(db2, allDel.user.id, [['admin.settings', 'view']]);
+      expect((await limitedDel.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(403);
+      expect((await limitedDel.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
+      // the key is not set, so a delegate that passes the guard gets 404 (a 403 would be the guard refusing)
+      expect((await allDel.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(404);
+      expect((await allDel.api.call('get', '/settings/scoped?scope=system')).status).toBe(200);
+    } finally {
+      await db2.end();
+      await app2.close();
+    }
+  }, 300000);
 });
