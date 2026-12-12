@@ -1,0 +1,7 @@
+# 2026-12-12 — SMS channel migration renumbered 9620 to 9628
+**Fixed**
+- The SMS provider migration is now 9628 (contract 0.15.9628). Number 9620 collided with the task
+  due reminder (#3885, created first, keeps 9620). The renumbered migration also preserves the
+  `custom` provider for admin-defined channels in the table check and the save door, so applying
+  it after the custom-channel work does not remove that choice. Mirror byte-identical; spec,
+  changelog and HANDOVER move with it. No behaviour change; the channel stays off by default.

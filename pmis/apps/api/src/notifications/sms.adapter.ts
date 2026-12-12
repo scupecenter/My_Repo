@@ -25,7 +25,7 @@
  * (`renderSmsText`) likewise mirrors the registry's `renderMessage` with the SMS limit of 480 characters.
  *
  * The table and the settings doors come from #2819 (migration 4038, `outbound_channels`); the provider choice
- * itself needs migration 9620 in this PR, which widens the provider check of that table to
+ * itself needs migration 9628 in this PR, which widens the provider check of that table to
  * ('default', 'twilio', 'vonage') and the save door to accept a provider per channel. Merge order: #2819, then
  * #3881, then this PR. The quiet-time hold is not decided here: the worker claim (`outbound_claim_channels`,
  * 4038) holds a delivery whose person is in quiet time, so the adapter never sees a held delivery.

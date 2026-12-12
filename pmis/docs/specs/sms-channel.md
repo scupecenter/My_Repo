@@ -70,23 +70,24 @@ registers it under the channel key `sms`. Two helpers (`classifySms`, `postSmsJs
 file compiles on main before #3881 merges; the merge keeps the registry copy and deletes the
 local one (see "Merge steps").
 
-## Migration 9620 (`9620_sms_channel_providers`, contract 0.15.9620)
+## Migration 9628 (`9628_sms_channel_providers`, contract 0.15.9628)
 
-4038 locks `provider` to `'default'` (table CHECK) and its save door refuses any other provider,
-so a provider choice needs a migration. 9620 does only that, against the 4038 text at #2819 head
-`95975787`:
+4038 locks `provider` to `'default'` (or `'custom'` for an admin-defined channel) and its save door
+refuses any other provider, so a provider choice needs a migration. 9628 does only that, against
+the current 4038 text at #2819 head (custom channels included):
 
 - `ALTER TABLE outbound_channels`: drop `outbound_channels_provider_check`, add the same check
-  with `provider IN ('default', 'twilio', 'vonage')`.
+  with `provider IN ('default', 'custom', 'twilio', 'vonage')` (custom kept for admin-defined channels).
 - `CREATE OR REPLACE` of `admin_save_outbound_channel`, verbatim except the provider rule: `sms`
-  accepts `default`, `twilio` or `vonage`; every other channel still accepts `default` only.
-  (Verified by diff: the function body differs from 4038 in exactly those two lines.)
+  accepts `default`, `twilio` or `vonage`; a `custom_*` channel keeps `custom`; every other channel
+  still accepts `default` only. (Verified by diff against the current 4038 body: only the provider
+  rule lines differ.)
 - No table, no row, no grant, no permission key, no role. The seeded rows keep provider
-  `default`. The mirror `pmis/db/sql/9620_sms_channel_providers.sql` is byte-identical to the
+  `default`. The mirror `pmis/db/sql/9628_sms_channel_providers.sql` is byte-identical to the
   Prisma migration.
-- **9620 is free**: no `9620` migration on main (highest there is 9611), none on #2819's branch,
-  none in #3881 (no migration there), and no collision with the numbered migrations in open PRs
-  checked at build time (#3827: 9776, #3688: 9499). It applies after 4038: on a database without
+- **9628 renumber**: this migration was 9620, which collided with #3885 (task due reminder, created
+  first, keeps 9620); it is now 9628, after 9626/9627 of #2819, and preserves the `custom` provider
+  those added. No `9628` migration on main. It applies after 4038: on a database without
   4038 it fails at the `ALTER TABLE`, which is the correct order check, not a silent pass.
 - Merge order: **#2819 first, then #3881, then this PR**.
 
@@ -156,8 +157,8 @@ channel is enabled AND the channel has a key, and only to destinations of kind `
 
 ## Merge steps (after #2819, then #3881)
 
-1. Rebase this PR; re-check migration 9620 against the merged 4038 text (the save-door body must
-   still match except the provider rule) and re-verify 9620 is free.
+1. Rebase this PR; re-check migration 9628 against the merged 4038 text (the save-door body must
+   still match except the provider rule, custom included) and re-verify 9628 is free.
 2. Delete the local `classifySms`/`postSmsJson`/`renderSmsText` copies in `sms.adapter.ts` and use
    the registry's `classify`/`postJson`/`renderMessage`; delete the local `SmsProviderAdapter` /
    `SmsSendInput` / `SmsSendResult` types and import them from `channel-registry.ts`.
@@ -167,7 +168,7 @@ channel is enabled AND the channel has a key, and only to destinations of kind `
 5. In #2819's `outbound.service.ts`: `sendOne` passes the full channel config
    (`{ provider, sender, templates, max_attempts, backoff_minutes }`) instead of `{ sender }`
    only; `saveChannel` calls `validateSmsConfig` for `sms` in addition to the key-shape check.
-6. In #2819's `outbound.schema.ts`: `provider` becomes `z.enum(["default", "twilio", "vonage"])`
+6. In #2819's `outbound.schema.ts`: `provider` becomes `z.enum(["default", "twilio", "vonage", "custom"])` with the per-channel rule (sms: default/twilio/vonage; custom_*: custom; others: default)
    (the database door stays the authority).
 7. In `OutboundSettings.tsx`: delete the placeholder channels section (the generic channels card
    of #2819 replaces it) and keep both the generic card and `SmsChannelCard`.

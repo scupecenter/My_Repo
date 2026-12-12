@@ -1,8 +1,8 @@
--- 9620_sms_channel_providers (SMS channel, contract 0.15.9620): the provider choice of the SMS channel.
--- Mirror: db/sql/9620_sms_channel_providers.sql (kept byte-identical).
+-- 9628_sms_channel_providers (SMS channel, contract 0.15.9628): the provider choice of the SMS channel.
+-- Mirror: db/sql/9628_sms_channel_providers.sql (kept byte-identical).
 --
--- Applies after 4038 (open PR #2819), which created outbound_channels with provider locked to 'default' and the
--- save door refusing any other provider. This migration widens the provider to the SMS providers of
+-- Applies after 4038 (open PR #2819), which created outbound_channels with provider 'default' (or 'custom' for an
+-- admin-defined channel) and the save door refusing any other provider. This migration widens the provider to the SMS providers of
 -- docs/specs/sms-channel.md ('default' keeps the Twilio request #2819 ships; 'twilio' chooses it explicitly;
 -- 'vonage' is the second fixed-host provider) and teaches the save door the same per-channel rule. Nothing else
 -- changes: no table, no row, no grant, no permission key, no role. Every channel stays off with no key until the
@@ -11,10 +11,11 @@
 -- ALTER TABLE, which is the correct order check, not a silent pass.
 
 ALTER TABLE public.outbound_channels DROP CONSTRAINT IF EXISTS outbound_channels_provider_check;
-ALTER TABLE public.outbound_channels ADD CONSTRAINT outbound_channels_provider_check CHECK (provider IN ('default', 'twilio', 'vonage'));
+ALTER TABLE public.outbound_channels ADD CONSTRAINT outbound_channels_provider_check CHECK (provider IN ('default', 'custom', 'twilio', 'vonage'));
 
--- The save door of 4038, unchanged except the provider rule: sms accepts default, twilio or vonage; every other
--- channel still accepts default only. The grants of the function are untouched by CREATE OR REPLACE.
+-- The save door of 4038, unchanged except the provider rule: sms accepts default, twilio or vonage; an
+-- admin-defined custom_* channel keeps provider custom; every other channel still accepts default only.
+-- The grants of the function are untouched by CREATE OR REPLACE.
 CREATE OR REPLACE FUNCTION admin_save_outbound_channel(p_key text, p_enabled boolean, p_provider text, p_sender text, p_secret_enc text, p_clear_key boolean,
   p_templates jsonb, p_max_attempts integer, p_backoff integer[], p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -27,7 +28,8 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF p_enabled IS NULL THEN errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.'); END IF;
   IF p_key = 'sms' AND coalesce(p_provider, 'default') NOT IN ('default', 'twilio', 'vonage') THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'default, twilio or vonage.'); END IF;
-  IF p_key <> 'sms' AND coalesce(p_provider, 'default') <> 'default' THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'default.'); END IF;
+  IF p_key LIKE 'custom\_%' AND coalesce(p_provider, 'default') <> 'custom' THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'custom.'); END IF;
+  IF p_key <> 'sms' AND p_key NOT LIKE 'custom\_%' AND coalesce(p_provider, 'default') <> 'default' THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'default.'); END IF;
   IF p_key = 'whatsapp' AND snd <> '' AND snd !~ '^[0-9]{5,30}$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'The sender id of the account (digits).'); END IF;
   IF p_key = 'sms' AND snd <> '' AND snd !~ '^(\+[1-9][0-9]{6,14}|[A-Za-z0-9 ]{3,11})$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'A number in international form or a sender name of 3 to 11 letters and digits.'); END IF;
   IF p_key IN ('telegram', 'mock') AND char_length(snd) > 100 THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'At most 100 characters.'); END IF;
