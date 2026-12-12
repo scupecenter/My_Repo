@@ -136,6 +136,40 @@ REVOKE ALL ON task_sla_choices FROM sham_app, pmis_app;  -- 0170: the explicit n
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON issue_task_map FROM sham_app, pmis_app;  -- 0171: the task -> issue category map only through admin_issue_task_map_save
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM sham_app, pmis_app;  -- 0255: the file text only through document_text_put (owner sham_definer)
 
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
+REVOKE ALL ON rate_limit_events FROM pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner pmis_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM pmis_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner pmis_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner pmis_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when pmis_app writes the rules
+REVOKE ALL ON settings_scoped FROM pmis_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner pmis_definer; each checks the System Admin right)
+REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
+-- MF-GRANT-OUTBOUND-CHANNELS (N-063): outbound_channels (messenger channels and their encrypted key). Deny by default: pmis_app gets no write and no read of secret_enc;
+-- it reads only the listed columns. The block runs only when the table exists (the table and its definer doors come with the N-063 migrations), and a column is granted only
+-- when it exists (to_recipient comes with the second N-063 migration). Idempotent. The key is read only by outbound_claim_channels (owner pmis_definer).
+DO $$
+DECLARE cols text;
+BEGIN
+  IF to_regclass('public.outbound_channels') IS NULL THEN RETURN; END IF;
+  REVOKE ALL ON outbound_channels FROM sham_app, pmis_app;  -- least-privilege: dual-role convention (8853 membership, same class as #735)
+  SELECT string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) INTO cols
+    FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'outbound_channels'
+     AND column_name IN ('channel', 'enabled', 'provider', 'sender', 'templates', 'max_attempts', 'backoff_minutes', 'version', 'updated_at', 'updated_by', 'to_recipient');
+  IF cols IS NOT NULL THEN EXECUTE format('GRANT SELECT (%s) ON outbound_channels TO pmis_app', cols); END IF;
+END $$;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app;  -- 0256: browsers are written only through the push_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
+REVOKE ALL ON rate_limit_events FROM sham_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM sham_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM sham_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM sham_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM sham_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM sham_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner sham_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when sham_app writes the rules
+REVOKE ALL ON settings_scoped FROM sham_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner sham_definer; each checks the System Admin right)
+REVOKE ALL ON api_tokens FROM sham_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner sham_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
 REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
