@@ -21064,6 +21064,15 @@ export interface components {
             }[];
             skipped: components["schemas"]["BulkItemIssue"][];
             failed: components["schemas"]["BulkItemIssue"][];
+            /** @description Explicit outcome counts: done + skipped + failed = total. Never read HTTP 200 alone as full success. */
+            counts: {
+                done: number;
+                skipped: number;
+                failed: number;
+                total: number;
+            };
+            /** @description True when any row was skipped or failed; the answer is then 207 Multi-Status, not 200. */
+            partial: boolean;
         };
         BulkItemIssue: {
             /** @description The item id, or `user_id:role_id` for assign rows. */

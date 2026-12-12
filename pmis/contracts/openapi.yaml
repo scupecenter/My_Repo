@@ -4199,6 +4199,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -4231,6 +4236,11 @@ paths:
       responses:
         '200':
           description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
@@ -4272,6 +4282,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -4305,6 +4320,11 @@ paths:
       responses:
         '200':
           description: Per-row result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkResult' }
+        '207':
+          description: Per-row result with skipped or failed rows (partial is true; counts say how many of each).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BulkResult' }
@@ -31387,7 +31407,7 @@ components:
         version: { type: integer, minimum: 1 }
     BulkResult:
       type: object
-      required: [bulk_action_id, done, skipped, failed]
+      required: [bulk_action_id, done, skipped, failed, counts, partial]
       properties:
         bulk_action_id: { type: string, format: uuid }
         dry_run: { type: boolean }
@@ -31406,6 +31426,16 @@ components:
         failed:
           type: array
           items: { $ref: '#/components/schemas/BulkItemIssue' }
+        counts:
+          type: object
+          description: 'Explicit outcome counts: done + skipped + failed = total. Never read HTTP 200 alone as full success.'
+          required: [done, skipped, failed, total]
+          properties:
+            done: { type: integer, minimum: 0 }
+            skipped: { type: integer, minimum: 0 }
+            failed: { type: integer, minimum: 0 }
+            total: { type: integer, minimum: 0 }
+        partial: { type: boolean, description: 'True when any row was skipped or failed; the answer is then 207 Multi-Status, not 200.' }
     BulkItemIssue:
       type: object
       required: [ref, code]
