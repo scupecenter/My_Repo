@@ -44,6 +44,14 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
+  /** GET /settings/engine/constants (10940): the five main-constants groups declared in the registry, override off by default. */
+  async constants(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT main_constants_json() AS j`);
+    return r[0]!.j;
+  }
+
   /** GET /settings/engine/search: registry search for web, mobile and Connect settings search. */
   async search(_auth: AuthContext, query: unknown) {
     void _auth;

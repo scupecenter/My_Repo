@@ -4,6 +4,7 @@ info:
   version: 0.15.9654
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10940 (2026-12-12): main constants declared in the settings registry (migration 10940). Additive, override off by default. `GET /settings/engine/constants` lists the five `constants.*` groups (265 fallbacks, 31 notification types, 260 messages, RAG, timers) with bilingual labels.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
     - 0.15.9654 (2026-12-12): the last unregistered settings keys registered (migration 9654, mirror `db/sql/9654_settings_registry_remaining_keys.sql`). Additive, no new path. A full re-scan of the code corpus (settings seeds, calc_setting / log_setting readers, direct settings reads in SQL and TypeScript, guarded-key triggers, system_values_catalogue(), dynamic key prefixes) found ten live keys still missing from `settings_registry`; each is declared once with its verified default, validation, global scope, Arabic/English editor labels, owner door, screen and where-used consumers: `calc.rfi_not_before_gate` (bool, true), `security_alerts` (object, owner `log_set_alert_settings`), `forms.blank_rows.DN` / `.RN` / `.PAC` (int, 3), `email_change.verify_hours` (int 1 to 168, default 24), `stepup_max_age_seconds` (int 30 to 3600, default 300, the legacy step-up window), `system.contract_version` (text `0.15.<migration>`, unrecorded by default), `logs.integrity.sync_max_rows` (int, 200000) and `library.archive` (object, owner `admin_set_library_archive`). The registry key validation (table CHECK, `admin_register_settings_key`, API schema) is widened from lowercase-only to a lowercase first letter followed by letters, digits, `.` `-` and `_`, so the live uppercase-suffix keys register; every existing key still matches. The completeness check (`GET /settings/registry/completeness`) now reports empty `in_settings_missing`, `in_scoped_missing` and `in_system_values_missing`. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.9653 (2026-12-12): the remaining seeded settings keys registered (migration 9653, mirror `db/sql/9653_settings_registry_keys.sql`). Additive, no new path. Twelve live keys the completeness check still flagged are declared once in `settings_registry` with their verified default, validation, global scope (the layer every reader reads), Arabic/English editor labels, owner door, screen and where-used consumers, so an admin sees and edits them in the Settings Registry screen through the one write door: `calc.baseline_include_d1` (bool, true), `calc.gate_lock_exempt_tasks` (array, the merged seed), `calc.milestone_ge_gate` (array, empty since Q76), `calendar.holiday_import_existing` (text `reject`|`skip`, default `reject`), `dashboard.pipeline_variant` (text `A`|`B`, default `A`, owner `dash_set_pipeline_variant`), `integrations.gate_passed_enabled` (bool, false), `logs.audit.full_reader_roles` and `logs.audit.team_lead_roles` (arrays, the seeded role codes, fallback only while no role carries the capability), `logs.retention` (object 365/730 days, owner `log_set_retention`), `qc.snag_severities_version` (int, 1, owner `admin_save_snag_severities`), `two_factor.enrol_code_hours` (int 1 to 720, default 72) and `warehouse.central_name` (text, `Central Warehouse`). No default changes; admin-set values are untouched. Two flagged names are dead and excluded with their rows removed: `calc.ptw_hse_check_keys` (removed in 0018, Q78) and `dashboard.snapshot_every_days` (unused since 0046, Q127). No permission, role or grant change.
@@ -18830,6 +18831,23 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ScopedSettingDeleteResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/constants:
+    get:
+      tags: [settings]
+      operationId: getMainConstants
+      summary: The main constants groups declared in the registry
+      description: |
+        0.15.10940 (migration 10940): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: main_constants_json
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}

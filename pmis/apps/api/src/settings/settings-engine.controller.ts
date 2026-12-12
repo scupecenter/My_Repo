@@ -18,6 +18,11 @@ export class SettingsEngineController {
     return this.svc.defaults(auth);
   }
 
+  @Get("settings/engine/constants")
+  async constants(@Auth() auth: AuthContext) {
+    return this.svc.constants(auth);
+  }
+
   @Get("settings/engine/search")
   async search(@Auth() auth: AuthContext, @Query() query: unknown) {
     return this.svc.search(auth, query);
