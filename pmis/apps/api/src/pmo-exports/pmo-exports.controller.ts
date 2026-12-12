@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import { ExportAction } from '../security/export-lock';
 import { PmoExportsService } from './pmo-exports.service';
 
-/** PMO-10 export (site PDF package + bulk export): one package per site in the requested format, and many sites at once in a zip. */
+/** PMO-10 export kinds (10900): the site package and bulk kinds of the one export door; these legacy routes delegate to the same package builder the door dispatches to. One package per site in the requested format, and many sites at once in a zip. */
 @Controller()
 export class PmoExportsController {
   constructor(private readonly svc: PmoExportsService) {}

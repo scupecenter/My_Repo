@@ -284,6 +284,8 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 **Activity heat calendar (0803, dashboard item 9).** `GET /dashboard/activity-calendar` counts `wh_movements` (kind receipt, status posted, by `posted_at`), `task_instances` (state approved, by `approved_date`) and `issues` (by `raised_date`) per day for 12 months. Regions: `dashboard.view` for approvals, intersected with `issues.view` and `warehouse.view` for the other two. The card `activity_calendar` is in `dashboard_settings_catalogue()`.
 **Shared row padding (N-121).** `components/TableKit.tsx` `rowPad(density)` is the one place that maps density to row padding. `StandardTable`, `LogTable`, `Register`, `MyWork` and `Archive` already used it; `WideTable.tsx` and `DocumentsGrid.tsx` now do too (the documents grid reads the density from Settings > Display defaults). No setting, no API.
 
+**Engine unification G (10900).** No new table or relation: import profiles link to template definitions/versions and their target doors, staged runs to staging rows and target records, export kinds to `document_export_jobs` (owner, `scope.kind`) and the stored file, template kinds to their stored definitions and rendered output. Only the guarded `engines` settings row and its guard triggers are new. Spec `docs/specs/engine-unification-g.md`.
+
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
 
