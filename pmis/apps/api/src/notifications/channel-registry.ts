@@ -4,9 +4,10 @@
  * The eight channels of the system (all OFF by default; the admin turns each one on): in-app push, email, SMS, WhatsApp, Telegram,
  * web push (VAPID), webhook and chat (Slack/Teams). The messenger channels (SMS, WhatsApp, Telegram) and the mock are the N-063
  * provider adapters: they send through `outbound_channels` (migration 4038 of open PR #2819; the number 1005 of the N-063 spec was
- * renumbered there, so this module creates no second `outbound_channels` table and no migration 1005). The registry below is the
- * interface those adapters plug into; the outbound worker of #2819 (`drainChannels`) and this registry share the same adapter shape,
- * and the merge keeps one adapter set (see the spec). The mock adapter is the test double: it records in memory and answers ok.
+ * renumbered there, so this module creates no second `outbound_channels` table and no migration 1005). ONE adapter set: the
+ * adapters live in the channels carrier (`integrations/channels.ts`, createAdapters) and plug into this registry through
+ * registerMessengerAdapter; this module owns the registry/descriptors/readiness only and implements no provider send itself
+ * (the mock is the test double). Merge order: channels carrier first, then this registry carrier.
  */
 export type ChannelKey = "in_app" | "email" | "sms" | "whatsapp" | "telegram" | "web_push" | "webhook" | "chat";
 export const CHANNEL_KEYS: readonly ChannelKey[] = ["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "webhook", "chat"];
@@ -174,8 +175,11 @@ export class ChannelRegistry {
 export const channelRegistry = new ChannelRegistry();
 
 /** An adapter plugs into the central registry (called by the adapter's own module setup, and by tests). */
-export function registerMessengerAdapter(adapter: ProviderAdapter): void {
-  channelRegistry.register(adapter);
+export type MessengerAdapterInput = Omit<ProviderAdapter, 'validate'> & { validate?: ProviderAdapter['validate'] };
+
+/** Plug the one adapter set (channels carrier) into the central registry; an adapter without validate gets the no-op check. */
+export function registerMessengerAdapter(adapter: MessengerAdapterInput): void {
+  channelRegistry.register({ validate: () => null, ...adapter } as ProviderAdapter);
 }
 
 // ------------------------------------------------------------------ the text of a message
