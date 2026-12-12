@@ -1910,6 +1910,7 @@
     "access_no": "ليس لديك صلاحية الوصول إلى هذا.",
     "section_data_health": "صحة النظام",
     "section_data_coverage": "تغطية الإعدادات والخلفية",
+      "section_data_client-errors": "أخطاء العميل",
     "section_data_changes": "تغييرات الإعدادات",
     "section_data_training": "وضع التدريب",
     "section_data_schedules": "الجدولة",

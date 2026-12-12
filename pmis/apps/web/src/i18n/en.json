@@ -1910,6 +1910,7 @@
     "access_no": "You do not have access to this.",
     "section_data_health": "System health",
     "section_data_coverage": "Settings and backend coverage",
+      "section_data_client-errors": "Client errors",
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
