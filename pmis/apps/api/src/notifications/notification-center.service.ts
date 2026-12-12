@@ -21,6 +21,7 @@ import {
   type CustomChannelDefinition,
 } from "./custom-channel";
 import type { FetchLike } from "./channel-registry";
+import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
 
 /** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
 export interface CenterEmit {
@@ -252,6 +253,23 @@ export class NotificationCenterService {
     if (!def || !this.customFetch) return Promise.resolve({ ok: false, retry: false, error: `no adapter for ${key}` });
     if (!def.enabled) return Promise.resolve({ ok: false, retry: false, error: "The channel is off." });
     return new CustomChannelAdapter(def, this.customFetch).send(m, secret);
+  }
+
+  /** The stored escalation steps with the 9647 per-step defaults filled in (channels [in_app],
+   *  method in_app_only, quiet hours not respected): everything new is off until the admin sets it.
+   *  The setting is written by the admin escalation door; the center only reads and plans. */
+  async escalationSteps(): Promise<(EscalationStepSettings & ReturnType<typeof escalationStepDefaults>)[]> {
+    const rows = await this.db.tx.$queryRaw<{ cfg: unknown }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.escalation'), '{"steps": []}'::jsonb) AS cfg`,
+    );
+    const cfg = (rows[0]?.cfg ?? {}) as { steps?: EscalationStepSettings[] };
+    return (Array.isArray(cfg.steps) ? cfg.steps : []).map((step) => ({ ...step, ...escalationStepDefaults(step) }));
+  }
+
+  /** The one escalation delivery plan for a step to a recipient (9647): per-step channel/method
+   *  and quiet-hours respect, enforced identically by notif_escalation_tick in the channel carrier. */
+  escalationPlan(step: EscalationStepSettings, opts: { quietNow: boolean; mandatory?: boolean }): EscalationPlan {
+    return escalationPlan(step, opts);
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */

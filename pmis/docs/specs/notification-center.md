@@ -140,7 +140,19 @@ open PR #2819 (the sole channel store); this PR adds the contract, the adapter a
 | Quiet hours | personal DND + snooze, mandatory kinds bypass, held deliveries | 0583 personal layer, #2819 |
 | Digest | personal daily/weekly/off + approval digest | personal layer, digest jobs |
 | Retry | per-channel max_attempts 1-8 + backoff, dead-letter requeue (audited, never automatic) | #2819 doors, adapters |
-| Escalation | per-kind steps (after_hours, to manager/role, max steps) | personal/escalation doors, SLA job |
+| Escalation | per-kind steps (after_hours, to manager/role, max steps) + per-step channels/method and quiet-hours respect (9647, defaults off) | personal/escalation doors, SLA job, `escalation.ts` plan |
 | Type x channel matrix | 8 channels wide, mandatory lock on in-app/email | #3889 (migration 9623) |
 | Add a channel without coding | definition contract + generic adapter here; center wiring registerCustomChannels/routeCustom/sendCustom; definition store + add door in #2819 outbound_channels | custom-channel.ts, this service |
 | Personal per-type choice | in-app/email only today; widening to all channels is the remaining gap (personal layer) | 0583 |
+
+## Escalation per-step channel/method and quiet-hours respect (2026-12-12, 9647)
+
+Each escalation step carries full settings, all off by default: `channels` (default `[in_app]`),
+`method` (`in_app_only` default, or `in_app_and_channels` for a copy to the recipient's own
+sms/whatsapp through the one channel store), `respect_quiet_hours` (default false) and
+`quiet_hours_action` (`defer` default: wait until quiet hours end; `in_app_only`: bell only).
+A mandatory kind never waits. `apps/api/src/notifications/escalation.ts` is the one plan
+(`escalationPlan`, exposed as `NotificationCenterService.escalationPlan` /
+`escalationSteps()`); the database tick in the channel carrier (#2819, migration 9647) enforces
+the same plan, and the admin card in Settings > Alerts edits every field. No second escalation
+store and no second quiet test (`notif_user_quiet` remains the only one).

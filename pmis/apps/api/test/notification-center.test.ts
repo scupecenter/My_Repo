@@ -10,6 +10,7 @@ import {
   renderMessage,
 } from "../src/notifications/channel-registry";
 import { NotificationCenterService } from "../src/notifications/notification-center.service";
+import { escalationPlan, escalationStepDefaults } from "../src/notifications/escalation";
 
 /**
  * The centralized notification module: the central channel registry. Unit tests only (no database): the registry, the mock
@@ -245,5 +246,46 @@ describe("the notification center", () => {
     expect(sent.ok).toBe(true);
     const off = await svc.sendCustom("custom_chat", { to: "ops", text: "hi", key: "k2" }, "placeholder");
     expect(off).toEqual({ ok: false, retry: false, error: "The channel is off." });
+  });
+});
+
+describe("escalation per-step channel/method and quiet-hours respect (9647)", () => {
+  it("defaults are off: a stored 1008 step plans in-app only and does not wait for quiet hours", () => {
+    const step = { kind: "task_assigned", after_hours: 24, to_manager: true, max_steps: 2 };
+    expect(escalationStepDefaults(step)).toEqual({
+      channels: ["in_app"], method: "in_app_only", respect_quiet_hours: false, quiet_hours_action: "defer",
+    });
+    expect(escalationPlan(step, { quietNow: true })).toEqual({
+      writeNotice: true, channels: ["in_app"], blocked: [], deferred: false,
+    });
+  });
+
+  it("in_app_and_channels copies to the recipient's own sms/whatsapp; other channels stay under the admin matrix", () => {
+    const step = {
+      kind: "task_assigned", after_hours: 24,
+      channels: ["in_app", "whatsapp", "sms", "telegram", "web_push"],
+      method: "in_app_and_channels" as const, respect_quiet_hours: true, quiet_hours_action: "defer" as const,
+    };
+    const plan = escalationPlan(step, { quietNow: false });
+    expect(plan.channels).toEqual(["in_app", "whatsapp", "sms"]);
+    expect(plan.blocked.map((b) => b.channel)).toEqual(["telegram", "web_push"]);
+  });
+
+  it("respecting quiet hours defers, or writes in-app only; a mandatory kind never waits", () => {
+    const base = {
+      kind: "task_assigned", after_hours: 24, channels: ["in_app", "whatsapp"],
+      method: "in_app_and_channels" as const, respect_quiet_hours: true,
+    };
+    expect(escalationPlan({ ...base, quiet_hours_action: "defer" }, { quietNow: true })).toMatchObject({
+      writeNotice: false, channels: [], deferred: true,
+    });
+    expect(escalationPlan({ ...base, quiet_hours_action: "in_app_only" }, { quietNow: true })).toMatchObject({
+      writeNotice: true, channels: ["in_app"], deferred: false,
+    });
+    expect(escalationPlan({ ...base, quiet_hours_action: "defer" }, { quietNow: true, mandatory: true }).channels)
+      .toEqual(["in_app", "whatsapp"]);
+    // method off: chosen channels are blocked with the reason, never sent
+    expect(escalationPlan({ ...base, method: "in_app_only", respect_quiet_hours: false }, { quietNow: false }).blocked)
+      .toEqual([{ channel: "whatsapp", reason: "The step method is in-app only." }]);
   });
 });
