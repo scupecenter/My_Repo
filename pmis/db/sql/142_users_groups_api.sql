@@ -46,7 +46,7 @@ ALTER TABLE user_mfa_exemptions ENABLE ROW LEVEL SECURITY;   -- no policy: only 
 GRANT SELECT, INSERT, UPDATE ON user_mfa_exemptions TO pmis_identity_owner;
 
 INSERT INTO settings (key, value, description, updated_at) VALUES
-  ('require_mfa', 'false'::jsonb, 'ADR 0002 item 3: GSDN Workspace requires MFA at sign-in and step-up (local accounts: a TOTP code). Off until IT enables MFA. A per-user MFA exemption skips it.', now()),
+  ('require_mfa', 'false'::jsonb, 'ADR 0002 item 3: Sham Workspace requires MFA at sign-in and step-up (local accounts: a TOTP code). Off until IT enables MFA. A per-user MFA exemption skips it.', now()),
   ('notify_admins.cooldown_minutes', '60'::jsonb, 'Q623: minutes between two "notify the System Admins" requests of one user (1 to 1440).', now())
 ON CONFLICT (key) DO NOTHING;
 -- Both are security settings with no screen yet (Q621): the generic configuration rights on settings must not change them, so they are guarded like the
@@ -250,8 +250,8 @@ BEGIN
     BEGIN
       IF public.mail_address_ok(adm_email) AND public.mail_enqueue_internal('identity.assignment_request', adm_email, adm,
            left('[PMIS] Assignment requested: ' || regexp_replace(u.display_name, '[\r\n]+', ' ', 'g'), 200),
-           who || ' asks for an assignment in GSDN Workspace (status: ' || replace(u.status::text, '_', ' ') || ').' || coalesce(E'\n\nMessage:\n' || msg, '')
-             || E'\n\nOpen: {{app_url}}/admin/users/' || uid::text || E'\n\nGSDN Workspace.',
+           who || ' asks for an assignment in Sham Workspace (status: ' || replace(u.status::text, '_', ' ') || ').' || coalesce(E'\n\nMessage:\n' || msg, '')
+             || E'\n\nOpen: {{app_url}}/admin/users/' || uid::text || E'\n\nSham Workspace.',
            'notification:' || nid::text, false, jsonb_build_object('request_id', rid, 'notification_id', nid)) IS NOT NULL THEN
         mailed := mailed + 1;
       END IF;

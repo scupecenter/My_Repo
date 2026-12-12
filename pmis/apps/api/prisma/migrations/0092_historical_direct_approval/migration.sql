@@ -437,7 +437,7 @@ BEGIN
         start_d := public.imp_start_date(r.task_code, flds, t);
         IF start_d IS NULL AND b.historical_load THEN start_d := coalesce(nullif(flds ->> 'actual_date', '')::date, t.actual_date); END IF;   -- 0085 (warning missing_actual_start)
         IF start_d IS NULL THEN
-          RAISE EXCEPTION 'wf:actual_start_required:{"detail": "The task is pending: type its Actual Start. GSDN Workspace never uses today as the start of an earlier piece of work (Q209)."}';
+          RAISE EXCEPTION 'wf:actual_start_required:{"detail": "The task is pending: type its Actual Start. Sham Workspace never uses today as the start of an earlier piece of work (Q209)."}';
         END IF;
         PERFORM public.wf_start(t.id, NULL, start_d);
       END IF;

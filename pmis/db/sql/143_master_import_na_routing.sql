@@ -86,7 +86,7 @@ ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_rule_actor_check CHEC
 ALTER TABLE admin_overrides DROP CONSTRAINT admin_overrides_revert_check;
 ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_revert_check CHECK ((reverted_at IS NULL) = (reverted_by IS NULL)
   OR (reverted_at IS NOT NULL AND reverted_by IS NULL AND kind IN ('gate_moved_past_open', 'no_microwave_na', 'manual_ms_moved_past', 'master_na')));
-COMMENT ON COLUMN admin_overrides.acted_by IS '0134 / 0136 / 0144: NULL only for an override made by a rule of GSDN Workspace (kinds gate_moved_past_open, no_microwave_na, manual_ms_moved_past and master_na, owner decisions 2026-11-22)';
+COMMENT ON COLUMN admin_overrides.acted_by IS '0134 / 0136 / 0144: NULL only for an override made by a rule of Sham Workspace (kinds gate_moved_past_open, no_microwave_na, manual_ms_moved_past and master_na, owner decisions 2026-11-22)';
 
 -- Rule 5: the Order Status values of a derived PR-PO row (owner decision 2026-11-23, Q582). Changes only through definer code (settings_guarded_keys).
 INSERT INTO settings (key, value, description, updated_at) VALUES

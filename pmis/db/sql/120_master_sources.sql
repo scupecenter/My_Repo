@@ -19,7 +19,7 @@
 --       Unused by the rows page (it selects the old five columns only; the planner drops the unused outputs), read by the per-site source door
 --       GET /site360/sites/{site_id}/sources.
 --    b. sources for the 34 columns that were always blank (audit A section 7; R was fixed in 0119), each from the workbook formula of its column
---       (GSDN_Site_Master.xlsx, Master row 5), read for structure only:
+--       (Sham_Site_Master.xlsx, Master row 5), read for structure only:
 --       U, AV, BO, BY, CT, DO, EK, ER, EX, FL  Baseline of each milestone: MAXIFS(tblBaselineApproved[<milestone>], site, Current = Yes); here the
 --             baseline_date of the latest approved baseline version of the site and milestone (the rule of the site page, sites.service), the
 --             baseline column being the Master column just before the milestone column of the stage (V, AW, BP, BZ, CU, DP, EL, ES, EY, FM).

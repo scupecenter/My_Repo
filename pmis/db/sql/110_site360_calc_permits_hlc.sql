@@ -1,4 +1,4 @@
--- 0111 (F15, 2026-11-15): two more calc columns, translated from the formulas of the Master workbook (GSDN_Site_Master.xlsx, sheet Master),
+-- 0111 (F15, 2026-11-15): two more calc columns, translated from the formulas of the Master workbook (Sham_Site_Master.xlsx, sheet Master),
 -- read with openpyxl. The view (0107 body) gains two register-owned branches; each carries its register key, so the rows endpoint shows
 -- it only to a user who may view that register (B3).
 --   AL CW Access Date (ord 38): MINIFS of Valid From over the approved "Access - CW" permits of the site; blank when there is none.

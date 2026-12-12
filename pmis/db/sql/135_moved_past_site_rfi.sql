@@ -75,7 +75,7 @@ ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_rule_actor_check
 ALTER TABLE admin_overrides DROP CONSTRAINT admin_overrides_revert_check;
 ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_revert_check CHECK ((reverted_at IS NULL) = (reverted_by IS NULL)
   OR (reverted_at IS NOT NULL AND reverted_by IS NULL AND kind IN ('gate_moved_past_open', 'no_microwave_na', 'manual_ms_moved_past')));
-COMMENT ON COLUMN admin_overrides.acted_by IS '0134 / 0136: NULL only for an override made by a rule of GSDN Workspace (kinds gate_moved_past_open, no_microwave_na and manual_ms_moved_past, owner decisions 2026-11-22)';
+COMMENT ON COLUMN admin_overrides.acted_by IS '0134 / 0136: NULL only for an override made by a rule of Sham Workspace (kinds gate_moved_past_open, no_microwave_na and manual_ms_moved_past, owner decisions 2026-11-22)';
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The flags of the manual milestone approved because the site moved past it, and their guard
@@ -87,7 +87,7 @@ ALTER TABLE task_instances
   ADD CONSTRAINT task_instances_mmp_check CHECK (NOT manual_ms_moved_past OR (state = 'approved' AND manual_ms_moved_past_at IS NOT NULL)),
   ADD CONSTRAINT task_instances_mmp_inferred_check CHECK (NOT manual_ms_moved_past_inferred OR manual_ms_moved_past);
 CREATE INDEX task_instances_mmp_idx ON task_instances (site_id) WHERE manual_ms_moved_past;
-COMMENT ON COLUMN task_instances.manual_ms_moved_past IS '0136: a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date by a rule of GSDN Workspace on any site (owner decision 2026-11-22; admin override, reversible through POST /overrides/{id}/revert)';
+COMMENT ON COLUMN task_instances.manual_ms_moved_past IS '0136: a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date by a rule of Sham Workspace on any site (owner decision 2026-11-22; admin override, reversible through POST /overrides/{id}/revert)';
 COMMENT ON COLUMN task_instances.manual_ms_moved_past_inferred IS '0136: the milestone had no pre-filled date: the date is the one of the earliest later task approved (inferred date)';
 
 DO $$
@@ -155,7 +155,7 @@ DECLARE
   manual jsonb := public.calc_setting('calc.milestone_manual', '["MS4"]'::jsonb);
   why constant text := 'inferred date — the site moved past it';
   whym constant text := 'pre-filled date approved directly — the site moved past it';
-  rs constant text := 'owner decision 2026-11-22: Site RFI is approved automatically on any site that moved past it (a later task is approved with an actual date); admin override by a rule of GSDN Workspace';
+  rs constant text := 'owner decision 2026-11-22: Site RFI is approved automatically on any site that moved past it (a later task is approved with an actual date); admin override by a rule of Sham Workspace';
 BEGIN
   SELECT * INTO s FROM public.sites WHERE id = p_site;
   IF NOT FOUND THEN RETURN done; END IF;

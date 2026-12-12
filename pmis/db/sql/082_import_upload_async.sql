@@ -685,7 +685,7 @@ BEGIN
     END IF;
     IF jsonb_array_length(units) = 0 THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/file', 'code', 'empty',
-        'message', 'No cell of the file can be entered: the values are in columns GSDN Workspace does not read.'))));
+        'message', 'No cell of the file can be entered: the values are in columns Sham Workspace does not read.'))));
     END IF;
   ELSE
     plan := public.imp_batch_plan(p_template, p_version, p_checksum, p_task, mode, hw);
@@ -733,7 +733,7 @@ BEGIN
   IF NOT FOUND OR u.state <> 'running' THEN RETURN; END IF;
   IF st = 'done' AND u.kind = 'master' THEN
     IF jsonb_array_length(u.batches) = 0 AND jsonb_array_length(u.skipped) = 0 THEN
-      st := 'failed'; code := 'empty'; err := 'No cell of the file can be entered: the values are in columns GSDN Workspace does not read.';
+      st := 'failed'; code := 'empty'; err := 'No cell of the file can be entered: the values are in columns Sham Workspace does not read.';
     ELSIF public.app_actor() IS NOT NULL THEN
       BEGIN
         PERFORM public.imp_master_finish(u.template_id, u.template_version, u.file_template_version, u.mode, 'master_template', u.file_name, u.file_sha256, u.id, u.batches, u.skipped);
@@ -863,7 +863,7 @@ BEGIN
     UPDATE public.import_uploads SET batches = CASE WHEN r IS NULL THEN batches ELSE batches || jsonb_build_array(r) END, pos = pos + 1, row_pos = 0, partial = NULL, ctx = NULL,
       unit_rows_done = unit_rows_done + n, chunks = chunks + 1, heartbeat_at = clock_timestamp() WHERE id = p_upload;
     IF bid IS NULL AND unit ->> 'kind' = 'single' THEN
-      PERFORM public.imp_upload_close(p_upload, 'failed', 'empty', NULL, 'No cell of the file can be entered: the values are in columns GSDN Workspace does not read.');
+      PERFORM public.imp_upload_close(p_upload, 'failed', 'empty', NULL, 'No cell of the file can be entered: the values are in columns Sham Workspace does not read.');
     ELSIF u.pos + 1 >= u.units_total THEN
       PERFORM public.imp_upload_close(p_upload, 'done', NULL, NULL, NULL);
     END IF;

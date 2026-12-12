@@ -81,7 +81,7 @@ ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_rule_actor_check CHEC
 ALTER TABLE admin_overrides DROP CONSTRAINT admin_overrides_revert_check;
 ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_revert_check CHECK ((reverted_at IS NULL) = (reverted_by IS NULL)
   OR (reverted_at IS NOT NULL AND reverted_by IS NULL AND kind IN ('gate_moved_past_open', 'no_microwave_na')));
-COMMENT ON COLUMN admin_overrides.acted_by IS '0134: NULL only for an override made by a rule of GSDN Workspace (kinds gate_moved_past_open and no_microwave_na, owner decisions 2026-11-22)';
+COMMENT ON COLUMN admin_overrides.acted_by IS '0134: NULL only for an override made by a rule of Sham Workspace (kinds gate_moved_past_open and no_microwave_na, owner decisions 2026-11-22)';
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The flag of MW alignment made N/A for want of microwave, and its guard

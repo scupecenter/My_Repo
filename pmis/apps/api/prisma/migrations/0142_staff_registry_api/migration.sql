@@ -51,7 +51,7 @@ CREATE TABLE staff_registry (
 CREATE UNIQUE INDEX staff_registry_email_key ON staff_registry (lower(email));
 CREATE UNIQUE INDEX staff_registry_phone_key ON staff_registry (phone);
 
-COMMENT ON TABLE staff_registry IS '0142 (B13): the Aljeel staff registry. Written only through people_save_staff (System Admin or an all-regions users.edit holder, reason, step-up, If-Match, audited); read only through people_staff_card (visibility applied) and the admin doors. Never hard-deleted.';
+COMMENT ON TABLE staff_registry IS '0142 (B13): the Sham staff registry. Written only through people_save_staff (System Admin or an all-regions users.edit holder, reason, step-up, If-Match, audited); read only through people_staff_card (visibility applied) and the admin doors. Never hard-deleted.';
 COMMENT ON COLUMN staff_registry.region IS '0142: the home region, for display only; it never limits who sees the row (assignments do, B3).';
 COMMENT ON COLUMN staff_registry.hidden_fields IS '0142: email and/or phone hidden for this one employee from everyone except the registry administrators.';
 COMMENT ON COLUMN staff_registry.version IS '0142: the ETag of the row (If-Match); every change bumps it.';
