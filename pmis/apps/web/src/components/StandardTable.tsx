@@ -181,7 +181,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {bar}
       {children}
       {narrow && titleCol && !cardsOff && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
-      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'} data-view={cardMode ? 'cards' : 'table'} role="table" tabIndex={0} aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
+      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'} data-view={cardMode ? 'cards' : 'table'} role="table" tabIndex={cardMode ? undefined : 0} aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
         {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
