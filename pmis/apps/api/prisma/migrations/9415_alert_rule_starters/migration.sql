@@ -1,8 +1,8 @@
 -- 9415_alert_rule_starters: one OFF starter rule for every alert-rule kind (AUTO-3070-GAPS G1; contract 0.15.9415).
 -- Mirror: db/sql/9415_alert_rule_starters.sql (kept identical to prisma/migrations/9415_alert_rule_starters/migration.sql).
 --
--- The seventeen kinds of the generic alert rules (0342 and its follow-ups: 0348, 0408, 0475, 0650, 0672, 0700, 0801, 1083,
--- 1086, 1477, 8035) ship with no rule at all, so every kind stays silent until an admin writes the first rule by hand. This
+-- The eighteen kinds of the generic alert rules (0342 and its follow-ups: 0348, 0408, 0475, 0650, 0672, 0700, 0801, 1083,
+-- 1086, 1477, 8035, 4250 wiki_verification_due) ship with no rule at all, so every kind stays silent until an admin writes the first rule by hand. This
 -- seeds one starter per kind, the starters convention of the automation builder (8026): every starter ships OFF
 -- (enabled = false), carries English and Arabic templates, and is written as the internal System actor (system_user_id(),
 -- 1368), so nobody who signs in is named as its author. A starter is a normal alert rule afterwards: a System Admin switches
@@ -64,7 +64,7 @@ INSERT INTO public.alert_rules (code, kind, params, audience, title_en, title_ar
    'Dangling links in {{register}}', 'روابط معلقة في {{register}}',
    '{{count}} rows of {{register}}.{{field}} point at a {{target}} record that no longer exists.',
    '{{count}} صفًا في {{register}}.{{field}} يشير إلى سجل {{target}} لم يعد موجودًا.',
-   NULL, false, public.system_user_id(), public.system_user_id()),
+   '/admin/settings/alerts/rules', false, public.system_user_id(), public.system_user_id()),
   ('starter-record-idle', 'record_idle', '{"register_key":"issues","state":"entry","days":14}', '{"type":"module","module":"issues"}',
    'Record idle in {{register}}: {{record}}', 'سجل بلا حركة في {{register}}: {{record}}',
    '{{record}} ({{register}}) has been in {{state}} for at least {{days}} days.',
@@ -99,5 +99,20 @@ INSERT INTO public.alert_rules (code, kind, params, audience, title_en, title_ar
    'Weekly status missing: {{region}}', 'التحديث الأسبوعي غير مسلّم: {{region}}',
    'No weekly status update for {{region}} for the week of {{week}}.',
    'لا يوجد تحديث أسبوعي للمنطقة {{region}} لأسبوع {{week}}.',
-   '/status-updates', false, public.system_user_id(), public.system_user_id())
+   '/status-updates', false, public.system_user_id(), public.system_user_id()),
+  ('starter-wiki-verification-due', 'wiki_verification_due', '{"days_before":14}', '{"type":"system_admin"}',
+   'Wiki page to re-verify: {{page}}', 'صفحة ويكي تحتاج إعادة تحقق: {{page}}',
+   'The wiki page {{page}} is due for re-verification on {{due}} ({{days}} days left).',
+   'صفحة الويكي {{page}} تستحق إعادة التحقق في {{due}} (متبقي {{days}} أيام).',
+   '/wiki', false, public.system_user_id(), public.system_user_id())
 ON CONFLICT (code) DO NOTHING;
+
+-- The starters must pass the same params check the admin save applies; fail loudly here, not in the daily job.
+DO $$
+DECLARE r record; errs jsonb;
+BEGIN
+  FOR r IN SELECT * FROM public.alert_rules WHERE code LIKE 'starter-%' LOOP
+    errs := public.alert_rule_params_errs(r.kind, r.params);
+    IF errs <> '[]'::jsonb THEN RAISE EXCEPTION '9415: starter rule % (%) fails alert_rule_params_errs: %', r.code, r.kind, errs; END IF;
+  END LOOP;
+END $$;

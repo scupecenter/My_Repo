@@ -10,7 +10,7 @@ import { superDb } from './helpers';
 const KINDS = [
   'advance_unsettled', 'company_doc_expiry', 'contractor_rejection_spike', 'date_approaching', 'dlp_ending',
   'invoice_due_soon', 'kpi_threshold', 'link_conflict', 'link_empty', 'link_orphans', 'record_idle',
-  'region_progress_drop', 'result_failed', 'sla_breach', 'stock_below_reorder', 'stuck_site', 'weekly_status_missing',
+  'region_progress_drop', 'result_failed', 'sla_breach', 'stock_below_reorder', 'stuck_site', 'weekly_status_missing', 'wiki_verification_due',
 ];
 let db: PgClient;
 
