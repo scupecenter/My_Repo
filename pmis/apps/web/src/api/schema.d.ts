@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/ask/connect-thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a queued Connect Ask thread through the one AI engine (0.15.9937)
+         * @description The Connect Ask surface is a consumer of this one engine: the question is answered exactly as POST /ai/ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["postAiAskConnectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/data-quality": {
         parameters: {
             query?: never;
@@ -36137,6 +36157,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiAskConnectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    thread_id: string;
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the answer was written into the Connect Ask thread; written false carries the reason (no_citations or connect_ask_surface_not_merged) and written true carries the answer message id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        written: boolean;
+                        /** @enum {string} */
+                        reason?: "no_citations" | "connect_ask_surface_not_merged";
+                        /** Format: uuid */
+                        id?: string;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
