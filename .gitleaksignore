@@ -2,3 +2,33 @@
 # It is a mock password value of the guest-access web mock, commit f1a8650d on the guest-tier branch. It is synthetic data for tests.
 f1a8650db2355959ad0f615c4a494ee2e1027bcd:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:1200
 652b2c719595c30a42375d58479248e4bca6a3ba:pmis/tools/capacity-sizer/index.html:generic-api-key:382
+# L-6: the API test files hold synthetic keys and passwords for throwaway test databases. Each finding is listed here by fingerprint,
+# so the path exclusion in .gitleaks.toml can be dropped and a new secret in a test file is caught. Working-tree scan (path:rule:line):
+pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344
+pmis/apps/api/test/calc-admin.test.ts:generic-api-key:349
+pmis/apps/api/test/documents-unit.test.ts:generic-api-key:196
+pmis/apps/api/test/helpers.ts:generic-api-key:19
+pmis/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
+pmis/apps/api/test/log-hygiene.test.ts:generic-api-key:81
+pmis/apps/api/test/session-context.test.ts:generic-api-key:70
+pmis/apps/api/test/session-context.test.ts:generic-api-key:85
+pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
+pmis/apps/api/test/users.test.ts:generic-api-key:183
+pmis/apps/api/test/users.test.ts:generic-api-key:186
+# Git history scan (commit:path:rule:line):
+119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:339
+119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344
+1e266686cf0e97a4fb8c2ba72fb7363459fd6f81:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
+459bb853884fba82ed5ed2e8a8ec6904465d7eb4:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:196
+459bb853884fba82ed5ed2e8a8ec6904465d7eb4:pmis/apps/api/test/session-context.test.ts:generic-api-key:85
+539a86d2915834dfb7042fc7c9bfcd6109fa8cf5:pmis/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
+86fac4c6dde96475b68b35f3aa00254b57bdd93a:pmis/apps/api/test/log-hygiene.test.ts:generic-api-key:81
+8cf4b3824a54219d945ede4aca37dc6769e5153a:pmis/apps/api/test/users.test.ts:generic-api-key:183
+8cf4b3824a54219d945ede4aca37dc6769e5153a:pmis/apps/api/test/users.test.ts:generic-api-key:186
+8cf4b3824a54219d945ede4aca37dc6769e5153a:pmis/apps/api/test/users.test.ts:generic-api-key:77
+a6ec13ab18a6c28f963c27ee7e4298a68a2b8a4c:pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
+c826fed41c57c90a5e0aaa4f59a9688154320879:pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
+e5d9700768667b7e6ae544b7b8a7b6c058b1154c:pmis/apps/api/test/helpers.ts:generic-api-key:12
+e5eba12e756920c19011fcf9d6ecd84f16e76e3b:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
+e5eba12e756920c19011fcf9d6ecd84f16e76e3b:pmis/apps/api/test/session-context.test.ts:generic-api-key:70
+f7cd16d61af842c726abe34aaa5f75cbd8adecf1:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
