@@ -25,7 +25,7 @@ const verifyBody = z.object({ label: z.string().trim().min(1).max(80), response:
 export const passkeySignInBody = z.object({ response: assertion }).strict();
 const revokeBody = z.object({ reason }).strict();
 
-export interface PasskeySettingDto { enabled: boolean; ready: boolean; updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
+export interface PasskeySettingDto { enabled: boolean; ready: boolean; not_ready_reason: 'disabled' | 'base_url_missing' | 'base_url_not_https' | null; not_ready_detail_en: string | null; not_ready_detail_ar: string | null; updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
   /** The address stored in the setting (security.passkeys), or null when none is stored. */ base_url: string | null;
   /** The address the relying party actually uses: the stored setting first, APP_BASE_URL second, or null. */ effective_base_url: string | null;
   /** Where the effective address comes from: the stored setting, the server env, or neither. */ base_url_source: 'setting' | 'env' | null;
@@ -86,11 +86,21 @@ export function resolvePasskeyBaseUrl(stored: string | null | undefined, envBase
 
 /** Adds the effective address, where it comes from, and readiness to a passkey_state() row. */
 function withEffectiveBaseUrl(
-  row: Omit<PasskeySettingDto, 'ready' | 'effective_base_url' | 'base_url_source' | 'env_base_url'>, envBaseUrl: string | undefined,
+  row: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'>, envBaseUrl: string | undefined,
 ): PasskeySettingDto {
   const stored = row.base_url ?? null;
   const effective = resolvePasskeyBaseUrl(stored, envBaseUrl);
-  return { ...row, env_base_url: envBaseUrl ?? null, effective_base_url: effective, base_url_source: stored ? 'setting' : effective ? 'env' : null, ready: passkeyRpConfig(effective) !== null };
+  const ready = passkeyRpConfig(effective) !== null;
+  const not_ready_reason = ready ? (row.enabled ? null : 'disabled' as const)
+    : !effective ? 'base_url_missing' as const : 'base_url_not_https' as const;
+  const details = {
+    disabled: ['Passkeys are turned off. A System Admin can turn them on in Settings > Security > Passkeys.', 'مفاتيح المرور متوقفة. يستطيع مسؤول النظام تفعيلها من الإعدادات > الأمان > مفاتيح المرور.'],
+    base_url_missing: ['Passkeys need the public address of the workspace. Enter the base URL (https) in Settings > Security > Passkeys.', 'مفاتيح المرور تحتاج عنوان مساحة العمل العام. أدخل العنوان الأساسي (https) من الإعدادات > الأمان > مفاتيح المرور.'],
+    base_url_not_https: ['The workspace address must be https (http is allowed for localhost only) before passkeys can be used.', 'يجب أن يكون عنوان مساحة العمل https (يُسمح http للمضيف المحلي فقط) قبل استخدام مفاتيح المرور.'],
+  } as const;
+  return { ...row, env_base_url: envBaseUrl ?? null, effective_base_url: effective, base_url_source: stored ? 'setting' : effective ? 'env' : null, ready,
+    not_ready_reason, not_ready_detail_en: not_ready_reason ? details[not_ready_reason][0] : null,
+    not_ready_detail_ar: not_ready_reason ? details[not_ready_reason][1] : null };
 }
 
 /**
@@ -128,7 +138,7 @@ export class PasskeyService {
   /** GET /settings/passkeys (a security settings page: admins and allowed roles only, N-050) */
   async getSetting(): Promise<PasskeySettingDto> {
     await this.access.requireSecuritySettingsView();
-    const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(Prisma.sql`SELECT passkey_state() AS r`);
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(Prisma.sql`SELECT passkey_state() AS r`);
     return withEffectiveBaseUrl(rows[0]!.r, this.config.appBaseUrl);
   }
 
@@ -145,7 +155,7 @@ export class PasskeyService {
     if (b.enabled && !passkeyRpConfig(resolvePasskeyBaseUrl(toStore, this.config.appBaseUrl))) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'Passkeys need the public address of the workspace. Enter the base URL (https) in Settings > Security > Passkeys, or set APP_BASE_URL on the server.' });
     }
-    const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(
       Prisma.sql`SELECT admin_set_passkeys(${b.enabled}::boolean, ${b.reason}::text, ${etag}::int, ${toStore}::text) AS r`);
     return withEffectiveBaseUrl(rows[0]!.r, this.config.appBaseUrl);
   }
@@ -161,11 +171,14 @@ export class PasskeyService {
   }
 
   // ------------------------------------------------------------------ the account holder
-  async mine(auth: AuthContext): Promise<{ enabled: boolean; ready: boolean; can_add: boolean; items: PasskeyItem[] }> {
+  async mine(auth: AuthContext): Promise<{ enabled: boolean; ready: boolean; can_add: boolean; not_ready_reason: string | null; items: PasskeyItem[] }> {
     const st = await this.db.tx.$queryRaw<{ r: { enabled: boolean } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
     const items = await this.db.tx.$queryRaw<{ r: PasskeyItem[] }[]>(Prisma.sql`SELECT passkey_list(${auth.user.id}::uuid) AS r`);
     const tf = await this.twoFactor.state(auth.user.id);
-    return { enabled: st[0]!.r.enabled, ready: (await this.rp()) !== null, can_add: tf.required && tf.enrolled, items: items[0]!.r };
+    const ready = (await this.rp()) !== null;
+    const canAdd = tf.required && tf.enrolled;
+    return { enabled: st[0]!.r.enabled, ready, can_add: canAdd, items: items[0]!.r,
+      not_ready_reason: !st[0]!.r.enabled ? 'disabled' : !ready ? 'base_url_missing_or_not_https' : !canAdd ? 'two_factor_required_first' : null };
   }
 
   private async needEnabled(): Promise<void> {
