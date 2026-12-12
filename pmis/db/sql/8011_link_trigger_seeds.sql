@@ -8,8 +8,9 @@
 --   on 16. One seed rule per kind, 16 rows.)
 --   Shape follows the admin save (admin_alert_rule_save): code per the code check, kind of the closed catalogue, params exactly as
 --   alert_rule_params_errs() accepts, audience {"type":"system_admin"}, EN+AR titles/bodies with the kind's documented placeholders, link NULL where
---   the run branch already supplies its default, enabled false, locked false (the seeds ship off by AUTO-G14; an admin enables any seed rule in Settings; a locked rule
---   could not be). created_by/updated_by is the System actor of 1368 (fixed id, purged tombstone, cannot sign in): a migration has no signed-in
+--   the run branch already supplies its default, enabled FALSE, locked false. AUTO-G14 (switch-on review 2026-12-05): the 16 seeds ship OFF -- a seed
+--   rule fires only after an admin reviews its params and enables it in Settings (an admin can edit or enable any seed rule; a locked rule could
+--   not be). created_by/updated_by is the System actor of 1368 (fixed id, purged tombstone, cannot sign in): a migration has no signed-in
 --   actor, and the same row is re-inserted here idempotently so this migration does not depend on 1368 having run first.
 --   The broad rules use empty params where the kind allows it (link_orphans/link_empty/link_conflict with {} check every declared link; sla_breach,
 --   region_progress_drop, stuck_site, contractor_rejection_spike, dlp_ending, advance_unsettled with {} use their documented defaults), and the
@@ -21,7 +22,7 @@
 --   save errors of link_trigger_save(). The same-type rule and the never-derived rule stay, and everything stays propose-only through the admin +
 --   reason + audit doors. Patched in place on the stored text (repo rule 3), idempotent, anchor-checked.
 -- F1: nothing fires when a link is created or changed -- no trigger on register_records compares the link field, only the daily propose-only
---   link_triggers_run() sees it. New AFTER trigger z_link_trigger_on_change on register_records: when an approved current record is inserted, or its
+--   link_triggers_run() sees it. Folded into the host trigger function outbound_on_register_record() (no new trigger; the budget stays 49): when an approved current record is inserted, or its
 --   link field, state or current flag changes, link_triggers_run_record() evaluates the enabled link triggers of that register for that record only,
 --   reusing link_trigger_pending() (the same approved/current/no-open-version/no-existing-proposal checks as the daily run). The daily run stays as
 --   the catch-up (e.g. when the linked record is approved after the source). Proposals, notifications and the audit row are the same shape as the
@@ -38,7 +39,7 @@ VALUES ('00000000-0000-4000-a000-000000000001', 'purged-00000000-0000-4000-a000-
         '{"system": true}'::jsonb, now())
 ON CONFLICT (id) DO NOTHING;
 
--- 1. F5: one disabled, unlocked seed rule per kind of the closed catalogue (16 kinds). The seeds ship off (AUTO-G14):
+-- 1. F5: one DISABLED, unlocked seed rule per kind of the closed catalogue (16 kinds) -- shipped off per AUTO-G14, enabled in Settings.
 INSERT INTO public.alert_rules (code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, locked, created_by, updated_by)
 VALUES
   ('seed-weekly-status-missing', 'weekly_status_missing', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
@@ -156,6 +157,7 @@ DECLARE
   src public.register_records;
   t record; r record; n integer; total integer := 0; h record;
 BEGIN
+  -- grant-gate: internal function, called only by the register_records trigger (definer chain); no role of the API can execute it. Propose-only: it writes proposals and notifications, never the record.
   -- grant-gate: the change trigger only. A direct call from an application session proposes work on any record, so it needs trigger depth or a superuser session.
   IF pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN
     RAISE EXCEPTION 'link_triggers_run_record: trigger context required' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -194,36 +196,50 @@ END $$;
 -- The change-time gate: only an approved current record, only when it is inserted or its link field, state or current flag changes. Anything else
 -- returns before any trigger is looked at, so ordinary edits cost one cheap loop over the enabled triggers of the register (zero rows today).
 -- The pending check itself re-verifies approved/current, the target match and the no-open-version/no-existing-proposal rules.
-CREATE OR REPLACE FUNCTION link_trigger_on_record_change() RETURNS trigger
+CREATE OR REPLACE FUNCTION link_trigger_on_record_change(p_op text, p_old public.register_records, p_new public.register_records) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   t record; changed boolean := false;
 BEGIN
-  IF public.app_is_seeding() THEN RETURN NULL; END IF;
-  IF NOT NEW.is_current OR NEW.state <> 'approved' THEN RETURN NULL; END IF;
-  IF TG_OP = 'INSERT' THEN
+  IF public.app_is_seeding() THEN RETURN; END IF;
+  IF NOT p_new.is_current OR p_new.state <> 'approved' THEN RETURN; END IF;
+  IF p_op = 'INSERT' THEN
     changed := true;
-  ELSIF OLD.state IS DISTINCT FROM NEW.state OR OLD.is_current IS DISTINCT FROM NEW.is_current THEN
+  ELSIF p_old.state IS DISTINCT FROM p_new.state OR p_old.is_current IS DISTINCT FROM p_new.is_current THEN
     changed := true;
   ELSE
     FOR t IN SELECT k.field_code FROM public.register_links k
              JOIN public.link_triggers x ON x.register_key = k.register_key AND x.field_code = k.field_code
-             WHERE k.is_active AND x.enabled AND x.register_key = NEW.register_key LOOP
-      IF (OLD.data ->> t.field_code) IS DISTINCT FROM (NEW.data ->> t.field_code) THEN changed := true; EXIT; END IF;
+             WHERE k.is_active AND x.enabled AND x.register_key = p_new.register_key LOOP
+      IF (p_old.data ->> t.field_code) IS DISTINCT FROM (p_new.data ->> t.field_code) THEN changed := true; EXIT; END IF;
     END LOOP;
   END IF;
-  IF changed THEN PERFORM public.link_triggers_run_record(NEW.id); END IF;
-  RETURN NULL;
+  IF changed THEN PERFORM public.link_triggers_run_record(p_new.id); END IF;
+  RETURN;
 END $$;
 
+-- The call is folded into the host trigger function outbound_on_register_record() (z_outbound_record, the same AFTER INSERT OR UPDATE event), so no
+-- trigger is added to register_records and the budget of docs/ops/trigger-budget.json stays as it is. The call goes first in the host body (the host has
+-- early returns); anchored and idempotent, owner and rights of the host unchanged.
 DROP TRIGGER IF EXISTS z_link_trigger_on_change ON register_records;
-CREATE TRIGGER z_link_trigger_on_change AFTER INSERT OR UPDATE ON register_records FOR EACH ROW EXECUTE FUNCTION link_trigger_on_record_change();
+DO $$
+DECLARE def text; pos int;
+BEGIN
+  def := pg_get_functiondef('public.outbound_on_register_record()'::regprocedure);
+  IF position('8011 (F1): evaluate the link triggers' IN def) = 0 THEN
+    pos := position(E'\nBEGIN\n' IN def);
+    IF pos = 0 THEN RAISE EXCEPTION 'outbound_on_register_record() has no BEGIN to patch'; END IF;
+    def := left(def, pos + 6) || E'  -- 8011 (F1): evaluate the link triggers of this record at change time (propose-only; the daily run stays as catch-up)\n'
+        || E'  PERFORM public.link_trigger_on_record_change(TG_OP, CASE WHEN TG_OP = ''INSERT'' THEN NULL ELSE OLD END, NEW);\n' || substr(def, pos + 7);
+    EXECUTE def;
+  END IF;
+END $$;
 
 DO $$
 BEGIN
   ALTER FUNCTION link_triggers_run_record(uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION link_trigger_on_record_change() OWNER TO pmis_definer;
-  REVOKE ALL ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change() FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change() TO pmis_definer;
-  GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid) TO pmis_app;
+  ALTER FUNCTION link_trigger_on_record_change(text, public.register_records, public.register_records) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change(text, public.register_records, public.register_records) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change(text, public.register_records, public.register_records) TO pmis_definer;
+  -- link_triggers_run_record is internal: only the host trigger function (owner pmis_definer) calls it, so pmis_app gets no EXECUTE.
 END $$;
