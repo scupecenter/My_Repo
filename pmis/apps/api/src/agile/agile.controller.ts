@@ -52,6 +52,21 @@ export class AgileController {
   @Get('sprints/:id/series')
   @Header('Cache-Control', 'no-store')
   series(@Param('id') id: string) { return this.svc.series(id); }
+
+  // --- Hybrid delivery (9926) ---
+  @Get('hybrid/settings')
+  hybridSettings() { return this.svc.hybridSettings(); }
+
+  @Put('hybrid/settings')
+  saveHybridSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveHybridSettings(auth, body); }
+
+  @Get('delivery-modes')
+  deliveryModes() { return this.svc.deliveryModes(); }
+
+  @Post('delivery-modes')
+  @HttpCode(200)
+  saveDeliveryMode(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveDeliveryMode(auth, body); }
+
 }
 
 /** The sprint settings (Settings): enabled, lengths, scope change after start, velocity window. */

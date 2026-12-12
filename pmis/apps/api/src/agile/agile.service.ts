@@ -157,4 +157,26 @@ export class AgileService {
       : 0;
     return { ...r, average_done_points: avg };
   }
+
+  // --- Hybrid delivery (9926) ---
+  async hybridSettings(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT agile_hybrid_settings_state() AS r`);
+  }
+  async saveHybridSettings(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const b = parse(z.object({ settings: z.record(z.string(), z.unknown()), reason,
+      version: z.number().int().optional() }).strict(), raw);
+    return this.door(Prisma.sql`SELECT admin_set_agile_hybrid_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS r`);
+  }
+  async deliveryModes(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT agile_delivery_modes_json() AS r`);
+  }
+  async saveDeliveryMode(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    void auth;
+    const b = parse(z.object({ record: z.record(z.string(), z.unknown()), reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT agile_delivery_mode_save(${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
 }
