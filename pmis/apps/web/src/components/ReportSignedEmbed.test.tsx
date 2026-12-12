@@ -7,11 +7,11 @@ const setPasswordMock = vi.fn();
 const setLimitMock = vi.fn();
 const createMock = vi.fn();
 const embeds = [
-  { id: 'e1', report_key: 'r1', label: 'Monthly progress', as_of: '2026-12-12T00:00:00Z', row_count: 2, expires_at: null, revoked_at: null, max_views: 5, open_count: 3, last_opened_at: null, has_password: true, locked_until: null, created_at: '2026-12-12T00:00:00Z' },
-  { id: 'e2', report_key: 'r2', label: '', as_of: '2026-12-12T00:00:00Z', row_count: 0, expires_at: null, revoked_at: null, max_views: null, open_count: 7, last_opened_at: null, has_password: false, locked_until: null, created_at: '2026-12-12T00:00:00Z' },
+  { id: 'e1', report_view_id: 'v1', report_name: 'Monthly', label: 'Monthly progress', expires_at: null, revoked_at: null, max_views: 5, view_count: 3, last_opened_at: null, has_password: true, created_at: '2026-12-12T00:00:00Z' },
+  { id: 'e2', report_view_id: 'v2', label: '', expires_at: null, revoked_at: null, max_views: null, view_count: 7, last_opened_at: null, has_password: false, created_at: '2026-12-12T00:00:00Z' },
 ];
 vi.mock('@/api/reportSignedEmbed', () => ({
-  embedUrl: (token: string) => `/public/reports/${token}`,
+  embedUrl: (token: string) => `/embed/reports/${token}`,
   useSignedEmbeds: () => ({ data: embeds }),
   useCreateSignedEmbed: () => ({ mutate: createMock, isPending: false }),
   useSetEmbedPassword: () => ({ mutate: setPasswordMock, isPending: false }),
@@ -69,7 +69,7 @@ describe('CreatedEmbedLink', () => {
   it('shows the link once with a copy button', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     render(<CreatedEmbedLink token="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />);
-    expect(screen.getByTestId('embed-created-link')).toHaveValue(expect.stringContaining('/public/reports/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'));
+    expect(screen.getByTestId('embed-created-link')).toHaveValue(expect.stringContaining('/embed/reports/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'));
     fireEvent.click(screen.getByTestId('embed-created-copy'));
     await waitFor(() => expect(screen.getByTestId('embed-created-copy')).toHaveTextContent('Copied'));
   });
