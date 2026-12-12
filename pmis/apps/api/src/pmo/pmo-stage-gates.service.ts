@@ -69,9 +69,27 @@ export class PmoStageGatesService {
     return r[0]?.j;
   }
 
+  /**
+   * The canonical pmo_settings_json() returns the union PMO document; this endpoint
+   * serves only the stage-gate section, with maturity_version as its ETag version.
+   */
+  private settingsView(j: unknown) {
+    const d = (j ?? {}) as Record<string, unknown>;
+    return {
+      type: d.type ?? null,
+      maturity_target_level: d.maturity_target_level,
+      definitions: d.definitions ?? [],
+      levels: d.levels ?? [],
+      can_edit: d.can_edit ?? false,
+      updated_at: d.maturity_updated_at ?? null,
+      updated_by: d.maturity_updated_by ?? null,
+      version: typeof d.maturity_version === 'number' ? d.maturity_version : 0,
+    };
+  }
+
   async getSettings(auth: AuthContext) {
     await this.access.requireModuleView(auth, 'dashboard');
-    return this.call(Prisma.sql`SELECT pmo_settings_json() AS j`);
+    return this.settingsView(await this.call(Prisma.sql`SELECT pmo_settings_json() AS j`));
   }
 
   async setMaturity(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
@@ -79,8 +97,8 @@ export class PmoStageGatesService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(maturityBody, raw);
-    return this.call(Prisma.sql`SELECT admin_set_pmo_maturity(
-      ${b.target_level}::int, ${b.reason}::text, ${version}::int) AS j`);
+    return this.settingsView(await this.call(Prisma.sql`SELECT admin_set_pmo_maturity(
+      ${b.target_level}::int, ${b.reason}::text, ${version}::int) AS j`));
   }
 
   saveDefinition(raw: unknown) {
