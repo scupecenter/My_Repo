@@ -570,6 +570,7 @@
     "logs.integrity": "Integrity checks",
     "contractor_reports": "Contractor reports",
     "daily_plan": "Daily Plan",
+    "my_day": "My Day",
     "group_library": "Library",
     "library.forms": "Forms",
     "library.wiki": "Wiki",
@@ -11300,6 +11301,8 @@
     "extra_chart_png": "Chart download button",
     "extra_chart_png_hint": "Shows a small download button on each chart that saves it as a PNG picture.",
     "extra_totals_row": "Totals row in grids",
+    "extra_health_chip": "Health chip on the site page",
+    "extra_health_chip_hint": "Shows the health score chip in the site page header (the same number as the dashboard health card). On by default; switch it off to hide it on this device.", 
     "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
@@ -12661,6 +12664,12 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
+},
+  "healthChip": {
+    "label": "{{label}} health {{score}} of 100, {{band}}",
+    "site": "Site {{code}}",
+    "project": "Project",
+    "portfolio": "Portfolio"
 },
   "tt": {
     "title": "Timesheet",

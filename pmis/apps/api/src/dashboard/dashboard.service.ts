@@ -251,6 +251,72 @@ export class DashboardService {
     };
   }
 
+  /**
+   * M5-6 (v2, contract 0.15.1310): GET /dashboard/health — the ONE endpoint
+   * that serves the dashboard rollup's own health computation. The site chip,
+   * the project chip, the portfolio rollup and the dashboard card all read
+   * this same number with the same bands: this method runs the same `get()`
+   * rollup (the same dash_overview call, the same 30 s cache, the same
+   * rights and region scope) and returns only its health slice, plus the
+   * portfolio rollup, which aggregates the region scores of the same rollup,
+   * weighted by the sites of each region. No second computation exists
+   * anywhere: a chip can never show a different number from the card.
+   */
+  async health(auth: AuthContext, q: Query): Promise<Json> {
+    const d = await this.get(auth, q);
+    const h = (d.health ?? {}) as Json;
+    const meta = (d.meta ?? {}) as Json;
+    const regions = (((d.regions as Json)?.items ?? []) as Json[]);
+    const byRegion = ((h.by_region ?? []) as Json[]).map((r) => {
+      const reg = regions.find((x) => Number(x.region_id) === Number(r.region_id));
+      return {
+        region_id: r.region_id,
+        region_name: (reg?.region_name as string | undefined) ?? null,
+        region_name_ar: (reg?.region_name_ar as string | null | undefined) ?? null,
+        sites_total: (reg?.sites_total as number | undefined) ?? null,
+        score: (r.score as number | null) ?? null,
+        band: (r.band as string | null) ?? null,
+      };
+    });
+    let weighted = 0;
+    let sites = 0;
+    for (const r of regions) {
+      const s = typeof r.health_score === 'number' ? r.health_score : null;
+      const n = typeof r.sites_total === 'number' ? r.sites_total : 0;
+      if (s !== null && n > 0) { weighted += s * n; sites += n; }
+    }
+    // One thresholds store: the bands are the health_score context of
+    // rag.thresholds (Settings > RAG thresholds, #1944), read resolved —
+    // the stored numbers while enabled, the catalogue defaults otherwise.
+    // Until #1944 lands the rollup's own bands stand (they are the same
+    // numbers the context carries over). The score itself is never
+    // recomputed here — only its banding reads the shared store.
+    const hasRag = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
+      Prisma.sql`SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'rag_contexts_resolved' AND pg_function_is_visible(oid)) AS ok`);
+    let bands = (h.bands as Json | undefined) ?? null;
+    if (hasRag[0]?.ok) {
+      const rows = await this.db.tx.$queryRaw<{ green: number; amber: number }[]>(
+        Prisma.sql`SELECT (c ->> 'green')::numeric AS green, (c ->> 'amber')::numeric AS amber
+                     FROM jsonb_array_elements(rag_contexts_resolved()) c WHERE c ->> 'code' = 'health_score'`);
+      const ctx = rows[0];
+      if (ctx && Number(ctx.green) > Number(ctx.amber)) bands = { green: Number(ctx.green), amber: Number(ctx.amber) };
+    }
+    const bandOf = (s: number | null, fallback: string | null): string | null =>
+      s === null || !bands ? fallback : s >= Number(bands.green) ? 'green' : s >= Number(bands.amber) ? 'amber' : 'red';
+    for (const r of byRegion) r.band = bandOf(r.score, r.band);
+    return {
+      score: (h.score as number | null) ?? null,
+      band: bandOf((h.score as number | null) ?? null, (h.band as string | null) ?? null),
+      bands,
+      components: (h.components ?? []) as Json[],
+      formula_version: (h.formula_version as number | null) ?? null,
+      draft_factors: (h.draft_factors ?? []) as string[],
+      by_region: byRegion,
+      portfolio_score: sites > 0 ? Math.round((weighted / sites) * 10) / 10 : null,
+      computed_at: meta.as_of as string,
+    };
+  }
+
   /** PUT /dashboard/pipeline-variant (Q116): the database checks the right (System Admin or dashboard administer), the value, and audits it. */
   async setPipelineVariant(_auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(z.object({ variant: z.enum(['A', 'B']), reason: z.string().trim().min(3).max(1000) }).strict(), raw);

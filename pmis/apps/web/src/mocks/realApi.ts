@@ -238,6 +238,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/shared/:token'],
   // Contract 0.7.2: the main dashboard, Project Status and the weight sets (apps/api: dashboard; migration 0039).
   ['get', '/dashboard'],
+  // M5-6 (v2, contract 0.15.1310): the one health endpoint (apps/api: dashboard).
+  ['get', '/dashboard/health'],
   ['get', '/dashboard/export'],
   ['get', '/project-status'],
   ['get', '/project-status/snapshots'],

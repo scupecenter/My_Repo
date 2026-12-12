@@ -173,6 +173,17 @@ export const dashboardHandlers = [
     const q = new URL(request.url).searchParams;
     return bad(q) ?? HttpResponse.json(buildDashboard(q, null, (code, on) => manualInForce(code, on), { variant: S().variant, plan: (code, on) => { const pl = planOf(code); return pl ? planPct(pl.points, on) : undefined; } }));
   }),
+  // M5-6 (v2): the one health endpoint — the same rollup figures as GET /dashboard, fixed for the mock accounts.
+  http.get(`${B}/dashboard/health`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      score: 82, band: 'amber', bands: { green: 85, amber: 70 },
+      components: [], formula_version: 1, draft_factors: [],
+      by_region: [{ region_id: 1, region_name: 'Tripoli', region_name_ar: null, sites_total: 10, score: 82, band: 'amber' }],
+      portfolio_score: 82, computed_at: new Date().toISOString(),
+    });
+  }),
   // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {
