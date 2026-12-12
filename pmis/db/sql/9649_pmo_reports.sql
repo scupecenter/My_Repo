@@ -942,7 +942,7 @@ BEGIN
         'inputs', coalesce((SELECT jsonb_agg(jsonb_build_object('name', i.name, 'source', i.source) ORDER BY i.name)
                               FROM public.pmo_metric_inputs i WHERE i.metric_key = d.key), '[]'::jsonb))
         ORDER BY d.key), '[]'::jsonb)
-      FROM public.pmo_metric_definitions d WHERE d.definition_en IS NOT NULL $q$ INTO items;
+      FROM public.pmo_metric_definitions d WHERE d.definition_en IS NOT NULL AND d.kind IN ('direct','weighted') $q$ INTO items;
     IF items IS NOT NULL AND jsonb_array_length(items) > 0 THEN RETURN items; END IF;
   END IF;
   SELECT coalesce(s.value -> 'items', '[]'::jsonb) INTO items
@@ -990,7 +990,7 @@ BEGIN
       updated_at = now(), updated_by = public.app_actor() $q$;
   EXECUTE $q$
     UPDATE public.pmo_metric_definitions d SET active = false, updated_at = now(), updated_by = public.app_actor()
-     WHERE d.definition_en IS NOT NULL AND d.active
+     WHERE d.definition_en IS NOT NULL AND d.kind IN ('direct','weighted') AND d.active
        AND NOT EXISTS (SELECT 1 FROM public.settings s,
                               jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
                         WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = d.key) $q$;
