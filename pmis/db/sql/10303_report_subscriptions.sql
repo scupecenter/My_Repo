@@ -10,7 +10,8 @@
 
 CREATE TABLE IF NOT EXISTS report_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL,
+  user_id uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE,
+  -- the one schedule store: an export schedule (master_export.schedules), never a report-local schedule
   schedule_id uuid NOT NULL,
   channel text NOT NULL DEFAULT 'mail' CHECK (channel IN ('mail', 'in_app')),
   paused boolean NOT NULL DEFAULT false,
