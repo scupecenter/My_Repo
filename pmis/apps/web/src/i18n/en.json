@@ -1741,6 +1741,7 @@
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
     "audited": "Saved and audited with your reason.",
+    "changed": "Changed",
     "tab_calendar": "Calendar",
     "tab_sla": "SLA and time",
     "tab_weights": "Weights",
@@ -5386,7 +5387,9 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "show_confirmations": "Confirmation dialogs",
+      "confirm_countdown": "Confirmation countdown"
     },
     "opt": {
       "density": {
@@ -5450,6 +5453,21 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "show_confirmations": {
+        "on": "On",
+        "off": "Off",
+        "standard": "On"
+      },
+      "confirm_countdown": {
+        "0": "No wait",
+        "3": "3 seconds",
+        "5": "5 seconds",
+        "8": "8 seconds",
+        "10": "10 seconds",
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "standard": "5 seconds"
       }
     }
   },
@@ -11176,6 +11194,15 @@
     "title": "Confirm bulk action",
     "go": "Continue",
     "text": "{{what}} will be applied to {{count}} items. Continue?"
+  },
+  "confirmations": {
+    "title": "Confirmations",
+    "note": "Whether confirmation dialogs appear, and how long a destructive action waits before it can be confirmed.",
+    "show_label": "Confirmation dialogs",
+    "show_hint": "Off skips the confirmation for bulk actions. Destructive actions still ask.",
+    "countdown_label": "Countdown before confirming",
+    "countdown_hint": "Destructive confirmations wait this many seconds before the confirm button works. 0 means no wait.",
+    "waiting": "You can confirm in {{n}} seconds."
   },
   "mywork_bulk": {
     "bar": "Bulk actions on selected tasks",

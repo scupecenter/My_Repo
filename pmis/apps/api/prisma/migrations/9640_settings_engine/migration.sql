@@ -57,6 +57,109 @@ UPDATE public.settings_registry SET
     ELSE '[]'::jsonb END
 WHERE editor = '{}'::jsonb;
 
+
+-- Precise section declaration: the verified key-to-section mapping lives in the registry editor declaration, so the
+-- Changed dots and where-used are generated from here and no key-to-section catalogue is kept in code. Keys the
+-- catalogue seed did not declare yet are declared here with their section; their owner door stays NULL (flagged by
+-- the completeness check) until the owning door is verified, and nothing is guessed.
+INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers) VALUES
+  ('access_request.texts', 'access_request', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','alerts/access-requests','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/alerts/access-requests','en',NULL,'ar',NULL))),
+  ('dashboard.curve_source', 'dashboard', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','screens/dashboard','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/dashboard','en',NULL,'ar',NULL))),
+  ('dashboard.custom_widgets', 'dashboard', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','screens/dashboard','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/dashboard','en',NULL,'ar',NULL))),
+  ('dashboard.forecast_method', 'dashboard', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','screens/dashboard','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/dashboard','en',NULL,'ar',NULL))),
+  ('dashboard.forecast_window_weeks', 'dashboard', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','screens/dashboard','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/dashboard','en',NULL,'ar',NULL))),
+  ('dashboard.snapshot_weekday', 'dashboard', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','screens/dashboard','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/dashboard','en',NULL,'ar',NULL))),
+  ('dlp', 'dlp', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','security/dlp','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/security/dlp','en',NULL,'ar',NULL))),
+  ('documents.ocr_enabled', 'documents', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','documents/search','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/documents/search','en',NULL,'ar',NULL))),
+  ('progress.partial_credit', 'progress', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','screens/dashboard','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/dashboard','en',NULL,'ar',NULL))),
+  ('scope_flags', 'scope_flags', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','sla/scope-flags','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/sla/scope-flags','en',NULL,'ar',NULL)))
+ON CONFLICT (key) DO NOTHING;
+
+-- Confirmation preferences (10180) declared once like every other key: personal dimensions, user layer over the
+-- organisation default, enum-validated, edited on the Interface section.
+INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers) VALUES
+  ('ui.show_confirmations', 'ui', 'text', '"on"'::jsonb, NULL, '/settings/ui-features', 'Confirmation dialogs shown (on) or skipped for bulk actions (off).', 'settings engine declaration (9640)', now(), ARRAY['global','user','device'], '{"enum":["on","off"]}'::jsonb, '{"control":"select","section":"screens/interface","label_en":"Confirmation dialogs","label_ar":"حوارات التأكيد","order":0}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/interface","en":"Bulk-action confirmation","ar":"تأكيد إجراءات المجموعة"}]'::jsonb),
+  ('ui.confirm_countdown', 'ui', 'text', '"5"'::jsonb, NULL, '/settings/ui-features', 'Seconds a destructive confirmation waits before its button works (0 = no wait).', 'settings engine declaration (9640)', now(), ARRAY['global','user','device'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb, '{"control":"select","section":"screens/interface","label_en":"Confirmation countdown","label_ar":"العد التنازلي للتأكيد","order":1}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/interface","en":"Destructive confirmation delay","ar":"انتظار تأكيد الإجراءات المتلِفة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+UPDATE public.settings_registry r SET
+  editor = jsonb_set(coalesce(r.editor, '{}'::jsonb), '{section}', to_jsonb(m.section)),
+  consumers = CASE WHEN coalesce(r.consumers, '[]'::jsonb) = '[]'::jsonb
+    THEN jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/' || m.section,'en',r.description,'ar',NULL))
+    ELSE r.consumers END
+FROM (VALUES
+    ('access_request.texts', 'alerts/access-requests'),
+    ('calendar.engine', 'sla/calendar'),
+    ('calendar.tentative_reminder_days', 'sla/calendar'),
+    ('capacity.plan', 'screens/capacity'),
+    ('comments.threads', 'alerts/threads'),
+    ('contractors.performance', 'registers/contractors'),
+    ('daily_plan.settings', 'screens/daily-plan'),
+    ('dashboard.curve_source', 'screens/dashboard'),
+    ('dashboard.custom_widgets', 'screens/dashboard'),
+    ('dashboard.finance_readers', 'screens/dashboard'),
+    ('dashboard.flow', 'screens/dashboard'),
+    ('dashboard.forecast_method', 'screens/dashboard'),
+    ('dashboard.forecast_window_weeks', 'screens/dashboard'),
+    ('dashboard.goals', 'screens/goals'),
+    ('dashboard.health_bands', 'screens/dashboard'),
+    ('dashboard.progress_rag', 'screens/dashboard'),
+    ('dashboard.settings', 'screens/dashboard'),
+    ('dashboard.snapshot_weekday', 'screens/dashboard'),
+    ('dashboard.tab_activities', 'screens/dashboard'),
+    ('dashboard.target_policy', 'screens/dashboard'),
+    ('data_quality.report', 'data/quality'),
+    ('dlp', 'security/dlp'),
+    ('documents.ocr_enabled', 'documents/search'),
+    ('expiry.radar', 'alerts/expiry'),
+    ('export.unattended', 'data/export'),
+    ('field.forms', 'screens/field-forms'),
+    ('files.limits', 'data/file-limits'),
+    ('finance.budgets', 'screens/finance-hub'),
+    ('imports.duplicate_rows', 'data/imports'),
+    ('imports.match', 'data/imports'),
+    ('imports.merge', 'data/imports'),
+    ('imports.upload_policy', 'data/imports'),
+    ('integrations.bi_feed', 'data/bi'),
+    ('integrations.outbound_enabled', 'alerts/outbound'),
+    ('kanban.wip_limits', 'workflow/board'),
+    ('mail.email_in', 'alerts/inbound'),
+    ('mail.notification_kinds', 'alerts/mail'),
+    ('mail.policy', 'alerts/mail'),
+    ('media.gallery', 'documents/media'),
+    ('media.geotag', 'documents/media'),
+    ('nav.layout', 'screens/interface'),
+    ('notifications.escalation', 'alerts/rules'),
+    ('notifications.module', 'alerts/overview'),
+    ('notifications.policy', 'alerts/policy'),
+    ('ops.limits', 'workflow/advanced-ops'),
+    ('pm.schedules', 'screens/pm-schedules'),
+    ('progress.partial_credit', 'screens/dashboard'),
+    ('recycle_bin.settings', 'registers/recycle'),
+    ('registers.ready_notify', 'registers/ready'),
+    ('scope_flags', 'sla/scope-flags'),
+    ('security.api_tokens', 'security/tokens'),
+    ('security.download_locks', 'security/locks'),
+    ('security.guest_access', 'security/guests'),
+    ('security.locks', 'security/locks'),
+    ('security.passkeys', 'security/passkeys'),
+    ('security.settings_roles', 'security/pages'),
+    ('security.signin_block', 'security/signinblock'),
+    ('security.support_access', 'security/support'),
+    ('security.view_log', 'security/viewlog'),
+    ('table.display', 'screens/tables'),
+    ('tasks.idle_alert', 'workflow/idle'),
+    ('templates.change_notice', 'data/imports'),
+    ('ui.features', 'screens/interface'),
+    ('ui.identity', 'identity'),
+    ('ui.login_page', 'screens/login'),
+    ('ui.product_name', 'identity'),
+    ('ui.training_mode', 'data/training'),
+    ('weather.config', 'screens/weather'),
+    ('wiki.pages', 'documents/pages')
+) AS m(key, section)
+WHERE r.key = m.key;
+
 CREATE INDEX IF NOT EXISTS settings_registry_consumers_idx ON public.settings_registry USING gin (consumers);
 CREATE INDEX IF NOT EXISTS settings_registry_editor_idx ON public.settings_registry USING gin (editor);
 
@@ -256,9 +359,12 @@ BEGIN
     'total', (SELECT count(*)::int FROM public.settings_registry));
 END $$;
 
--- Generated shipped-defaults/changed state: shipped is the registry default (the one declared default), current
--- is the global value in force, changed is their difference; last-change facts come from the audit log. This is
--- the reader the Changed dots consume; no second defaults catalogue exists.
+-- Generated shipped-defaults/changed state (the Changed dots reader): one row per declared key and per audit key.
+-- Shipped is the value before the earliest audit row that carries a before (source audit), else the creation value
+-- (source seed), else the default declared once in the registry (source registry); current is the value after the
+-- latest audit row, else the global value in force, else shipped. Section, screen and group come from the registry
+-- declaration only, so the dots need no key-to-section catalogue in code; a key with no declared section gets no
+-- dot, never a wrong one. Sensitive values are masked. Limits are returned, not guessed by the reader.
 CREATE OR REPLACE FUNCTION settings_defaults_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -269,23 +375,40 @@ BEGIN
   RETURN jsonb_build_object(
     'items', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
-        'key', r.key, 'group', r.group_name, 'section', r.editor ->> 'section', 'screen', r.screen,
-        'shipped', CASE WHEN r.sensitive THEN NULL ELSE r.default_value END,
-        'current', CASE WHEN r.sensitive THEN NULL ELSE coalesce(s.value, r.default_value) END,
-        'changed', (s.value IS NOT NULL AND s.value IS DISTINCT FROM r.default_value),
-        'source', 'registry',
-        'changed_at', lat.at, 'changed_by', lat.changed_by, 'changes', coalesce(cnt.n, 0)
-      ) ORDER BY r.key)
-      FROM public.settings_registry r
-      LEFT JOIN public.settings s ON s.key = r.key
-      LEFT JOIN LATERAL (SELECT a.at, u.display_name AS changed_by FROM public.audit_log a
-          LEFT JOIN public.users u ON u.id = a.actor_id
-         WHERE a.entity_type = 'setting' AND a.entity_id = r.key ORDER BY a.id DESC LIMIT 1) lat ON true
-      LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM public.audit_log a
-         WHERE a.entity_type = 'setting' AND a.entity_id = r.key) cnt ON true), '[]'::jsonb),
+        'key', k.key, 'group', r.group_name, 'section', r.editor ->> 'section', 'screen', r.screen,
+        'shipped', CASE WHEN coalesce(r.sensitive, false) THEN NULL ELSE k.shipped END,
+        'current', CASE WHEN coalesce(r.sensitive, false) THEN NULL ELSE k.current END,
+        'changed', k.shipped IS DISTINCT FROM k.current,
+        'source', k.source,
+        'changed_at', k.changed_at, 'changed_by', k.changed_by, 'changes', k.changes
+      ) ORDER BY k.key)
+      FROM (
+        SELECT e.key,
+          CASE WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS shipped,
+          CASE WHEN lat.after IS NOT NULL THEN lat.after WHEN s.value IS NOT NULL THEN s.value
+               WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS current,
+          CASE WHEN eb.before IS NOT NULL THEN 'audit' WHEN ea.after IS NOT NULL THEN 'seed' ELSE 'registry' END AS source,
+          lat.at AS changed_at, lat.changed_by AS changed_by, coalesce(cnt.n, 0) AS changes
+        FROM (SELECT key FROM public.settings_registry
+              UNION SELECT entity_id FROM public.audit_log WHERE entity_type = 'setting') e
+        LEFT JOIN public.settings_registry r ON r.key = e.key
+        LEFT JOIN public.settings s ON s.key = e.key
+        LEFT JOIN LATERAL (SELECT a.after FROM public.audit_log a
+           WHERE a.entity_type = 'setting' AND a.entity_id = e.key ORDER BY a.id ASC LIMIT 1) ea ON true
+        LEFT JOIN LATERAL (SELECT a.before FROM public.audit_log a
+           WHERE a.entity_type = 'setting' AND a.entity_id = e.key AND a.before IS NOT NULL ORDER BY a.id ASC LIMIT 1) eb ON true
+        LEFT JOIN LATERAL (SELECT a.after, a.at, u.display_name AS changed_by FROM public.audit_log a
+            LEFT JOIN public.users u ON u.id = a.actor_id
+           WHERE a.entity_type = 'setting' AND a.entity_id = e.key ORDER BY a.id DESC LIMIT 1) lat ON true
+        LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM public.audit_log a
+           WHERE a.entity_type = 'setting' AND a.entity_id = e.key) cnt ON true
+      ) k
+      LEFT JOIN public.settings_registry r ON r.key = k.key), '[]'::jsonb),
     'limits', jsonb_build_object(
-      'shipped_source', 'The shipped value is the default declared once in the settings registry.',
-      'scoped_and_personal', 'Scoped and personal-appearance settings get no Changed dot; the section comes from the registry editor declaration.'));
+      'retention_note', 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.',
+      'never_saved_invisible', 'A setting that was never saved and is not declared in the registry does not appear here; a declared key appears with its registry default.',
+      'creation_rows_excluded', 'A creation row with no before is excluded from the shipped basis; the declared registry default is the fallback basis.',
+      'scoped_and_personal', 'Scoped settings and personal-appearance settings get no Changed dot; the section comes from the registry editor declaration.'));
 END $$;
 
 -- Registry search over key, group, description, editor labels and consumers (en/ar), for settings search on

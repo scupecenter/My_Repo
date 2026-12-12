@@ -1075,6 +1075,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.102 (migration 0196): the interface features setting
   ['get', '/settings/ui-features'],
   ['put', '/settings/ui-features'],
+  // Contract 0.15.9640 (migration 9640): the shipped defaults of the settings, generated from the registry (Changed dots)
+  ['get', '/settings/engine/defaults'],
   ['get', '/mailbox/module'],
   ['put', '/mailbox/module'],
   ['get', '/mailbox/account'],

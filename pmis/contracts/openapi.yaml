@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9640
+  version: 0.15.10180
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10180 (2026-12-12): confirmation preferences as personal appearance dimensions (migration 10180, mirror `db/sql/10180_confirm_prefs.sql`). Additive. `show_confirmations` (`on`, default `on`; `off` skips the bulk-action confirmation) and `confirm_countdown` (`0`, `3`, `5`, `8`, `10`, `15`, `30` seconds, default `5`; the delay on the submit button of destructive confirmations) join `ui_pref_options()` and `ui_pref_defaults()`, so they are accepted, validated, audited, defaulted and locked like every other dimension (`PATCH /me/profile` `ui_prefs`, `PUT /settings/identity` defaults). No table, no grant change.
     - 0.15.9640 (2026-12-12): the settings engine over the central registry (migration 9640, mirror `db/sql/9640_settings_engine.sql`). Additive. Every key is declared once in `settings_registry`: kind, default, scopes, validation, editor (control, section, labels), audit policy (reason, step-up, confirmation), consumers (dashboard, PMO, Report Center, mobile, Connect, web) and sensitivity. `settings_resolve` is the one read door and falls back to the registry default (scope `default`). New `PUT`/`DELETE /settings/engine/value` (`saveSettingValue`, `deleteSettingValue`) is the one write door for every layer including global: registered key, declared scope and value rule enforced, reason required, If-Match honoured, step-up when the declared audit policy requires it, one audit row `setting_update`/`setting_delete`; the scoped doors become wrappers over it and the global layer is writable through it. New `GET /settings/engine/where-used`, `GET /settings/engine/defaults` and `GET /settings/engine/search` are generated from the registry. No permission, role or grant change beyond the new functions.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
@@ -18620,8 +18621,11 @@ paths:
       operationId: getSettingsEngineDefaults
       summary: Shipped default vs current value per key, generated from the registry (0.15.9640)
       description: |
-        0.15.9640. Shipped is the default declared once in the registry, current is the global value in force, changed is their
-        difference, section comes from the editor declaration; sensitive values are masked. Needs `admin.settings` view. Read only.
+        0.15.9640. One row per declared key and per audit key: shipped is the value before the earliest audit row that carries a
+        `before` (source `audit`), else the creation value (source `seed`), else the default declared once in the registry (source
+        `registry`); current is the value after the latest audit row, else the global value in force. Section, screen and group come
+        from the registry declaration only; a key with no declared section gets no Changed dot. Sensitive values are masked and the
+        shipped-basis limits are returned in `limits`. Needs `admin.settings` view. Read only.
       responses:
         '200': {description: The generated defaults rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -38701,6 +38705,8 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        show_confirmations: { type: string, enum: [on, off], description: '0.15.10180 (10180): confirmation dialogs shown (on, default) or skipped for bulk actions (off).' }
+        confirm_countdown: { type: string, enum: ['0', '3', '5', '8', '10', '15', '30'], description: '0.15.10180 (10180): seconds a destructive confirmation waits before its button works (0 = no wait, default 5).' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
