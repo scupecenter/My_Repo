@@ -359,7 +359,7 @@ describe('hybrid mode list', () => {
       'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change', 'GET /me/attendance',
       'GET /me/attendance/sites', 'POST /me/attendance/clock-in', 'POST /me/attendance/clock-out',
       'GET /admin/attendance/config', 'PUT /admin/attendance/config', 'GET /admin/attendance/daily',
-      'GET /admin/attendance/exceptions', 'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv',
+      'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals', 'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv',
       'POST /admin/attendance/entries/:id/decide', 'POST /admin/attendance/entries/:id/adjust', 'GET /phone-change-requests',
       'POST /phone-change-requests/:id/decide',
       // contract 0.12.10: P4a (Q225 site change proposals)
